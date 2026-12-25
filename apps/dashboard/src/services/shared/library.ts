@@ -1,4 +1,4 @@
-import type { QueryParams } from "@schoolhub/api-client";
+import type { ApiSchemas, QueryParams } from "@schoolhub/api-client";
 import { copyMappedFields } from "@/lib/helpers";
 
 /**
@@ -37,3 +37,7 @@ export function toLibraryQueryParams<T extends LibraryListQuery>(
   copyMappedFields(query, filters, isGiven, params);
   return params as QueryParams;
 }
+
+/** The formats a catalogue or report export is written in: never PDF. */
+export type LibraryExportFormat = ApiSchemas["CatalogueExportFormatEnum"];
+export const LIBRARY_EXPORT_FORMATS: readonly LibraryExportFormat[] = ["csv", "xlsx"];

@@ -1,6 +1,7 @@
 "use client";
 
 import { useLocale, useTranslations } from "next-intl";
+import { Checkbox } from "@schoolhub/ui";
 
 import { DetailFact } from "@/components/detail-fact";
 import { RowEditRemoveActions } from "@/components/row-edit-remove-actions";
@@ -16,10 +17,19 @@ export interface CopyListItemProps {
   copy: BookCopyRecord;
   /** Omitted when the viewer may not edit copies. */
   onEdit?: () => void;
+  /** Whether the copy is picked for a barcode label. */
+  isPicked?: boolean;
+  /** Omitted when the viewer may not print labels. */
+  onPickedChange?: (isPicked: boolean) => void;
 }
 
 /** One copy in a title's detail sheet: its number and status, then where and what it is. */
-export function CopyListItem({ copy, onEdit }: CopyListItemProps) {
+export function CopyListItem({
+  copy,
+  onEdit,
+  isPicked = false,
+  onPickedChange,
+}: CopyListItemProps) {
   const t = useTranslations("library");
   const locale = useLocale();
   const accessionNo = copy.accession_no ?? EMPTY_VALUE;
@@ -28,6 +38,15 @@ export function CopyListItem({ copy, onEdit }: CopyListItemProps) {
     <li className="flex flex-col gap-3 rounded-md border border-border p-4">
       <div className="flex items-center justify-between gap-2.5">
         <div className="flex min-w-0 flex-wrap items-center gap-2.5">
+          {onPickedChange && (
+            <Checkbox
+              label={t("labels.pickCopy", { number: accessionNo })}
+              checked={isPicked}
+              onCheckedChange={(checked) => {
+                onPickedChange(checked === true);
+              }}
+            />
+          )}
           <span dir="ltr" className="text-sm font-semibold break-all text-foreground">
             {accessionNo}
           </span>

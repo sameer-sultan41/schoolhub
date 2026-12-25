@@ -38,7 +38,7 @@ export class LibraryPage extends BasePage {
     await this.page.getByRole("option", { name: option, exact: true }).click();
   }
 
-  tab(name: "Catalogue" | "Categories" | "Settings"): Locator {
+  tab(name: "Catalogue" | "Categories" | "Stock audits" | "Reports" | "Settings"): Locator {
     return this.page
       .getByRole("navigation", { name: "Library sections" })
       .getByRole("link", { name, exact: true });

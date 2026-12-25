@@ -10,6 +10,8 @@ export const BOOK_KEYS = {
   issue: "library.book.issue",
   return: "library.book.return",
   renew: "library.book.renew",
+  import: "library.book.import",
+  export: "library.book.export",
 } as const satisfies Record<string, PermissionKey>;
 
 /** Without `library.member.view`, `library.issue.view` reads only the holder's own loans. */
@@ -32,4 +34,24 @@ export const FINE_KEYS = {
 export const LIBRARY_SETTINGS_KEYS = {
   view: "library.settings.view",
   update: "library.settings.update",
+} as const satisfies Record<string, PermissionKey>;
+
+/** The AI catalogue search. */
+export const CATALOGUE_QUERY_KEY = "library.catalogue.query" satisfies PermissionKey;
+
+export const STOCK_AUDIT_KEYS = {
+  view: "library.stock-audit.view",
+  create: "library.stock-audit.create",
+  update: "library.stock-audit.update",
+} as const satisfies Record<string, PermissionKey>;
+
+export const LIBRARY_REPORT_KEYS = {
+  view: "library.report.view",
+  export: "library.report.export",
+} as const satisfies Record<string, PermissionKey>;
+
+/** The overdue report shows borrowers' fines, so it has its own keys. */
+export const FINE_REPORT_KEYS = {
+  view: "library.fine-report.view",
+  export: "library.fine-report.export",
 } as const satisfies Record<string, PermissionKey>;

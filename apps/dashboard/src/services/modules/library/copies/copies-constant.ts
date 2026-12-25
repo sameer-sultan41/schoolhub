@@ -65,3 +65,9 @@ export const COPY_ERROR_FIELDS = [
   "condition",
   "status",
 ] as const;
+
+/** The most copies one label sheet takes (`CopyLabelsSerializer`). */
+export const COPY_LABELS_MAX = 200;
+export const COPY_LABELS_FILENAME = "library-labels.pdf";
+/** The API's field a refused label request names. */
+export const COPY_LABELS_ERROR_FIELD = "copy_ids";

@@ -9,6 +9,8 @@ const copies = "/book-copies";
 const members = "/library-members";
 const issues = "/book-issues";
 const fines = "/library-fines";
+const stockAudits = "/stock-audits";
+const reports = "/library-reports";
 
 export const libraryEndpoints = {
   categories: {
@@ -18,16 +20,35 @@ export const libraryEndpoints = {
   titles: {
     list: titles,
     detail: (id: string) => `${titles}/${id}`,
+    import: `${titles}:import`,
+    export: `${titles}:export`,
+    ask: `${titles}:ask`,
+    /** `id` is the title that is kept. */
+    merge: (id: string) => `${titles}/${id}:merge`,
   },
   copies: {
     list: copies,
     detail: (id: string) => `${copies}/${id}`,
     issue: (id: string) => `${copies}/${id}:issue`,
+    labels: `${copies}:labels`,
   },
   members: {
     list: members,
     detail: (id: string) => `${members}/${id}`,
   },
+  stockAudits: {
+    list: stockAudits,
+    detail: (id: string) => `${stockAudits}/${id}`,
+    differences: (id: string) => `${stockAudits}/${id}/differences`,
+    scan: (id: string) => `${stockAudits}/${id}:scan`,
+    close: (id: string) => `${stockAudits}/${id}:close`,
+  },
+  reports: {
+    kind: (kind: string) => `${reports}/${kind}`,
+    export: (kind: string) => `${reports}/${kind}:export`,
+  },
+  /** The file of a finished catalogue export, label sheet or report export, by its job. */
+  exportDownload: (jobId: string) => `/library-exports/${jobId}:download`,
   /** One policy per school: read and patched at the same path, with no id. */
   settings: "/library-settings",
   /** The loans. */

@@ -338,6 +338,37 @@ describe("useJobFileDownload", () => {
     });
   });
 
+  it("toasts the server's reason for the field errorField names", async () => {
+    const start = jest.fn<Promise<{ jobId: string }>, []>().mockRejectedValue(
+      new ApiError({
+        code: "validation_error",
+        message: "Invalid input.",
+        status: 400,
+        url: "/labels",
+        details: [{ field: "copy_ids", issue: "Some of these copies do not exist." }],
+      }),
+    );
+    const { result } = renderHook(
+      () =>
+        useJobFileDownload({
+          module: "library",
+          start,
+          filename: "labels.pdf",
+          messages: MESSAGES,
+          errorField: "copy_ids",
+        }),
+      { wrapper: makeWrapper() },
+    );
+
+    act(() => {
+      result.current.run();
+    });
+
+    await waitFor(() => {
+      expect(mockToastError).toHaveBeenCalledWith("Some of these copies do not exist.");
+    });
+  });
+
   it("toasts messages.downloadFailed and frees the caller when the download URL cannot be fetched", async () => {
     mockFetchJob.mockResolvedValue(succeededJob("job-8", "f8"));
     mockFetchFileDownloadUrl.mockRejectedValue(new Error("storage unavailable"));

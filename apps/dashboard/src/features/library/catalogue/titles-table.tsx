@@ -2,7 +2,7 @@
 
 import { useCallback, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
-import { EmptyState } from "@schoolhub/ui";
+import { EmptyState, Tabs, TabsList, TabsTrigger } from "@schoolhub/ui";
 import { LibraryBig } from "lucide-react";
 
 import { PagedGridCard } from "@/components/paged-grid-card";
@@ -38,12 +38,20 @@ import {
 } from "@/services/modules/library/titles/titles-constant";
 import { availabilityToFlag } from "@/services/modules/library/titles/titles-helper";
 import { LIBRARY_QUERY_MODULE } from "@/services/shared/library";
+import { AskPanel } from "./ask-panel";
+import { CopyLabelsBar } from "./copy-labels-bar";
 import { useTitleColumns } from "./title-columns";
 import { TitleDetailSheet } from "./title-detail-sheet";
+import { TitleExportButtons } from "./title-export-buttons";
 import { TitleFilters } from "./title-filters";
 import { TitleFormDialog } from "./title-form-dialog";
+import { useCopyLabels } from "./use-copy-labels";
 
 const NO_CATEGORIES: BookCategoryRecord[] = [];
+const NO_IDS: ReadonlySet<string> = new Set();
+
+/** Browse the list, or ask the AI search a question. */
+type CatalogueMode = "browse" | "ask";
 
 function toFilterQuery(filters: { category: string; availability: string }) {
   return {
@@ -60,7 +68,12 @@ export function TitlesTable() {
   const [editTarget, setEditTarget] = useState<BookTitleRecord | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<BookTitleRecord | null>(null);
 
-  const { canUpdate, canDelete } = useBookPermissions();
+  const [mode, setMode] = useState<CatalogueMode>("browse");
+  const [mergedIds, setMergedIds] = useState(NO_IDS);
+
+  const { canUpdate, canDelete, canExport, canAsk } = useBookPermissions();
+  const isAsking = canAsk && mode === "ask";
+  const labels = useCopyLabels();
 
   const categories = useBookCategories().data ?? NO_CATEGORIES;
   const paths = useMemo(() => categoryPaths(categories), [categories]);
@@ -116,46 +129,82 @@ export function TitlesTable() {
   const openId = searchParams.get(TITLE_DETAIL_URL_KEY);
 
   return (
-    <>
-      <PagedGridCard
-        table={list.table}
-        query={list.query}
-        totalCount={list.totalCount}
-        isStalePage={list.isStalePage}
-        caption={t("catalogue.list.caption")}
-        loadErrorMessage={t("catalogue.list.loadError")}
-        filters={
-          <TitleFilters
-            searchInput={list.searchInput}
-            onSearchInputChange={list.setSearchInput}
-            category={list.filters.category}
-            onCategoryChange={(category) => {
-              list.setFilters({ category });
-            }}
-            categoryOptions={options}
-            availability={list.filters.availability}
-            onAvailabilityChange={(availability) => {
-              list.setFilters({ availability });
-            }}
-          />
-        }
-        emptyState={
-          <EmptyState
-            icon={LibraryBig}
-            title={t(hasActiveFilter ? "list.noMatches" : "catalogue.list.emptyTitle")}
-            description={t(
-              hasActiveFilter ? "list.noMatchesDescription" : "catalogue.list.emptyDescription",
-            )}
-          />
-        }
-      />
+    <div className="space-y-5">
+      {(canAsk || canExport) && (
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          {canAsk && (
+            <Tabs
+              value={mode}
+              onValueChange={(next) => {
+                setMode(next === "ask" ? "ask" : "browse");
+              }}
+            >
+              <TabsList variant="line" aria-label={t("ask.modes.label")}>
+                <TabsTrigger value="browse">{t("ask.modes.browse")}</TabsTrigger>
+                <TabsTrigger value="ask">{t("ask.modes.ask")}</TabsTrigger>
+              </TabsList>
+            </Tabs>
+          )}
+          {canExport && !isAsking && (
+            <TitleExportButtons
+              filters={{ search: list.search || undefined, ...toFilterQuery(list.filters) }}
+            />
+          )}
+        </div>
+      )}
+      {labels.canPrint && <CopyLabelsBar labels={labels} />}
+      {canAsk && (
+        // Hidden, not unmounted: going back to the list and returning keeps the answer.
+        <div hidden={!isAsking}>
+          <AskPanel categoryPaths={paths} mergedIds={mergedIds} onOpen={showDetail} />
+        </div>
+      )}
+      {!isAsking && (
+        <PagedGridCard
+          table={list.table}
+          query={list.query}
+          totalCount={list.totalCount}
+          isStalePage={list.isStalePage}
+          caption={t("catalogue.list.caption")}
+          loadErrorMessage={t("catalogue.list.loadError")}
+          filters={
+            <TitleFilters
+              searchInput={list.searchInput}
+              onSearchInputChange={list.setSearchInput}
+              category={list.filters.category}
+              onCategoryChange={(category) => {
+                list.setFilters({ category });
+              }}
+              categoryOptions={options}
+              availability={list.filters.availability}
+              onAvailabilityChange={(availability) => {
+                list.setFilters({ availability });
+              }}
+            />
+          }
+          emptyState={
+            <EmptyState
+              icon={LibraryBig}
+              title={t(hasActiveFilter ? "list.noMatches" : "catalogue.list.emptyTitle")}
+              description={t(
+                hasActiveFilter ? "list.noMatchesDescription" : "catalogue.list.emptyDescription",
+              )}
+            />
+          }
+        />
+      )}
       {openId !== null && isUuid(openId) && (
         <TitleDetailSheet
           key={openId}
           titleId={openId}
           categoryPaths={paths}
+          labels={labels}
           onOpenChange={(open) => {
             if (!open) showDetail(null);
+          }}
+          onMerged={(kept) => {
+            setMergedIds((current) => new Set(current).add(openId));
+            showDetail(kept.id);
           }}
         />
       )}
@@ -177,6 +226,6 @@ export function TitlesTable() {
           }}
         />
       )}
-    </>
+    </div>
   );
 }

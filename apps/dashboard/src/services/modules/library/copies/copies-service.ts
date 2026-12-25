@@ -1,7 +1,8 @@
-import { fetchPage } from "@schoolhub/api-client";
+import { fetchPage, type ApiSchemas } from "@schoolhub/api-client";
 import type { Page } from "@schoolhub/types";
 import { apiClient } from "@/lib/auth";
 import { endpoints } from "@/services/endpoints";
+import type { JobAccepted } from "@/services/modules/jobs/jobs-service";
 import { toLibraryQueryParams } from "@/services/shared/library";
 import { COPY_QUERY_FIELDS } from "./copies-constant";
 import type {
@@ -38,4 +39,12 @@ export async function updateCopy(id: string, input: BookCopyUpdateInput): Promis
     input,
   );
   return data;
+}
+
+/** Queues a PDF of barcode labels, one per copy, for at most `COPY_LABELS_MAX` copies. */
+export async function triggerCopyLabels(copyIds: string[]): Promise<{ jobId: string }> {
+  const { data } = await apiClient.post<JobAccepted>(endpoints.library.copies.labels, {
+    copy_ids: copyIds,
+  } satisfies ApiSchemas["CopyLabels"]);
+  return { jobId: data.job_id };
 }

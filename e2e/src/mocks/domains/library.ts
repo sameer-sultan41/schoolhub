@@ -206,6 +206,21 @@ export function libraryModule(options: LibraryOptions = {}): MockModule {
       return noContent();
     });
 
+    // `POST /book-titles/{id}:merge`: `{id}` is the title that is kept.
+    api.post("/book-titles/:titleAction", (request): MockResponse => {
+      const [keptId, action] = (request.params["titleAction"] ?? "").split(":");
+      const { source_id: sourceId } = request.json() as ApiSchemas["MergeTitle"];
+      const kept = titles.find((title) => title.id === keptId);
+      if (action !== "merge" || !kept) return NOT_FOUND();
+      copies = copies.map((copy) =>
+        copy.book_title_id === sourceId
+          ? { ...copy, book_title_id: kept.id, title: kept.title }
+          : copy,
+      );
+      titles = titles.filter((title) => title.id !== sourceId);
+      return ok(withCounts(kept));
+    });
+
     api.get("/book-copies", (request) => {
       const params = request.searchParams;
       const titleId = params.get("book_title_id");

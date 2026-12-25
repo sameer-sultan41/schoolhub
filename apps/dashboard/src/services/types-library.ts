@@ -1,12 +1,15 @@
 /** The type re-exports of the library domains, behind `@/services`. */
 
-export type { LibraryListQuery } from "./shared/library";
+export type { LibraryExportFormat, LibraryListQuery } from "./shared/library";
 export type {
   BookCategoryInput,
   BookCategoryQuery,
   BookCategoryRecord,
 } from "./modules/library/categories";
 export type {
+  BookTitleAskFilters,
+  BookTitleAskResult,
+  BookTitleExportInput,
   BookTitleInput,
   BookTitleQuery,
   BookTitleRecord,
@@ -53,3 +56,30 @@ export type {
   LibraryCatalogueQuery,
   LibraryCatalogueRecord,
 } from "./modules/library/portal-catalogue";
+export type {
+  MissingCopyMark,
+  MissingCopyMarks,
+  StockAuditCloseInput,
+  StockAuditCopyRecord,
+  StockAuditDifferenceKind,
+  StockAuditDifferencePage,
+  StockAuditDifferenceQuery,
+  StockAuditInput,
+  StockAuditQuery,
+  StockAuditRecord,
+  StockAuditScanRecord,
+  StockAuditScanResult,
+  StockAuditStatus,
+} from "./modules/library/stock-audits";
+export type {
+  LibraryAgeingBucket,
+  LibraryPersonType,
+  LibraryReportFormValues,
+  LibraryReportKind,
+  LibraryReportKindFields,
+  LibraryReportQuery,
+  LibraryReportRowOf,
+  LibraryReportRun,
+  LibraryReportTotalsOf,
+  LibraryUtilizationView,
+} from "./modules/library/reports";

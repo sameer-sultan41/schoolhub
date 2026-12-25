@@ -29,6 +29,8 @@ export interface UseJobFileDownloadOptions<TArgs> {
   /** Fetches the finished file's link from the job's own route (the admissions exports), in
    * place of the generic `/files/{id}:download` link `result_file_id` names. */
   fetchDownloadUrl?: (job: FinishedFileJob) => Promise<string>;
+  /** The field a refused start names, whose own reason is then shown (the labels' `copy_ids`). */
+  errorField?: string;
 }
 
 /** A succeeded file job, as `fetchDownloadUrl` receives it. */
@@ -56,6 +58,7 @@ export function useJobFileDownload<TArgs = void>({
   filename,
   messages,
   fetchDownloadUrl,
+  errorField,
 }: UseJobFileDownloadOptions<TArgs>): JobFileDownload<TArgs> {
   const tErrors = useTranslations("errors");
   const [jobId, setJobId] = useState<string | null>(null);
@@ -71,7 +74,7 @@ export function useJobFileDownload<TArgs = void>({
       setJobId(accepted.jobId);
     },
     onError: (error: unknown) => {
-      toast.error(resolveErrorMessage(error, tErrors, messages.startFailed));
+      toast.error(resolveErrorMessage(error, tErrors, messages.startFailed, errorField));
     },
   });
 

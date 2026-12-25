@@ -21,6 +21,8 @@ export interface SectionToolbarProps {
   readKey?: PermissionKey;
   /** The create dialog, mounted only while open, closing through `onOpenChange(false)`. */
   renderAddDialog: (onOpenChange: (open: boolean) => void) => ReactNode;
+  /** The section's other actions, before Add. They gate themselves on their own keys. */
+  extraActions?: ReactNode;
 }
 
 /** A section's title and its Add button (the School structure sections, the platform console's
@@ -33,6 +35,7 @@ export function SectionToolbar({
   createKey,
   readKey,
   renderAddDialog,
+  extraActions,
 }: SectionToolbarProps) {
   const [addOpen, setAddOpen] = useState(false);
   const tCommon = useTranslations("common");
@@ -52,21 +55,24 @@ export function SectionToolbar({
     <>
       <Toolbar>
         <ToolbarHeading title={title} description={description} />
-        {(!permissionsKnown || canCreate) && (
+        {(!permissionsKnown || canCreate || extraActions) && (
           <ToolbarActions>
-            {/* On a wrapping `<span>`: a disabled button never shows its own `title`. */}
-            <span title={permissionsUnknownTitle}>
-              <Button
-                variant="primary"
-                disabled={!permissionsKnown}
-                onClick={() => {
-                  setAddOpen(true);
-                }}
-              >
-                <Plus aria-hidden="true" />
-                {addLabel}
-              </Button>
-            </span>
+            {extraActions}
+            {(!permissionsKnown || canCreate) && (
+              // On a wrapping `<span>`: a disabled button never shows its own `title`.
+              <span title={permissionsUnknownTitle}>
+                <Button
+                  variant="primary"
+                  disabled={!permissionsKnown}
+                  onClick={() => {
+                    setAddOpen(true);
+                  }}
+                >
+                  <Plus aria-hidden="true" />
+                  {addLabel}
+                </Button>
+              </span>
+            )}
           </ToolbarActions>
         )}
       </Toolbar>

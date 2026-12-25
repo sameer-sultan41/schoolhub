@@ -19,18 +19,24 @@ export interface ReportExportButtonsProps {
   /** Fetches the finished file's link from the report's own route; left out, the generic file
    * link is used. */
   fetchDownloadUrl?: (job: FinishedFileJob) => Promise<string>;
+  /** The formats this report's API writes, when not all three. */
+  formats?: readonly ReportFormat[];
 }
 
 /**
- * Export CSV, XLSX and PDF: each a `POST` that queues a job, polled until its file downloads. Its
- * copy is the shared `reports` namespace; the attendance and exam reports use it.
+ * Export CSV, XLSX and PDF, or the `formats` given: each a `POST` that queues a job, polled until
+ * its file downloads. Its copy is the shared `reports` namespace; the attendance and exam reports
+ * use it.
  */
-export function ReportExportButtons(props: ReportExportButtonsProps) {
+export function ReportExportButtons({
+  formats = REPORT_EXPORT_FORMATS,
+  ...props
+}: ReportExportButtonsProps) {
   const t = useTranslations("reports");
 
   return (
     <div role="group" aria-label={t("export.label")} className="flex flex-wrap gap-2">
-      {REPORT_EXPORT_FORMATS.map((format) => (
+      {formats.map((format) => (
         <ReportExportButton key={format} format={format} {...props} />
       ))}
     </div>
@@ -45,7 +51,7 @@ function ReportExportButton({
   disabledReason,
   fetchDownloadUrl,
   format,
-}: ReportExportButtonsProps & { format: ReportFormat }) {
+}: Omit<ReportExportButtonsProps, "formats"> & { format: ReportFormat }) {
   const t = useTranslations("reports");
   const formatName = t(`formats.${format}`);
 
