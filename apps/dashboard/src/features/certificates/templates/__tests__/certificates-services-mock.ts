@@ -1,6 +1,6 @@
 import { servicesMock } from "@/test-fixtures/services-mock";
 
-/** The `@/services` mock the certificate-template tests share: each test file's `jest.mock`
+/** The `@/services` mock every certificates test shares: each test file's `jest.mock`
  * factory reaches it through `jest.requireActual`. */
 export function certificatesServicesMock() {
   return servicesMock({
@@ -8,6 +8,7 @@ export function certificatesServicesMock() {
     files: ["uploadFile"],
     certificates: [
       "fetchTemplatePage",
+      "fetchActiveTemplates",
       "fetchTemplate",
       "fetchActiveVersion",
       "createTemplate",
@@ -23,5 +24,45 @@ export function certificatesServicesMock() {
       "fetchCertificateSettings",
       "updateCertificateSettings",
     ],
+    certificateDocuments: [
+      "fetchDocumentPage",
+      "fetchDocument",
+      "createDocument",
+      "updateDocument",
+      "previewDocument",
+      "cancelDocument",
+      "submitDocument",
+      "bulkSubmitDocuments",
+      "bulkGenerateDocuments",
+      "fetchWaitingDocumentPage",
+      "fetchWaitingDocument",
+      "previewWaitingDocument",
+      "approveDocument",
+      "rejectDocument",
+      "bulkApproveDocuments",
+      "fetchEligibleApprovers",
+      "reassignDocument",
+    ],
+    certificateRegistry: [
+      "issueDocument",
+      "bulkIssueDocuments",
+      "fetchCertificatePage",
+      "fetchCertificate",
+      "fetchCertificateDownloadUrl",
+      "renderCertificate",
+      "issueDuplicate",
+      "revokeCertificate",
+    ],
+    certificateReports: [
+      "runCertificateReport",
+      "exportCertificateReport",
+      "fetchCertificateReportDownloadUrl",
+    ],
+    jobs: ["fetchJob"],
+    schoolSettings: ["fetchSchoolSettings"],
+    students: ["fetchStudentsPage", "fetchStudentById"],
+    staff: ["fetchStaffPage", "fetchStaffById", "searchStaffAccounts"],
+    schoolOrganization: ["fetchClasses", "fetchSections", "fetchAcademicSessions"],
+    dashboard: ["fetchDepartments"],
   });
 }

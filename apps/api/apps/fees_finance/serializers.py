@@ -43,6 +43,8 @@ from apps.fees_finance.models import (
     VoucherCollectionImport,
     VoucherProvider,
 )
+from core.files.models import File
+from core.files.services import openly_servable_file
 from core.money import MONEY_MAX, quantize_money
 
 
@@ -968,13 +970,16 @@ class ExpenseSerializer(serializers.ModelSerializer):
             "created_by",
             "submitted_by",
             "receipt_file",
+            "source_module",
+            "source_reference",
             "created_at",
             "updated_at",
         ]
         # `status` and `approved_by` move through the colon-actions, which run
         # the segregation-of-duties check and the ledger posting a PATCH would
         # bypass. `expense_no` is allocated at creation. `created_by` and `submitted_by` are shown
-        # so a client can hide Approve from both; the service still enforces it.
+        # so a client can hide Approve from both; the service still enforces it. The source is set
+        # only by `services.record_module_expense`.
         read_only_fields = [
             "id",
             "expense_no",
@@ -983,33 +988,37 @@ class ExpenseSerializer(serializers.ModelSerializer):
             "created_by",
             "submitted_by",
             "gross_amount",
+            "source_module",
+            "source_reference",
             "created_at",
             "updated_at",
         ]
 
     def validate_amount(self, value: Decimal) -> Decimal:
-        if value <= 0:
-            raise serializers.ValidationError("An expense must be for a positive amount.")
-        if value > MONEY_MAX:
-            raise serializers.ValidationError(
-                f"An amount above {MONEY_MAX} does not fit a money column."
-            )
+        if problems := services.expense_problems(amount=value):
+            raise serializers.ValidationError(problems["amount"])
         return value
 
     def validate_payment_method(self, value: str | None) -> str | None:
         """§15 excludes `online_gateway` by name — a school does not pay a
         supplier through its own fee gateway. The CHECK holds it too; this is
         what gives the person filling in the form the field."""
-        if value == PaymentMethod.ONLINE_GATEWAY:
-            raise serializers.ValidationError("An expense is not paid through the fee gateway.")
+        if problems := services.expense_problems(payment_method=value):
+            raise serializers.ValidationError(problems["payment_method"])
+        return value
+
+    def validate_receipt_file(self, value: File | None) -> File | None:
+        """`GET /expenses/{id}/receipt` signs this file, so it must be one `/files` would sign."""
+        if value is not None and openly_servable_file(value) is None:
+            # The unknown-id error, echoing the id as sent, so the file's existence is not revealed.
+            sent_id = self.initial_data.get("receipt_file")
+            self.fields["receipt_file"].fail("does_not_exist", pk_value=sent_id)
         return value
 
     def validate(self, attrs: dict) -> dict:
         category = attrs.get("expense_category") or getattr(self.instance, "expense_category", None)
-        if category is not None and not category.is_active:
-            raise serializers.ValidationError(
-                {"expense_category": f"{category.code} {category.name} is inactive."}
-            )
+        if problems := services.expense_problems(category=category):
+            raise serializers.ValidationError(problems)
         if self.instance is not None and self.instance.status != ExpenseStatus.DRAFT:
             raise serializers.ValidationError(
                 {

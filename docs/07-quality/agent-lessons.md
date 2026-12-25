@@ -84,6 +84,8 @@
 - **Mistake (again, attendance dashboard PR A).** The register's on-leave test paired the generic banner "Some rows could not be marked; the register was not saved." with the on-leave issue, but the server sends that issue only in a later, separate refusal with its own sentence ("Some students are on approved leave; the register was not saved."). Other fixtures mixed a not-enrolled row and an on-leave row in one error, which the server cannot send. Each sentence was real; the pairing was not.
 - **Mistake (again, attendance dashboard PR C).** The attendance import job returned `{rows, succeeded, errors}` while the shared import dialog reads every importer's `{total, succeeded, failed, errors}`, so its "N failed" badge never showed. No fixture carried the attendance job's result, so nothing compared the consumer's shape with the producer's; the e2e stub written from `tasks.py` exposed it.
 - **Mistake (again, attendance dashboard PR C).** The e2e `it_admin` fixture (`ATTENDANCE_IMPORT_PERMISSIONS`) also granted `.view`, which the real role lacks, so the mocked import spec passed on a screen the real `it_admin` could not open.
+- **Mistake (again, inventory PR B).** Four new backend assertions read `details[0]["message"]`, but an entry of the error envelope holds only `field` and `issue` (`core/api/exceptions.py`). Tests are not run locally, so review had to catch it.
+- **Mistake (again, certificates PR G).** A fixture and the e2e mock left the later steps of a rejected document `pending`. The server closes them as `skipped`, so the test of "Not reached" passed on a state no user can meet, and the sheet said "Skipped".
 - **Check.** Copy messages, field names and status codes from the server source or its tests. A fixture named for a role holds that role's keys from the module's `permissions.py`, no more. A mocked-lane stub enforces the same rules as the endpoint it stands for. A refusal fixture pairs each issue with the sentence the server sends for that kind of issue, in the order the server checks them, and never combines issues one response cannot carry. A stubbed API proves nothing about the server.
 
 ### L6. Size waits from the real path
@@ -254,6 +256,12 @@
 - **Check.** When a module stores file ids on a record whose readers are narrower than "all
   staff", register its purpose with `module_gated=True` (`core/files/purposes.py`) and serve the
   download from the record's own route, resolved through the same rule that hides the record.
+- **Mistake (again, inventory PR A).** The new `GET /expenses/{id}/receipt` signed whatever
+  `receipt_file` held, and that older field accepted any file id in the school. A finance user
+  could attach a leave medical note to an expense and get the link `/files` refuses them.
+- **Check.** Before a route signs a file, find every way its foreign key is written. If a client
+  can choose the id, refuse it in the serializer unless `openly_servable_file` or a purpose check
+  passes, and apply the same check in the route for rows saved earlier.
 
 ### L30. A race fix needs a test that fails against the racy version
 
@@ -633,6 +641,7 @@
 - **Mistake.** Platform-admin PR D's export panel (`tenant-export-panel.tsx`) kept one key for the dialog's life. `:export` runs under `run_idempotent`, which replays a key's first 202, so after the job failed, "Export first" got the failed job back and the operator was stuck until they reopened Delete (review, Important 1).
 - **Check.** For any `Idempotency-Key` held across clicks, ask what the server replays for it. Mint a new key once the attempt it covered has ended, in success or in a failed job, and pin it with a test that the retry's key differs.
 - **Again.** The library desk kept an unanswered issue's key through the return of that same copy, so issuing it again replayed the first "Issued" with no open loan (PR #262, review). Another action on the page can end the attempt too: drop the key there as well.
+- **Mistake (the reverse, certificates PR H).** The duplicate dialog kept its key in its own state, so closing it after a lost answer and opening it again sent a new key, and a second numbered duplicate could be issued. A test had pinned that. A lost answer (`ApiError.isTransient`, or no `ApiError`) has not ended the attempt, nor has a 401 or 403, which comes before the key is read: keep the key above the dialog until a success or a real refusal (`use-duplicate-keys.ts`).
 
 ### L82. A redirect target is safe only if the value you return resolves to your own origin
 
@@ -690,11 +699,13 @@
 - **Mistake.** The announcement and notice forms prefilled a saved class audience and sent `audience_filter` on every `PATCH`. A class deactivated since then is not in the picker's active list, and the server answers an id it cannot find with `404` (G5), so a title fix failed with an error the author could not clear (PR #210 review).
 - **Check.** When an edit form prefills ids that point at other records (classes, sections, campuses), compare them with the list the picker loads: show how many no longer resolve, drop them on any change, and send the field only when the user changed it (L72). Test it with a saved id missing from the mocked list: an unrelated edit's body omits the field, and a changed one carries only live ids.
 - **Again.** The admissions campaign form (PR #221) sent its whole body on every edit, so a campaign holding a deactivated target class refused even a seats-only change (422). For a form with many such fields, build the PATCH from `formState.dirtyFields` (read it during render: it is a proxy) and keep each saved id that no longer resolves visible, ticked, so it can be unticked (`buildCampaignUpdateInput`, `campaign-target-fields.tsx`).
+- **Again.** The draft certificate form sent every value back, so saving one field put back the old text of another that a colleague had changed (certificates PR G). A test had pinned it.
 
-### L93. A page test mocks the shell's `Container`
+### L93. The shared test wrapper mounts every context the shell does
 
 - **Mistake.** The My notifications page test rendered `app/(app)/communication/preferences/page.tsx` through `renderWithProviders`, assuming the shell `Container`'s `usePreference` worked without a provider. It throws outside `<PreferencesProvider>`, which only the app shell mounts; CI's Jest job caught it (PR #211).
-- **Check.** A Jest test that renders a route's `page.tsx` mocks `@/app/(app)/shell/partials/common/container` to a plain wrapper, as `exams/[examId]/__tests__/page.test.tsx` does, or renders the feature component instead of the page.
+- **Mistake (again, certificates PR G).** `DocumentsScreen` renders `Container` itself, so rendering the feature component did not help: 90 tests in 6 suites failed on the missing provider, and one CI run told us nothing else.
+- **Check.** The render helpers in `apps/dashboard/src/test-utils.tsx` now mount `PreferencesProvider` with the defaults, so a new test needs no mock of `Container`. When a screen first uses a context the shell mounts, read what its hook does without a provider, and add the provider to `TestProviders` there, never per test file.
 
 ### L94. A provider's error text carries PII: mask it before storing
 
@@ -939,6 +950,7 @@
 ### L161. An action on a record that moves through steps sends the step the user saw
 
 - **Mistake.** HR PR F's approve, reject, reassign and decide-as-admin calls sent no step level. The request stays `pending` between steps, so an approver whose queue still showed step 1 decided step 2, including the final approval, and the "already decided" 409 never fired (review of PR #224).
+- **Check.** For each action on a record with a step, version or status pointer, send the value the user saw and refuse a mismatch with 409 under the row lock (ADR-0051). Test it with a different user who could act on the next step, not with the same user repeating, whom an earlier rule may already refuse. The screen keeps that value with what it showed: a background refetch must not replace it, and a retry after a lost answer sends the first one again. After the 409, show what changed and wait for a new confirmation.
 - **Mistake (again, certificates PR C).** The service compared the step loaded at the start of the request with the locked one. That catches two calls at the same moment, but not a screen that is minutes old.
 - **Check.** For each action on a record with a step, version or status pointer, send the value the user saw and refuse a mismatch with 409 under the row lock (ADR-0051). Test it with a different user who could act on the next step, not with the same user repeating, whom an earlier rule may already refuse.
 
@@ -1006,10 +1018,12 @@
 
 - **Mistake.** The template editor filled its form once. A refetch brought a colleague's edit into the cache but not into the form, so the next save erased it and nothing told the user (certificates PR F review).
 - **Check.** Keep the `updated_at` the form was filled from. When a later one arrives, refill a form with nothing unsaved, and otherwise show a notice and let the user choose. Set the stored value from the user's own save, and compare with "later than", because an older read can arrive after the save. Test a clean form, a changed one and an own save.
+- **Mistake (again, certificates PR G).** The draft edit dialog filled its form once too. It also waited for `isFetchedAfterMount`, which is true after a refetch that failed, so it could open on an old cached copy.
+- **Check.** Reuse `useChangedElsewhere` (`features/certificates/shared/`). A form that must start from a fresh read waits for `isFetchedAfterMount && isSuccess`, then stays open when a later read fails (L173). Test the opening read failing over a cached copy.
 
 ### L175. A limit on each part does not limit the whole
 
-- **Mistake.** Each table cell could span 50 columns at most, but a row could hold any number of cells, so one saved template could take gigabytes at preview (certificates PR A review).
+- **Mistake.** Each table cell could span 50 columns at most, but a row could hold any number of cells, so one saved template could take gigabytes at preview (certificates PR A review). The limit then counted cells only, and thousands of `<col>` elements got round it, because the renderer sizes a table from them too.
 - **Check.** For untrusted input, name the resource the consumer allocates (rows times columns, pages, depth) and limit that. Test many small parts as well as one large one.
 
 ### L176. A test helper sets only what the real flow sets
@@ -1022,10 +1036,67 @@
 - **Mistake.** Reassigning a step refused a preparer as the new approver but let a preparer choose the approver (certificates PR C review).
 - **Check.** For each separation-of-duties rule, list every action that changes the outcome (decide, reassign, cancel, edit the chain) and test the barred person as the actor and as the target.
 
+### L178. Work that outlives a dialog is followed from outside it
+
+- **Mistake.** The group preparation dialog said "You can close this", but it held the job's polling. Closing it stopped the watch, so the list never reloaded and the people left out could not be seen again (certificates PR G review).
+- **Check.** When a dialog may close before its job ends, the screen that opened it holds the watch and offers the result again (`bulk-prepare-run.tsx`). Test it: close the dialog, end the job, then assert the reload and the reopened result.
+- **Mistake (again, certificates PR H).** The issue, duplicate and revoke dialogs could be closed while their request was out. The late answer closed whichever dialog was open by then, with a toast that named no certificate. Reopening made a new `Idempotency-Key`, so a second numbered duplicate could be issued.
+- **Check.** A dialog whose answer matters can't be closed while pending: ignore Escape, disable Cancel, hide the X (`holdOpenWhilePending` on `FormDialogLayout`; `DecisionDialog`, `ReasonDialog` and `ResponsiveAlertDialog` already do it). Its toast names the record. Test each way out with the request held.
+
+### L179. Check a job's shared input before it starts
+
+- **Mistake.** `:bulk-generate` accepts blank required fields and answers 202, and the dialog left the check to the server, as the single form does. The job then failed once per person, each time for the same reason (certificates PR G review).
+- **Check.** For each async endpoint a form calls, read what the view checks before it answers 202. Whatever only the job checks, and is the same for every item, the form checks first. Test that nothing is sent.
+
 ### L180. A skip-if-exists check with no unique index behind it needs a lock taken before the check
 
 - **Mistake.** The catalogue import looked for a title by name, authors and edition and created it when absent. No unique index covers those columns, so two imports running at once each found nothing and created the title twice (library PR D, review of the import task).
 - **Check.** For every "look it up, else create it", name the unique index that refuses the second insert. If there is none, lock a row both callers share before the lookup, as `import_title_row` does with the school's `tenants` row, and add a two-connection test in the module's `test_concurrency.py`.
+
+### L181. A submit waits for the read that decides which fields it has
+
+- **Mistake.** The issue dialog left the expiry date out while the template loaded, with Issue already enabled. A quick click issued a certificate that never expires, and the user never saw that a date was possible (certificates PR H review).
+- **Check.** When a read decides whether a field shows, hold the submit and show the field's place as loading until the read ends. A failed read counts as ended: offer the field and let the server refuse it. Test with that read held pending, and with it failed.
+
+### L182. A job that never ends is judged by its own times
+
+- **Mistake.** The PDF status followed its render job and called it "preparing" for as long as it was `running`. A killed worker leaves a job `running` for good, so Retry never came back in that tab. A 403 on the poll had the same effect, because only a 404 was handled (certificates PR H review).
+- **Check.** Compare a non-final job's `started_at` (or `created_at` while queued) with the job's time limit, never with a date on the record it works on. Treat every poll error that is not `isTransient` as "unknown". Test an old `running` job on a new record, and a 403.
+
+### L183. A table's columns don't depend on data that loads later
+
+- **Mistake.** The registry's columns printed a date with `useSchoolDate()`, whose function changes when the school settings load. The `useMemo` then built new `cell` functions. `flexRender` renders each as a component, so React replaced every cell, and a click or keyboard focus on the old button was lost. Fourteen tests failed on it (certificates PR H, CI).
+- **Check.** For each dependency of a columns `useMemo`, ask what changes it after the first row shows. Read late data inside a component the cell renders (`<SchoolDate>`), not in the hook that builds the columns. Test it: hold that read, focus a row's button, answer, then assert the same button still has focus. Don't fix the lost click with a wait in the test.
+
+### L184. A row more people may read hides what one person typed
+
+- **Mistake.** `/my-certificates` lists a guardian's own requests and every certificate issued to the child. Its serializer returned `purpose` on both, so one guardian could read the other's reason ("Custody hearing"), and a family read notes of the office. The tests compared field names only (certificates PR I review).
+- **Check.** When a queryset joins "mine" with "shared", list every free-text field and who wrote it. Return it to its writer only, and test the value as a second reader. If somebody else can edit that field, the writer reads their text: say so on their form (`purposeSeenByFamily`), and test the edited value too. A serializer that depends on the reader gets its context at every call, `create` and custom actions included.
+
+### L185. An answer leaves the screen when its question changes
+
+- **Mistake.** `/verify` kept "This certificate is valid" on screen while a second code was typed and after a blank submit was refused, so the verdict for one paper could be read as another's (certificates verify page review).
+- **Check.** For a screen that asks and answers, list what changes the question: typing, a refused submit, the address. Each clears the answer and keeps the address in step. Test each from a shown answer, and an answer that arrives after the question changed.
+
+### L186. A job keeps what it was started with, and its watcher outlives the view
+
+- **Mistake.** The report export buttons read the download route from the report on screen when the job finished. Run another report meanwhile, and its table got the first one's file. A change of tab unmounted the buttons and dropped the export (certificates PR H review; attendance, exams, fees, admissions and HR had the same buttons).
+- **Check.** Copy the report's label, download route and query when the job starts, key its state by that query, and hold the watcher above everything that can switch (`ReportExportsProvider`). Test it: start the job, switch the view, end the job, then assert whose file and label it was. A link's `download` name is only a hint: the server's `Content-Disposition` wins, so don't tell the user a file name. When the watch stops early, the way to resume must not live in the view either.
+
+### L187. A test of "nothing happens" needs its opposite in the same setup
+
+- **Mistake.** "Ignores Escape while pending" passed, but `AlertDialogContent` blocks Escape always, by design. The test beside it expected an idle confirm to close, and failed in CI (certificates PR H).
+- **Check.** Before you write that a state blocks an action, read what the primitive does without that state. If both cases do the same, test them together and don't credit the state.
+
+### L188. A control that removes itself hands its focus on first
+
+- **Mistake.** "Try again" on `/verify` disappeared while the check ran, so keyboard focus fell back to the top of the page (certificates verify page review).
+- **Check.** When a click unmounts or disables the control that was clicked, move focus first to something that stays, such as the result region with `tabIndex={-1}`. Assert it with `toHaveFocus` or `toBeFocused`.
+
+### L189. A header or cookie is checked through the CDN's Terraform, not only the app
+
+- **Mistake.** The docs said `/verify` sends `no-referrer` and remembers the language. In production CloudFront overrides that header and forwards no cookies to the dashboard (certificates verify page review).
+- **Check.** Before writing that a page sends a header or reads a cookie, read `infra/terraform/modules/cdn/main.tf`: which behaviour serves the path, what it forwards, and which response headers have `override = true`.
 
 ### L190. Offer a row action only in the states where the server can accept it
 
@@ -1071,6 +1142,96 @@
 
 - **Mistake.** The library reports screen drew its export buttons only after the report had loaded, so changing a date or a tab unmounted them and the export in progress never downloaded. Fixing the file name at the job's start then gave exam papers the previous paper's title, because their caller set the title in the same click (PR #264, second review).
 - **Check.** Start the job, change each input on the page, then finish it, and assert the download and its file name. A value the job needs is passed to `run`, not read from state set in the same handler.
+
+### L199. An invisible element still widens the page
+
+- **Mistake.** `ResponsiveTabsList` lays out every tab at full width in an `invisible absolute` row to measure them. In a sheet the parent clips that row. On the documents page nothing did, so a phone scrolled 258px sideways (certificates PR G, Playwright).
+- **Check.** An off-screen or `invisible` measuring element clips its own overflow. Before using a shared component in a new kind of container, check what its earlier parents did for it, and give the screen a 390px overflow test.
+
+### L200. A row lock on a parent uses `no_key=True` unless its key changes
+
+- **Mistake.** Changing a category's parent locked the school's `asset_categories` rows with a plain `select_for_update()`, and a supplier PATCH locked its row the same way (inventory PR A, caught in review). PostgreSQL checks a foreign key by taking `FOR KEY SHARE` on the referenced row, and `FOR UPDATE` conflicts with it. An ordinary insert that references the row then waits, and with deferred foreign keys the wait comes at commit, where two transactions can deadlock.
+- **Check.** For each `select_for_update()` on a table other tables reference, use `select_for_update(no_key=True)` unless the transaction deletes the row or changes its key. It still conflicts with itself, so two writers still take turns. L52 states the same rule for jobs.
+
+### L201. An audit row that names a user also names the operator impersonating them
+
+- **Mistake.** `record_system_audit` gained an `actor_id` parameter, so its rows named a user, but it left `impersonated_by` empty. A module expense recorded during an impersonation session looked like the user's own act ([ADR-0037](../decisions/0037-impersonation-grants.md); inventory PR A, caught in review).
+- **Check.** When a helper writes an audit row with an actor and has no request, set `impersonated_by` from the current grant, as `record_system_audit` does in `core/audit/services.py`. Test it with a grant bound, and assert `None` without one.
+
+### L202. A service names a nested list field the way DRF does
+
+- **Mistake.** The inventory settings service built `po_approval_tiers[0].role_ids` by hand, while the serializer's own errors for the same list come out as `po_approval_tiers.0.role_ids`. A form would have had to map two spellings of one field (inventory PR A, caught by CI).
+- **Check.** An error path into a nested list uses dots: `field.0.sub`. Test one serializer refusal and one service refusal on the same row and expect the same path.
+
+### L203. After waiting for a lock, fetch through the caller's scoped queryset
+
+- **Mistake.** Inventory's asset actions checked the caller's campus scope, waited for the row lock, then read the row by its bare id. An asset moved to another campus during the wait was still changed by a user who could no longer reach it (inventory PR B, caught in review, fixed in `d7752c48`).
+- **Check.** Take the lock through the caller's scoped queryset, never through `Model.objects` with an id, and answer 404 when the row is gone. When a parent row is locked first, read the child again through the scoped queryset. Test it with a second connection whose campus move commits while the request waits.
+
+### L204. An out-of-scope id and an unknown one fail at the same step
+
+- **Mistake.** The asset import gave a campus out of the user's scope the message of an unknown one, but refused it in a later step. With a second error in the row, the unknown code was still listed and the out-of-scope one was not, so a user could learn which campus codes exist (inventory PR C, caught in review).
+- **Check.** Apply the scope where the id or code is looked up, so an out-of-scope one is not found there. Test the two side by side with a second error in the same row, and expect equal error lists.
+
+### L205. An idempotency lookup covers everything the documented refusal covers
+
+- **Mistake.** ADR-0048 and the module doc said a reused `Idempotency-Key` with other values answers 422. The stock ledger looked the key up by item and movement type, so the same key on another item, or with another type, posted a second movement (inventory PR D, caught in review).
+- **Check.** List the fields the lookup filters on. For each one, test the same key with another value of that field, and a key first used on each other route that shares the ledger. Expect a refusal and no new row, and keep a true retry in the test as the control.
+
+### L206. A guard for typed text checks the original value, not its string
+
+- **Mistake.** `core/exports/tabular.py` turned every cell into text before the formula guard, so `Decimal("-2.00")` got the apostrophe meant for a typed `-2+3`. In the audit variance CSV a surplus opened as a number and a shortage as text, so a SUM left the shortages out. The implementer saw it and listed it only as a doubt. The first fix removed the apostrophe but still wrote every XLSX number as text, so a SUM there gave 0, while its test compared strings and passed (inventory PR F, both caught in review).
+- **Check.** For each guard on exported values, decide by the type of the value before it becomes a string. Test a negative `Decimal`, a negative `int` and a string starting with `-` in every format. In XLSX assert the cell's type (`data_type == "n"`) and its number format, not its text. A new report that can hold negative figures gets one test that reads a negative figure from the file.
+
+### L207. An edit form follows the live record, and a list it sends whole needs its own guard
+
+- **Mistake.** The inventory settings form started from the cached settings, which another screen had read, and ignored the refetch that followed. The approval tiers go out as one list, so ticking one role would have put back tiers a colleague had just changed. The module doc promised the opposite, because "send only what changed" holds between fields and not inside a list (inventory PR G, caught in review). Its action dialogs also refreshed on success only, so a refusal left the page offering the same action.
+- **Check.** Pass the live record to every edit form, and test two refetches: one into an untouched form, one into an edited form. For each field sent as a whole list, say what happens when the server's copy changes during the edit. Give each action dialog an `onError` that reads the record again, and test what the page offers after a refusal. In the inventory module, `useGuardedList` guards such a list. The purchase order draft's `lines` repeated this mistake in PR I, because its test refetched only `notes`: refetch the list itself.
+
+### L208. A form's picker must list something for every role that may submit it
+
+- **Mistake.** The stock request form took its campuses from `GET /campuses`. A teacher holds that key, but `assigned` scope makes the list empty, so the one role the form was built for could not send it. The tests passed because their mock gave every role the same campuses (inventory PR H, caught in review).
+- **Check.** For each role that holds the form's create key, ask what each picker's endpoint returns at that role's default scope. Where it can be empty, serve the choices from the same rule the create service checks, and test the form with the general list empty.
+
+### L209. After a lost answer, neither a new key nor an old row
+
+- **Mistake.** The dialogs that move stock could be closed or edited while a request was out or after its answer was lost, and the next attempt went out under a new `Idempotency-Key` from an old balance, so the same stock could move twice. The request issue was fixed first and alone; issue, return and transfer had the same fault (inventory PR H, caught twice in review).
+- **Check.** For each write that cannot be undone, try: slow answer then close, lost answer then edit, lost answer then close and reopen. Hold the dialog while it is under way, lock what was sent until an answer comes, and start the next attempt from a fresh read. Use `useLedgerSubmit` (`features/inventory/shared/`), and look for the same fault in every dialog that writes to the same ledger. Try it offline too: TanStack Query holds a mutation back until the connection returns, so a held dialog needs `networkMode: "always"`.
+
+### L210. What is known of a lost write outlives the dialog that sent it
+
+- **Mistake.** The receive-goods dialog kept its `Idempotency-Key` and the "may already be recorded" state inside itself. After a lost answer, an edit or a reopen dropped both, and a partial delivery of 4 of 10 could be recorded twice, because the server accepts another 4 of the 6 still owed. An unanswered success also closed whichever dialog was open by then (inventory PR I, caught in review).
+- **Check.** For each write that can be lost, test the cases of L209 and one more, the answer arriving while another dialog is open. Without an idempotency key on the route, look the record up before sending again, or warn through `useMayExist` in every form that creates one: the asset and maintenance forms were missed. Close a dialog through the `close` of `useFormDialogSubmit` or `useConfirmAction`, not from `onSuccess`.
+
+### L211. A parser of uploaded files refuses every damaged file, on opening and on reading
+
+- **Mistake.** `core/imports/tabular.py` caught three exceptions when it opened a workbook and none while it read the rows. A `.docx` renamed to `.xlsx`, broken XML or an active chart sheet raised something else, so the asset, student and staff uploads answered 500. The CSV reader had the same fault, and the first fix looked at the CSV alone (inventory PR I, caught in QA and in review).
+- **Check.** Read the installed library's source for what opening and reading can raise, and turn all of it into the module's own error. Test each format with a file of another kind under the right extension, a part cut short, and a fault that shows only once rows are read. Build these files in the test.
+
+### L212. A foreign key to a record with a delete guard has a named reverse relation
+
+- **Mistake.** `Asset.campus` used `related_name="+"`. The campus delete guard (`_live_dependents` in `school_organization/services.py`) loops over `_meta.related_objects`, which leaves hidden relations out, and `PROTECT` never fires on a soft delete. A campus full of assets could be deleted (inventory PR B, caught in review).
+- **Check.** For each foreign key to a model whose viewset uses `BlockingDestroyMixin` (campus, department, class, section, subject, house, class subject), give it a real `related_name`, and test that deleting the parent answers 422 and names the dependents.
+
+### L213. A field that gives stored numbers their meaning is fixed while any table stores one
+
+- **Mistake.** A stock item's unit was fixed only once the item had a movement. Requests, adjustments and audit counts store a bare quantity too, so changing `box` to `pcs` turned an open request for 10 boxes into 10 pieces (inventory PR D, review of PR #247).
+- **Check.** When a field is the unit, currency or scale of numbers in other tables, list every table with a foreign key to its row and decide for each whether an open row blocks the change. Every writer of such a number locks the row before it inserts, including a step that moves the number from one table to another (closing an audit). Test one refusal per table, and one race per writer.
+
+### L214. The reason for an exception goes to the person who decides on it
+
+- **Mistake.** An invoice above the received goods needed a note, but the note stayed on the invoice, which the accountant who approves the expense cannot open (inventory PR E, caught in review).
+- **Check.** For each required reason, name who decides next, and test that the record they open holds the reason.
+
+### L215. Every query field a component may need is read on every render
+
+- **Mistake.** After a 409 the issue form read `query.fetchStatus` behind a `refused === version &&`. TanStack Query re-renders only for the fields a render has read, so a read that started before the next render went unnoticed, and the form called old figures up to date (inventory PR H, caught by CI).
+- **Check.** Destructure the query fields at the top of the component or helper, before any condition. Test the state between the refusal and the new read with a paused read.
+
+### L216. A new top-level path is searched for in every module before it is registered
+
+- **Mistake.** Inventory and library both registered `/stock-audits`. Django serves the first match, so one module's list would have answered for the other. Only the equal schema name `StockAudit` stopped the OpenAPI generator; two paths alone raise nothing (inventory's merge of `main`).
+- **Check.** Search `router.register("<path>"` in all of `apps/api/apps`, and in the open pull requests of parallel modules. Put the module's name in front of a general word: `library-members`, `inventory-stock-audits`.
 
 ## 4. Adding a lesson
 

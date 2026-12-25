@@ -3,6 +3,7 @@ import {
   createTemplate,
   deactivateTemplate,
   draftTemplateWithAi,
+  fetchActiveTemplates,
   fetchActiveVersion,
   fetchApproverRoles,
   fetchCertificateSettings,
@@ -19,6 +20,7 @@ import {
 export const CertificatesService = {
   fetchTemplatePage,
   fetchTemplate,
+  fetchActiveTemplates,
   fetchActiveVersion,
   createTemplate,
   updateTemplate,

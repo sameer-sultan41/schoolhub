@@ -4,7 +4,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ("tenancy", "0013_tenantsettings_certificates"),
+        ("tenancy", "0014_tenantsettings_inventory"),
     ]
 
     operations = [

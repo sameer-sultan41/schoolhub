@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import uuid
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Collection, Mapping
 from typing import Any, TypedDict
 
 from django.contrib.auth.models import AbstractBaseUser, AnonymousUser
@@ -76,6 +76,13 @@ def scope_grants(user: RbacUser) -> ScopeGrants:
     return grants
 
 
+def _live_assignments_granting(key: str) -> QuerySet[UserRole]:
+    """Live assignments of live roles that grant ``key``, in every tenant."""
+    return UserRole.objects.filter(
+        deleted_at__isnull=True, role__deleted_at__isnull=True, role__permissions__key=key
+    )
+
+
 def holders_of_permission(key: str, *, tenant_id: uuid.UUID | None) -> QuerySet[User]:
     """Active users of ``tenant_id`` who hold ``key`` through a live role assignment.
 
@@ -91,14 +98,54 @@ def holders_of_permission(key: str, *, tenant_id: uuid.UUID | None) -> QuerySet[
     """
     if tenant_id is None:
         return User.objects.none()
-    holding = UserRole.objects.filter(
-        deleted_at__isnull=True,
-        role__deleted_at__isnull=True,
-        role__permissions__key=key,
-    ).values("user_id")
+    holding = _live_assignments_granting(key).values("user_id")
     return User.objects.filter(
         tenant_id=tenant_id, is_active=True, deleted_at__isnull=True, pk__in=holding
     )
+
+
+def scope_reaches_campus(
+    scopes: dict[str, list[uuid.UUID | None]], campus_id: uuid.UUID | None
+) -> bool:
+    """Whether ``scopes`` (one key's, as `scopes_for` returns them) cover ``campus_id``.
+
+    A row with no campus belongs to the whole school, so only an `all` scope covers it.
+    """
+    if RecordScope.ALL in scopes:
+        return True
+    return campus_id is not None and campus_id in scopes.get(RecordScope.CAMPUS, ())
+
+
+def holders_reaching_campus(
+    key: str,
+    *,
+    tenant_id: uuid.UUID | None,
+    campus_id: uuid.UUID | None,
+    role_ids: Collection[uuid.UUID] | None = None,
+) -> list[uuid.UUID]:
+    """The `holders_of_permission` whose scope for ``key`` reaches ``campus_id``.
+
+    ``role_ids`` counts only the assignments of those roles, so one role has to grant the key
+    and reach the campus. None is no filter; an empty collection is nobody.
+
+    One query however many holders there are, and none on a missing tenant.
+    """
+    assignments = _live_assignments_granting(key)
+    if role_ids is not None:
+        assignments = assignments.filter(role_id__in=role_ids)
+    rows = (
+        assignments.filter(user__in=holders_of_permission(key, tenant_id=tenant_id))
+        .order_by("user_id")
+        .values_list("user_id", "scope", "scope_ref")
+    )
+    scopes_by_user: dict[uuid.UUID, dict[str, list[uuid.UUID | None]]] = {}
+    for user_id, scope, ref in rows:
+        scopes_by_user.setdefault(user_id, {}).setdefault(scope, []).append(ref)
+    return [
+        user_id
+        for user_id, scopes in scopes_by_user.items()
+        if scope_reaches_campus(scopes, campus_id)
+    ]
 
 
 def effective_permission_keys(user: RbacUser) -> frozenset[str]:
@@ -442,6 +489,37 @@ def scope_queryset(
     for member in members:
         match |= Q(Exists(member.filter(pk=OuterRef("pk"))))
     return queryset.filter(match)
+
+
+def own_or_wider_scope(
+    queryset: QuerySet[Any],
+    user: RbacUser,
+    *,
+    own: Q,
+    wider: str | AnyOf,
+    own_field: str | None = None,
+    campus_field: str | None = "campus_id",
+    campus_allows_null: bool = False,
+) -> QuerySet[Any]:
+    """The rows ``own`` matches, plus those the ``wider`` key's scope reaches.
+
+    For a resource everyone reads for themself and a manager reads for others: the view key's
+    own scope decides neither half, so a view role at `all` shows nobody else's rows.
+    ``own`` must not join a to-many relation, which would repeat a row.
+    """
+    reached = scope_queryset(
+        queryset,
+        user,
+        permission=wider,
+        own_field=own_field,
+        campus_field=campus_field,
+        campus_allows_null=campus_allows_null,
+    )
+    if reached is queryset:
+        return queryset
+    if reached.query.is_empty():
+        return queryset.filter(own)
+    return queryset.filter(own | Q(Exists(reached.filter(pk=OuterRef("pk")))))
 
 
 def _narrow_by_scope(

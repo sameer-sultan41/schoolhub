@@ -119,6 +119,22 @@ describe("proxy", () => {
     expect(proxy(makeRequest("/impersonate?ended=1", { host: TENANT_HOST })).status).toBe(200);
   });
 
+  it.each([
+    ["signed out on the bare app host", { session: false, host: BARE_HOST }],
+    ["signed in on the bare app host", { session: true, host: BARE_HOST }],
+    ["signed out on a school's host", { session: false, host: TENANT_HOST }],
+    ["signed in on a school's host", { session: true, host: TENANT_HOST }],
+  ])("opens the public certificate check for a visitor %s", (_visitor, options) => {
+    const response = proxy(makeRequest("/verify?code=printed-code", options));
+    expect(response.status).toBe(200);
+    expect(response.headers.get("location")).toBeNull();
+    expect(response.headers.get("x-middleware-rewrite")).toBeNull();
+  });
+
+  it("does not open a path that merely starts with /verify", () => {
+    expect(proxy(makeRequest("/verify-staff")).status).toBe(307);
+  });
+
   it("still sends a signed-in visitor away from /forgot-password", () => {
     const response = proxy(makeRequest("/forgot-password", { session: true }));
     expect(response.status).toBe(307);

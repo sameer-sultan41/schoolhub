@@ -48,6 +48,8 @@ export function buildFeeExpense(overrides: Partial<FeeExpense> = {}): FeeExpense
     created_by: null,
     submitted_by: null,
     receipt_file: null,
+    source_module: null,
+    source_reference: null,
     created_at: STAMP,
     updated_at: STAMP,
     ...overrides,

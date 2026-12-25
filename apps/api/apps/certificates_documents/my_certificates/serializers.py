@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import datetime
+
+from django.utils import timezone
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
@@ -28,6 +31,15 @@ class MyCertificateSerializer(serializers.ModelSerializer):
     )
     student_id = serializers.UUIDField(read_only=True)
     student_name = serializers.CharField(source="student.full_name", read_only=True)
+    purpose = serializers.SerializerMethodField(
+        help_text=(
+            "The purpose of the caller's own request, as the office last saved it; blank on any "
+            "other certificate."
+        )
+    )
+    issued_on = serializers.SerializerMethodField(
+        help_text="The issue date in the school's time zone; null until it is issued."
+    )
     can_download = serializers.SerializerMethodField()
     is_revoked = serializers.SerializerMethodField()
 
@@ -46,6 +58,7 @@ class MyCertificateSerializer(serializers.ModelSerializer):
             "cancel_reason",
             "can_download",
             "is_revoked",
+            "issued_on",
             "created_at",
             "updated_at",
         ]
@@ -53,6 +66,23 @@ class MyCertificateSerializer(serializers.ModelSerializer):
         extra_kwargs = {
             "cancel_reason": {"help_text": "What the office wrote when it cancelled the request."}
         }
+
+    def get_purpose(self, document: GeneratedDocument) -> str:
+        # An issued certificate reaches the whole family, but its purpose is free text: another
+        # guardian's reason, or a note of the office. The office is told that the requester reads
+        # what it writes on a request.
+        is_own = (
+            document.requested_in_portal and document.created_by == self.context["request"].user.pk
+        )
+        return document.purpose if is_own else ""
+
+    def get_issued_on(self, document: GeneratedDocument) -> datetime.date | None:
+        if document.status != DocumentStatus.ISSUED:
+            return None
+        certificate = getattr(document, "issued_certificate", None)
+        if certificate is None:
+            return None
+        return timezone.localdate(certificate.issued_at, document.document_template.tenant.zone)
 
     def get_can_download(self, document: GeneratedDocument) -> bool:
         return downloadable_file(document) is not None

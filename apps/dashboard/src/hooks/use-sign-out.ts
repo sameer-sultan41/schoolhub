@@ -5,11 +5,12 @@ import { useRouter } from "next/navigation";
 
 import { impersonationEndedPath, Paths } from "@/config/paths";
 import { useIsImpersonating } from "@/hooks/use-is-impersonating";
+import { DRAFT_KEY_PREFIX, removeSessionItems } from "@/hooks/use-session-storage-state";
 import { Services } from "@/services";
 
 /** Signs out: logs out on the server, drops every cached query (so the next person on this tab
  * never reads this user's `/auth/me`, the standard TanStack logout step and what the 401
- * handler does), then goes to /login. An impersonated session's sign-out ends its grant
+ * handler does) and every unsaved draft, then goes to /login. An impersonated session's sign-out ends its grant
  * (`logout` does that) and lands on the page saying the session ended (ADR-0037). */
 export function useSignOut(): () => void {
   const queryClient = useQueryClient();
@@ -26,6 +27,7 @@ export function useSignOut(): () => void {
       })
       .finally(() => {
         queryClient.clear();
+        removeSessionItems(DRAFT_KEY_PREFIX);
         router.replace(impersonating ? impersonationEndedPath() : Paths.LOGIN);
       });
   };

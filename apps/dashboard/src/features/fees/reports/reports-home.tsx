@@ -7,7 +7,6 @@ import { CalendarX, UserSearch } from "lucide-react";
 
 import { Toolbar, ToolbarHeading } from "@/app/(app)/shell/toolbar";
 import { LoadErrorCard } from "@/components/load-error-card";
-import { ReportExportButtons } from "@/components/reports/report-export-buttons";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { foldUnknownFieldErrors, NON_FIELD, resolveErrorMessage } from "@/lib/error-message";
 import { hasPermission } from "@/lib/permissions";
@@ -18,11 +17,11 @@ import {
   FINANCE_REPORTS_QUERY_MODULE,
 } from "@/services/modules/finance-reports/finance-reports-constant";
 import {
-  financeReportFilename,
   financeReportRowLimit,
   toFinanceReportGrouping,
   toFinanceReportParams,
 } from "@/services/modules/finance-reports/finance-reports-helper";
+import { FinanceReportExport } from "./report-export";
 import { ReportForm } from "./report-form";
 import { ReportTable } from "./report-table";
 import { ReportTooLargeCard } from "./report-too-large-card";
@@ -108,15 +107,7 @@ export function ReportsHome() {
         filtered={[query.campusId, query.academicSessionId, query.classId].some(Boolean)}
         pagination={form.pagination}
         onPaginationChange={form.onPaginationChange}
-        actions={
-          canExport ? (
-            <ReportExportButtons
-              module={FINANCE_REPORTS_QUERY_MODULE}
-              start={(format) => Services.financeReports.exportReport(query, format)}
-              filenameFor={(format) => financeReportFilename(query, format)}
-            />
-          ) : undefined
-        }
+        actions={canExport ? <FinanceReportExport query={query} /> : undefined}
       />
     );
   }

@@ -382,6 +382,7 @@ export const GUARDIAN_PERMISSIONS: PermissionKey[] = [
   "attendance.leave-request.create",
   "platform.file.create",
   "timetable.timetable.view",
+  "certificates.certificate.request",
   "fees.invoice.view",
   "fees.payment.view",
   "students.student.view",
