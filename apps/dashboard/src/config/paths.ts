@@ -97,6 +97,7 @@ export const Paths = {
     `/portal/${studentId}/fees/${invoiceId}`,
   PORTAL_RESULTS: (studentId: string) => `/portal/${studentId}/results`,
   PORTAL_TIMETABLE: (studentId: string) => `/portal/${studentId}/timetable`,
+  PORTAL_LIBRARY: (studentId: string) => `/portal/${studentId}/library`,
   PORTAL_MESSAGES: "/portal/messages",
   PORTAL_NOTICES: "/portal/notices",
   PORTAL_NOTICE: (noticeId: string) => `/portal/notices/${noticeId}`,

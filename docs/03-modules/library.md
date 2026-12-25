@@ -323,7 +323,7 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md).
 | fees-finance | writes | posted `fines`; reads collection/waiver status |
 | communication | uses | all reminder/overdue notifications |
 | school-organization | reads | campuses (copy location), classes (recommendations, reports) |
-| parent-portal | serves | own-loan and fine visibility, catalog search |
+| parent-portal | serves | own-loan and fine visibility, catalog search, on the read-only `/portal/{studentId}/library` ([`parent-portal.md`](parent-portal.md) §20) |
 
 ## 19. Open Questions / Recommendations
 

@@ -156,9 +156,28 @@ class CardVisibilityTests(ParentPortalTestCase):
                 "examinations": True,
                 "communication": False,  # key held, module off
                 "timetable": False,  # module on, key missing
+                "library": True,
             },
         )
         self.assertIsNone(data["unread_threads"])
+
+    def test_library_tab_is_offered_when_the_module_is_on_and_the_key_is_held(self) -> None:
+        self.assertTrue(self.dashboard()["modules"]["library"])
+
+    def test_library_tab_is_hidden_when_the_module_is_off(self) -> None:
+        disable_feature(self.tenant, "module.library")
+
+        modules = self.dashboard()["modules"]
+
+        self.assertFalse(modules["library"])
+        self.assertTrue(modules["timetable"])
+
+    def test_library_tab_is_hidden_without_the_loan_key(self) -> None:
+        # Holding the catalogue key is not enough: the tab is about the child's loans.
+        keys = tuple(key for key in GUARDIAN_KEYS if key != "library.issue.view")
+        user = self.make_guardian(self.students[0], keys=(*keys, "library.book.view"))
+
+        self.assertFalse(self.dashboard(user)["modules"]["library"])
 
     def test_staff_without_key_is_403(self) -> None:
         staff = UserFactory(tenant=self.tenant)

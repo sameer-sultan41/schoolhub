@@ -501,7 +501,7 @@ export const endpoints = {
   },
   /** Admissions (`endpoints-admissions.ts`): campaigns through enrollment. */
   admissions: admissionsEndpoints,
-  /** The library (`endpoints-library.ts`): the catalogue and its settings. */
+  /** The library (`endpoints-library.ts`): the catalogue, loans, fines and settings. */
   library: libraryEndpoints,
   /** The website CMS (`endpoints-website.ts`): pages, news, events, gallery, settings, menus,
    * SEO and the contact inbox. */

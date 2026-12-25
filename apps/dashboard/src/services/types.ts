@@ -397,5 +397,3 @@ export type {
 export type * from "./types-website";
 /** The admissions domains' types (`./types-admissions`). */
 export type * from "./types-admissions";
-/** The library domains' types (`./types-library`). */
-export type * from "./types-library";

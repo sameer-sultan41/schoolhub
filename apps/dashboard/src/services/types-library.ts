@@ -25,3 +25,14 @@ export type {
   LibrarySettingsInput,
   LibrarySettingsRecord,
 } from "./modules/library/settings";
+export type { BookIssueRecord, BookIssueStatus, BookIssuesQuery } from "./modules/library/issues";
+export type {
+  LibraryFineRecord,
+  LibraryFinesQuery,
+  LibraryFineStatus,
+  LibraryFineType,
+} from "./modules/library/fines";
+export type {
+  LibraryCatalogueQuery,
+  LibraryCatalogueRecord,
+} from "./modules/library/portal-catalogue";

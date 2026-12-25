@@ -36,6 +36,7 @@ import { AttendanceCorrectionsService } from "./modules/attendance-corrections";
 import { AttendanceReportsService } from "./modules/attendance-reports";
 import { AttendanceSettingsService } from "./modules/attendance-settings";
 import { AuthService } from "./modules/auth";
+import { BookIssuesService } from "./modules/library/issues";
 import { BroadcastsService } from "./modules/broadcasts";
 import { CurriculumService } from "./modules/curriculum";
 import { DashboardService } from "./modules/dashboard";
@@ -59,6 +60,8 @@ import { BookCategoriesService } from "./modules/library/categories";
 import { BookCopiesService } from "./modules/library/copies";
 import { LibrarySettingsService } from "./modules/library/settings";
 import { BookTitlesService } from "./modules/library/titles";
+import { LibraryCatalogueService } from "./modules/library/portal-catalogue";
+import { LibraryFinesService } from "./modules/library/fines";
 import { StaffLeaveRequestsService } from "./modules/staff-leave-requests";
 import { MarksService } from "./modules/marks";
 import { PeriodsService } from "./modules/periods";
@@ -104,11 +107,12 @@ export { ApiError } from "@schoolhub/api-client";
 /** A failed upload, by the step that failed, for the same `instanceof` checks. */
 export { FileUploadError } from "./modules/files/files-errors";
 
-/** Every module's public types live in `./types`, `./types-communication` and `./types-hr`
- * (this file stays under the 400-line cap). */
+/** Every module's public types live in `./types`, `./types-communication`, `./types-hr` and
+ * `./types-library` (this file stays under the 400-line cap). */
 export * from "./types";
 export * from "./types-communication";
 export * from "./types-hr";
+export * from "./types-library";
 
 /**
  * Every domain's API calls, aggregated behind one object. A component imports `Services`
@@ -192,6 +196,9 @@ export const Services = {
   settlementImports: SettlementImportsService,
   vouchers: VouchersService,
   results: ResultsService,
+  bookIssues: BookIssuesService,
+  libraryFines: LibraryFinesService,
+  libraryCatalogue: LibraryCatalogueService,
   websiteSettings: WebsiteSettingsService,
   themes: ThemesService,
   websitePages: WebsitePagesService,

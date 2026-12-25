@@ -69,5 +69,6 @@ export * from "./dashboard/website/website-site.page";
 export * from "./portal/portal-child.page";
 export * from "./portal/portal-communication.page";
 export * from "./portal/portal-leave.page";
+export * from "./portal/portal-library.page";
 export * from "./portal/portal.page";
 export * from "./website/public-site.page";

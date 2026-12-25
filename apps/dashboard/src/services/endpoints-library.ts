@@ -22,4 +22,15 @@ export const libraryEndpoints = {
   },
   /** One policy per school: read and patched at the same path, with no id. */
   settings: "/library-settings",
+  /** The loans. */
+  issues: {
+    list: "/book-issues",
+  },
+  fines: {
+    list: "/library-fines",
+  },
+  /** The read-only catalogue students and guardians search. */
+  portalCatalogue: {
+    list: "/library-catalogue",
+  },
 } as const;

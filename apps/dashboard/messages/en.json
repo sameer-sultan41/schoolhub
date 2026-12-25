@@ -7883,6 +7883,7 @@
       "fees": "Fees",
       "results": "Results",
       "timetable": "Timetable",
+      "library": "Library",
       "messages": "Messages",
       "notices": "Notices",
       "notifications": "Notifications",
@@ -8131,6 +8132,66 @@
           "reasonTooLong": "The reason can be at most {max} characters.",
           "attachmentRequired": "This leave type needs a supporting document."
         }
+      }
+    },
+    "library": {
+      "title": "Library",
+      "unavailableTitle": "The library isn't available",
+      "unavailableDescription": "Your school hasn't turned the library on in the portal. Please contact the school office.",
+      "loans": {
+        "loadError": "We couldn't load the library books. Please try again.",
+        "issuedOn": "issued {date}",
+        "dueOn": "due {date}",
+        "returnedOn": "returned {date}",
+        "status": {
+          "issued": "On loan",
+          "overdue": "Overdue",
+          "returned": "Returned",
+          "lost": "Lost"
+        },
+        "current": {
+          "title": "Books on loan",
+          "emptyTitle": "No books on loan",
+          "emptyDescription": "Books borrowed from the library will appear here with their due dates."
+        },
+        "past": {
+          "title": "Past loans",
+          "emptyTitle": "No past loans",
+          "emptyDescription": "Books that have been returned will appear here."
+        }
+      },
+      "fines": {
+        "title": "Library fines",
+        "loadError": "We couldn't load the library fines. Please try again.",
+        "emptyTitle": "No library fines",
+        "emptyDescription": "A fine for a late, lost or damaged book will appear here.",
+        "viewFees": "View fees",
+        "type": {
+          "overdue": "Returned late",
+          "lost": "Lost book",
+          "damage": "Damaged book"
+        },
+        "status": {
+          "pending": "Pending",
+          "posted": "Added to fees",
+          "paid": "Paid",
+          "waived": "Waived"
+        }
+      },
+      "search": {
+        "title": "Search the library",
+        "label": "Search library books",
+        "placeholder": "Title or author",
+        "clear": "Clear search",
+        "promptTitle": "Look for a book",
+        "promptDescription": "Type a title or an author to see whether the library has it.",
+        "emptyTitle": "No books found",
+        "emptyDescription": "Check the spelling, or try fewer words.",
+        "loadError": "We couldn't search the library. Please try again.",
+        "pagination": "Search result pages",
+        "results": "Search results",
+        "available": "{count, plural, one {# copy available} other {# copies available}}",
+        "unavailable": "Not available now"
       }
     }
   },

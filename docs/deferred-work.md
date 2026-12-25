@@ -1912,7 +1912,10 @@ period_id)` — a cell in a weekly grid whose times come from the period it
     on the inbox until someone grants it. Role management has to grant it by default.
   - **Portal users can create unlimited pending upload slots.** Only the per-user throttle
     caps `POST /files` for a guardian or student; nothing expires or counts unconfirmed slots.
-  - **Library and transport panels** (§5.8). Neither module is built.
+  - **Transport panel** (§5.8). The module is not built.
+  - **Renewing a loan online, and a library card on the portal home.** The Library page is
+    read-only; `:renew` needs a staff key, and `/parent-portal/dashboard` carries only the
+    `modules.library` flag, no loan count.
   - **Announcement browse** for guardians and students. Announcements reach them only as inbox
     notifications.
   - **Notice attachments** in the portal shape (agent-lessons L29: no attachment field ships

@@ -44549,11 +44549,14 @@ components:
           type: boolean
         timetable:
           type: boolean
+        library:
+          type: boolean
       required:
       - attendance
       - communication
       - examinations
       - fees
+      - library
       - timetable
     PortalNotice:
       type: object

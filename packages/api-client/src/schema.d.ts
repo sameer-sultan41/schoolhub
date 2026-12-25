@@ -21236,6 +21236,7 @@ export interface components {
             examinations: boolean;
             communication: boolean;
             timetable: boolean;
+            library: boolean;
         };
         /**
          * @description A notice as a student or guardian sees it: explicit fields only.
