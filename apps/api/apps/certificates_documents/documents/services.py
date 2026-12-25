@@ -10,8 +10,8 @@ from __future__ import annotations
 
 import copy
 import uuid
-from collections.abc import Callable, Mapping
-from typing import TYPE_CHECKING, NamedTuple
+from collections.abc import Callable, Iterable, Mapping
+from typing import TYPE_CHECKING, Any, NamedTuple
 
 from django.db import transaction
 from django.http import Http404
@@ -42,6 +42,9 @@ from core.api.exceptions import DomainRuleViolation
 from core.rbac.permissions import scope_queryset
 
 if TYPE_CHECKING:
+    from django.db.models import QuerySet
+
+    from core.jobs.models import BackgroundJob
     from core.rbac.models import User
 
 VIEW_KEY = "certificates.document.view"
@@ -99,17 +102,23 @@ def find_subject(
         return None
 
     if needed == "student_id":
-        rows = Student.objects.alive().filter(pk=student_id)
-        rows = scope_queryset(rows, user, permission=STUDENT_VIEW_KEY)
-        rows = scope_queryset(rows, user, permission=GENERATE_KEY)
+        rows = reachable_people(Student.objects.filter(pk=student_id), user)
     else:
-        rows = Staff.objects.alive().filter(pk=staff_id)
-        rows = scope_queryset(rows, user, permission=STAFF_VIEW_KEY)
-        rows = scope_queryset(rows, user, permission=GENERATE_KEY)
+        rows = reachable_people(Staff.objects.filter(pk=staff_id), user)
     subject = rows.select_related("campus").first()
     if subject is None:
         raise Http404
     return subject
+
+
+def reachable_people(rows: QuerySet[Any], user: User) -> QuerySet[Any]:
+    """Those students or staff the caller may both see and prepare a document about."""
+    rows = rows.filter(deleted_at__isnull=True)
+    if rows.model is Student:
+        rows = scope_queryset(rows, user, permission=STUDENT_VIEW_KEY)
+    else:
+        rows = scope_queryset(rows, user, permission=STAFF_VIEW_KEY)
+    return scope_queryset(rows, user, permission=GENERATE_KEY)
 
 
 @transaction.atomic
@@ -121,6 +130,7 @@ def create_draft(
     purpose: str = "",
     actor_id: uuid.UUID,
     requested_in_portal: bool = False,
+    batch_job: BackgroundJob | None = None,
 ) -> GeneratedDocument:
     """A draft with its values read from the record now. The caller has scoped `subject`.
 
@@ -144,6 +154,7 @@ def create_draft(
         merge_data=read(template=template, subject=subject, manual=manual, purpose=purpose),
         purpose=purpose,
         requested_in_portal=requested_in_portal,
+        batch_job=batch_job,
         preparer_ids=[actor_id],
         created_by=actor_id,
         updated_by=actor_id,
@@ -202,6 +213,14 @@ def cancel(document: GeneratedDocument, *, actor_id: uuid.UUID, reason: str) -> 
 def lock_document(document: GeneratedDocument) -> GeneratedDocument:
     # No joins: only the document is locked, not its template or student.
     return GeneratedDocument.objects.alive().select_for_update().get(pk=document.pk)
+
+
+def lock_documents(documents: Iterable[GeneratedDocument]) -> list[GeneratedDocument]:
+    """Lock several in one order for every caller, so two overlapping batches cannot deadlock."""
+    ids = [document.pk for document in documents]
+    return list(
+        GeneratedDocument.objects.alive().select_for_update().filter(pk__in=ids).order_by("pk")
+    )
 
 
 def read_record_again(row: GeneratedDocument, manual: Mapping[str, str] | None = None) -> None:

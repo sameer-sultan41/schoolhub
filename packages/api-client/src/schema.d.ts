@@ -2853,6 +2853,514 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/certificate-reports/issuance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the issuance register
+         * @description Applies tenant + record-scope narrowing and writes audit entries.
+         *
+         *     Subclasses declare::
+         *
+         *         required_feature = "module.students"   # optional; None means "core, ungated"
+         *         required_permission = "students.student.view"
+         *         required_permission_map = {"create": "students.student.create", ...}
+         *         scope_own_field = "user_id"      # optional, the simple `own` record scope
+         *         scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+         *
+         *     ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+         *     docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+         *     ahead of the feature-level (permission-key) check, and DRF evaluates
+         *     ``permission_classes`` in list order.
+         *
+         *     ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+         *     means more than one column — a guardian's own children, say — the model
+         *     declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+         *     it, the same way ``filter_assigned_to_user`` already works for
+         *     ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+         *
+         *     ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+         *     resource in a module tends to have — a child table (a student's guardians,
+         *     documents, …) has no such column of its own. Getting this wrong is not a
+         *     narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+         *     whatever this names, so a table without that column raises ``FieldError``
+         *     for every campus-scoped user the moment they hit the endpoint — override it
+         *     per child viewset rather than leaving the default.
+         *
+         *     A route whose declaration is not the read key (an update, a delete, a colon
+         *     action) is scoped by the read key and then by its own, so its target must be
+         *     one the caller may read as well as act on. The read key is
+         *     ``required_permission`` unless ``scope_read_permission`` names another, and
+         *     ``scope_read_exempt_actions`` lists any action with no read requirement.
+         */
+        get: operations["certificate_reports_issuance_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/certificate-reports/issuance/exports/{job_id}:download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a download link for an export of the issuance register
+         * @description Only the person who asked for an export gets its file, with the report's key and for 24
+         *     hours after it was made.
+         */
+        get: operations["certificate_reports_issuance_exports_:download_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/certificate-reports/issuance:export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Export the issuance register as CSV, Excel or PDF
+         * @description Applies tenant + record-scope narrowing and writes audit entries.
+         *
+         *     Subclasses declare::
+         *
+         *         required_feature = "module.students"   # optional; None means "core, ungated"
+         *         required_permission = "students.student.view"
+         *         required_permission_map = {"create": "students.student.create", ...}
+         *         scope_own_field = "user_id"      # optional, the simple `own` record scope
+         *         scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+         *
+         *     ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+         *     docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+         *     ahead of the feature-level (permission-key) check, and DRF evaluates
+         *     ``permission_classes`` in list order.
+         *
+         *     ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+         *     means more than one column — a guardian's own children, say — the model
+         *     declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+         *     it, the same way ``filter_assigned_to_user`` already works for
+         *     ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+         *
+         *     ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+         *     resource in a module tends to have — a child table (a student's guardians,
+         *     documents, …) has no such column of its own. Getting this wrong is not a
+         *     narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+         *     whatever this names, so a table without that column raises ``FieldError``
+         *     for every campus-scoped user the moment they hit the endpoint — override it
+         *     per child viewset rather than leaving the default.
+         *
+         *     A route whose declaration is not the read key (an update, a delete, a colon
+         *     action) is scoped by the read key and then by its own, so its target must be
+         *     one the caller may read as well as act on. The read key is
+         *     ``required_permission`` unless ``scope_read_permission`` names another, and
+         *     ``scope_read_exempt_actions`` lists any action with no read requirement.
+         */
+        post: operations["certificate_reports_issuance:export_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/certificate-reports/pending-ageing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the pending approvals by age
+         * @description Applies tenant + record-scope narrowing and writes audit entries.
+         *
+         *     Subclasses declare::
+         *
+         *         required_feature = "module.students"   # optional; None means "core, ungated"
+         *         required_permission = "students.student.view"
+         *         required_permission_map = {"create": "students.student.create", ...}
+         *         scope_own_field = "user_id"      # optional, the simple `own` record scope
+         *         scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+         *
+         *     ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+         *     docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+         *     ahead of the feature-level (permission-key) check, and DRF evaluates
+         *     ``permission_classes`` in list order.
+         *
+         *     ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+         *     means more than one column — a guardian's own children, say — the model
+         *     declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+         *     it, the same way ``filter_assigned_to_user`` already works for
+         *     ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+         *
+         *     ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+         *     resource in a module tends to have — a child table (a student's guardians,
+         *     documents, …) has no such column of its own. Getting this wrong is not a
+         *     narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+         *     whatever this names, so a table without that column raises ``FieldError``
+         *     for every campus-scoped user the moment they hit the endpoint — override it
+         *     per child viewset rather than leaving the default.
+         *
+         *     A route whose declaration is not the read key (an update, a delete, a colon
+         *     action) is scoped by the read key and then by its own, so its target must be
+         *     one the caller may read as well as act on. The read key is
+         *     ``required_permission`` unless ``scope_read_permission`` names another, and
+         *     ``scope_read_exempt_actions`` lists any action with no read requirement.
+         */
+        get: operations["certificate_reports_pending_ageing_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/certificate-reports/pending-ageing/exports/{job_id}:download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a download link for an export of the pending approvals by age
+         * @description Only the person who asked for an export gets its file, with the report's key and for 24
+         *     hours after it was made.
+         */
+        get: operations["certificate_reports_pending_ageing_exports_:download_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/certificate-reports/pending-ageing:export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Export the pending approvals by age as CSV, Excel or PDF
+         * @description Applies tenant + record-scope narrowing and writes audit entries.
+         *
+         *     Subclasses declare::
+         *
+         *         required_feature = "module.students"   # optional; None means "core, ungated"
+         *         required_permission = "students.student.view"
+         *         required_permission_map = {"create": "students.student.create", ...}
+         *         scope_own_field = "user_id"      # optional, the simple `own` record scope
+         *         scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+         *
+         *     ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+         *     docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+         *     ahead of the feature-level (permission-key) check, and DRF evaluates
+         *     ``permission_classes`` in list order.
+         *
+         *     ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+         *     means more than one column — a guardian's own children, say — the model
+         *     declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+         *     it, the same way ``filter_assigned_to_user`` already works for
+         *     ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+         *
+         *     ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+         *     resource in a module tends to have — a child table (a student's guardians,
+         *     documents, …) has no such column of its own. Getting this wrong is not a
+         *     narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+         *     whatever this names, so a table without that column raises ``FieldError``
+         *     for every campus-scoped user the moment they hit the endpoint — override it
+         *     per child viewset rather than leaving the default.
+         *
+         *     A route whose declaration is not the read key (an update, a delete, a colon
+         *     action) is scoped by the read key and then by its own, so its target must be
+         *     one the caller may read as well as act on. The read key is
+         *     ``required_permission`` unless ``scope_read_permission`` names another, and
+         *     ``scope_read_exempt_actions`` lists any action with no read requirement.
+         */
+        post: operations["certificate_reports_pending_ageing:export_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/certificate-reports/revocations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the revocation log
+         * @description Applies tenant + record-scope narrowing and writes audit entries.
+         *
+         *     Subclasses declare::
+         *
+         *         required_feature = "module.students"   # optional; None means "core, ungated"
+         *         required_permission = "students.student.view"
+         *         required_permission_map = {"create": "students.student.create", ...}
+         *         scope_own_field = "user_id"      # optional, the simple `own` record scope
+         *         scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+         *
+         *     ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+         *     docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+         *     ahead of the feature-level (permission-key) check, and DRF evaluates
+         *     ``permission_classes`` in list order.
+         *
+         *     ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+         *     means more than one column — a guardian's own children, say — the model
+         *     declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+         *     it, the same way ``filter_assigned_to_user`` already works for
+         *     ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+         *
+         *     ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+         *     resource in a module tends to have — a child table (a student's guardians,
+         *     documents, …) has no such column of its own. Getting this wrong is not a
+         *     narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+         *     whatever this names, so a table without that column raises ``FieldError``
+         *     for every campus-scoped user the moment they hit the endpoint — override it
+         *     per child viewset rather than leaving the default.
+         *
+         *     A route whose declaration is not the read key (an update, a delete, a colon
+         *     action) is scoped by the read key and then by its own, so its target must be
+         *     one the caller may read as well as act on. The read key is
+         *     ``required_permission`` unless ``scope_read_permission`` names another, and
+         *     ``scope_read_exempt_actions`` lists any action with no read requirement.
+         */
+        get: operations["certificate_reports_revocations_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/certificate-reports/revocations/exports/{job_id}:download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a download link for an export of the revocation log
+         * @description Only the person who asked for an export gets its file, with the report's key and for 24
+         *     hours after it was made.
+         */
+        get: operations["certificate_reports_revocations_exports_:download_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/certificate-reports/revocations:export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Export the revocation log as CSV, Excel or PDF
+         * @description Applies tenant + record-scope narrowing and writes audit entries.
+         *
+         *     Subclasses declare::
+         *
+         *         required_feature = "module.students"   # optional; None means "core, ungated"
+         *         required_permission = "students.student.view"
+         *         required_permission_map = {"create": "students.student.create", ...}
+         *         scope_own_field = "user_id"      # optional, the simple `own` record scope
+         *         scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+         *
+         *     ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+         *     docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+         *     ahead of the feature-level (permission-key) check, and DRF evaluates
+         *     ``permission_classes`` in list order.
+         *
+         *     ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+         *     means more than one column — a guardian's own children, say — the model
+         *     declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+         *     it, the same way ``filter_assigned_to_user`` already works for
+         *     ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+         *
+         *     ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+         *     resource in a module tends to have — a child table (a student's guardians,
+         *     documents, …) has no such column of its own. Getting this wrong is not a
+         *     narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+         *     whatever this names, so a table without that column raises ``FieldError``
+         *     for every campus-scoped user the moment they hit the endpoint — override it
+         *     per child viewset rather than leaving the default.
+         *
+         *     A route whose declaration is not the read key (an update, a delete, a colon
+         *     action) is scoped by the read key and then by its own, so its target must be
+         *     one the caller may read as well as act on. The read key is
+         *     ``required_permission`` unless ``scope_read_permission`` names another, and
+         *     ``scope_read_exempt_actions`` lists any action with no read requirement.
+         */
+        post: operations["certificate_reports_revocations:export_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/certificate-reports/template-usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the template usage report
+         * @description Applies tenant + record-scope narrowing and writes audit entries.
+         *
+         *     Subclasses declare::
+         *
+         *         required_feature = "module.students"   # optional; None means "core, ungated"
+         *         required_permission = "students.student.view"
+         *         required_permission_map = {"create": "students.student.create", ...}
+         *         scope_own_field = "user_id"      # optional, the simple `own` record scope
+         *         scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+         *
+         *     ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+         *     docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+         *     ahead of the feature-level (permission-key) check, and DRF evaluates
+         *     ``permission_classes`` in list order.
+         *
+         *     ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+         *     means more than one column — a guardian's own children, say — the model
+         *     declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+         *     it, the same way ``filter_assigned_to_user`` already works for
+         *     ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+         *
+         *     ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+         *     resource in a module tends to have — a child table (a student's guardians,
+         *     documents, …) has no such column of its own. Getting this wrong is not a
+         *     narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+         *     whatever this names, so a table without that column raises ``FieldError``
+         *     for every campus-scoped user the moment they hit the endpoint — override it
+         *     per child viewset rather than leaving the default.
+         *
+         *     A route whose declaration is not the read key (an update, a delete, a colon
+         *     action) is scoped by the read key and then by its own, so its target must be
+         *     one the caller may read as well as act on. The read key is
+         *     ``required_permission`` unless ``scope_read_permission`` names another, and
+         *     ``scope_read_exempt_actions`` lists any action with no read requirement.
+         */
+        get: operations["certificate_reports_template_usage_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/certificate-reports/template-usage/exports/{job_id}:download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a download link for an export of the template usage report
+         * @description Only the person who asked for an export gets its file, with the report's key and for 24
+         *     hours after it was made.
+         */
+        get: operations["certificate_reports_template_usage_exports_:download_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/certificate-reports/template-usage:export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Export the template usage report as CSV, Excel or PDF
+         * @description Applies tenant + record-scope narrowing and writes audit entries.
+         *
+         *     Subclasses declare::
+         *
+         *         required_feature = "module.students"   # optional; None means "core, ungated"
+         *         required_permission = "students.student.view"
+         *         required_permission_map = {"create": "students.student.create", ...}
+         *         scope_own_field = "user_id"      # optional, the simple `own` record scope
+         *         scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+         *
+         *     ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+         *     docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+         *     ahead of the feature-level (permission-key) check, and DRF evaluates
+         *     ``permission_classes`` in list order.
+         *
+         *     ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+         *     means more than one column — a guardian's own children, say — the model
+         *     declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+         *     it, the same way ``filter_assigned_to_user`` already works for
+         *     ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+         *
+         *     ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+         *     resource in a module tends to have — a child table (a student's guardians,
+         *     documents, …) has no such column of its own. Getting this wrong is not a
+         *     narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+         *     whatever this names, so a table without that column raises ``FieldError``
+         *     for every campus-scoped user the moment they hit the endpoint — override it
+         *     per child viewset rather than leaving the default.
+         *
+         *     A route whose declaration is not the read key (an update, a delete, a colon
+         *     action) is scoped by the read key and then by its own, so its target must be
+         *     one the caller may read as well as act on. The read key is
+         *     ``required_permission`` unless ``scope_read_permission`` names another, and
+         *     ``scope_read_exempt_actions`` lists any action with no read requirement.
+         */
+        post: operations["certificate_reports_template_usage:export_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/certificate-settings": {
         parameters: {
             query?: never;
@@ -3420,6 +3928,26 @@ export interface paths {
         get: operations["document_templates_approver_roles_list"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/document-templates:draft-with-ai": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Draft template wording with AI
+         * @description Wording for the editor. Nothing is saved: a person reviews, saves and activates it.
+         */
+        post: operations["document_templates:draft_with_ai_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5187,6 +5715,69 @@ export interface paths {
          *     code `conflict`. A repeated id keeps its first level.
          */
         post: operations["generated_documents:bulk_approve_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/generated-documents:bulk-generate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Prepare one draft for each person of a section, class, department or list
+         * @description Runs in the background with the caller's access at that time. A person who cannot have
+         *     the document is listed in the job's result and does not stop the others.
+         */
+        post: operations["generated_documents:bulk_generate_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/generated-documents:bulk-issue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Issue up to 100 approved documents as numbered certificates
+         * @description Each id reports its own outcome, in the order sent. A refused document uses no serial
+         *     number. One job makes the PDFs of everything issued.
+         */
+        post: operations["generated_documents:bulk_issue_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/generated-documents:bulk-submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send up to 100 drafts for approval
+         * @description Each id is submitted on its own and reports its own outcome, in the order sent. An id
+         *     the caller cannot see is `not_found`, as an unknown one is.
+         */
+        post: operations["generated_documents:bulk_submit_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -15083,12 +15674,16 @@ export interface components {
         /**
          * @description * `approved` - approved
          *     * `pending_approval` - waiting for its next step
+         *     * `issued` - issued
          *     * `refused` - refused
          *     * `not_found` - not found
          *     * `failed` - failed
          * @enum {string}
          */
-        CertificateBulkOutcomeEnum: "approved" | "pending_approval" | "refused" | "not_found" | "failed";
+        CertificateBulkOutcomeEnum: "approved" | "pending_approval" | "issued" | "refused" | "not_found" | "failed";
+        CertificateBulkSubmitResult: {
+            results: components["schemas"]["DocumentBulkOutcome"][];
+        };
         /**
          * @description * `bonafide` - Bonafide certificate
          *     * `transfer_certificate` - Transfer certificate
@@ -15802,6 +16397,48 @@ export interface components {
             id: string;
             /** @description The step the user saw. A document that has moved to another step is a 409. */
             level: number;
+        };
+        /**
+         * @description `section_id`, `class_id` or `student_ids` for a student template, `department_id` or
+         *     `staff_ids` for a staff one. The typed values are the same for everybody.
+         */
+        DocumentBulkGenerate: {
+            purpose?: string;
+            /** @description Values of the template's manual fields, by key, such as manual.conduct. */
+            manual?: {
+                [key: string]: string;
+            };
+            /** Format: uuid */
+            document_template_id: string;
+            /** Format: uuid */
+            section_id?: string;
+            /** Format: uuid */
+            class_id?: string;
+            /** Format: uuid */
+            department_id?: string;
+            student_ids?: string[];
+            staff_ids?: string[];
+        };
+        /**
+         * @description 202: `GET /jobs/{job_id}` follows it. Its result counts the drafts made and lists each
+         *     person without one under `failures`, with `subject_id`, `code` and `message`. A job that stops
+         *     part-way fails, and its result then holds only `total` and `generated`.
+         */
+        DocumentBulkGenerateAccepted: {
+            /** Format: uuid */
+            job_id: string;
+            status: string;
+        };
+        DocumentBulkIds: {
+            ids: string[];
+        };
+        DocumentBulkIssueResult: {
+            results: components["schemas"]["DocumentBulkOutcome"][];
+            /**
+             * Format: uuid
+             * @description `GET /jobs/{render_job_id}` follows the PDFs. Null when nothing was issued.
+             */
+            render_job_id: string | null;
         };
         DocumentBulkOutcome: {
             /** Format: uuid */
@@ -17738,6 +18375,47 @@ export interface components {
          */
         InviteRequest: {
             role_ids?: string[];
+        };
+        /** @description A report with no filters. */
+        IssuanceExport: {
+            /**
+             * Format: date
+             * @description First day, in the school's time zone.
+             */
+            start_date: string;
+            /**
+             * Format: date
+             * @description Last day, included.
+             */
+            end_date: string;
+            certificate_type?: components["schemas"]["CertificateCategoryEnum"];
+            /**
+             * Format: uuid
+             * @description Holders in this class in the certificate's session.
+             */
+            class_id?: string;
+            /**
+             * Format: uuid
+             * @description Holders in this section in the certificate's session.
+             */
+            section_id?: string;
+            /**
+             * Format: uuid
+             * @description The user who issued the certificate.
+             */
+            issued_by?: string;
+            /** @default csv */
+            format: components["schemas"]["FormatEnum"];
+        };
+        IssuanceReportRow: {
+            serial_number: string;
+            certificate_type: components["schemas"]["CertificateCategoryEnum"];
+            holder_name: string;
+            /** Format: date */
+            issued_on: string;
+            issued_by: string | null;
+            is_duplicate: boolean;
+            status: components["schemas"]["IssuedCertificateStatusEnum"];
         };
         IssueCopy: {
             /** Format: uuid */
@@ -22393,6 +23071,16 @@ export interface components {
          * @enum {string}
          */
         PaymentStatusEnum: "pending" | "confirmed" | "failed" | "reversed";
+        PendingAgeingReportRow: {
+            template_name: string;
+            certificate_type: components["schemas"]["CertificateCategoryEnum"];
+            holder_name: string;
+            current_level: number | null;
+            level_count: number;
+            /** Format: date */
+            submitted_on: string;
+            days_waiting: number;
+        };
         /**
          * @description `periods` — one slot of the bell schedule (§5.1).
          *
@@ -23378,6 +24066,21 @@ export interface components {
          * @enum {string}
          */
         QuestionTypeEnum: "mcq" | "true_false" | "short_answer" | "long_answer" | "fill_blank" | "numerical";
+        /** @description A report with no filters. */
+        RangeExport: {
+            /**
+             * Format: date
+             * @description First day, in the school's time zone.
+             */
+            start_date: string;
+            /**
+             * Format: date
+             * @description Last day, included.
+             */
+            end_date: string;
+            /** @default csv */
+            format: components["schemas"]["FormatEnum"];
+        };
         /** @description `:suspend` and `:restore`: a reason is required (§11), and audited. */
         Reason: {
             reason: string;
@@ -23562,6 +24265,11 @@ export interface components {
             published: number;
             published_ids: string[];
         };
+        /** @description A report with no filters. */
+        ReportExport: {
+            /** @default csv */
+            format: components["schemas"]["FormatEnum"];
+        };
         /** @description ⚿ `POST /refunds` — §7.3 step one. */
         RequestRefund: {
             /** Format: uuid */
@@ -23742,6 +24450,17 @@ export interface components {
         };
         ReviewApplication: {
             review_notes?: string;
+        };
+        RevocationReportRow: {
+            serial_number: string;
+            certificate_type: components["schemas"]["CertificateCategoryEnum"];
+            holder_name: string;
+            /** Format: date */
+            issued_on: string;
+            /** Format: date */
+            revoked_on: string;
+            revoked_by: string | null;
+            reason: string;
         };
         /** @description `rooms` — physical rooms, labs and halls (§5.4). */
         Room: {
@@ -25432,6 +26151,32 @@ export interface components {
          * @enum {string}
          */
         TeacherSubstitutionStatusEnum: "proposed" | "confirmed" | "declined" | "completed" | "cancelled";
+        /** @description AI-drafted wording for the editor. `ai_generated` is always true, and nothing is saved. */
+        TemplateDraft: {
+            body_html: string;
+            /** @description The fields the wording uses, as a save must declare them. */
+            merge_fields: components["schemas"]["TemplateMergeField"][];
+            model: string;
+            prompt_version: string;
+            /** Format: uuid */
+            ai_request_id: string;
+            ai_generated: boolean;
+        };
+        TemplateDraftMeta: {
+            budget_warning: boolean;
+        };
+        TemplateDraftRequest: {
+            category: components["schemas"]["CertificateCategoryEnum"];
+            subject_type: components["schemas"]["CertificateSubjectTypeEnum"];
+            /** @description Blank: the school's default language. */
+            locale?: string;
+            /** @description What the wording should say. Sent to the AI provider, so leave out names. */
+            instructions: string;
+        };
+        TemplateDraftResponse: {
+            data: components["schemas"]["TemplateDraft"];
+            meta: components["schemas"]["TemplateDraftMeta"];
+        };
         TemplateHeader: {
             /** @default true */
             show_logo: boolean;
@@ -25480,6 +26225,18 @@ export interface components {
             readonly merge_fields: components["schemas"]["TemplateMergeField"][];
             readonly header_config: components["schemas"]["TemplateHeader"];
             readonly signatory_config: components["schemas"]["TemplateSignatory"][];
+        };
+        TemplateUsageReportRow: {
+            template_name: string;
+            template_code: string;
+            certificate_type: components["schemas"]["CertificateCategoryEnum"];
+            /** @description Blank: the school's default language. */
+            locale: string;
+            version: number;
+            /** @description Documents made, duplicates included. */
+            generated_count: number;
+            /** @description Those of them that were issued. */
+            issued_count: number;
         };
         /** @description A school as the console shows it: identity, contact and lifecycle columns. */
         Tenant: {
@@ -29150,6 +29907,313 @@ export interface operations {
             };
         };
     };
+    certificate_reports_issuance_list: {
+        parameters: {
+            query: {
+                /**
+                 * @description * `bonafide` - Bonafide certificate
+                 *     * `transfer_certificate` - Transfer certificate
+                 *     * `character_certificate` - Character certificate
+                 *     * `staff_experience_letter` - Experience letter
+                 *     * `staff_appointment_letter` - Appointment letter
+                 *     * `staff_noc` - No objection certificate
+                 *     * `custom` - Custom
+                 */
+                certificate_type?: "bonafide" | "transfer_certificate" | "character_certificate" | "staff_experience_letter" | "staff_appointment_letter" | "staff_noc" | "custom";
+                /** @description Holders in this class in the certificate's session. */
+                class_id?: string;
+                /** @description Last day, included. */
+                end_date: string;
+                /** @description The user who issued the certificate. */
+                issued_by?: string;
+                /** @description Holders in this section in the certificate's session. */
+                section_id?: string;
+                /** @description First day, in the school's time zone. */
+                start_date: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IssuanceReportRow"][];
+                };
+            };
+            /** @description A job resource; poll GET /jobs/{id}. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "certificate_reports_issuance_exports_:download_retrieve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertificateDownload"];
+                };
+            };
+        };
+    };
+    "certificate_reports_issuance:export_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IssuanceExport"];
+            };
+        };
+        responses: {
+            /** @description A job resource; poll GET /jobs/{id}. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    certificate_reports_pending_ageing_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PendingAgeingReportRow"][];
+                };
+            };
+            /** @description A job resource; poll GET /jobs/{id}. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "certificate_reports_pending_ageing_exports_:download_retrieve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertificateDownload"];
+                };
+            };
+        };
+    };
+    "certificate_reports_pending_ageing:export_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ReportExport"];
+            };
+        };
+        responses: {
+            /** @description A job resource; poll GET /jobs/{id}. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    certificate_reports_revocations_list: {
+        parameters: {
+            query: {
+                /** @description Last day, included. */
+                end_date: string;
+                /** @description First day, in the school's time zone. */
+                start_date: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RevocationReportRow"][];
+                };
+            };
+            /** @description A job resource; poll GET /jobs/{id}. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "certificate_reports_revocations_exports_:download_retrieve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertificateDownload"];
+                };
+            };
+        };
+    };
+    "certificate_reports_revocations:export_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RangeExport"];
+            };
+        };
+        responses: {
+            /** @description A job resource; poll GET /jobs/{id}. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    certificate_reports_template_usage_list: {
+        parameters: {
+            query: {
+                /** @description Last day, included. */
+                end_date: string;
+                /** @description First day, in the school's time zone. */
+                start_date: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateUsageReportRow"][];
+                };
+            };
+            /** @description A job resource; poll GET /jobs/{id}. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "certificate_reports_template_usage_exports_:download_retrieve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertificateDownload"];
+                };
+            };
+        };
+    };
+    "certificate_reports_template_usage:export_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RangeExport"];
+            };
+        };
+        responses: {
+            /** @description A job resource; poll GET /jobs/{id}. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     certificate_settings_retrieve: {
         parameters: {
             query?: never;
@@ -30451,6 +31515,29 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PaginatedCertificateApproverRoleList"];
+                };
+            };
+        };
+    };
+    "document_templates:draft_with_ai_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TemplateDraftRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateDraftResponse"];
                 };
             };
         };
@@ -33324,6 +34411,81 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CertificateBulkApproveResult"];
+                };
+            };
+        };
+    };
+    "generated_documents:bulk_generate_create": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A repeat with the same key within 24 hours gets the first answer again. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DocumentBulkGenerate"];
+            };
+        };
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentBulkGenerateAccepted"];
+                };
+            };
+        };
+    };
+    "generated_documents:bulk_issue_create": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A repeat with the same key within 24 hours gets the first answer again. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DocumentBulkIds"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentBulkIssueResult"];
+                };
+            };
+        };
+    };
+    "generated_documents:bulk_submit_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DocumentBulkIds"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertificateBulkSubmitResult"];
                 };
             };
         };

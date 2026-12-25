@@ -21,6 +21,9 @@ TEMPLATE_CODE_LENGTH = 60
 TEMPLATE_VERSION_CONSTRAINT = "document_templates_unique_version"
 # `request_certificate` tells a second open request from any other integrity error by this name.
 ONE_OPEN_REQUEST_CONSTRAINT = "generated_documents_one_open_request"
+# `bulk.services` tells a repeated bulk job from any other integrity error by these names.
+ONE_PER_BATCH_STUDENT_CONSTRAINT = "generated_documents_one_per_batch_student"
+ONE_PER_BATCH_STAFF_CONSTRAINT = "generated_documents_one_per_batch_staff"
 
 
 class TemplateCategory(models.TextChoices):
@@ -284,6 +287,17 @@ class GeneratedDocument(SubjectScopedModel):
                     status__in=OPEN_DOCUMENT_STATUSES,
                     deleted_at__isnull=True,
                 ),
+            ),
+            # `batch_job` is emptied when the old job is pruned, so an empty one never clashes.
+            models.UniqueConstraint(
+                fields=["tenant", "batch_job", "student"],
+                name=ONE_PER_BATCH_STUDENT_CONSTRAINT,
+                condition=Q(batch_job__isnull=False, student__isnull=False),
+            ),
+            models.UniqueConstraint(
+                fields=["tenant", "batch_job", "staff"],
+                name=ONE_PER_BATCH_STAFF_CONSTRAINT,
+                condition=Q(batch_job__isnull=False, staff__isnull=False),
             ),
         ]
         indexes = [

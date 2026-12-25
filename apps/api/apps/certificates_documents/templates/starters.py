@@ -23,7 +23,8 @@ class StarterTemplate:
     )
 
 
-def _record(*keys: str) -> list[dict]:
+def record_fields(*keys: str) -> list[dict]:
+    """Record fields as a template declares them."""
     return [
         {
             "key": key,
@@ -64,7 +65,7 @@ STARTERS: tuple[StarterTemplate, ...] = (
             "student of {{tenant.name}} in {{student.class_name}} for the academic session "
             "{{session.name}}.</p><p>Date: {{document.date}}</p>"
         ),
-        merge_fields=_record(
+        merge_fields=record_fields(
             "student.full_name",
             "student.father_name",
             "student.admission_no",
@@ -95,7 +96,7 @@ STARTERS: tuple[StarterTemplate, ...] = (
             + "<p>Date: {{document.date}}</p>"
         ),
         merge_fields=[
-            *_record(
+            *record_fields(
                 "student.full_name",
                 "student.admission_no",
                 "student.father_name",
@@ -122,7 +123,9 @@ STARTERS: tuple[StarterTemplate, ...] = (
             "<p>Date: {{document.date}}</p>"
         ),
         merge_fields=[
-            *_record("student.full_name", "student.father_name", "tenant.name", "document.date"),
+            *record_fields(
+                "student.full_name", "student.father_name", "tenant.name", "document.date"
+            ),
             _manual("conduct", "Character and conduct", required=True),
         ],
     ),
@@ -138,7 +141,7 @@ STARTERS: tuple[StarterTemplate, ...] = (
             "worked at {{tenant.name}} as {{staff.designation}} from {{staff.joining_date}} to "
             "{{staff.exit_date}}.</p><p>Date: {{document.date}}</p>"
         ),
-        merge_fields=_record(
+        merge_fields=record_fields(
             "staff.full_name",
             "staff.employee_number",
             "tenant.name",
@@ -161,7 +164,7 @@ STARTERS: tuple[StarterTemplate, ...] = (
             "<p>{{manual.terms}}</p><p>Date: {{document.date}}</p>"
         ),
         merge_fields=[
-            *_record(
+            *record_fields(
                 "staff.full_name",
                 "staff.designation",
                 "tenant.name",
@@ -184,7 +187,7 @@ STARTERS: tuple[StarterTemplate, ...] = (
             "<strong>{{staff.full_name}}</strong>, {{staff.designation}}, for the following "
             "purpose: {{document.purpose}}.</p><p>Date: {{document.date}}</p>"
         ),
-        merge_fields=_record(
+        merge_fields=record_fields(
             "tenant.name",
             "staff.full_name",
             "staff.designation",

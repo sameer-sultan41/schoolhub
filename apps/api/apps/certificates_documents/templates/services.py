@@ -15,10 +15,6 @@ from django.db import IntegrityError, transaction
 from rest_framework.exceptions import ValidationError
 
 from apps.certificates_documents.integrity import violates
-from apps.certificates_documents.merge.placeholders import (
-    assert_body_is_valid,
-    assert_no_placeholder_in_a_tag,
-)
 from apps.certificates_documents.models import (
     TEMPLATE_VERSION_CONSTRAINT,
     DocumentTemplate,
@@ -28,11 +24,7 @@ from apps.certificates_documents.models import (
 )
 from apps.certificates_documents.rendering.images import ImageUnavailable, read_image
 from apps.certificates_documents.rendering.layout import NameSource
-from apps.certificates_documents.templates.sanitise import (
-    assert_nesting_is_shallow,
-    assert_tables_are_narrow,
-    clean_body,
-)
+from apps.certificates_documents.templates.body import checked_body
 from apps.certificates_documents.templates.serial_format import assert_serial_format_is_valid
 from apps.certificates_documents.uploads import SIGNATURE
 from core.api.exceptions import DomainRuleViolation
@@ -255,12 +247,7 @@ def _checked_content(
     _assert_subject_rules(values)
     if values["serial_format"]:
         assert_serial_format_is_valid(values["serial_format"])
-    # Checked before cleaning as well, because cleaning drops some attributes silently.
-    assert_no_placeholder_in_a_tag(values["body_html"])
-    body = clean_body(values["body_html"])
-    assert_nesting_is_shallow(body)
-    assert_tables_are_narrow(body)
-    assert_body_is_valid(body, values["merge_fields"], subject_type)
+    body = checked_body(values["body_html"], values["merge_fields"], subject_type)
     return {
         **{field: values[field] for field in CONTENT_FIELDS},
         "body_html": body,
@@ -272,12 +259,16 @@ def _checked_content(
     }
 
 
-def _assert_subject_rules(values: dict) -> None:
-    category, subject_type = values["category"], values["subject_type"]
-    if subject_type not in CATEGORY_SUBJECTS[category]:
+def assert_category_fits(category: str, subject_type: str) -> None:
+    if subject_type not in CATEGORY_SUBJECTS[TemplateCategory(category)]:
         raise DomainRuleViolation(
             {"subject_type": f"A {category} template is not about a {subject_type}."}
         )
+
+
+def _assert_subject_rules(values: dict) -> None:
+    category, subject_type = values["category"], values["subject_type"]
+    assert_category_fits(category, subject_type)
     if not values["requires_approval"] and category not in AUTO_APPROVABLE_CATEGORIES:
         raise DomainRuleViolation(
             {"requires_approval": "Only bonafide certificates can be issued without approval."}

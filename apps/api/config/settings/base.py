@@ -715,6 +715,8 @@ CELERY_TASK_ROUTES = {
     "apps.certificates_documents.tasks.notify_certificate_issued": {"queue": "transactional"},
     "apps.certificates_documents.tasks.notify_certificate_revoked": {"queue": "transactional"},
     "apps.certificates_documents.tasks.render_certificates_task": {"queue": "bulk"},
+    "apps.certificates_documents.tasks.bulk_generate_task": {"queue": "bulk"},
+    "apps.certificates_documents.tasks.export_certificate_report_task": {"queue": "bulk"},
     # Opening and recomputing every staff member's leave balances: nobody is waiting on it.
     "apps.hr_leave.tasks.*": {"queue": "bulk"},
     "core.idempotency.tasks.*": {"queue": "bulk"},
@@ -984,6 +986,9 @@ PLATFORM_HANDOFF_CODE_TTL_SECONDS = env.int("PLATFORM_HANDOFF_CODE_TTL_SECONDS",
 # Hard time limit of a tenant export (`export_tenant`); its soft limit is a minute earlier. A
 # job in flight longer than this is treated as lost, failed, and replaced by the next `:export`.
 PLATFORM_EXPORT_TIME_LIMIT_SECONDS = env.int("PLATFORM_EXPORT_TIME_LIMIT_SECONDS", default=14400)
+# Hard time limit of one job making certificate PDFs; its soft limit is a minute earlier. Sized
+# for the 100 certificates of one bulk issue.
+CERTIFICATE_RENDER_TIME_LIMIT_SECONDS = 1800
 # Shared secret of the billing provider's webhook. Empty = the webhook answers 503.
 PLATFORM_BILLING_WEBHOOK_SECRET = env("PLATFORM_BILLING_WEBHOOK_SECRET", default="")
 # Billing providers whose webhook is accepted (apps/platform_admin/billing). Empty by default,

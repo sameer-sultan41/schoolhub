@@ -1,8 +1,10 @@
 """Routes for `/document-templates` and the built-in catalogues (module doc §16)."""
 
+from django.db import transaction
 from django.urls import path
 from rest_framework.routers import SimpleRouter
 
+from apps.certificates_documents.templates.draft_view import TemplateDraftView
 from apps.certificates_documents.templates.viewset import (
     CertificateMergeFieldsView,
     DocumentTemplateViewSet,
@@ -33,6 +35,12 @@ urlpatterns = [
         "document-templates/<uuid:pk>:preview",
         DocumentTemplateViewSet.as_view({"post": "preview"}),
         name="document-templates-preview",
+    ),
+    # The gateway calls the provider with no transaction open (`draft_view`).
+    path(
+        "document-templates:draft-with-ai",
+        transaction.non_atomic_requests(TemplateDraftView.as_view()),
+        name="document-templates-draft-with-ai",
     ),
     path("certificate-merge-fields", CertificateMergeFieldsView.as_view()),
     path("document-template-starters", TemplateStartersView.as_view()),

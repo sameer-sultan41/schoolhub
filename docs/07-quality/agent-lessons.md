@@ -984,6 +984,16 @@
 - **Mistake.** `:issue-duplicate` looked the `Idempotency-Key` up first and locked the certificate inside the action. Two requests with one key at the same moment both found no record, so they made two duplicates (certificates PR D review). The test sent the two one after the other, which passes either way.
 - **Check.** For an action that no constraint makes unique, open a transaction, lock the row, then call `replay_or_execute` inside it. Test it through the endpoint with both callers sharing one key and one transaction held open (L30), and compare the two answers.
 
+### L171. A lock order sorts by the key that is locked
+
+- **Mistake.** `:bulk-issue` sorted its documents by the template's serial format, but the counter's key is that format with the student's session and the year filled in. Two batches with students of two sessions could take the counters in opposite orders and deadlock (certificates PR E review).
+- **Check.** Find the exact key of the row being locked and sort by it, with the function that builds the key, never a second copy of its rules or a value that usually matches. Test it with two connections that need the same two keys in opposite row orders (L30).
+
+### L172. `AuditLog.objects` returns every tenant's rows
+
+- **Mistake.** A cross-tenant test expected no `AuditLog` row for the other school, but `AuditLog` keeps a plain manager because platform rows have no tenant. The query also returned the caller's own row, and the test failed in CI (certificates PR E).
+- **Check.** An isolation test on `AuditLog` asserts the `tenant_id` of the rows it finds. Before you rely on a tenant-scoped manager, open the model and read its base class and manager.
+
 ### L180. A skip-if-exists check with no unique index behind it needs a lock taken before the check
 
 - **Mistake.** The catalogue import looked for a title by name, authors and edition and created it when absent. No unique index covers those columns, so two imports running at once each found nothing and created the title twice (library PR D, review of the import task).

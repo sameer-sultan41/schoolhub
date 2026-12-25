@@ -7,6 +7,8 @@ import uuid
 from django.db import IntegrityError, connection, transaction
 
 from apps.certificates_documents.models import (
+    ONE_PER_BATCH_STAFF_CONSTRAINT,
+    ONE_PER_BATCH_STUDENT_CONSTRAINT,
     CertificateApproval,
     CertificateStatus,
     CertificateVerificationRoute,
@@ -34,6 +36,7 @@ from apps.certificates_documents.tests.factories import (
     UserFactory,
 )
 from core.approvals.chain import STEP_ANY
+from core.jobs.services import create_job
 from core.tenancy.context import tenant_context
 
 
@@ -144,6 +147,42 @@ class DocumentConstraintTests(CertificateModelTestCase):
             transaction.atomic(),
         ):
             CertificateApproval.objects.create(**step)
+
+    def test_a_batch_has_one_document_per_person(self) -> None:
+        def batch():
+            return create_job(
+                tenant_id=self.tenant.id, job_type="test", payload={}, actor_id=self.user.pk
+            )
+
+        for constraint, subject in (
+            (
+                ONE_PER_BATCH_STUDENT_CONSTRAINT,
+                {"document_template": self.student_template, "student": self.student},
+            ),
+            (
+                ONE_PER_BATCH_STAFF_CONSTRAINT,
+                {
+                    "document_template": self.staff_template,
+                    "subject_type": SubjectType.STAFF,
+                    "staff": self.staff,
+                },
+            ),
+        ):
+            with self.subTest(constraint):
+                values = {"tenant": self.tenant, **subject}
+                job = batch()
+                GeneratedDocumentFactory(batch_job=job, **values)
+
+                with (
+                    self.assertRaisesMessage(IntegrityError, constraint),
+                    transaction.atomic(),
+                ):
+                    GeneratedDocumentFactory(batch_job=job, **values)
+
+                # Another batch, and documents of no batch or of a pruned one, never clash.
+                GeneratedDocumentFactory(batch_job=batch(), **values)
+                GeneratedDocumentFactory(batch_job=None, **values)
+                GeneratedDocumentFactory(batch_job=None, **values)
 
 
 class RegistryConstraintTests(CertificateModelTestCase):

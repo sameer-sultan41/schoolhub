@@ -1,5 +1,6 @@
 """Upload purposes owned by the certificates_documents module."""
 
+from core.exports import tabular
 from core.files.purposes import MEGABYTE, registry
 
 # module_gated: a signature image is not something every holder of platform.file.view may fetch.
@@ -18,5 +19,14 @@ CERTIFICATE_PDF = registry.register(
     "Frozen PDF of an issued certificate.",
     mime_types={"application/pdf"},
     max_size_bytes=10 * MEGABYTE,
+    module_gated=True,
+)
+
+# module_gated: a file may hold revocation reasons, so `reports` serves it, to its requester only.
+REPORT_EXPORT = registry.register(
+    "certificates.report-export",
+    "A certificate report exported by a job.",
+    mime_types={mime_type for mime_type, _ in tabular.FORMATS.values()},
+    max_size_bytes=25 * MEGABYTE,
     module_gated=True,
 )

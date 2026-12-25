@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime
+from collections.abc import Mapping
 
 from apps.certificates_documents.models import DocumentTemplate, TemplateCategory
 from apps.certificates_documents.templates.serial_format import MAX_SERIAL_LENGTH
@@ -28,16 +29,20 @@ def serial_format(template: DocumentTemplate) -> str:
     return template.serial_format or f"{prefix}/{{session}}/{{seq:05d}}"
 
 
-def allocate_serial(
-    template: DocumentTemplate, *, session_name: str, issued_on: datetime.date
-) -> str:
-    """The next number. Holds the counter's row lock until the caller's transaction ends.
-
-    A school with no session yet prints the year in its place.
-    """
-    pattern = serial_format(template)
+def serial_values(*, session_name: str, issued_on: datetime.date) -> dict[str, str]:
+    """What the format's tokens stand for. A school with no session yet prints the year instead."""
     year = str(issued_on.year)
-    values = {"session": session_name or year, "year": year}
+    return {"session": session_name or year, "year": year}
+
+
+def serial_series(template: DocumentTemplate, values: Mapping[str, str]) -> str:
+    """The key of the counter that `allocate_serial` locks for these values."""
+    return number_patterns.series_for(serial_format(template), values=values)
+
+
+def allocate_serial(template: DocumentTemplate, values: dict[str, str]) -> str:
+    """The next number. Holds the counter's row lock until the caller's transaction ends."""
+    pattern = serial_format(template)
     # Before the counter is read, whose key has its own column to fit.
     _assert_fits(number_patterns.render(pattern, values=values, sequence=1))
     serial = number_patterns.allocate(

@@ -9,9 +9,11 @@ from __future__ import annotations
 
 import logging
 import uuid
+from collections.abc import Sequence
 from functools import partial
 from typing import TYPE_CHECKING
 
+from celery.exceptions import SoftTimeLimitExceeded
 from django.db import transaction
 from django.utils import timezone
 
@@ -41,11 +43,17 @@ ALREADY_RENDERED = "This certificate already has its PDF, which is never replace
 
 
 def queue_render(certificate: IssuedCertificate, *, actor_id: uuid.UUID) -> BackgroundJob:
-    """Queue the PDF once the caller's transaction commits."""
+    return queue_renders([certificate], actor_id=actor_id)
+
+
+def queue_renders(
+    certificates: Sequence[IssuedCertificate], *, actor_id: uuid.UUID
+) -> BackgroundJob:
+    """Queue one job for all their PDFs, sent once the caller's transaction commits."""
     job = create_job(
-        tenant_id=certificate.tenant_id,
+        tenant_id=certificates[0].tenant_id,
         job_type=RENDER_JOB,
-        payload={"certificate_ids": [str(certificate.pk)]},
+        payload={"certificate_ids": [str(certificate.pk) for certificate in certificates]},
         actor_id=actor_id,
     )
     enqueue_job(job=job, task=render_certificates_task)
@@ -60,41 +68,63 @@ def retry_render(certificate: IssuedCertificate, *, actor_id: uuid.UUID) -> Back
 
 
 def render_job(job: BackgroundJob, *, actor_id: uuid.UUID) -> dict:
-    """Render each of the job's certificates that has no PDF; one failure does not stop the rest."""
+    """Render each of the job's certificates that has no PDF; one failure does not stop the rest.
+
+    Out of time, it stops and lists the certificates it did not finish under `remaining`.
+    """
     tenant_id = job.tenant_id
-    with tenant_atomic(tenant_id):
-        waiting = list(
+    waiting = _without_pdf(job)
+    rendered, last_progress = 0, 0
+    failures: list[dict[str, str]] = []
+    remaining: list[dict[str, str]] = []
+    try:
+        for done, (certificate_id, serial_number) in enumerate(waiting, start=1):
+            try:
+                rendered += render_certificate(
+                    certificate_id, tenant_id=tenant_id, actor_id=actor_id
+                )
+            except SoftTimeLimitExceeded:
+                raise
+            except Exception as exc:
+                # No message or traceback: a database error can quote the row's values.
+                logger.exception(
+                    "rendering certificate %s failed: %s",
+                    certificate_id,
+                    type(exc).__name__,
+                    exc_info=False,
+                )
+                reason = IMAGE_UNAVAILABLE if isinstance(exc, ImageUnavailable) else RENDER_FAILED
+                failures.append({**_named(certificate_id, serial_number), "reason": reason})
+            last_progress = update_progress_if_due(
+                job=job, done=done, total=len(waiting), last_written=last_progress
+            )
+    except SoftTimeLimitExceeded:
+        # Read again: the limit can fall just after a PDF was stored.
+        failed = {failure["certificate_id"] for failure in failures}
+        left = _without_pdf(job)
+        remaining = [_named(pk, serial) for pk, serial in left if str(pk) not in failed]
+        rendered = len(waiting) - len(left)
+    return {
+        "rendered": rendered,
+        "failed": len(failures),
+        "failures": failures,
+        "remaining": remaining,
+    }
+
+
+def _without_pdf(job: BackgroundJob) -> list[tuple[uuid.UUID, str]]:
+    with tenant_atomic(job.tenant_id):
+        return list(
             IssuedCertificate.objects.filter(
                 pk__in=job.payload["certificate_ids"], generated_document__file__isnull=True
             )
             .order_by("issued_at", "id")
             .values_list("pk", "serial_number")
         )
-    rendered, last_progress = 0, 0
-    failures: list[dict[str, str]] = []
-    for done, (certificate_id, serial_number) in enumerate(waiting, start=1):
-        try:
-            rendered += render_certificate(certificate_id, tenant_id=tenant_id, actor_id=actor_id)
-        except Exception as exc:
-            # No message or traceback: a database error can quote the row's values.
-            logger.exception(
-                "rendering certificate %s failed: %s",
-                certificate_id,
-                type(exc).__name__,
-                exc_info=False,
-            )
-            reason = IMAGE_UNAVAILABLE if isinstance(exc, ImageUnavailable) else RENDER_FAILED
-            failures.append(
-                {
-                    "certificate_id": str(certificate_id),
-                    "serial_number": serial_number,
-                    "reason": reason,
-                }
-            )
-        last_progress = update_progress_if_due(
-            job=job, done=done, total=len(waiting), last_written=last_progress
-        )
-    return {"rendered": rendered, "failed": len(failures), "failures": failures}
+
+
+def _named(certificate_id: uuid.UUID, serial_number: str) -> dict[str, str]:
+    return {"certificate_id": str(certificate_id), "serial_number": serial_number}
 
 
 def render_certificate(

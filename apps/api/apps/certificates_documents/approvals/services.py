@@ -14,7 +14,6 @@ from typing import Any, NamedTuple
 from django.db import transaction
 from django.db.models import Exists, OuterRef, Q, QuerySet, prefetch_related_objects
 from django.utils import timezone
-from rest_framework.exceptions import APIException
 
 from apps.certificates_documents.approvals import steps
 from apps.certificates_documents.approvals.directory import ApproverDirectory
@@ -26,6 +25,7 @@ from apps.certificates_documents.approvals.eligibility import (
     decidable_documents,
     step_refusal,
 )
+from apps.certificates_documents.bulk.outcomes import run_each
 from apps.certificates_documents.documents.rules import assert_subject_eligible
 from apps.certificates_documents.documents.services import (
     TEMPLATE_NOT_ACTIVE,
@@ -58,8 +58,6 @@ from core.rbac.permissions import effective_permission_keys, scope_queryset
 
 logger = logging.getLogger(__name__)
 
-BULK_APPROVE_MAX = 100
-
 _note_length = CertificateApproval._meta.get_field("note").max_length
 assert _note_length is not None  # a CharField always has one
 MAX_NOTE_LENGTH: int = _note_length
@@ -76,10 +74,6 @@ PREPARER_CHOOSES = (
 )
 CANNOT_APPROVE = "This person cannot approve certificates."
 NOT_DECIDED = "This document could not be decided."
-
-REFUSED = "refused"
-NOT_FOUND = "not_found"
-FAILED = "failed"
 
 
 class StepChange(NamedTuple):
@@ -108,7 +102,12 @@ def visible_documents(
 
 
 @transaction.atomic
-def submit(document: GeneratedDocument, *, actor_id: uuid.UUID) -> Change:
+def submit(
+    document: GeneratedDocument,
+    *,
+    actor_id: uuid.UUID,
+    directory: ApproverDirectory | None = None,
+) -> Change:
     """Freeze a draft's values and send it to its first approver, or approve it if it needs none."""
     row = lock_document(document)
     before = copy.copy(row)
@@ -138,7 +137,7 @@ def submit(document: GeneratedDocument, *, actor_id: uuid.UUID) -> Change:
     )
     if row.status == DocumentStatus.PENDING_APPROVAL:
         _create_steps(row, actor_id)
-        if steps.advance(row, ApproverDirectory(row.tenant_id)) is None:
+        if steps.advance(row, directory or ApproverDirectory(row.tenant_id)) is None:
             raise DomainRuleViolation({"status": NOBODY_CAN_APPROVE})
         _tell_approvers(row)
     return Change(before, row)
@@ -254,41 +253,22 @@ def bulk_approve(
     ``on_approved`` runs in the savepoint, so an error it raises undoes the approval. `record_audit`
     raises none: when its row cannot be written, the approval stays.
     """
-    outcomes: dict[uuid.UUID, dict[str, Any]] = {}
-    # One lock order for every caller, so two overlapping batches cannot deadlock.
-    for document in sorted(documents, key=lambda row: row.pk):
-        try:
-            with transaction.atomic():
-                change = decide(
-                    document,
-                    actor_id=actor_id,
-                    level=levels[document.pk],
-                    approve=True,
-                    note=note,
-                    directory=directory,
-                )
-                on_approved(change)
-        except APIException as exc:
-            code = str(exc.default_code)
-            outcomes[document.pk] = bulk_outcome(document.pk, REFUSED, code, _message(exc))
-        except Exception as exc:
-            # No message or traceback: a database error can quote the row's merge values.
-            logger.exception(
-                "bulk approval of document %s failed: %s",
-                document.pk,
-                type(exc).__name__,
-                exc_info=False,
-            )
-            outcomes[document.pk] = bulk_outcome(document.pk, FAILED, "server_error", NOT_DECIDED)
-        else:
-            outcomes[document.pk] = bulk_outcome(document.pk, change.after.status)
-    return outcomes
 
+    def approve(document: GeneratedDocument) -> str:
+        change = decide(
+            document,
+            actor_id=actor_id,
+            level=levels[document.pk],
+            approve=True,
+            note=note,
+            directory=directory,
+        )
+        on_approved(change)
+        return change.after.status
 
-def bulk_outcome(
-    document_id: uuid.UUID, outcome: str, code: str | None = None, message: str | None = None
-) -> dict[str, Any]:
-    return {"id": document_id, "outcome": outcome, "code": code, "message": message}
+    return run_each(
+        documents, approve, what="bulk approval", failed_message=NOT_DECIDED, log=logger
+    )
 
 
 def _lock_step(
@@ -348,10 +328,3 @@ def _tell_preparers(row: GeneratedDocument) -> None:
         lambda: notify_certificate_rejected.delay(tenant_id=tenant_id, document_id=document_id),
         robust=True,
     )
-
-
-def _message(exc: APIException) -> str:
-    detail: object = exc.detail
-    while isinstance(detail, dict | list) and detail:
-        detail = next(iter(detail.values())) if isinstance(detail, dict) else detail[0]
-    return str(detail) if detail else str(exc.default_detail)

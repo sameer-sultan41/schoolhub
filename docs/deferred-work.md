@@ -560,9 +560,11 @@ either this file or `project-status.md`.
     go-live item above is what closes this.
   - **`ai-evals` scores one feature on a pull request.** The workflow's `FEATURE` defaults to
     `fees.report-summary` for every trigger but a hand-run dispatch, so a PR that changes
-    `hr_leave/ai.py` or `library/ai.py`, or their prompts, scores the fees suite, not
-    `hr.report-summary` (AI-HRL-03) or `library.catalogue-search` (AI-LIB-02). Their golden sets
-    exist; neither has a committed `baseline.json`. Score every registered suite (a
+    `hr_leave/ai.py`, `library/ai.py` or `certificates_documents/ai.py`, or their prompts, scores
+    the fees suite, not `hr.report-summary` (AI-HRL-03), `library.catalogue-search` (AI-LIB-02) or
+    `ai.certificate-template-draft` (AI-CRT-02). Their golden sets exist; none has a committed
+    `baseline.json`, and the certificate set has never been run because the `ai-evals` environment
+    has no key. Score every registered suite (a
     matrix over `eval_suites.keys()`) before any of these flags is turned on.
   - **The two report summaries leave little room for thinking.** `fees.report-summary` and `hr.report-summary` cap an answer at 600 tokens and state no `effort`, so the model thinks at its default level inside that cap, and a long think cuts the answer off (a 503, still billed). Their first eval run shows how often: a cut-off case prints `stop_reason=max_tokens`. Then set `effort` and the cap for each ([ai-governance.md](04-ai/ai-governance.md) §5).
   - **Any label can cancel an `ai-evals` run.** Every `labeled` event starts the workflow. The
@@ -2987,13 +2989,18 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
   `/files/{id}` refuses them, and this module has no download route of its own. The image shows
   only in `:preview`, to a holder of `certificates.template.update`. Add a route when the template
   editor needs a thumbnail.
-- **A limit on the pages of a rendered certificate.** Extreme `padding`, `line-height` or
-  `font-size` values can make a short body fill any number of pages
-  ([ADR-0049](decisions/0049-school-written-templates-are-untrusted-html.md)). A `:preview` is
-  stopped only by gunicorn's default 30-second worker timeout, which kills one of three workers.
-  An issued PDF renders in a Celery task, which has no time limit of its own for this. Limit the
-  CSS values on save, or give both renders a time limit. Do it before issue renders in bulk, or
-  when a preview timeout appears in the logs.
+- **A time limit of its own for a certificate preview.** Sizes in a template's styles are limited on
+  save, and the job that makes issued PDFs has a time limit
+  ([ADR-0049](decisions/0049-school-written-templates-are-untrusted-html.md)). A `:preview` still
+  renders inside the request, stopped only by gunicorn's default 30-second worker timeout, which
+  kills one of three workers. Move it to a job when a preview timeout appears in the logs.
+- **Restarting a bulk certificate job.** Nothing restarts a job. One that breaks part-way fails and
+  says how many drafts it made; a worker killed outright leaves it `running` and says nothing.
+  Sending `:bulk-generate` again is a new job, which makes a second draft for anyone who already
+  has one. The code would let the same job run again without second drafts, so add a restart, or a
+  sweep for lost jobs, in `core/jobs`, where every module needs it.
+- **One notice for a bulk submission.** Submitting 100 certificates sends their approver 100
+  notices, because `core.notifications` has one source record per notice. Group them when it can.
 - **An "issued" notice lost while the queue is down.** If the broker cannot be reached just after a
   certificate's PDF is stored, the PDF is kept but nobody is told, and `:render` refuses because
   the PDF exists. Add a sweep that queues `notify_certificate_issued` for stored PDFs without a
@@ -3006,3 +3013,18 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
   savepoint, but the request is one transaction, so the first of 100 documents stays locked until
   the last is decided, and another decision on it waits. Move it to a job if that wait shows in the
   request times.
+- **A report export outlives a narrower scope for up to 24 hours.** The file keeps the rows its
+  requester could read when it was made. If their campus or section changes within the 24 hours it
+  can be downloaded, they can still get those rows; losing the report's key closes it at once.
+  Compare the scope at download with the scope at export if a school needs it closed sooner.
+- **Deleting old report exports from storage.** After 24 hours nobody can download an export, but
+  its stored file and its `files` row stay for good. Add a retention sweep in `core/files` that
+  deletes the files of a purpose after its period.
+- **Limits for large report exports.** A CSV or Excel export has no row cap, its task has no time
+  limit, and the pending-ageing report takes no date range, so one large school can hold a `bulk`
+  worker and its memory for a long time. HR, attendance, fees and exam reports export the same way,
+  so add the cap and the time limit in one shared place (`core/exports`), not in each module.
+- **A lower limit for one slow certificate.** A template within the style limits can still take a
+  `bulk` worker up to the whole 30-minute limit of a render job for a single certificate, and
+  `:render` can ask for it again. Give jobs with one certificate a lower limit, or cap the pages of
+  a certificate.

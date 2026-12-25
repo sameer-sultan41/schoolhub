@@ -17,6 +17,7 @@ MAX_BODY_LENGTH = 100_000
 MAX_MERGE_FIELDS = 60
 MAX_SIGNATORIES = 4
 MAX_LABEL_LENGTH = 100
+MAX_INSTRUCTIONS_LENGTH = 1000
 
 _code = RegexValidator(
     r"\A[a-z0-9]+(?:[-_][a-z0-9]+)*\Z", "Use lowercase letters, digits, hyphens and underscores."
@@ -183,3 +184,42 @@ class TemplateStarterSerializer(serializers.Serializer):
     merge_fields = TemplateMergeFieldSerializer(many=True, read_only=True)
     header_config = TemplateHeaderSerializer(read_only=True)
     signatory_config = TemplateSignatorySerializer(many=True, read_only=True)
+
+
+class TemplateDraftRequestSerializer(serializers.Serializer):
+    category = serializers.ChoiceField(choices=TemplateCategory.choices)
+    subject_type = serializers.ChoiceField(choices=SubjectType.choices)
+    locale = serializers.CharField(
+        max_length=10,
+        required=False,
+        allow_blank=True,
+        default="",
+        validators=[_locale],
+        help_text="Blank: the school's default language.",
+    )
+    instructions = serializers.CharField(
+        max_length=MAX_INSTRUCTIONS_LENGTH,
+        help_text="What the wording should say. Sent to the AI provider, so leave out names.",
+    )
+
+
+class TemplateDraftSerializer(serializers.Serializer):
+    """AI-drafted wording for the editor. `ai_generated` is always true, and nothing is saved."""
+
+    body_html = serializers.CharField()
+    merge_fields = TemplateMergeFieldSerializer(
+        many=True, help_text="The fields the wording uses, as a save must declare them."
+    )
+    model = serializers.CharField()
+    prompt_version = serializers.CharField()
+    ai_request_id = serializers.UUIDField()
+    ai_generated = serializers.BooleanField()
+
+
+class TemplateDraftMetaSerializer(serializers.Serializer):
+    budget_warning = serializers.BooleanField()
+
+
+class TemplateDraftResponseSerializer(serializers.Serializer):
+    data = TemplateDraftSerializer()
+    meta = TemplateDraftMetaSerializer()

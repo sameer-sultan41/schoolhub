@@ -143,7 +143,7 @@ class GeneratedDocumentListSerializer(GeneratedDocumentSerializer):
     merge_data = None
 
 
-class _TypedValuesSerializer(serializers.Serializer):
+class TypedValuesSerializer(serializers.Serializer):
     purpose = serializers.CharField(max_length=MAX_PURPOSE_LENGTH, required=False, allow_blank=True)
     manual = serializers.DictField(
         child=serializers.CharField(max_length=MAX_MANUAL_LENGTH, allow_blank=True),
@@ -152,7 +152,7 @@ class _TypedValuesSerializer(serializers.Serializer):
     )
 
 
-class GeneratedDocumentCreateSerializer(_TypedValuesSerializer):
+class GeneratedDocumentCreateSerializer(TypedValuesSerializer):
     """`student_id` for a student template, `staff_id` for a staff one, neither for any other."""
 
     document_template_id = serializers.UUIDField()
@@ -160,7 +160,7 @@ class GeneratedDocumentCreateSerializer(_TypedValuesSerializer):
     staff_id = serializers.UUIDField(required=False, allow_null=True)
 
 
-class GeneratedDocumentUpdateSerializer(_TypedValuesSerializer):
+class GeneratedDocumentUpdateSerializer(TypedValuesSerializer):
     """`manual` changes only the fields it names; a blank value clears one."""
 
 

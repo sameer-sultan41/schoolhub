@@ -36,15 +36,16 @@ from apps.certificates_documents.approvals.serializers import (
     DocumentRejectSerializer,
     EligibleApproverSerializer,
 )
+from apps.certificates_documents.bulk.outcomes import in_order_sent
 from apps.certificates_documents.documents import services
 from apps.certificates_documents.documents.audit import (
     cancelled_state,
     decided_state,
     document_state,
     edited_state,
-    issued_state,
     reassigned_state,
-    submitted_state,
+    record_issued,
+    record_submitted,
 )
 from apps.certificates_documents.documents.filters import GeneratedDocumentFilterSet
 from apps.certificates_documents.documents.serializers import (
@@ -258,15 +259,9 @@ class GeneratedDocumentViewSet(
         template needs no approval is approved at once."""
         document = self.get_object()
         with transaction.atomic():
-            before, submitted = approval_services.submit(document, actor_id=request.user.pk)
-            record_audit(
-                request,
-                "submit",
-                submitted,
-                before=document_state(before),
-                after=submitted_state(before, submitted),
-            )
-        return ActionResponse.ok(self._state(submitted), message="Document submitted.")
+            change = approval_services.submit(document, actor_id=request.user.pk)
+            record_submitted(request, change)
+        return ActionResponse.ok(self._state(change.after), message="Document submitted.")
 
     @extend_schema(
         summary="Approve a document's current step",
@@ -338,10 +333,7 @@ class GeneratedDocumentViewSet(
             on_approved=lambda change: self._record_decision("approve", change),
             directory=self._directory,
         )
-        results = [
-            outcomes.get(pk) or approval_services.bulk_outcome(pk, approval_services.NOT_FOUND)
-            for pk in ids
-        ]
+        results = in_order_sent(ids, outcomes)
         return ActionResponse.ok(
             {"results": DocumentBulkOutcomeSerializer(results, many=True).data}
         )
@@ -362,17 +354,7 @@ class GeneratedDocumentViewSet(
             issued = registry_services.issue(
                 document, actor_id=request.user.pk, expires_at=expires_at
             )
-            record_audit(
-                request,
-                "issue",
-                issued.after,
-                before=document_state(issued.before),
-                after=issued_state(
-                    issued.after,
-                    issued.certificate,
-                    transfer_linked=issued.transfer_linked,
-                ),
-            )
+            record_issued(request, issued)
             job = pdfs.queue_render(issued.certificate, actor_id=request.user.pk)
             return ActionResponse.accepted(
                 str(job.pk),

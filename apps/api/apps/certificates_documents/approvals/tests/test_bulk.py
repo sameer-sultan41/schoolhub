@@ -10,12 +10,9 @@ from django.test.utils import CaptureQueriesContext
 
 from apps.certificates_documents.approvals import services, steps
 from apps.certificates_documents.approvals.eligibility import APPROVE_KEY, PREPARED_IT
-from apps.certificates_documents.approvals.services import (
-    BULK_APPROVE_MAX,
-    MOVED_ON,
-    NOT_DECIDED,
-)
+from apps.certificates_documents.approvals.services import MOVED_ON, NOT_DECIDED
 from apps.certificates_documents.approvals.tests.base import ANY, ApprovalAPITestCase
+from apps.certificates_documents.bulk.outcomes import BULK_MAX
 from apps.certificates_documents.documents import viewset
 from apps.certificates_documents.documents.tests.base import DOCUMENTS, PREPARER_KEYS
 from apps.certificates_documents.models import ApprovalStepDecision, DocumentStatus
@@ -180,14 +177,14 @@ class BulkApproveTests(ApprovalAPITestCase):
     def test_the_number_of_ids_is_limited(self) -> None:
         approver = self.approver()
         document = self.pending()
-        others = [uuid.uuid4() for _ in range(BULK_APPROVE_MAX)]
+        others = [uuid.uuid4() for _ in range(BULK_MAX)]
 
         self.assertEqual(self.bulk(approver, document.pk, *others).status_code, 400)
         self.assertEqual(self.bulk(approver).status_code, 400)
 
         self.assertEqual(self.decisions(document), [ApprovalStepDecision.PENDING])
         rows = self.results(approver, document.pk, *others[:-1])
-        self.assertEqual(len(rows), BULK_APPROVE_MAX)
+        self.assertEqual(len(rows), BULK_MAX)
 
     def test_it_needs_the_approve_key(self) -> None:
         self.approver()
