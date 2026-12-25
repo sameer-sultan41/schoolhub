@@ -21,4 +21,6 @@ REPORT_EXPORT = registry.register(
         "application/pdf",
     },
     max_size_bytes=50 * MEGABYTE,
+    # Signed only by `/transport-reports/exports/{job_id}:download`, for the requester.
+    module_gated=True,
 )

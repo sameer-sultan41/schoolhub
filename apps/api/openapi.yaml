@@ -27839,6 +27839,32 @@ paths:
       responses:
         '202':
           description: A job resource; poll GET /jobs/{id}.
+  /api/v1/transport-reports/exports/{job_id}:download:
+    post:
+      operationId: transport_reports_exports_:download_create
+      description: 'The requester''s own export only: another one''s may cover campuses
+        this caller cannot read.'
+      summary: A signed link to your finished report export
+      parameters:
+      - in: path
+        name: job_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - transport-reports
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttachmentDownload'
+          description: ''
+        '409':
+          description: 'conflict: the export has not succeeded.'
   /api/v1/transport-settings:
     get:
       operationId: transport_settings_retrieve

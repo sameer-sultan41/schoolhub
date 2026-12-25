@@ -174,7 +174,7 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md).
 - `GET/POST/PATCH /api/v1/vehicle-maintenance` · `POST /api/v1/vehicle-maintenance/{id}:start` · `POST /api/v1/vehicle-maintenance/{id}:complete` (submits the expense; `Idempotency-Key` required) · `POST /api/v1/vehicle-maintenance/{id}:cancel` · `GET /api/v1/vehicle-maintenance/expense-categories` — filters: `status`, `maintenance_type`, `vehicle_id`, `campus_id`, `next_due_on__lte`, `performed_on__gte`, `performed_on__lte`
 - `GET/PATCH /api/v1/transport-settings` · `GET /api/v1/transport-settings/fee-heads` and `/expense-categories` (the active transport heads and expense categories the settings form offers)
 - `GET /api/v1/routes/{id}/manifest?shift=&date=&format=json|pdf` (drivers and attendants: own route only)
-- `GET /api/v1/transport-reports/{kind}` · `POST /api/v1/transport-reports/{kind}:export` (CSV, XLSX or PDF; 202 + job) — kinds: `fleet-register`, `route-utilization`, `maintenance-cost`, `billing-reconciliation`; filters: `campus`, `status`, `on`, `start_date`, `end_date`
+- `GET /api/v1/transport-reports/{kind}` · `POST /api/v1/transport-reports/{kind}:export` (CSV, XLSX or PDF; 202 + job) · `POST /api/v1/transport-reports/exports/{job_id}:download` (the requester only) — kinds: `fleet-register`, `route-utilization`, `maintenance-cost`, `billing-reconciliation`; filters: `campus`, `status`, `on`, `start_date`, `end_date`
 
 ## 17. Integration Requirements
 
@@ -334,6 +334,7 @@ Plan: [`2026-12-25-transport.md`](../superpowers/plans/2026-12-25-transport.md).
   - A past `date` shows the riders of that day, at the stops and times stored now.
   - Riders follow the stop order. An afternoon follows the drop times once every stop used has one, because a bus often drops in reverse.
 - **`/transport-reports/{kind}`** answers inline up to 2,000 rows, and with a CSV job above that. `:export` is always a job, built again under the requester's scope for the key the request was admitted on. A failed job shows a fixed message.
+  - The file is module-gated, so `/files` never lists or signs it. Its requester gets a link from `/transport-reports/exports/{job_id}:download` under `transport.report.view`; anyone else gets a 404. Each download is audited.
 - **`route-utilization`** is for one day (`on`, today when left out). A pending request takes a seat. A route with no vehicle has no percentage.
 - **`maintenance-cost`** has a row for each vehicle with work completed, or days off the road, in the period (at most 366 days).
   - Distance is the difference between the period's lowest and highest odometer readings on completed work. With fewer than two readings, distance and cost per km are blank. Cost includes tax.

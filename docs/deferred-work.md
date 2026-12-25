@@ -2183,9 +2183,11 @@ first_name, id) > (<previous chunk's last row>) ORDER BY last_name, first_name, 
   student's or staff member's record in one file). Students Phase 4 adds the first dashboard
   buttons that generate the two student ones but changes nothing in `core/files`; these
   purposes need the same per-purpose permission check (`students.student.export`,
-  `students.id-card.generate`, `staff.staff.export`). The fees and attendance
-  `report-export` purposes are not gated either. `admissions.report-export` is, with its own
-  download at `/reports/admissions-exports/{job_id}:download`.
+  `students.id-card.generate`, `staff.staff.export`). The fees, attendance and
+  HR report exports (`fees.report-export`, `attendance.report-export`, `hr.report-export`) are
+  not gated either. `admissions.report-export` and `transport.report-export` are, each with its
+  own requester-only download (`/reports/admissions-exports/{job_id}:download`,
+  `/transport-reports/exports/{job_id}:download`).
 
 - **The students Phase 2 branch's final pre-PR review (`change-reviewer`, round 8) found
   eleven gaps** — two Medium-severity bugs (`guardian-picker-dialog.tsx`'s retry-safety

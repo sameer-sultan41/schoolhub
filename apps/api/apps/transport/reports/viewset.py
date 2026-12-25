@@ -2,10 +2,14 @@
 
 A small result comes back inline. Over `SYNCHRONOUS_ROW_LIMIT` rows the read answers 202 and a
 CSV job under the same view key, so the file holds what the read would have shown.
+
+The file is module-gated: only its requester gets it, from
+`POST /transport-reports/exports/{job_id}:download` (ADR-0021).
 """
 
 from __future__ import annotations
 
+import uuid
 from typing import TYPE_CHECKING
 
 from django.http import Http404
@@ -16,6 +20,7 @@ from drf_spectacular.utils import (
     PolymorphicProxySerializer,
     extend_schema,
 )
+from rest_framework.exceptions import NotFound
 from rest_framework.parsers import JSONParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -29,9 +34,14 @@ from apps.transport.reports.serializers import (
 from apps.transport.scope import REPORT_EXPORT, REPORT_VIEW
 from apps.transport.tasks import export_transport_report_task
 from apps.transport.views import FEATURE, STAFF_PERMISSIONS
+from core.api.exceptions import Conflict
 from core.api.viewsets import ActionResponse, TenantScopedViewSetMixin
 from core.audit.services import record_audit
 from core.exports.scope import SCOPE_PERMISSION, scope_permission_payload
+from core.files.models import File
+from core.files.serializers import AttachmentDownloadSerializer
+from core.files.services import get_download_url, servable_file
+from core.jobs.models import BackgroundJob, JobStatus
 from core.jobs.services import create_job, enqueue_job
 from core.rbac.permissions import route_permission
 
@@ -157,3 +167,40 @@ class TransportReportExportView(TenantScopedViewSetMixin, APIView):
             permission=route_permission(request, self),
             reason="export requested",
         )
+
+
+class TransportReportDownloadView(TenantScopedViewSetMixin, APIView):
+    """The requester's own export only: another one's may cover campuses this caller cannot read."""
+
+    permission_classes = STAFF_PERMISSIONS
+    required_feature = FEATURE
+    # Not the export key: a read too long to show inline queues a job for a view-only holder.
+    required_permission = REPORT_VIEW
+
+    @extend_schema(
+        summary="A signed link to your finished report export",
+        request=None,
+        responses={
+            200: AttachmentDownloadSerializer,
+            409: OpenApiResponse(description="conflict: the export has not succeeded."),
+        },
+    )
+    def post(self, request: Request, job_id: uuid.UUID) -> Response:
+        job = BackgroundJob.objects.filter(
+            tenant_id=request.tenant.pk,
+            pk=job_id,
+            job_type=JOB_TYPE,
+            created_by=request.user.pk,
+        ).first()
+        if job is None:
+            raise NotFound("Export not found.")
+        if job.status != JobStatus.SUCCEEDED:
+            raise Conflict("The export has not succeeded, so there is nothing to download.")
+        file = servable_file(File.objects.alive().filter(pk=job.result["result_file_id"]).first())
+        if file is None:
+            raise NotFound("The export's file is not available.")
+        record_audit(request, "export_download", job, after={"file_id": str(file.pk)})
+        response = ActionResponse.ok({"download_url": get_download_url(file)})
+        # The link is a bearer credential.
+        response["Cache-Control"] = "no-store"
+        return response

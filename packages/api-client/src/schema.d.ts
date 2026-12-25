@@ -13614,6 +13614,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/transport-reports/exports/{job_id}:download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A signed link to your finished report export
+         * @description The requester's own export only: another one's may cover campuses this caller cannot read.
+         */
+        post: operations["transport_reports_exports_:download_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/transport-settings": {
         parameters: {
             query?: never;
@@ -45854,6 +45874,34 @@ export interface operations {
         responses: {
             /** @description A job resource; poll GET /jobs/{id}. */
             202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "transport_reports_exports_:download_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttachmentDownload"];
+                };
+            };
+            /** @description conflict: the export has not succeeded. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
