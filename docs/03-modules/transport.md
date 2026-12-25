@@ -298,3 +298,23 @@ Plan: [`2026-12-25-transport.md`](../superpowers/plans/2026-12-25-transport.md).
   - The viewer's own request has no Approve or Reject button.
   - When the first day asked for has passed, the confirm says that the ride starts today.
   - School admins and owners hold no route key, so the page never asks the API for routes on their behalf.
+
+### Built (PR H: family portal)
+
+A guardian or student reads the child's transport at `/portal/{studentId}/transport`, from the parent portal's summary (`transport/services.py`, `family_rides`). The access rule is `narrow_assignments`, as for `/student-transport-assignments`.
+
+Each ride shows the route, stops and times, vehicle registration, driver's name, monthly fee, and first and last day. It carries no phone number, `decision_note` or `created_by`.
+
+| Case | What the family sees |
+| ---- | -------------------- |
+| Under way | "Riding" |
+| A last day before the session ends | "Ending", with the date, through that day |
+| Approved, first day still to come | "Starts later", with the date |
+| Pending request | "Waiting for approval", the first day asked for, and that the ride cannot start before the school approves. No vehicle or driver is named yet |
+| Pending replacement | The current ride stays first. The request follows it and says that the current ride continues until it is approved |
+| Rejected, or over | Nothing. With no other ride, "No school transport" |
+| No vehicle or driver on the route | "Not confirmed. Ask the school office." The same when the vehicle is in maintenance or retired, or the driver's record is inactive or they have left. A driver on leave is still named, because leave is private |
+| No fee on the stop or the route | "Not set. Ask the school office." A fee of zero is "No charge" |
+| A stop with no time | "time not set" |
+| A morning or afternoon route | Only the pickup or only the drop |
+| Module off, or no key | No tab and no tile. A kept link says that transport is not available |
