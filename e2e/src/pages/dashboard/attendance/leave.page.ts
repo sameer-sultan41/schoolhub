@@ -55,6 +55,10 @@ export class AttendanceLeavePage extends BasePage {
     return this.dialog(decision).getByRole("button", { name: decision, exact: true });
   }
 
+  cancel(decision: Decision): Locator {
+    return this.dialog(decision).getByRole("button", { name: "Cancel", exact: true });
+  }
+
   /** Opens a request's detail by its student cell (the row's buttons decide, not open). */
   async openDetail(student: string): Promise<void> {
     await this.row(student).getByRole("cell").first().click();

@@ -470,7 +470,7 @@ class LeaveReviewRecordTests(ApprovalsTestCase):
         leave_request = self.leave(self.students[0])
 
         response = self.client.post(
-            f"{LEAVE_REQUESTS}/{leave_request.pk}:approve", {}, format="json"
+            f"{LEAVE_REQUESTS}/{leave_request.pk}:approve", {"level": 1}, format="json"
         )
 
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
@@ -486,7 +486,7 @@ class LeaveReviewRecordTests(ApprovalsTestCase):
         self.sign_in(approver, LEAVE_VIEW, LEAVE_APPROVE)
 
         response = self.client.post(
-            f"{LEAVE_REQUESTS}/{leave_request.pk}:approve", {}, format="json"
+            f"{LEAVE_REQUESTS}/{leave_request.pk}:approve", {"level": 1}, format="json"
         )
 
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
@@ -586,7 +586,7 @@ class LeaveReviewRecordTests(ApprovalsTestCase):
 
         reached = self.client.get(f"{LEAVE_REQUESTS}/{leave_request.pk}")
         response = self.client.post(
-            f"{LEAVE_REQUESTS}/{leave_request.pk}:approve", {}, format="json"
+            f"{LEAVE_REQUESTS}/{leave_request.pk}:approve", {"level": 2}, format="json"
         )
 
         self.assertEqual(reached.status_code, status.HTTP_200_OK, reached.json())

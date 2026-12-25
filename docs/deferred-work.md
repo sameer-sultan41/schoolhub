@@ -2914,7 +2914,6 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
 
 ### Review follow-ups (PR #224, ADR-0051)
 
-- **Student leave decisions send no step level.** Student `:approve` and `:reject` use the same step engine (`attendance.services.decide_leave_step`), and the student chain escalates to level 2, so an approver with an out-of-date list can decide the next step. The server parameter (`expected_level`) is in place; the student serializers and the dashboard's student decision call should send `level` the way the staff ones do (ADR-0051). Revisit before student leave goes to a school with two-step escalation.
 - **Policy applicability options are one page of 100.** The leave-policy editor reads campuses, departments and designations with a single `MAX_PAGE_SIZE` page (`services/modules/dashboard/dashboard-service.ts`), so a stored id past the first 100 shows as "Not found (deleted, or not in the first 100)". Fetch every page, or switch these three lists to a searchable picker, when a school has more than 100 of any of them.
 
 ## certificates-documents
