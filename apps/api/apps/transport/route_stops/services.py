@@ -11,10 +11,14 @@ from django.db import models, transaction
 from django.http import Http404
 from django.utils import timezone
 
+from apps.transport.assignments.riders import rides_from
 from apps.transport.models import Route, RouteStop
+from apps.transport.notifications import route_changed
 from apps.transport.scope import CampusCheck
-from core.api.exceptions import DomainRuleViolation
+from core.api.exceptions import Conflict, DomainRuleViolation
+from core.tenancy.dates import local_date_for
 
+IN_USE = "Students use this stop. Move them to another stop first."
 WRONG_STOP_LIST = "List every stop of this route exactly once."
 
 
@@ -69,7 +73,7 @@ def live_stops(route_id: uuid.UUID) -> list[RouteStop]:
 def add_stop(*, route: Route, data: dict, actor_id: uuid.UUID) -> RouteStop:
     """Append a stop; `:reorder-stops` moves it."""
     last = RouteStop.objects.alive().filter(route=route).aggregate(last=models.Max("sequence"))
-    return RouteStop.objects.create(
+    stop = RouteStop.objects.create(
         **data,
         route=route,
         sequence=(last["last"] or 0) + 1,
@@ -77,20 +81,32 @@ def add_stop(*, route: Route, data: dict, actor_id: uuid.UUID) -> RouteStop:
         created_by=actor_id,
         updated_by=actor_id,
     )
+    route_changed(tenant_id=route.tenant_id, route_id=route.pk)
+    return stop
 
 
 def update_stop(*, stop: RouteStop, data: dict, actor_id: uuid.UUID) -> RouteStop:
+    times_change = any(
+        field in data and data[field] != getattr(stop, field)
+        for field in ("pickup_time", "drop_time")
+    )
     for field, value in data.items():
         setattr(stop, field, value)
     stop.updated_by = actor_id
     stop.save(update_fields=[*data, "updated_by", "updated_at"])
+    if times_change:
+        route_changed(tenant_id=stop.tenant_id, route_id=stop.route_id)
     return stop
 
 
 def delete_stop(*, stop: RouteStop, actor_id: uuid.UUID) -> None:
+    used = models.Q(pickup_stop=stop) | models.Q(drop_stop=stop)
+    if rides_from(local_date_for(stop.tenant_id)).filter(used).exists():
+        raise Conflict(IN_USE)
     stop.deleted_at = timezone.now()
     stop.updated_by = actor_id
     stop.save(update_fields=["deleted_at", "updated_by", "updated_at"])
+    route_changed(tenant_id=stop.tenant_id, route_id=stop.route_id)
 
 
 @transaction.atomic
@@ -103,6 +119,8 @@ def reorder_stops(
         raise DomainRuleViolation({"stop_ids": WRONG_STOP_LIST})
 
     ordered = [live[pk] for pk in stop_ids]
+    if stop_ids == list(live):
+        return ordered
     # Two passes: the unique constraint is checked row by row, so park the old numbers first.
     RouteStop.objects.alive().filter(route=route).update(sequence=-models.F("sequence"))
     now = timezone.now()

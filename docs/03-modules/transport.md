@@ -37,8 +37,9 @@ Permissions follow the RBAC model in [`auth-and-rbac.md`](../02-architecture/aut
 | `transport.vehicle.view/create/update/delete` | Fleet management; `:retire` needs `delete` | `transport_manager` (view also `school_admin`) |
 | `transport.driver.view/create/update` | Driver records (license, verification) | `transport_manager`, `hr_staff` (view) |
 | `transport.route.view/create/update/delete` | Routes, stops and allocation (`update`) | `transport_manager`; view: `transport_staff` (own routes only, §20) |
-| `transport.assignment.assign` | Assign/withdraw students to routes/stops | `transport_manager` |
-| `transport.assignment.view` | View assignments/manifests | `transport_manager`, `transport_staff` (scope `own`), `guardian` (scope `own`) |
+| `transport.assignment.assign` | Assign students to routes, end their rides, delete mistakes. Also needs `students.student.view` | `transport_manager` |
+| `transport.assignment.approve` | Approve or reject a requested ride, never one's own request | `school_admin`, `school_owner` |
+| `transport.assignment.view` | View rides, narrowed by who is asking (§20) | `transport_manager`, `transport_staff` (own routes), `school_admin`, `school_owner`, `guardian` (own children), `student` (own) |
 | `transport.maintenance.view/create/update` | Maintenance scheduling and logging | `transport_manager` |
 | `transport.report.view/export` | Transport reports | `transport_manager`, `school_admin`, `school_owner` |
 | `transport.settings.view/update` | Transport settings (part-month rule, assignment approval, fee head). Changing the approval switch also needs `school.settings.update` | `transport_manager`, `school_admin` |
@@ -110,7 +111,7 @@ Actors: `transport_manager` (assign), fees-finance (billing, proration policy). 
 
 - `registration_no` unique per tenant; `drivers.staff_id` unique per tenant (one driver record per staff member); license expiry must be future-dated on activation.
 - Route stop `sequence` unique within a route; pickup/drop times must be ordered along the sequence (warning, not hard block — recommendation).
-- One **active** assignment per student at a time; assignment stop must belong to the assigned route; active assignments ≤ vehicle capacity (hard block, waitlist otherwise).
+- One pending or active assignment per student and session; its stops must belong to the assigned route; riders on any one day ≤ vehicle capacity (hard block; no waitlist).
 - A vehicle `in_maintenance`/`retired` cannot be a route's current vehicle; a driver on approved leave cannot be the route's driver for those dates.
 - Assignments are session-bound (`academic_sessions`); ending an assignment requires an end date ≥ start date; billing proration delegated to fees-finance rules.
 - Maintenance cost posting is idempotent (one finance expense per maintenance row).
@@ -119,8 +120,9 @@ Actors: `transport_manager` (assign), fees-finance (billing, proration policy). 
 
 | Event | Recipients | Channels | Template ref |
 | ----- | ---------- | -------- | ------------ |
-| Assignment confirmed / changed / ended | Guardian, student | email, push, in-app | `transport.assignment-confirmed` |
-| Route/stop timing change | Affected guardians, `transport_staff` | push, SMS | `transport.route-changed` |
+| Ride confirmed (assigned, or approved when the school approves rides) | Guardian, student | in-app, email | `transport.assignment-confirmed` |
+| Ride ended | Guardian, student | in-app, email | `transport.assignment-ended` |
+| A stop time, the stop list or the shift changed | That route's riders today: guardian, student | in-app, email | `transport.route-changed` |
 | Insurance/fitness/license expiring (T-30/T-7) | `transport_manager`, `school_admin` | in-app, email | `transport.compliance-expiry` |
 | Maintenance due / vehicle down | `transport_manager` | in-app, email | `transport.vehicle-maintenance-due` |
 | Trip delay/incident report | Affected guardians | push, SMS | `transport.trip-alert` |
@@ -163,7 +165,7 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md).
 - `GET/POST /api/v1/vehicles` · `PATCH /api/v1/vehicles/{id}` · `POST /api/v1/vehicles/{id}:retire` · `GET /api/v1/vehicles/{id}/registration-file:download` · `GET /api/v1/vehicles/{id}/insurance-file:download` — filters: `status`, `vehicle_type`, `campus_id`, `insurance_expiry__lte`, `fitness_expiry__lte`
 - `GET/POST/PATCH /api/v1/drivers` — filters: `status`, `transport_role`, `campus_id`, `license_expiry__lte`
 - `GET/POST/PATCH/DELETE /api/v1/routes` · `GET/POST /api/v1/routes/{id}/route-stops` · `GET/PATCH/DELETE /api/v1/routes/{id}/route-stops/{stop_id}` · `POST /api/v1/routes/{id}:reorder-stops` · `POST /api/v1/routes/{id}:allocate` (vehicle, driver and attendant; audited) — route filters: `status`, `shift`, `campus_id`, `vehicle_id`
-- `GET /api/v1/student-transport-assignments?route_id=…&status=active` · `POST /api/v1/students/{id}:assign-transport` · `POST /api/v1/student-transport-assignments/{id}:end`
+- `POST /api/v1/students/{id}:assign-transport` · `POST /api/v1/student-transport-assignments:bulk-assign` · `GET /api/v1/student-transport-assignments` · `GET/DELETE /api/v1/student-transport-assignments/{id}` · `POST /api/v1/student-transport-assignments/{id}:end` · `:approve` · `:reject` — filters: `riding_on` (a date), `route_id`, `stop_id`, `student_id`, `academic_session_id`, `status`
 - `GET/POST/PATCH /api/v1/vehicle-maintenance` · `POST /api/v1/vehicle-maintenance/{id}:complete` (posts expense; `Idempotency-Key`)
 - `GET/PATCH /api/v1/transport-settings` · `GET /api/v1/transport-settings/fee-heads` (the active transport heads the settings form offers)
 - `GET /api/v1/routes/{id}/manifest` — PDF/JSON manifest (drivers: own route only)
@@ -234,6 +236,23 @@ Plan: [`2026-12-25-transport.md`](../superpowers/plans/2026-12-25-transport.md).
   - One vehicle or driver may serve several routes, for consecutive runs.
   - Vehicle and crew ids resolve within what the caller may read.
 - **`uncovered_reasons`** on every route says why it cannot run today, such as `no_vehicle` or `driver_on_leave`. An inactive route has none.
+
+### Built (PR C: assignments)
+
+- **Who rides is decided by dates, not `status`** (`assignments/riders.py`). A ride runs from `start_date` to the earlier of `end_date` and the session's last day. `:end` sets `ended` at once, but the student rides, and holds the seat, until `end_date`. Use `?riding_on=<date>` for a day's riders.
+- **Assigning** needs an active student, enrolled in that session, and an active route. A route with a campus takes only that campus's students; one without takes anyone.
+  - One pending or active ride per student and session (409). `replace: true` ends the current ride the day before the new one starts, so the new start must be later than the old one. A replaced request is rejected.
+  - A replacement is refused (409) when the current ride is on a route the caller may not change.
+- **Seats** are a hard block. Pending requests hold one. The count is the route's busiest day over the new ride's dates, shown as `rider_count` on the route from today on. A route with no vehicle has no cap.
+  - A vehicle's `capacity` cannot drop below the riders of any route it runs, and `:allocate` refuses a vehicle too small for the route.
+- **`:bulk-assign`** takes up to 100 students for one route and stop, in id order, each on its own. Every student gets `assigned`, `refused` with a `code`, or `not_found`. A fault they all share, such as an inactive route, refuses the request.
+- **Approval** applies while `require_approval` is on: a new ride is `pending` until someone else holding `transport.assignment.approve` decides it. The person who asked gets 403. Switching the setting off leaves pending requests to be decided.
+- **`:end`** sets the last day. An ended ride can only be cut shorter. **`DELETE`** removes a ride entered by mistake and tells nobody.
+- **In use.** A stop or route with a ride or request that is not over cannot be deleted (409).
+- **Who sees which ride** (`narrow_assignments`). Families see their own, by the portal-access rules of student-management, without `decision_note` or `created_by`. A driver or attendant sees their own routes' riders. Holders of `transport.route.update`, `transport.assignment.assign` or `transport.assignment.approve` see every ride within that key's scope.
+- **Leaving the school** (withdrawal, outgoing transfer, graduation or deletion) makes today the last day, even of a ride already ended for a later date. A ride that has not started is removed and a pending request is rejected. Transport never blocks a withdrawal, and an inter-campus transfer keeps the ride.
+- **Notices** go out after the change commits, so a failed one never undoes it. Guardians need portal access and `receives_communications`. Renaming a route or stop, or changing a fee, sends nothing.
+- **Lock order** for every write: student, routes by id, vehicle, assignment.
 
 ### Built (PR D: billing, first part)
 
