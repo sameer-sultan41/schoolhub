@@ -11,6 +11,7 @@ import { FormDialogLayout } from "@/components/form-dialog-layout";
 import { FormSelectField } from "@/components/form-select-field";
 import { FormTextField } from "@/components/form-text-field";
 import { RemovableChip } from "@/features/communication/messages/removable-chip";
+import { useCampusLookup } from "@/features/inventory/assets/use-asset-lookups";
 import { FieldGroup } from "@/features/inventory/shared/field-group";
 import { StockItemPicker } from "@/features/inventory/shared/stock-item-picker";
 import { useQuantity } from "@/features/inventory/shared/use-quantity";
@@ -57,6 +58,10 @@ export function AdjustStockDialog({ onOpenChange, item }: AdjustStockDialogProps
   const invalidateInventory = useInvalidateModule(INVENTORY_QUERY_MODULE);
   const { data: user } = useCurrentUser();
   const canReadItems = hasPermission(user, "inventory.stock-item.view");
+  const campuses = useCampusLookup();
+  // A viewer who cannot read campuses sees no "Unavailable" on every item.
+  const campusNameOf = (stockItem: AdjustableStockItem) =>
+    campuses.canRead ? campuses.nameOf(stockItem.campus_id) : "";
   const [picked, setPicked] = useState<AdjustableStockItem | null>(null);
   const target = item ?? picked;
 
@@ -136,7 +141,11 @@ export function AdjustStockDialog({ onOpenChange, item }: AdjustStockDialogProps
                       })
                     }
                     hintOf={(option) =>
-                      [option.sku, quantity(option.current_quantity, option.unit)]
+                      [
+                        campusNameOf(option),
+                        option.sku,
+                        quantity(option.current_quantity, option.unit),
+                      ]
                         .filter(Boolean)
                         .join(" · ")
                     }
@@ -164,6 +173,11 @@ export function AdjustStockDialog({ onOpenChange, item }: AdjustStockDialogProps
             </FormItem>
           )}
         />
+      )}
+      {target && campuses.canRead && (
+        <p className="text-sm text-muted-foreground">
+          {t("form.itemCampus", { campus: campusNameOf(target) })}
+        </p>
       )}
       <FormSelectField
         form={form}

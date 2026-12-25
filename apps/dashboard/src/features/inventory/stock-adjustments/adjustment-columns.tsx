@@ -8,6 +8,7 @@ import { ClipboardCheck, Eye } from "lucide-react";
 
 import { RowIconButton } from "@/features/admissions/row-icon-button";
 import { ADJUSTMENT_KIND_LABEL_KEY } from "@/features/inventory/inventory-labels";
+import { CampusName } from "@/features/inventory/shared/lookup-names";
 import { EMPTY_VALUE } from "@/lib/constants";
 import { enumLabel } from "@/lib/enum-label";
 import { formatDateTime } from "@/lib/helpers";
@@ -62,6 +63,9 @@ export function useAdjustmentColumns({
 
     return [
       text("item", t("stockAdjustments.columns.item"), (row) => row.stock_item_name),
+      text("campus", t("stockAdjustments.columns.campus"), (row) => (
+        <CampusName id={row.campus_id} />
+      )),
       text("kind", t("stockAdjustments.columns.kind"), (row) =>
         enumLabel(t, ADJUSTMENT_KIND_LABEL_KEY, row.kind),
       ),

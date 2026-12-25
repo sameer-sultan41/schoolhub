@@ -7119,6 +7119,7 @@
       },
       "columns": {
         "item": "Item",
+        "campus": "Campus",
         "kind": "Type",
         "change": "Change",
         "reason": "Reason",
@@ -7129,7 +7130,7 @@
       },
       "filters": {
         "search": "Search adjustments",
-        "searchPlaceholder": "Item or reason",
+        "searchPlaceholder": "Item or code",
         "clearSearch": "Clear search",
         "status": "Status",
         "allStatuses": "All statuses",
@@ -7167,7 +7168,8 @@
         "balance": "In stock now: {current}.",
         "balanceAfter": "In stock now: {current}. After approval: {after}.",
         "submit": "Send for approval",
-        "done": "Sent for approval."
+        "done": "Sent for approval.",
+        "itemCampus": "Kept at {campus}."
       },
       "review": {
         "title": "Adjustment to {name}",

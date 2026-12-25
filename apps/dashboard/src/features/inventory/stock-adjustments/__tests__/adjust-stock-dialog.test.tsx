@@ -104,7 +104,8 @@ describe("adjust or write off", () => {
     const user = renderDialog();
     await screen.findByText(USER_LOADED);
     await press(user, "Choose an item");
-    await press(user, /^Chalk.*CHK-1 · 20 box$/);
+    await press(user, /^Chalk.*Main Campus · CHK-1 · 20 box$/);
+    expect(await screen.findByText("Kept at Main Campus.")).toBeInTheDocument();
     expect(await screen.findByText("In stock now: 20 box.")).toBeInTheDocument();
     await fill(user, "Write off", "1");
 
@@ -115,6 +116,19 @@ describe("adjust or write off", () => {
       "Choose an item.",
     );
     expect(adjustments.createAdjustment).not.toHaveBeenCalled();
+  });
+
+  it("leaves the campus out for a viewer who cannot read campuses", async () => {
+    const user = renderDialog(
+      undefined,
+      KEEPER.filter((key) => key !== "school.campus.view"),
+    );
+    await screen.findByText(USER_LOADED);
+    await press(user, "Choose an item");
+    await press(user, /^Chalk\s*CHK-1 · 20 box$/);
+
+    expect(await screen.findByText("In stock now: 20 box.")).toBeInTheDocument();
+    expect(screen.queryByText(/^Kept at/)).not.toBeInTheDocument();
   });
 
   it("explains a stock list the viewer cannot read and holds the submit", async () => {

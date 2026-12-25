@@ -16,6 +16,7 @@ import {
 } from "@/components/responsive-dialog";
 import { ADJUSTMENT_KIND_LABEL_KEY } from "@/features/inventory/inventory-labels";
 import { Fact } from "@/features/inventory/shared/fact";
+import { CampusName } from "@/features/inventory/shared/lookup-names";
 import { useQuantity } from "@/features/inventory/shared/use-quantity";
 import { useConfirmAction } from "@/hooks/use-confirm-action";
 import { useCurrentUser } from "@/hooks/use-current-user";
@@ -111,6 +112,10 @@ export function ReviewAdjustmentDialog({
           <AdjustmentStatusBadge status={adjustment.status} />
           {error && <Alert variant="destructive">{error}</Alert>}
           <dl className="grid grid-cols-2 gap-x-3 gap-y-4">
+            <Fact
+              label={t("stockAdjustments.columns.campus")}
+              value={<CampusName id={adjustment.campus_id} />}
+            />
             <Fact
               label={t("stockAdjustments.columns.kind")}
               value={enumLabel(t, ADJUSTMENT_KIND_LABEL_KEY, adjustment.kind)}

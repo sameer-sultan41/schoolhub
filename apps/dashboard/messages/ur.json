@@ -7119,6 +7119,7 @@
       },
       "columns": {
         "item": "شے",
+        "campus": "کیمپس",
         "kind": "نوعیت",
         "change": "تبدیلی",
         "reason": "وجہ",
@@ -7129,7 +7130,7 @@
       },
       "filters": {
         "search": "ردوبدل تلاش کریں",
-        "searchPlaceholder": "شے یا وجہ",
+        "searchPlaceholder": "شے یا کوڈ",
         "clearSearch": "تلاش صاف کریں",
         "status": "حیثیت",
         "allStatuses": "تمام حیثیتیں",
@@ -7167,7 +7168,8 @@
         "balance": "ابھی اسٹاک میں: {current}۔",
         "balanceAfter": "ابھی اسٹاک میں: {current}۔ منظوری کے بعد: {after}۔",
         "submit": "منظوری کے لیے بھیجیں",
-        "done": "منظوری کے لیے بھیج دیا گیا۔"
+        "done": "منظوری کے لیے بھیج دیا گیا۔",
+        "itemCampus": "یہ {campus} میں ہے۔"
       },
       "review": {
         "title": "{name} میں ردوبدل",

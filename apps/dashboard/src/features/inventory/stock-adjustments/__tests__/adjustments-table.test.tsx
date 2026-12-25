@@ -84,7 +84,7 @@ describe("adjustment list", () => {
   it("shows each change with its sign", async () => {
     renderScreen(KEEPER, adjustmentRecord({ quantity_delta: "3.50", kind: "adjustment" }));
 
-    const row = await screen.findByRole("row", { name: /^Chalk Adjustment/ });
+    const row = await screen.findByRole("row", { name: /^Chalk Main Campus Adjustment/ });
     expect(row).toHaveTextContent("+3.5 box");
     expect(row).toHaveTextContent("Water damage");
     expect(row).toHaveTextContent("Waiting for approval");
@@ -185,6 +185,7 @@ describe("adjustment review", () => {
     await press(user, REVIEW);
 
     expect(await screen.findByText("Term sale")).toBeInTheDocument();
+    expect(fact("Campus")).toHaveTextContent("Main Campus");
     expect(fact("In stock now")).toHaveTextContent("24 box");
     expect(fact("After this adjustment")).toHaveTextContent("20.5 box");
     expect(fact("After all pending adjustments")).toHaveTextContent("0.5 box");
