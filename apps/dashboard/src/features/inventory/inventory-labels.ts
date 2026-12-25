@@ -138,6 +138,13 @@ export const STOCK_MOVEMENT_TYPE_LABEL_KEY: Readonly<Record<StockMovementType, s
   write_off: "stock.movementType.write_off",
 };
 
+/** What the id in a movement's reference names, where the type alone tells. */
+export const STOCK_MOVEMENT_SOURCE_LABEL_KEY: Readonly<Partial<Record<StockMovementType, string>>> =
+  {
+    purchase_in: "stock.ledger.source.delivery",
+    issue_out: "stock.ledger.source.request",
+  };
+
 export const STOCK_REQUEST_STATUS_LABEL_KEY: Readonly<Record<StockRequestStatus, string>> = {
   submitted: "stockRequests.status.submitted",
   approved: "stockRequests.status.approved",

@@ -262,6 +262,24 @@ describe("stock ledger", () => {
     );
   });
 
+  it.each([
+    ["issue_out", "Stock request"],
+    ["purchase_in", "Delivery"],
+    ["adjustment", "—"],
+    ["write_off", "—"],
+  ] as const)("never prints the id a movement of type %s refers to", async (type, shown) => {
+    const reference = "47e3d3f5-9204-4125-83ed-f40516273849";
+    renderPage(undefined, undefined, () => {
+      movements.fetchStockMovementPage.mockResolvedValue(
+        onePage([movementRecord({ movement_type: type, reference, reason: "Checked" })]),
+      );
+    });
+
+    const ledger = within(await screen.findByRole("table", { name: "Stock movements" }));
+    const cells = ledger.getAllByRole("cell").map((cell) => cell.textContent);
+    expect(cells.slice(-2)).toEqual([shown, "Checked"]);
+  });
+
   it("pages through a long ledger", async () => {
     const user = renderPage(undefined, undefined, () => {
       movements.fetchStockMovementPage.mockImplementation((query) =>

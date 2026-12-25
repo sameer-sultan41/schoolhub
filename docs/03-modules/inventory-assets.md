@@ -599,6 +599,8 @@ shows the API's refusal.
 - **A transfer** goes to an active item with the same SKU and unit on another active campus. The dialog
   offers only those the user can see, and says why when there is none or the item has no SKU.
 - **The stock ledger** needs `inventory.stock-movement.view`; without it the item page leaves it out.
+  A reference that is a record's id is never shown: an issue says "Stock request", a purchase says
+  "Delivery", and an adjustment or write-off shows none.
 - **My items** shows the tag, the name, the two dates and "In repair" while a repair is open. A fault
   can be reported on an item with no open repair. It shows no cost, supplier or keeper.
 - **A reported fault** shows its description but not who reported it: the API gives only an id.
