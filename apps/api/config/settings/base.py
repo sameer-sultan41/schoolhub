@@ -463,6 +463,8 @@ SPECTACULAR_SETTINGS = {
         # generation rather than deferring gracefully.
         "VehicleOwnershipEnum": "apps.transport.models.VehicleOwnership",
         "VehicleStatusEnum": "apps.transport.models.VehicleStatus",
+        "VehicleMaintenanceStatusEnum": "apps.transport.models.MaintenanceStatus",
+        "VehicleMaintenanceTypeEnum": "apps.transport.models.MaintenanceType",
         # A driver's, a route's and a supplier's status have the same choices, and one choice set
         # can carry only one name.
         "ActiveStatusEnum": "apps.transport.models.RouteStatus",

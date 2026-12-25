@@ -39,7 +39,7 @@ Permissions follow the RBAC model in [`auth-and-rbac.md`](../02-architecture/aut
 | `transport.route.view/create/update/delete` | Routes, stops and allocation (`update`) | `transport_manager`; view: `transport_staff` (own routes only, §20) |
 | `transport.assignment.assign` | Assign/withdraw students to routes/stops | `transport_manager` |
 | `transport.assignment.view` | View assignments/manifests | `transport_manager`, `transport_staff` (scope `own`), `guardian` (scope `own`) |
-| `transport.maintenance.view/create/update` | Maintenance scheduling and logging | `transport_manager` |
+| `transport.maintenance.view/create/update` | Maintenance scheduling and logging; `:start`, `:complete` and `:cancel` need `update` | `transport_manager` |
 | `transport.report.view/export` | Transport reports | `transport_manager`, `school_admin`, `school_owner` |
 | `transport.settings.view/update` | Transport settings (part-month rule, assignment approval, fee head). Changing the approval switch also needs `school.settings.update` | `transport_manager`, `school_admin` |
 
@@ -164,8 +164,8 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md).
 - `GET/POST/PATCH /api/v1/drivers` — filters: `status`, `transport_role`, `campus_id`, `license_expiry__lte`
 - `GET/POST/PATCH/DELETE /api/v1/routes` · `GET/POST /api/v1/routes/{id}/route-stops` · `GET/PATCH/DELETE /api/v1/routes/{id}/route-stops/{stop_id}` · `POST /api/v1/routes/{id}:reorder-stops` · `POST /api/v1/routes/{id}:allocate` (vehicle, driver and attendant; audited) — route filters: `status`, `shift`, `campus_id`, `vehicle_id`
 - `GET /api/v1/student-transport-assignments?route_id=…&status=active` · `POST /api/v1/students/{id}:assign-transport` · `POST /api/v1/student-transport-assignments/{id}:end`
-- `GET/POST/PATCH /api/v1/vehicle-maintenance` · `POST /api/v1/vehicle-maintenance/{id}:complete` (posts expense; `Idempotency-Key`)
-- `GET/PATCH /api/v1/transport-settings` · `GET /api/v1/transport-settings/fee-heads` (the active transport heads the settings form offers)
+- `GET/POST/PATCH /api/v1/vehicle-maintenance` · `POST /api/v1/vehicle-maintenance/{id}:start` · `POST /api/v1/vehicle-maintenance/{id}:complete` (submits the expense; `Idempotency-Key` required) · `POST /api/v1/vehicle-maintenance/{id}:cancel` · `GET /api/v1/vehicle-maintenance/expense-categories` — filters: `status`, `maintenance_type`, `vehicle_id`, `campus_id`, `next_due_on__lte`, `performed_on__gte`, `performed_on__lte`
+- `GET/PATCH /api/v1/transport-settings` · `GET /api/v1/transport-settings/fee-heads` and `/expense-categories` (the active transport heads and expense categories the settings form offers)
 - `GET /api/v1/routes/{id}/manifest` — PDF/JSON manifest (drivers: own route only)
 
 ## 17. Integration Requirements
@@ -234,3 +234,18 @@ Plan: [`2026-12-25-transport.md`](../superpowers/plans/2026-12-25-transport.md).
   - One vehicle or driver may serve several routes, for consecutive runs.
   - Vehicle and crew ids resolve within what the caller may read.
 - **`uncovered_reasons`** on every route says why it cannot run today, such as `no_vehicle` or `driver_on_leave`. An inactive route has none.
+
+### Built (PR E: maintenance)
+
+- **`/vehicle-maintenance`** holds one row per service or repair: `scheduled`, `in_progress`, `completed` or `canceled`. Completed and canceled work is final. A job never moves to another vehicle.
+- **The vehicle's status follows its jobs.** It is `in_maintenance` while any job is `in_progress`, else `active`, so its routes report `vehicle_in_maintenance` and `:allocate` refuses it. Every write locks the vehicle first.
+- **Retiring a vehicle** is refused while work on it is in progress, because that work has a cost still to record. Work only scheduled is canceled and audited. A retired vehicle takes no new jobs.
+- **`:start`** takes the vehicle off the road from `down_from` (today when left out).
+- **`:complete`** needs an `Idempotency-Key`. Work never started can be completed, because a repair is often written up afterwards.
+  - `performed_on` defaults to today. For started work `down_until` defaults to the day of the work.
+  - An odometer reading must fit the vehicle's other readings by date, so a late entry fits between its neighbours.
+  - With `repeat_months`, `next_due_on` is that many months after `performed_on`, or the last day of a shorter month. No new job is created.
+- **The expense** ([ADR-0046](../decisions/0046-module-expenses.md)). A cost above zero is submitted to finance, never approved, with the job as its source. The category, payment method and tax are then required; the category defaults to `default_expense_category_id` in `/transport-settings`. `cost` is net of tax. A finance refusal is reported on this form's fields and leaves the job open.
+  - While fees-finance is off the job keeps its cost, `expense_id` stays null and the response says the cost was not sent.
+- **`/vehicle-maintenance/expense-categories`** and **`/transport-settings/expense-categories`** list the same active categories under `transport.maintenance.view` and `transport.settings.view`, because `school_admin` edits the settings without the maintenance keys.
+- **The workshop** is a supplier from the inventory register. A new one needs `module.inventory` and must be active; the one already named survives an edit.

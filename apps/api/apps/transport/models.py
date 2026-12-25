@@ -5,6 +5,7 @@ from __future__ import annotations
 from django.db import models
 from django.db.models.functions import Replace, Upper
 
+from apps.fees_finance.models import PaymentMethod
 from core.tenancy.models import TenantOwnedModel
 
 
@@ -240,3 +241,98 @@ class RouteStop(TenantOwnedModel):
 
     def __str__(self) -> str:
         return self.name
+
+
+class MaintenanceType(models.TextChoices):
+    SERVICE = "service", "Service"
+    REPAIR = "repair", "Repair"
+    INSPECTION = "inspection", "Inspection"
+    TIRES = "tires", "Tires"
+    OTHER = "other", "Other"
+
+
+class MaintenanceStatus(models.TextChoices):
+    SCHEDULED = "scheduled", "Scheduled"
+    IN_PROGRESS = "in_progress", "In progress"
+    COMPLETED = "completed", "Completed"
+    CANCELED = "canceled", "Canceled"
+
+
+class VehicleMaintenance(TenantOwnedModel):
+    """One service or repair of a vehicle, and what it cost."""
+
+    vehicle = models.ForeignKey(Vehicle, on_delete=models.PROTECT, related_name="maintenance")
+    maintenance_type = models.CharField(max_length=15, choices=MaintenanceType.choices)
+    description = models.TextField(blank=True, default="")
+    supplier = models.ForeignKey(
+        "inventory_assets.Supplier",
+        on_delete=models.PROTECT,
+        related_name="vehicle_maintenance",
+        null=True,
+        blank=True,
+        help_text="The workshop.",
+    )
+    scheduled_on = models.DateField(null=True, blank=True)
+    performed_on = models.DateField(null=True, blank=True)
+    down_from = models.DateField(null=True, blank=True, help_text="First day off the road.")
+    down_until = models.DateField(null=True, blank=True, help_text="Last day off the road.")
+    odometer_km = models.PositiveIntegerField(null=True, blank=True)
+    cost = models.DecimalField(
+        max_digits=12, decimal_places=2, null=True, blank=True, help_text="Net of tax."
+    )
+    tax_amount = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    expense_category = models.ForeignKey(
+        "fees_finance.ExpenseCategory",
+        on_delete=models.PROTECT,
+        related_name="+",
+        null=True,
+        blank=True,
+    )
+    payment_method = models.CharField(
+        max_length=20, choices=PaymentMethod.choices, blank=True, default=""
+    )
+    expense = models.OneToOneField(
+        "fees_finance.Expense",
+        on_delete=models.PROTECT,
+        related_name="+",
+        null=True,
+        blank=True,
+        help_text="Null: no cost, or fees-finance was off when the work was completed.",
+    )
+    repeat_months = models.PositiveSmallIntegerField(
+        null=True, blank=True, help_text="Completing the work sets the next due date this far on."
+    )
+    next_due_on = models.DateField(null=True, blank=True)
+    # The due date the manager was already reminded of; null: none.
+    due_notified_for = models.DateField(null=True, blank=True)
+    status = models.CharField(
+        max_length=15, choices=MaintenanceStatus.choices, default=MaintenanceStatus.SCHEDULED
+    )
+
+    class Meta:
+        db_table = "vehicle_maintenance"
+        ordering = ["-created_at"]
+        constraints = [
+            models.CheckConstraint(
+                condition=(models.Q(cost__isnull=True) | models.Q(cost__gte=0))
+                & (models.Q(tax_amount__isnull=True) | models.Q(tax_amount__gte=0)),
+                name="vehicle_maintenance_cost_not_negative",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(down_until__isnull=True)
+                | models.Q(down_until__gte=models.F("down_from"), down_from__isnull=False),
+                name="vehicle_maintenance_down_dates_ordered",
+            ),
+            models.CheckConstraint(
+                condition=~models.Q(status=MaintenanceStatus.COMPLETED)
+                | models.Q(performed_on__isnull=False),
+                name="vehicle_maintenance_completed_has_date",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["tenant", "vehicle", "status"], name="vehicle_work_status_idx"),
+            models.Index(fields=["tenant", "next_due_on"], name="vehicle_work_next_due_idx"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.maintenance_type} {self.vehicle_id}"

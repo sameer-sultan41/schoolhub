@@ -27128,6 +27128,25 @@ paths:
               schema:
                 $ref: '#/components/schemas/TransportSettings'
           description: ''
+  /api/v1/transport-settings/expense-categories:
+    get:
+      operationId: transport_settings_expense_categories_list
+      description: The same options as the maintenance form's; whoever edits the settings
+        may lack its key.
+      summary: List the expense categories maintenance costs can default to
+      tags:
+      - transport-settings
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TransportExpenseCategory'
+          description: ''
   /api/v1/transport-settings/fee-heads:
     get:
       operationId: transport_settings_fee_heads_list
@@ -27146,6 +27165,536 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/TransportFeeHead'
+          description: ''
+  /api/v1/vehicle-maintenance:
+    get:
+      operationId: vehicle_maintenance_list
+      description: |-
+        Applies tenant + record-scope narrowing and writes audit entries.
+
+        Subclasses declare::
+
+            required_feature = "module.students"   # optional; None means "core, ungated"
+            required_permission = "students.student.view"
+            required_permission_map = {"create": "students.student.create", ...}
+            scope_own_field = "user_id"      # optional, the simple `own` record scope
+            scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+
+        ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+        docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+        ahead of the feature-level (permission-key) check, and DRF evaluates
+        ``permission_classes`` in list order.
+
+        ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+        means more than one column — a guardian's own children, say — the model
+        declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+        it, the same way ``filter_assigned_to_user`` already works for
+        ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+
+        ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+        resource in a module tends to have — a child table (a student's guardians,
+        documents, …) has no such column of its own. Getting this wrong is not a
+        narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+        whatever this names, so a table without that column raises ``FieldError``
+        for every campus-scoped user the moment they hit the endpoint — override it
+        per child viewset rather than leaving the default.
+
+        A route whose declaration is not the read key (an update, a delete, a colon
+        action) is scoped by the read key and then by its own, so its target must be
+        one the caller may read as well as act on. The read key is
+        ``required_permission`` unless ``scope_read_permission`` names another, and
+        ``scope_read_exempt_actions`` lists any action with no read requirement.
+      parameters:
+      - in: query
+        name: campus_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: maintenance_type
+        schema:
+          type: string
+          enum:
+          - inspection
+          - other
+          - repair
+          - service
+          - tires
+        description: |-
+          * `service` - Service
+          * `repair` - Repair
+          * `inspection` - Inspection
+          * `tires` - Tires
+          * `other` - Other
+      - in: query
+        name: next_due_on__lte
+        schema:
+          type: string
+          format: date
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: performed_on__gte
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: performed_on__lte
+        schema:
+          type: string
+          format: date
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - canceled
+          - completed
+          - in_progress
+          - scheduled
+        description: |-
+          * `scheduled` - Scheduled
+          * `in_progress` - In progress
+          * `completed` - Completed
+          * `canceled` - Canceled
+      - in: query
+        name: vehicle_id
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - vehicle-maintenance
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedVehicleMaintenanceList'
+          description: ''
+    post:
+      operationId: vehicle_maintenance_create
+      description: |-
+        Applies tenant + record-scope narrowing and writes audit entries.
+
+        Subclasses declare::
+
+            required_feature = "module.students"   # optional; None means "core, ungated"
+            required_permission = "students.student.view"
+            required_permission_map = {"create": "students.student.create", ...}
+            scope_own_field = "user_id"      # optional, the simple `own` record scope
+            scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+
+        ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+        docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+        ahead of the feature-level (permission-key) check, and DRF evaluates
+        ``permission_classes`` in list order.
+
+        ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+        means more than one column — a guardian's own children, say — the model
+        declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+        it, the same way ``filter_assigned_to_user`` already works for
+        ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+
+        ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+        resource in a module tends to have — a child table (a student's guardians,
+        documents, …) has no such column of its own. Getting this wrong is not a
+        narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+        whatever this names, so a table without that column raises ``FieldError``
+        for every campus-scoped user the moment they hit the endpoint — override it
+        per child viewset rather than leaving the default.
+
+        A route whose declaration is not the read key (an update, a delete, a colon
+        action) is scoped by the read key and then by its own, so its target must be
+        one the caller may read as well as act on. The read key is
+        ``required_permission`` unless ``scope_read_permission`` names another, and
+        ``scope_read_exempt_actions`` lists any action with no read requirement.
+      tags:
+      - vehicle-maintenance
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VehicleMaintenance'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/VehicleMaintenance'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/VehicleMaintenance'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VehicleMaintenance'
+          description: ''
+  /api/v1/vehicle-maintenance/{id}:
+    get:
+      operationId: vehicle_maintenance_retrieve
+      description: |-
+        Applies tenant + record-scope narrowing and writes audit entries.
+
+        Subclasses declare::
+
+            required_feature = "module.students"   # optional; None means "core, ungated"
+            required_permission = "students.student.view"
+            required_permission_map = {"create": "students.student.create", ...}
+            scope_own_field = "user_id"      # optional, the simple `own` record scope
+            scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+
+        ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+        docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+        ahead of the feature-level (permission-key) check, and DRF evaluates
+        ``permission_classes`` in list order.
+
+        ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+        means more than one column — a guardian's own children, say — the model
+        declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+        it, the same way ``filter_assigned_to_user`` already works for
+        ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+
+        ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+        resource in a module tends to have — a child table (a student's guardians,
+        documents, …) has no such column of its own. Getting this wrong is not a
+        narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+        whatever this names, so a table without that column raises ``FieldError``
+        for every campus-scoped user the moment they hit the endpoint — override it
+        per child viewset rather than leaving the default.
+
+        A route whose declaration is not the read key (an update, a delete, a colon
+        action) is scoped by the read key and then by its own, so its target must be
+        one the caller may read as well as act on. The read key is
+        ``required_permission`` unless ``scope_read_permission`` names another, and
+        ``scope_read_exempt_actions`` lists any action with no read requirement.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this vehicle maintenance.
+        required: true
+      tags:
+      - vehicle-maintenance
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VehicleMaintenance'
+          description: ''
+    patch:
+      operationId: vehicle_maintenance_partial_update
+      description: |-
+        Applies tenant + record-scope narrowing and writes audit entries.
+
+        Subclasses declare::
+
+            required_feature = "module.students"   # optional; None means "core, ungated"
+            required_permission = "students.student.view"
+            required_permission_map = {"create": "students.student.create", ...}
+            scope_own_field = "user_id"      # optional, the simple `own` record scope
+            scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+
+        ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+        docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+        ahead of the feature-level (permission-key) check, and DRF evaluates
+        ``permission_classes`` in list order.
+
+        ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+        means more than one column — a guardian's own children, say — the model
+        declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+        it, the same way ``filter_assigned_to_user`` already works for
+        ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+
+        ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+        resource in a module tends to have — a child table (a student's guardians,
+        documents, …) has no such column of its own. Getting this wrong is not a
+        narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+        whatever this names, so a table without that column raises ``FieldError``
+        for every campus-scoped user the moment they hit the endpoint — override it
+        per child viewset rather than leaving the default.
+
+        A route whose declaration is not the read key (an update, a delete, a colon
+        action) is scoped by the read key and then by its own, so its target must be
+        one the caller may read as well as act on. The read key is
+        ``required_permission`` unless ``scope_read_permission`` names another, and
+        ``scope_read_exempt_actions`` lists any action with no read requirement.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this vehicle maintenance.
+        required: true
+      tags:
+      - vehicle-maintenance
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedVehicleMaintenance'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedVehicleMaintenance'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedVehicleMaintenance'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VehicleMaintenance'
+          description: ''
+  /api/v1/vehicle-maintenance/{id}:cancel:
+    post:
+      operationId: vehicle_maintenance_:cancel_create
+      description: |-
+        Applies tenant + record-scope narrowing and writes audit entries.
+
+        Subclasses declare::
+
+            required_feature = "module.students"   # optional; None means "core, ungated"
+            required_permission = "students.student.view"
+            required_permission_map = {"create": "students.student.create", ...}
+            scope_own_field = "user_id"      # optional, the simple `own` record scope
+            scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+
+        ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+        docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+        ahead of the feature-level (permission-key) check, and DRF evaluates
+        ``permission_classes`` in list order.
+
+        ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+        means more than one column — a guardian's own children, say — the model
+        declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+        it, the same way ``filter_assigned_to_user`` already works for
+        ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+
+        ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+        resource in a module tends to have — a child table (a student's guardians,
+        documents, …) has no such column of its own. Getting this wrong is not a
+        narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+        whatever this names, so a table without that column raises ``FieldError``
+        for every campus-scoped user the moment they hit the endpoint — override it
+        per child viewset rather than leaving the default.
+
+        A route whose declaration is not the read key (an update, a delete, a colon
+        action) is scoped by the read key and then by its own, so its target must be
+        one the caller may read as well as act on. The read key is
+        ``required_permission`` unless ``scope_read_permission`` names another, and
+        ``scope_read_exempt_actions`` lists any action with no read requirement.
+      summary: Call maintenance off
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - vehicle-maintenance
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VehicleMaintenance'
+          description: ''
+  /api/v1/vehicle-maintenance/{id}:complete:
+    post:
+      operationId: vehicle_maintenance_:complete_create
+      description: |-
+        Applies tenant + record-scope narrowing and writes audit entries.
+
+        Subclasses declare::
+
+            required_feature = "module.students"   # optional; None means "core, ungated"
+            required_permission = "students.student.view"
+            required_permission_map = {"create": "students.student.create", ...}
+            scope_own_field = "user_id"      # optional, the simple `own` record scope
+            scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+
+        ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+        docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+        ahead of the feature-level (permission-key) check, and DRF evaluates
+        ``permission_classes`` in list order.
+
+        ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+        means more than one column — a guardian's own children, say — the model
+        declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+        it, the same way ``filter_assigned_to_user`` already works for
+        ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+
+        ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+        resource in a module tends to have — a child table (a student's guardians,
+        documents, …) has no such column of its own. Getting this wrong is not a
+        narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+        whatever this names, so a table without that column raises ``FieldError``
+        for every campus-scoped user the moment they hit the endpoint — override it
+        per child viewset rather than leaving the default.
+
+        A route whose declaration is not the read key (an update, a delete, a colon
+        action) is scoped by the read key and then by its own, so its target must be
+        one the caller may read as well as act on. The read key is
+        ``required_permission`` unless ``scope_read_permission`` names another, and
+        ``scope_read_exempt_actions`` lists any action with no read requirement.
+      summary: Record the work done and send its cost to finance
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+        required: true
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - vehicle-maintenance
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CompleteMaintenance'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CompleteMaintenance'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CompleteMaintenance'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VehicleMaintenance'
+          description: ''
+  /api/v1/vehicle-maintenance/{id}:start:
+    post:
+      operationId: vehicle_maintenance_:start_create
+      description: |-
+        Applies tenant + record-scope narrowing and writes audit entries.
+
+        Subclasses declare::
+
+            required_feature = "module.students"   # optional; None means "core, ungated"
+            required_permission = "students.student.view"
+            required_permission_map = {"create": "students.student.create", ...}
+            scope_own_field = "user_id"      # optional, the simple `own` record scope
+            scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+
+        ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+        docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+        ahead of the feature-level (permission-key) check, and DRF evaluates
+        ``permission_classes`` in list order.
+
+        ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+        means more than one column — a guardian's own children, say — the model
+        declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+        it, the same way ``filter_assigned_to_user`` already works for
+        ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+
+        ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+        resource in a module tends to have — a child table (a student's guardians,
+        documents, …) has no such column of its own. Getting this wrong is not a
+        narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+        whatever this names, so a table without that column raises ``FieldError``
+        for every campus-scoped user the moment they hit the endpoint — override it
+        per child viewset rather than leaving the default.
+
+        A route whose declaration is not the read key (an update, a delete, a colon
+        action) is scoped by the read key and then by its own, so its target must be
+        one the caller may read as well as act on. The read key is
+        ``required_permission`` unless ``scope_read_permission`` names another, and
+        ``scope_read_exempt_actions`` lists any action with no read requirement.
+      summary: Take the vehicle off the road and start the work
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - vehicle-maintenance
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StartMaintenance'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/StartMaintenance'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/StartMaintenance'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VehicleMaintenance'
+          description: ''
+  /api/v1/vehicle-maintenance/expense-categories:
+    get:
+      operationId: vehicle_maintenance_expense_categories_list
+      description: 'The completion form''s options: a transport manager cannot read
+        `/expense-categories`.'
+      summary: List the expense categories a maintenance cost can be filed under
+      tags:
+      - vehicle-maintenance
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TransportExpenseCategory'
           description: ''
   /api/v1/vehicles:
     get:
@@ -31174,6 +31723,43 @@ components:
         * `class` - Class
         * `section` - Section
         * `custom` - Custom
+    CompleteMaintenance:
+      type: object
+      description: |-
+        `POST /vehicle-maintenance/{id}:complete`.
+
+        With a cost and fees-finance on, the category (or its default in the settings), the
+        payment method and the tax are required.
+      properties:
+        performed_on:
+          type: string
+          format: date
+          description: Today when left out.
+        down_from:
+          type: string
+          format: date
+        down_until:
+          type: string
+          format: date
+          description: Last day off the road; the day of the work when left out.
+        odometer_km:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          description: Net of tax.
+        tax_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        expense_category_id:
+          type: string
+          format: uuid
+        payment_method:
+          $ref: '#/components/schemas/PaymentMethodEnum'
     ConflictSeverityEnum:
       enum:
       - hard
@@ -40898,6 +41484,27 @@ components:
                   type: integer
                 total_pages:
                   type: integer
+    PaginatedVehicleMaintenanceList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/VehicleMaintenance'
+        meta:
+          type: object
+          properties:
+            pagination:
+              type: object
+              properties:
+                page:
+                  type: integer
+                page_size:
+                  type: integer
+                total_count:
+                  type: integer
+                total_pages:
+                  type: integer
     PaginatedVoucherCollectionImportList:
       type: object
       properties:
@@ -44854,6 +45461,10 @@ components:
           type: string
           format: uuid
           nullable: true
+        default_expense_category_id:
+          type: string
+          format: uuid
+          nullable: true
     PatchedVehicle:
       type: object
       properties:
@@ -44902,6 +45513,109 @@ components:
         status:
           allOf:
           - $ref: '#/components/schemas/VehicleStatusEnum'
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+    PatchedVehicleMaintenance:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        vehicle_id:
+          type: string
+          format: uuid
+        vehicle_registration_no:
+          type: string
+          readOnly: true
+        maintenance_type:
+          $ref: '#/components/schemas/VehicleMaintenanceTypeEnum'
+        description:
+          type: string
+        supplier_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: The workshop. Needs the inventory module.
+        supplier_name:
+          type: string
+          readOnly: true
+          nullable: true
+        scheduled_on:
+          type: string
+          format: date
+          nullable: true
+        performed_on:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+        down_from:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+          description: First day off the road.
+        down_until:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+          description: Last day off the road.
+        odometer_km:
+          type: integer
+          readOnly: true
+          nullable: true
+        cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          readOnly: true
+          nullable: true
+          description: Net of tax.
+        tax_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          readOnly: true
+          nullable: true
+        expense_category_id:
+          type: string
+          format: uuid
+          nullable: true
+          readOnly: true
+        payment_method:
+          allOf:
+          - $ref: '#/components/schemas/PaymentMethodEnum'
+          description: Null until a cost is recorded.
+          nullable: true
+          readOnly: true
+        expense_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: 'Null: no cost, or fees-finance was off when the work was completed.'
+          readOnly: true
+        repeat_months:
+          type: integer
+          maximum: 120
+          minimum: 1
+          nullable: true
+        next_due_on:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/VehicleMaintenanceStatusEnum'
           readOnly: true
         created_at:
           type: string
@@ -50255,6 +50969,14 @@ components:
         * `application_started` - Application started
         * `converted` - Converted
         * `lost` - Lost
+    StartMaintenance:
+      type: object
+      description: '`POST /vehicle-maintenance/{id}:start`.'
+      properties:
+        down_from:
+          type: string
+          format: date
+          description: First day off the road; today when left out.
     Student:
       type: object
       properties:
@@ -52472,6 +53194,23 @@ components:
         * `inter_campus` - Inter-campus
         * `outgoing` - Outgoing
         * `incoming` - Incoming
+    TransportExpenseCategory:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        code:
+          type: string
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+      required:
+      - code
+      - id
+      - name
     TransportFeeHead:
       type: object
       properties:
@@ -52517,7 +53256,15 @@ components:
           nullable: true
           description: 'The fee head transport is billed under. Null: riders are not
             billed.'
+        default_expense_category_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+          description: The expense category a maintenance cost is filed under when
+            none is chosen.
       required:
+      - default_expense_category_id
       - fee_head_id
       - part_month
       - require_approval
@@ -52720,6 +53467,154 @@ components:
       - status
       - updated_at
       - vehicle_type
+    VehicleMaintenance:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        vehicle_id:
+          type: string
+          format: uuid
+        vehicle_registration_no:
+          type: string
+          readOnly: true
+        maintenance_type:
+          $ref: '#/components/schemas/VehicleMaintenanceTypeEnum'
+        description:
+          type: string
+        supplier_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: The workshop. Needs the inventory module.
+        supplier_name:
+          type: string
+          readOnly: true
+          nullable: true
+        scheduled_on:
+          type: string
+          format: date
+          nullable: true
+        performed_on:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+        down_from:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+          description: First day off the road.
+        down_until:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+          description: Last day off the road.
+        odometer_km:
+          type: integer
+          readOnly: true
+          nullable: true
+        cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          readOnly: true
+          nullable: true
+          description: Net of tax.
+        tax_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          readOnly: true
+          nullable: true
+        expense_category_id:
+          type: string
+          format: uuid
+          nullable: true
+          readOnly: true
+        payment_method:
+          allOf:
+          - $ref: '#/components/schemas/PaymentMethodEnum'
+          description: Null until a cost is recorded.
+          nullable: true
+          readOnly: true
+        expense_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: 'Null: no cost, or fees-finance was off when the work was completed.'
+          readOnly: true
+        repeat_months:
+          type: integer
+          maximum: 120
+          minimum: 1
+          nullable: true
+        next_due_on:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/VehicleMaintenanceStatusEnum'
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - cost
+      - created_at
+      - down_from
+      - down_until
+      - expense_category_id
+      - expense_id
+      - id
+      - maintenance_type
+      - next_due_on
+      - odometer_km
+      - payment_method
+      - performed_on
+      - status
+      - supplier_name
+      - tax_amount
+      - updated_at
+      - vehicle_id
+      - vehicle_registration_no
+    VehicleMaintenanceStatusEnum:
+      enum:
+      - scheduled
+      - in_progress
+      - completed
+      - canceled
+      type: string
+      description: |-
+        * `scheduled` - Scheduled
+        * `in_progress` - In progress
+        * `completed` - Completed
+        * `canceled` - Canceled
+    VehicleMaintenanceTypeEnum:
+      enum:
+      - service
+      - repair
+      - inspection
+      - tires
+      - other
+      type: string
+      description: |-
+        * `service` - Service
+        * `repair` - Repair
+        * `inspection` - Inspection
+        * `tires` - Tires
+        * `other` - Other
     VehicleOwnershipEnum:
       enum:
       - owned

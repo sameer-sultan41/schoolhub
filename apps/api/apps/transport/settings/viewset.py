@@ -10,8 +10,10 @@ from rest_framework.parsers import JSONParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.fees_finance.services import expense_category_options
 from apps.transport.settings import services
 from apps.transport.settings.serializers import (
+    TransportExpenseCategorySerializer,
     TransportFeeHeadSerializer,
     TransportSettingsSerializer,
     TransportSettingsUpdateSerializer,
@@ -81,3 +83,20 @@ class TransportFeeHeadsView(TenantScopedViewSetMixin, APIView):
     def get(self, request: Request) -> Response:
         heads = services.transport_fee_heads()
         return ActionResponse.ok(TransportFeeHeadSerializer(heads, many=True).data)
+
+
+class TransportExpenseCategoriesView(TenantScopedViewSetMixin, APIView):
+    """The same options as the maintenance form's; whoever edits the settings may lack its key."""
+
+    permission_classes = STAFF_PERMISSIONS
+    required_feature = FEATURE
+    required_permission = "transport.settings.view"
+    serializer_class = TransportExpenseCategorySerializer
+
+    @extend_schema(
+        summary="List the expense categories maintenance costs can default to",
+        responses={200: TransportExpenseCategorySerializer(many=True)},
+    )
+    def get(self, request: Request) -> Response:
+        categories = expense_category_options()
+        return ActionResponse.ok(TransportExpenseCategorySerializer(categories, many=True).data)

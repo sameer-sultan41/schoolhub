@@ -8,4 +8,5 @@ urlpatterns = [
     path("", include("apps.transport.drivers.urls")),
     path("", include("apps.transport.route_stops.urls")),
     path("", include("apps.transport.routes.urls")),
+    path("", include("apps.transport.maintenance.urls")),
 ]

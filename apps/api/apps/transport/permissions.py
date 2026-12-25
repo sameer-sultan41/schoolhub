@@ -43,3 +43,13 @@ registry.register(
     "transport.route.update", "Edit routes and stops; allocate vehicle and crew.", FLEET_MANAGERS
 )
 registry.register("transport.route.delete", "Delete routes.", FLEET_MANAGERS)
+
+registry.register(
+    "transport.maintenance.view", "View vehicle maintenance and its costs.", FLEET_MANAGERS
+)
+registry.register("transport.maintenance.create", "Schedule vehicle maintenance.", FLEET_MANAGERS)
+registry.register(
+    "transport.maintenance.update",
+    "Edit, start, complete and cancel vehicle maintenance; completing sends its cost to finance.",
+    FLEET_MANAGERS,
+)
