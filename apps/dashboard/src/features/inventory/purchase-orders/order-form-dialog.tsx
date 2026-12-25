@@ -35,6 +35,7 @@ export interface OrderFormDialogProps {
   onOpenChange: (open: boolean) => void;
   /** The live draft to edit; omitted to write a new one. */
   record?: PurchaseOrderRecord;
+  /** Not called once the dialog was closed: it may lead away from what the user does since. */
   onSaved?: (order: PurchaseOrderRecord) => void;
 }
 
@@ -105,6 +106,8 @@ export function OrderFormDialog({ onOpenChange, record, onSaved }: OrderFormDial
     onSuccess: (saved) => {
       invalidateInventory();
       toast.success(t("purchaseOrders.saved", { number: saved.po_no }));
+    },
+    close: (saved) => {
       onOpenChange(false);
       onSaved?.(saved);
     },

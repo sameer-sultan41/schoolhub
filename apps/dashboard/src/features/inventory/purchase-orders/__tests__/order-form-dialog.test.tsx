@@ -1,5 +1,6 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { toast } from "sonner";
 import type { PermissionKey } from "@schoolhub/types";
 
 import { refusal, submitTwice } from "@/features/inventory/assets/__tests__/assets-support";
@@ -72,7 +73,7 @@ async function renderForm(
   const form = (live?: PurchaseOrderRecord) => (
     <OrderFormDialog record={live} onOpenChange={onOpenChange} onSaved={onSaved} />
   );
-  const { rerender, queryClient } = renderWithClient(form(record));
+  const { rerender, unmount, queryClient } = renderWithClient(form(record));
   const invalidate = jest.spyOn(queryClient, "invalidateQueries");
   await screen.findByRole("combobox", { name: "Supplier" });
   await screen.findByRole("combobox", { name: "Campus" });
@@ -81,6 +82,7 @@ async function renderForm(
     onOpenChange,
     onSaved,
     invalidate,
+    unmount,
     refetch: (live: PurchaseOrderRecord) => {
       rerender(form(live));
     },
@@ -305,6 +307,30 @@ describe("writing an order", () => {
     await user.click(save());
     expect(await screen.findByText("Only a draft can be edited.")).toBeInTheDocument();
     expect(notes()).toHaveValue("Soon");
+  });
+
+  it("leads nowhere when the draft is saved after the form was closed", async () => {
+    let answer: () => void = () => undefined;
+    orders.createPurchaseOrder.mockReturnValue(
+      new Promise((resolve) => {
+        answer = () => {
+          resolve(orderRecord());
+        };
+      }),
+    );
+    const { user, onSaved, unmount } = await renderForm();
+    await pickSupplierAndCampus(user);
+    await user.click(save());
+    await waitFor(() => {
+      expect(orders.createPurchaseOrder).toHaveBeenCalled();
+    });
+    unmount();
+    answer();
+
+    await waitFor(() => {
+      expect(toast.success).toHaveBeenCalled();
+    });
+    expect(onSaved).not.toHaveBeenCalled();
   });
 
   it("sends one request for a double submit", async () => {
