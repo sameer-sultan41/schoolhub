@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime
+from decimal import Decimal
 
 from django.test import override_settings
 from django.utils import timezone
@@ -67,6 +68,23 @@ class ExportRequestTests(ExportTestCase):
         self.assertEqual(no_term.json()["error"]["code"], "no_matching_term")
         with tenant_context(self.tenant.id):
             self.assertFalse(BackgroundJob.objects.exists())
+
+    def test_a_number_or_date_no_job_could_use_is_refused_at_the_request(self) -> None:
+        self.register(
+            filters=(FilterSpec("rate", "decimal", maximum=Decimal(100), decimal_places=1),),
+            period="range",
+        )
+        last_day = {"name": "custom", "start_date": "9999-12-30", "end_date": "9999-12-31"}
+
+        for rate in ("100.1", "50.55"):
+            with self.subTest(rate):
+                refused = self.request_export(period=APRIL, filters={"rate": rate})
+                self.assert_refused(refused, "filters.rate")
+        self.assert_refused(self.request_export(period=last_day), "period")
+        with tenant_context(self.tenant.id):
+            self.assertFalse(BackgroundJob.objects.exists())
+        # At the limit, the job reads back the value it was given.
+        self.exported(period=APRIL, filters={"rate": "100"})
 
     def test_the_job_is_sent_once_the_request_commits(self) -> None:
         self.register()

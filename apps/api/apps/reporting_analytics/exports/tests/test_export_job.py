@@ -4,13 +4,22 @@ from __future__ import annotations
 
 import datetime
 import io
+from decimal import Decimal
 from unittest import mock
 
 from celery.exceptions import SoftTimeLimitExceeded
 from django.utils import timezone
 from openpyxl import load_workbook
 
-from apps.fees_finance.tests.factories import disable_feature, jwt_only_client
+from apps.fees_finance.tests.factories import disable_feature, enable_feature, jwt_only_client
+from apps.hr_leave.features import ATTENDANCE_FEATURE, HR_FEATURE
+from apps.hr_leave.reports.viewset import REPORT_EXPORT, REPORT_VIEW
+from apps.hr_leave.tests.factories import (
+    LeaveBalanceFactory,
+    LeavePolicyFactory,
+    LeaveTypeFactory,
+    StaffFactory,
+)
 from apps.library.models import LoanStatus
 from apps.library.tests.factories import make_copy, make_loan, make_member, make_title
 from apps.reporting_analytics.exports import services
@@ -18,6 +27,7 @@ from apps.reporting_analytics.exports.tests.base import EXPORT, ExportTestCase
 from apps.reporting_analytics.tasks import EXPORT_FAILED, EXPORT_TIMED_OUT
 from apps.reporting_analytics.tests.factories import RecordingBuilder
 from apps.school_organization.tests.factories import CampusFactory, UserFactory, grant
+from core.api.exceptions import DomainRuleViolation
 from core.exports import tabular
 from core.files.models import File
 from core.jobs.models import BackgroundJob
@@ -97,6 +107,47 @@ class ExportFileTests(ExportTestCase):
             self.written_rows(), [["name", "paid"], ["A", "Yes"], ["B", "No"], ["C", ""]]
         )
 
+    def test_a_negative_number_is_exported_as_a_number(self) -> None:
+        for feature in (HR_FEATURE, ATTENDANCE_FEATURE):
+            enable_feature(self.tenant, feature)
+        grant(self.user, REPORT_VIEW, REPORT_EXPORT)
+        with tenant_context(self.tenant.id):
+            leave_type = LeaveTypeFactory(tenant=self.tenant)
+            LeaveBalanceFactory(
+                tenant=self.tenant,
+                staff=StaffFactory(tenant=self.tenant, campus=CampusFactory(tenant=self.tenant)),
+                leave_type=leave_type,
+                leave_policy=LeavePolicyFactory(tenant=self.tenant, leave_type=leave_type),
+                period_start=datetime.date(2026, 1, 1),
+                period_end=datetime.date(2026, 12, 31),
+                entitled_days=Decimal("12.0"),
+                used_days=Decimal("14.0"),
+            )
+
+        self.exported(key="hr.leave-balance", period=APRIL)
+        headers, row = self.written_rows()
+        column = headers.index("available_days")
+        self.assertEqual(row[column], "-2.0")
+        self.exported(key="hr.leave-balance", period=APRIL, format="xlsx")
+
+        sheet = load_workbook(io.BytesIO(self.written())).worksheets[0]
+        cell = sheet.cell(row=2, column=column + 1)
+        self.assertEqual((cell.data_type, cell.value, cell.number_format), ("n", -2, "0.0"))
+
+    def test_only_number_columns_become_numbers(self) -> None:
+        kinds = ("decimal", "money", "percent", "text")
+        rows = [dict.fromkeys(kinds, "-1.50"), dict.fromkeys(kinds)]
+        self.register(
+            columns=tuple(Column(kind, kind) for kind in kinds), build=RecordingBuilder(rows)
+        )
+
+        self.exported()
+
+        # The apostrophe marks typed text that a spreadsheet could read as a formula.
+        self.assertEqual(
+            self.written_rows()[1:], [["-1.50", "-1.50", "-1.50", "'-1.50"], ["", "", "", ""]]
+        )
+
     def test_every_row_is_exported(self) -> None:
         builder = RecordingBuilder([{"name": str(n)} for n in range(1001)])
         self.register(build=builder)
@@ -137,6 +188,15 @@ class ExportFileTests(ExportTestCase):
             definition = fake_report(build=mock.Mock(side_effect=raised))
             with self.subTest(shown), only_reports(definition):
                 self.assert_no_file(self.run_job(self.queued()), shown)
+
+    def test_a_rule_the_report_applies_while_running_fails_with_its_own_message(self) -> None:
+        refusal = DomainRuleViolation({"period": "secret detail"})
+        self.register(build=mock.Mock(side_effect=refusal))
+
+        with self.assertNoLogs("apps.reporting_analytics.tasks"):
+            job = self.run_job(self.queued())
+
+        self.assert_no_file(job, services.CANNOT_BE_MADE)
 
 
 class AccessLostBeforeTheJobTests(ExportTestCase):

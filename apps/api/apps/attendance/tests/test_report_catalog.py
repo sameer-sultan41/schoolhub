@@ -34,6 +34,7 @@ from apps.attendance.tests.factories import (
 )
 from apps.attendance.tests.test_attendance_mode import DerivedDaysTestCase
 from apps.attendance.tests.test_reports import REPORTS, ReportDataTestCase
+from core.jobs.models import BackgroundJob
 from core.rbac.models import RecordScope
 from core.reports import options
 from core.reports.tests.parity import CatalogParityTests, ParityCase
@@ -42,6 +43,7 @@ from core.tenancy.context import tenant_context
 CATALOG_URL = "/api/v1/reports"
 VIEW = "attendance.report.view"
 RUN = "reports.report.run"
+EXPORT = "reports.report.export"
 #: The endpoint's name for each filter that has another one there.
 QUERY_NAMES = {"section": "section_id", "lesson_period": "period_id"}
 
@@ -106,15 +108,16 @@ class AttendanceCatalogTestCase(ReportDataTestCase):
         authenticate(client, user)
         return client
 
-    def run_report(self, client, key: str, *, filters: dict | None = None):
+    def body(self, filters: dict | None = None) -> dict:
         period = {
             "name": "custom",
             "start_date": self.start.isoformat(),
             "end_date": self.end.isoformat(),
         }
-        return client.post(
-            f"{CATALOG_URL}/{key}:run", {"filters": filters or {}, "period": period}, format="json"
-        )
+        return {"filters": filters or {}, "period": period}
+
+    def run_report(self, client, key: str, *, filters: dict | None = None):
+        return client.post(f"{CATALOG_URL}/{key}:run", self.body(filters), format="json")
 
     def rows_of(self, client, key: str, *, filters: dict | None = None) -> list[dict]:
         response = self.run_report(client, key, filters=filters)
@@ -178,8 +181,7 @@ class AttendanceCatalogParityTests(CatalogParityTests, AttendanceCatalogTestCase
             ParityCase(
                 "attendance.defaulters",
                 dates,
-                # As the engine parses a decimal: to four places.
-                {**section, "threshold": Decimal("50.0000")},
+                {**section, "threshold": Decimal("50.0")},
                 student,
             ),
             ParityCase("attendance.student-late-arrivals", dates, section, student),
@@ -256,6 +258,52 @@ class AttendanceCatalogRunTests(AttendanceCatalogTestCase):
         self.assertEqual(shown(school_class), [(self.school_class.name, 4)])
         self.assertEqual(shown({**campus, **school_class}), [(self.school_class.name, 1)])
 
+    def _day_in_two_classes(self) -> None:
+        """Absent in the other campus's class first, then present in this one's: a half day."""
+        moved = self.new_student()
+        self.row(moved, ABSENT, on=self.end, section=self.section_there, period=self.periods[0])
+        self.row(moved, PRESENT, on=self.end, period=self.periods[1])
+
+    def test_class_summary_filters_keep_each_class_figures(self) -> None:
+        self._day_in_two_classes()
+        key = "attendance.class-summary"
+        nursery, upper = self.rows_of(self.client, key)
+
+        # The half day is the Nursery's, and adds nothing to the class above.
+        self.assertEqual((nursery["present_days"], nursery["absent_days"]), (4, 2))
+        self.assertEqual((upper["present_days"], upper["absent_days"]), (11, 3))
+        for name, chosen, row in (
+            ("class", self.lower_class, nursery),
+            ("class", self.school_class, upper),
+            ("campus", self.there, nursery),
+            ("campus", self.here, upper),
+        ):
+            with self.subTest(name, row=row["class_name"]):
+                shown = self.rows_of(self.client, key, filters={name: str(chosen.pk)})
+                self.assertEqual(shown, [row])
+
+    def test_class_summary_counts_only_rows_in_the_readers_campus(self) -> None:
+        self._day_in_two_classes()
+        client = self.reader(VIEW, scope=RecordScope.CAMPUS, scope_ref=self.here.pk)
+
+        (row,) = self.rows_of(client, "attendance.class-summary")
+
+        # The other campus's lesson is not this reader's, so the day is a present one here.
+        self.assertEqual((row["class_name"], row["present_days"]), (self.school_class.name, 12))
+
+    def test_a_class_with_attendance_cannot_be_deleted_and_its_name_reused(self) -> None:
+        """Two classes of one name would share a row's key when two periods are compared."""
+        grant(self.user, "school.section.delete", "school.class.delete")
+
+        for path, record in (("sections", self.section_there), ("classes", self.lower_class)):
+            with self.subTest(path):
+                response = self.client.delete(f"/api/v1/{path}/{record.pk}")
+
+                self.assertEqual(response.status_code, 422, response.content)
+                with tenant_context(self.tenant.id):
+                    record.refresh_from_db()
+                self.assertIsNone(record.deleted_at)
+
     def test_class_summary_stays_in_the_readers_campus(self) -> None:
         client = self.reader(VIEW, scope=RecordScope.CAMPUS, scope_ref=self.there.pk)
 
@@ -314,16 +362,41 @@ class AttendanceCatalogRunTests(AttendanceCatalogTestCase):
         self.assertEqual(rates(), [40.0, 60.0])
         self.assertEqual(rates(threshold="75.1"), [40.0, 60.0, 75.0])
 
-    def test_a_threshold_the_endpoint_refuses_is_refused(self) -> None:
-        for threshold in ("100.1", "-1", "50.55"):
-            with self.subTest(threshold):
-                response = self.run_report(
-                    self.client, "attendance.defaulters", filters={"threshold": threshold}
-                )
+    def _endpoint_takes(self, threshold: str) -> bool:
+        response = self.client.get(
+            REPORTS,
+            {
+                "kind": "defaulters",
+                "start_date": self.start,
+                "end_date": self.end,
+                "threshold": threshold,
+            },
+        )
+        return response.status_code == 200
 
-                self.assertEqual(response.status_code, 422, response.content)
-                fields = {detail["field"] for detail in response.json()["error"]["details"]}
-                self.assertEqual(fields, {"filters.threshold"})
+    def test_a_threshold_the_endpoint_refuses_is_refused_before_a_job_is_made(self) -> None:
+        grant(self.user, EXPORT)
+        for threshold in ("150", "100.1", "-1", "50.55"):
+            self.assertFalse(self._endpoint_takes(threshold), threshold)
+            for action, extra in (("run", {}), ("export", {"format": "csv"})):
+                with self.subTest(threshold, action=action):
+                    response = self.client.post(
+                        f"{CATALOG_URL}/attendance.defaulters:{action}",
+                        {**self.body({"threshold": threshold}), **extra},
+                        format="json",
+                    )
+
+                    self.assertEqual(response.status_code, 422, response.content)
+                    fields = {detail["field"] for detail in response.json()["error"]["details"]}
+                    self.assertEqual(fields, {"filters.threshold"})
+        with tenant_context(self.tenant.id):
+            self.assertFalse(BackgroundJob.objects.exists())
+
+    def test_the_limits_of_the_threshold_are_taken(self) -> None:
+        for threshold in ("0", "50.5", "100"):
+            with self.subTest(threshold):
+                self.assertTrue(self._endpoint_takes(threshold))
+                self.rows_of(self.client, "attendance.defaulters", filters={"threshold": threshold})
 
 
 class ClassSummaryTests(AttendanceCatalogTestCase):
@@ -430,10 +503,17 @@ class LessonPeriodOptionTests(AttendanceCatalogTestCase):
         self.assertEqual(self.labels(reader), [*whole_school, f"Prep ({self.here.name})"])
         self.assertEqual(self.labels(reader, "prep"), [f"Prep ({self.here.name})"])
 
-    def test_a_class_teacher_can_pick_a_lesson(self) -> None:
+    def test_a_class_teacher_picks_lessons_of_the_campuses_they_teach_in(self) -> None:
         grant(self.teacher_user, VIEW, scope=RecordScope.ASSIGNED)
+        whole_school = [period.name for period in self.periods]
+        prep, assembly = f"Prep ({self.here.name})", f"Assembly ({self.there.name})"
 
-        self.assertIn(self.period.name, self.labels(self.teacher_user))
+        self.assertEqual(self.labels(self.teacher_user), [*whole_school, prep])
+
+        with tenant_context(self.tenant.id):
+            self.section_there.class_teacher_staff_id = self.teacher.pk
+            self.section_there.save(update_fields=["class_teacher_staff_id"])
+        self.assertEqual(self.labels(self.teacher_user), [*whole_school, assembly, prep])
 
     def test_lessons_need_the_reports_key_and_stay_in_the_school(self) -> None:
         nobody, other_tenant = UserFactory(tenant=self.tenant), TenantFactory()

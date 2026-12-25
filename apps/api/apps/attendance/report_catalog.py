@@ -6,17 +6,16 @@ from collections.abc import Callable
 from decimal import Decimal
 from typing import Any
 
-from django.db.models import QuerySet
-from rest_framework import serializers
+from django.db.models import Q, QuerySet
 
 from apps.attendance import reports
-from apps.attendance.serializers import AttendanceReportQuerySerializer
 from apps.attendance.tasks import build_report_rows, reported_student_attendance
 from apps.attendance.views import FEATURE
+from apps.school_organization.models import Section
+from apps.staff_management.models import EmploymentStatus, Staff
 from apps.timetable.models import Period
-from core.api.exceptions import DomainRuleViolation
 from core.rbac.models import User
-from core.rbac.permissions import scope_queryset
+from core.rbac.permissions import RbacUser, scope_queryset
 from core.reports import options
 from core.reports.registry import registry
 from core.reports.types import (
@@ -47,19 +46,30 @@ DAY_COUNTS = (
     Column("attendance_rate", "percent"),
 )
 
-# The endpoint's own field, so both accept the same thresholds.
-_THRESHOLD = AttendanceReportQuerySerializer().fields["threshold"]
+# The limits of `AttendanceReportQuerySerializer.threshold`.
+THRESHOLD = FilterSpec(
+    "threshold", "decimal", minimum=Decimal(0), maximum=Decimal(100), decimal_places=1
+)
+
+
+def _class_teacher_periods(rows: QuerySet[Any], user: RbacUser) -> QuerySet[Any]:
+    """The school-wide periods, and those of each campus where the user is a class teacher."""
+    if user is None or not user.is_authenticated:
+        return rows.none()
+    staff = Staff.objects.alive().filter(user_id=user.pk, employment_status=EmploymentStatus.ACTIVE)
+    sections = Section.objects.alive().filter(class_teacher_staff_id__in=staff.values("pk"))
+    return rows.filter(Q(campus=None) | Q(campus__in=sections.values("campus_id")))
 
 
 def _lesson_periods(user: User, permission: str) -> QuerySet[Any]:
-    # As `/periods` scopes them, except that the bell schedule belongs to every teacher.
+    # As `/periods` scopes them, plus a rule for class teachers, which it lacks.
     rows = scope_queryset(
         # Attendance is never marked in a break.
         Period.objects.alive().filter(is_break=False),
         user,
         permission=permission,
         campus_allows_null=True,
-        assigned_filter=lambda rows, user: rows,
+        assigned_filter=_class_teacher_periods,
     )
     return rows.select_related("campus").order_by("sequence", "name", "pk")
 
@@ -76,20 +86,6 @@ options.register_queryset(
 )
 
 
-def _threshold(value: Decimal | None) -> Decimal | None:
-    """The cutoff as the endpoint takes it; None is the report's default."""
-    if value is None:
-        return None
-    try:
-        # Without its trailing zeros, which the field would count as decimal places.
-        checked: Decimal = _THRESHOLD.run_validation(value.normalize())
-    except serializers.ValidationError:
-        raise DomainRuleViolation(
-            {"filters.threshold": "Enter a percentage from 0 to 100, with one decimal at most."}
-        ) from None
-    return checked
-
-
 def _builder(kind: str) -> Callable[[ReportContext], ReportRows]:
     def build(context: ReportContext) -> ReportRows:
         chosen = context.filters
@@ -102,7 +98,7 @@ def _builder(kind: str) -> Callable[[ReportContext], ReportRows]:
             end_date=chosen.get("end_date", as_of),
             section_id=chosen.get("section"),
             period_id=chosen.get("lesson_period"),
-            threshold=_threshold(chosen.get("threshold")),
+            threshold=chosen.get("threshold"),
             limit=context.limit,
         )
         return ReportRows(rows=rows)
@@ -112,15 +108,12 @@ def _builder(kind: str) -> Callable[[ReportContext], ReportRows]:
 
 def _class_summary(context: ReportContext) -> ReportRows:
     chosen = context.filters
-    marked = reported_student_attendance(context.user, permission=context.scope_key)
-    if chosen["campus"] is not None:
-        marked = marked.filter(section__campus_id=chosen["campus"])
-    if chosen["class"] is not None:
-        marked = marked.filter(section__school_class_id=chosen["class"])
     rows = reports.class_summary(
-        marked,
+        reported_student_attendance(context.user, permission=context.scope_key),
         start_date=chosen["start_date"],
         end_date=chosen["end_date"],
+        campus_id=chosen["campus"],
+        class_id=chosen["class"],
         limit=context.limit,
     )
     return ReportRows(rows=rows)
@@ -202,7 +195,7 @@ registry.register(
         features=FEATURES,
         view_key=REPORT_VIEW_KEY,
         export_key=REPORT_EXPORT_KEY,
-        filters=(SECTION, FilterSpec("threshold", "decimal")),
+        filters=(SECTION, THRESHOLD),
         period="range",
         columns=(*STUDENT, *DAY_COUNTS),
         build=_builder("defaulters"),

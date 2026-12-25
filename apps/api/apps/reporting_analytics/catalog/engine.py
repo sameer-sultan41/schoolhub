@@ -45,7 +45,9 @@ if TYPE_CHECKING:
 ROW_LIMIT = 1000
 
 _DATE_FIELD = serializers.DateField()
-_DECIMAL_FIELD = serializers.DecimalField(max_digits=12, decimal_places=4)
+_MAX_DIGITS = 12
+#: For a ``decimal`` filter that does not say how many decimal places it takes.
+_DECIMAL_PLACES = 4
 
 
 @dataclass(frozen=True)
@@ -93,11 +95,31 @@ def _parse_date(value: object) -> datetime.date:
     return parsed
 
 
-def _parse_decimal(value: object) -> Decimal:
+def _number_wanted(spec: FilterSpec) -> str:
+    """What a ``decimal`` filter takes, for its refusal."""
+    limits = ""
+    if spec.minimum is not None and spec.maximum is not None:
+        limits = f" from {spec.minimum} to {spec.maximum}"
+    elif spec.minimum is not None:
+        limits = f" of at least {spec.minimum}"
+    elif spec.maximum is not None:
+        limits = f" of at most {spec.maximum}"
+    places = spec.decimal_places
+    allowed = "" if places is None else f" Decimal places allowed: {places}."
+    return f"Enter a number{limits}.{allowed}"
+
+
+def _parse_decimal(spec: FilterSpec, value: object) -> Decimal:
+    field = serializers.DecimalField(
+        max_digits=_MAX_DIGITS,
+        decimal_places=_DECIMAL_PLACES if spec.decimal_places is None else spec.decimal_places,
+        min_value=spec.minimum,
+        max_value=spec.maximum,
+    )
     try:
-        parsed: Decimal = _DECIMAL_FIELD.run_validation(value)
+        parsed: Decimal = field.run_validation(value)
     except serializers.ValidationError:
-        raise _BadValue("Enter a number.") from None
+        raise _BadValue(_number_wanted(spec)) from None
     return parsed
 
 
@@ -119,7 +141,7 @@ def _parse_value(spec: FilterSpec, value: object, *, user: User, keys: tuple[str
     if spec.kind == "date":
         return _parse_date(value)
     if spec.kind == "decimal":
-        return _parse_decimal(value)
+        return _parse_decimal(spec, value)
     if value not in spec.choices:
         raise _BadValue("Not one of this filter's choices.")
     return value
@@ -159,6 +181,8 @@ def _parse_filters(
 def _check_range(definition: ReportDefinition, start: datetime.date, end: datetime.date) -> None:
     if end < start:
         _refuse("period", "The end date is before the start date.")
+    if end == datetime.date.max:  # A builder that reads up to the next day would have none.
+        _refuse("period", "This date is too far ahead.")
     if (end - start).days >= definition.max_days:
         _refuse("period", f"This report covers at most {definition.max_days} days.")
 

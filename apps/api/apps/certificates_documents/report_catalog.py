@@ -6,13 +6,11 @@ choose from.
 
 from __future__ import annotations
 
-import datetime
 from collections.abc import Callable
 
 from apps.certificates_documents.features import CERTIFICATES_FEATURE
 from apps.certificates_documents.models import TemplateCategory
 from apps.certificates_documents.reports import builders
-from core.api.exceptions import DomainRuleViolation
 from core.reports.registry import registry
 from core.reports.types import Column, FilterSpec, ReportContext, ReportDefinition, ReportRows
 
@@ -22,9 +20,6 @@ FEATURES = (CERTIFICATES_FEATURE,)
 def _builder(kind: str) -> Callable[[ReportContext], ReportRows]:
     def build(context: ReportContext) -> ReportRows:
         chosen = context.filters
-        # As `RangeQuerySerializer`: the builder reads up to the day after the last one.
-        if chosen.get("end_date") == datetime.date.max:
-            raise DomainRuleViolation({"period": "This date is too far ahead."})
         rows = builders.build_rows(
             kind,
             filters=builders.ReportFilters(

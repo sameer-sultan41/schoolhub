@@ -22,6 +22,7 @@ it matters most, because a report is read as authoritative.
 from __future__ import annotations
 
 import datetime
+import uuid
 from decimal import Decimal
 
 from django.core.exceptions import EmptyResultSet
@@ -101,8 +102,9 @@ _ROW_COLUMNS = {
     "row_admission": F("student__admission_number"),
     "row_section": F("section__name"),
 }
-# The class of the section the row was marked in, for the per-class report only.
+# The class and campus of the section the row was marked in, for the per-class report only.
 _ROW_CLASS_COLUMNS = {
+    "row_campus": F("section__campus_id"),
     "row_class": F("section__school_class_id"),
     "row_class_name": F("section__school_class__name"),
     "row_class_level": F("section__school_class__level"),
@@ -180,8 +182,9 @@ _DAY_DETAIL = (
     _DERIVED_LATE[1],
 )
 
-# One class per day, so a day marked in two classes is still counted once.
-_DAY_CLASS = f"""{_of_the_day("row_class")} AS class_id,
+# One class and campus per day, so a day marked in two classes is still counted once.
+_DAY_CLASS = f"""{_of_the_day("row_campus")} AS campus_id,
+    {_of_the_day("row_class")} AS class_id,
     {_of_the_day("row_class_name")} AS class_name,
     {_of_the_day("row_class_level")} AS class_level"""
 
@@ -276,7 +279,7 @@ ORDER BY section_name, first_name, last_name, student_id
 LIMIT %s"""
 )
 
-# `..., rated AS (...)`: §13's day counts and rate per `{key}`, over derived days.
+# `..., rated AS (...)`: §13's day counts and rate per `{key}`, over the derived `{days}`.
 # `attendance_rate` is the percentage of counted days present, to one decimal
 # place (rounded half up), and 0.0 when nothing was counted; the denominator
 # leaves out approved leave and excused days.
@@ -291,7 +294,7 @@ summary AS (
         COUNT(*) FILTER (WHERE status = %s) AS absent_days,
         COUNT(*) FILTER (WHERE status = %s) AS late_days,
         COUNT(*) FILTER (WHERE status = %s) AS leave_days
-    FROM days
+    FROM {days}
     GROUP BY {key}
 ),
 rated AS (
@@ -312,6 +315,7 @@ _RATED_PARAMS = (
 
 _RATED_STUDENTS = _RATED.format(
     key=sql.SQL("student_id"),
+    days=sql.SQL("days"),
     labels=sql.SQL(
         "MIN(first_name) AS first_name, MIN(last_name) AS last_name, "
         "MIN(admission_number) AS admission_number"
@@ -319,6 +323,10 @@ _RATED_STUDENTS = _RATED.format(
 )
 _RATED_CLASSES = _RATED.format(
     key=sql.SQL("class_id"),
+    # Filtered here, not in `day_rows`: a day's class is known only once it is derived.
+    days=sql.SQL(
+        "days WHERE campus_id = COALESCE(%s, campus_id) AND class_id = COALESCE(%s, class_id)"
+    ),
     labels=sql.SQL("MIN(class_name) AS class_name, MIN(class_level) AS class_level"),
 )
 
@@ -438,6 +446,8 @@ def class_summary(
     *,
     start_date: datetime.date,
     end_date: datetime.date,
+    campus_id: uuid.UUID | None = None,
+    class_id: uuid.UUID | None = None,
     limit: int | None = None,
 ) -> list[dict]:
     """Attendance per class over a range, lowest class first, counted in student days.
@@ -445,10 +455,12 @@ def class_summary(
     One query, with ``student_summary``'s counts and rate: `attendance_rate` is the
     percentage of the class's counted days present, not an average of its students' rates.
     A day belongs to the class of the section it was marked in, so a student who moved
-    class counts in each for their days there.
+    class counts in each for their days there. `campus_id` and `class_id` keep the days
+    that count for them, so a class's figures are the same with and without the filter.
     """
     in_range = _in_range(queryset, start_date=start_date, end_date=end_date)
-    return _over_days(in_range, _CLASS_SUMMARY_TAIL, [*_RATED_PARAMS, limit], by_class=True)
+    params = [*_RATED_PARAMS, campus_id, class_id, limit]
+    return _over_days(in_range, _CLASS_SUMMARY_TAIL, params, by_class=True)
 
 
 def defaulters(
