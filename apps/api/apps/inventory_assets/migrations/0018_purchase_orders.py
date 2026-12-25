@@ -46,7 +46,7 @@ class Migration(migrations.Migration):
                 ('ordered_at', models.DateTimeField(blank=True, null=True)),
                 ('closed_short_reason', models.TextField(blank=True, default='')),
                 ('cancel_reason', models.TextField(blank=True, default='')),
-                ('campus', models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name='+', to='school_organization.campus')),
+                ('campus', models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name='purchase_orders', to='school_organization.campus')),
                 ('expense_category', models.ForeignKey(blank=True, help_text='Where its invoices are booked.', null=True, on_delete=django.db.models.deletion.PROTECT, related_name='+', to='fees_finance.expensecategory')),
                 ('supplier', models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name='+', to='inventory_assets.supplier')),
                 ('tenant', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='+', to='tenancy.tenant')),

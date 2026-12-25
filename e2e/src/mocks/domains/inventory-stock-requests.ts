@@ -3,6 +3,7 @@ import type { ApiSchemas } from "@schoolhub/api-client";
 import { uuid } from "@/data/factories";
 import { fail, ok, type MockResponse } from "../envelope";
 import { idempotentWrites } from "../idempotency";
+import { isStale, nextVersion, staleVersion } from "../version";
 import { nameOf, ordered, pageOf, type Named } from "../list";
 import type { MockModule } from "../router";
 
@@ -28,6 +29,7 @@ export function buildStockRequest(overrides: Partial<StockRequest> = {}): StockR
     decision_note: "",
     items: [],
     created_at: "2026-01-02T09:00:00Z",
+    updated_at: "2026-01-02T09:00:00Z",
     ...overrides,
   };
 }
@@ -59,7 +61,8 @@ interface Lines {
 /**
  * Stock requests of a school that needs no approval (module doc §16), holding state: a request
  * and each part issued show in the reads after them. An issue over what is owed is
- * refused, and one sent again with its key hands over nothing more.
+ * refused, one sent again with its key hands over nothing more, and one that names an old version
+ * gets 409.
  */
 export function stockRequestsModule(options: StockRequestsOptions): MockModule {
   const catalog = options.catalog ?? [];
@@ -68,7 +71,8 @@ export function stockRequestsModule(options: StockRequestsOptions): MockModule {
   const { requester } = options;
   const once = idempotentWrites();
 
-  function issue(request: StockRequest, body: Lines): MockResponse {
+  function issue(request: StockRequest, body: Lines & { updated_at: string }): MockResponse {
+    if (isStale(request, body)) return staleVersion();
     const issued = request.items.map((line) => {
       const sent = body.items.find((item) => item.item_id === line.item_id);
       return { line, total: Number(line.issued_quantity) + Number(sent?.quantity ?? 0) };
@@ -87,6 +91,7 @@ export function stockRequestsModule(options: StockRequestsOptions): MockModule {
       ...request,
       status: isComplete ? "issued" : "partially_issued",
       items: issued.map(({ line, total }) => ({ ...line, issued_quantity: total.toFixed(2) })),
+      updated_at: nextVersion(request.updated_at),
     };
     requests[requests.indexOf(request)] = changed;
     return ok(changed);
@@ -157,7 +162,7 @@ export function stockRequestsModule(options: StockRequestsOptions): MockModule {
       const [requestId, action] = (request.params["requestAction"] ?? "").split(":");
       const match = requests.find((row) => row.id === requestId);
       if (!match || action !== "issue") return fail(404, "Not found.");
-      const body = request.json() as Lines;
+      const body = request.json() as Lines & { updated_at: string };
       received.issues.push(body);
       return once(request, () => issue(match, body));
     });

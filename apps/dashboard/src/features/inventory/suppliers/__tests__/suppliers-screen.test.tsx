@@ -208,6 +208,20 @@ describe("supplier status", () => {
       await within(dialog).findByText("You do not have permission to do that."),
     ).toBeInTheDocument();
   });
+
+  it("reads the list again after a refusal", async () => {
+    suppliers.setSupplierStatus.mockRejectedValue(apiError(403, "permission_denied"));
+    const user = renderScreen();
+    await user.click(await screen.findByRole("button", { name: "Deactivate Paper World" }));
+    const dialog = await screen.findByRole("alertdialog");
+    suppliers.fetchSupplierPage.mockResolvedValue(
+      supplierPage([supplierRecord({ name: "Paper City" })]),
+    );
+    await user.click(within(dialog).getByRole("button", { name: "Deactivate" }));
+
+    expect(await screen.findByText("Paper City")).toBeInTheDocument();
+    expect(dialog).toBeInTheDocument();
+  });
 });
 
 describe("supplier form", () => {
@@ -270,6 +284,21 @@ describe("supplier form", () => {
     expect(await dialog.findByText("You do not have permission to do that.")).toBeInTheDocument();
     expect(dialog.getByRole("textbox", { name: "Name" })).toHaveValue("City Books");
     expect(toast.success).not.toHaveBeenCalled();
+  });
+
+  it("reads the list again after a refused save", async () => {
+    suppliers.createSupplier.mockRejectedValue(
+      apiError(422, "domain_rule_violation", "name", DUPLICATE_SUPPLIER_MESSAGE),
+    );
+    const { user, dialog } = await openNew();
+    suppliers.fetchSupplierPage.mockResolvedValue(
+      supplierPage([supplierRecord(), supplierRecord({ id: "supplier-2", name: "City Books" })]),
+    );
+    await user.type(dialog.getByRole("textbox", { name: "Name" }), "City Books");
+    await user.click(dialog.getByRole("button", { name: "Save" }));
+
+    expect(await screen.findByText("City Books")).toBeInTheDocument();
+    expect(dialog.getByRole("textbox", { name: "Name" })).toHaveValue("City Books");
   });
 
   it("sends one request for a double submit", async () => {

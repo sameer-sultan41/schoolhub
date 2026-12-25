@@ -316,6 +316,16 @@ class StartStockAuditTests(StockAuditTestCase):
                 self.started(**body)
 
 
+class StockAuditCampusTests(StockAuditTestCase):
+    def test_a_campus_with_a_stock_audit_cannot_be_deleted(self) -> None:
+        # The counted items belong to another campus, so only the audit is in the way.
+        for status in ("counting", "closed", "canceled"):
+            with self.subTest(status):
+                place = campus(self.tenant)
+                self.make(campus=place, status=status)
+                self.assert_campus_kept(place, by="stock audits")
+
+
 class CountStockTests(StockAuditTestCase):
     def test_expected_quantity_is_taken_when_the_count_is_entered(self) -> None:
         row = self.started()

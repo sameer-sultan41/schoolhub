@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, type ReactNode } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useTranslations } from "next-intl";
 import { useForm } from "react-hook-form";
@@ -33,9 +33,13 @@ export interface ReasonDialogProps {
   /** Called after the module's own refresh, for a write that also stales other modules' reads. */
   onDone?: () => void;
   /** Called on every failure, after it is shown: to refresh a record the refusal shows is stale. */
-  onError?: () => void;
+  onError?: (error: unknown) => void;
   /** The fields with an input (`reason`): a server error on any other, like a refused `status`, shows as the form's message. */
   knownFields: readonly string[];
+  /** Shown above the reason, e.g. that the record changed since the dialog opened. */
+  notice?: ReactNode;
+  /** Holds the submit back while Cancel stays open. */
+  submitDisabled?: boolean;
 }
 
 /**
@@ -59,6 +63,8 @@ export function ReasonDialog({
   onDone,
   onError,
   knownFields,
+  notice,
+  submitDisabled,
 }: ReasonDialogProps) {
   const tCommon = useTranslations("common");
   const invalidate = useInvalidateModule(queryModule);
@@ -84,8 +90,8 @@ export function ReasonDialog({
     close: () => {
       onOpenChange(false);
     },
-    onError: () => {
-      onError?.();
+    onError: (error) => {
+      onError?.(error);
     },
     fallbackMessage: tCommon("submitFailed"),
   });
@@ -102,7 +108,9 @@ export function ReasonDialog({
       isPending={isPending}
       submittingLabel={tCommon("saving")}
       submitLabel={submitLabel}
+      submitDisabled={submitDisabled}
     >
+      {notice}
       <FormField
         control={form.control}
         name="reason"

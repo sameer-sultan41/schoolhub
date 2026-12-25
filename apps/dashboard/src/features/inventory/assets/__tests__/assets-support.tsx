@@ -72,7 +72,7 @@ export const CAMPUSES: CampusOption[] = [
   { id: OTHER_CAMPUS_ID, name: "City Campus" },
 ];
 
-const ROOM: RoomRecord = {
+export const ROOM: RoomRecord = {
   id: ROOM_ID,
   campus_id: CAMPUS_ID,
   campus_name: "Main Campus",
@@ -124,6 +124,18 @@ export function refusal(field: string, issue: string) {
     status: 422,
     url: "/assets",
     details: [{ field, issue }],
+  });
+}
+
+/** The API's 409 when the version sent is not the record's any more (ADR-0051). */
+export function staleVersion() {
+  const issue = "This record changed since you opened it. Reload it and check again.";
+  return new ApiError({
+    code: "conflict",
+    message: issue,
+    status: 409,
+    url: "/inventory",
+    details: [{ field: "non_field", issue }],
   });
 }
 

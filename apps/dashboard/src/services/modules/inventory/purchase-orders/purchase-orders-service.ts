@@ -49,26 +49,42 @@ export async function updatePurchaseOrder(
   return data;
 }
 
-/** Sends a draft for approval; one within the auto-approve limit comes back approved. */
-export async function submitPurchaseOrder(id: string): Promise<PurchaseOrderRecord> {
-  const { data } = await apiClient.post<PurchaseOrderRecord>(paths.submit(id), {});
+/** Sends a draft for approval; one within the auto-approve limit comes back approved. `updatedAt`,
+ * here and below, is the order's `updated_at` as the user saw it; 409 when it changed since. */
+export async function submitPurchaseOrder(
+  id: string,
+  updatedAt: string,
+): Promise<PurchaseOrderRecord> {
+  const { data } = await apiClient.post<PurchaseOrderRecord>(paths.submit(id), {
+    updated_at: updatedAt,
+  });
   return data;
 }
 
-export async function approvePurchaseOrder(id: string): Promise<PurchaseOrderRecord> {
+export async function approvePurchaseOrder(
+  id: string,
+  updatedAt: string,
+): Promise<PurchaseOrderRecord> {
   const { data } = await postApprovalDecision<PurchaseOrderRecord>(
     paths.approve(id),
     "decision_note",
+    undefined,
+    { updated_at: updatedAt },
   );
   return data;
 }
 
 /** Sends the order back to draft with the note. */
-export async function rejectPurchaseOrder(id: string, note: string): Promise<PurchaseOrderRecord> {
+export async function rejectPurchaseOrder(
+  id: string,
+  note: string,
+  updatedAt: string,
+): Promise<PurchaseOrderRecord> {
   const { data } = await postApprovalDecision<PurchaseOrderRecord>(
     paths.reject(id),
     "decision_note",
     note,
+    { updated_at: updatedAt },
   );
   return data;
 }

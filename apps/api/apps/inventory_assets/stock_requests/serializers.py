@@ -65,6 +65,7 @@ class StockRequestSerializer(serializers.ModelSerializer):
             "decision_note",
             "items",
             "created_at",
+            "updated_at",
         )
         read_only_fields = fields
 
@@ -85,6 +86,9 @@ class StockRequestCreateSerializer(serializers.Serializer):
 
 
 class StockRequestIssueSerializer(serializers.Serializer):
+    updated_at = serializers.DateTimeField(
+        help_text="The `updated_at` of the request as the user saw it."
+    )
     items = StockRequestLineSerializer(many=True, allow_empty=False, max_length=MAX_LINES)
 
 

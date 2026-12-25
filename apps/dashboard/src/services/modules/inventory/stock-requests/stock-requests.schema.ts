@@ -36,6 +36,8 @@ export type IssueFormMessages = Record<"quantityInvalid" | "overOwed" | "nothing
 /** The issue form's schema: a line may be blank or zero, but not all of them. */
 export function createIssueFormSchema(messages: IssueFormMessages) {
   return z.object({
+    /** The version of the request that `owed` was read from. */
+    updated_at: z.string(),
     items: z
       .array(
         z

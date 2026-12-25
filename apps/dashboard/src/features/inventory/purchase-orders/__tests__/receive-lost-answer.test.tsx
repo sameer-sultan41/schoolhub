@@ -2,10 +2,16 @@ import { onlineManager } from "@tanstack/react-query";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { refusal, schoolToday } from "@/features/inventory/assets/__tests__/assets-support";
+import {
+  refusal,
+  schoolToday,
+  staleVersion,
+} from "@/features/inventory/assets/__tests__/assets-support";
 import { Services } from "@/services";
 import {
+  LATER_ORDER_VERSION,
   ORDER_ID,
+  ORDER_VERSION,
   orderRecord,
   receiptRecord,
   stockLine,
@@ -40,12 +46,14 @@ const withReceived = (received: string) =>
     status: received === "0.00" ? "ordered" : "partially_received",
     order_date: "2026-01-10",
     lines: [stockLine({ received_quantity: received })],
+    updated_at: received === "0.00" ? ORDER_VERSION : LATER_ORDER_VERSION,
   });
 
 const dialog = () => within(screen.getByRole("dialog"));
 const field = (name: string) => dialog().getByRole("textbox", { name });
 const button = (name: string) => dialog().getByRole("button", { name });
 const keys = () => orders.receivePurchaseOrder.mock.calls.map((call) => call[2]);
+const bodies = () => orders.receivePurchaseOrder.mock.calls.map((call) => call[1]);
 
 type User = ReturnType<typeof userEvent.setup>;
 
@@ -188,6 +196,51 @@ describe("a delivery whose answer was lost", () => {
     expect(screen.queryByText(/may already be recorded/)).not.toBeInTheDocument();
     expect(keys()[1]).toBe(keys()[0]);
   });
+
+  it("is sent again just as it was, although the order was read since", async () => {
+    orders.receivePurchaseOrder
+      .mockImplementationOnce(() => {
+        nowReceived("4.00");
+        return Promise.reject(lostAnswer());
+      })
+      .mockResolvedValue(receiptRecord());
+    const user = await sendFour();
+    await screen.findByText(/this delivery may already be recorded/);
+    await waitFor(() => {
+      expect(field("A4 paper")).toHaveAccessibleDescription(/6 ream still to come/);
+    });
+    await user.click(button("Receive"));
+
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+    expect(bodies()[0]).toMatchObject({ updated_at: ORDER_VERSION });
+    expect(bodies()[1]).toEqual(bodies()[0]);
+    expect(keys()[1]).toBe(keys()[0]);
+  });
+
+  it("is settled when the order has changed by the time it is sent again", async () => {
+    orders.receivePurchaseOrder
+      .mockRejectedValueOnce(lostAnswer())
+      .mockRejectedValueOnce(staleVersion())
+      .mockResolvedValue(receiptRecord());
+    const user = await sendFour();
+    await screen.findByText(/this delivery may already be recorded/);
+    nowReceived("2.00");
+    await user.click(button("Receive"));
+
+    expect(await screen.findByText(/^The order changed since you opened/)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(button("Receive")).toBeEnabled();
+    });
+    await user.click(button("Receive"));
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+    expect(keys()[1]).toBe(keys()[0]);
+    expect(keys()[2]).not.toBe(keys()[0]);
+    expect(bodies()[2]).toMatchObject({ updated_at: LATER_ORDER_VERSION });
+  });
 });
 
 it("leaves a form opened since on screen when the earlier delivery is recorded late", async () => {
@@ -210,6 +263,45 @@ it("leaves a form opened since on screen when the earlier delivery is recorded l
   expect(field("Delivery note number")).toHaveValue("DN-79");
   expect(field("A4 paper")).toHaveAccessibleDescription(/6 ream still to come/);
   expect(button("Receive")).toBeEnabled();
+
+  // The form told the user what changed, so it now stands on the order as read since.
+  orders.receivePurchaseOrder.mockResolvedValue(receiptRecord());
+  await user.clear(field("A4 paper"));
+  await user.type(field("A4 paper"), "6");
+  await user.click(button("Receive"));
+  await waitFor(() => {
+    expect(bodies()).toHaveLength(2);
+  });
+  expect(bodies()[1]).toMatchObject({ updated_at: LATER_ORDER_VERSION });
+});
+
+it("keeps the quantities typed over an order that somebody else received on since", async () => {
+  orders.receivePurchaseOrder
+    .mockImplementationOnce(() => {
+      nowReceived("8.00");
+      return Promise.reject(staleVersion());
+    })
+    .mockResolvedValue(receiptRecord());
+  const user = await sendFour();
+
+  expect(await screen.findByText(/^This record changed since you opened it/)).toBeInTheDocument();
+  expect(await screen.findByText(/^The order changed since you opened/)).toBeInTheDocument();
+  expect(field("A4 paper")).toHaveValue("4");
+  await waitFor(() => {
+    expect(field("A4 paper")).toHaveAccessibleDescription(/2 ream still to come/);
+  });
+  expect(await screen.findByText("This is more than is still to come.")).toBeInTheDocument();
+  expect(keys()).toHaveLength(1);
+
+  await user.clear(field("A4 paper"));
+  await user.type(field("A4 paper"), "2");
+  await user.click(button("Receive"));
+  await waitFor(() => {
+    expect(keys()).toHaveLength(2);
+  });
+  expect(bodies()[0]).toMatchObject({ updated_at: ORDER_VERSION });
+  expect(bodies()[1]).toMatchObject({ updated_at: LATER_ORDER_VERSION });
+  expect(keys()[1]).not.toBe(keys()[0]);
 });
 
 it("says when the order could not be read again", async () => {

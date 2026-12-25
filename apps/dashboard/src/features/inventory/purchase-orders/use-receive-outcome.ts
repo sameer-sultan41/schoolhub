@@ -3,8 +3,9 @@
 import { useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 
-import { isOutcomeUnknown } from "@/features/inventory/shared/outcome-unknown";
+import { isAttemptRefused, isOutcomeUnknown } from "@/features/inventory/shared/outcome-unknown";
 import { useInvalidateModule } from "@/hooks/use-invalidate-module";
+import { HTTP_STATUS_CONFLICT } from "@/lib/constants";
 import { queryKeys } from "@/lib/query-client";
 import { ApiError, Services } from "@/services";
 import { PURCHASE_ORDERS_RESOURCE } from "@/services/modules/inventory/purchase-orders/purchase-orders-constant";
@@ -59,7 +60,10 @@ export function useReceiveOutcome(orderId: string) {
   const markFailed = (error: unknown) => {
     if (isOutcomeUnknown(error)) {
       unknownKeys.current.add(sentKey.current);
-    } else if (error instanceof ApiError && error.isValidation) {
+    } else if (error instanceof ApiError && error.status === HTTP_STATUS_CONFLICT) {
+      // The order has changed, so an earlier send is either in it by now or will be refused too.
+      unknownKeys.current.clear();
+    } else if (isAttemptRefused(error)) {
       // A key that was recorded is answered with its receipt, so a refusal means it was not.
       unknownKeys.current.delete(sentKey.current);
     }

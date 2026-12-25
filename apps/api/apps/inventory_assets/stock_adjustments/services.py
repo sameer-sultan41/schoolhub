@@ -55,7 +55,9 @@ def request_adjustment(
     that the user may reach the item, and audits the returned row.
     """
     _assert_well_formed(kind=kind, quantity_delta=quantity_delta, reason=reason)
-    item = StockItem.objects.alive().filter(tenant_id=tenant_id, pk=item_id).first()
+    # Locked, so that no unit edit passes between this read and the insert.
+    items = StockItem.objects.alive().select_for_update(no_key=True)
+    item = items.filter(tenant_id=tenant_id, pk=item_id).first()
     if item is None:
         raise DomainRuleViolation({"stock_item_id": UNKNOWN_ITEM})
     adjustment = _pending(
@@ -78,7 +80,7 @@ def request_audit_adjustments(
 ) -> int:
     """Record one pending adjustment per difference in one insert; the number recorded.
 
-    It sends no notice: closing an audit sends one for all of them.
+    The caller locks the items. It sends no notice: closing an audit sends one for all of them.
     """
     kind = StockAdjustmentKind.ADJUSTMENT
     rows = []

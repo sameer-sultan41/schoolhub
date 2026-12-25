@@ -160,6 +160,21 @@ class AccessTests(PurchaseOrderTestCase):
         self.assertEqual(self.client.delete(url).status_code, 405)
         self.assertEqual(self.client.put(url, {}, format="json").status_code, 405)
 
+    def test_a_campus_with_an_order_is_not_deleted(self) -> None:
+        self.allow("school.campus.view", "school.campus.delete")
+        laptops = {"asset_category": self.laptops, "description": "Laptop"}
+        used, unused = campus(self.tenant), campus(self.tenant)
+        purchase_order(self.tenant, campus=used, lines=[laptops])
+
+        response = self.client.delete(f"/api/v1/campuses/{used.pk}")
+
+        self.assertEqual(response.status_code, 422, response.content)
+        self.assertIn("(purchase orders)", response.content.decode())
+        with tenant_context(self.tenant.id):
+            used.refresh_from_db()
+        self.assertIsNone(used.deleted_at)
+        self.assertEqual(self.client.delete(f"/api/v1/campuses/{unused.pk}").status_code, 204)
+
 
 class DraftTests(PurchaseOrderTestCase):
     def test_a_draft_is_stored_and_audited(self) -> None:

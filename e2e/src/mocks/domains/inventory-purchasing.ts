@@ -3,6 +3,7 @@ import { fail, ok, type MockResponse } from "../envelope";
 import { idempotentWrites } from "../idempotency";
 import { ordered, pageOf } from "../list";
 import type { MockModule } from "../router";
+import { isStale, nextVersion, staleVersion } from "../version";
 
 /** `PurchaseOrderItem`'s wire shape (`apps/api/apps/inventory_assets/purchase_orders/serializers.py`). */
 export interface PurchaseOrderLine {
@@ -158,13 +159,14 @@ export function buildPurchaseInvoice(overrides: Partial<PurchaseInvoice> = {}): 
 /** What the stubs received, for a spec to assert the request bodies on. */
 export interface PurchasingRequests {
   creates: unknown[];
+  approvals: unknown[];
   receipts: { body: unknown; idempotencyKey: string | undefined }[];
   invoiceCreates: unknown[];
   invoiceUpdates: unknown[];
 }
 
 export function emptyPurchasingRequests(): PurchasingRequests {
-  return { creates: [], receipts: [], invoiceCreates: [], invoiceUpdates: [] };
+  return { creates: [], approvals: [], receipts: [], invoiceCreates: [], invoiceUpdates: [] };
 }
 
 export interface InventoryPurchasingOptions {
@@ -179,6 +181,8 @@ export interface InventoryPurchasingOptions {
   hasNoApprover?: boolean;
   /** The first delivery is recorded, but its answer is a server error. */
   losesFirstReceipt?: boolean;
+  /** What another user changes on an order just before the first approval arrives. */
+  changedBeforeApproval?: Partial<PurchaseOrder>;
   received?: PurchasingRequests;
 }
 
@@ -209,6 +213,7 @@ export function inventoryPurchasingModule(options: InventoryPurchasingOptions = 
   const invoices = [...(options.invoices ?? [])];
   const receipts: { purchase_order_id: string; lines: unknown[] }[] = [];
   const once = idempotentWrites();
+  let changedBeforeApproval = options.changedBeforeApproval;
   let isReceiptToLose = options.losesFirstReceipt === true;
   const received = options.received ?? emptyPurchasingRequests();
   const writerId = options.writerId ?? null;
@@ -218,10 +223,17 @@ export function inventoryPurchasingModule(options: InventoryPurchasingOptions = 
   /** Each step's status before and after, and what else it changes. */
   const steps: Record<
     string,
-    { from: string[]; to: string; change?: (order: PurchaseOrder, body: never) => void }
+    {
+      from: string[];
+      /** The body names the version of the order that the user saw. */
+      isVersioned?: true;
+      to: string;
+      change?: (order: PurchaseOrder, body: never) => void;
+    }
   > = {
     submit: {
       from: ["draft"],
+      isVersioned: true,
       to: "pending_approval",
       change: (order) => {
         order.submitted_by = writerId;
@@ -231,6 +243,7 @@ export function inventoryPurchasingModule(options: InventoryPurchasingOptions = 
     },
     approve: {
       from: ["pending_approval"],
+      isVersioned: true,
       to: "approved",
       change: (order) => {
         order.approved_at = "2026-01-11T10:00:00Z";
@@ -238,6 +251,7 @@ export function inventoryPurchasingModule(options: InventoryPurchasingOptions = 
     },
     reject: {
       from: ["pending_approval"],
+      isVersioned: true,
       to: "draft",
       change: (order, body: { decision_note: string }) => {
         order.submitted_by = null;
@@ -255,6 +269,7 @@ export function inventoryPurchasingModule(options: InventoryPurchasingOptions = 
   };
 
   function receive(order: PurchaseOrder, body: ReceiveBody): MockResponse {
+    if (isStale(order, body)) return staleVersion();
     const arrived = body.lines.map((row, index) => {
       const line = order.lines.find((candidate) => candidate.id === row.id);
       return { row, index, line };
@@ -289,6 +304,7 @@ export function inventoryPurchasingModule(options: InventoryPurchasingOptions = 
       (line) => cents(line.received_quantity) === cents(line.quantity),
     );
     order.status = isComplete ? "received" : "partially_received";
+    order.updated_at = nextVersion(order.updated_at);
     return ok(receipt);
   }
 
@@ -350,6 +366,17 @@ export function inventoryPurchasingModule(options: InventoryPurchasingOptions = 
       }
       const step = steps[action];
       if (!step) return fail(404, "Not found.");
+      const body = request.json() as { updated_at?: string };
+      if (action === "approve") {
+        received.approvals.push(body);
+        if (changedBeforeApproval) {
+          Object.assign(order, changedBeforeApproval, {
+            updated_at: nextVersion(order.updated_at),
+          });
+          changedBeforeApproval = undefined;
+        }
+      }
+      if (step.isVersioned && isStale(order, body)) return staleVersion();
       if (!step.from.includes(order.status)) {
         return refuse("status", `This order is ${order.status}.`);
       }
@@ -360,7 +387,8 @@ export function inventoryPurchasingModule(options: InventoryPurchasingOptions = 
         );
       }
       order.status = step.to;
-      step.change?.(order, request.json() as never);
+      step.change?.(order, body as never);
+      order.updated_at = nextVersion(order.updated_at);
       return ok(order);
     });
 
@@ -444,6 +472,7 @@ export function inventoryPurchasingModule(options: InventoryPurchasingOptions = 
 }
 
 interface ReceiveBody {
+  updated_at: string;
   received_on: string;
   delivery_note_no: string;
   lines: { id: string; quantity: string }[];

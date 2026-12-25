@@ -13,6 +13,7 @@ from django.test.utils import CaptureQueriesContext
 from apps.fees_finance.models import Expense, LedgerAccountType
 from apps.fees_finance.services import decide_expense, reverse_expense
 from apps.fees_finance.tests.factories import LedgerAccountFactory
+from apps.inventory_assets.purchase_invoices.services import NOTE_NEEDED
 from apps.inventory_assets.purchase_invoices.tests.base import FINANCE, PurchaseInvoiceTestCase
 from apps.inventory_assets.tests.base import PURCHASE_INVOICES_URL, PURCHASE_ORDERS_URL
 from apps.inventory_assets.tests.factories import (
@@ -159,6 +160,64 @@ class RecordExpenseTests(InvoiceExpenseTestCase):
         self.assertEqual(list_queries(4), of_one)
 
 
+class ExcessExpenseTests(InvoiceExpenseTestCase):
+    """Goods worth 1000.00 were received on ``self.order``."""
+
+    def test_finance_reads_the_excess_and_the_note(self) -> None:
+        self.billed("INV-1", amount="1000.00", tax_amount="100.00")
+        self.billed("INV-2", amount="9000.00", variance_note="Freight and customs")
+
+        within, over = (expense.description for expense in self.expenses())
+        self.assertEqual(within, f"Invoice INV-1 for purchase order {self.order.po_no}")
+        self.assertEqual(
+            over,
+            f"Billed 9000.00 above the goods received on {self.order.po_no}: "
+            "Freight and customs. Invoice INV-2",
+        )
+
+    def test_the_excess_comes_before_the_longest_invoice_number(self) -> None:
+        number = "N" * 50
+        self.billed(number, amount="1005.00", variance_note="Freight")
+
+        (expense,) = self.expenses()
+        self.assertTrue(expense.description.startswith("Billed 5.00 above"), expense.description)
+        self.assertIn(number, expense.description)
+
+    def test_an_invoice_without_a_note_still_tells_finance_of_the_excess(self) -> None:
+        disable_feature(self.tenant, FINANCE)
+        first = self.billed("INV-1", amount="1000.00")
+        self.billed("INV-2", amount="5.00", variance_note="Freight")
+        enable_feature(self.tenant, FINANCE)
+
+        self.posted(first)
+
+        (expense,) = self.expenses()
+        self.assertIn("Billed 5.00 above the goods received", expense.description)
+
+    def test_a_repeat_after_the_excess_changed_keeps_the_live_expense(self) -> None:
+        first = self.billed("INV-1", amount="1000.50", variance_note="Rounding")
+        self.billed("INV-2", amount="10.00", variance_note="Freight")
+
+        data = self.posted(first)
+
+        self.assertEqual(data["expense_id"], str(first.expense_id))
+        self.assertEqual(len(self.expenses()), 2)
+
+    def test_a_corrected_invoice_sends_its_new_excess_and_note(self) -> None:
+        invoice = self.billed(amount="1005.00", variance_note="Freight")
+        self.reject(self.expenses()[0])
+
+        refused = self.correct(invoice, amount="9000.00")
+        self.assert_says(refused, variance_note=NOTE_NEEDED)
+        self.corrected(invoice, amount="9000.00", variance_note="Price rise")
+        self.posted(invoice)
+
+        self.assertIn(
+            f"Billed 8000.00 above the goods received on {self.order.po_no}: Price rise",
+            self.expenses()[-1].description,
+        )
+
+
 class PostExpenseTests(InvoiceExpenseTestCase):
     def test_invoice_saved_without_expense_when_finance_is_off_then_posted_later(self) -> None:
         disable_feature(self.tenant, FINANCE)
@@ -204,14 +263,14 @@ class CorrectBilledInvoiceTests(InvoiceExpenseTestCase):
             "payment_method": "cash",
             "expense_category_id": str(expense_category(self.tenant).pk),
             "file_id": str(invoice_file(self.user).pk),
+            "variance_note": "Checked",
         }
         for field, value in changes.items():
             with self.subTest(field):
                 self.assert_refused(self.correct(invoice, **{field: value}), field)
 
-        # The note is not sent to finance, and an unchanged amount is no change.
-        data = self.corrected(invoice, variance_note="Checked", amount="100.00")
-        self.assertEqual((data["variance_note"], data["amount"]), ("Checked", "100.00"))
+        # An unchanged value is no change.
+        self.corrected(invoice, amount="100.00", variance_note="")
 
     def test_invoice_can_be_corrected_after_finance_rejects_or_reverses_it(self) -> None:
         with tenant_context(self.tenant.id):

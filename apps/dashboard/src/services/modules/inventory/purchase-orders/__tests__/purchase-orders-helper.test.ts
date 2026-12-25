@@ -23,6 +23,7 @@ import {
   ASSET_CATEGORY_ID,
   ASSET_LINE_ID,
   assetLine,
+  ORDER_VERSION,
   orderRecord,
   OTHER_USER_ID,
   STOCK_ITEM_ID,
@@ -195,6 +196,7 @@ describe("the receive form", () => {
   });
 
   it("starts each line at what is still owed, without the lines that are complete", () => {
+    expect(orderToReceiveValues(order).updated_at).toBe(ORDER_VERSION);
     expect(orderToReceiveValues(order).lines).toEqual([
       { line_id: ASSET_LINE_ID, item_type: "asset", remaining: "2.00", quantity: "2" },
       { line_id: "line-3", item_type: "stock_item", remaining: "2.00", quantity: "2.00" },
@@ -203,6 +205,7 @@ describe("the receive form", () => {
 
   it("sends only what arrived, and puts a refusal back under the line it names", () => {
     const values = {
+      updated_at: ORDER_VERSION,
       received_on: "2026-12-20",
       delivery_note_no: " DN-1 ",
       lines: [
@@ -218,6 +221,7 @@ describe("the receive form", () => {
     };
 
     expect(buildReceiveInput(values)).toEqual({
+      updated_at: ORDER_VERSION,
       received_on: "2026-12-20",
       delivery_note_no: "DN-1",
       lines: [{ id: STOCK_LINE_ID, quantity: "4.00" }],

@@ -5,7 +5,11 @@ import { ApiError } from "@schoolhub/api-client";
 import type { PermissionKey } from "@schoolhub/types";
 
 import { APPROVER, KEEPER, stubStockReads } from "@/features/inventory/__tests__/stock-support";
-import { refusal, submitTwice } from "@/features/inventory/assets/__tests__/assets-support";
+import {
+  refusal,
+  staleVersion,
+  submitTwice,
+} from "@/features/inventory/assets/__tests__/assets-support";
 import { Services, type StockRequestRecord } from "@/services";
 import { onePage } from "@/services/modules/inventory/assets/__tests__/assets-fixtures";
 import { inventorySettings } from "@/services/modules/inventory/inventory-settings/__tests__/inventory-settings-fixtures";
@@ -14,6 +18,7 @@ import {
   MARKER_ID,
   partlyIssuedRequest,
   REQUEST_ID,
+  REQUEST_VERSION,
   requestRecord,
 } from "@/services/modules/inventory/stock-requests/__tests__/stock-requests-fixtures";
 import { deferred } from "@/services/modules/promotions/__tests__/promotions-fixtures";
@@ -140,7 +145,7 @@ describe("issuing", () => {
     });
     expect(requests.issueRequest).toHaveBeenCalledWith(
       REQUEST_ID,
-      { items: [{ item_id: MARKER_ID, quantity: "1.5" }] },
+      { updated_at: REQUEST_VERSION, items: [{ item_id: MARKER_ID, quantity: "1.5" }] },
       expect.any(String),
     );
   });
@@ -322,6 +327,116 @@ describe("issuing", () => {
     expect(requests.issueRequest).toHaveBeenCalledTimes(1);
   });
 
+  describe("on a request another keeper has issued from since", () => {
+    const LATER = "2026-12-20T10:00:00.654321Z";
+    const approved = () => requestRecord({ status: "approved" });
+    /** All the chalk and 1.25 of the 4.5 markers are handed over by now. */
+    const issuedSince = () => partlyIssuedRequest({ updated_at: LATER });
+    const box = (name: string) => screen.getByRole("textbox", { name });
+    const sent = () => requests.issueRequest.mock.calls.map((call) => call[1]);
+
+    it("keeps the quantities, shows what is owed now, and issues only when told again", async () => {
+      const user = renderScreen(KEEPER, approved(), () => {
+        requests.issueRequest
+          .mockRejectedValueOnce(staleVersion())
+          .mockResolvedValue(issuedSince());
+      });
+      await open(user, ISSUE);
+      await user.clear(await screen.findByRole("textbox", { name: "Marker" }));
+      await user.type(box("Marker"), "4");
+      requests.fetchRequest.mockResolvedValue(issuedSince());
+      await open(user, "Issue");
+
+      expect(
+        await screen.findByText(/^This record changed since you opened it/),
+      ).toBeInTheDocument();
+      expect(await screen.findByText(/^What is still owed is up to date now/)).toBeInTheDocument();
+      expect(box("Marker")).toHaveValue("4");
+      await waitFor(() => {
+        expect(box("Marker")).toHaveAccessibleDescription(/Still owed: 3\.25 piece/);
+      });
+      // Typed over the old figures, so both are too much by now.
+      expect(await screen.findAllByText("This is more than is still owed.")).toHaveLength(2);
+      expect(sent()).toHaveLength(1);
+
+      await user.clear(box("Chalk"));
+      await user.clear(box("Marker"));
+      await user.type(box("Marker"), "3");
+      await open(user, "Issue");
+      await waitFor(() => {
+        expect(sent()).toHaveLength(2);
+      });
+      expect(sent()[0]).toMatchObject({ updated_at: REQUEST_VERSION });
+      expect(sent()[1]).toEqual({
+        updated_at: LATER,
+        items: [{ item_id: MARKER_ID, quantity: "3" }],
+      });
+    });
+
+    it("sends nothing until the request could be read again", async () => {
+      const user = renderScreen(KEEPER, approved(), () => {
+        requests.issueRequest.mockRejectedValue(staleVersion());
+      });
+      await open(user, ISSUE);
+      await screen.findByRole("textbox", { name: "Marker" });
+      requests.fetchRequest.mockRejectedValue(new Error("offline"));
+      await open(user, "Issue");
+
+      expect(await screen.findByText(/^The latest version could not be read/)).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Issue" })).toBeDisabled();
+      requests.fetchRequest.mockResolvedValue(issuedSince());
+      await open(user, "Try again");
+      await waitFor(() => {
+        expect(screen.getByRole("button", { name: "Issue" })).toBeEnabled();
+      });
+    });
+
+    it("is settled when it refuses the retry of a lost answer", async () => {
+      const user = renderScreen(KEEPER, approved(), () => {
+        requests.issueRequest
+          .mockRejectedValueOnce(new Error("connection lost"))
+          .mockRejectedValue(staleVersion());
+      });
+      await open(user, ISSUE);
+      await screen.findByRole("textbox", { name: "Marker" });
+      requests.fetchRequest.mockResolvedValue(issuedSince());
+      await open(user, "Issue");
+      await open(user, "Try again");
+
+      expect(await screen.findByText(/^What is still owed is up to date now/)).toBeInTheDocument();
+      expect(screen.queryByText(/^No answer came back/)).not.toBeInTheDocument();
+      expect(box("Marker")).not.toHaveAttribute("readonly");
+      const [first, second] = requests.issueRequest.mock.calls;
+      expect(second).toEqual(first);
+    });
+
+    it("sends the first version again after a lost answer, though the request reads newer", async () => {
+      const { user, queryClient } = renderWithCache(KEEPER, approved(), () => {
+        requests.issueRequest
+          .mockRejectedValueOnce(new Error("connection lost"))
+          .mockResolvedValue(issuedSince());
+      });
+      await open(user, ISSUE);
+      await screen.findByRole("textbox", { name: "Marker" });
+      requests.fetchRequest.mockResolvedValue(issuedSince());
+      await open(user, "Issue");
+      await screen.findByText(/^No answer came back/);
+      // Any other read of the inventory, a restored connection for one.
+      await refetchAll(queryClient);
+      await waitFor(() => {
+        expect(box("Marker")).toHaveAccessibleDescription(/Still owed: 3\.25 piece/);
+      });
+      await open(user, "Try again");
+
+      await waitFor(() => {
+        expect(toast.success).toHaveBeenCalled();
+      });
+      const [first, second] = requests.issueRequest.mock.calls;
+      expect(first?.[1]).toMatchObject({ updated_at: REQUEST_VERSION });
+      expect(second).toEqual(first);
+    });
+  });
+
   it("offers a retry when what is owed could not be read", async () => {
     const user = renderScreen(KEEPER, partlyIssuedRequest(), () => {
       requests.fetchRequest.mockRejectedValueOnce(new Error("offline"));
@@ -397,6 +512,7 @@ describe("issuing", () => {
     expect(requests.issueRequest).toHaveBeenCalledWith(
       REQUEST_ID,
       {
+        updated_at: REQUEST_VERSION,
         items: [
           { item_id: CHALK_ID, quantity: "10" },
           { item_id: MARKER_ID, quantity: "4.5" },

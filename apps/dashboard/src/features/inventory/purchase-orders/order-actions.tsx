@@ -20,17 +20,17 @@ import {
 import { INVENTORY_QUERY_MODULE } from "@/services/shared/inventory";
 import { isOrderStep, OrderStepDialog, type OrderStep } from "./order-step-dialog";
 import { OrderFormDialog } from "./order-form-dialog";
+import { RejectOrderDialog } from "./reject-order-dialog";
 import { ReceiveOrderDialog } from "./receive-order-dialog";
 import { useReceiveOutcome } from "./use-receive-outcome";
 
-/** The actions that ask for a note or a reason, and what each sends. */
+/** The actions that ask for a reason, and what each sends. */
 const REASON_ACTIONS = {
-  reject: (id: string, note: string) => Services.purchaseOrders.rejectPurchaseOrder(id, note),
   cancel: (id: string, reason: string) => Services.purchaseOrders.cancelPurchaseOrder(id, reason),
   close: (id: string, reason: string) => Services.purchaseOrders.closePurchaseOrder(id, reason),
 };
 type ReasonAction = keyof typeof REASON_ACTIONS;
-type DialogKind = "edit" | "receive" | OrderStep | ReasonAction;
+type DialogKind = "edit" | "receive" | "reject" | OrderStep | ReasonAction;
 
 const REASON_FIELDS = ["reason"] as const;
 
@@ -125,6 +125,7 @@ export function OrderActions({ order }: { order: PurchaseOrderRecord }) {
       {isOrderStep(kind) && (
         <OrderStepDialog key={kind} step={kind} order={order} onOpenChange={onOpenChange} />
       )}
+      {kind === "reject" && <RejectOrderDialog order={order} onOpenChange={onOpenChange} />}
       {reasonAction && (
         <ReasonDialog
           open

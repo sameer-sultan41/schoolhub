@@ -269,6 +269,7 @@ export function withLineTotalErrors(error: unknown): unknown {
 /** The receive form of an order: each line still owed, at what is owed. */
 export function orderToReceiveValues(order: PurchaseOrderRecord): ReceiveFormValues {
   return {
+    updated_at: order.updated_at,
     received_on: "",
     delivery_note_no: "",
     lines: order.lines
@@ -290,6 +291,7 @@ function hasArrived(line: ReceiveFormValues["lines"][number]): boolean {
 /** Form values -> the receipt, with only the lines that arrived. */
 export function buildReceiveInput(values: ReceiveFormValues): PurchaseReceiveInput {
   return {
+    updated_at: values.updated_at,
     received_on: values.received_on,
     delivery_note_no: values.delivery_note_no.trim(),
     lines: values.lines

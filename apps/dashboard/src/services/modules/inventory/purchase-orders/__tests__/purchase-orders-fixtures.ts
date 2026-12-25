@@ -62,6 +62,10 @@ export function assetLine(
   };
 }
 
+/** When the order last changed: what an action on it sends back. */
+export const ORDER_VERSION = "2026-12-01T09:00:00.123456Z";
+export const LATER_ORDER_VERSION = "2026-12-02T09:00:00.654321Z";
+
 /** A draft of both kinds of line that somebody else wrote, as `GET /purchase-orders/{id}`. */
 export function orderRecord(overrides: Partial<PurchaseOrderRecord> = {}): PurchaseOrderRecord {
   return {
@@ -92,7 +96,7 @@ export function orderRecord(overrides: Partial<PurchaseOrderRecord> = {}): Purch
     cancel_reason: "",
     created_by: OTHER_USER_ID,
     created_at: "2026-12-01T09:00:00Z",
-    updated_at: "2026-12-01T09:00:00Z",
+    updated_at: ORDER_VERSION,
     ...overrides,
   };
 }

@@ -58,6 +58,11 @@ function renderPage(
   return userEvent.setup();
 }
 
+const ADJUSTER: PermissionKey[] = [
+  ...VIEWER,
+  "inventory.stock-adjustment.view",
+  "inventory.stock-movement.adjust",
+];
 const ACTIONS = [
   "Edit",
   "Deactivate",
@@ -111,8 +116,14 @@ describe("stock item actions", () => {
     [
       "to someone who may only ask for adjustments",
       stockItemRecord(),
-      [...VIEWER, "inventory.stock-movement.adjust"],
+      ADJUSTER,
       ["Adjust or write off"],
+    ],
+    [
+      "without the adjustments' view key, which a request needs too",
+      stockItemRecord(),
+      without(ADJUSTER, "inventory.stock-adjustment.view"),
+      [],
     ],
   ])("an item %s offers only what it allows", async (_case, item, permissions, expected) => {
     renderPage(item, permissions);
@@ -140,7 +151,7 @@ describe("stock item actions", () => {
   });
 
   it("adjusts this item, with no other to choose", async () => {
-    const user = renderPage(stockItemRecord(), [...VIEWER, "inventory.stock-movement.adjust"]);
+    const user = renderPage(stockItemRecord(), ADJUSTER);
     await user.click(await screen.findByRole("button", { name: "Adjust or write off" }));
 
     const dialog = await screen.findByRole("dialog", { name: "Adjust or write off A4 paper" });
@@ -261,6 +272,24 @@ describe("stock ledger", () => {
     expect(movements.fetchStockMovementPage).toHaveBeenCalledWith(
       expect.objectContaining({ page: 1, stockItemId: STOCK_ITEM_ID }),
     );
+  });
+
+  it.each([
+    ["issue_out", "Stock request"],
+    ["purchase_in", "Delivery"],
+    ["adjustment", "—"],
+    ["write_off", "—"],
+  ] as const)("never prints the id a movement of type %s refers to", async (type, shown) => {
+    const reference = "47e3d3f5-9204-4125-83ed-f40516273849";
+    renderPage(undefined, undefined, () => {
+      movements.fetchStockMovementPage.mockResolvedValue(
+        onePage([movementRecord({ movement_type: type, reference, reason: "Checked" })]),
+      );
+    });
+
+    const ledger = within(await screen.findByRole("table", { name: "Stock movements" }));
+    const cells = ledger.getAllByRole("cell").map((cell) => cell.textContent);
+    expect(cells.slice(-2)).toEqual([shown, "Checked"]);
   });
 
   it("pages through a long ledger", async () => {

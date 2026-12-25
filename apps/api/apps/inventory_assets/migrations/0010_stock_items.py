@@ -35,7 +35,7 @@ class Migration(migrations.Migration):
                 ('unit_cost', models.DecimalField(blank=True, decimal_places=2, help_text='Moving average.', max_digits=12, null=True)),
                 ('status', models.CharField(choices=[('active', 'Active'), ('inactive', 'Inactive')], default='active', max_length=10)),
                 ('asset_category', models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.PROTECT, related_name='stock_items', to='inventory_assets.assetcategory')),
-                ('campus', models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name='+', to='school_organization.campus')),
+                ('campus', models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name='stock_items', to='school_organization.campus')),
                 ('tenant', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='+', to='tenancy.tenant')),
             ],
             options={

@@ -146,7 +146,11 @@ class ReceivingTestCase(PurchaseOrderTestCase):
             for line, quantity in zip(self.lines_of(row), quantities, strict=False)
             if quantity is not None
         ]
-        body = {"received_on": str(self.today), "lines": lines} | body
+        body = {
+            "updated_at": self.order_version(row),
+            "received_on": str(self.today),
+            "lines": lines,
+        } | body
         return self.send(f"{PURCHASE_ORDERS_URL}/{row.pk}:receive", body, key=key)
 
     def received(self, row: PurchaseOrder, *quantities, **options) -> dict:

@@ -95,10 +95,18 @@ test.describe("stock requests", () => {
 
     await expect(issue).toHaveCount(0);
     await expect(stockRequestsPage.row("Chalk")).toContainText("Partly issued");
-    expect(received.issues).toEqual([{ items: [{ item_id: CHALK.id, quantity: "4" }] }]);
+    expect(received.issues).toEqual([
+      { updated_at: "2026-01-02T09:00:00Z", items: [{ item_id: CHALK.id, quantity: "4" }] },
+    ]);
     // The next part starts from what is still owed.
     await stockRequestsPage.issueButton(REQUESTER.name).click();
     await expect(quantity).toHaveValue("6");
+    await quantity.fill("1");
+    await issue.getByRole("button", { name: "Issue", exact: true }).click();
+    // It named the version the first part made, or it would have been refused.
+    await expect(issue).toHaveCount(0);
+    await stockRequestsPage.issueButton(REQUESTER.name).click();
+    await expect(quantity).toHaveValue("5");
 
     mockApi.use(authModule({ user: TEACHER }));
     await stockRequestsPage.goto({ path: stockRequestsPage.minePath });

@@ -201,6 +201,27 @@ class VarianceTests(WithoutFinanceTestCase):
         self.assertEqual(data["amount"], "300.01")
         self.assert_says(self.correct(second, variance_note=""), variance_note=NOTE_NEEDED)
 
+    def test_raising_an_invoice_that_is_over_needs_the_note_again(self) -> None:
+        invoice = self.billed(amount="1005.00", variance_note="Delivery fee")
+
+        self.assert_says(self.correct(invoice, amount="1006.00"), variance_note=NOTE_NEEDED)
+        refused = self.correct(invoice, amount="1006.00", variance_note="")
+        self.assert_says(refused, variance_note=NOTE_NEEDED)
+        self.assertEqual(self.stored_invoices()[0].amount, Decimal("1005.00"))
+
+        # The same reason may still be the right one.
+        data = self.corrected(invoice, amount="1006.00", variance_note="Delivery fee")
+        self.assertEqual((data["amount"], data["variance_note"]), ("1006.00", "Delivery fee"))
+
+    def test_a_note_covers_a_lower_amount_and_other_corrections(self) -> None:
+        invoice = self.billed(amount="1005.00", variance_note="Delivery fee")
+
+        self.corrected(invoice, amount="1004.00")
+        self.corrected(invoice, invoice_no="INV-9", tax_amount="1.00")
+        self.corrected(invoice, amount="900.00")
+        # Raised, but not above what was received.
+        self.corrected(invoice, amount="1000.00")
+
     def test_a_deleted_invoice_is_not_counted(self) -> None:
         purchase_invoice(
             self.tenant,

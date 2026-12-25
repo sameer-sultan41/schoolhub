@@ -30,6 +30,8 @@ interface Identified {
 
 interface Order extends Identified {
   status: string;
+  /** The version the next action names (ADR-0051). */
+  updated_at: string;
   subtotal: string;
   order_date: string | null;
   lines: Identified[];
@@ -96,18 +98,20 @@ test.describe("inventory journey (real API, purchase order to stock and expense)
     ).data;
     expect(draft).toMatchObject({ status: "draft", subtotal: "12505.00" });
     const path = `/purchase-orders/${draft.id}`;
-    const submitted = (await admin.post<Order>(`${path}:submit`)).data;
+    const submitted = (await admin.post<Order>(`${path}:submit`, { updated_at: draft.updated_at }))
+      .data;
     expect(submitted.status).toBe("pending_approval");
 
     // --- 3. Its author may not approve it; a second school owner may. ---
-    const self = await refusal(admin.post(`${path}:approve`));
+    const seen = { updated_at: submitted.updated_at };
+    const self = await refusal(admin.post(`${path}:approve`, seen));
     expect(self.status).toBe(422);
     expect(self.message).toContain("Someone other than the order's creator");
     const approver = await createLiveSession({
       identifier: E2E_FINANCE_OWNER_EMAIL,
       password: env.LIVE_ADMIN_PASSWORD,
     });
-    expect((await approver.post<Order>(`${path}:approve`)).data.status).toBe("approved");
+    expect((await approver.post<Order>(`${path}:approve`, seen)).data.status).toBe("approved");
 
     // --- 4. Placed, then 6 of the 10 received. The same receipt sent twice posts once. ---
     const placed = (await admin.post<Order>(`${path}:order`)).data;
@@ -115,6 +119,7 @@ test.describe("inventory journey (real API, purchase order to stock and expense)
     const [line] = placed.lines;
     if (!line || !placed.order_date) throw new Error("expected a placed order with its one line");
     const receipt = {
+      updated_at: placed.updated_at,
       // The school's own today, which is the only day a new order can be received on.
       received_on: placed.order_date,
       delivery_note_no: `DN-${tag}`,
@@ -124,6 +129,9 @@ test.describe("inventory journey (real API, purchase order to stock and expense)
     const first = await admin.post<Identified>(`${path}:receive`, receipt, { idempotencyKey });
     const repeated = await admin.post<Identified>(`${path}:receive`, receipt, { idempotencyKey });
     expect(repeated.data.id).toBe(first.data.id);
+    // The same body under a new key is a second delivery typed over the order as it was before.
+    const stale = admin.post(`${path}:receive`, receipt, { idempotencyKey: randomUUID() });
+    expect((await refusal(stale)).status).toBe(409);
 
     const stocked = (await admin.get<StockItem>(`/stock-items/${item.id}`)).data;
     expect(stocked).toMatchObject({ current_quantity: "6.00", unit_cost: "1250.50" });

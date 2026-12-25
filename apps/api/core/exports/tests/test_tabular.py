@@ -71,6 +71,19 @@ class ExportFormatTests(SimpleTestCase):
         self.assertLessEqual(len(sheet.title), 31)
         self.assertNotIn(":", sheet.title)
 
+    def test_a_sheet_name_does_not_start_or_end_with_an_apostrophe(self) -> None:
+        import openpyxl
+
+        for title, expected in (
+            ("Inventory asset register, King's Campus", "Inventory asset register, King"),
+            ("'Aisha's register'", "Aisha's register"),
+        ):
+            with self.subTest(title):
+                data, _, _ = tabular.render(ROWS, fmt="xlsx", title=title)
+
+                sheet = openpyxl.load_workbook(io.BytesIO(data)).active
+                self.assertEqual(sheet.title, expected)
+
     def test_pdf_renders_and_escapes_its_values(self) -> None:
         data, mime_type, extension = tabular.render(ROWS, fmt="pdf", title="Summary")
 
@@ -185,6 +198,31 @@ class NumberCellTests(SimpleTestCase):
                 [("n", 4, "0.00"), ("n", 5, "General"), ("s", "'-2.00", "General")],
             ],
         )
+
+    def test_xlsx_drops_control_characters_beside_a_number_that_stays_one(self) -> None:
+        """One character openpyxl refuses would otherwise fail the whole workbook."""
+        rows = [{"cost": Decimal("-2.00"), "name": "Lab\x0b 4\nleft", "note": "\x0b=1+1"}]
+
+        self.assertEqual(
+            self.xlsx_cells(rows),
+            [
+                [
+                    ("n", -2, "0.00"),
+                    ("s", "Lab 4\nleft", "General"),
+                    ("s", "'=1+1", "General"),
+                ]
+            ],
+        )
+
+    def test_xlsx_drops_control_characters_from_the_title_and_headers(self) -> None:
+        import openpyxl
+
+        rows = [{"note\x0b": "Kept", "cost": 1}]
+        data, _, _ = tabular.render(rows, fmt="xlsx", title="Reg\x0bister")
+
+        sheet = openpyxl.load_workbook(io.BytesIO(data)).active
+        self.assertEqual(sheet.title, "Register")
+        self.assertEqual(list(sheet.values), [("note", "cost"), ("Kept", 1)])
 
     def test_xlsx_shows_the_decimals_a_number_carries(self) -> None:
         rows = [{"rate": Decimal("92.5"), "days": Decimal("7"), "cost": Decimal("1234.560")}]

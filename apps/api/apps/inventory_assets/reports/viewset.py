@@ -147,7 +147,9 @@ class InventoryReportExportFileView(TenantScopedViewSetMixin, APIView):
 
 
 def _report_view(kind: str) -> type[InventoryReportView]:
-    totals = ", ".join(services.REPORTS[kind].money_columns)
+    report = services.REPORTS[kind]
+    totals = ", ".join(report.money_columns)
+    totals_note = f"{report.totals_note} " if report.totals_note else ""
     documented: Any = extend_schema_view(
         get=extend_schema(
             summary=TITLES[kind],
@@ -158,8 +160,9 @@ def _report_view(kind: str) -> type[InventoryReportView]:
                     response=ROW_SERIALIZERS[kind](many=True),
                     description=(
                         "The report's rows; `meta` carries `kind`, `row_count` and `totals`, the "
-                        f"sums of {totals} as decimal strings. Over {services.INLINE_ROW_LIMIT} "
-                        "rows the response is a 422 carrying `meta.row_limit`; export instead."
+                        f"sums of {totals} as decimal strings. {totals_note}"
+                        f"Over {services.INLINE_ROW_LIMIT} rows the response is a 422 carrying "
+                        "`meta.row_limit`; export instead."
                     ),
                 )
             },

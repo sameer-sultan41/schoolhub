@@ -4,17 +4,19 @@ import userEvent from "@testing-library/user-event";
 import { toast } from "sonner";
 import type { PermissionKey } from "@schoolhub/types";
 
-import { refusal } from "@/features/inventory/assets/__tests__/assets-support";
+import { refusal, staleVersion } from "@/features/inventory/assets/__tests__/assets-support";
 import { Services, type PurchaseOrderRecord } from "@/services";
 import { onePage } from "@/services/modules/inventory/assets/__tests__/assets-fixtures";
 import {
   EXPENSE_CATEGORY_ID,
+  LATER_ORDER_VERSION,
   ORDER_ID,
+  ORDER_VERSION,
   orderRecord,
   receiptRecord,
 } from "@/services/modules/inventory/purchase-orders/__tests__/purchase-orders-fixtures";
 import { USER_LOADED, UserLoaded } from "@/test-fixtures/user-loaded";
-import { renderWithProviders, setUrl, stubObjectUrls } from "@/test-utils";
+import { refetchAll, renderWithClient, setUrl, stubObjectUrls } from "@/test-utils";
 
 import { PurchaseOrderPage } from "../purchase-order-page";
 import { APPROVER, ORDER_VIEWER, PURCHASER, stubOrderReads } from "./purchase-orders-support";
@@ -42,7 +44,11 @@ const orders = jest.mocked(Services.purchaseOrders);
 const EVERYTHING: PermissionKey[] = [...PURCHASER, "inventory.purchase-order.approve"];
 const NUMBER = "PO-2026-00001";
 
-function renderPage(
+function renderPage(...args: Parameters<typeof renderWithCache>) {
+  return renderWithCache(...args).user;
+}
+
+function renderWithCache(
   record: PurchaseOrderRecord,
   permissions: PermissionKey[] = EVERYTHING,
   stub?: () => void,
@@ -50,13 +56,13 @@ function renderPage(
   stubOrderReads(permissions);
   orders.fetchPurchaseOrder.mockResolvedValue(record);
   stub?.();
-  renderWithProviders(
+  const { queryClient } = renderWithClient(
     <>
       <PurchaseOrderPage orderId={ORDER_ID} />
       <UserLoaded />
     </>,
   );
-  return userEvent.setup();
+  return { user: userEvent.setup(), queryClient };
 }
 
 async function loaded() {
@@ -171,7 +177,7 @@ describe("the steps that need a yes", () => {
     orders.fetchPurchaseOrder.mockResolvedValue(pending);
     await user.click(dialog.getByRole("button", { name: "Submit" }));
     expect(await screen.findByText("Waiting for approval")).toBeInTheDocument();
-    expect(orders.submitPurchaseOrder).toHaveBeenLastCalledWith(ORDER_ID);
+    expect(orders.submitPurchaseOrder).toHaveBeenLastCalledWith(ORDER_ID, ORDER_VERSION);
   });
 
   it("points without a link when the viewer cannot open the settings", async () => {
@@ -227,7 +233,7 @@ describe("the steps that need a yes", () => {
     await waitFor(() => {
       expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
     });
-    expect(orders.approvePurchaseOrder).toHaveBeenLastCalledWith(ORDER_ID);
+    expect(orders.approvePurchaseOrder).toHaveBeenLastCalledWith(ORDER_ID, ORDER_VERSION);
   });
 
   it("marks an approved order as ordered", async () => {
@@ -281,7 +287,7 @@ it("leaves a dialog opened since on screen, with its text, when an earlier step 
   await user.type(first.getByRole("textbox", { name: "Note" }), "Too many");
   await user.click(first.getByRole("button", { name: "Reject" }));
   await waitFor(() => {
-    expect(orders.rejectPurchaseOrder).toHaveBeenCalledWith(ORDER_ID, "Too many");
+    expect(orders.rejectPurchaseOrder).toHaveBeenCalledWith(ORDER_ID, "Too many", ORDER_VERSION);
   });
   await user.click(first.getByRole("button", { name: "Cancel" }));
   await waitFor(() => {
@@ -298,6 +304,98 @@ it("leaves a dialog opened since on screen, with its text, when an earlier step 
   });
   expect(await screen.findByText("Draft")).toBeInTheDocument();
   expect(screen.getByRole("textbox", { name: "Reason" })).toHaveValue("Too dear");
+});
+
+describe("an order that changed after the dialog opened", () => {
+  /** The same order, raised by another user since. */
+  const raised = (record: PurchaseOrderRecord) => ({
+    ...record,
+    total_amount: "900000.00",
+    updated_at: LATER_ORDER_VERSION,
+  });
+
+  it.each([
+    ["Submit for approval", "Submit", orderRecord(), orders.submitPurchaseOrder],
+    ["Approve", "Approve", pending, orders.approvePurchaseOrder],
+  ] as const)("%s shows the new total and waits for another yes", async (...args) => {
+    const [action, confirm, record, call] = args;
+    const { user, queryClient } = renderWithCache(record);
+    call.mockRejectedValueOnce(staleVersion()).mockResolvedValue(record);
+    await user.click(await screen.findByRole("button", { name: action }));
+    const dialog = within(await screen.findByRole("alertdialog"));
+    orders.fetchPurchaseOrder.mockResolvedValue(raised(record));
+    // A read behind the dialog changes neither the total it shows nor the version it sends.
+    await refetchAll(queryClient);
+    expect(dialog.getByText(/Its total is 455,000.00/)).toBeInTheDocument();
+    await user.click(dialog.getByRole("button", { name: confirm }));
+
+    expect(await dialog.findByText(/^This record changed since you opened it/)).toBeInTheDocument();
+    expect(await dialog.findByText(/read again and its total is 900,000.00/)).toBeInTheDocument();
+    expect(call.mock.calls).toEqual([[ORDER_ID, ORDER_VERSION]]);
+
+    await user.click(dialog.getByRole("button", { name: confirm }));
+    await waitFor(() => {
+      expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    });
+    expect(call.mock.calls).toEqual([
+      [ORDER_ID, ORDER_VERSION],
+      [ORDER_ID, LATER_ORDER_VERSION],
+    ]);
+  });
+
+  it("cannot be approved until it could be read again", async () => {
+    const user = renderPage(pending);
+    orders.approvePurchaseOrder.mockRejectedValue(staleVersion());
+    await user.click(await screen.findByRole("button", { name: "Approve" }));
+    const dialog = within(await screen.findByRole("alertdialog"));
+    orders.fetchPurchaseOrder.mockRejectedValue(new Error("offline"));
+    await user.click(dialog.getByRole("button", { name: "Approve" }));
+
+    expect(await dialog.findByText(/^The latest version could not be read/)).toBeInTheDocument();
+    expect(dialog.getByRole("button", { name: "Approve" })).toBeDisabled();
+    orders.fetchPurchaseOrder.mockResolvedValue(raised(pending));
+    await user.click(dialog.getByRole("button", { name: "Try again" }));
+    expect(await dialog.findByText(/its total is 900,000.00/)).toBeInTheDocument();
+    expect(dialog.getByRole("button", { name: "Approve" })).toBeEnabled();
+  });
+
+  it("cannot be approved any more once somebody else decided on it", async () => {
+    const user = renderPage(pending);
+    orders.approvePurchaseOrder.mockRejectedValue(staleVersion());
+    await user.click(await screen.findByRole("button", { name: "Approve" }));
+    const dialog = within(await screen.findByRole("alertdialog"));
+    orders.fetchPurchaseOrder.mockResolvedValue({ ...raised(pending), status: "approved" });
+    await user.click(dialog.getByRole("button", { name: "Approve" }));
+
+    expect(await dialog.findByText(/^The order is at another step now/)).toBeInTheDocument();
+    expect(dialog.getByRole("button", { name: "Approve" })).toBeDisabled();
+  });
+
+  it("keeps the note of a rejection, and sends it for the new version", async () => {
+    const user = renderPage(pending);
+    orders.rejectPurchaseOrder
+      .mockRejectedValueOnce(staleVersion())
+      .mockResolvedValue(orderRecord());
+    await user.click(await screen.findByRole("button", { name: "Reject" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    await user.type(dialog.getByRole("textbox", { name: "Note" }), "Too many");
+    orders.fetchPurchaseOrder.mockResolvedValue(raised(pending));
+    await user.click(dialog.getByRole("button", { name: "Reject" }));
+
+    expect(await dialog.findByText(/^This record changed since you opened it/)).toBeInTheDocument();
+    expect(await dialog.findByText(/^The order was read again/)).toBeInTheDocument();
+    expect(dialog.getByRole("textbox", { name: "Note" })).toHaveValue("Too many");
+    expect(orders.rejectPurchaseOrder).toHaveBeenCalledTimes(1);
+
+    await user.click(dialog.getByRole("button", { name: "Reject" }));
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+    expect(orders.rejectPurchaseOrder.mock.calls).toEqual([
+      [ORDER_ID, "Too many", ORDER_VERSION],
+      [ORDER_ID, "Too many", LATER_ORDER_VERSION],
+    ]);
+  });
 });
 
 describe("the steps that ask why", () => {
@@ -328,7 +426,8 @@ describe("the steps that ask why", () => {
     await waitFor(() => {
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     });
-    expect(call).toHaveBeenLastCalledWith(ORDER_ID, "Too dear");
+    const version = action === "Reject" ? [ORDER_VERSION] : [];
+    expect(call).toHaveBeenLastCalledWith(ORDER_ID, "Too dear", ...version);
   });
 });
 

@@ -6751,6 +6751,10 @@
       "calibration": "Calibration"
     },
     "form": {
+      "changed": {
+        "reading": "Reading the latest version. Wait before you send this again.",
+        "readFailed": "The latest version could not be read. Nothing can be sent until it is."
+      },
       "tooLong": "This is too long.",
       "amountInvalid": "Enter an amount of 0 or more, with up to 2 decimals.",
       "dateInvalid": "Enter a date.",
@@ -7102,7 +7106,8 @@
         "done": "All items issued.",
         "donePart": "Items issued. The rest is still owed.",
         "nothingOwed": "Nothing is still owed on this request: everything has been issued.",
-        "owedLoadError": "What is still owed could not be loaded."
+        "owedLoadError": "What is still owed could not be loaded.",
+        "changed": "What is still owed is up to date now. Someone else may have issued these items already, so check your quantities before you issue."
       }
     },
     "stockAdjustments": {
@@ -7448,6 +7453,7 @@
         "title": "Stock movements",
         "loadError": "The stock movements could not be loaded.",
         "empty": "No stock has moved yet.",
+        "source": { "delivery": "Delivery", "request": "Stock request" },
         "movedAt": "Date",
         "type": "Type",
         "quantity": "Quantity",
@@ -7902,6 +7908,11 @@
       }
     },
     "purchaseOrders": {
+      "changed": {
+        "total": "The order was read again and its total is {total}. Close this to look at its lines, or confirm again to go on.",
+        "reject": "The order was read again. Your note is kept. Close this to look at the order, or send the note as it is.",
+        "over": "The order is at another step now, so this can no longer be done. Close this to see where it stands."
+      },
       "title": "Purchase orders",
       "summary": "What your school orders from suppliers, from draft to delivery and bill.",
       "approvalsTitle": "Purchase order approvals",
@@ -8043,7 +8054,7 @@
       },
       "submit": {
         "title": "Submit {number} for approval?",
-        "intro": "The order cannot be edited while it waits. An order within the school's limit is approved at once.",
+        "intro": "The order cannot be edited while it waits. An order within the school's limit is approved at once. Its total is {total}.",
         "submit": "Submit",
         "done": "{number} sent for approval.",
         "doneApproved": "{number} approved automatically.",
@@ -8107,6 +8118,7 @@
           "recorded": "Goods were received on this order since you sent the delivery, so it was probably recorded. Close this form and check Deliveries. To record another delivery, open the form again.",
           "unsure": "An earlier delivery was sent and its answer did not arrive. Check Deliveries before you send another.",
           "checkAgain": "Check again",
+          "changed": "The order changed since you opened this form, and what is still to come is up to date now. This delivery, or one you sent before, may already be recorded: check Deliveries and your quantities before you send it.",
           "recordedLate": "The delivery sent before is now recorded, so less is still to come. Check your quantities before you send this one."
         }
       },
@@ -8167,7 +8179,7 @@
           "varianceHint": "With this invoice, the bills pass the {received} received so far.",
           "noteRequired": "Say why the bills exceed the value of the received goods.",
           "netInvalid": "Enter an amount above 0, with up to 2 decimals.",
-          "locked": "Finance already has this invoice, so only the note can change.",
+          "locked": "Finance already has this invoice, so it cannot be changed.",
           "ended": "Finance rejected or reversed this expense. Correct the invoice, save it, then send it to finance again.",
           "outcomeUnknown": "The answer did not arrive, so the invoice may already be recorded. Saving again looks for it first."
         },

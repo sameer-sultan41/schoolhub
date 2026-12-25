@@ -1,6 +1,8 @@
 import type { StockCatalogRecord, StockRequestRecord } from "../stock-requests-type";
 
 export const REQUEST_ID = "1f0a1b2c-3d4e-4f5a-8b6c-7d8e9f0a1b2c";
+/** When the request last changed: what an issue sends back. */
+export const REQUEST_VERSION = "2026-12-20T09:00:00.123456Z";
 export const OTHER_REQUEST_ID = "2f0a1b2c-3d4e-4f5a-8b6c-7d8e9f0a1b2c";
 export const REQUEST_CAMPUS_ID = "1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f";
 export const REQUESTER_STAFF_ID = "9c3f2e4a-8d5f-4c7a-9e32-4f5a6b7c8d92";
@@ -43,6 +45,7 @@ export function requestRecord(overrides: Partial<StockRequestRecord> = {}): Stoc
       },
     ],
     created_at: "2026-12-20T09:00:00Z",
+    updated_at: REQUEST_VERSION,
     ...overrides,
   };
 }

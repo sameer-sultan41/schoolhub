@@ -2960,16 +2960,25 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
   right with a stock adjustment or an asset disposal, and the order keeps the quantity as received.
 - **Removing a supplier invoice.** No route deletes one entered by mistake. It can be corrected while
   finance has no live expense for it, but its order stays as it is and its amount still counts as billed.
+- **A rename behind an open order page.** Renaming a supplier or a stock item does not change the
+  version of an order that names it, so a user with an old page is not told: an approver for the
+  supplier, a keeper for an item of a draft. A submitted order keeps its own copy of the item names.
+- **Two keepers editing one draft order.** The edit sends no version, so the last save wins. It can
+  follow ADR-0051 as the order's actions do.
+- **An expense category only a purchase order names.** Finance can delete it, because
+  `assert_expense_category_may_be_deleted` (`fees_finance/services.py`) looks at expenses and budgets
+  only. A draft then needs another category before it is submitted, and a later order
+  one on each of its invoices.
 - **Invoice lines.** A supplier invoice bills an order as a whole. The three-way match shows billing as
   a total, not per order line.
 - **An Idempotency-Key on `POST /stock-requests` and `POST /stock-adjustments`.** Neither takes one,
   so a retry after a lost answer can create a second one. Both wait for a person before stock moves,
   and the lists are read again after a failure, so the first one shows.
 - **A stock move that arrives very late.** After a lost answer the user may close the dialog, and the
-  next one starts from a new read of the balance, or of what a request is owed. If the first request
-  reaches the server only after that read, both are stored: never more than was asked for on a
-  request, but possibly twice for an issue, a return or a transfer. Keeping the key across dialogs
-  would close this.
+  next one starts from a new read of the balance. If the first request reaches the server only after
+  that read, an issue, a return or a transfer can be stored twice. Keeping the key across dialogs
+  would close this. The issue of a stock request is safe: it names the version it was typed over, so
+  the later of the two is refused.
 - **An `Idempotency-Key` on `POST /stock-items`, `POST /assets` and `POST /asset-maintenance`.** After
   a lost answer, saving again can add a second record: an item with its opening stock (only a SKU stops
   it), an asset (only a typed tag stops it) or a scheduled maintenance record. Each form warns and the
@@ -3007,6 +3016,14 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
   difference when a custom role holds both keys. No default role holds both.
 - **Suppliers in the asset import.** The file has no supplier column; the supplier is chosen on the
   asset afterwards.
+- **A unit edited while a form is open.** A request, adjustment or count typed against `box` is
+  stored as `pcs` when the keeper changes the unit before it is sent. The body would have to name
+  the unit or the version of the item.
+- **Hidden campus and class relations in other modules.** `student_management` and `examinations`
+  have foreign keys with `related_name="+"`, so the delete guard of a campus, class, section or
+  subject misses their rows (lesson L175).
+- **NUL characters in the other CSV imports.** Only the asset import refuses them on the cell. The
+  students, staff, admissions, attendance and examinations imports are unchecked.
 - **Removing the "Store - Admin" demo menu.** It goes when the inventory screens replace it.
 - **Typed report totals.** `meta.totals` has no type in the contract, for these reports as for the
   admissions ones. Type it for all report modules together.
@@ -3050,8 +3067,9 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
   were. The form holds Save once it has read another user's lines, but a change it never read is
   undone. Send the draft's `updated_at` (or an `If-Match` header) and refuse the update when the
   order has changed since.
-- **A lost delivery is forgotten when the user leaves the order page.** The page reads the order again,
-  but no longer warns that a delivery may already be recorded.
+- **The warning about a lost delivery ends when the user leaves the order page.** The page reads the
+  order again, so its form starts from what is still owed, and the server refuses a late first
+  delivery once another one is in. Only the hint to check Deliveries is lost.
 - **Three checkbox lists.** `features/inventory/shared/checklist-field.tsx` does what the private
   copies in `features/admissions/campaigns/campaign-target-fields.tsx` and
   `features/communication/audience/audience-fields.tsx` do. Move one to `components/` and use it in all.

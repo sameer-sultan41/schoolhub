@@ -30,7 +30,7 @@ class Migration(migrations.Migration):
                 ('decided_by', models.UUIDField(blank=True, help_text='users(id).', null=True)),
                 ('decided_at', models.DateTimeField(blank=True, null=True)),
                 ('decision_note', models.TextField(blank=True, default='')),
-                ('campus', models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name='+', to='school_organization.campus')),
+                ('campus', models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name='stock_requests', to='school_organization.campus')),
                 ('requested_by_staff', models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name='+', to='staff_management.staff')),
                 ('tenant', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='+', to='tenancy.tenant')),
             ],

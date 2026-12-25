@@ -135,7 +135,7 @@ describe("asset register filters", () => {
     expect(urlParam("staff")).toBe(STAFF_ID);
 
     await screen.findByRole("combobox", { name: "Held by room" });
-    await pick(user, "Held by room", "Computer Lab");
+    await pick(user, "Held by room", "LAB-1 · Computer Lab");
     expect(urlParam("staff")).toBeNull();
     expect(urlParam("room")).toBe(ROOM_ID);
 

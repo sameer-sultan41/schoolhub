@@ -13,6 +13,7 @@ import {
   CHALK_ID,
   MARKER_ID,
   partlyIssuedRequest,
+  REQUEST_VERSION,
   REQUEST_CAMPUS_ID,
   requestRecord,
 } from "./stock-requests-fixtures";
@@ -97,7 +98,8 @@ describe("the issue form", () => {
     const [chalk, marker] = values.items;
     if (!chalk || !marker) throw new Error("the fixture has two lines");
 
-    expect(buildIssueInput({ items: [{ ...chalk, quantity: "" }, marker] })).toEqual({
+    expect(buildIssueInput({ ...values, items: [{ ...chalk, quantity: "" }, marker] })).toEqual({
+      updated_at: REQUEST_VERSION,
       items: [{ item_id: MARKER_ID, quantity: "4.5" }],
     });
   });
@@ -110,7 +112,7 @@ describe("the issue form", () => {
     });
     const issues = (quantity: string) =>
       schema
-        .safeParse({ items: [{ ...LINE, owed: "3.25", quantity }] })
+        .safeParse({ updated_at: REQUEST_VERSION, items: [{ ...LINE, owed: "3.25", quantity }] })
         .error?.issues.map((issue) => issue.message);
 
     expect(issues("3.26")).toEqual(["overOwed"]);
