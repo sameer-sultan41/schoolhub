@@ -20,7 +20,7 @@ export function lastArg(fn: { mock: { calls: readonly (readonly unknown[])[] } }
 
 /** A cursor list's implementation: `first` for any query, `second` for the one holding `c2`. */
 export function cursorPages<P>(first: P, second: P) {
-  return (query: { cursor?: string }) => Promise.resolve(query.cursor === "c2" ? second : first);
+  return (query?: { cursor?: string }) => Promise.resolve(query?.cursor === "c2" ? second : first);
 }
 
 /** One cursor page, as a cursor-paginated list read returns it. */
