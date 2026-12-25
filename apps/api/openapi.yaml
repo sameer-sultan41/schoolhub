@@ -58178,9 +58178,30 @@ components:
           type: array
           items:
             type: string
+        minimum:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,4})?$
+          nullable: true
+          description: The lowest value a `decimal` filter takes; null when it has
+            no limit.
+        maximum:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,4})?$
+          nullable: true
+          description: The highest value a `decimal` filter takes; null when it has
+            no limit.
+        decimal_places:
+          type: integer
+          nullable: true
+          description: The most decimal places the filter takes; null when not set.
       required:
       - choices
+      - decimal_places
       - kind
+      - maximum
+      - minimum
       - name
       - required
     ReportFilterKindEnum:

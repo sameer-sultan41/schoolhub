@@ -168,7 +168,7 @@ Channels and delivery behavior follow [`notifications.md`](../02-architecture/no
 
 All reports respect record scopes (a class teacher sees assigned sections only) and role visibility per RBAC.
 
-**In the reporting catalog** ([reporting-analytics](reporting-analytics.md) §20) the six kinds of `GET /reports/attendance-summary` hold the same rows, by the same keys and record scope. The defaulters' threshold is a filter there, 75% when none is given. **Attendance by class** (`attendance.class-summary`) is only in the catalog: days present, absent and late in each class, and the percentage of its counted days present, by the same day and rate rules as the student summary (§20). A day belongs to the class it was marked in.
+**In the reporting catalog** ([reporting-analytics](reporting-analytics.md) §20) the six kinds of `GET /reports/attendance-summary` hold the same rows, by the same keys and record scope. The defaulters' threshold is a filter there, 75% when none is given. **Attendance by class** (`attendance.class-summary`) is only in the catalog: days present, absent and late in each class, and the percentage of its counted days present, by the same day and rate rules as the student summary (§20). A day belongs to the class it was marked in, and the campus and class filters choose among those days, so a class shows the same figures with and without them. A class teacher picks a lesson from the school-wide periods and those of the campuses where they have a section.
 
 ## 14. AI Capabilities
 

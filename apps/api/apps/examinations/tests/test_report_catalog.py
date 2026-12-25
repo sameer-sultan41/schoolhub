@@ -5,6 +5,8 @@ from __future__ import annotations
 import datetime
 from decimal import Decimal
 
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.test import APIClient
 
@@ -310,6 +312,52 @@ class ExamOptionTests(ProcessingTestCase):
         self.assertEqual(
             self.labels(self.subject_teacher_user), [f"{self.exam.name} ({self.session.name})"]
         )
+
+    def _earlier_exam(self, session, section, name: str):
+        with tenant_context(self.tenant.id):
+            exam = ExamFactory(
+                tenant=self.tenant, academic_session=session, grading_scale=self.scale, name=name
+            )
+            ResultFactory(tenant=self.tenant, exam=exam, student=self.students[0], section=section)
+        return exam
+
+    def test_a_class_teacher_picks_an_earlier_sessions_exam_with_their_results(self) -> None:
+        with tenant_context(self.tenant.id):
+            earlier = AcademicSessionFactory(tenant=self.tenant, name="Old year")
+        theirs = self._earlier_exam(earlier, self.section, "Finals")
+        others = self._earlier_exam(earlier, self.other_section, "Retakes")
+        grant(self.teacher_user, RESULT_VIEW_KEY, scope=RecordScope.ASSIGNED)
+
+        # This session's exam has no results yet, and marks entry is still reported on.
+        self.assertCountEqual(
+            self.labels(self.teacher_user),
+            [f"{self.exam.name} ({self.session.name})", "Finals (Old year)"],
+        )
+        with tenant_context(self.tenant.id):
+            found = [
+                options.resolve("exam", user=self.teacher_user, permission=RESULT_VIEW_KEY, id=pk)
+                for pk in (theirs.pk, others.pk)
+            ]
+        self.assertEqual([option is None for option in found], [False, True])
+
+    def test_a_class_teachers_exams_take_the_same_queries_however_many(self) -> None:
+        grant(self.teacher_user, RESULT_VIEW_KEY, scope=RecordScope.ASSIGNED)
+        with tenant_context(self.tenant.id):
+            earlier = AcademicSessionFactory(tenant=self.tenant, name="Old year")
+        self._earlier_exam(earlier, self.section, "Finals")
+
+        def queries() -> int:
+            with CaptureQueriesContext(connection) as captured:
+                self.labels(self.teacher_user)
+            return len(captured)
+
+        queries()  # Fills the permission cache.
+        with_two = queries()
+        for name in ("Midterm", "Retakes"):
+            self._earlier_exam(earlier, self.section, name)
+
+        self.assertEqual(len(self.labels(self.teacher_user)), 4)
+        self.assertEqual(queries(), with_two)
 
     def test_exams_need_the_reports_key_and_stay_in_the_school(self) -> None:
         nobody, other_tenant = UserFactory(tenant=self.tenant), TenantFactory()

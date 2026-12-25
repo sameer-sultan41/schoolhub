@@ -27535,6 +27535,18 @@ export interface components {
             kind: components["schemas"]["ReportFilterKindEnum"];
             required: boolean;
             choices: string[];
+            /**
+             * Format: decimal
+             * @description The lowest value a `decimal` filter takes; null when it has no limit.
+             */
+            minimum: string | null;
+            /**
+             * Format: decimal
+             * @description The highest value a `decimal` filter takes; null when it has no limit.
+             */
+            maximum: string | null;
+            /** @description The most decimal places the filter takes; null when not set. */
+            decimal_places: number | null;
         };
         /**
          * @description * `reference` - reference

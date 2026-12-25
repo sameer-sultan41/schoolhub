@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from decimal import Decimal
 from typing import TYPE_CHECKING, Any, Literal, get_args
 
 from core.exports import tabular
@@ -44,13 +45,19 @@ class Column:
 
 @dataclass(frozen=True)
 class FilterSpec:
-    """``options`` names a provider in `core.reports.options`, for a ``reference``."""
+    """``options`` names a provider in `core.reports.options`, for a ``reference``.
+
+    The last three are for a ``decimal``; both limits are themselves allowed values.
+    """
 
     name: str
     kind: FilterKind
     required: bool = False
     choices: tuple[str, ...] = ()
     options: str | None = None
+    minimum: Decimal | None = None
+    maximum: Decimal | None = None
+    decimal_places: int | None = None
 
 
 @dataclass(frozen=True)

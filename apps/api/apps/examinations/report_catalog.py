@@ -5,13 +5,13 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Any
 
-from django.db.models import QuerySet
+from django.db.models import Q, QuerySet
 
-from apps.examinations.models import Exam
+from apps.examinations.models import Exam, Result
 from apps.examinations.services import RESULT_VIEW_KEY, build_report_rows
 from apps.examinations.views import FEATURE
 from core.rbac.models import User
-from core.rbac.permissions import scope_queryset
+from core.rbac.permissions import RbacUser, scope_queryset
 from core.reports import options
 from core.reports.registry import registry
 from core.reports.types import (
@@ -29,10 +29,26 @@ RESULT_EXPORT_KEY = "exams.result.export"
 EXAM = FilterSpec("exam", "reference", required=True, options="exam")
 
 
+def _assigned_exams(rows: QuerySet[Any], user: RbacUser) -> QuerySet[Any]:
+    """The exams a teacher teaches a paper in, and any with a result they may read.
+
+    The first covers an exam with no results yet, the second one from an earlier session.
+    """
+    taught = Exam.filter_assigned_to_user(rows, user)
+    results = Result.filter_assigned_to_user(Result.objects.alive(), user)
+    return rows.filter(Q(pk__in=taught.values("pk")) | Q(pk__in=results.values("exam_id")))
+
+
 def _exams(user: User, permission: str) -> QuerySet[Any]:
     # As `/exams` scopes them, but under the report's key: not every reader of results
     # holds `exams.exam.view`.
-    rows = scope_queryset(Exam.objects.alive(), user, permission=permission, campus_field=None)
+    rows = scope_queryset(
+        Exam.objects.alive(),
+        user,
+        permission=permission,
+        campus_field=None,
+        assigned_filter=_assigned_exams,
+    )
     return rows.select_related("academic_session").order_by("-starts_on", "name", "pk")
 
 

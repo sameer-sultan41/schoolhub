@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from decimal import Decimal
+
 from django.test import SimpleTestCase
 
 from core.reports.registry import registry
@@ -21,6 +23,14 @@ class ReportRegistryTests(SimpleTestCase):
             "a filter named like a period date": {"filters": (FilterSpec("as_of", "date"),)},
             "a reference without options": {"filters": (FilterSpec("campus", "reference"),)},
             "an enum without choices": {"filters": (FilterSpec("status", "enum"),)},
+            "a minimum on a date": {"filters": (FilterSpec("since", "date", minimum=Decimal(0)),)},
+            "a maximum on a date": {"filters": (FilterSpec("since", "date", maximum=Decimal(0)),)},
+            "decimal places on a date": {
+                "filters": (FilterSpec("since", "date", decimal_places=0),)
+            },
+            "a minimum above the maximum": {
+                "filters": (FilterSpec("rate", "decimal", minimum=Decimal(2), maximum=Decimal(1)),)
+            },
             "an unknown format": {"formats": ("docx",)},
             "a chart of a missing column": {"chart": ChartSpec("bar", "name", ("total",))},
             "comparison on a missing column": {"period": "range", "compare_on": "day"},

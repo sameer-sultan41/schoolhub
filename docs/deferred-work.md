@@ -3284,3 +3284,7 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
 - **`library.overdue` is dated when the export job runs.** It has no period, so an export asked for
   just before midnight can list the next day's overdue books. A date in `ReportContext` for reports
   without a period is the fix.
+- **A worker killed while it makes an export leaves the job `running`.** The page keeps polling it,
+  although the export's place in the limits is free again after an hour. Every export job in the
+  platform shares this. A periodic task that fails jobs running longer than their time limit would
+  fix it for all of them.

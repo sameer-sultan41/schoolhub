@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import datetime
 import uuid
+from decimal import Decimal
 from typing import TYPE_CHECKING, Any
 
 from django.conf import settings
@@ -35,7 +36,7 @@ from core.tenancy.locks import AdvisoryLockNamespace, advisory_xact_lock
 from core.tenancy.models import Tenant
 
 if TYPE_CHECKING:
-    from core.reports.types import ReportDefinition
+    from core.reports.types import ColumnKind, ReportDefinition
 
 EXPORT_JOB = "reports.export"
 
@@ -46,6 +47,7 @@ NOT_ALLOWED = "The person who asked for this report may no longer export it."
 MODULE_OFF = "This report's module is turned off."
 REPORT_GONE = "This report is no longer available."
 FILTERS_GONE = "A filter of this report can no longer be used. Choose the filters again."
+CANNOT_BE_MADE = "This report cannot be made for these filters and dates. Choose others."
 
 
 class TooManyExports(CodedAPIException):
@@ -118,11 +120,23 @@ def _covered(run: ReportRun) -> str:
     return ""
 
 
+def _file_value(kind: ColumnKind, value: Any) -> Any:
+    """Yes or No for a boolean, and a number for the text a serializer made of one.
+
+    A number left as text would get an apostrophe when negative, and a SUM would skip it.
+    """
+    if kind == "boolean" and value is not None:
+        return "Yes" if value else "No"
+    if kind in ("decimal", "money", "percent") and isinstance(value, str):
+        return Decimal(value)
+    return value
+
+
 def _file_rows(run: ReportRun) -> list[dict[str, Any]]:
-    """``run``'s rows with Yes or No in place of true or false."""
-    flags = [column.key for column in run.columns if column.kind == "boolean"]
-    words = {True: "Yes", False: "No", None: None}
-    return [row | {key: words[row[key]] for key in flags} for row in run.rows]
+    return [
+        {column.key: _file_value(column.kind, row[column.key]) for column in run.columns}
+        for row in run.rows
+    ]
 
 
 def build_file(run: ReportRun, *, definition: ReportDefinition, fmt: str) -> tuple[bytes, str, str]:
@@ -164,16 +178,20 @@ def _run_again(job: BackgroundJob, *, actor_id: uuid.UUID) -> tuple[ReportDefini
         raise ExportRefused(MODULE_OFF) from None
     except DomainRuleViolation:
         raise ExportRefused(FILTERS_GONE) from None
-    run = run_report(
-        definition=definition,
-        user=user,
-        tenant=tenant,
-        config=config,
-        # Not read: the job's period is already dates.
-        on=tenant.local_date(),
-        mode="export",
-        limit=None,
-    )
+    try:
+        run = run_report(
+            definition=definition,
+            user=user,
+            tenant=tenant,
+            config=config,
+            # Not read: the job's period is already dates.
+            on=tenant.local_date(),
+            mode="export",
+            limit=None,
+        )
+    except DomainRuleViolation:
+        # Its text is for a form's field, which nobody sees here.
+        raise ExportRefused(CANNOT_BE_MADE) from None
     return definition, run
 
 

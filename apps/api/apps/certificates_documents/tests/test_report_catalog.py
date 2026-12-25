@@ -136,14 +136,3 @@ class CertificateCatalogRunTests(ApprovalAPITestCase):
         self.assertEqual(holders(), ["Ayesha Khan"])
         grant(reader, VIEW_KEY)
         self.assertCountEqual(holders(), ["Ayesha Khan", self.staff.full_name])
-
-    def test_a_range_to_the_last_possible_day_is_refused(self) -> None:
-        reader = self.reader(EXPORT_KEY, REVOCATION_KEY)
-        period = {"name": "custom", "start_date": "9999-12-30", "end_date": "9999-12-31"}
-
-        for key in (*REPORTS_OF_KEY[EXPORT_KEY], *REPORTS_OF_KEY[REVOCATION_KEY]):
-            with self.subTest(key):
-                response = self.run_report(reader, key, period=period)
-
-                self.assertEqual(response.status_code, 422, response.content)
-                self.assertEqual(self.field_errors(response), {"period"})
