@@ -22,7 +22,7 @@ const bodyOf = (request: MockRequest) => (request.json() as Record<string, unkno
 const sharedRefusal = () => fail(403, TRANSPORT_MESSAGES.sharedRecord);
 const gone = () => fail(404, "Not found.");
 
-interface ListRules<T> {
+export interface ListRules<T> {
   /** Query parameter to column: equality, or "on or before" for a `__lte` one (null never is). */
   filters: Record<string, keyof T>;
   /** The columns `?search=` reads; every word must be in one of them. */
@@ -74,7 +74,7 @@ const ROUTE_LIST: ListRules<RouteRecord> = {
 
 /** One page of `rows` as the viewset filters, searches and orders them. A parameter the API does
  * not have is a harness error: Django would ignore it and hide the mistake. */
-function listPage<T>(rows: readonly T[], params: URLSearchParams, rules: ListRules<T>) {
+export function listPage<T>(rows: readonly T[], params: URLSearchParams, rules: ListRules<T>) {
   const unknown = [...params.keys()].find(
     (key) => !PAGE_PARAMS.includes(key) && !(key in rules.filters),
   );

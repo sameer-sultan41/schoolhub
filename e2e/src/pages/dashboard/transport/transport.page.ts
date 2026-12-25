@@ -49,6 +49,22 @@ export class TransportDriversPage extends TransportPage {
   }
 }
 
+/** `/transport/assignments`: who rides on which route, and the requests to decide. */
+export class TransportRidersPage extends TransportPage {
+  readonly path = "/transport/assignments";
+
+  /** The approver's queue above the list. */
+  get queue(): Locator {
+    return this.page.getByRole("region", { name: "Requests to approve" });
+  }
+
+  /** Picks a student in the assign dialog's search popover. */
+  async pickStudent(name: string): Promise<void> {
+    await this.button("Student Choose a student").click();
+    await this.page.getByRole("button", { name }).last().click();
+  }
+}
+
 /** `/transport/routes` and one route's page: its cover, crew and stops. */
 export class TransportRoutesPage extends TransportPage {
   readonly path = "/transport/routes";

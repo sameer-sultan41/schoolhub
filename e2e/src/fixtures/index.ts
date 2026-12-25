@@ -80,6 +80,7 @@ import {
   TimetableRoomsPage,
   TimetableSubstitutionsPage,
   TransportDriversPage,
+  TransportRidersPage,
   TransportRoutesPage,
   TransportVehiclesPage,
   WeekGridPage,
@@ -200,6 +201,7 @@ export interface E2EFixtures {
   websitePagesPage: WebsitePagesPage;
   websiteSitePage: WebsiteSitePage;
   transportDriversPage: TransportDriversPage;
+  transportRidersPage: TransportRidersPage;
   transportRoutesPage: TransportRoutesPage;
   transportVehiclesPage: TransportVehiclesPage;
   /**
@@ -542,6 +544,10 @@ export const test = base.extend<E2EOptions & E2EFixtures, E2EWorkerFixtures>({
 
   transportDriversPage: async ({ page }, use) => {
     await use(new TransportDriversPage(page));
+  },
+
+  transportRidersPage: async ({ page }, use) => {
+    await use(new TransportRidersPage(page));
   },
 
   transportRoutesPage: async ({ page }, use) => {
