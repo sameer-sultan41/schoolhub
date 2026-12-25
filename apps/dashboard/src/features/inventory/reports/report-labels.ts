@@ -1,8 +1,8 @@
-import type { InventoryReportKind, ProcurementOrderStatus } from "@/services";
+import type { InventoryReportKind } from "@/services";
 
 /**
  * The inventory reports' labels as message keys in the `inventory` namespace. Exhaustive records
- * (L32): a kind or a status the API gains fails to compile here until it is labelled.
+ * (L32): a kind the API gains fails to compile here until it is labelled.
  */
 
 export const REPORT_KIND_LABEL_KEY: Readonly<Record<InventoryReportKind, string>> = {
@@ -13,17 +13,6 @@ export const REPORT_KIND_LABEL_KEY: Readonly<Record<InventoryReportKind, string>
   "procurement-spend": "reports.kinds.procurement-spend",
   "audit-variance": "reports.kinds.audit-variance",
   "maintenance-cost": "reports.kinds.maintenance-cost",
-};
-
-export const ORDER_STATUS_LABEL_KEY: Readonly<Record<ProcurementOrderStatus, string>> = {
-  draft: "reports.orderStatus.draft",
-  pending_approval: "reports.orderStatus.pending_approval",
-  approved: "reports.orderStatus.approved",
-  ordered: "reports.orderStatus.ordered",
-  partially_received: "reports.orderStatus.partially_received",
-  received: "reports.orderStatus.received",
-  closed_short: "reports.orderStatus.closed_short",
-  canceled: "reports.orderStatus.canceled",
 };
 
 /** The API's money columns (`meta.totals`), each labelled as its column is. */

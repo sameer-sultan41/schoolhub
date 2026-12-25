@@ -18,9 +18,6 @@ export type InventoryReportKind = keyof InventoryReportRows;
 /** The row type of one report. */
 export type InventoryReportRowOf<K extends InventoryReportKind> = InventoryReportRows[K];
 
-/** The status a procurement row groups its orders by. */
-export type ProcurementOrderStatus = ApiSchemas["ProcurementRow"]["status"];
-
 /** Shared with every report module (`services/shared/report-export.ts`). */
 export type { ReportFormat } from "@/services/shared/report-export";
 

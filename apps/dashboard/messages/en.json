@@ -7816,16 +7816,6 @@
         "audit-variance": "Stock count differences",
         "maintenance-cost": "Maintenance cost"
       },
-      "orderStatus": {
-        "draft": "Draft",
-        "pending_approval": "Pending approval",
-        "approved": "Approved",
-        "ordered": "Ordered",
-        "partially_received": "Partly received",
-        "received": "Received",
-        "closed_short": "Closed short",
-        "canceled": "Canceled"
-      },
       "columns": {
         "assetTag": "Tag",
         "name": "Name",

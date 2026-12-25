@@ -12,5 +12,4 @@ export type {
   InventoryReportQuery,
   InventoryReportRowOf,
   InventoryReportRun,
-  ProcurementOrderStatus,
 } from "./inventory-reports-type";

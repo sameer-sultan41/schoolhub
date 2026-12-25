@@ -6,13 +6,15 @@ import type { ColumnDef } from "@tanstack/react-table";
 
 import { reportColumn as column } from "@/components/reports/report-column";
 import { AssetStatusBadge } from "@/features/inventory/assets/asset-status-badge";
-import { ASSET_CONDITION_LABEL_KEY } from "@/features/inventory/inventory-labels";
+import {
+  ASSET_CONDITION_LABEL_KEY,
+  PURCHASE_ORDER_STATUS_LABEL_KEY,
+} from "@/features/inventory/inventory-labels";
 import { EMPTY_VALUE } from "@/lib/constants";
 import { enumLabel } from "@/lib/enum-label";
 import { formatDecimal, formatMoney } from "@/lib/format-decimal";
 import { formatDate } from "@/lib/helpers";
 import type { InventoryReportKind, InventoryReportRowOf } from "@/services";
-import { ORDER_STATUS_LABEL_KEY } from "./report-labels";
 
 /** Each kind's columns, typed on its own row. */
 export type InventoryReportColumns = {
@@ -79,7 +81,7 @@ export function useReportColumns(): InventoryReportColumns {
       procurement: [
         column<Row<"procurement">>("supplier", h("supplier"), (r) => r.supplier),
         column<Row<"procurement">>("status", h("orderStatus"), (r) =>
-          enumLabel(t, ORDER_STATUS_LABEL_KEY, r.status),
+          enumLabel(t, PURCHASE_ORDER_STATUS_LABEL_KEY, r.status),
         ),
         column<Row<"procurement">>("orders", h("orders"), (r) => count(r.order_count)),
         column<Row<"procurement">>("ordered", h("orderedValue"), (r) => money(r.ordered_value)),

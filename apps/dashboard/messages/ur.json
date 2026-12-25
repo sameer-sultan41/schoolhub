@@ -7816,16 +7816,6 @@
         "audit-variance": "اسٹاک کی گنتی کے فرق",
         "maintenance-cost": "مرمت کی لاگت"
       },
-      "orderStatus": {
-        "draft": "مسودہ",
-        "pending_approval": "منظوری کی منتظر",
-        "approved": "منظور شدہ",
-        "ordered": "آرڈر دیا گیا",
-        "partially_received": "جزوی طور پر موصول",
-        "received": "موصول شدہ",
-        "closed_short": "کمی کے ساتھ بند",
-        "canceled": "منسوخ"
-      },
       "columns": {
         "assetTag": "ٹیگ",
         "name": "نام",

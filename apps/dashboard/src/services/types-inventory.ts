@@ -122,7 +122,6 @@ export type {
   InventoryReportQuery,
   InventoryReportRowOf,
   InventoryReportRun,
-  ProcurementOrderStatus,
 } from "./modules/inventory/inventory-reports";
 export type {
   InventoryInsightQuery,
