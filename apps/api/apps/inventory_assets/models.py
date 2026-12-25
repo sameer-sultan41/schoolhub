@@ -897,7 +897,10 @@ class PurchaseOrder(TenantOwnedModel):
     po_no = models.CharField(max_length=50)
     supplier = models.ForeignKey(Supplier, on_delete=models.PROTECT, related_name="+")
     campus = models.ForeignKey(
-        "school_organization.Campus", on_delete=models.PROTECT, related_name="+"
+        # Named, not "+": the campus delete guard never sees a hidden relation.
+        "school_organization.Campus",
+        on_delete=models.PROTECT,
+        related_name="purchase_orders",
     )
     expense_category = models.ForeignKey(
         "fees_finance.ExpenseCategory",
