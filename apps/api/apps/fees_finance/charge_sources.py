@@ -1,8 +1,9 @@
 """Where other modules add charges to an invoice run, without finance importing them (ADR-0052).
 
 A module registers from its `AppConfig.ready()`. A source runs inside the run's transaction, under
-the school's `STUDENT_CHARGES` lock, raises charges through `services.raise_student_charge` and
-returns the ids the run may bill. A pending charge no source returns stays unbilled.
+the school's `STUDENT_CHARGES` lock and with the students' rows locked, raises charges through
+`services.raise_student_charges` and returns the ids the run may bill. A pending charge no source
+returns stays unbilled.
 """
 
 from __future__ import annotations

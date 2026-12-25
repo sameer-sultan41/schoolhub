@@ -18,7 +18,7 @@ import re
 import secrets
 import uuid
 from collections.abc import Collection, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from decimal import Decimal
 from typing import TYPE_CHECKING, Any, Literal
 
@@ -80,7 +80,7 @@ from apps.fees_finance.models import (
     VoucherStatus,
 )
 from apps.school_organization.models import AcademicSession, Campus
-from apps.student_management.models import EnrollmentStatus, StudentEnrollment
+from apps.student_management.models import EnrollmentStatus, Student, StudentEnrollment
 from core.ai.context import input_digest
 from core.ai.redaction import Pseudonymizer
 from core.api.exceptions import CodedAPIException, Conflict, DomainRuleViolation
@@ -596,7 +596,13 @@ def _confirmed_charges(run: ChargeRun) -> dict[uuid.UUID, list[StudentCharge]]:
 
     Locked, so a waiver waits for the run. The caller holds the `STUDENT_CHARGES` lock.
     """
-    charge_ids = charge_sources.confirmed_charge_ids(run) if run.student_ids else set()
+    if not run.student_ids:
+        return {}
+    # By id, before a source locks its own rows or anything is written: a change to a student
+    # locks the student first too, so neither can hold what the other waits for.
+    students = Student.objects.select_for_update(no_key=True).filter(pk__in=run.student_ids)
+    list(students.order_by("pk").values_list("pk", flat=True))
+    charge_ids = charge_sources.confirmed_charge_ids(run)
     if not charge_ids:
         return {}
     charges = (
@@ -742,7 +748,7 @@ def generate_invoices(
         )
 
     # Two structures can bill one student, so runs take turns before any charge is read.
-    advisory_xact_lock(AdvisoryLockNamespace.STUDENT_CHARGES, tenant_id)
+    lock_student_charges(tenant_id=tenant_id)
     # The students the duplicate guard would refuse, read once so a re-run
     # reports "skipped" rather than hitting the index student by student.
     already = set(
@@ -832,23 +838,141 @@ def generate_invoices(
 # --- Student charges (ADR-0052) --------------------------------------------- #
 
 
-def _assert_charge_is_valid(
-    *,
-    fee_head_id: uuid.UUID,
-    unit_amount: Decimal,
-    amount: Decimal,
-    period_start: datetime.date,
-    period_end: datetime.date,
-) -> None:
-    for field, value in (("unit_amount", unit_amount), ("amount", amount)):
-        if not ZERO < value <= MONEY_MAX:
-            raise DomainRuleViolation({field: f"Must be above zero and at most {MONEY_MAX}."})
-    if period_start.day != 1:
-        raise DomainRuleViolation({"period_start": "A charge starts on the first of its month."})
-    if not period_start <= period_end <= invoicing.month_end(period_start):
-        raise DomainRuleViolation({"period_end": "A charge ends within its own month."})
-    if not FeeHead.objects.alive().filter(pk=fee_head_id).exists():
+@dataclass(frozen=True)
+class ChargeDraft:
+    """One month's charge as a source asks for it."""
+
+    student_id: uuid.UUID
+    academic_session_id: uuid.UUID
+    fee_head_id: uuid.UUID
+    description: str
+    unit_amount: Decimal
+    amount: Decimal
+    period_start: datetime.date
+    period_end: datetime.date
+    source_module: str
+    source_reference: uuid.UUID
+
+
+CHARGE_WRITE_BATCH = 500
+
+
+def lock_student_charges(*, tenant_id: uuid.UUID) -> None:
+    """Take the school's turn on student charges until this transaction ends.
+
+    Every run holds it. A module takes it before any row lock when it starts something its
+    source will charge for; otherwise a run could invoice the month without seeing it.
+    """
+    advisory_xact_lock(AdvisoryLockNamespace.STUDENT_CHARGES, tenant_id)
+
+
+def _assert_drafts_are_valid(drafts: Sequence[ChargeDraft]) -> None:
+    for draft in drafts:
+        for field, value in (("unit_amount", draft.unit_amount), ("amount", draft.amount)):
+            if not ZERO < value <= MONEY_MAX:
+                raise DomainRuleViolation({field: f"Must be above zero and at most {MONEY_MAX}."})
+        if draft.period_start.day != 1:
+            raise DomainRuleViolation(
+                {"period_start": "A charge starts on the first of its month."}
+            )
+        if not draft.period_start <= draft.period_end <= invoicing.month_end(draft.period_start):
+            raise DomainRuleViolation({"period_end": "A charge ends within its own month."})
+    heads = {draft.fee_head_id for draft in drafts}
+    if FeeHead.objects.alive().filter(pk__in=heads).count() != len(heads):
         raise DomainRuleViolation({"fee_head": "Unknown fee head."})
+
+
+def _source_month(charge: ChargeDraft | StudentCharge) -> tuple[str, uuid.UUID, datetime.date]:
+    return charge.source_module, charge.source_reference, charge.period_start
+
+
+def raise_student_charges(
+    *, tenant_id: uuid.UUID, drafts: Sequence[ChargeDraft], actor_id: uuid.UUID | None
+) -> list[StudentCharge]:
+    """The live charge for each draft's source record and month, created or repriced, in order.
+
+    A pending charge takes the new values. An invoiced or waived one is returned unedited, so
+    read `status` before counting it. Call it from a charge source: the run holds the lock
+    that keeps two callers from raising one month twice. The number of queries does not grow
+    with the drafts, up to the write batch size.
+    """
+    if not drafts:
+        return []
+    drafts = [
+        replace(
+            draft,
+            amount=quantize_money(draft.amount),
+            unit_amount=quantize_money(draft.unit_amount),
+        )
+        for draft in drafts
+    ]
+    _assert_drafts_are_valid(drafts)
+    live = (
+        StudentCharge.objects.alive()
+        .filter(
+            source_module__in={draft.source_module for draft in drafts},
+            source_reference__in={draft.source_reference for draft in drafts},
+            period_start__in={draft.period_start for draft in drafts},
+        )
+        .exclude(status=StudentChargeStatus.CANCELED)
+    )
+    # Only pending rows are locked: cancelling an invoice locks its invoiced ones in any order.
+    editable = set(
+        live.filter(status=StudentChargeStatus.PENDING)
+        .select_for_update()
+        .order_by("pk")
+        .values_list("pk", flat=True)
+    )
+    found = {_source_month(charge): charge for charge in live}
+
+    now = timezone.now()
+    charges: list[StudentCharge] = []
+    new: list[StudentCharge] = []
+    repriced: list[StudentCharge] = []
+    for draft in drafts:
+        charge = found.get(_source_month(draft))
+        if charge is None:
+            charge = StudentCharge(
+                tenant_id=tenant_id,
+                student_id=draft.student_id,
+                academic_session_id=draft.academic_session_id,
+                fee_head_id=draft.fee_head_id,
+                description=draft.description,
+                unit_amount=draft.unit_amount,
+                amount=draft.amount,
+                period_start=draft.period_start,
+                period_end=draft.period_end,
+                source_module=draft.source_module,
+                source_reference=draft.source_reference,
+                created_by=actor_id,
+                updated_by=actor_id,
+            )
+            new.append(charge)
+        elif charge.pk in editable:
+            charge.fee_head_id = draft.fee_head_id
+            charge.description = draft.description
+            charge.unit_amount = draft.unit_amount
+            charge.amount = draft.amount
+            charge.period_end = draft.period_end
+            charge.updated_by = actor_id
+            charge.updated_at = now
+            repriced.append(charge)
+        charges.append(charge)
+    StudentCharge.objects.bulk_create(new, batch_size=CHARGE_WRITE_BATCH)
+    StudentCharge.objects.bulk_update(
+        repriced,
+        [
+            "fee_head",
+            "description",
+            "unit_amount",
+            "amount",
+            "period_end",
+            "updated_by",
+            "updated_at",
+        ],
+        batch_size=CHARGE_WRITE_BATCH,
+    )
+    return charges
 
 
 def raise_student_charge(
@@ -866,68 +990,21 @@ def raise_student_charge(
     source_reference: uuid.UUID,
     actor_id: uuid.UUID | None,
 ) -> StudentCharge:
-    """The live charge for one source record and month, created or repriced.
-
-    A pending charge takes the new values. An invoiced or waived one is returned unedited, so
-    read `status` before counting it. Call it from a charge source: the run holds the lock
-    that keeps two callers from raising one month twice.
-    """
-    amount, unit_amount = quantize_money(amount), quantize_money(unit_amount)
-    _assert_charge_is_valid(
+    """`raise_student_charges` for one charge. A source with a cohort to charge uses that."""
+    draft = ChargeDraft(
+        student_id=student_id,
+        academic_session_id=academic_session_id,
         fee_head_id=fee_head_id,
+        description=description,
         unit_amount=unit_amount,
         amount=amount,
         period_start=period_start,
         period_end=period_end,
+        source_module=source_module,
+        source_reference=source_reference,
     )
-    live = (
-        StudentCharge.objects.alive()
-        .select_for_update()
-        .filter(
-            source_module=source_module,
-            source_reference=source_reference,
-            period_start=period_start,
-        )
-        .exclude(status=StudentChargeStatus.CANCELED)
-        .first()
-    )
-    if live is None:
-        return StudentCharge.objects.create(
-            tenant_id=tenant_id,
-            student_id=student_id,
-            academic_session_id=academic_session_id,
-            fee_head_id=fee_head_id,
-            description=description,
-            unit_amount=unit_amount,
-            amount=amount,
-            period_start=period_start,
-            period_end=period_end,
-            source_module=source_module,
-            source_reference=source_reference,
-            created_by=actor_id,
-            updated_by=actor_id,
-        )
-    if live.status != StudentChargeStatus.PENDING:
-        return live
-
-    live.fee_head_id = fee_head_id
-    live.description = description
-    live.unit_amount = unit_amount
-    live.amount = amount
-    live.period_end = period_end
-    live.updated_by = actor_id
-    live.save(
-        update_fields=[
-            "fee_head",
-            "description",
-            "unit_amount",
-            "amount",
-            "period_end",
-            "updated_by",
-            "updated_at",
-        ]
-    )
-    return live
+    (charge,) = raise_student_charges(tenant_id=tenant_id, drafts=[draft], actor_id=actor_id)
+    return charge
 
 
 def _lock_pending_charge(charge: StudentCharge) -> StudentCharge:
@@ -951,6 +1028,15 @@ def cancel_pending_charge(*, charge: StudentCharge, actor_id: uuid.UUID | None) 
     locked.status = StudentChargeStatus.CANCELED
     locked.updated_by = actor_id
     locked.save(update_fields=["status", "updated_by", "updated_at"])
+
+
+def cancel_pending_charges(
+    *, charge_ids: Collection[uuid.UUID], actor_id: uuid.UUID | None
+) -> None:
+    """`cancel_pending_charge` for a whole run. One waived or invoiced meanwhile is left alone."""
+    StudentCharge.objects.filter(pk__in=charge_ids, status=StudentChargeStatus.PENDING).update(
+        status=StudentChargeStatus.CANCELED, updated_by=actor_id, updated_at=timezone.now()
+    )
 
 
 @transaction.atomic
@@ -1036,7 +1122,7 @@ def invoice_student_charges(
             }
         )
 
-    advisory_xact_lock(AdvisoryLockNamespace.STUDENT_CHARGES, tenant_id)
+    lock_student_charges(tenant_id=tenant_id)
     charges = _confirmed_charges(
         ChargeRun(
             tenant_id=tenant_id,
