@@ -30,13 +30,19 @@ export interface AssignRideDialogProps {
   ride?: AssignmentRecord;
 }
 
-/** The message saying what happens to the ride the student has now, or to this new one. */
-function useNoticeKey(ride: AssignmentRecord | undefined): string | null {
+/** What happens to the ride and the request the student has now, or to this new ride. The server
+ * replaces both: a waiting request is rejected, whatever the ride does. */
+function useNoticeKeys(ride: AssignmentRecord | undefined): string[] {
   const needsApproval = useApprovalSetting();
-  if (!ride) return needsApproval ? "needsApproval" : null;
-  if (ride.status === "pending") return "changeRequest";
-  if (needsApproval === undefined) return "changeUnknown";
-  return needsApproval ? "changeWaits" : "changeNow";
+  if (!ride) {
+    if (needsApproval === undefined) return ["approvalUnknown"];
+    return needsApproval ? ["needsApproval"] : [];
+  }
+  const isRequest = ride.status === "pending";
+  const request = isRequest ? "changeRequest" : "changeAnyRequest";
+  if (isRequest && ride.replaces_id === null) return [request];
+  if (needsApproval === undefined) return ["changeUnknown", request];
+  return [needsApproval ? "changeWaits" : "changeNow", request];
 }
 
 /** Puts a student on a route, or moves them to another one, which replaces the ride they have.
@@ -47,7 +53,7 @@ export function AssignRideDialog({ open, onOpenChange, ride }: AssignRideDialogP
   const tCommon = useTranslations("common");
   const studentLabelId = useId();
   const invalidate = useInvalidateModule(TRANSPORT_QUERY_MODULE);
-  const noticeKey = useNoticeKey(ride);
+  const noticeKeys = useNoticeKeys(ride);
   const [student, setStudent] = useState<PickedStudent | null>(null);
   const form = useRideForm(ride);
 
@@ -87,9 +93,13 @@ export function AssignRideDialog({ open, onOpenChange, ride }: AssignRideDialogP
       submitLabel={ride ? undefined : t("assign")}
       submitDisabled={ride !== undefined && !form.formState.isDirty}
     >
-      {noticeKey && (
+      {noticeKeys.length > 0 && (
         <Alert variant="info" appearance="light">
-          {t(noticeKey)}
+          <div className="space-y-1">
+            {noticeKeys.map((key) => (
+              <p key={key}>{t(key)}</p>
+            ))}
+          </div>
         </Alert>
       )}
       {!ride && (

@@ -25,10 +25,17 @@ export interface BulkStudentsFieldProps {
   form: UseFormReturn<RideFormValues>;
   students: UseQueryResult<Page<StudentRecord>>;
   isClassChosen: boolean;
+  /** False when the school has no current session, until one is picked. */
+  isSessionChosen: boolean;
 }
 
 /** The chosen class's active students, each with a checkbox, and one for all of them. */
-export function BulkStudentsField({ form, students, isClassChosen }: BulkStudentsFieldProps) {
+export function BulkStudentsField({
+  form,
+  students,
+  isClassChosen,
+  isSessionChosen,
+}: BulkStudentsFieldProps) {
   const t = useTranslations("transport.bulk");
   const tErrors = useTranslations("errors");
   const labelId = useId();
@@ -40,6 +47,9 @@ export function BulkStudentsField({ form, students, isClassChosen }: BulkStudent
   function list(selected: string[], onChange: (ids: string[]) => void) {
     if (!isClassChosen) {
       return <p className="text-sm text-muted-foreground">{t("chooseClass")}</p>;
+    }
+    if (!isSessionChosen) {
+      return <p className="text-sm text-muted-foreground">{t("chooseSession")}</p>;
     }
     if (students.data) {
       if (rows.length === 0) {

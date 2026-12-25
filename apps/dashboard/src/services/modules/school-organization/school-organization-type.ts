@@ -13,7 +13,7 @@ export type ClassedSectionOption = Pick<ApiSchemas["Section"], "id" | "name" | "
 /** The slice of the generated `AcademicSession` schema a session picker reads. */
 export type AcademicSessionSummary = Pick<
   ApiSchemas["AcademicSession"],
-  "id" | "name" | "status" | "is_current"
+  "id" | "name" | "status" | "is_current" | "end_date"
 >;
 
 /** A term as `/terms` answers it: the School module lists its dates, and a picker reads its

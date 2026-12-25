@@ -9,7 +9,8 @@ import { DataGridColumnHeader, Skeleton } from "@schoolhub/ui";
 import { transportRoutePath } from "@/config/paths";
 import { RideStateBadge } from "@/features/transport/shared/transport-status-badge";
 import { formatDate } from "@/lib/helpers";
-import type { AssignmentRecord } from "@/services";
+import type { AcademicSessionSummary, AssignmentRecord } from "@/services";
+import { LOCKED_SESSION_STATUSES } from "@/services/modules/school-organization/school-organization-constant";
 import { rideState } from "@/services/modules/transport/assignments/assignments-helper";
 import { toTimeInput } from "@/services/modules/transport/route-stops/route-stops-helper";
 import { TRANSPORT_ACTIONS_COLUMN_ID } from "@/services/shared/transport";
@@ -19,8 +20,8 @@ export interface AssignmentColumnsOptions {
   today: string;
   /** Whether the viewer may open a route's page. */
   linksRoutes: boolean;
-  /** False for a ride of a closed session, which the server no longer changes. */
-  isWritable: (ride: AssignmentRecord) => boolean;
+  /** The ride's session; `undefined` until the sessions are loaded. */
+  sessionOf: (ride: AssignmentRecord) => AcademicSessionSummary | undefined;
   onAction: (action: RideAction, ride: AssignmentRecord) => void;
 }
 
@@ -28,7 +29,7 @@ export interface AssignmentColumnsOptions {
 export function useAssignmentColumns({
   today,
   linksRoutes,
-  isWritable,
+  sessionOf,
   onAction,
 }: AssignmentColumnsOptions): ColumnDef<AssignmentRecord>[] {
   const t = useTranslations("transport.assignments");
@@ -98,7 +99,7 @@ export function useAssignmentColumns({
         header: ({ column }) => <DataGridColumnHeader column={column} title={tFields("status")} />,
         cell: ({ row: { original: ride } }) => (
           <div className="flex flex-col items-start gap-1">
-            <RideStateBadge state={rideState(ride, today)} />
+            <RideStateBadge state={rideState(ride, today, sessionOf(ride)?.end_date)} />
             {ride.status === "pending" && ride.replaces_id !== null && (
               <span className="text-xs text-muted-foreground">{t("replaces")}</span>
             )}
@@ -114,12 +115,19 @@ export function useAssignmentColumns({
         header: "",
         enableSorting: false,
         enableHiding: false,
-        cell: ({ row }) =>
-          isWritable(row.original) ? (
-            <AssignmentRowActions ride={row.original} today={today} onAction={onAction} />
-          ) : null,
+        cell: ({ row: { original: ride } }) => {
+          const session = sessionOf(ride);
+          return (
+            <AssignmentRowActions
+              ride={ride}
+              today={today}
+              isSessionOpen={!session || !LOCKED_SESSION_STATUSES.includes(session.status)}
+              onAction={onAction}
+            />
+          );
+        },
         meta: { skeleton: <Skeleton className="size-7 rounded-full" /> },
       },
     ];
-  }, [t, tFields, locale, today, linksRoutes, isWritable, onAction]);
+  }, [t, tFields, locale, today, linksRoutes, sessionOf, onAction]);
 }
