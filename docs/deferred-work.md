@@ -3213,7 +3213,7 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
   the unit or the version of the item.
 - **Hidden campus and class relations in other modules.** `student_management` and `examinations`
   have foreign keys with `related_name="+"`, so the delete guard of a campus, class, section or
-  subject misses their rows (lesson L175).
+  subject misses their rows (lesson L212).
 - **NUL characters in the other CSV imports.** Only the asset import refuses them on the cell. The
   students, staff, admissions, attendance and examinations imports are unchecked.
 - **Removing the "Store - Admin" demo menu.** It goes when the inventory screens replace it.
