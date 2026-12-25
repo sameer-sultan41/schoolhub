@@ -6,6 +6,7 @@ import { Button, cn } from "@schoolhub/ui";
 
 import { DateRangeInputs } from "@/components/date-range-inputs";
 import { FilterSelect } from "@/components/filter-select";
+import { StaffPicker } from "@/components/staff-picker";
 import { staffLeaveTypes } from "@/features/hr/config/shared/staff-leave-types";
 import {
   useCampuses,
@@ -18,7 +19,6 @@ import {
   HR_REPORT_KIND_FIELDS,
   HR_REPORT_VIEWS,
 } from "@/services/modules/hr-reports/hr-reports-constant";
-import { ReportStaffPicker } from "./report-staff-picker";
 import type { HrReportFormFieldValues } from "./use-hr-report-form";
 
 export interface HrReportFormProps {
@@ -67,7 +67,7 @@ export function HrReportForm({
       noValidate
     >
       {fields.staff && (
-        <ReportStaffPicker
+        <StaffPicker
           value={values.staff}
           onChange={(staff) => {
             onChange({ staff });

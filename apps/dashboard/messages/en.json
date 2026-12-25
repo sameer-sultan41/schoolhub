@@ -4236,11 +4236,7 @@
           "rangeTooLong": "Choose a range of {days} days or fewer.",
           "rangeIncomplete": "Enter both dates, or neither.",
           "staffMissing": "Choose a staff member."
-        },
-        "chooseStaff": "Choose staff member",
-        "searchStaff": "Search staff",
-        "staffSearchFailed": "We couldn't search staff.",
-        "staffPicked": "Selected staff member"
+        }
       }
     },
     "lop": {
@@ -7639,6 +7635,12 @@
       "tooLarge": "{name} is larger than {max} MB.",
       "uploadFailed": "The file could not be uploaded.",
       "limitReached": "You can attach at most {max} files."
+    },
+    "staffPicker": {
+      "choose": "Choose staff member",
+      "search": "Search staff",
+      "searchFailed": "We couldn't search staff.",
+      "picked": "Selected staff member"
     }
   },
   "errors": {

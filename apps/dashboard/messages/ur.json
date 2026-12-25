@@ -4236,11 +4236,7 @@
           "rangeTooLong": "{days} دن یا اس سے کم کی مدت منتخب کریں۔",
           "rangeIncomplete": "دونوں تاریخیں درج کریں، یا کوئی بھی نہیں۔",
           "staffMissing": "ایک ملازم منتخب کریں۔"
-        },
-        "chooseStaff": "ملازم منتخب کریں",
-        "searchStaff": "عملہ تلاش کریں",
-        "staffSearchFailed": "ہم عملہ تلاش نہیں کر سکے۔",
-        "staffPicked": "منتخب ملازم"
+        }
       }
     },
     "lop": {
@@ -7639,6 +7635,12 @@
       "tooLarge": "{name} {max} ایم بی سے بڑی ہے۔",
       "uploadFailed": "فائل اپ لوڈ نہیں ہو سکی۔",
       "limitReached": "آپ زیادہ سے زیادہ {max} فائلیں منسلک کر سکتے ہیں۔"
+    },
+    "staffPicker": {
+      "choose": "ملازم منتخب کریں",
+      "search": "عملہ تلاش کریں",
+      "searchFailed": "ہم عملہ تلاش نہیں کر سکے۔",
+      "picked": "منتخب ملازم"
     }
   },
   "errors": {
