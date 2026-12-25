@@ -22,6 +22,7 @@ export const SESSION_ID = "12121212-0000-4000-8000-000000000001";
 export const STUDENT_ID = "34343434-0000-4000-8000-000000000001";
 export const ASSIGNMENT_ID = "56565656-0000-4000-8000-000000000001";
 export const FEE_HEAD_ID = "ffffffff-0000-4000-8000-000000000001";
+export const EXPENSE_CATEGORY_ID = "ffffffff-0000-4000-8000-000000000002";
 
 const STAMPS = { created_at: "2026-12-01T08:00:00Z", updated_at: "2026-12-01T08:00:00Z" };
 
@@ -140,5 +141,12 @@ export function assignmentRecord(overrides: Partial<AssignmentRecord> = {}): Ass
 }
 
 export function transportSettings(overrides: Partial<TransportSettings> = {}): TransportSettings {
-  return { part_month: "daily", require_approval: false, fee_head_id: null, ...overrides };
+  return {
+    part_month: "daily",
+    require_approval: false,
+    fee_head_id: null,
+    default_expense_category_id: null,
+    billing_starts_on: null,
+    ...overrides,
+  };
 }

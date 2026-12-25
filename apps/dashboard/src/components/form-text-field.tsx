@@ -18,7 +18,7 @@ export interface FormTextFieldProps<TFieldValues extends FieldValues> {
   label: string;
   maxLength?: number;
   description?: string;
-  type?: "text" | "email" | "tel" | "date" | "time" | "datetime-local";
+  type?: "text" | "email" | "tel" | "date" | "month" | "time" | "datetime-local";
   placeholder?: string;
   disabled?: boolean;
   /** The on-screen keyboard, e.g. `numeric` for a whole number kept as text (blank allowed). */

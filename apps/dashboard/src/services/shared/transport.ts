@@ -56,6 +56,15 @@ export function enumFilter<T extends string>(values: readonly T[], value: string
 /** A blank form field as the `null` that clears a nullable column. */
 export const blankToNull = (value: string): string | null => (value === "" ? null : value);
 
+const ISO_MONTH_LENGTH = 7;
+
+/** A date as the `YYYY-MM` a month input holds; `""` for none. */
+export const isoToMonth = (value: string | null): string =>
+  (value ?? "").slice(0, ISO_MONTH_LENGTH);
+
+/** A month input's value as the first of that month; `null` when blank. */
+export const monthToIso = (value: string): string | null => (value === "" ? null : `${value}-01`);
+
 /** Whether `value` is blank or a money amount the API takes. */
 export const isBlankOrMoney = (value: string) => value === "" || Regex.MONEY_AMOUNT.test(value);
 

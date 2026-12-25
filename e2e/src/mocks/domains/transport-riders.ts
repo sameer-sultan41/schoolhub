@@ -251,7 +251,13 @@ export function transportRidersModule(options: RidersOptions): MockModule {
 
   return (api) => {
     api.get("/transport-settings", () =>
-      ok({ part_month: "daily", require_approval: requireApproval, fee_head_id: null }),
+      ok({
+        part_month: "daily",
+        require_approval: requireApproval,
+        fee_head_id: null,
+        default_expense_category_id: null,
+        billing_starts_on: null,
+      }),
     );
     api.get("/student-transport-assignments", ({ searchParams }) => {
       const params = new URLSearchParams(searchParams);

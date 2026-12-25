@@ -177,10 +177,12 @@ describe("the transport services", () => {
 
     await service.fetchTransportSettings();
     await service.fetchTransportFeeHeads();
+    await service.fetchSettingsExpenseCategories();
     await service.updateTransportSettings({ part_month: "full_month" });
 
     expect(mockGet).toHaveBeenCalledWith("/transport-settings");
     expect(mockGet).toHaveBeenCalledWith("/transport-settings/fee-heads");
+    expect(mockGet).toHaveBeenCalledWith("/transport-settings/expense-categories");
     expect(mockPatch).toHaveBeenCalledWith("/transport-settings", { part_month: "full_month" });
   });
 });
@@ -247,6 +249,9 @@ describe("the transport request bodies", () => {
     expect(buildTransportSettingsUpdate({ ...values, fee_head_id: "" }, saved)).toEqual({
       fee_head_id: null,
     });
+    expect(
+      buildTransportSettingsUpdate({ ...values, billing_starts_on: "2026-10" }, saved),
+    ).toEqual({ billing_starts_on: "2026-10-01" });
     expect(buildTransportSettingsUpdate({ ...values, require_approval: true }, saved)).toEqual({
       require_approval: true,
     });

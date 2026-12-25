@@ -22,6 +22,7 @@ export function transportServicesMock() {
       "fetchTransportSettings",
       "updateTransportSettings",
       "fetchTransportFeeHeads",
+      "fetchSettingsExpenseCategories",
     ],
     vehicles: [
       "fetchVehiclePage",

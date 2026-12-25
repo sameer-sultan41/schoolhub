@@ -1,6 +1,7 @@
 import { apiClient } from "@/lib/auth";
 import { endpoints } from "@/services/endpoints";
 import type {
+  TransportExpenseCategory,
   TransportFeeHead,
   TransportSettings,
   TransportSettingsUpdate,
@@ -28,5 +29,13 @@ export async function updateTransportSettings(
 /** The active fee heads in the transport category, unpaginated. */
 export async function fetchTransportFeeHeads(): Promise<TransportFeeHead[]> {
   const { data } = await apiClient.get<TransportFeeHead[]>(endpoints.transportSettings.feeHeads);
+  return data;
+}
+
+/** The active expense categories, unpaginated; empty while finance is off. */
+export async function fetchSettingsExpenseCategories(): Promise<TransportExpenseCategory[]> {
+  const { data } = await apiClient.get<TransportExpenseCategory[]>(
+    endpoints.transportSettings.expenseCategories,
+  );
   return data;
 }

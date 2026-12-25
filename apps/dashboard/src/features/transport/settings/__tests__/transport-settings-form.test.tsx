@@ -1,15 +1,16 @@
-import { screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { toast } from "sonner";
 
 import { Services } from "@/services";
 import { mocked, pick } from "@/test-fixtures/list-screen";
-import { FEE_HEAD_ID, transportSettings } from "@/test-fixtures/transport";
+import { EXPENSE_CATEGORY_ID, FEE_HEAD_ID, transportSettings } from "@/test-fixtures/transport";
 
 import {
   forbidden,
   MODULE_OFF,
   moduleDisabled,
   NO_PERMISSION,
+  refusal,
   renderTransport,
   stubTransport,
 } from "../../__tests__/transport-test-support";
@@ -35,9 +36,13 @@ jest.mock("@/services", () =>
 
 const fetchSettings = mocked(Services.transportSettings.fetchTransportSettings);
 const fetchFeeHeads = mocked(Services.transportSettings.fetchTransportFeeHeads);
+const fetchCategories = mocked(Services.transportSettings.fetchSettingsExpenseCategories);
 const updateSettings = mocked(Services.transportSettings.updateTransportSettings);
 
 const renderSettings = () => renderTransport(<TransportSettingsForm />);
+const firstMonth = () => screen.findByLabelText("First month to bill");
+const MOVED_WARNING =
+  "Months already invoiced are not changed. Moving the start back bills the earlier months; moving it forward cancels the pending charges before it.";
 const approval = () => screen.findByRole("switch", { name: "Assignments need approval" });
 
 describe("transport settings", () => {
@@ -50,6 +55,9 @@ describe("transport settings", () => {
     );
     fetchSettings.mockResolvedValue(transportSettings());
     fetchFeeHeads.mockResolvedValue([{ id: FEE_HEAD_ID, code: "TRN", name: "Transport fee" }]);
+    fetchCategories.mockResolvedValue([
+      { id: EXPENSE_CATEGORY_ID, code: "VEH", name: "Vehicle upkeep" },
+    ]);
   });
 
   it("shows it is loading", async () => {
@@ -93,6 +101,7 @@ describe("transport settings", () => {
     stubTransport("/transport/settings", "transport.settings.view", "transport.settings.update");
     fetchSettings.mockResolvedValue(transportSettings());
     fetchFeeHeads.mockResolvedValue([]);
+    fetchCategories.mockResolvedValue([]);
     updateSettings.mockResolvedValue(transportSettings({ part_month: "full_month" }));
     const user = await renderSettings();
 
@@ -136,6 +145,7 @@ describe("transport settings", () => {
     stubTransport("/transport/settings", "transport.settings.view", "school.settings.update");
     fetchSettings.mockResolvedValue(transportSettings());
     fetchFeeHeads.mockResolvedValue([]);
+    fetchCategories.mockResolvedValue([]);
     await renderSettings();
 
     expect(await approval()).toBeDisabled();
@@ -161,6 +171,103 @@ describe("transport settings", () => {
     await renderSettings();
 
     expect(await screen.findByText("The fee heads couldn't be loaded.")).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Charge for a part month" })).toBeEnabled();
+  });
+
+  it("warns once the billing start moves, and sends the first of the month", async () => {
+    fetchSettings.mockResolvedValue(transportSettings({ billing_starts_on: "2026-12-01" }));
+    updateSettings.mockResolvedValue(transportSettings({ billing_starts_on: "2026-10-01" }));
+    const user = await renderSettings();
+
+    expect(await firstMonth()).toHaveValue("2026-12");
+    expect(screen.queryByText(MOVED_WARNING)).not.toBeInTheDocument();
+    fireEvent.change(await firstMonth(), { target: { value: "2026-10" } });
+    expect(await screen.findByText(MOVED_WARNING)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => {
+      expect(updateSettings).toHaveBeenCalledWith({ billing_starts_on: "2026-10-01" });
+    });
+    await waitFor(() => {
+      expect(screen.queryByText(MOVED_WARNING)).not.toBeInTheDocument();
+    });
+  });
+
+  it("warns about a first billing month too: earlier months may have been invoiced", async () => {
+    await renderSettings();
+
+    fireEvent.change(await firstMonth(), { target: { value: "2026-10" } });
+
+    expect(await screen.findByText(MOVED_WARNING)).toBeInTheDocument();
+  });
+
+  it("shows a refused billing start under its own field, and reads the settings again", async () => {
+    fetchSettings.mockResolvedValue(transportSettings({ billing_starts_on: "2026-12-01" }));
+    updateSettings.mockRejectedValue(
+      refusal("billing_starts_on", "Choose the first month to bill."),
+    );
+    const user = await renderSettings();
+
+    fireEvent.change(await firstMonth(), { target: { value: "" } });
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(await screen.findByText("Choose the first month to bill.")).toBeInTheDocument();
+    expect(await firstMonth()).toBeInvalid();
+    expect(updateSettings).toHaveBeenCalledWith({ billing_starts_on: null });
+    await waitFor(() => {
+      expect(fetchSettings).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  it("sets the category maintenance costs are filed under", async () => {
+    updateSettings.mockResolvedValue(
+      transportSettings({ default_expense_category_id: EXPENSE_CATEGORY_ID }),
+    );
+    const user = await renderSettings();
+    await waitFor(() => {
+      expect(
+        screen.getByRole("combobox", { name: "Expense category for maintenance" }),
+      ).toBeEnabled();
+    });
+
+    await pick(user, "Expense category for maintenance", "Vehicle upkeep");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => {
+      expect(updateSettings).toHaveBeenCalledWith({
+        default_expense_category_id: EXPENSE_CATEGORY_ID,
+      });
+    });
+    // The other reads that depend on the settings are read again too.
+    await waitFor(() => {
+      expect(fetchCategories).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  it("still holds a saved category while finance is off, and says why there is no choice", async () => {
+    fetchSettings.mockResolvedValue(
+      transportSettings({ default_expense_category_id: EXPENSE_CATEGORY_ID }),
+    );
+    fetchCategories.mockResolvedValue([]);
+    await renderSettings();
+
+    expect(
+      await screen.findByText(
+        "There is nothing to choose: finance is off, or it has no active expense category.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("combobox", { name: "Expense category for maintenance" }),
+    ).toHaveTextContent("A category that isn't available now");
+  });
+
+  it("says when the expense categories fail, and keeps the rest of the form", async () => {
+    fetchCategories.mockRejectedValue(new Error("down"));
+    await renderSettings();
+
+    expect(
+      await screen.findByText("The expense categories couldn't be loaded."),
+    ).toBeInTheDocument();
     expect(screen.getByRole("combobox", { name: "Charge for a part month" })).toBeEnabled();
   });
 });
