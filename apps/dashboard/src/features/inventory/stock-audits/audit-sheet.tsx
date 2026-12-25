@@ -15,6 +15,7 @@ import { hasPermission } from "@/lib/permissions";
 import type { StockAuditItemRecord, StockAuditRecord, WholeList } from "@/services";
 import { AuditConfirmDialog } from "./audit-confirm-dialog";
 import { CountSheet } from "./count-sheet";
+import { LostCounts } from "./lost-counts";
 import { StockAuditStatusBadge } from "./stock-audit-status-badge";
 import { useCountSheet } from "./use-count-sheet";
 
@@ -26,7 +27,7 @@ export interface AuditSheetProps {
 /**
  * A count with its sheet. While it is open a counter enters counts, closes or cancels it; closing
  * waits until every typed count is saved, as only stored ones are compared. Once closed it is
- * read-only and leads to the adjustments it asked for.
+ * read-only and leads to the adjustments it asked for; counts typed here and not saved stay in view.
  */
 export function AuditSheet({ audit, lines }: AuditSheetProps) {
   const t = useTranslations("inventory.stockAudits");
@@ -36,8 +37,8 @@ export function AuditSheet({ audit, lines }: AuditSheetProps) {
     audit.status === "counting" && hasPermission(user, "inventory.stock-audit.update");
   const canSeeAdjustments =
     audit.status === "closed" && hasPermission(user, "inventory.stock-adjustment.view");
-  const sheet = useCountSheet(audit.id, lines.items);
-  const isDirty = canCount && sheet.unsavedCount > 0;
+  const sheet = useCountSheet(audit, lines.items);
+  const isDirty = canCount && sheet.unsaved.length > 0;
   const [action, setAction] = useState<"close" | "cancel" | null>(null);
 
   return (
@@ -100,6 +101,9 @@ export function AuditSheet({ audit, lines }: AuditSheetProps) {
           {t("close.saveFirst")}
         </p>
       )}
+      {(audit.status === "closed" || audit.status === "canceled") && sheet.unsaved.length > 0 && (
+        <LostCounts status={audit.status} items={lines.items} unsaved={sheet.unsaved} />
+      )}
       <CountSheet
         items={lines.items}
         isTruncated={lines.isTruncated}
@@ -115,6 +119,7 @@ export function AuditSheet({ audit, lines }: AuditSheetProps) {
         <AuditConfirmDialog
           action={action}
           audit={audit}
+          onEnded={sheet.discard}
           onOpenChange={(open) => {
             if (!open) setAction(null);
           }}

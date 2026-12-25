@@ -8,3 +8,9 @@ export function createStartAuditFormSchema(messages: Record<"required", string>)
   });
 }
 export type StartAuditFormValues = z.infer<ReturnType<typeof createStartAuditFormSchema>>;
+
+/** The draft of unsaved counts in `sessionStorage` (`CountEdits`), which anything may have changed. */
+export const countDraftSchema = z.record(
+  z.string(),
+  z.object({ value: z.string(), from: z.string().nullable() }),
+);

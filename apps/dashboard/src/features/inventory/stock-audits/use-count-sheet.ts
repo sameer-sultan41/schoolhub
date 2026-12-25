@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { queryOptions, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 
@@ -13,6 +13,7 @@ import {
   ApiError,
   Services,
   type StockAuditItemRecord,
+  type StockAuditRecord,
   type StockCountLine,
   type WholeList,
 } from "@/services";
@@ -22,37 +23,63 @@ import {
   STOCK_AUDITS_RESOURCE,
 } from "@/services/modules/inventory/stock-audits/stock-audits-constant";
 import {
+  changedEdits,
+  isCountConflict,
   isCountInvalid,
   refusedLines,
   toCountLines,
   withoutSavedEdits,
   withSavedLines,
-  type CountEdits,
 } from "@/services/modules/inventory/stock-audits/stock-audits-helper";
 import { INVENTORY_QUERY_MODULE } from "@/services/shared/inventory";
+import { useCountDraft } from "./use-count-draft";
 
-/** Where one count's lines are cached: its own key, as the sheet is read whole. */
-export function countSheetKey(auditId: string) {
-  return queryKeys.list(INVENTORY_QUERY_MODULE, STOCK_AUDIT_ITEMS_RESOURCE, { auditId });
+/** One count's lines: their own cache entry, as the sheet is read whole. */
+export function countSheetQuery(auditId: string) {
+  return queryOptions({
+    queryKey: queryKeys.list(INVENTORY_QUERY_MODULE, STOCK_AUDIT_ITEMS_RESOURCE, { auditId }),
+    queryFn: () => Services.stockAudits.fetchAuditItems(auditId),
+  });
 }
+
+const omit = <T>(record: Readonly<Record<string, T>>, id: string): Record<string, T> =>
+  Object.fromEntries(Object.entries(record).filter(([key]) => key !== id));
 
 /**
  * The counts typed on a sheet and their save. Edits are held apart from the lines read, so a
- * refetch never overwrites what was typed. A save goes in batches, each all or none: a stored
- * batch leaves the edits at once, and a failed one stops the save with the rest still typed.
+ * refetch never overwrites what was typed. A save first reads the sheet again, and leaves out a
+ * count that would replace one someone else stored meanwhile until the viewer chooses. It goes in
+ * batches, each all or none: a stored batch leaves the edits at once, and a failed one stops the
+ * save with the rest still typed.
  */
-export function useCountSheet(auditId: string, items: readonly StockAuditItemRecord[]) {
+export function useCountSheet(
+  audit: Pick<StockAuditRecord, "id" | "status">,
+  items: readonly StockAuditItemRecord[],
+) {
+  const auditId = audit.id;
   const t = useTranslations("inventory.stockAudits.sheet");
   const tCommon = useTranslations("common");
   const tErrors = useTranslations("errors");
   const queryClient = useQueryClient();
   const invalidateInventory = useInvalidateModule(INVENTORY_QUERY_MODULE);
   const { guard } = useSubmitGuard();
-  const [edits, setEdits] = useState<CountEdits>({});
+  const { edits, setEdits, isRestored } = useCountDraft(audit, items);
   const [lineErrors, setLineErrors] = useState<Readonly<Record<string, string>>>({});
   const [error, setError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+  const [readItems, setReadItems] = useState(items);
   const unsaved = toCountLines(items, edits);
+
+  // A count that a new read shows as stored is no longer unsaved, nor is its failure news.
+  if (items !== readItems) {
+    const left = changedEdits(items, edits);
+    setReadItems(items);
+    setEdits(left);
+    if (Object.keys(left).length === 0) {
+      setError(null);
+      setLineErrors({});
+    }
+  }
 
   const namesOf = (itemIds: readonly string[]) =>
     items
@@ -60,25 +87,41 @@ export function useCountSheet(auditId: string, items: readonly StockAuditItemRec
       .map((item) => item.stock_item_name)
       .join(", ");
 
-  function setCount(itemId: string, value: string) {
-    setEdits((current) => ({ ...current, [itemId]: value }));
-    setLineErrors((current) =>
-      Object.fromEntries(Object.entries(current).filter(([id]) => id !== itemId)),
+  function setCount(item: StockAuditItemRecord, value: string) {
+    const id = item.stock_item_id;
+    setEdits((current) => ({
+      ...current,
+      [id]: { value, from: current[id] ? current[id].from : item.counted_quantity },
+    }));
+    setLineErrors((current) => omit(current, id));
+  }
+
+  /** Lets the count typed replace the one stored since. */
+  function keepCount(item: StockAuditItemRecord) {
+    const id = item.stock_item_id;
+    setEdits((current) =>
+      current[id] ? { ...current, [id]: { ...current[id], from: item.counted_quantity } } : current,
     );
   }
 
+  /** Puts the stored count back. */
+  function undoCount(item: StockAuditItemRecord) {
+    setEdits((current) => omit(current, item.stock_item_id));
+    setLineErrors((current) => omit(current, item.stock_item_id));
+  }
+
   async function storeBatch(batch: StockCountLine[]) {
-    const audit = await Services.stockAudits.saveCounts(auditId, batch);
-    const sheetKey = countSheetKey(auditId);
+    const saved = await Services.stockAudits.saveCounts(auditId, batch);
+    const { queryKey } = countSheetQuery(auditId);
     // A read already on its way would put the old counts back over the stored ones.
-    await queryClient.cancelQueries({ queryKey: sheetKey });
+    await queryClient.cancelQueries({ queryKey });
     queryClient.setQueryData<WholeList<StockAuditItemRecord>>(
-      sheetKey,
+      queryKey,
       (sheet) => sheet && { ...sheet, items: withSavedLines(sheet.items, batch) },
     );
     queryClient.setQueryData(
       queryKeys.detail(INVENTORY_QUERY_MODULE, STOCK_AUDITS_RESOURCE, auditId),
-      audit,
+      saved,
     );
     setEdits((current) => withoutSavedEdits(current, batch));
   }
@@ -100,7 +143,7 @@ export function useCountSheet(auditId: string, items: readonly StockAuditItemRec
   }
 
   async function store() {
-    const invalidIds = Object.keys(edits).filter((id) => isCountInvalid(edits[id] ?? ""));
+    const invalidIds = Object.keys(edits).filter((id) => isCountInvalid(edits[id]?.value ?? ""));
     setLineErrors({});
     if (invalidIds.length > 0) {
       setError(t("invalid", { names: namesOf(invalidIds) }));
@@ -110,11 +153,19 @@ export function useCountSheet(auditId: string, items: readonly StockAuditItemRec
     setIsSaving(true);
     let batch: StockCountLine[] = [];
     try {
-      for (let start = 0; start < unsaved.length; start += COUNT_LINES_MAX) {
-        batch = unsaved.slice(start, start + COUNT_LINES_MAX);
+      const sheet = await queryClient.fetchQuery({ ...countSheetQuery(auditId), staleTime: 0 });
+      const conflictIds = sheet.items
+        .filter((item) => isCountConflict(item, edits[item.stock_item_id]))
+        .map((item) => item.stock_item_id);
+      const lines = toCountLines(sheet.items, edits).filter(
+        (line) => !conflictIds.includes(line.stock_item_id),
+      );
+      for (let start = 0; start < lines.length; start += COUNT_LINES_MAX) {
+        batch = lines.slice(start, start + COUNT_LINES_MAX);
         await storeBatch(batch);
       }
-      toast.success(t("saved"));
+      if (conflictIds.length > 0) setError(t("conflicts", { names: namesOf(conflictIds) }));
+      else toast.success(t("saved"));
     } catch (failure) {
       refuse(failure, batch);
     } finally {
@@ -126,10 +177,17 @@ export function useCountSheet(auditId: string, items: readonly StockAuditItemRec
   return {
     edits,
     lineErrors,
-    error,
+    // Nothing is left to save, so what went wrong with it no longer matters.
+    error: unsaved.length > 0 ? error : null,
+    isRestored: isRestored && unsaved.length > 0,
     isSaving,
-    unsavedCount: unsaved.length,
+    unsaved,
     setCount,
+    keepCount,
+    undoCount,
+    discard: () => {
+      setEdits({});
+    },
     save: () => {
       void guard(store);
     },

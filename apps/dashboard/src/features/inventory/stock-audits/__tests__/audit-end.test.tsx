@@ -6,17 +6,15 @@ import type { PermissionKey } from "@schoolhub/types";
 
 import { KEEPER, stubStockReads } from "@/features/inventory/__tests__/stock-support";
 import { refusal } from "@/features/inventory/assets/__tests__/assets-support";
-import { Services, type StockAuditItemRecord, type StockAuditRecord } from "@/services";
+import { Services } from "@/services";
 import {
   AUDIT_ID,
-  auditItem,
   auditRecord,
-  countedItem,
 } from "@/services/modules/inventory/stock-audits/__tests__/stock-audits-fixtures";
-import { USER_LOADED, UserLoaded } from "@/test-fixtures/user-loaded";
 import { renderWithProviders, setUrl } from "@/test-utils";
 
 import { AuditPage } from "../audit-page";
+import { button, count, press, renderSheet, type User } from "./audit-support";
 
 const mockPush = jest.fn();
 const mockRouter = { push: mockPush };
@@ -38,52 +36,21 @@ jest.mock("@/services", () =>
 );
 
 const audits = jest.mocked(Services.stockAudits);
-type User = ReturnType<typeof userEvent.setup>;
 
-interface Sheet {
-  permissions?: PermissionKey[];
-  audit?: StockAuditRecord;
-  items?: StockAuditItemRecord[];
-  isTruncated?: boolean;
-}
-
-/** The server of the sheet: a stored count is in the next read of it. */
-async function renderSheet({
-  permissions = KEEPER,
-  audit = auditRecord(),
-  items = [countedItem(), auditItem()],
-  isTruncated = false,
-}: Sheet = {}) {
-  stubStockReads(permissions);
-  let stored = items;
-  audits.fetchAudit.mockResolvedValue(audit);
-  audits.fetchAuditItems.mockImplementation(() => Promise.resolve({ items: stored, isTruncated }));
-  audits.saveCounts.mockImplementation((_id, lines) => {
-    stored = stored.map((item) => {
-      const line = lines.find((one) => one.stock_item_id === item.stock_item_id);
-      return line ? { ...item, counted_quantity: line.counted_quantity } : item;
-    });
-    return Promise.resolve(audit);
+/** The close dialog, once it has read the count again. */
+async function openClose(user: User) {
+  await press(user, "Close count");
+  const dialog = within(await screen.findByRole("alertdialog"));
+  const confirm = dialog.getByRole("button", { name: "Close count" });
+  await waitFor(() => {
+    expect(confirm).toBeEnabled();
   });
-  renderWithProviders(
-    <>
-      <AuditPage auditId={AUDIT_ID} />
-      <a href="/help?page=2">Elsewhere</a>
-      <UserLoaded />
-    </>,
-  );
-  await screen.findByText(USER_LOADED);
-  await screen.findByRole("list", { name: "Items to count" });
-  return userEvent.setup();
+  return { dialog, confirm };
 }
 
-const count = (name: string | RegExp) => screen.getByRole("textbox", { name });
-const button = (name: string) => screen.getByRole("button", { name });
-const press = async (user: User, name: string) => {
-  await user.click(await screen.findByRole("button", { name }));
-};
 beforeEach(() => {
   jest.clearAllMocks();
+  window.sessionStorage.clear();
   setUrl(`/inventory/stock-counts/${AUDIT_ID}`);
 });
 
@@ -91,16 +58,14 @@ describe("ending a count", () => {
   it("close warns about uncounted items", async () => {
     const user = await renderSheet({ audit: auditRecord({ item_count: 9, counted_count: 6 }) });
     audits.closeAudit.mockResolvedValue(auditRecord({ status: "closed" }));
-    await press(user, "Close count");
-
-    const dialog = within(await screen.findByRole("alertdialog"));
+    const { dialog, confirm } = await openClose(user);
     expect(
       dialog.getByText("3 items have not been counted and stay as they are."),
     ).toBeInTheDocument();
     expect(
       dialog.getByText(/^Each difference becomes an adjustment that another person has to approve/),
     ).toBeInTheDocument();
-    await user.click(dialog.getByRole("button", { name: "Close count" }));
+    await user.click(confirm);
 
     await waitFor(() => {
       expect(toast.success).toHaveBeenCalledWith("Stock count closed.");
@@ -113,14 +78,30 @@ describe("ending a count", () => {
     audits.closeAudit.mockRejectedValue(
       refusal("items", "Count at least one item, or cancel the audit."),
     );
-    await press(user, "Close count");
-    const dialog = within(await screen.findByRole("alertdialog"));
+    const { dialog, confirm } = await openClose(user);
     expect(dialog.queryByText(/not been counted/)).not.toBeInTheDocument();
-    await user.click(dialog.getByRole("button", { name: "Close count" }));
+    await user.click(confirm);
 
     expect(
       await dialog.findByText("Count at least one item, or cancel the audit."),
     ).toBeInTheDocument();
+  });
+
+  it("counts again what is uncounted when the close opens", async () => {
+    const user = await renderSheet({ audit: auditRecord({ item_count: 9, counted_count: 6 }) });
+    // Another counter has stored two more since the page was read.
+    audits.fetchAudit.mockResolvedValue(auditRecord({ item_count: 9, counted_count: 8 }));
+    const { dialog } = await openClose(user);
+
+    expect(dialog.getByText("1 item has not been counted and stays as it is.")).toBeInTheDocument();
+  });
+
+  it("says when what was counted could not be checked again", async () => {
+    const user = await renderSheet();
+    audits.fetchAudit.mockRejectedValue(new Error("offline"));
+    const { dialog } = await openClose(user);
+
+    expect(dialog.getByText(/^What has been counted could not be checked/)).toBeInTheDocument();
   });
 
   it("holds the close until every count is saved", async () => {
@@ -155,9 +136,8 @@ describe("ending a count", () => {
       audits.fetchAudit.mockResolvedValue(auditRecord({ status: "closed" }));
       return Promise.reject(new Error("connection lost"));
     });
-    await press(user, "Close count");
-    const dialog = within(await screen.findByRole("alertdialog"));
-    await user.click(dialog.getByRole("button", { name: "Close count" }));
+    const { dialog, confirm } = await openClose(user);
+    await user.click(confirm);
     await dialog.findByText("Something went wrong. Please try again.");
     await user.click(dialog.getByRole("button", { name: "Cancel" }));
 

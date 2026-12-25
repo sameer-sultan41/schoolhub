@@ -7253,7 +7253,7 @@
         "searchPlaceholder": "Item or code",
         "clearSearch": "Clear search",
         "onlyUncounted": "Only uncounted",
-        "truncated": "Only the first {count} items are listed.",
+        "truncated": "Only the first {count} items are listed. To count them all, cancel this count and start one for each category.",
         "noMatches": "No items match.",
         "notCounted": "Not counted",
         "cleared": "Count cleared, not saved yet",
@@ -7265,7 +7265,22 @@
         "save": "Save counts",
         "saved": "Counts saved.",
         "invalid": "Correct these counts, then save again: {names}.",
-        "refused": "These counts were refused: {names}. Counts not saved are still on the sheet."
+        "refused": "These counts were refused: {names}. Undo them to save the others.",
+        "conflict": "Someone else has counted {quantity} since you typed this.",
+        "conflictCleared": "Someone else has cleared this count since you typed yours.",
+        "conflicts": "Someone else has counted these too: {names}. Choose which count to keep, then save again.",
+        "keepMine": "Keep mine",
+        "keepMineOf": "Keep my count of {name}",
+        "useTheirs": "Use theirs",
+        "useTheirsOf": "Use their count of {name}",
+        "undo": "Undo",
+        "undoOf": "Undo my count of {name}",
+        "restored": "The counts you had not saved are back. Check them, then save.",
+        "lost": {
+          "title": "Counts not saved",
+          "closed": "This count was closed before these counts were saved, so they were not used. Write them down if you still need them.",
+          "canceled": "This count was canceled before these counts were saved. Write them down if you still need them."
+        }
       },
       "close": {
         "title": "Close this count?",
@@ -7273,7 +7288,9 @@
         "uncounted": "{count, plural, one {# item has not been counted and stays as it is.} other {# items have not been counted and stay as they are.}}",
         "confirm": "Close count",
         "done": "Stock count closed.",
-        "saveFirst": "Save your counts before you close the count."
+        "saveFirst": "Save your counts before you close the count.",
+        "checking": "Checking what has been counted.",
+        "checkFailed": "What has been counted could not be checked, so others may have counted more since."
       },
       "cancel": {
         "title": "Cancel this count?",
@@ -7283,7 +7300,7 @@
       },
       "leave": {
         "title": "Leave without saving?",
-        "description": "The counts you have not saved will be lost.",
+        "description": "The counts you have not saved are kept only in this browser tab. Come back here to save them.",
         "confirm": "Leave"
       }
     },

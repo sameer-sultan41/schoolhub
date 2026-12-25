@@ -1,6 +1,9 @@
 import {
   buildStartAuditInput,
+  changedEdits,
+  isCountConflict,
   isCountInvalid,
+  parseCountDraft,
   refusedLines,
   savedCount,
   toAuditFilterQuery,
@@ -17,6 +20,9 @@ import {
 } from "./stock-audits-fixtures";
 
 const SHEET = [countedItem(), auditItem()];
+/** A count typed over the fixtures' own: 18 chalk, and markers nobody counted. */
+const chalk = (value: string) => ({ [COUNTED_ITEM_ID]: { value, from: "18.00" } });
+const marker = (value: string) => ({ [UNCOUNTED_ITEM_ID]: { value, from: null } });
 
 describe("stock count helpers", () => {
   it("shows an uncounted line as blank, not as zero", () => {
@@ -25,14 +31,14 @@ describe("stock count helpers", () => {
   });
 
   it("sends zero as a count and a cleared line as not counted", () => {
-    expect(toCountLines(SHEET, { [COUNTED_ITEM_ID]: " ", [UNCOUNTED_ITEM_ID]: "0" })).toEqual([
+    expect(toCountLines(SHEET, { ...chalk(" "), ...marker("0") })).toEqual([
       { stock_item_id: COUNTED_ITEM_ID, counted_quantity: null },
       { stock_item_id: UNCOUNTED_ITEM_ID, counted_quantity: "0" },
     ]);
   });
 
   it("does not send a line typed back to its saved count", () => {
-    expect(toCountLines(SHEET, { [COUNTED_ITEM_ID]: "18", [UNCOUNTED_ITEM_ID]: "" })).toEqual([]);
+    expect(toCountLines(SHEET, { ...chalk("18"), ...marker("") })).toEqual([]);
   });
 
   it("takes a blank, and refuses text and three decimals", () => {
@@ -43,13 +49,13 @@ describe("stock count helpers", () => {
   });
 
   it("forgets the old difference of a line just counted again", () => {
-    const [chalk, marker] = withSavedLines(SHEET, [
+    const [recounted, untouched] = withSavedLines(SHEET, [
       { stock_item_id: COUNTED_ITEM_ID, counted_quantity: "19" },
     ]);
-    expect(chalk).toEqual(
+    expect(recounted).toEqual(
       countedItem({ counted_quantity: "19", expected_quantity: null, variance: null }),
     );
-    expect(marker).toEqual(auditItem());
+    expect(untouched).toEqual(auditItem());
   });
 
   it("keeps an edit typed again while its count was being saved", () => {
@@ -57,9 +63,31 @@ describe("stock count helpers", () => {
       { stock_item_id: COUNTED_ITEM_ID, counted_quantity: "19" },
       { stock_item_id: UNCOUNTED_ITEM_ID, counted_quantity: null },
     ];
-    expect(withoutSavedEdits({ [COUNTED_ITEM_ID]: "191", [UNCOUNTED_ITEM_ID]: "" }, lines)).toEqual(
-      { [COUNTED_ITEM_ID]: "191" },
-    );
+    expect(withoutSavedEdits({ ...chalk("191"), ...marker("") }, lines)).toEqual({
+      [COUNTED_ITEM_ID]: { value: "191", from: "19" },
+    });
+  });
+
+  it.each([
+    ["the stored count is the one typed over", "18.00", "5", false],
+    ["it is the same count written another way", "18", "5", false],
+    ["someone stored another count", "20.00", "5", true],
+    ["someone cleared the count", null, "5", true],
+    ["someone stored what was typed", "5.00", "5", false],
+  ])("a count is in conflict when %s: %s", (_case, stored, value, expected) => {
+    const item = countedItem({ counted_quantity: stored });
+    expect(isCountConflict(item, chalk(value)[COUNTED_ITEM_ID])).toBe(expected);
+  });
+
+  it("drops the edits a new read shows as stored, and those of no item", () => {
+    const edits = { ...chalk("18"), ...marker("7"), gone: { value: "1", from: null } };
+    expect(changedEdits(SHEET, edits)).toEqual(marker("7"));
+  });
+
+  it("reads a draft back, and takes a broken one as none", () => {
+    expect(parseCountDraft(JSON.stringify(marker("7")))).toEqual(marker("7"));
+    for (const broken of [null, "{", "[1]", '{"a":"7"}'])
+      expect(parseCountDraft(broken)).toEqual({});
   });
 
   it("finds the items a refused batch names", () => {

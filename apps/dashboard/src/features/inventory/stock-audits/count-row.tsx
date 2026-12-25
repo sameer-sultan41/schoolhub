@@ -2,34 +2,37 @@
 
 import { useId } from "react";
 import { useTranslations } from "next-intl";
-import { Input } from "@schoolhub/ui";
+import { Button, Input } from "@schoolhub/ui";
 
 import { useQuantity } from "@/features/inventory/shared/use-quantity";
 import { SignedQuantity } from "@/features/inventory/stock-adjustments/signed-quantity";
 import type { StockAuditItemRecord } from "@/services";
 import {
   isCountChanged,
+  isCountConflict,
   isCountInvalid,
+  savedCount,
 } from "@/services/modules/inventory/stock-audits/stock-audits-helper";
+import type { useCountSheet } from "./use-count-sheet";
 
 export interface CountRowProps {
   item: StockAuditItemRecord;
-  /** What its input shows; blank means not counted. */
-  value: string;
-  /** The server's reason for refusing this count. */
-  error: string | undefined;
-  /** Left out where the viewer cannot count: the count is then plain text. */
-  onChange?: (value: string) => void;
+  /** The open count's state; left out where the viewer cannot count: the count is then text. */
+  sheet?: ReturnType<typeof useCountSheet>;
 }
 
 /**
  * One item of the count sheet. The expected quantity shows only once a count is stored, so nobody
  * counts towards it; a count being changed hides it again.
  */
-export function CountRow({ item, value, error, onChange }: CountRowProps) {
+export function CountRow({ item, sheet }: CountRowProps) {
   const t = useTranslations("inventory.stockAudits.sheet");
   const quantity = useQuantity();
   const id = useId();
+  const edit = sheet?.edits[item.stock_item_id];
+  const value = edit?.value ?? savedCount(item);
+  const error = sheet?.lineErrors[item.stock_item_id];
+  const isConflict = isCountConflict(item, edit);
   const message = error ?? (isCountInvalid(value) ? t("quantityInvalid") : undefined);
   const isChanged = isCountChanged(item, value);
 
@@ -56,7 +59,7 @@ export function CountRow({ item, value, error, onChange }: CountRowProps) {
   return (
     <li className="flex items-start gap-3 px-4 py-3">
       <div className="min-w-0 grow">
-        {onChange ? (
+        {sheet ? (
           <label htmlFor={id} className="block">
             {nameAndSku}
           </label>
@@ -71,8 +74,43 @@ export function CountRow({ item, value, error, onChange }: CountRowProps) {
             {message}
           </p>
         )}
+        {isConflict && (
+          <p id={`${id}-conflict`} className="text-sm text-destructive">
+            {item.counted_quantity === null
+              ? t("conflictCleared")
+              : t("conflict", { quantity: quantity(item.counted_quantity, item.unit) })}
+          </p>
+        )}
+        {sheet && (isConflict || error) && (
+          <div className="mt-2 flex flex-wrap gap-2">
+            {isConflict && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                aria-label={t("keepMineOf", { name: item.stock_item_name })}
+                onClick={() => {
+                  sheet.keepCount(item);
+                }}
+              >
+                {t("keepMine")}
+              </Button>
+            )}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              aria-label={t(isConflict ? "useTheirsOf" : "undoOf", { name: item.stock_item_name })}
+              onClick={() => {
+                sheet.undoCount(item);
+              }}
+            >
+              {t(isConflict ? "useTheirs" : "undo")}
+            </Button>
+          </div>
+        )}
       </div>
-      {onChange ? (
+      {sheet ? (
         <div className="flex shrink-0 items-center gap-2">
           {/* 16px text: iOS zooms into an input with smaller text. */}
           <Input
@@ -83,9 +121,16 @@ export function CountRow({ item, value, error, onChange }: CountRowProps) {
             enterKeyHint="next"
             className="h-12 w-24 text-base"
             aria-invalid={message !== undefined}
-            aria-describedby={`${id}-unit ${id}-details${message ? ` ${id}-error` : ""}`}
+            aria-describedby={[
+              `${id}-unit`,
+              `${id}-details`,
+              message && `${id}-error`,
+              isConflict && `${id}-conflict`,
+            ]
+              .filter(Boolean)
+              .join(" ")}
             onChange={(event) => {
-              onChange(event.target.value);
+              sheet.setCount(item, event.target.value);
             }}
           />
           <span id={`${id}-unit`} className="w-12 text-sm break-words text-muted-foreground">

@@ -15,7 +15,7 @@ import { ApiError, Services } from "@/services";
 import { STOCK_AUDITS_RESOURCE } from "@/services/modules/inventory/stock-audits/stock-audits-constant";
 import { INVENTORY_QUERY_MODULE } from "@/services/shared/inventory";
 import { AuditSheet } from "./audit-sheet";
-import { countSheetKey } from "./use-count-sheet";
+import { countSheetQuery } from "./use-count-sheet";
 
 /** One stock count: the reads behind its sheet, and what shows until both are there. */
 export function AuditPage({ auditId }: { auditId: string }) {
@@ -26,10 +26,7 @@ export function AuditPage({ auditId }: { auditId: string }) {
     queryKey: queryKeys.detail(INVENTORY_QUERY_MODULE, STOCK_AUDITS_RESOURCE, auditId),
     queryFn: () => Services.stockAudits.fetchAudit(auditId),
   });
-  const lines = useQuery({
-    queryKey: countSheetKey(auditId),
-    queryFn: () => Services.stockAudits.fetchAuditItems(auditId),
-  });
+  const lines = useQuery(countSheetQuery(auditId));
 
   // Once shown, the sheet stays through a failed refetch: it holds counts not saved yet.
   if (audit.data && lines.data) return <AuditSheet audit={audit.data} lines={lines.data} />;

@@ -4,7 +4,7 @@ import { FILTER_ALL } from "@/lib/constants";
 import { toInventoryQueryParams } from "@/services/shared/inventory";
 import { isQuantity, toHundredths, toQuantityInput } from "@/services/shared/quantity";
 import { STOCK_AUDIT_STATUSES } from "./stock-audits-constant";
-import type { StartAuditFormValues } from "./stock-audits.schema";
+import { countDraftSchema, type StartAuditFormValues } from "./stock-audits.schema";
 import type {
   StockAuditInput,
   StockAuditItemRecord,
@@ -33,8 +33,13 @@ export function buildStartAuditInput(values: StartAuditFormValues): StockAuditIn
   return { campus_id: values.campus_id, asset_category_id: values.asset_category_id || null };
 }
 
+/** A count typed and not saved yet, with the stored count it was typed over. */
+export interface CountEdit {
+  value: string;
+  from: string | null;
+}
 /** The counts typed and not saved yet, by stock item. */
-export type CountEdits = Readonly<Record<string, string>>;
+export type CountEdits = Readonly<Record<string, CountEdit>>;
 
 /** The count as its input shows it; blank means not counted, which is not zero. */
 export function savedCount(item: StockAuditItemRecord): string {
@@ -60,10 +65,33 @@ export function toCountLines(
   edits: CountEdits,
 ): StockCountLine[] {
   return items.flatMap((item) => {
-    const value = edits[item.stock_item_id];
-    if (value === undefined || !isCountChanged(item, value)) return [];
-    return [{ stock_item_id: item.stock_item_id, counted_quantity: value.trim() || null }];
+    const edit = edits[item.stock_item_id];
+    if (edit === undefined || !isCountChanged(item, edit.value)) return [];
+    return [{ stock_item_id: item.stock_item_id, counted_quantity: edit.value.trim() || null }];
   });
+}
+
+/** Whether someone else stored another count since this one was typed, so saving would replace it. */
+export function isCountConflict(item: StockAuditItemRecord, edit: CountEdit | undefined): boolean {
+  if (edit === undefined || !isCountChanged(item, edit.value)) return false;
+  if (item.counted_quantity === null || edit.from === null) {
+    return item.counted_quantity !== edit.from;
+  }
+  return toHundredths(item.counted_quantity) !== toHundredths(edit.from);
+}
+
+/** `edits` that still say something else than the counts just read. */
+export function changedEdits(
+  items: readonly StockAuditItemRecord[],
+  edits: CountEdits,
+): CountEdits {
+  const byId = new Map(items.map((item) => [item.stock_item_id, item]));
+  return Object.fromEntries(
+    Object.entries(edits).filter(([itemId, { value }]) => {
+      const item = byId.get(itemId);
+      return item !== undefined && isCountChanged(item, value);
+    }),
+  );
 }
 
 /** `items` with a stored batch in them. The balance each was compared with is the server's to
@@ -80,12 +108,26 @@ export function withSavedLines(
   });
 }
 
-/** `edits` without the counts just stored; one typed again since then stays. */
+/** `edits` without the counts just stored; one typed again since then stays, over its new count. */
 export function withoutSavedEdits(edits: CountEdits, lines: readonly StockCountLine[]): CountEdits {
-  const stored = new Map(lines.map((line) => [line.stock_item_id, line.counted_quantity ?? ""]));
+  const stored = new Map(lines.map((line) => [line.stock_item_id, line.counted_quantity]));
   return Object.fromEntries(
-    Object.entries(edits).filter(([itemId, value]) => stored.get(itemId) !== value.trim()),
+    Object.entries(edits).flatMap(([itemId, edit]) => {
+      const from = stored.get(itemId);
+      if (from === undefined) return [[itemId, edit]];
+      return (from ?? "") === edit.value.trim() ? [] : [[itemId, { value: edit.value, from }]];
+    }),
   );
+}
+
+/** The unsaved counts kept by `useCountDraft`; none when there are none or they cannot be read. */
+export function parseCountDraft(stored: string | null): CountEdits {
+  if (stored === null) return {};
+  try {
+    return countDraftSchema.safeParse(JSON.parse(stored)).data ?? {};
+  } catch {
+    return {};
+  }
 }
 
 const LINE_ERROR_FIELD = /^items\.(\d+)\./;

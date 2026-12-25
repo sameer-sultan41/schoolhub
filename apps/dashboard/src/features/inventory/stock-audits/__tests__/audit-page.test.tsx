@@ -1,23 +1,19 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 import { toast } from "sonner";
-import type { PermissionKey } from "@schoolhub/types";
 
-import { APPROVER, KEEPER, stubStockReads } from "@/features/inventory/__tests__/stock-support";
+import { APPROVER } from "@/features/inventory/__tests__/stock-support";
 import { refusal } from "@/features/inventory/assets/__tests__/assets-support";
-import { Services, type StockAuditItemRecord, type StockAuditRecord } from "@/services";
+import { Services } from "@/services";
 import {
   AUDIT_ID,
   auditItem,
   auditRecord,
-  countedItem,
   COUNTED_ITEM_ID,
   UNCOUNTED_ITEM_ID,
 } from "@/services/modules/inventory/stock-audits/__tests__/stock-audits-fixtures";
-import { USER_LOADED, UserLoaded } from "@/test-fixtures/user-loaded";
-import { renderWithProviders, setUrl } from "@/test-utils";
+import { setUrl } from "@/test-utils";
 
-import { AuditPage } from "../audit-page";
+import { button, count, press, renderSheet } from "./audit-support";
 
 const mockPush = jest.fn();
 const mockRouter = { push: mockPush };
@@ -45,50 +41,7 @@ jest.mock("@/services/modules/inventory/stock-audits/stock-audits-constant", () 
 }));
 
 const audits = jest.mocked(Services.stockAudits);
-type User = ReturnType<typeof userEvent.setup>;
 
-interface Sheet {
-  permissions?: PermissionKey[];
-  audit?: StockAuditRecord;
-  items?: StockAuditItemRecord[];
-  isTruncated?: boolean;
-}
-
-/** The server of the sheet: a stored count is in the next read of it. */
-async function renderSheet({
-  permissions = KEEPER,
-  audit = auditRecord(),
-  items = [countedItem(), auditItem()],
-  isTruncated = false,
-}: Sheet = {}) {
-  stubStockReads(permissions);
-  let stored = items;
-  audits.fetchAudit.mockResolvedValue(audit);
-  audits.fetchAuditItems.mockImplementation(() => Promise.resolve({ items: stored, isTruncated }));
-  audits.saveCounts.mockImplementation((_id, lines) => {
-    stored = stored.map((item) => {
-      const line = lines.find((one) => one.stock_item_id === item.stock_item_id);
-      return line ? { ...item, counted_quantity: line.counted_quantity } : item;
-    });
-    return Promise.resolve(audit);
-  });
-  renderWithProviders(
-    <>
-      <AuditPage auditId={AUDIT_ID} />
-      <a href="/help?page=2">Elsewhere</a>
-      <UserLoaded />
-    </>,
-  );
-  await screen.findByText(USER_LOADED);
-  await screen.findByRole("list", { name: "Items to count" });
-  return userEvent.setup();
-}
-
-const count = (name: string | RegExp) => screen.getByRole("textbox", { name });
-const button = (name: string) => screen.getByRole("button", { name });
-const press = async (user: User, name: string) => {
-  await user.click(await screen.findByRole("button", { name }));
-};
 /** `size` lines nobody counted: "Item 0", "Item 1", and so on. */
 const manyItems = (size: number) =>
   Array.from({ length: size }, (_, index) =>
@@ -101,6 +54,7 @@ const manyItems = (size: number) =>
 
 beforeEach(() => {
   jest.clearAllMocks();
+  window.sessionStorage.clear();
   setUrl(`/inventory/stock-counts/${AUDIT_ID}`);
 });
 
@@ -192,11 +146,26 @@ describe("count sheet", () => {
 
   it("shows a refusal of the whole count as it came", async () => {
     const user = await renderSheet();
-    audits.saveCounts.mockRejectedValueOnce(refusal("status", "This audit is already closed."));
+    audits.saveCounts.mockRejectedValueOnce(refusal("status", "Counting is paused."));
     await user.type(count(/^Marker/), "7");
     await press(user, "Save counts");
 
-    expect(await screen.findByText("This audit is already closed.")).toBeInTheDocument();
+    expect(await screen.findByText("Counting is paused.")).toBeInTheDocument();
+  });
+
+  it("drops a failure once a new read shows the counts were stored", async () => {
+    const user = await renderSheet();
+    const store = audits.saveCounts.getMockImplementation();
+    audits.saveCounts.mockImplementationOnce(async (id, lines) => {
+      await store?.(id, lines);
+      throw new Error("connection lost");
+    });
+    await user.type(count(/^Marker/), "7");
+    await press(user, "Save counts");
+
+    expect(await screen.findByText("All counts are saved")).toBeInTheDocument();
+    expect(count(/^Marker/)).toHaveValue("7");
+    expect(screen.queryByText("Something went wrong. Please try again.")).not.toBeInTheDocument();
   });
 
   it("sends nothing while a count is malformed", async () => {
@@ -227,17 +196,20 @@ describe("count sheet", () => {
 
   it("keeps a count typed while the save is under way", async () => {
     const user = await renderSheet();
+    const store = audits.saveCounts.getMockImplementation();
     let answer: () => void = () => undefined;
-    audits.saveCounts.mockImplementationOnce(
-      () =>
-        new Promise((resolve) => {
-          answer = () => {
-            resolve(auditRecord());
-          };
-        }),
-    );
+    audits.saveCounts.mockImplementationOnce(async (id, lines) => {
+      await new Promise<void>((resolve) => {
+        answer = resolve;
+      });
+      await store?.(id, lines);
+      return auditRecord();
+    });
     await user.type(count(/^Marker/), "7");
     await press(user, "Save counts");
+    await waitFor(() => {
+      expect(audits.saveCounts).toHaveBeenCalled();
+    });
     await user.type(count(/^Marker/), "5");
     answer();
 
@@ -245,6 +217,7 @@ describe("count sheet", () => {
       expect(toast.success).toHaveBeenCalledWith("Counts saved.");
     });
     expect(count(/^Marker/)).toHaveValue("75");
+    expect(screen.queryByText(/^Someone else/)).not.toBeInTheDocument();
     expect(screen.getByText("1 count not saved")).toBeInTheDocument();
   });
 
@@ -275,9 +248,21 @@ describe("count sheet", () => {
     expect(button("Only uncounted")).toHaveAttribute("aria-pressed", "true");
   });
 
+  it("never hides a malformed count, which holds up the save", async () => {
+    const user = await renderSheet();
+    await user.type(count(/^Marker/), "7x");
+    await user.type(screen.getByRole("textbox", { name: "Search the count sheet" }), "chk");
+
+    expect(count(/^Marker/)).toBeInvalid();
+  });
+
   it("pages a long sheet and says when the list is cut short", async () => {
     const user = await renderSheet({ items: manyItems(51), isTruncated: true });
-    expect(screen.getByText("Only the first 51 items are listed.")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        /^Only the first 51 items are listed\. To count them all, cancel this count/,
+      ),
+    ).toBeInTheDocument();
     expect(screen.getByText("Page 1 of 2")).toBeInTheDocument();
     expect(button("Previous")).toBeDisabled();
     await press(user, "Next");

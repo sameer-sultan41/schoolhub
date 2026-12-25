@@ -30,7 +30,7 @@ function leavingPath(event: MouseEvent): string | null {
 /**
  * Asks before unsaved input is lost: the browser's own prompt on a reload or a closed tab, a
  * dialog on a link inside the app. The browser's Back button inside the app is not covered: the
- * App Router offers no way to hold it.
+ * App Router offers no way to hold it, so the page keeps a draft (`useCountDraft`).
  */
 export function UnsavedChangesGuard({
   isDirty,

@@ -7,7 +7,10 @@ import { Alert, AlertDescription, Button, Card } from "@schoolhub/ui";
 import { SearchInput } from "@/components/search-input";
 import type { StockAuditItemRecord } from "@/services";
 import { COUNT_SHEET_PAGE_SIZE } from "@/services/modules/inventory/stock-audits/stock-audits-constant";
-import { savedCount } from "@/services/modules/inventory/stock-audits/stock-audits-helper";
+import {
+  isCountConflict,
+  isCountInvalid,
+} from "@/services/modules/inventory/stock-audits/stock-audits-helper";
 import { CountRow } from "./count-row";
 import type { useCountSheet } from "./use-count-sheet";
 
@@ -18,9 +21,19 @@ export interface CountSheetProps {
   sheet?: ReturnType<typeof useCountSheet>;
 }
 
+/** Whether the save waits for this line: refused, malformed, or counted by someone else too. */
+function needsAttention(item: StockAuditItemRecord, sheet: ReturnType<typeof useCountSheet>) {
+  const edit = sheet.edits[item.stock_item_id];
+  return (
+    sheet.lineErrors[item.stock_item_id] !== undefined ||
+    isCountInvalid(edit?.value ?? "") ||
+    isCountConflict(item, edit)
+  );
+}
+
 /**
  * The items of a count with what was counted of each, as a list that fits a phone. Search and
- * "only uncounted" work on the lines already read, and hide none that has an error.
+ * "only uncounted" work on the lines already read, and hide none that holds up the save.
  */
 export function CountSheet({ items, isTruncated, sheet }: CountSheetProps) {
   const t = useTranslations("inventory.stockAudits.sheet");
@@ -31,7 +44,7 @@ export function CountSheet({ items, isTruncated, sheet }: CountSheetProps) {
 
   const needle = search.trim().toLowerCase();
   const shown = items.filter((item) => {
-    if (sheet?.lineErrors[item.stock_item_id]) return true;
+    if (sheet && needsAttention(item, sheet)) return true;
     if (onlyUncounted && item.counted_quantity !== null) return false;
     return `${item.stock_item_name} ${item.sku}`.toLowerCase().includes(needle);
   });
@@ -75,18 +88,7 @@ export function CountSheet({ items, isTruncated, sheet }: CountSheetProps) {
       ) : (
         <ul aria-label={t("title")} className="divide-y divide-border">
           {shown.slice(start, start + COUNT_SHEET_PAGE_SIZE).map((item) => (
-            <CountRow
-              key={item.stock_item_id}
-              item={item}
-              value={sheet?.edits[item.stock_item_id] ?? savedCount(item)}
-              error={sheet?.lineErrors[item.stock_item_id]}
-              onChange={
-                sheet &&
-                ((value) => {
-                  sheet.setCount(item.stock_item_id, value);
-                })
-              }
-            />
+            <CountRow key={item.stock_item_id} item={item} sheet={sheet} />
           ))}
         </ul>
       )}
@@ -122,6 +124,11 @@ export function CountSheet({ items, isTruncated, sheet }: CountSheetProps) {
       )}
       {sheet && (
         <div className="sticky bottom-0 z-10 space-y-3 rounded-b-xl border-t border-border bg-card p-4">
+          {sheet.isRestored && (
+            <Alert variant="info" appearance="light">
+              <AlertDescription>{t("restored")}</AlertDescription>
+            </Alert>
+          )}
           {sheet.error && (
             <Alert variant="destructive" appearance="light">
               <AlertDescription>{sheet.error}</AlertDescription>
@@ -129,12 +136,12 @@ export function CountSheet({ items, isTruncated, sheet }: CountSheetProps) {
           )}
           <div className="flex items-center justify-between gap-3">
             <p role="status" className="text-sm text-muted-foreground">
-              {t("unsavedCount", { count: sheet.unsavedCount })}
+              {t("unsavedCount", { count: sheet.unsaved.length })}
             </p>
             <Button
               type="button"
               size="lg"
-              disabled={sheet.unsavedCount === 0}
+              disabled={sheet.unsaved.length === 0}
               isLoading={sheet.isSaving}
               loadingLabel={tCommon("saving")}
               onClick={sheet.save}
