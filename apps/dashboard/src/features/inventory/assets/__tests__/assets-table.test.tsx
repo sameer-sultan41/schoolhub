@@ -257,13 +257,14 @@ describe("asset register actions", () => {
     await user.click(await box(`Select ${TAG}`));
     expect(screen.getByText("1 asset selected")).toBeInTheDocument();
 
+    // The title both sorts and opens the column menu, which hides the page until it closes.
     await user.click(screen.getByRole("button", { name: "Status" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Sort Status ascending" }));
     await waitFor(() => {
       expect(lastArg(assets.fetchAssetPage)).toEqual(
         expect.objectContaining({ ordering: "status" }),
       );
     });
+    await user.keyboard("{Escape}");
     expect(screen.getByText("1 asset selected")).toBeInTheDocument();
 
     await screen.findByRole("combobox", { name: "Campus" });

@@ -2993,5 +2993,9 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
 - **Three checkbox lists.** `features/inventory/shared/checklist-field.tsx` does what the private
   copies in `features/admissions/campaigns/campaign-target-fields.tsx` and
   `features/communication/audience/audience-fields.tsx` do. Move one to `components/` and use it in all.
+- **A grid column title sorts and also opens the column menu.** `DataGridColumnHeader`
+  (`packages/ui`) gives its menu trigger a click handler of its own. In a browser the opening menu
+  swallows that click; where it does not (jsdom), "Sort ascending" then clears the sort. The trigger
+  should only open the menu, for every table at once.
 - **`RowIconButton` belongs in `components/`.** The inventory lists import it from
   `features/admissions/row-icon-button.tsx`. Move it once no admissions branch is open.
