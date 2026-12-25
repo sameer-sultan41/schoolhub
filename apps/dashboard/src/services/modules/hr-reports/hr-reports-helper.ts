@@ -87,13 +87,15 @@ export function toHrReportQuery(
   if (hrReportProblem(kind, values, today) !== null) return null;
   const fields = HR_REPORT_KIND_FIELDS[kind];
   const { from, to } = effectiveHrReportDates(kind, values, today);
+  // One person's history hides the organisation filters, so it must not send them either.
+  const orgFilters = !fields.staff;
   return {
     kind,
     startDate: orUndefined(from),
     endDate: orUndefined(to),
-    campusId: orUndefined(values.campusId),
-    departmentId: orUndefined(values.departmentId),
-    designationId: orUndefined(values.designationId),
+    campusId: orgFilters ? orUndefined(values.campusId) : undefined,
+    departmentId: orgFilters ? orUndefined(values.departmentId) : undefined,
+    designationId: orgFilters ? orUndefined(values.designationId) : undefined,
     leaveTypeId: fields.leaveType ? orUndefined(values.leaveTypeId) : undefined,
     staffId: fields.staff ? values.staffId : undefined,
     view: fields.view ? toHrReportView(values.view) : undefined,

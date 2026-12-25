@@ -2,7 +2,7 @@ import type { Page } from "@schoolhub/types";
 
 import { toDecisionBody } from "@/lib/approval-queue";
 import { apiClient } from "@/lib/auth";
-import { fetchApprovalPage, postApprovalDecision } from "@/services/approval-queue";
+import { fetchApprovalPage } from "@/services/approval-queue";
 import { endpoints } from "@/services/endpoints";
 import { STAFF_LEAVE_NOTE_FIELD } from "./staff-leave-requests-constant";
 import { toStaffLeaveBody, toStaffLeaveQueryParams } from "./staff-leave-requests-helper";
@@ -10,6 +10,7 @@ import type {
   StaffLeaveAdminDecisionInput,
   StaffLeaveAttachmentDownload,
   StaffLeaveBulkApproveResult,
+  StaffLeaveBulkItem,
   StaffLeaveBulkOutcomeRecord,
   StaffLeaveCreateInput,
   StaffLeaveDecision,
@@ -40,55 +41,57 @@ export async function fetchStaffLeaveRequest(id: string): Promise<StaffLeaveRequ
   return data;
 }
 
-/** `:approve` or `:reject` the current step. The note is required to reject, optional to approve.
- * A request already decided is a 409; a step the caller may not take (their own, a second step)
- * is a 422. */
+/** `:approve` or `:reject` step `level` (the one the user saw). The note is required to reject,
+ * optional to approve. A request already decided, or moved past `level`, is a 409; a step the
+ * caller may not take (their own, a second step) is a 422. */
 export async function decideStaffLeave(
   id: string,
   action: StaffLeaveDecision,
+  level: number,
   note?: string,
 ): Promise<StaffLeaveRequestRecord> {
-  const { data } = await postApprovalDecision<StaffLeaveRequestRecord>(
+  const { data } = await apiClient.post<StaffLeaveRequestRecord>(
     endpoints.staffLeaveRequests.action(id, action),
-    STAFF_LEAVE_NOTE_FIELD,
-    note,
+    { level, ...toDecisionBody(STAFF_LEAVE_NOTE_FIELD, note) },
   );
   return data;
 }
 
-/** Approves the current step of up to `STAFF_LEAVE_BULK_MAX` requests; each id answers with its
- * own outcome, so one refusal never fails the rest. */
+/** Approves the current step of up to `STAFF_LEAVE_BULK_MAX` requests; each item answers with its
+ * own outcome, so one refusal (a stale level too) never fails the rest. */
 export async function bulkApproveStaffLeave(
-  ids: readonly string[],
+  items: readonly StaffLeaveBulkItem[],
   note?: string,
 ): Promise<StaffLeaveBulkOutcomeRecord[]> {
   const { data } = await apiClient.post<StaffLeaveBulkApproveResult>(
     endpoints.staffLeaveRequests.bulkApprove,
-    { ids, ...toDecisionBody(STAFF_LEAVE_NOTE_FIELD, note) },
+    { items, ...toDecisionBody(STAFF_LEAVE_NOTE_FIELD, note) },
   );
   return data.results;
 }
 
-/** HR points the current step at another person (never the subject or the submitter). */
+/** HR points step `input.level` at another person (never the subject or the submitter); a
+ * request that has moved past that step is a 409. */
 export async function reassignStaffLeave(
   id: string,
   input: StaffLeaveReassignInput,
 ): Promise<StaffLeaveRequestRecord> {
   const { data } = await apiClient.post<StaffLeaveRequestRecord>(
     endpoints.staffLeaveRequests.action(id, "reassign"),
-    { assignee_user_id: input.assigneeUserId, reason: input.reason.trim() },
+    { level: input.level, assignee_user_id: input.assigneeUserId, reason: input.reason.trim() },
   );
   return data;
 }
 
-/** HR decides the current step without the step rule, with a required note. */
+/** HR decides step `input.level` without the step rule, with a required note; a request that has
+ * moved past that step is a 409. */
 export async function decideStaffLeaveAsAdmin(
   id: string,
   input: StaffLeaveAdminDecisionInput,
 ): Promise<StaffLeaveRequestRecord> {
   const { data } = await apiClient.post<StaffLeaveRequestRecord>(
     endpoints.staffLeaveRequests.action(id, "decide-as-admin"),
-    { approve: input.approve, note: input.note.trim() },
+    { level: input.level, approve: input.approve, note: input.note.trim() },
   );
   return data;
 }

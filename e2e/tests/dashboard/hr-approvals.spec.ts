@@ -93,7 +93,10 @@ test.describe("as a manager", () => {
 
     const sent = await request;
     expect(new URL(sent.url()).pathname).toMatch(new RegExp(`/${hina.id}:reject$`));
-    expect(sent.postDataJSON()).toEqual({ note: "Exams week; please move it." });
+    expect(sent.postDataJSON()).toEqual({
+      level: hina.current_approval_level,
+      note: "Exams week; please move it.",
+    });
     await expect(page.getByText("Leave request rejected.")).toBeVisible();
     await expect(hrApprovalsPage.row("Hina Aslam")).toHaveCount(0);
     await expect(hrApprovalsPage.row("Bilal Ahmed")).toBeVisible();
@@ -122,8 +125,13 @@ test.describe("as a manager", () => {
     await hrApprovalsPage.submit(dialog, "Approve all").click();
 
     const sent = await request;
-    // No comment typed, so none is sent.
-    expect(sent.postDataJSON()).toEqual({ ids: expect.arrayContaining([hina.id, bilal.id]) });
+    // Each item names the step its row showed; no comment typed, so none is sent.
+    expect(sent.postDataJSON()).toEqual({
+      items: expect.arrayContaining([
+        { id: hina.id, level: hina.current_approval_level },
+        { id: bilal.id, level: bilal.current_approval_level },
+      ]) as unknown[],
+    });
     await expect(dialog.getByText("1 of 2 approved. The rest were not changed.")).toBeVisible();
     const results = dialog.getByRole("region", { name: "Results" });
     await expect(results.getByRole("listitem").filter({ hasText: "Hina Aslam" })).toContainText(
@@ -175,6 +183,7 @@ test.describe("as HR", () => {
 
     const sent = await request;
     expect(sent.postDataJSON()).toEqual({
+      level: hina.current_approval_level,
       assignee_user_id: omar.user_id,
       reason: "Farah is on long leave.",
     });

@@ -75,24 +75,24 @@ describe("staff-leave-requests-service", () => {
     expect(mockGet.mock.calls[0]?.[0]).toBe(`/staff-leave-requests/${STAFF_LEAVE_ID}`);
   });
 
-  it("posts a decision to its colon-action with the trimmed note, and none when blank", async () => {
+  it("posts a decision with the step level and the trimmed note, none when blank", async () => {
     const { decideStaffLeave } = await import("../staff-leave-requests-service");
     mockPost.mockResolvedValue({ data: staffLeaveRecord({ status: "rejected" }) });
 
-    const decided = await decideStaffLeave(STAFF_LEAVE_ID, "reject", "  Exams week  ");
+    const decided = await decideStaffLeave(STAFF_LEAVE_ID, "reject", 2, "  Exams week  ");
     expect(decided.status).toBe("rejected");
     expect(mockPost).toHaveBeenCalledWith(`/staff-leave-requests/${STAFF_LEAVE_ID}:reject`, {
+      level: 2,
       note: "Exams week",
     });
 
-    await decideStaffLeave(STAFF_LEAVE_ID, "approve", "   ");
-    expect(mockPost).toHaveBeenLastCalledWith(
-      `/staff-leave-requests/${STAFF_LEAVE_ID}:approve`,
-      {},
-    );
+    await decideStaffLeave(STAFF_LEAVE_ID, "approve", 1, "   ");
+    expect(mockPost).toHaveBeenLastCalledWith(`/staff-leave-requests/${STAFF_LEAVE_ID}:approve`, {
+      level: 1,
+    });
   });
 
-  it("bulk-approves the ids with the note and answers each item's outcome", async () => {
+  it("bulk-approves the items with their levels and answers each outcome", async () => {
     const { bulkApproveStaffLeave } = await import("../staff-leave-requests-service");
     const results = [
       bulkOutcome(),
@@ -105,37 +105,46 @@ describe("staff-leave-requests-service", () => {
     ];
     mockPost.mockResolvedValue({ data: { results } });
 
-    await expect(
-      bulkApproveStaffLeave([STAFF_LEAVE_ID, SECOND_STAFF_LEAVE_ID], "Fine"),
-    ).resolves.toEqual(results);
+    const items = [
+      { id: STAFF_LEAVE_ID, level: 1 },
+      { id: SECOND_STAFF_LEAVE_ID, level: 2 },
+    ];
+
+    await expect(bulkApproveStaffLeave(items, "Fine")).resolves.toEqual(results);
     expect(mockPost).toHaveBeenCalledWith("/staff-leave-requests:bulk-approve", {
-      ids: [STAFF_LEAVE_ID, SECOND_STAFF_LEAVE_ID],
+      items,
       note: "Fine",
     });
   });
 
-  it("reassigns the current step with the assignee and the trimmed reason", async () => {
+  it("reassigns the step with its level, the assignee and the trimmed reason", async () => {
     const { reassignStaffLeave } = await import("../staff-leave-requests-service");
     mockPost.mockResolvedValue({ data: staffLeaveRecord() });
 
     await reassignStaffLeave(STAFF_LEAVE_ID, {
+      level: 2,
       assigneeUserId: NEW_ASSIGNEE_USER_ID,
       reason: " Manager on leave ",
     });
     expect(mockPost).toHaveBeenCalledWith(`/staff-leave-requests/${STAFF_LEAVE_ID}:reassign`, {
+      level: 2,
       assignee_user_id: NEW_ASSIGNEE_USER_ID,
       reason: "Manager on leave",
     });
   });
 
-  it("decides as administrator with the decision and the note", async () => {
+  it("decides as administrator with the step level, the decision and the note", async () => {
     const { decideStaffLeaveAsAdmin } = await import("../staff-leave-requests-service");
     mockPost.mockResolvedValue({ data: staffLeaveRecord({ status: "approved" }) });
 
-    await decideStaffLeaveAsAdmin(STAFF_LEAVE_ID, { approve: false, note: " Overlaps exams " });
+    await decideStaffLeaveAsAdmin(STAFF_LEAVE_ID, {
+      level: 1,
+      approve: false,
+      note: " Overlaps exams ",
+    });
     expect(mockPost).toHaveBeenCalledWith(
       `/staff-leave-requests/${STAFF_LEAVE_ID}:decide-as-admin`,
-      { approve: false, note: "Overlaps exams" },
+      { level: 1, approve: false, note: "Overlaps exams" },
     );
   });
 

@@ -60,6 +60,8 @@ from core.files.serializers import AttachmentDownloadSerializer
 from core.rbac.permissions import AnyOf, effective_permission_keys, scope_queryset
 
 if TYPE_CHECKING:
+    import uuid
+
     from rest_framework.request import Request
 
 DECIDE = AnyOf(APPROVE_KEY, CREATE_KEY)
@@ -212,6 +214,7 @@ class StaffLeaveRequestViewSet(
             actor_id=request.user.pk,
             note=body.validated_data.get("note"),
             today=request.tenant.local_date(),
+            level=body.validated_data["level"],
         )
         after = self._body(decided)
         record_audit(
@@ -235,6 +238,7 @@ class StaffLeaveRequestViewSet(
             actor_id=request.user.pk,
             note=body.validated_data["note"],
             today=request.tenant.local_date(),
+            level=body.validated_data["level"],
             as_admin=True,
         )
         after = self._body(decided)
@@ -273,6 +277,7 @@ class StaffLeaveRequestViewSet(
             request=leave_request,
             actor_id=request.user.pk,
             assignee_user_id=body.validated_data["assignee_user_id"],
+            level=body.validated_data["level"],
         )
         after = self._body(reassigned)
         record_audit(
@@ -348,17 +353,22 @@ class StaffLeaveRequestViewSet(
         },
     )
     def bulk_approve(self, request: Request) -> Response:
-        """Each id is decided on its own, in `staff_id` order, and reports its own outcome:
-        an id outside the visible set is `not_found`, a refusal is `refused` with its code."""
+        """Each item is decided on its own, in `staff_id` order, and reports its own outcome:
+        an id outside the visible set is `not_found`, a refusal (a stale level too) is
+        `refused` with its code. A repeated id keeps its first level."""
         body = StaffLeaveBulkApproveSerializer(data=request.data)
         body.is_valid(raise_exception=True)
-        ids = list(dict.fromkeys(body.validated_data["ids"]))
+        levels: dict[uuid.UUID, int] = {}
+        for item in body.validated_data["items"]:
+            levels.setdefault(item["id"], item["level"])
+        ids = list(levels)
         visible = services.visible_requests(request.user, scope=self.scope_kwargs(), ids=ids)
         found = list(visible.select_related("staff"))
         outcomes = {
             row["id"]: row
             for row in services.bulk_approve(
                 requests=found,
+                levels=levels,
                 actor_id=request.user.pk,
                 note=body.validated_data.get("note"),
                 today=request.tenant.local_date(),

@@ -28,6 +28,9 @@
 13. A service that must never run twice has `deployment_maximum_percent` ≤ 100 in code, with a test (L95).
 14. No `AnyOf` you add or plan lists a `.view` key; a wider reader is widened in `get_queryset` (L136).
 15. Every attach checks who uploaded the file, or its purpose is private to the record kind (L142).
+16. Every notice recipient passes the reader's scope check, and every sweep notice dedupes on (event, source) (L143, L144).
+17. Every aggregate a scoped reader gets covers only rows it may read, and a flag-gated endpoint checks its flag before any data read (L145, L146).
+18. Every "fails when" line names a mutation the test catches, re-read against the test's own setup (L147).
 16. Every `useQuery` whose request carries a filter names that filter in its key (L149).
 17. A "my X" screen sends `mine=true` when its endpoint returns more than the caller's own rows (L150).
 18. A list endpoint that fills a form's options takes every key that can save that form (L152).
@@ -46,7 +49,7 @@
 25. Every branch of a new screen or component (each kind, permission and error state) has a test before the first push (L156).
 26. A badge or label next to a title sits outside the title element, so the title's accessible name is the title alone (L157).
 27. Every "today" or date of a timestamp in tenant code comes from `Tenant.local_date()` or the tenant's zone, never bare `timezone.localdate()` (L158).
-28. No class-level `queryset` in the diff matches `queryset = \w+\.objects\.` (L162).
+28. No class-level `queryset` in the diff matches `queryset = \w+\.objects\.` (L165).
 
 ## 3. Lessons
 
@@ -919,27 +922,42 @@
 - **Mistake.** Admissions PR E's application form left a blank email and gender out of the body (`...(email ? { guardian_email: email } : {})`). The draft is saved with a partial PATCH, so clearing a field kept the old value. The campaign select also stayed editable after the draft existed, though only the create sends `campaign_id` (automated review, PR #226).
 - **Check.** For each optional field a PATCH form renders, write a test that restores a value, clears it, saves, and asserts the body carries `""`. Lock or hide every control whose field the PATCH serializer does not accept.
 
-### L160. An audit entry's `before` is read under the lock that protects the write
+### L160. A provider's idempotency key covers everything that makes the request different
+
+- **Mistake.** Siteverify's `idempotency_key` was derived from the client's `Idempotency-Key` alone, so one solved CAPTCHA passed for any number of bodies sent before the first stored its replay record (admissions, PRs #221 and #226).
+- **Check.** When a single-use credential is verified under a retry key, derive that key from the client key and the request fingerprint (and the target resource when the body is empty). Claim it in your own store when the provider's reuse detection is eventually consistent, and test with a provider stub that accepts both.
+
+### L161. An action on a record that moves through steps sends the step the user saw
+
+- **Mistake.** HR PR F's approve, reject, reassign and decide-as-admin calls sent no step level. The request stays `pending` between steps, so an approver whose queue still showed step 1 decided step 2, including the final approval, and the "already decided" 409 never fired (review of PR #224).
+- **Check.** For each action on a record with a step, version or status pointer, send the value the user saw and refuse a mismatch with 409 under the row lock (ADR-0051). Test it with a different user who could act on the next step, not with the same user repeating, whom an earlier rule may already refuse.
+
+### L162. A form over a list of references shows a stored id whose record is gone
+
+- **Mistake.** HR PR F's leave-policy applicability field drew a checkbox only for departments, campuses and designations that still exist. A deleted one stayed in the form value with nothing to untick, the server refused it, and no edit to that policy could be saved (review of PR #224).
+- **Check.** For each multi-select over references, render a selected id that has no option as a visible, removable entry, including when the option list is empty. Never drop it silently: removing the last value of an applicability list widens it to everyone. On the server, accept ids the record already stores; refuse only newly added unknown ones.
+
+### L163. An audit entry's `before` is read under the lock that protects the write
 
 - **Mistake.** Certificates PR A built `before` from the row the view fetched, then the service locked and re-read it. An edit committed in between was missing from the log, which then showed a change that never happened.
 - **Check.** When a service locks and re-reads a row, it also returns the state it read, and the view audits that. Test it by handing the view a stale copy (patch `get_object`) and asserting the stored values are in `before`.
 
-### L161. A read key does not cover every asset inside the response
+### L164. A read key does not cover every asset inside the response
 
 - **Mistake.** `:preview` on certificate templates needed only the view key and embedded the real signature image, which any reader could copy out of the PDF (certificates PR A).
 - **Check.** For each rendered or composed response, list the files and personal data inside it and name the key that protects each. Where the route's key is weaker, leave the item out or print a placeholder, make that an explicit argument without a default, and test a caller on each side.
 
-### L162. A viewset's class-level `queryset` is the bare manager
+### L165. A viewset's class-level `queryset` is the bare manager
 
 - **Mistake.** `/generated-documents` declared `queryset = GeneratedDocument.objects.select_related(...)`. The class body runs at import, when no tenant is bound, so the tenant manager returned `.none()` and every list was empty and every detail a 404 (certificates PR B, `3c4a2efd`, 50 tests failed in CI).
 - **Check.** Declare `queryset = Model.objects` and chain `select_related`, `filter` and the rest in `get_queryset()` on `super().get_queryset()`. Before pushing, grep the diff for `queryset = \w+\.objects\.`; any match in a class body on a tenant-scoped model is this bug.
 
-### L163. An audit row names what changed, never the typed value
+### L166. An audit row names what changed, never the typed value
 
 - **Mistake.** `/generated-documents` and `/my-certificates` wrote `merge_data` and the purpose into `before` and `after`, so a national ID typed on a certificate stayed in a table nobody can delete from (certificates PR B review).
 - **Check.** Give `record_audit` ids, statuses and field names, not a response serializer's output. For free text, record only that it was given or changed. Test it by posting a recognisable value through every write route and asserting it is in no audit row.
 
-### L164. A per-person scope check over a group belongs in a task
+### L167. A per-person scope check over a group belongs in a task
 
 - **Mistake.** A guardian's request ran `holds_key_for` twice for every staff member with the key before it answered, so its cost grew with the size of the school (certificates PR B review).
 - **Check.** When a write must find everyone who may see a record, queue a task with `transaction.on_commit` and do the search there. Make the task safe to deliver twice, and test that the request's query count is the same with one holder and with several.
