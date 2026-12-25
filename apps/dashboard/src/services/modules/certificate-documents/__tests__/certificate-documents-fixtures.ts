@@ -110,6 +110,7 @@ export function approvalStep(
     decision: "pending",
     decided_at: null,
     note: "",
+    is_closed: false,
     ...overrides,
   };
 }

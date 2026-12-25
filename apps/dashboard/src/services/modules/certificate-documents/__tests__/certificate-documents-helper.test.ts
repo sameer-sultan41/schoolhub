@@ -12,6 +12,7 @@ import {
   toBulkGenerateResult,
   toDocumentCreateBody,
   toDocumentQueryParams,
+  toDocumentUpdateBody,
   toManualValues,
   toTypedValuesBody,
   waitingLevel,
@@ -124,6 +125,20 @@ describe("the typed fields", () => {
       purpose: "Visa",
       manual: { "manual.conduct": "Good" },
     });
+  });
+
+  it("send only what changed in an edit", () => {
+    const values = { purpose: " Visa ", manual: { conduct: " Good ", remarks: "" } };
+
+    expect(toDocumentUpdateBody(values, { manual: { conduct: true } })).toEqual({
+      manual: { "manual.conduct": "Good" },
+    });
+    expect(toDocumentUpdateBody(values, { purpose: true })).toEqual({ purpose: "Visa" });
+    // A cleared field is a change too.
+    expect(toDocumentUpdateBody(values, { manual: { remarks: true } })).toEqual({
+      manual: { "manual.remarks": "" },
+    });
+    expect(toDocumentUpdateBody(values, {})).toEqual({});
   });
 });
 

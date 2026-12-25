@@ -19,8 +19,8 @@ import {
   isTypedField,
   manualFields,
   mergeFieldLabel,
+  toDocumentUpdateBody,
   toManualValues,
-  toTypedValuesBody,
 } from "@/services/modules/certificate-documents/certificate-documents-helper";
 import {
   certificateTypedValuesSchema,
@@ -93,6 +93,7 @@ function EditForm({
   });
   const [filledAt, setFilledAt] = useState(document.updated_at);
   const { reset } = form;
+  const { dirtyFields } = form.formState; // a proxy: it is tracked only when read during render
   const fill = useCallback(
     (source: CertificateDocument) => {
       reset(toTypedValues(source, mergeFields));
@@ -103,7 +104,10 @@ function EditForm({
   const { handleSubmit, formError, clearFormError, isPending } = useFormDialogSubmit({
     form,
     mutationFn: (values: CertificateTypedValues) =>
-      Services.certificateDocuments.updateDocument(document.id, toTypedValuesBody(values)),
+      Services.certificateDocuments.updateDocument(
+        document.id,
+        toDocumentUpdateBody(values, dirtyFields),
+      ),
     knownFields: ["purpose", ...manualFields(mergeFields).map((field) => field.name)],
     onSuccess: () => {
       invalidate();

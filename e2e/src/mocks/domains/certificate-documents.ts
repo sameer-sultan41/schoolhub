@@ -51,6 +51,7 @@ export function buildCertificateStep(
     decision: "pending",
     decided_at: null,
     note: "",
+    is_closed: false,
     ...overrides,
   };
 }
@@ -160,6 +161,17 @@ export class CertificateDocumentsStore {
     if (!approve) {
       document.status = "rejected";
       document.rejection_reason = note;
+      document.approvals = document.approvals.map((step) =>
+        step.decision === "pending"
+          ? {
+              ...step,
+              decision: "skipped",
+              decided_at: "2026-12-12T08:00:00Z",
+              note: "Closed: the document was rejected.",
+              is_closed: true,
+            }
+          : step,
+      );
     } else if (!this.currentStep(document)) {
       document.status = "approved";
       document.approved_at = "2026-12-12T08:00:00Z";

@@ -185,7 +185,7 @@ describe("editing a draft", () => {
     return { user, refetchAll };
   }
 
-  it("starts from the saved values and sends them all back", async () => {
+  it("starts from the saved values and sends only what was changed", async () => {
     updateDocument.mockResolvedValue(certificateDocument());
     const { user } = await openEdit();
     expect(screen.getByLabelText(/^Conduct/)).toHaveValue("Excellent");
@@ -195,8 +195,7 @@ describe("editing a draft", () => {
 
     await waitFor(() => {
       expect(updateDocument).toHaveBeenCalledWith(DOCUMENT_ID, {
-        purpose: "Visa application",
-        manual: { "manual.conduct": "Excellent", "manual.remarks": "Prefect" },
+        manual: { "manual.remarks": "Prefect" },
       });
     });
     expect(toast.success).toHaveBeenCalledWith("Draft updated.");
