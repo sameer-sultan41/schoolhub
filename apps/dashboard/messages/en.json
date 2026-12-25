@@ -6798,6 +6798,7 @@
       "reassign": {
         "title": "Reassign this step",
         "description": "{document}. Only the person you choose can then decide the current step.",
+        "descriptionStep": "{document}. Only the person you choose can then decide step {level} of {total}.",
         "assignee": "New approver",
         "choose": "Choose a person",
         "assigneeRequired": "Choose who will decide this step.",

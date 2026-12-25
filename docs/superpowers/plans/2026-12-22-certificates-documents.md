@@ -233,7 +233,7 @@ A report's `:export` uses the same key as the report.
 
 **Interfaces:**
 - `services.submit(document, *, actor_id)`: locks the row, resolves again, freezes, copies the effective chain, enters the first step or auto-approves
-- `services.decide(document, *, actor_id, approve: bool, note)`; `services.reassign(document, *, assignee_user_id, actor_id, reason)`
+- `services.decide(document, *, actor_id, level, approve: bool, note)`; `services.reassign(document, *, level, assignee_user_id, actor_id, reason)`. `level` is the step the user saw; another step is a 409 (ADR-0051, added 2026-12-25)
 - `eligibility.step_refusal(step, document, user_id, *, approver=None) -> str | None`; `eligibility.decidable_documents(queryset, user_id)`; `steps.enter_step(step, document)` assigns or skips
 - `POST /generated-documents/{id}:submit-for-approval`, `:approve`, `:reject` (reason required), `:reassign`; `GET /generated-documents/{id}/eligible-approvers`; `GET /certificate-approvals`, `/{id}`, `/{id}:preview`; `POST /generated-documents:bulk-approve`
 - `:approve` and `:reject` look rows up in the union of what the user may view (`document.view` scope) and what they may decide. Outside it: 404. Inside it but not theirs to decide: 422 with `step_refusal`'s reason, as HR leave does, so a preparer learns why.
