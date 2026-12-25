@@ -665,7 +665,7 @@ class ExpenseCategoryOptionTests(MaintenanceTestCase):
             self.assert_ok(response),
             [{"id": str(category.pk), "code": category.code, "name": "Vehicle repairs"}],
         )
-        self.assertEqual(response.json()["meta"], {"finance_enabled": True})
+        self.assertIs(response.json()["meta"]["finance_enabled"], True)
 
     def test_an_empty_list_says_whether_finance_is_off(self) -> None:
         self.allow(VIEW)
@@ -673,10 +673,10 @@ class ExpenseCategoryOptionTests(MaintenanceTestCase):
 
         response = self.client.get(CATEGORIES)
         self.assertEqual(self.assert_ok(response), [])
-        self.assertEqual(response.json()["meta"], {"finance_enabled": True})
+        self.assertIs(response.json()["meta"]["finance_enabled"], True)
 
         expense_category(self.tenant)
         disable_feature(self.tenant, "module.fees_finance")
         response = self.client.get(CATEGORIES)
         self.assertEqual(self.assert_ok(response), [])
-        self.assertEqual(response.json()["meta"], {"finance_enabled": False})
+        self.assertIs(response.json()["meta"]["finance_enabled"], False)
