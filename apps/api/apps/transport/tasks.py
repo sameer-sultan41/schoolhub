@@ -61,10 +61,10 @@ def send_delay_notices(
 
 @shared_task
 def transport_daily_notices() -> dict[str, int]:
-    """Daily: expiring papers, maintenance due and uncovered routes, in every school."""
-    from apps.transport.reminders import send_daily_notices
+    """Hourly: expiring papers, maintenance due and uncovered routes, where it is early morning."""
+    from apps.transport.reminders import send_notices_at_dawn
 
-    return for_each_tenant(send_daily_notices, job="transport-daily-notices")
+    return for_each_tenant(send_notices_at_dawn, job="transport-daily-notices")
 
 
 @shared_task(base=TenantAwareTask)

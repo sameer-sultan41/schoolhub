@@ -808,10 +808,11 @@ CELERY_BEAT_SCHEDULE = {
         # so a late or skipped tick degrades what a client shows, never the rule.
         "schedule": crontab(hour="4", minute="10"),
     },
-    # 00:30 UTC is 05:30 in Pakistan: an uncovered route is told before its morning run.
+    # Hourly: each school's notices go out in its own early morning (`NOTICE_HOUR`), before the
+    # morning run. A school's day has one such tick whatever its offset.
     "transport-daily-notices": {
         "task": "apps.transport.tasks.transport_daily_notices",
-        "schedule": crontab(hour="0", minute="30"),
+        "schedule": crontab(minute="30"),
     },
     # Daily, UTC (beat has no per-school clock). The entitlement is computed from the policy,
     # the joining date and the adjustment, so a repeated tick changes nothing. A missed tick on

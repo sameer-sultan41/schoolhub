@@ -28997,6 +28997,13 @@ paths:
           type: string
           format: uuid
       - in: query
+        name: due_by
+        schema:
+          type: string
+          format: date
+        description: Work due again by this date and not done since, on vehicles in
+          use.
+      - in: query
         name: maintenance_type
         schema:
           type: string
@@ -29012,11 +29019,6 @@ paths:
           * `inspection` - Inspection
           * `tires` - Tires
           * `other` - Other
-      - in: query
-        name: next_due_on__lte
-        schema:
-          type: string
-          format: date
       - name: ordering
         required: false
         in: query

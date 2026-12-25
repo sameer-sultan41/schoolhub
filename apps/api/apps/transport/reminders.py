@@ -1,4 +1,4 @@
-"""The nightly transport notices to staff (transport.md §12).
+"""The daily transport notices to staff (transport.md §12).
 
 Each notice is claimed and sent in its own savepoint, so one that fails is logged, stays due and
 never stops the rest. The caller binds the tenant.
@@ -15,15 +15,16 @@ from functools import cache, partial
 
 from django.db import transaction
 from django.db.models import Q, QuerySet
+from django.utils import timezone
 
 from apps.school_organization.calendar import working_day_map
 from apps.staff_management.models import EXITED_EMPLOYMENT_STATUSES
 from apps.transport.assignments.riders import riding_on
 from apps.transport.features import TRANSPORT_FEATURE
+from apps.transport.maintenance.due import jobs_due
 from apps.transport.models import (
     Driver,
     DriverStatus,
-    MaintenanceStatus,
     Route,
     RouteStatus,
     StudentTransportAssignment,
@@ -54,6 +55,9 @@ from core.tenancy.dates import local_date_for, zone_for
 from core.tenancy.features import is_feature_enabled
 
 logger = logging.getLogger(__name__)
+
+# The school's own hour the notices go out in, before a morning run.
+NOTICE_HOUR = 5
 
 # Days before expiry a reminder goes out, nearest first.
 EXPIRY_STAGES = (7, 30)
@@ -195,19 +199,10 @@ def _licences(today: datetime.date) -> int:
     )
 
 
-def _due_jobs(today: datetime.date) -> QuerySet[VehicleMaintenance]:
-    """Untold due dates, each from the latest completed job of its vehicle and type."""
-    latest = (
-        VehicleMaintenance.objects.alive()
-        .filter(status=MaintenanceStatus.COMPLETED, vehicle__deleted_at__isnull=True)
-        .exclude(vehicle__status=VehicleStatus.RETIRED)
-        .order_by("vehicle_id", "maintenance_type", "-performed_on", "-created_at")
-        .distinct("vehicle_id", "maintenance_type")
-    )
+def _untold_due_jobs(today: datetime.date) -> QuerySet[VehicleMaintenance]:
     return (
-        VehicleMaintenance.objects.filter(
-            pk__in=latest.values("pk"), next_due_on__lte=today, due_notified_for__isnull=True
-        )
+        jobs_due(by=today)
+        .filter(due_notified_for__isnull=True)
         .select_related("vehicle")
         .order_by("next_due_on", "pk")
     )
@@ -228,7 +223,7 @@ def _maintenance(today: datetime.date) -> int:
     told = _told_on(MAINTENANCE_VIEW)
     return sum(
         _attempt(partial(_remind_due, job, recipients=told(job.vehicle.campus_id)), job)
-        for job in _due_jobs(today)
+        for job in _untold_due_jobs(today)
     )
 
 
@@ -291,3 +286,10 @@ def send_daily_notices(tenant_id: uuid.UUID, *, today: datetime.date | None = No
         + _licences(today)
         + _maintenance(today)
     )
+
+
+def send_notices_at_dawn(tenant_id: uuid.UUID) -> int:
+    """The step of the hourly task: acts on a school once a day, in its `NOTICE_HOUR`."""
+    if timezone.now().astimezone(zone_for(tenant_id)).hour != NOTICE_HOUR:
+        return 0
+    return send_daily_notices(tenant_id)

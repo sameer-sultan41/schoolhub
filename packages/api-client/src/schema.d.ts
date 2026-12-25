@@ -47814,6 +47814,8 @@ export interface operations {
         parameters: {
             query?: {
                 campus_id?: string;
+                /** @description Work due again by this date and not done since, on vehicles in use. */
+                due_by?: string;
                 /**
                  * @description * `service` - Service
                  *     * `repair` - Repair
@@ -47822,7 +47824,6 @@ export interface operations {
                  *     * `other` - Other
                  */
                 maintenance_type?: "inspection" | "other" | "repair" | "service" | "tires";
-                next_due_on__lte?: string;
                 /** @description Which field to use when ordering the results. */
                 ordering?: string;
                 /** @description A page number within the paginated result set. */
