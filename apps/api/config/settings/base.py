@@ -410,6 +410,9 @@ SPECTACULAR_SETTINGS = {
         # The onboarding checklist's step keys, shared by the step's `key` and the PATCH body's
         # `confirm`/`skip`/`unskip`; named so it never takes a bare `KeyEnum`.
         "OnboardingStepKeyEnum": "apps.platform_admin.onboarding.services.OnboardingStepKey",
+        # A role assignment's scope as stored, and the narrower set a school may give a staff role.
+        "RecordScopeEnum": "core.rbac.models.RecordScope",
+        "AssignableScopeEnum": "core.rbac.role_assignments.AssignableScope",
         "PromotionDecisionEnum": "apps.academics.models.PromotionDecision",
         # An approval step's `kind`: report and import bodies elsewhere also have a `kind`.
         "ApprovalStepKindEnum": "core.approvals.chain.StepKind",

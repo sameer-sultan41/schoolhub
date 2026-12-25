@@ -26,6 +26,7 @@ by more than one of those packages, or by another app entirely:
   candidate list (ADR-0013 keeps another app out of ``staff/viewset.py``).
 - ``lock_staff_by_user`` / ``assert_staff_active`` — for another app that opens something
   for a staff account (library membership) and must not race the person's exit.
+- ``lock_staff_row`` — the lock ``:invite`` and the ``staff_roles/`` writes share.
 """
 
 from __future__ import annotations
@@ -58,6 +59,11 @@ STAFF_SCOPE: ScopeKwargs = {
 def lock_staff_by_user(user_id: uuid.UUID) -> Staff | None:
     """This account's live staff row, locked until the caller's transaction ends, or None."""
     return Staff.objects.alive().select_for_update().filter(user_id=user_id).first()
+
+
+def lock_staff_row(staff_id: uuid.UUID) -> None:
+    """Take turns with `:invite` and `:exit` on this row. Read it again afterwards (L203)."""
+    Staff.objects.select_for_update(no_key=True).filter(pk=staff_id).first()
 
 
 def assert_staff_active(staff: Staff) -> None:
