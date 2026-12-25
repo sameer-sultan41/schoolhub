@@ -7,18 +7,22 @@ another thread, and `pg_locks` shows when the second is waiting.
 from __future__ import annotations
 
 import datetime
-import time
 from collections.abc import Callable
 from concurrent.futures import Future, ThreadPoolExecutor
+from decimal import Decimal
+from unittest import mock
 
-from django.db import connection, connections
+from django.db import connections
 from django.test import TransactionTestCase
-from rest_framework.exceptions import APIException, ValidationError
+from rest_framework.exceptions import ValidationError
 from rest_framework.test import APIClient
 
+from apps.fees_finance.models import Fine
+from apps.library import tasks
 from apps.library.categories.services import update_category
 from apps.library.circulation.services import issue_copy, return_copy
 from apps.library.copies.services import create_copy, set_copy_status
+from apps.library.fines.services import OverdueFineSync, post_fine, sync_overdue_fines, waive_fine
 from apps.library.members.services import (
     create_member,
     suspend_member_for_student,
@@ -30,7 +34,11 @@ from apps.library.models import (
     BookIssue,
     BookTitle,
     CopyStatus,
+    LibraryFine,
+    LibraryFineStatus,
+    LibraryFineType,
     LibraryMember,
+    LoanStatus,
     MemberStatus,
     MemberType,
 )
@@ -38,10 +46,14 @@ from apps.library.tests.factories import (
     TenantFactory,
     UserFactory,
     authenticate,
+    configure_library,
     enable_feature,
     grant,
     make_category,
     make_copy,
+    make_fee_head,
+    make_fine,
+    make_loan,
     make_member,
     make_staff,
     make_student,
@@ -55,49 +67,16 @@ from apps.student_management.services import withdraw_student
 from core.api.exceptions import Conflict, DomainRuleViolation
 from core.audit.models import AuditLog
 from core.tenancy.context import tenant_atomic
-
-LOCK_WAIT_SECONDS = 10
-LOCK_POLL_SECONDS = 0.05
+from core.tenancy.tests.concurrency import LOCK_WAIT_SECONDS, RaceMixin
 
 
-class CatalogueConcurrencyTests(TransactionTestCase):
+class CatalogueConcurrencyTests(RaceMixin, TransactionTestCase):
     def setUp(self) -> None:
         super().setUp()
         self.tenant = TenantFactory()
         self.user = UserFactory(tenant=self.tenant)
         with tenant_atomic(self.tenant.id):
             self.title = make_title(self.tenant)
-
-    def race(self, first: Callable[[], object], second: Callable[[], object]) -> object:
-        """Run `second` while `first` is uncommitted; return its result, or the refusal it got."""
-
-        def contender() -> object:
-            try:
-                with tenant_atomic(self.tenant.id):
-                    return second()
-            except APIException as refusal:
-                return refusal
-            finally:
-                connections.close_all()  # this thread's own connection
-
-        with ThreadPoolExecutor(max_workers=1) as pool:
-            with tenant_atomic(self.tenant.id):
-                first()
-                contending = pool.submit(contender)
-                self.wait_until_blocked(contending)
-            return contending.result(timeout=LOCK_WAIT_SECONDS)
-
-    def wait_until_blocked(self, contending: Future) -> None:
-        deadline = time.monotonic() + LOCK_WAIT_SECONDS
-        while time.monotonic() < deadline:
-            with connection.cursor() as cursor:
-                cursor.execute("SELECT count(*) FROM pg_locks WHERE NOT granted")
-                (waiting,) = cursor.fetchone()
-            if waiting:
-                return
-            self.assertFalse(contending.done(), "the second transaction never waited")
-            time.sleep(LOCK_POLL_SECONDS)
-        self.fail("the second transaction never waited on a lock")
 
     def assert_field_refused(self, outcome: object, field: str) -> None:
         self.assertIsInstance(outcome, ValidationError)
@@ -367,3 +346,155 @@ class CatalogueConcurrencyTests(TransactionTestCase):
         self.assertIsInstance(outcome, Conflict)
         with tenant_atomic(self.tenant.id):
             self.assertEqual(BookCopy.objects.get(pk=copy.pk).status, CopyStatus.AVAILABLE)
+
+
+class FinePostingRaceTests(RaceMixin, TransactionTestCase):
+    def setUp(self) -> None:
+        super().setUp()
+        self.tenant = TenantFactory()
+        self.user = UserFactory(tenant=self.tenant)
+        with tenant_atomic(self.tenant.id):
+            for flag in ("module.library", "module.fees_finance"):
+                enable_feature(self.tenant, flag)
+            configure_library(self.tenant, fine_fee_head_id=str(make_fee_head(self.tenant).pk))
+            copy = make_copy(make_title(self.tenant))
+            loan = make_loan(make_member(self.tenant), copy, status=LoanStatus.RETURNED)
+            self.fine = make_fine(loan)
+
+    def post(self) -> LibraryFine:
+        return post_fine(fine_id=self.fine.pk, actor_id=self.user.pk)
+
+    def waive(self) -> LibraryFine:
+        return waive_fine(fine_id=self.fine.pk, reason="Goodwill", actor_id=self.user.pk)
+
+    def assert_outcome(self, status: str, *, finance_fines: int) -> None:
+        with tenant_atomic(self.tenant.id):
+            self.assertEqual(LibraryFine.objects.get(pk=self.fine.pk).status, status)
+            self.assertEqual(Fine.objects.count(), finance_fines)
+
+    def test_simultaneous_posts_create_one_finance_fine(self) -> None:
+        self.assertIsInstance(self.race(self.post, self.post), Conflict)
+        self.assert_outcome(LibraryFineStatus.POSTED, finance_fines=1)
+
+    def test_waiver_waits_for_a_posting_and_is_refused(self) -> None:
+        self.assertIsInstance(self.race(self.post, self.waive), Conflict)
+        self.assert_outcome(LibraryFineStatus.POSTED, finance_fines=1)
+
+    def test_posting_waits_for_a_waiver_and_charges_nothing(self) -> None:
+        self.assertIsInstance(self.race(self.waive, self.post), Conflict)
+        self.assert_outcome(LibraryFineStatus.WAIVED, finance_fines=0)
+
+
+class NightlyJobRaceTests(RaceMixin, TransactionTestCase):
+    def setUp(self) -> None:
+        super().setUp()
+        self.tenant = TenantFactory()
+        self.user = UserFactory(tenant=self.tenant)
+        with tenant_atomic(self.tenant.id):
+            enable_feature(self.tenant, "module.library")
+            configure_library(self.tenant, overdue_rate_per_day="10.00")
+        self.today = self.tenant.local_date()
+
+    def loan_due(self, days: int) -> BookIssue:
+        """A loan due `days` from today; negative is overdue."""
+        with tenant_atomic(self.tenant.id):
+            copy = make_copy(make_title(self.tenant), status=CopyStatus.ISSUED)
+            return make_loan(
+                make_member(self.tenant),
+                copy,
+                issued_on=self.today - datetime.timedelta(days=30),
+                due_on=self.today + datetime.timedelta(days=days),
+            )
+
+    def bring_back(self, loan: BookIssue) -> BookIssue:
+        return return_copy(issue_id=loan.pk, condition="good", actor_id=self.user.pk)
+
+    def run_job(self) -> int:
+        return tasks.update_tenant_loans(self.tenant.id)
+
+    def stored(self, loan: BookIssue) -> BookIssue:
+        with tenant_atomic(self.tenant.id):
+            return BookIssue.objects.get(pk=loan.pk)
+
+    def only_fine(self) -> LibraryFine:
+        with tenant_atomic(self.tenant.id):
+            return LibraryFine.objects.get()
+
+    def test_loan_returned_during_run_stays_returned(self) -> None:
+        loan = self.loan_due(-5)
+
+        changed = self.race(lambda: self.bring_back(loan), self.run_job)
+
+        self.assertEqual(changed, 0)
+        stored = self.stored(loan)
+        self.assertEqual((stored.status, stored.returned_on), (LoanStatus.RETURNED, self.today))
+        self.assertEqual(self.only_fine().amount, Decimal("50.00"))
+
+    def test_loan_returned_during_run_gets_no_reminder(self) -> None:
+        loan = self.loan_due(0)
+
+        self.assertEqual(self.race(lambda: self.bring_back(loan), self.run_job), 0)
+
+        self.assertIsNone(self.stored(loan).last_notified_on)
+
+    def late_loan_with_fine(self) -> tuple[BookIssue, LibraryFine]:
+        """A loan five days late whose fine was last updated the day before."""
+        loan = self.loan_due(-5)
+        with tenant_atomic(self.tenant.id):
+            fine = make_fine(loan, fine_type=LibraryFineType.OVERDUE, amount=Decimal("40.00"))
+        return loan, fine
+
+    def waive(self, fine: LibraryFine) -> LibraryFine:
+        return waive_fine(fine_id=fine.pk, reason="Goodwill", actor_id=self.user.pk)
+
+    def test_waiver_during_a_run_is_refused_and_the_fine_updated(self) -> None:
+        loan, fine = self.late_loan_with_fine()
+
+        self.assertIsInstance(self.race(self.run_job, lambda: self.waive(fine)), Conflict)
+
+        stored = self.only_fine()
+        self.assertEqual(
+            (stored.status, stored.amount), (LibraryFineStatus.PENDING, Decimal("50.00"))
+        )
+        self.assertEqual(self.stored(loan).status, LoanStatus.OVERDUE)
+
+    def test_waiver_waits_for_a_return_and_is_allowed(self) -> None:
+        loan, fine = self.late_loan_with_fine()
+
+        outcome = self.race(lambda: self.bring_back(loan), lambda: self.waive(fine))
+
+        self.assertIsInstance(outcome, LibraryFine)
+        stored = self.only_fine()
+        self.assertEqual(
+            (stored.status, stored.amount), (LibraryFineStatus.WAIVED, Decimal("50.00"))
+        )
+
+    def test_return_during_a_batch_waits_without_deadlock(self) -> None:
+        """The return starts once the batch holds its loans, before it inserts their fines."""
+        loan = self.loan_due(-5)
+        returning: list[Future] = []
+
+        def contender() -> BookIssue:
+            try:
+                with tenant_atomic(self.tenant.id):
+                    return self.bring_back(loan)
+            finally:
+                connections.close_all()  # this thread's own connection
+
+        pool = ThreadPoolExecutor(max_workers=1)
+        self.addCleanup(pool.shutdown)
+
+        def sync_after_return_starts(
+            *, issues: list[BookIssue], as_of: datetime.date
+        ) -> OverdueFineSync:
+            returning.append(pool.submit(contender))
+            self.wait_until_blocked(returning[0])
+            return sync_overdue_fines(issues=issues, as_of=as_of)
+
+        with mock.patch.object(tasks, "sync_overdue_fines", sync_after_return_starts):
+            changed = self.run_job()
+        returning[0].result(timeout=LOCK_WAIT_SECONDS)
+
+        self.assertEqual(changed, 2)  # the loan and its fine
+        self.assertEqual(self.stored(loan).status, LoanStatus.RETURNED)
+        self.assertEqual(self.only_fine().amount, Decimal("50.00"))

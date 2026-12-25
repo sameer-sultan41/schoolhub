@@ -6,6 +6,7 @@ Factories other modules own are re-exported, so a library test imports from one 
 from __future__ import annotations
 
 import datetime
+from decimal import Decimal
 
 import factory
 
@@ -25,6 +26,8 @@ from apps.library.models import (
     BookCopy,
     BookIssue,
     BookTitle,
+    LibraryFine,
+    LibraryFineType,
     LibraryMember,
     MemberType,
 )
@@ -44,6 +47,7 @@ __all__ = [
     "CampusFactory",
     "FeeHeadFactory",
     "FileFactory",
+    "LibraryFineFactory",
     "LibraryMemberFactory",
     "TenantFactory",
     "UserFactory",
@@ -103,6 +107,14 @@ class BookIssueFactory(factory.django.DjangoModelFactory):
 
     issued_on = datetime.date(2026, 4, 1)
     due_on = datetime.date(2026, 4, 15)
+
+
+class LibraryFineFactory(factory.django.DjangoModelFactory):
+    class Meta:
+        model = LibraryFine
+
+    fine_type = LibraryFineType.DAMAGE
+    amount = Decimal("50.00")
 
 
 def make_campus(tenant, **fields):
@@ -185,4 +197,15 @@ def make_loan(member: LibraryMember, copy: BookCopy, **fields) -> BookIssue:
     with tenant_context(member.tenant_id):
         return BookIssueFactory(
             tenant=member.tenant, library_member=member, book_copy=copy, **fields
+        )
+
+
+def make_fine(loan: BookIssue, **fields) -> LibraryFine:
+    """A fine row only: the loan's own state is not checked."""
+    with tenant_context(loan.tenant_id):
+        return LibraryFineFactory(
+            tenant=loan.tenant,
+            book_issue=loan,
+            library_member=loan.library_member,
+            **fields,
         )

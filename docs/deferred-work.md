@@ -13,11 +13,15 @@ either this file or `project-status.md`.
 - **Library, what the catalogue (PR A) and the plan leave out** ([ADR-0045](decisions/0045-library-fines-and-clearance.md), plan `docs/superpowers/plans/2026-12-22-library.md`).
   - **`book_copies.supplier_id`.** The entity spec has it, but the `suppliers` table belongs to inventory-assets and does not exist. Add the nullable foreign key in a library migration once that table is on `main`.
   - **An invoice for a single fine.** A fine posted to finance is billed on the student's next invoice run, and invoice generation reads only active enrolments. A student who leaves first is never billed for it. This needs a finance feature that invoices one fine.
-  - **Loan notices by push and SMS.** The module doc planned them, but neither adapter exists. `library.book-issued` goes in-app and by email; add the channels when the adapters ship.
+  - **Loan notices by push and SMS.** The module doc planned them, but neither adapter exists. `library.book-issued`, `library.due-reminder`, `library.overdue-fine` and `library.fine-posted` go in-app and by email; add the channels when the adapters ship.
   - **Campus deletion does not look at library copies.** Deleting a campus is a soft delete, so its copies keep pointing at it. School-organization needs a check it can ask other modules to answer.
   - **The unrouted `student_management/transfers/services.py` runs no exit steps.** Its `complete_transfer` is a copy nothing calls. If it is ever routed, it must lock the student and call `exit_hooks.run_exit_handlers` for an outgoing transfer, as `student_management/services.py` does; otherwise a transferred student keeps an active library membership.
   - **A graduate can be a borrower again.** Graduation suspends the membership but leaves `Student.status` `active`, so a librarian can set the member back to `active`, or create one, and lend to someone who has left. Closing this needs the students module to record that a student has graduated.
-  - **The audit `before` value can be stale.** For a loan action or a limits-only member `PATCH` it is read before the row lock, so two simultaneous changes can record the same old value. The record itself stays correct.
+  - **The audit `before` value can be stale.** For a loan action, a fine edit, waiver or posting, or a limits-only member `PATCH`, it is read before the row lock, so two simultaneous changes can record the same old value. The record itself stays correct.
+  - **A stored `overdue` can outlast a time-zone change.** If a school's time zone moves back a date just after the nightly job stored `overdue`, a loan due that day keeps the stored value until it is renewed, returned or lost. The API works the status out from the dates and reports it correctly. The family does not get a second overdue notice when the loan is overdue again.
+  - **Domain events.** The module doc plans `library.book.issued`, `library.book.overdue` and `library.fine.posted`, but the repository has no event bus or webhook delivery to send them through. Notifications and audit rows cover today's consumers; emit the events when that delivery exists.
+  - **Fee reminders still run for suspended schools.** `send_fee_reminders` in `fees_finance/tasks.py` visits every school through the same sweep as the library's nightly job, with no status check. A suspended or deprovisioned school's families still get invoice reminders, and its invoices still become overdue. Finance needs to decide whether to skip schools that are not operational, as the library job does.
+  - **Invoice generation locks more fines than it bills.** It locks the pending fines of every student the fee structure covers before it skips the ones already billed for the period. A waiver or edit of a skipped student's fine waits for the run and then succeeds. Working out who is already billed before reading the fines would avoid the wait.
 
 - **Website & CMS, what PR A (the foundation) and the plan leave out** ([ADR-0038](decisions/0038-website-content-blocks-and-schema-validated-sections.md), plan `docs/superpowers/plans/2026-11-15-website-cms.md`). Each item is written here by the PR that skips it, and deleted by the one that ships it.
   - **The renderer's enquiry form still posts as a contact submission** (`subject="Admission enquiry"`). The admissions endpoint now exists (`POST /api/v1/public/admissions/enquiries`, admissions PR D); the renderer switches to it, with the Turnstile widget, in the admissions website PR (PR E).
@@ -2037,10 +2041,10 @@ first_name, id) > (<previous chunk's last row>) ORDER BY last_name, first_name, 
   own small follow-up (a backend field plus a client "create anyway" affordance).
 
 - **`waive_clearance` has no UI control on `/students`' withdraw dialog.**
-  An unreturned library book now blocks a withdrawal, and the API accepts `waive_clearance` from
+  An unreturned library book or an unsettled library fine blocks a withdrawal, and the API accepts `waive_clearance` from
   a caller holding `students.withdrawal.approve`, but `withdrawStudent`
   (`students-dashboard-phase1` Task 3) always sends `waiveClearance: false`. Until the checkbox
-  exists, the book must be returned or marked lost first. It ships with the library dashboard
+  exists, the book must be returned or marked lost, and its fines paid or waived, first. It ships with the library dashboard
   (PR G of `docs/superpowers/plans/2026-12-22-library.md`).
 
 - ~~**`/students`' directory filters stop at search/status/campus/house**~~ **Closed by students

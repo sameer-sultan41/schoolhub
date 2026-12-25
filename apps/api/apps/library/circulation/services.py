@@ -1,7 +1,7 @@
 """Business rules for `book_issues`: issue, return, renew and lost.
 
-Every path locks in one order: person, member, copy, loan, title. This module alone sets or clears
-a copy's `issued` status.
+Every path locks in one order: person, member, copy, loan, fine, title. This module alone sets or
+clears a copy's `issued` status.
 """
 
 from __future__ import annotations
@@ -16,6 +16,12 @@ from rest_framework.exceptions import NotFound
 
 from apps.library import notifications
 from apps.library.duplicates import violated_constraint
+from apps.library.fines.services import (
+    draft_damage_fine,
+    draft_lost_fine,
+    fine_blocker,
+    sync_overdue_fine,
+)
 from apps.library.models import (
     LOAN_OPEN_COPY_UNIQUE,
     OPEN_LOAN_STATUSES,
@@ -68,6 +74,9 @@ def issue_blockers(member: LibraryMember) -> list[str]:
     on_loan = BookIssue.objects.filter(library_member=member, status__in=OPEN_LOAN_STATUSES).count()
     if on_loan >= member.max_books:
         blockers.append(f"This member already has {on_loan} of {member.max_books} books on loan.")
+    unpaid = fine_blocker(member)
+    if unpaid is not None:
+        blockers.append(unpaid)
     return blockers
 
 
@@ -184,14 +193,18 @@ def _lock_open_loan(issue_id: UUID) -> BookIssue:
 def return_copy(*, issue_id: UUID, condition: str, actor_id: UUID) -> BookIssue:
     """End a loan. A damaged copy leaves circulation; any other is available again."""
     loan = _lock_open_loan(issue_id)
+    today = school_today()
     loan.status = LoanStatus.RETURNED
-    loan.returned_on = school_today()
+    loan.returned_on = today
     loan.condition_on_return = condition
     loan.updated_by = actor_id
     loan.save(
         update_fields=["status", "returned_on", "condition_on_return", "updated_by", "updated_at"]
     )
+    sync_overdue_fine(issue=loan, as_of=today)
     damaged = condition == ReturnCondition.DAMAGED
+    if damaged:
+        draft_damage_fine(issue=loan, actor_id=actor_id)
     _move_copy(
         loan.book_copy,
         status=CopyStatus.DAMAGED if damaged else CopyStatus.AVAILABLE,
@@ -219,9 +232,11 @@ def renew_issue(*, issue_id: UUID, actor_id: UUID) -> BookIssue:
             {"non_field": f"Renewing today would not extend this loan. It is due on {loan.due_on}."}
         )
     loan.due_on = due_on
+    # The nightly job announces the move from issued to overdue, so a new period starts issued.
+    loan.status = LoanStatus.ISSUED
     loan.renewals_count += 1
     loan.updated_by = actor_id
-    loan.save(update_fields=["due_on", "renewals_count", "updated_by", "updated_at"])
+    loan.save(update_fields=["due_on", "status", "renewals_count", "updated_by", "updated_at"])
     return loan
 
 
@@ -232,5 +247,7 @@ def mark_lost(*, issue_id: UUID, actor_id: UUID) -> BookIssue:
     loan.status = LoanStatus.LOST
     loan.updated_by = actor_id
     loan.save(update_fields=["status", "updated_by", "updated_at"])
+    sync_overdue_fine(issue=loan, as_of=school_today())
+    draft_lost_fine(issue=loan, actor_id=actor_id)
     _move_copy(loan.book_copy, status=CopyStatus.LOST, actor_id=actor_id)
     return loan

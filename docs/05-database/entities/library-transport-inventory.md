@@ -94,9 +94,9 @@ Circulation transactions: issue → renew → return lifecycle per copy.
 | due_on | date | NO | — | `issued_on + member.max_loan_days`; librarian override audited; a renewal sets today + `max_loan_days` |
 | returned_on | date | YES | — | |
 | renewals_count | smallint | NO | `0` | Capped by tenant policy |
-| status | varchar(10) | NO | `'issued'` | Enum: `issued`, `overdue`, `returned`, `lost`. The API derives `overdue` from `due_on`, so an open row past its date reads `overdue` while still stored as `issued` |
+| status | varchar(10) | NO | `'issued'` | Enum: `issued`, `overdue`, `returned`, `lost`. The API derives `overdue` from `due_on`, so an open row past its date reads `overdue` while still stored as `issued`. The nightly job stores `overdue`; a renewal stores `issued` again |
 | condition_on_return | varchar(10) | NO | `''` | Enum: `good`, `fair`, `damaged`; `''` until returned |
-| last_notified_on | date | YES | — | Day of the last due or overdue reminder, so the nightly job sends one a day |
+| last_notified_on | date | YES | — | School-local day of the last due reminder or overdue notice, so a second run on the same day sends no second reminder |
 
 Indexes: partial UNIQUE `(tenant_id, book_copy_id) WHERE status IN ('issued','overdue')`; `(tenant_id, library_member_id, status)`; `(tenant_id, due_on) WHERE returned_on IS NULL`.
 Relationships: N:1 `book_copies`; N:1 `library_members`; 1:N `library_fines`.
@@ -110,13 +110,14 @@ Fines assessed by the library; collection happens in fees-finance after posting.
 | book_issue_id | uuid | NO | — | FK → `book_issues.id` |
 | library_member_id | uuid | NO | — | FK → `library_members.id` (denormalized for member statements) |
 | fine_type | varchar(10) | NO | — | Enum: `overdue`, `lost`, `damage` |
-| amount | numeric(12,2) | NO | — | Per-day rate × days (capped) or replacement cost |
-| status | varchar(10) | NO | `'pending'` | Enum: `pending`, `posted`, `paid`, `waived` |
+| amount | numeric(12,2) | NO | — | CHECK ≥ 0. Overdue: per-day rate × days (capped). Lost: the copy's purchase price, or 0. Damage: 0 until priced |
+| status | varchar(10) | NO | `'pending'` | Enum: `pending`, `posted`, `waived`. `paid` is computed from finance, never stored ([ADR-0045](../../decisions/0045-library-fines-and-clearance.md)) |
+| assessed_by | uuid | YES | — | FK → `users.id`; the last person who set the amount, null when the system did |
 | posted_fine_id | uuid | YES | — | FK → `fines.id` ([`finance.md`](finance.md)); set on posting, idempotent |
-| waived_by | uuid | YES | — | FK → `users.id`; must differ from assessor |
-| waived_reason | text | YES | — | Required when waived |
+| waived_by | uuid | YES | — | FK → `users.id`; must differ from `assessed_by` |
+| waived_reason | text | NO | `''` | Required when waived |
 
-Indexes: `(tenant_id, library_member_id, status)`; UNIQUE `(posted_fine_id)` where not null.
+Indexes: `(tenant_id, library_member_id, status)`; on live rows, UNIQUE `(tenant_id, book_issue_id, fine_type)` and UNIQUE `(tenant_id, posted_fine_id)` where not null.
 Relationships: N:1 `book_issues`; N:1 `library_members`; 1:1 finance `fines` once posted.
 
 ## Transport

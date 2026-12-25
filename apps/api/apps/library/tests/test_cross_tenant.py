@@ -10,6 +10,8 @@ from apps.library.models import (
     BookIssue,
     BookTitle,
     CopyStatus,
+    LibraryFine,
+    LibraryFineStatus,
     LibraryMember,
     LoanStatus,
 )
@@ -23,6 +25,7 @@ from apps.library.tests.factories import (
     make_category,
     make_copy,
     make_fee_head,
+    make_fine,
     make_loan,
     make_member,
     make_staff,
@@ -266,3 +269,44 @@ class CrossTenantCirculationTests(LibraryAPITestCase):
         rows = self.client.get("/api/v1/library-catalogue").json()["data"]
 
         self.assertEqual([row["title"] for row in rows], ["OWN"])
+
+
+class CrossTenantFineTests(LibraryAPITestCase):
+    def setUp(self) -> None:
+        super().setUp()
+        self.allow_everything()
+        self.other = TenantFactory()
+        enable_feature(self.other, "module.library")
+        self.foreign_loan = make_loan(
+            make_member(self.other), make_copy(make_title(self.other)), status=LoanStatus.RETURNED
+        )
+        self.foreign_fine = make_fine(self.foreign_loan)
+
+    def test_fines_reach_nothing(self) -> None:
+        url = f"/api/v1/library-fines/{self.foreign_fine.pk}"
+
+        for query in ({}, {"member_id": str(self.foreign_loan.library_member_id)}):
+            with self.subTest(query=query):
+                self.assertEqual(self.client.get("/api/v1/library-fines", query).json()["data"], [])
+        self.assertEqual(self.client.get(url).status_code, 404)
+        self.assertEqual(self.client.patch(url, {"amount": "1.00"}, format="json").status_code, 404)
+        for action, body in (("waive", {"reason": "Goodwill"}), ("post", {})):
+            with self.subTest(action=action):
+                response = self.client.post(f"{url}:{action}", body, format="json")
+                self.assertEqual(response.status_code, 404)
+        with tenant_context(self.other.id):
+            stored = LibraryFine.objects.get(pk=self.foreign_fine.pk)
+        self.assertEqual(
+            (stored.status, stored.amount), (LibraryFineStatus.PENDING, self.foreign_fine.amount)
+        )
+
+    def test_another_schools_loan_cannot_be_fined(self) -> None:
+        body = {
+            "book_issue_id": str(self.foreign_loan.pk),
+            "fine_type": "damage",
+            "amount": "10.00",
+        }
+        response = self.client.post("/api/v1/library-fines", body, format="json")
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(self.field_errors(response), {"book_issue_id"})
