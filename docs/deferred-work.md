@@ -2961,6 +2961,20 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
   finance has no live expense for it, but its order stays as it is and its amount still counts as billed.
 - **Invoice lines.** A supplier invoice bills an order as a whole. The three-way match shows billing as
   a total, not per order line.
+- **An Idempotency-Key on `POST /stock-requests` and `POST /stock-adjustments`.** Neither takes one,
+  so a retry after a lost answer can create a second one. Both wait for a person before stock moves,
+  and the lists are read again after a failure, so the first one shows.
+- **An issue that arrives very late.** After a lost answer the next issue starts from what the server
+  says is owed. If the first request reaches the server only after that read, both are stored, never
+  more than was asked for. Keeping the key per request across dialogs would close this.
+- **A version check on stock counts.** `PATCH /stock-audits/{id}/items` replaces a count whatever it
+  was. The dashboard reads the sheet just before it saves and asks when a count has changed, so only
+  two saves within the same moment can still replace each other. The API would need the count that
+  each line was typed over.
+- **The signed-in user's staff id.** `GET /auth/me` does not return it, so the requests screen reads
+  it from the user's latest request to hide Approve on their own.
+- **Stock counts of more than 2,000 items.** The sheet lists the first 2,000 and tells the user to
+  count by category.
 - **The audit variance report.** `GET /stock-audits` and its items carry the differences; the
   shrinkage trend and the export come with the module's reports.
 - **Other pending adjustments on the approver's screen.** An adjustment requested between a count

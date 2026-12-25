@@ -975,6 +975,16 @@
 - **Mistake.** The inventory settings form started from the cached settings, which another screen had read, and ignored the refetch that followed. The approval tiers go out as one list, so ticking one role would have put back tiers a colleague had just changed. The module doc promised the opposite, because "send only what changed" holds between fields and not inside a list (inventory PR G, caught in review). Its action dialogs also refreshed on success only, so a refusal left the page offering the same action.
 - **Check.** Pass the live record to every edit form, and test two refetches: one into an untouched form, one into an edited form. For each field sent as a whole list, say what happens when the server's copy changes during the edit. Give each action dialog an `onError` that reads the record again, and test what the page offers after a refusal.
 
+### L171. A form's picker must list something for every role that may submit it
+
+- **Mistake.** The stock request form took its campuses from `GET /campuses`. A teacher holds that key, but `assigned` scope makes the list empty, so the one role the form was built for could not send it. The tests passed because their mock gave every role the same campuses (inventory PR H, caught in review).
+- **Check.** For each role that holds the form's create key, ask what each picker's endpoint returns at that role's default scope. Where it can be empty, serve the choices from the same rule the create service checks, and test the form with the general list empty.
+
+### L172. After a lost answer, neither a new key nor an old row
+
+- **Mistake.** The issue dialog could be closed or edited after a failure, and the next open took what was owed from the list's row under a new `Idempotency-Key`, so the same stock could be issued twice (inventory PR H, caught in review).
+- **Check.** For each write that cannot be undone, try: slow answer then close, lost answer then edit, lost answer then close and reopen. Hold the dialog while it is under way, lock what was sent until an answer comes, and start the next attempt from a fresh read.
+
 ## 4. Adding a lesson
 
 1. Number it next (`L14`) and give it a short title that states the rule.
