@@ -54,7 +54,8 @@ class AskUnderTokenAuthTests(APITransactionTestCase):
 
         def complete(**kwargs):
             in_transaction.append(connection.in_atomic_block)
-            return ok_result(json.dumps({**filters, "confidence": 1}))
+            # The model answers with the short key it was sent, never the id.
+            return ok_result(json.dumps({**filters, "category_id": "c1", "confidence": 1}))
 
         with mock.patch.object(fake_provider, "complete", side_effect=complete):
             response = self.client.post(
