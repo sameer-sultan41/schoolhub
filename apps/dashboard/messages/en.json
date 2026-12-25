@@ -2474,7 +2474,7 @@
       "summary": "The bell schedule every week grid is built on: teaching periods, breaks and their times.",
       "break": "Break",
       "teaching": "Teaching",
-      "everyWorkingDay": "Every working day",
+      "everyDay": "Every day",
       "columns": {
         "time": "Time",
         "kind": "Kind",

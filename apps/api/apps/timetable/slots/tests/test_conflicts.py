@@ -566,7 +566,7 @@ class PeriodWeekdayTests(ConflictEngineTestCase):
         self.assertNotIn("period_not_on_weekday", self.types(self.run_engine()))
 
     def test_a_null_weekdays_period_runs_every_day(self) -> None:
-        """Null means "the tenant's working days" — it never mismatches, the same
+        """Null means every day — it never mismatches, the same
         way a null campus never mismatches."""
         self.make_slot(day_of_week=3)
 

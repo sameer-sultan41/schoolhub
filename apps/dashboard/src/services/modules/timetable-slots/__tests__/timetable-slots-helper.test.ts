@@ -68,7 +68,7 @@ describe("visibleWeekdays and periodRunsOn", () => {
     ]);
   });
 
-  it("reads null or empty weekdays as every working day", () => {
+  it("reads null or empty weekdays as every day", () => {
     expect(periodRunsOn(null, 3)).toBe(true);
     expect(periodRunsOn([], 3)).toBe(true);
     expect(periodRunsOn([0, 2], 3)).toBe(false);

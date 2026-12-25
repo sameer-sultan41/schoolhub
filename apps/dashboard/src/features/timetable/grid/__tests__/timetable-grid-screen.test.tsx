@@ -163,6 +163,29 @@ describe("TimetableGridScreen", () => {
     expect(screen.queryByRole("button", { name: /^Fill/ })).not.toBeInTheDocument();
   });
 
+  it("draws no week until the working days are read", async () => {
+    mocked(svc.auth.fetchCurrentUser).mockResolvedValue(
+      buildUser([...BUILDER, "school.settings.view"]),
+    );
+    let answer: (calendar: { working_days: number[]; holidays: [] }) => void = () => undefined;
+    mocked(svc.schoolOrganization.fetchHolidayCalendar).mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    renderScreen();
+
+    await waitFor(() => {
+      expect(svc.timetableSlots.fetchSectionSlots).toHaveBeenCalled();
+    });
+    expect(screen.queryByRole("button", { name: /^Fill/ })).not.toBeInTheDocument();
+
+    answer({ working_days: [0, 1, 2, 3, 4, 5], holidays: [] });
+    expect(
+      await screen.findByRole("button", { name: "Fill Saturday · Period 1" }),
+    ).toBeInTheDocument();
+  });
+
   it("gives a pure draft a move handle, and a published cell none", async () => {
     renderScreen();
 

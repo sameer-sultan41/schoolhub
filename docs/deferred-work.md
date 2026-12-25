@@ -1276,6 +1276,8 @@ either this file or `project-status.md`.
 - **My timetable and the family's timetable start from Monday to Friday.** A Sunday to Thursday school sees
   a Friday column marked "Free" there. Families may not read the school calendar, so `/timetables/my`
   must send the working days.
+- **`Period.weekdays`' help text still says null means the working days.** It means every day. Correct it in
+  the next timetable migration, since changing the text needs one.
 - **The grid shows no weekly-target indicator.** `weekly_periods` on the curriculum and on an
   allocation is not checked by the conflict engine, and the grid doesn't count placed periods
   against it either; a "Mathematics 4 of 5" strip is a client-side follow-up.
