@@ -482,6 +482,37 @@ def scope_queryset(
     return queryset.filter(match)
 
 
+def own_or_wider_scope(
+    queryset: QuerySet[Any],
+    user: RbacUser,
+    *,
+    own: Q,
+    wider: str | AnyOf,
+    own_field: str | None = None,
+    campus_field: str | None = "campus_id",
+    campus_allows_null: bool = False,
+) -> QuerySet[Any]:
+    """The rows ``own`` matches, plus those the ``wider`` key's scope reaches.
+
+    For a resource everyone reads for themself and a manager reads for others: the view key's
+    own scope decides neither half, so a view role at `all` shows nobody else's rows.
+    ``own`` must not join a to-many relation, which would repeat a row.
+    """
+    reached = scope_queryset(
+        queryset,
+        user,
+        permission=wider,
+        own_field=own_field,
+        campus_field=campus_field,
+        campus_allows_null=campus_allows_null,
+    )
+    if reached is queryset:
+        return queryset
+    if reached.query.is_empty():
+        return queryset.filter(own)
+    return queryset.filter(own | Q(Exists(reached.filter(pk=OuterRef("pk")))))
+
+
 def _narrow_by_scope(
     queryset: QuerySet[Any],
     user: RbacUser,

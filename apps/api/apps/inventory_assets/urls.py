@@ -10,4 +10,9 @@ urlpatterns = [
     path("", include("apps.inventory_assets.asset_assignments.urls")),
     path("", include("apps.inventory_assets.asset_maintenance.urls")),
     path("", include("apps.inventory_assets.my_assets.urls")),
+    path("", include("apps.inventory_assets.stock_items.urls")),
+    path("", include("apps.inventory_assets.stock_movements.urls")),
+    path("", include("apps.inventory_assets.stock_adjustments.urls")),
+    path("", include("apps.inventory_assets.stock_requests.urls")),
+    path("", include("apps.inventory_assets.stock_audits.urls")),
 ]

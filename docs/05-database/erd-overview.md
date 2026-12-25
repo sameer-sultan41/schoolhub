@@ -16,7 +16,7 @@
 | [`entities/finance.md`](entities/finance.md) | Finance & payroll | fee_heads, fee_structures, fee_schedules, fee_invoices, fee_invoice_lines, discounts, scholarships, fines, payments, receipts, refunds, fee_vouchers, voucher_collection_imports, ledger_accounts, ledger_entries, expense_categories, expenses, budgets, salary_structures, salary_components, payroll_runs, payslips |
 | [`entities/admissions.md`](entities/admissions.md) | Admissions & lead management | admission_campaigns, enquiries, leads, applications, application_documents, application_document_uploads, interviews, admission_decisions |
 | [`entities/communication.md`](entities/communication.md) | Communication | announcements, notices, message_threads, messages, notification_templates, notifications, notification_preferences, delivery_logs |
-| [`entities/library-transport-inventory.md`](entities/library-transport-inventory.md) | Library, transport, inventory & assets | book_categories, book_titles, book_copies, library_members, book_issues, library_fines, library_stock_audits, library_stock_audit_scans, vehicles, drivers, routes, route_stops, student_transport_assignments, vehicle_maintenance, suppliers, asset_categories, assets, asset_assignments, asset_maintenance, stock_items, stock_movements, purchase_orders, purchase_order_items |
+| [`entities/library-transport-inventory.md`](entities/library-transport-inventory.md) | Library, transport, inventory & assets | book_categories, book_titles, book_copies, library_members, book_issues, library_fines, library_stock_audits, library_stock_audit_scans, vehicles, drivers, routes, route_stops, student_transport_assignments, vehicle_maintenance, suppliers, asset_categories, assets, asset_assignments, asset_maintenance, stock_items, stock_movements, stock_adjustments, stock_requests, stock_request_items, stock_audits, stock_audit_items, purchase_orders, purchase_order_items |
 | [`entities/website-cms.md`](entities/website-cms.md) | Website & CMS | website_settings, themes, website_pages, page_sections, navigation_menus, news_posts, school_events, gallery_albums, gallery_items, contact_submissions, seo_settings |
 | [`entities/documents.md`](entities/documents.md) | Certificates & documents | document_templates, generated_documents, certificate_approvals, issued_certificates, certificate_verification_routes |
 | [`entities/ai.md`](entities/ai.md) | AI gateway audit | ai_requests, ai_request_feedback |
@@ -183,6 +183,12 @@ erDiagram
     assets ||--o{ asset_assignments : "assigned via"
     assets ||--o{ asset_maintenance : "maintained by"
     stock_items ||--o{ stock_movements : "moved via"
+    stock_items ||--o{ stock_adjustments : "corrected by"
+    stock_requests ||--o{ stock_request_items : "itemized by"
+    stock_items ||--o{ stock_request_items : "requested as"
+    stock_audits ||--o{ stock_audit_items : "itemized by"
+    stock_items ||--o{ stock_audit_items : "counted as"
+    stock_audits |o--o{ stock_adjustments : "raises"
     purchase_order_items ||--o{ stock_movements : "received as"
 ```
 

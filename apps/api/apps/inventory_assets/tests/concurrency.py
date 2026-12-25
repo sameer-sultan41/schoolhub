@@ -51,6 +51,11 @@ class InventoryConcurrencyTestCase(APITransactionTestCase):
                 actor=self.user,
             ).before
 
+    def assert_says(self, response, field: str, issue: str) -> None:
+        self.assertEqual(response.status_code, 422, response.content)
+        (detail,) = response.json()["error"]["details"]
+        self.assertEqual((detail["field"], detail["issue"]), (field, issue))
+
     def in_thread(self, call: Callable):
         """``call``'s result; the thread's own connection is closed afterwards."""
         try:
@@ -75,16 +80,23 @@ class InventoryConcurrencyTestCase(APITransactionTestCase):
         """The response to a PATCH that has to wait while ``change`` is uncommitted."""
         return self._request_during(change, lambda: self.client.patch(url, body, format="json"))
 
-    def post_during(self, change: Callable[[], None], url: str, body: dict):
+    def post_during(self, change: Callable[[], None], url: str, body: dict, *, then=None, **extra):
         """The response to a POST that has to wait while ``change`` is uncommitted."""
-        return self._request_during(change, lambda: self.client.post(url, body, format="json"))
+        return self._request_during(
+            change, lambda: self.client.post(url, body, format="json", **extra), then=then
+        )
 
-    def _request_during(self, change: Callable[[], None], send: Callable):
+    def _request_during(
+        self, change: Callable[[], None], send: Callable, *, then: Callable | None = None
+    ):
+        """``then`` runs before the commit too, once the request is waiting."""
         with ThreadPoolExecutor(max_workers=1) as pool:
             with tenant_atomic(self.tenant.id):
                 change()
                 contending = pool.submit(self.in_thread, send)
                 self.wait_until_blocked(contending)
+                if then is not None:
+                    then()
             return contending.result(timeout=LOCK_WAIT_SECONDS)
 
 

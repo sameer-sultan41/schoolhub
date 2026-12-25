@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import datetime
 import uuid
+from decimal import Decimal
 
 import factory
 from django.utils import timezone
@@ -21,8 +22,19 @@ from apps.inventory_assets.models import (
     MaintenanceStatus,
     MaintenanceType,
     ReturnCondition,
+    StockAdjustment,
+    StockAdjustmentKind,
+    StockAudit,
+    StockAuditItem,
+    StockAuditStatus,
+    StockItem,
+    StockMovementType,
+    StockRequest,
+    StockRequestItem,
+    StockRequestStatus,
     Supplier,
 )
+from apps.inventory_assets.stock_movements.services import post_movement
 from apps.inventory_assets.uploads import ASSET_PHOTO
 from apps.school_organization.models import Campus
 from apps.school_organization.tests.factories import (
@@ -48,6 +60,7 @@ __all__ = [
     "CampusFactory",
     "RoomFactory",
     "StaffFactory",
+    "StockItemFactory",
     "SupplierFactory",
     "TenantFactory",
     "UserFactory",
@@ -70,6 +83,10 @@ __all__ = [
     "returned_assignment",
     "room",
     "staff_member",
+    "stock_adjustment",
+    "stock_audit",
+    "stock_item",
+    "stock_request",
     "supplier",
 ]
 
@@ -96,6 +113,16 @@ class AssetFactory(factory.django.DjangoModelFactory):
 
     asset_tag = factory.Sequence(lambda n: f"TAG-{n}")
     name = factory.Sequence(lambda n: f"Asset {n}")
+
+
+class StockItemFactory(factory.django.DjangoModelFactory):
+    """Pass ``campus``. The row holds no stock; `stock_item` adds it through the ledger."""
+
+    class Meta:
+        model = StockItem
+
+    name = factory.Sequence(lambda n: f"Stock item {n}")
+    unit = "pcs"
 
 
 def supplier(tenant, **fields) -> Supplier:
@@ -128,6 +155,94 @@ def disposed_asset(tenant, **fields) -> Asset:
         "disposal_reason": "Broken beyond repair",
     }
     return asset(tenant, status=AssetStatus.DISPOSED, **(details | fields))
+
+
+def stock_item(tenant, *, quantity=None, unit_cost=None, **fields) -> StockItem:
+    """A stock item holding ``quantity``; its own new campus unless ``campus`` is given."""
+    with tenant_context(tenant.id):
+        if "campus" not in fields:
+            fields["campus"] = CampusFactory(tenant=tenant)
+        item = StockItemFactory(tenant=tenant, **fields)
+        if quantity is not None:
+            post_movement(
+                item_id=item.pk,
+                movement_type=StockMovementType.ADJUSTMENT,
+                increase=True,
+                quantity=Decimal(quantity),
+                unit_price=None if unit_cost is None else Decimal(unit_cost),
+                reason="Opening balance",
+                actor_id=uuid.uuid4(),
+            )
+            item.refresh_from_db()
+        return item
+
+
+def stock_adjustment(tenant, **fields) -> StockAdjustment:
+    """A pending request of some other user to take 3 of 10 out, unless the fields say more."""
+    if "stock_item" not in fields:
+        fields["stock_item"] = stock_item(tenant, quantity=10)
+    values = {
+        "kind": StockAdjustmentKind.ADJUSTMENT,
+        "quantity_delta": Decimal(-3),
+        "reason": "Counted again",
+        "requested_by": uuid.uuid4(),
+    }
+    with tenant_context(tenant.id):
+        return StockAdjustment.objects.create(tenant=tenant, **(values | fields))
+
+
+def stock_audit(tenant, *, lines=None, **fields) -> StockAudit:
+    """An open audit of 10 uncounted pieces, unless the fields say more.
+
+    ``lines`` is a list of (stock item, counted quantity or None); a counted line expects the
+    balance of now. An ended status brings its end.
+    """
+    if lines is None:
+        lines = [(stock_item(tenant, quantity=10), None)]
+    if fields.get("status") in (StockAuditStatus.CLOSED, StockAuditStatus.CANCELED):
+        fields = {"closed_by": uuid.uuid4(), "closed_at": timezone.now()} | fields
+    with tenant_context(tenant.id):
+        if "campus" not in fields:
+            fields["campus"] = lines[0][0].campus
+        audit = StockAudit.objects.create(tenant=tenant, **fields)
+        for item, counted in lines:
+            count = {}
+            if counted is not None:
+                item.refresh_from_db()
+                count = {
+                    "expected_quantity": item.current_quantity,
+                    "counted_quantity": Decimal(counted),
+                    "counted_at": timezone.now(),
+                }
+            StockAuditItem.objects.create(
+                tenant=tenant, stock_audit=audit, stock_item=item, **count
+            )
+    return audit
+
+
+def stock_request(tenant, *, lines=None, **fields) -> StockRequest:
+    """A submitted request of a new staff member for 4 of 10, unless the fields say more.
+
+    ``lines`` is a list of (stock item, quantity). A decided status brings its decision.
+    """
+    if lines is None:
+        lines = [(stock_item(tenant, quantity=10), 4)]
+    if "campus" not in fields:
+        with tenant_context(tenant.id):
+            fields["campus"] = lines[0][0].campus
+    if "requested_by_staff" not in fields:
+        fields["requested_by_staff"] = staff_member(tenant, campus=fields["campus"])
+    if fields.get("status") in (StockRequestStatus.APPROVED, StockRequestStatus.REJECTED):
+        fields = {"decided_by": uuid.uuid4(), "decided_at": timezone.now()} | fields
+    if fields.get("status") == StockRequestStatus.REJECTED:
+        fields = {"decision_note": "Not this term"} | fields
+    with tenant_context(tenant.id):
+        request = StockRequest.objects.create(tenant=tenant, **fields)
+        for item, quantity in lines:
+            StockRequestItem.objects.create(
+                tenant=tenant, stock_request=request, stock_item=item, quantity=Decimal(quantity)
+            )
+    return request
 
 
 def staff_member(tenant, **fields) -> Staff:

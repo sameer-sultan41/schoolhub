@@ -11,12 +11,9 @@ from typing import Any
 from django.db import DataError, IntegrityError
 
 from apps.inventory_assets.assets.serializers import AssetSerializer
-from apps.inventory_assets.assets.services import (
-    UNKNOWN_CAMPUS,
-    prepare_new_asset,
-    refuse_duplicate_tag,
-)
+from apps.inventory_assets.assets.services import prepare_new_asset, refuse_duplicate_tag
 from apps.inventory_assets.models import AssetCategory
+from apps.inventory_assets.references import UNKNOWN_CAMPUS
 from apps.school_organization.models import Campus
 from apps.school_organization.services import campuses_by_code
 from core.api.exceptions import DomainRuleViolation

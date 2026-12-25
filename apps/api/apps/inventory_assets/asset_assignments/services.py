@@ -28,7 +28,9 @@ from apps.inventory_assets.models import (
     AssigneeType,
     AssignmentStatus,
 )
-from apps.staff_management.models import EXITED_EMPLOYMENT_STATUSES, Staff
+from apps.inventory_assets.notices import log_failed_notice
+from apps.inventory_assets.references import assert_can_receive, lock_staff
+from apps.staff_management.models import Staff
 from apps.timetable.models import Room
 from core.api.exceptions import DomainRuleViolation
 from core.notifications.services import Recipient, notify
@@ -78,7 +80,11 @@ def _lock_holder(handover: Handover) -> Staff | None:
     """The locked staff member, or None for a room, which is checked against the assets."""
     if (handover.staff_id is None) == (handover.room_id is None):
         raise DomainRuleViolation({"staff_id": "Choose either a staff member or a room."})
-    return _lock_staff(handover.staff_id) if handover.staff_id is not None else None
+    if handover.staff_id is None:
+        return None
+    staff = lock_staff(handover.staff_id)
+    assert_can_receive(staff)
+    return staff
 
 
 def _assign(
@@ -193,15 +199,6 @@ def _assert_after_last_return(assigned_on: datetime.date, *, assets: Sequence[As
             raise DomainRuleViolation({"assigned_on": message})
 
 
-def _lock_staff(staff_id: uuid.UUID) -> Staff:
-    staff = Staff.objects.alive().select_for_update(no_key=True).filter(pk=staff_id).first()
-    if staff is None:
-        raise DomainRuleViolation({"staff_id": "Choose an existing staff member."})
-    if staff.employment_status in EXITED_EMPLOYMENT_STATUSES:
-        raise DomainRuleViolation({"staff_id": "This staff member has left the school."})
-    return staff
-
-
 def _usable_room(room_id: uuid.UUID, *, assets: Sequence[Asset]) -> Room:
     """The active room; a missing one and one on another campus get the same answer."""
     room = Room.objects.alive().filter(pk=room_id, is_active=True).first()
@@ -217,15 +214,12 @@ def _notify_holder(staff: Staff, assignments: Sequence[AssetAssignment]) -> None
     """One notice for the whole handover; a failed notice never undoes it."""
     if staff.user_id is None:
         return
-    try:
-        with transaction.atomic():
-            notify(
-                notifications.ASSET_ASSIGNMENT,
-                tenant_id=staff.tenant_id,
-                recipients=[Recipient(user_id=staff.user_id)],
-                context={"asset.count": len(assignments)},
-                source_type="asset_assignment",
-                source_id=assignments[0].pk,
-            )
-    except Exception:
-        logger.exception("asset-assignment notification failed for %s", assignments[0].pk)
+    with log_failed_notice(logger, notifications.ASSET_ASSIGNMENT, assignments[0].pk):
+        notify(
+            notifications.ASSET_ASSIGNMENT,
+            tenant_id=staff.tenant_id,
+            recipients=[Recipient(user_id=staff.user_id)],
+            context={"asset.count": len(assignments)},
+            source_type="asset_assignment",
+            source_id=assignments[0].pk,
+        )

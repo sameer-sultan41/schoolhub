@@ -13708,6 +13708,261 @@ paths:
               schema:
                 $ref: '#/components/schemas/Interview'
           description: ''
+  /api/v1/inventory-stock-audits:
+    get:
+      operationId: inventory_stock_audits_list
+      description: Stock audits of the campuses in reach, each with how far its count
+        is.
+      parameters:
+      - in: query
+        name: campus_id
+        schema:
+          type: string
+          format: uuid
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - canceled
+          - closed
+          - counting
+        description: |-
+          * `counting` - Counting
+          * `closed` - Closed
+          * `canceled` - Canceled
+      tags:
+      - inventory-stock-audits
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedInventoryStockAuditList'
+          description: ''
+    post:
+      operationId: inventory_stock_audits_create
+      description: Stock audits of the campuses in reach, each with how far its count
+        is.
+      summary: Start a stock audit
+      tags:
+      - inventory-stock-audits
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StockAuditCreate'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/StockAuditCreate'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/StockAuditCreate'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InventoryStockAudit'
+          description: ''
+        '422':
+          description: A campus or category that cannot be used, nothing to count,
+            or an open audit that already covers the items.
+  /api/v1/inventory-stock-audits/{id}:
+    get:
+      operationId: inventory_stock_audits_retrieve
+      description: Stock audits of the campuses in reach, each with how far its count
+        is.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this stock audit.
+        required: true
+      tags:
+      - inventory-stock-audits
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InventoryStockAudit'
+          description: ''
+  /api/v1/inventory-stock-audits/{id}/items:
+    get:
+      operationId: inventory_stock_audits_items_list
+      description: The count sheet of the audit in the URL.
+      summary: List the items of a stock audit
+      parameters:
+      - in: query
+        name: counted
+        schema:
+          type: boolean
+        description: False lists the items that still have no count.
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: The stock audit.
+        required: true
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - inventory-stock-audits
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedStockAuditItemList'
+          description: ''
+    patch:
+      operationId: inventory_stock_audits_items_partial_update
+      description: The count sheet of the audit in the URL.
+      summary: Enter counts
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: The stock audit.
+        required: true
+      tags:
+      - inventory-stock-audits
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedStockAuditCount'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedStockAuditCount'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedStockAuditCount'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InventoryStockAudit'
+          description: ''
+        '422':
+          description: The audit is not open, or a line names an item that is not
+            on it, is listed twice or has a pending adjustment. No line is saved.
+  /api/v1/inventory-stock-audits/{id}:cancel:
+    post:
+      operationId: inventory_stock_audits_:cancel_create
+      description: Stock audits of the campuses in reach, each with how far its count
+        is.
+      summary: Cancel a stock audit
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - inventory-stock-audits
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InventoryStockAudit'
+          description: ''
+        '422':
+          description: The audit is not open.
+  /api/v1/inventory-stock-audits/{id}:close:
+    post:
+      operationId: inventory_stock_audits_:close_create
+      description: Stock audits of the campuses in reach, each with how far its count
+        is.
+      summary: Close a stock audit and request an adjustment per difference
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - inventory-stock-audits
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InventoryStockAudit'
+          description: ''
+        '422':
+          description: The audit is not open, or nothing was counted.
   /api/v1/inventory/settings:
     get:
       operationId: inventory_settings_retrieve
@@ -26387,6 +26642,198 @@ paths:
               schema:
                 $ref: '#/components/schemas/StaffQualification'
           description: ''
+  /api/v1/stock-adjustments:
+    get:
+      operationId: stock_adjustments_list
+      description: Changes of a stock balance that need a second user's approval.
+      parameters:
+      - in: query
+        name: campus_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: kind
+        schema:
+          type: string
+          enum:
+          - adjustment
+          - write_off
+        description: |-
+          * `adjustment` - Adjustment
+          * `write_off` - Write off
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - approved
+          - pending
+          - rejected
+        description: |-
+          * `pending` - Pending
+          * `approved` - Approved
+          * `rejected` - Rejected
+      - in: query
+        name: stock_audit_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: stock_item_id
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - stock-adjustments
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedStockAdjustmentList'
+          description: ''
+    post:
+      operationId: stock_adjustments_create
+      description: '`POST /stock-adjustments` — moves nothing until another user approves
+        it.'
+      summary: Request a stock adjustment or write-off
+      tags:
+      - stock-adjustments
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StockAdjustmentCreate'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/StockAdjustmentCreate'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/StockAdjustmentCreate'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockAdjustment'
+          description: ''
+        '422':
+          description: No such item, a change of zero, or a write-off that adds stock.
+  /api/v1/stock-adjustments/{id}:
+    get:
+      operationId: stock_adjustments_retrieve
+      description: Changes of a stock balance that need a second user's approval.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this stock adjustment.
+        required: true
+      tags:
+      - stock-adjustments
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockAdjustment'
+          description: ''
+  /api/v1/stock-adjustments/{id}:approve:
+    post:
+      operationId: stock_adjustments_:approve_create
+      description: '`POST /stock-adjustments/{id}:approve` — posts the movement.'
+      summary: Approve a stock adjustment
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - stock-adjustments
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockAdjustment'
+          description: ''
+        '422':
+          description: Already decided, requested by the caller, or not enough stock.
+  /api/v1/stock-adjustments/{id}:reject:
+    post:
+      operationId: stock_adjustments_:reject_create
+      description: '`POST /stock-adjustments/{id}:reject` — moves nothing.'
+      summary: Reject a stock adjustment
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - stock-adjustments
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StockAdjustmentReject'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/StockAdjustmentReject'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/StockAdjustmentReject'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockAdjustment'
+          description: ''
+        '422':
+          description: Already decided, or requested by the caller.
   /api/v1/stock-audits:
     get:
       operationId: stock_audits_list
@@ -26621,6 +27068,616 @@ paths:
               schema:
                 $ref: '#/components/schemas/StockAuditScan'
           description: ''
+  /api/v1/stock-catalog:
+    get:
+      operationId: stock_catalog_list
+      description: The stock items a staff member can request.
+      parameters:
+      - in: query
+        name: campus_id
+        schema:
+          type: string
+          format: uuid
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - stock-catalog
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedStockCatalogItemList'
+          description: ''
+  /api/v1/stock-items:
+    get:
+      operationId: stock_items_list
+      description: The consumables of each campus. One is deactivated through `status`,
+        never deleted.
+      parameters:
+      - in: query
+        name: asset_category_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: below_reorder
+        schema:
+          type: boolean
+        description: At or below the reorder level.
+      - in: query
+        name: campus_id
+        schema:
+          type: string
+          format: uuid
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - active
+          - inactive
+        description: |-
+          * `active` - Active
+          * `inactive` - Inactive
+      tags:
+      - stock-items
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedStockItemList'
+          description: ''
+    post:
+      operationId: stock_items_create
+      description: The consumables of each campus. One is deactivated through `status`,
+        never deleted.
+      tags:
+      - stock-items
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StockItem'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/StockItem'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/StockItem'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockItem'
+          description: ''
+  /api/v1/stock-items/{id}:
+    get:
+      operationId: stock_items_retrieve
+      description: The consumables of each campus. One is deactivated through `status`,
+        never deleted.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this stock item.
+        required: true
+      tags:
+      - stock-items
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockItem'
+          description: ''
+    patch:
+      operationId: stock_items_partial_update
+      description: The consumables of each campus. One is deactivated through `status`,
+        never deleted.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this stock item.
+        required: true
+      tags:
+      - stock-items
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedStockItem'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedStockItem'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedStockItem'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockItem'
+          description: ''
+  /api/v1/stock-movements:
+    get:
+      operationId: stock_movements_list
+      description: The stock ledger. A row is never edited or deleted; another movement
+        corrects it.
+      parameters:
+      - in: query
+        name: campus_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: date__gte
+        schema:
+          type: string
+          format: date
+        description: Moved on this day or later, in the school's time zone.
+      - in: query
+        name: date__lte
+        schema:
+          type: string
+          format: date
+        description: Moved on this day or earlier, in the school's time zone.
+      - in: query
+        name: movement_type
+        schema:
+          type: string
+          enum:
+          - adjustment
+          - issue_out
+          - purchase_in
+          - return_in
+          - transfer_in
+          - transfer_out
+          - write_off
+        description: |-
+          * `purchase_in` - Purchase in
+          * `issue_out` - Issue out
+          * `return_in` - Return in
+          * `adjustment` - Adjustment
+          * `transfer_in` - Transfer in
+          * `transfer_out` - Transfer out
+          * `write_off` - Write off
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: stock_item_id
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - stock-movements
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedStockMovementList'
+          description: ''
+    post:
+      operationId: stock_movements_create
+      description: '`POST /stock-movements` — issue to a staff member or take a return.'
+      summary: Issue stock or take it back
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+        description: A retry with the same key and body returns the first answer and
+          posts nothing.
+        required: true
+      tags:
+      - stock-movements
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StockMovementCreate'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/StockMovementCreate'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/StockMovementCreate'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockMovement'
+          description: ''
+        '422':
+          description: Not enough stock, a record that is refused, or a reused key.
+  /api/v1/stock-movements:transfer:
+    post:
+      operationId: stock_movements:transfer_create
+      description: '`POST /stock-movements:transfer` — out of one campus''s item,
+        into another''s.'
+      summary: Transfer stock to another campus
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+        description: A retry with the same key and body returns the first answer and
+          posts nothing.
+        required: true
+      tags:
+      - stock-movements:transfer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StockTransfer'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/StockTransfer'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/StockTransfer'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockTransferResult'
+          description: ''
+        '422':
+          description: Not enough stock, items that do not match, or a reused key.
+  /api/v1/stock-requests:
+    get:
+      operationId: stock_requests_list
+      description: 'Requests for consumables: staff read their own, the store and
+        approvers a campus''s.'
+      parameters:
+      - in: query
+        name: campus_id
+        schema:
+          type: string
+          format: uuid
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - approved
+          - canceled
+          - issued
+          - partially_issued
+          - rejected
+          - submitted
+        description: |-
+          * `submitted` - Submitted
+          * `approved` - Approved
+          * `rejected` - Rejected
+          * `partially_issued` - Partially issued
+          * `issued` - Issued
+          * `canceled` - Canceled
+      tags:
+      - stock-requests
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedStockRequestList'
+          description: ''
+    post:
+      operationId: stock_requests_create
+      description: '`POST /stock-requests` — for the caller''s own staff record; reserves
+        no stock.'
+      summary: Request stock
+      tags:
+      - stock-requests
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StockRequestCreate'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/StockRequestCreate'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/StockRequestCreate'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockRequest'
+          description: ''
+        '422':
+          description: The caller has no staff record, or a campus or item that cannot
+            be used.
+  /api/v1/stock-requests/{id}:
+    get:
+      operationId: stock_requests_retrieve
+      description: 'Requests for consumables: staff read their own, the store and
+        approvers a campus''s.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this stock request.
+        required: true
+      tags:
+      - stock-requests
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockRequest'
+          description: ''
+  /api/v1/stock-requests/{id}:approve:
+    post:
+      operationId: stock_requests_:approve_create
+      description: '`POST /stock-requests/{id}:approve` — lets the store issue it.'
+      summary: Approve a stock request
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - stock-requests
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockRequest'
+          description: ''
+        '422':
+          description: Not waiting for a decision, or the caller's own.
+  /api/v1/stock-requests/{id}:cancel:
+    post:
+      operationId: stock_requests_:cancel_create
+      description: '`POST /stock-requests/{id}:cancel` — by the requester, before
+        the first issue.'
+      summary: Cancel your own stock request
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - stock-requests
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockRequest'
+          description: ''
+        '422':
+          description: Already issued in part, or closed.
+  /api/v1/stock-requests/{id}:issue:
+    post:
+      operationId: stock_requests_:issue_create
+      description: '`POST /stock-requests/{id}:issue` — hands over every listed line,
+        or none.'
+      summary: Issue items of a stock request
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+        description: A retry with the same key and body returns the first answer and
+          posts nothing.
+        required: true
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - stock-requests
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StockRequestIssue'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/StockRequestIssue'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/StockRequestIssue'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockRequest'
+          description: ''
+        '409':
+          description: The request changed since the user opened it.
+        '422':
+          description: Not ready to issue, more than remains or is in stock, or a
+            key already used for another issue.
+  /api/v1/stock-requests/{id}:reject:
+    post:
+      operationId: stock_requests_:reject_create
+      description: '`POST /stock-requests/{id}:reject` — closes it with a reason.'
+      summary: Reject a stock request
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - stock-requests
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StockRequestReject'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/StockRequestReject'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/StockRequestReject'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockRequest'
+          description: ''
+        '422':
+          description: Not waiting for a decision, or the caller's own.
   /api/v1/student-attendance:
     get:
       operationId: student_attendance_list
@@ -39880,6 +40937,88 @@ components:
       - po_auto_approve_limit
       - po_no_pattern
       - stock_requests_need_approval
+    InventoryStockAudit:
+      type: object
+      description: Reads the counts `services.with_progress` adds.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        campus_id:
+          type: string
+          format: uuid
+          readOnly: true
+        campus_name:
+          type: string
+          readOnly: true
+        asset_category_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+          description: Null when the audit covers every category.
+        asset_category_name:
+          type: string
+          readOnly: true
+          nullable: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/InventoryStockAuditStatusEnum'
+          readOnly: true
+        started_at:
+          type: string
+          format: date-time
+          readOnly: true
+        closed_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        closed_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+          description: users(id).
+        item_count:
+          type: integer
+          readOnly: true
+        counted_count:
+          type: integer
+          readOnly: true
+        variance_count:
+          type: integer
+          readOnly: true
+          description: Counted items whose count differs from the balance.
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - asset_category_id
+      - asset_category_name
+      - campus_id
+      - campus_name
+      - closed_at
+      - closed_by
+      - counted_count
+      - created_at
+      - id
+      - item_count
+      - started_at
+      - status
+      - variance_count
+    InventoryStockAuditStatusEnum:
+      enum:
+      - counting
+      - closed
+      - canceled
+      type: string
+      description: |-
+        * `counting` - Counting
+        * `closed` - Closed
+        * `canceled` - Canceled
     InvitationAccept:
       type: object
       properties:
@@ -44769,6 +45908,27 @@ components:
                   type: integer
                 total_pages:
                   type: integer
+    PaginatedInventoryStockAuditList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/InventoryStockAudit'
+        meta:
+          type: object
+          properties:
+            pagination:
+              type: object
+              properties:
+                page:
+                  type: integer
+                page_size:
+                  type: integer
+                total_count:
+                  type: integer
+                total_pages:
+                  type: integer
     PaginatedIssuedCertificateList:
       type: object
       properties:
@@ -45651,6 +46811,27 @@ components:
                   nullable: true
                 page_size:
                   type: integer
+    PaginatedStockAdjustmentList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/StockAdjustment'
+        meta:
+          type: object
+          properties:
+            pagination:
+              type: object
+              properties:
+                page:
+                  type: integer
+                page_size:
+                  type: integer
+                total_count:
+                  type: integer
+                total_pages:
+                  type: integer
     PaginatedStockAuditCopyList:
       type: object
       properties:
@@ -45685,6 +46866,27 @@ components:
               - missing
               - unexpected
               - on_loan
+    PaginatedStockAuditItemList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/StockAuditItem'
+        meta:
+          type: object
+          properties:
+            pagination:
+              type: object
+              properties:
+                page:
+                  type: integer
+                page_size:
+                  type: integer
+                total_count:
+                  type: integer
+                total_pages:
+                  type: integer
     PaginatedStockAuditList:
       type: object
       properties:
@@ -45692,6 +46894,90 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/StockAudit'
+        meta:
+          type: object
+          properties:
+            pagination:
+              type: object
+              properties:
+                page:
+                  type: integer
+                page_size:
+                  type: integer
+                total_count:
+                  type: integer
+                total_pages:
+                  type: integer
+    PaginatedStockCatalogItemList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/StockCatalogItem'
+        meta:
+          type: object
+          properties:
+            pagination:
+              type: object
+              properties:
+                page:
+                  type: integer
+                page_size:
+                  type: integer
+                total_count:
+                  type: integer
+                total_pages:
+                  type: integer
+    PaginatedStockItemList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/StockItem'
+        meta:
+          type: object
+          properties:
+            pagination:
+              type: object
+              properties:
+                page:
+                  type: integer
+                page_size:
+                  type: integer
+                total_count:
+                  type: integer
+                total_pages:
+                  type: integer
+    PaginatedStockMovementList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/StockMovement'
+        meta:
+          type: object
+          properties:
+            pagination:
+              type: object
+              properties:
+                page:
+                  type: integer
+                page_size:
+                  type: integer
+                total_count:
+                  type: integer
+                total_pages:
+                  type: integer
+    PaginatedStockRequestList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/StockRequest'
         meta:
           type: object
           properties:
@@ -49612,6 +50898,79 @@ components:
           format: date-time
           readOnly: true
           nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+    PatchedStockAuditCount:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/StockAuditCountLine'
+    PatchedStockItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          maxLength: 150
+        sku:
+          type: string
+          maxLength: 50
+        asset_category_id:
+          type: string
+          format: uuid
+          nullable: true
+        unit:
+          type: string
+          description: Fixed after a movement and while an open record uses it.
+          maxLength: 20
+        campus_id:
+          type: string
+          format: uuid
+          description: Cannot change after creation.
+        storage_location:
+          type: string
+          maxLength: 100
+        reorder_level:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        current_quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          readOnly: true
+        unit_cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          readOnly: true
+          nullable: true
+          description: Moving average.
+        status:
+          $ref: '#/components/schemas/SupplierStatusEnum'
+        opening_quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          writeOnly: true
+          description: 'On create only: recorded as the first movement.'
+        opening_unit_cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          writeOnly: true
+          description: On create only, with an opening quantity.
         created_at:
           type: string
           format: date-time
@@ -55461,6 +56820,148 @@ components:
         * `application_started` - Application started
         * `converted` - Converted
         * `lost` - Lost
+    StockAdjustment:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        stock_item_id:
+          type: string
+          format: uuid
+          readOnly: true
+        stock_item_name:
+          type: string
+          readOnly: true
+        unit:
+          type: string
+          readOnly: true
+        campus_id:
+          type: string
+          format: uuid
+          readOnly: true
+        current_quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          readOnly: true
+          description: The item's balance now, not when the change was requested.
+        kind:
+          allOf:
+          - $ref: '#/components/schemas/StockAdjustmentKindEnum'
+          readOnly: true
+        quantity_delta:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          readOnly: true
+        reason:
+          type: string
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/StockAdjustmentStatusEnum'
+          readOnly: true
+        requested_by:
+          type: string
+          format: uuid
+          readOnly: true
+          description: users(id).
+        decided_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+          description: users(id).
+        decided_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        decision_note:
+          type: string
+          readOnly: true
+        movement_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        stock_audit_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+          description: The stock audit whose close raised it.
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - campus_id
+      - created_at
+      - current_quantity
+      - decided_at
+      - decided_by
+      - decision_note
+      - id
+      - kind
+      - movement_id
+      - quantity_delta
+      - reason
+      - requested_by
+      - status
+      - stock_audit_id
+      - stock_item_id
+      - stock_item_name
+      - unit
+    StockAdjustmentCreate:
+      type: object
+      properties:
+        stock_item_id:
+          type: string
+          format: uuid
+        kind:
+          $ref: '#/components/schemas/StockAdjustmentKindEnum'
+        quantity_delta:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          description: Negative to reduce the stock.
+        reason:
+          type: string
+          maxLength: 500
+      required:
+      - kind
+      - quantity_delta
+      - reason
+      - stock_item_id
+    StockAdjustmentKindEnum:
+      enum:
+      - adjustment
+      - write_off
+      type: string
+      description: |-
+        * `adjustment` - Adjustment
+        * `write_off` - Write off
+    StockAdjustmentReject:
+      type: object
+      properties:
+        decision_note:
+          type: string
+          maxLength: 500
+      required:
+      - decision_note
+    StockAdjustmentStatusEnum:
+      enum:
+      - pending
+      - approved
+      - rejected
+      type: string
+      description: |-
+        * `pending` - Pending
+        * `approved` - Approved
+        * `rejected` - Rejected
     StockAudit:
       type: object
       properties:
@@ -55589,6 +57090,39 @@ components:
       - id
       - shelf_location
       - status
+    StockAuditCountLine:
+      type: object
+      properties:
+        stock_item_id:
+          type: string
+          format: uuid
+        counted_quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          nullable: true
+          description: Null clears the count, so the item can be counted afresh.
+        note:
+          type: string
+          description: Left as it is when omitted.
+          maxLength: 500
+      required:
+      - counted_quantity
+      - stock_item_id
+    StockAuditCreate:
+      type: object
+      properties:
+        campus_id:
+          type: string
+          format: uuid
+        asset_category_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: Counts this category only, without its subcategories. Null
+            counts all.
+      required:
+      - campus_id
     StockAuditExport:
       type: object
       properties:
@@ -55613,6 +57147,60 @@ components:
           type: string
           format: date
           description: This day is included.
+    StockAuditItem:
+      type: object
+      properties:
+        stock_item_id:
+          type: string
+          format: uuid
+          readOnly: true
+        stock_item_name:
+          type: string
+          readOnly: true
+        unit:
+          type: string
+          readOnly: true
+        sku:
+          type: string
+          readOnly: true
+        expected_quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          readOnly: true
+          nullable: true
+          description: The balance when the count was entered.
+        counted_quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          readOnly: true
+          nullable: true
+        variance:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          readOnly: true
+          nullable: true
+          description: Counted minus expected; negative when stock is missing.
+        counted_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        note:
+          type: string
+          readOnly: true
+      required:
+      - counted_at
+      - counted_quantity
+      - expected_quantity
+      - note
+      - sku
+      - stock_item_id
+      - stock_item_name
+      - unit
+      - variance
     StockAuditReportRow:
       type: object
       properties:
@@ -55748,6 +57336,469 @@ components:
       - on_loan
       - scanned
       - unexpected
+    StockCatalogItem:
+      type: object
+      description: 'What any staff member may see of a stock item: no quantity, cost,
+        SKU or reorder data.'
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+        unit:
+          type: string
+          readOnly: true
+          description: For example pcs, box, ream or liter.
+        campus_id:
+          type: string
+          format: uuid
+          readOnly: true
+      required:
+      - campus_id
+      - id
+      - name
+      - unit
+    StockItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          maxLength: 150
+        sku:
+          type: string
+          maxLength: 50
+        asset_category_id:
+          type: string
+          format: uuid
+          nullable: true
+        unit:
+          type: string
+          description: Fixed after a movement and while an open record uses it.
+          maxLength: 20
+        campus_id:
+          type: string
+          format: uuid
+          description: Cannot change after creation.
+        storage_location:
+          type: string
+          maxLength: 100
+        reorder_level:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        current_quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          readOnly: true
+        unit_cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          readOnly: true
+          nullable: true
+          description: Moving average.
+        status:
+          $ref: '#/components/schemas/SupplierStatusEnum'
+        opening_quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          writeOnly: true
+          description: 'On create only: recorded as the first movement.'
+        opening_unit_cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          writeOnly: true
+          description: On create only, with an opening quantity.
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - campus_id
+      - created_at
+      - current_quantity
+      - id
+      - name
+      - unit
+      - unit_cost
+      - updated_at
+    StockMovement:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        stock_item_id:
+          type: string
+          format: uuid
+          readOnly: true
+        stock_item_name:
+          type: string
+          readOnly: true
+        unit:
+          type: string
+          readOnly: true
+        campus_id:
+          type: string
+          format: uuid
+          readOnly: true
+        movement_type:
+          allOf:
+          - $ref: '#/components/schemas/StockMovementMovementTypeEnum'
+          readOnly: true
+        quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          readOnly: true
+        quantity_delta:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          readOnly: true
+        unit_cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          readOnly: true
+          nullable: true
+          description: Price of this movement.
+        average_cost_after:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          readOnly: true
+          nullable: true
+        balance_after:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          readOnly: true
+        transfer_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+          description: Shared by the two rows of a transfer.
+        issued_to_staff_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        issued_to_staff_name:
+          type: string
+          readOnly: true
+          nullable: true
+        reference:
+          type: string
+          readOnly: true
+        reason:
+          type: string
+          readOnly: true
+        moved_at:
+          type: string
+          format: date-time
+          readOnly: true
+        created_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+      required:
+      - average_cost_after
+      - balance_after
+      - campus_id
+      - created_by
+      - id
+      - issued_to_staff_id
+      - issued_to_staff_name
+      - moved_at
+      - movement_type
+      - quantity
+      - quantity_delta
+      - reason
+      - reference
+      - stock_item_id
+      - stock_item_name
+      - transfer_id
+      - unit
+      - unit_cost
+    StockMovementCreate:
+      type: object
+      properties:
+        stock_item_id:
+          type: string
+          format: uuid
+        movement_type:
+          $ref: '#/components/schemas/StockMovementCreateMovementTypeEnum'
+        quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        issued_to_staff_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: Who received an issue, or brought a return back.
+        reference:
+          type: string
+          maxLength: 150
+      required:
+      - movement_type
+      - quantity
+      - stock_item_id
+    StockMovementCreateMovementTypeEnum:
+      enum:
+      - issue_out
+      - return_in
+      type: string
+      description: |-
+        * `issue_out` - Issue out
+        * `return_in` - Return in
+    StockMovementMovementTypeEnum:
+      enum:
+      - purchase_in
+      - issue_out
+      - return_in
+      - adjustment
+      - transfer_in
+      - transfer_out
+      - write_off
+      type: string
+      description: |-
+        * `purchase_in` - Purchase in
+        * `issue_out` - Issue out
+        * `return_in` - Return in
+        * `adjustment` - Adjustment
+        * `transfer_in` - Transfer in
+        * `transfer_out` - Transfer out
+        * `write_off` - Write off
+    StockRequest:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        requested_by_staff_id:
+          type: string
+          format: uuid
+          readOnly: true
+        requested_by_staff_name:
+          type: string
+          readOnly: true
+        campus_id:
+          type: string
+          format: uuid
+          readOnly: true
+        campus_name:
+          type: string
+          readOnly: true
+        needed_by:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+        purpose:
+          type: string
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/StockRequestStatusEnum'
+          readOnly: true
+        decided_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+          description: users(id).
+        decided_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        decision_note:
+          type: string
+          readOnly: true
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/StockRequestItem'
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - campus_id
+      - campus_name
+      - created_at
+      - decided_at
+      - decided_by
+      - decision_note
+      - id
+      - items
+      - needed_by
+      - purpose
+      - requested_by_staff_id
+      - requested_by_staff_name
+      - status
+      - updated_at
+    StockRequestCreate:
+      type: object
+      properties:
+        campus_id:
+          type: string
+          format: uuid
+        needed_by:
+          type: string
+          format: date
+          nullable: true
+        purpose:
+          type: string
+          maxLength: 500
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/StockRequestLine'
+      required:
+      - campus_id
+      - items
+    StockRequestIssue:
+      type: object
+      properties:
+        updated_at:
+          type: string
+          format: date-time
+          description: The `updated_at` of the request as the user saw it.
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/StockRequestLine'
+      required:
+      - items
+      - updated_at
+    StockRequestItem:
+      type: object
+      properties:
+        item_id:
+          type: string
+          format: uuid
+          readOnly: true
+        item_name:
+          type: string
+          readOnly: true
+        unit:
+          type: string
+          readOnly: true
+        quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          readOnly: true
+        issued_quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          readOnly: true
+      required:
+      - issued_quantity
+      - item_id
+      - item_name
+      - quantity
+      - unit
+    StockRequestLine:
+      type: object
+      properties:
+        item_id:
+          type: string
+          format: uuid
+          description: A stock item.
+        quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+      required:
+      - item_id
+      - quantity
+    StockRequestReject:
+      type: object
+      properties:
+        decision_note:
+          type: string
+          maxLength: 500
+      required:
+      - decision_note
+    StockRequestStatusEnum:
+      enum:
+      - submitted
+      - approved
+      - rejected
+      - partially_issued
+      - issued
+      - canceled
+      type: string
+      description: |-
+        * `submitted` - Submitted
+        * `approved` - Approved
+        * `rejected` - Rejected
+        * `partially_issued` - Partially issued
+        * `issued` - Issued
+        * `canceled` - Canceled
+    StockTransfer:
+      type: object
+      properties:
+        from_item_id:
+          type: string
+          format: uuid
+        to_item_id:
+          type: string
+          format: uuid
+          description: The same SKU and unit, on another campus.
+        quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        reason:
+          type: string
+          maxLength: 500
+      required:
+      - from_item_id
+      - quantity
+      - to_item_id
+    StockTransferResult:
+      type: object
+      properties:
+        outgoing:
+          allOf:
+          - $ref: '#/components/schemas/StockMovement'
+          readOnly: true
+        incoming:
+          allOf:
+          - $ref: '#/components/schemas/StockMovement'
+          readOnly: true
+      required:
+      - incoming
+      - outgoing
     Student:
       type: object
       properties:

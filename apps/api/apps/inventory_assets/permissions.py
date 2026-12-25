@@ -60,6 +60,43 @@ registry.register(
     ("store_keeper",),
 )
 
+registry.register(
+    "inventory.stock-item.view",
+    "View stock items, their balances and costs.",
+    # The roles that approve stock changes, not only the one that keeps the store.
+    (*STORE_ROLES, "school_owner"),
+)
+registry.register("inventory.stock-item.create", "Create stock items.", ("store_keeper",))
+registry.register("inventory.stock-item.update", "Edit stock items.", ("store_keeper",))
+registry.register("inventory.stock-movement.view", "View stock movements.", STORE_ROLES)
+registry.register(
+    "inventory.stock-movement.create",
+    "Issue, take back and transfer stock.",
+    ("store_keeper",),
+)
+registry.register(
+    "inventory.stock-movement.adjust",
+    "Request stock adjustments and write-offs.",
+    ("store_keeper",),
+)
+registry.register(
+    "inventory.stock-adjustment.view",
+    "View stock adjustments.",
+    (*STORE_ROLES, "school_owner"),
+)
+registry.register(
+    "inventory.stock-adjustment.approve",
+    "Approve or reject stock adjustments another user requested.",
+    ("school_admin", "school_owner"),
+)
+registry.register("inventory.stock-audit.view", "View stock audits.", STORE_ROLES)
+registry.register("inventory.stock-audit.create", "Start stock audits.", ("store_keeper",))
+registry.register(
+    "inventory.stock-audit.update",
+    "Enter the counts of a stock audit, close it and cancel it.",
+    ("store_keeper",),
+)
+
 # Only ever the caller's own items, whatever scope the role is given.
 ALL_STAFF = tuple(role for role in ALL_TENANT_ROLES if role not in PORTAL_ROLES)
 
@@ -68,4 +105,22 @@ registry.register(
 )
 registry.register(
     "inventory.custody.report-fault", "Report a fault on an asset assigned to yourself.", ALL_STAFF
+)
+registry.register(
+    "inventory.stock-request.view",
+    "View the stock catalog and your own stock requests.",
+    ALL_STAFF,
+)
+registry.register(
+    "inventory.stock-request.create", "Request stock and cancel your own request.", ALL_STAFF
+)
+registry.register(
+    "inventory.stock-request.fulfil",
+    "View the stock requests of a campus and issue their items.",
+    ("store_keeper",),
+)
+registry.register(
+    "inventory.stock-request.approve",
+    "View the stock requests of a campus and approve or reject them.",
+    ("school_admin",),
 )

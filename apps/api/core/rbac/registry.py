@@ -81,6 +81,8 @@ EXTRA_ACTIONS = frozenset(
         "invite",
         # `inventory.custody.report-fault`: staff report a fault on an item they hold.
         "report-fault",
+        # `inventory.stock-request.fulfil`: the store hands over what a staff request asked for.
+        "fulfil",
     }
 )
 

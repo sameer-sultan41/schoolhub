@@ -6,10 +6,13 @@ Columns: docs/05-database/entities/library-transport-inventory.md. The module's 
 
 from __future__ import annotations
 
+from decimal import Decimal
+
 from django.db import models
 from django.db.models.functions import Lower, Upper
+from django.utils import timezone
 
-from core.tenancy.models import TenantOwnedModel
+from core.tenancy.models import AppendOnlyTenantModel, TenantOwnedModel
 
 
 class SupplierStatus(models.TextChoices):
@@ -367,3 +370,478 @@ class AssetMaintenance(TenantOwnedModel):
 
     def __str__(self) -> str:
         return f"{self.asset_id} {self.maintenance_type} {self.status}"
+
+
+class StockItemStatus(models.TextChoices):
+    ACTIVE = "active", "Active"
+    INACTIVE = "inactive", "Inactive"
+
+
+class StockItem(TenantOwnedModel):
+    """A consumable kept on one campus; each campus that stocks it has its own row."""
+
+    name = models.CharField(max_length=150)
+    sku = models.CharField(max_length=50, blank=True, default="")
+    asset_category = models.ForeignKey(
+        AssetCategory, on_delete=models.PROTECT, null=True, blank=True, related_name="stock_items"
+    )
+    unit = models.CharField(max_length=20, help_text="For example pcs, box, ream or liter.")
+    campus = models.ForeignKey(
+        # Named, not "+": the campus delete guard never sees a hidden relation.
+        "school_organization.Campus",
+        on_delete=models.PROTECT,
+        related_name="stock_items",
+    )
+    storage_location = models.CharField(max_length=100, blank=True, default="")
+    reorder_level = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    # Written by `stock_movements/services.py` only (ADR-0048).
+    current_quantity = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    unit_cost = models.DecimalField(
+        max_digits=12, decimal_places=2, null=True, blank=True, help_text="Moving average."
+    )
+    status = models.CharField(
+        max_length=10, choices=StockItemStatus.choices, default=StockItemStatus.ACTIVE
+    )
+
+    class Meta:
+        db_table = "stock_items"
+        ordering = ["name", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                "tenant",
+                "campus",
+                Upper("sku"),
+                name="stock_items_sku_unique",
+                condition=~models.Q(sku=""),
+            ),
+            models.CheckConstraint(
+                condition=models.Q(current_quantity__gte=0, reorder_level__gte=0)
+                & (models.Q(unit_cost__isnull=True) | models.Q(unit_cost__gte=0)),
+                name="stock_items_amounts_not_negative",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["tenant", "campus"], name="stock_items_campus_idx"),
+            models.Index(
+                fields=["tenant"],
+                name="stock_items_reorder_idx",
+                condition=models.Q(current_quantity__lte=models.F("reorder_level")),
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return self.name
+
+
+class StockMovementType(models.TextChoices):
+    PURCHASE_IN = "purchase_in", "Purchase in"
+    ISSUE_OUT = "issue_out", "Issue out"
+    RETURN_IN = "return_in", "Return in"
+    ADJUSTMENT = "adjustment", "Adjustment"
+    TRANSFER_IN = "transfer_in", "Transfer in"
+    TRANSFER_OUT = "transfer_out", "Transfer out"
+    WRITE_OFF = "write_off", "Write off"
+
+
+# An adjustment is in neither: it can go both ways.
+INCOMING_MOVEMENT_TYPES = (
+    StockMovementType.PURCHASE_IN,
+    StockMovementType.RETURN_IN,
+    StockMovementType.TRANSFER_IN,
+)
+OUTGOING_MOVEMENT_TYPES = (
+    StockMovementType.ISSUE_OUT,
+    StockMovementType.TRANSFER_OUT,
+    StockMovementType.WRITE_OFF,
+)
+
+
+class StockMovement(AppendOnlyTenantModel):
+    """One change of a stock item's balance. A correction is another movement."""
+
+    stock_item = models.ForeignKey(StockItem, on_delete=models.PROTECT, related_name="movements")
+    movement_type = models.CharField(max_length=15, choices=StockMovementType.choices)
+    quantity = models.DecimalField(max_digits=12, decimal_places=2)
+    quantity_delta = models.DecimalField(max_digits=12, decimal_places=2)
+    unit_cost = models.DecimalField(
+        max_digits=12, decimal_places=2, null=True, blank=True, help_text="Price of this movement."
+    )
+    average_cost_after = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    balance_after = models.DecimalField(max_digits=12, decimal_places=2)
+    transfer_id = models.UUIDField(
+        null=True, blank=True, help_text="Shared by the two rows of a transfer."
+    )
+    issued_to_staff = models.ForeignKey(
+        "staff_management.Staff",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="+",
+        help_text="Who received an issue, or brought a return back.",
+    )
+    reference = models.CharField(max_length=150, blank=True, default="")
+    reason = models.TextField(blank=True, default="")
+    # Blank for the postings no client request makes; the unique key skips those.
+    request_key = models.CharField(max_length=80, blank=True, default="")
+    # Read from the clock under the item's lock, so it follows the order of the balances.
+    moved_at = models.DateTimeField()
+
+    class Meta:
+        db_table = "stock_movements"
+        ordering = ["-moved_at", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["tenant", "request_key", "stock_item", "movement_type"],
+                name="stock_movements_request_key_unique",
+                condition=~models.Q(request_key=""),
+            ),
+            models.CheckConstraint(
+                condition=models.Q(quantity__gt=0, balance_after__gte=0),
+                name="stock_movements_quantity_positive",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(
+                    movement_type__in=(*INCOMING_MOVEMENT_TYPES, StockMovementType.ADJUSTMENT),
+                    quantity_delta=models.F("quantity"),
+                )
+                | models.Q(
+                    movement_type__in=(*OUTGOING_MOVEMENT_TYPES, StockMovementType.ADJUSTMENT),
+                    quantity_delta=-models.F("quantity"),
+                ),
+                name="stock_movements_delta_matches_type",
+            ),
+        ]
+        indexes = [
+            models.Index(
+                fields=["tenant", "stock_item", "-moved_at"], name="stock_movements_item_idx"
+            ),
+            models.Index(fields=["tenant", "movement_type"], name="stock_movements_type_idx"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.stock_item_id} {self.movement_type} {self.quantity_delta}"
+
+
+class StockAdjustmentKind(models.TextChoices):
+    ADJUSTMENT = "adjustment", "Adjustment"
+    WRITE_OFF = "write_off", "Write off"
+
+
+class StockAdjustmentStatus(models.TextChoices):
+    PENDING = "pending", "Pending"
+    APPROVED = "approved", "Approved"
+    REJECTED = "rejected", "Rejected"
+
+
+class StockAdjustment(TenantOwnedModel):
+    """A requested change of a stock balance; its movement is posted when another user approves."""
+
+    stock_item = models.ForeignKey(StockItem, on_delete=models.PROTECT, related_name="adjustments")
+    kind = models.CharField(max_length=15, choices=StockAdjustmentKind.choices)
+    quantity_delta = models.DecimalField(max_digits=12, decimal_places=2)
+    reason = models.TextField(blank=True, default="")
+    status = models.CharField(
+        max_length=10, choices=StockAdjustmentStatus.choices, default=StockAdjustmentStatus.PENDING
+    )
+    requested_by = models.UUIDField(help_text="users(id).")
+    decided_by = models.UUIDField(null=True, blank=True, help_text="users(id).")
+    decided_at = models.DateTimeField(null=True, blank=True)
+    decision_note = models.TextField(blank=True, default="")
+    # No database constraint: its check locks the movement, which an append-only table refuses.
+    movement = models.OneToOneField(
+        StockMovement,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="+",
+        db_constraint=False,
+    )
+    # The stock audit whose close raised it.
+    stock_audit = models.ForeignKey(
+        "StockAudit", on_delete=models.PROTECT, null=True, blank=True, related_name="adjustments"
+    )
+
+    class Meta:
+        db_table = "stock_adjustments"
+        ordering = ["-created_at", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["tenant", "stock_audit", "stock_item"],
+                condition=models.Q(stock_audit__isnull=False),
+                name="stock_adjustments_audit_item_unique",
+            ),
+            models.CheckConstraint(
+                condition=~models.Q(quantity_delta=0), name="stock_adjustments_delta_not_zero"
+            ),
+            models.CheckConstraint(
+                condition=~models.Q(kind=StockAdjustmentKind.WRITE_OFF)
+                | models.Q(quantity_delta__lt=0),
+                name="stock_adjustments_write_off_reduces",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(reason__regex=r"\S"), name="stock_adjustments_reason_not_blank"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(decided_by__isnull=True)
+                | ~models.Q(decided_by=models.F("requested_by")),
+                name="stock_adjustments_two_people",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(
+                    status=StockAdjustmentStatus.PENDING,
+                    decided_by__isnull=True,
+                    decided_at__isnull=True,
+                    decision_note="",
+                    movement__isnull=True,
+                )
+                | models.Q(
+                    status=StockAdjustmentStatus.APPROVED,
+                    decided_by__isnull=False,
+                    decided_at__isnull=False,
+                    movement__isnull=False,
+                )
+                | models.Q(
+                    status=StockAdjustmentStatus.REJECTED,
+                    decided_by__isnull=False,
+                    decided_at__isnull=False,
+                    decision_note__regex=r"\S",
+                    movement__isnull=True,
+                ),
+                name="stock_adjustments_decision_complete",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["tenant", "status"], name="stock_adjustments_status_idx"),
+            models.Index(fields=["tenant", "stock_item"], name="stock_adjustments_item_idx"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.stock_item_id} {self.kind} {self.quantity_delta} {self.status}"
+
+
+class StockRequestStatus(models.TextChoices):
+    SUBMITTED = "submitted", "Submitted"
+    APPROVED = "approved", "Approved"
+    REJECTED = "rejected", "Rejected"
+    PARTIALLY_ISSUED = "partially_issued", "Partially issued"
+    ISSUED = "issued", "Issued"
+    CANCELED = "canceled", "Canceled"
+
+
+# Something may still be issued on these.
+OPEN_REQUEST_STATUSES = (
+    StockRequestStatus.SUBMITTED,
+    StockRequestStatus.APPROVED,
+    StockRequestStatus.PARTIALLY_ISSUED,
+)
+
+
+class StockRequest(TenantOwnedModel):
+    """A staff member's request for consumables from the store of one campus."""
+
+    requested_by_staff = models.ForeignKey(
+        "staff_management.Staff", on_delete=models.PROTECT, related_name="+"
+    )
+    campus = models.ForeignKey(
+        # Named, not "+": the campus delete guard never sees a hidden relation.
+        "school_organization.Campus",
+        on_delete=models.PROTECT,
+        related_name="stock_requests",
+    )
+    needed_by = models.DateField(null=True, blank=True)
+    purpose = models.TextField(blank=True, default="")
+    status = models.CharField(
+        max_length=20, choices=StockRequestStatus.choices, default=StockRequestStatus.SUBMITTED
+    )
+    decided_by = models.UUIDField(null=True, blank=True, help_text="users(id).")
+    decided_at = models.DateTimeField(null=True, blank=True)
+    decision_note = models.TextField(blank=True, default="")
+
+    class Meta:
+        db_table = "stock_requests"
+        ordering = ["-created_at", "id"]
+        constraints = [
+            # Issued and canceled requests carry a decision only if the school required one.
+            models.CheckConstraint(
+                condition=models.Q(
+                    status__in=[
+                        StockRequestStatus.SUBMITTED,
+                        StockRequestStatus.PARTIALLY_ISSUED,
+                        StockRequestStatus.ISSUED,
+                        StockRequestStatus.CANCELED,
+                    ],
+                    decided_by__isnull=True,
+                    decided_at__isnull=True,
+                    decision_note="",
+                )
+                | models.Q(
+                    status__in=[
+                        StockRequestStatus.APPROVED,
+                        StockRequestStatus.PARTIALLY_ISSUED,
+                        StockRequestStatus.ISSUED,
+                        StockRequestStatus.CANCELED,
+                    ],
+                    decided_by__isnull=False,
+                    decided_at__isnull=False,
+                    decision_note="",
+                )
+                | models.Q(
+                    status=StockRequestStatus.REJECTED,
+                    decided_by__isnull=False,
+                    decided_at__isnull=False,
+                    decision_note__regex=r"\S",
+                ),
+                name="stock_requests_decision_complete",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["tenant", "campus", "status"], name="stock_requests_campus_idx"),
+            models.Index(fields=["tenant", "requested_by_staff"], name="stock_requests_staff_idx"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.requested_by_staff_id} {self.status}"
+
+
+class StockRequestItem(TenantOwnedModel):
+    """One stock item on a request, and how much of it was handed over."""
+
+    stock_request = models.ForeignKey(StockRequest, on_delete=models.PROTECT, related_name="items")
+    stock_item = models.ForeignKey(StockItem, on_delete=models.PROTECT, related_name="+")
+    quantity = models.DecimalField(max_digits=12, decimal_places=2)
+    issued_quantity = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+
+    class Meta:
+        db_table = "stock_request_items"
+        ordering = ["created_at", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["tenant", "stock_request", "stock_item"],
+                name="stock_request_items_item_unique",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(quantity__gt=0), name="stock_request_items_quantity_positive"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(
+                    issued_quantity__gte=0, issued_quantity__lte=models.F("quantity")
+                ),
+                name="stock_request_items_issued_within",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["tenant", "stock_request"], name="stock_request_items_req_idx"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.stock_item_id} {self.issued_quantity}/{self.quantity}"
+
+
+class StockAuditStatus(models.TextChoices):
+    COUNTING = "counting", "Counting"
+    CLOSED = "closed", "Closed"
+    CANCELED = "canceled", "Canceled"
+
+
+class StockAudit(TenantOwnedModel):
+    """A physical count of the stock of one campus, or of one asset category there."""
+
+    campus = models.ForeignKey(
+        # Named, not "+": the campus delete guard never sees a hidden relation.
+        "school_organization.Campus",
+        on_delete=models.PROTECT,
+        related_name="stock_audits",
+    )
+    asset_category = models.ForeignKey(
+        AssetCategory, on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    status = models.CharField(
+        max_length=10, choices=StockAuditStatus.choices, default=StockAuditStatus.COUNTING
+    )
+    started_at = models.DateTimeField(default=timezone.now)
+    closed_at = models.DateTimeField(null=True, blank=True)
+    closed_by = models.UUIDField(null=True, blank=True, help_text="users(id).")
+
+    class Meta:
+        db_table = "stock_audits"
+        ordering = ["-started_at", "id"]
+        constraints = [
+            # `nulls_distinct=False`: two open audits of every category collide.
+            models.UniqueConstraint(
+                fields=["tenant", "campus", "asset_category"],
+                condition=models.Q(status=StockAuditStatus.COUNTING),
+                nulls_distinct=False,
+                name="stock_audits_one_open",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(
+                    status=StockAuditStatus.COUNTING,
+                    closed_at__isnull=True,
+                    closed_by__isnull=True,
+                )
+                | models.Q(
+                    status__in=[StockAuditStatus.CLOSED, StockAuditStatus.CANCELED],
+                    closed_at__isnull=False,
+                    closed_by__isnull=False,
+                ),
+                name="stock_audits_closing_complete",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["tenant", "campus", "status"], name="stock_audits_campus_idx"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.campus_id} {self.started_at:%Y-%m-%d} {self.status}"
+
+
+class StockAuditItem(TenantOwnedModel):
+    """One stock item on the count sheet of an audit."""
+
+    stock_audit = models.ForeignKey(StockAudit, on_delete=models.PROTECT, related_name="items")
+    stock_item = models.ForeignKey(StockItem, on_delete=models.PROTECT, related_name="+")
+    # The balance when the count was entered, so later movements are not part of the variance.
+    expected_quantity = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    counted_quantity = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    counted_at = models.DateTimeField(null=True, blank=True)
+    note = models.TextField(blank=True, default="")
+
+    class Meta:
+        db_table = "stock_audit_items"
+        ordering = ["created_at", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["tenant", "stock_audit", "stock_item"],
+                name="stock_audit_items_item_unique",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(
+                    expected_quantity__isnull=True,
+                    counted_quantity__isnull=True,
+                    counted_at__isnull=True,
+                )
+                | models.Q(
+                    expected_quantity__isnull=False,
+                    counted_quantity__isnull=False,
+                    counted_at__isnull=False,
+                ),
+                name="stock_audit_items_count_complete",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(counted_quantity__gte=0),
+                name="stock_audit_items_counted_not_negative",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["tenant", "stock_item"], name="stock_audit_items_item_idx"),
+        ]
+
+    @property
+    def variance(self) -> Decimal | None:
+        """What was counted above (or, negative, below) the balance; None until counted."""
+        if self.counted_quantity is None or self.expected_quantity is None:
+            return None
+        return self.counted_quantity - self.expected_quantity
+
+    def __str__(self) -> str:
+        return f"{self.stock_item_id} {self.counted_quantity}/{self.expected_quantity}"

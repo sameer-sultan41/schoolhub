@@ -1,4 +1,8 @@
-"""What other apps may import from inventory-assets (ADR-0013)."""
+"""What other apps may import from inventory-assets (ADR-0013).
+
+A caller that posts to several stock items locks the staff row first, if it names one, then all
+the items in one `lock_items` call (id order), and only then posts.
+"""
 
 from __future__ import annotations
 
@@ -15,7 +19,33 @@ from apps.inventory_assets.models import (
     Supplier,
     SupplierStatus,
 )
+from apps.inventory_assets.stock_adjustments.services import request_adjustment
+from apps.inventory_assets.stock_movements.services import (
+    Posting,
+    issue_stock,
+    lock_items,
+    post_movement,
+    record_posting,
+    record_transfer,
+    transfer_stock,
+)
 from core.api.exceptions import DomainRuleViolation
+
+__all__ = [
+    "AssetSummary",
+    "Posting",
+    "SupplierSummary",
+    "asset_summaries",
+    "issue_stock",
+    "lock_items",
+    "post_movement",
+    "record_posting",
+    "record_transfer",
+    "request_adjustment",
+    "resolve_supplier",
+    "supplier_summaries",
+    "transfer_stock",
+]
 
 
 @dataclass(frozen=True)

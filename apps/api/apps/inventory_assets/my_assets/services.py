@@ -21,6 +21,7 @@ from apps.inventory_assets.models import (
     AssetMaintenance,
     AssignmentStatus,
 )
+from apps.inventory_assets.notices import log_failed_notice
 from core.notifications.services import Recipient, notify
 from core.rbac.permissions import holders_reaching_campus
 
@@ -60,23 +61,20 @@ def report_fault(asset: Asset, *, description: str, reporter_id: uuid.UUID) -> A
 def _notify_keepers(record: AssetMaintenance, *, reporter_id: uuid.UUID) -> None:
     """Tell who can act on it at the asset's campus; a failed notice never undoes the report."""
     asset = record.asset
-    try:
-        with transaction.atomic():
-            keepers = holders_reaching_campus(
-                "inventory.maintenance.update",
-                tenant_id=record.tenant_id,
-                campus_id=asset.campus_id,
-            )
-            recipients = [Recipient(user_id=pk) for pk in keepers if pk != reporter_id]
-            if not recipients:
-                return
-            notify(
-                notifications.ASSET_FAULT,
-                tenant_id=record.tenant_id,
-                recipients=recipients,
-                context={"asset.tag": asset.asset_tag},
-                source_type="asset_maintenance",
-                source_id=record.pk,
-            )
-    except Exception:
-        logger.exception("asset-fault notification failed for %s", record.pk)
+    with log_failed_notice(logger, notifications.ASSET_FAULT, record.pk):
+        keepers = holders_reaching_campus(
+            "inventory.maintenance.update",
+            tenant_id=record.tenant_id,
+            campus_id=asset.campus_id,
+        )
+        recipients = [Recipient(user_id=pk) for pk in keepers if pk != reporter_id]
+        if not recipients:
+            return
+        notify(
+            notifications.ASSET_FAULT,
+            tenant_id=record.tenant_id,
+            recipients=recipients,
+            context={"asset.tag": asset.asset_tag},
+            source_type="asset_maintenance",
+            source_id=record.pk,
+        )
