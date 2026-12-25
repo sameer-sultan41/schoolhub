@@ -356,6 +356,7 @@ describe("inventory reports", () => {
     await renderReports("/inventory/reports");
 
     expect(await screen.findByText(/more than 1,000 rows.*Narrow the dates/)).toBeInTheDocument();
+    expect(screen.getByText("Too large to show")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^Export/ })).not.toBeInTheDocument();
   });
 });

@@ -271,7 +271,7 @@ test.describe("a store keeper reading and exporting reports", () => {
     const state = stubReports(mockApi, { rowLimit: 1 });
     await inventoryReportsPage.goto();
 
-    await expect(page.getByText("Too large to show — export instead")).toBeVisible();
+    await expect(page.getByText("Too large to show")).toBeVisible();
     await inventoryReportsPage.exportButton("XLSX").click();
     await expect.poll(() => state.exports.map((call) => call.params)).toEqual([{ format: "xlsx" }]);
   });

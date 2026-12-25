@@ -7799,7 +7799,7 @@
         "description": "The end date comes before the start date."
       },
       "tooLarge": {
-        "title": "Too large to show — export instead",
+        "title": "Too large to show",
         "description": "This report has more than {limit, number} rows, which is too many to show here. Export it as a file instead.",
         "noExport": "This report has more than {limit, number} rows, which is too many to show here. Narrow the dates or filters, or ask for export access."
       },

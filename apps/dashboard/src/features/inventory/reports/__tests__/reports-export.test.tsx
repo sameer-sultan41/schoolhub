@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { downloadFile } from "@/lib/helpers";
 import type { BackgroundJobRecord } from "@/services/modules/jobs/jobs-service";
 import { CAMPUS_ID } from "@/services/modules/inventory/assets/__tests__/assets-fixtures";
+import { pick } from "@/test-fixtures/list-screen";
 
 import {
   EXPORT,
@@ -125,6 +126,40 @@ describe("inventory report export", () => {
     });
     expect(toast.error).toHaveBeenCalledTimes(1);
     expect(downloadFile).not.toHaveBeenCalled();
+  });
+
+  it("downloads a running export under its own name after another report is opened", async () => {
+    let finish: (record: BackgroundJobRecord) => void = () => undefined;
+    fetchJob.mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    const user = await renderReports(REPORT_URL, EXPORT);
+    await user.click(await exportCsv());
+    await waitFor(() => {
+      expect(fetchJob).toHaveBeenCalledTimes(1);
+    });
+    // The next report never loads, so nothing of the first one stays on screen.
+    reports.fetchReport.mockReturnValue(new Promise(() => undefined));
+    await pick(user, "Report", "Stock valuation");
+    expect(await screen.findByText("Running the report…")).toBeInTheDocument();
+    finish(job({}));
+
+    await waitFor(() => {
+      expect(downloadFile).toHaveBeenCalledWith(
+        "https://files.example/report.csv",
+        "inventory-report-asset-register.csv",
+      );
+    });
+  });
+
+  it("disables the export while the dates can't run", async () => {
+    await renderReports(
+      "/inventory/reports?kind=procurement&from=2026-12-02&to=2026-12-01",
+      EXPORT,
+    );
+    expect(await exportCsv()).toBeDisabled();
   });
 
   it("starts no second export while the first is running", async () => {

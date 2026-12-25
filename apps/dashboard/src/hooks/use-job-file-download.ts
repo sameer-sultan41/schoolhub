@@ -58,7 +58,9 @@ export function useJobFileDownload<TArgs = void>({
   fetchDownloadUrl,
 }: UseJobFileDownloadOptions<TArgs>): JobFileDownload<TArgs> {
   const tErrors = useTranslations("errors");
-  const [jobId, setJobId] = useState<string | null>(null);
+  // The name is the one asked for at the start: the caller's may change while the job runs.
+  const [started, setStarted] = useState<{ jobId: string; filename: string } | null>(null);
+  const jobId = started?.jobId ?? null;
   // The job whose terminal outcome (download or failure toast) was already handled, so a
   // re-render — even one that changes `messages` — can never act on it twice.
   const handledJobIdRef = useRef<string | null>(null);
@@ -66,9 +68,9 @@ export function useJobFileDownload<TArgs = void>({
   const trigger = useMutation({
     // Not `mutationFn: start` — TanStack passes a second (context) argument, which would
     // reach a `start` that happens to take an optional second parameter.
-    mutationFn: (args: TArgs) => start(args),
-    onSuccess: (accepted) => {
-      setJobId(accepted.jobId);
+    mutationFn: (request: { args: TArgs; filename: string }) => start(request.args),
+    onSuccess: (accepted, request) => {
+      setStarted({ jobId: accepted.jobId, filename: request.filename });
     },
     onError: (error: unknown) => {
       toast.error(resolveErrorMessage(error, tErrors, messages.startFailed));
@@ -109,7 +111,7 @@ export function useJobFileDownload<TArgs = void>({
       result: finished.result,
     }),
     onSuccess: ({ url, result }) => {
-      downloadFile(url, filename);
+      downloadFile(url, started?.filename ?? filename);
       toast.success(messages.success(result));
     },
     onError: (error: unknown) => {
@@ -132,7 +134,7 @@ export function useJobFileDownload<TArgs = void>({
   return {
     run: (args: TArgs) => {
       if (isStalled) resume();
-      else trigger.mutate(args);
+      else trigger.mutate({ args, filename });
     },
     isBusy: trigger.isPending || isDownloadPending || (hasActiveJob && !isStalled),
     isStalled,

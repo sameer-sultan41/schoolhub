@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { Card, CardContent, EmptyState, Skeleton } from "@schoolhub/ui";
 import { CalendarX } from "lucide-react";
 
-import { Toolbar, ToolbarHeading } from "@/app/(app)/shell/toolbar";
+import { Toolbar, ToolbarActions, ToolbarHeading } from "@/app/(app)/shell/toolbar";
 import { LoadErrorCard } from "@/components/load-error-card";
 import { ReportExportButtons } from "@/components/reports/report-export-buttons";
 import { useIntentKeys } from "@/features/inventory/shared/use-intent-keys";
@@ -21,6 +21,7 @@ import {
   toInventoryReportParams,
 } from "@/services/modules/inventory/inventory-reports/inventory-reports-helper";
 import { INVENTORY_QUERY_MODULE } from "@/services/shared/inventory";
+import type { ReportFormat } from "@/services/shared/report-export";
 import { ReportForm } from "./report-form";
 import { ReportTable } from "./report-table";
 import { ReportTooLargeCard } from "./report-too-large-card";
@@ -38,7 +39,6 @@ export function ReportsHome() {
   const tErrors = useTranslations("errors");
   const { data: user } = useCurrentUser();
   const form = useReportForm();
-  // Held here, above the buttons: they unmount with the report they export.
   const withKey = useIntentKeys();
   const { query } = form;
   const params = query ? { kind: query.kind, ...toInventoryReportParams(query) } : {};
@@ -48,19 +48,15 @@ export function ReportsHome() {
     queryFn: query ? () => Services.inventoryReports.fetchReport(query) : skipToken,
   });
 
-  const exportButtons =
-    query && hasPermission(user, "inventory.report.export") ? (
-      <ReportExportButtons
-        module={INVENTORY_QUERY_MODULE}
-        start={(format) =>
-          withKey(JSON.stringify({ ...params, format }), (key) =>
-            Services.inventoryReports.exportReport(query, format, key),
-          )
-        }
-        filenameFor={(format) => inventoryReportFilename(query, format)}
-        fetchDownloadUrl={({ jobId }) => Services.inventoryReports.fetchExportDownloadUrl(jobId)}
-      />
-    ) : undefined;
+  const canExport = hasPermission(user, "inventory.report.export");
+
+  function startExport(format: ReportFormat): Promise<{ jobId: string }> {
+    // Not reached from the buttons: they are disabled while there is no report to export.
+    if (query === null) return Promise.reject(new Error("No report to export"));
+    return withKey(JSON.stringify({ ...params, format }), (key) =>
+      Services.inventoryReports.exportReport(query, format, key),
+    );
+  }
 
   function results() {
     if (query === null) {
@@ -78,7 +74,7 @@ export function ReportsHome() {
     }
     const rowLimit = inventoryReportRowLimit(report.error);
     if (rowLimit !== null) {
-      return <ReportTooLargeCard rowLimit={rowLimit} exportButtons={exportButtons} />;
+      return <ReportTooLargeCard rowLimit={rowLimit} canExport={canExport} />;
     }
     if (report.isError) {
       return (
@@ -111,7 +107,6 @@ export function ReportsHome() {
           report={report.data}
           pagination={form.pagination}
           onPaginationChange={form.onPaginationChange}
-          actions={exportButtons}
         />
       </>
     );
@@ -121,6 +116,21 @@ export function ReportsHome() {
     <>
       <Toolbar>
         <ToolbarHeading title={t("reports.title")} description={t("reports.summary")} />
+        {/* Outside the results, which unmount while another report loads: a running export has to
+         * keep polling to download its file. */}
+        {canExport && (
+          <ToolbarActions>
+            <ReportExportButtons
+              module={INVENTORY_QUERY_MODULE}
+              start={startExport}
+              filenameFor={(format) => (query ? inventoryReportFilename(query, format) : "")}
+              disabledReason={query ? undefined : t("reports.invalid.title")}
+              fetchDownloadUrl={({ jobId }) =>
+                Services.inventoryReports.fetchExportDownloadUrl(jobId)
+              }
+            />
+          </ToolbarActions>
+        )}
       </Toolbar>
       <div className="space-y-4">
         <ReportForm values={form.values} fields={form.fields} onChange={form.setFilters} />
