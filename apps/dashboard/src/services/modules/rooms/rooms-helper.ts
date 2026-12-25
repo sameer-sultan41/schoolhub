@@ -47,6 +47,11 @@ export function roomLocation(record: Pick<RoomRecord, "building" | "floor">): st
   return [record.building, record.floor].filter(Boolean).join(" · ");
 }
 
+/** Rooms as a picker's options. The code comes first: two rooms of a campus can share a name. */
+export function roomOptions(rooms: readonly Pick<RoomRecord, "id" | "code" | "name">[]) {
+  return rooms.map((room) => ({ id: room.id, name: `${room.code} · ${room.name}` }));
+}
+
 export function defaultRoomFormValues(): RoomFormValues {
   return {
     campus_id: "",
