@@ -38,7 +38,7 @@ from apps.inventory_assets.uploads import PURCHASE_INVOICE
 from core.api.exceptions import DomainRuleViolation
 from core.files.models import File
 from core.files.services import assert_file_usable
-from core.money import ZERO
+from core.money import ZERO, quantize_money
 from core.rbac.permissions import scope_queryset
 
 UNKNOWN_ORDER = "Choose an existing purchase order."
@@ -46,7 +46,10 @@ NOTHING_RECEIVED = "Only an order with a receipt can be billed."
 ORDER_FIXED = "The order of an invoice cannot be changed."
 UNKNOWN_FILE = "Choose an uploaded invoice file."
 NUMBER_TAKEN = "An invoice with this number is already recorded for this supplier."
-NOTE_NEEDED = "The order's invoices exceed the value of the received goods. Say why."
+NOTE_NEEDED = (
+    "The order's invoices exceed the value of the received goods. Say why, also when the "
+    "reason is the one given before."
+)
 
 # What an expense is made of; none of it changes while finance holds a live one.
 SENT_FIELDS = frozenset(
@@ -58,6 +61,7 @@ SENT_FIELDS = frozenset(
         "payment_method",
         "expense_category_id",
         "file_id",
+        "variance_note",
     }
 )
 
@@ -94,7 +98,7 @@ def create_invoice(
     )
     invoice.purchase_order = order
     _assert_usable(fields, tenant_id=tenant_id, user=user)
-    _assert_variance_noted(invoice)
+    _assert_variance_noted(invoice, note=invoice.variance_note)
     with _refuse_same_number():
         invoice.save(force_insert=True)
     # After the insert, so an invoice finance refuses takes no expense number.
@@ -129,7 +133,10 @@ def update_invoice(
     for field, value in after.items():
         setattr(invoice, field, value)
     if not after.keys().isdisjoint({"amount", "variance_note"}):
-        _assert_variance_noted(invoice)
+        # The stored note explained a smaller amount, so a raise has to send one, even the same.
+        is_raised = "amount" in after and after["amount"] > before["amount"]
+        note = changes.get("variance_note", "") if is_raised else invoice.variance_note
+        _assert_variance_noted(invoice, note=note)
     invoice.updated_by = user.pk
     with _refuse_same_number():
         invoice.save(update_fields=[*after, "updated_by", "updated_at"])
@@ -197,18 +204,36 @@ def _assert_usable(
         )
 
 
-def _assert_variance_noted(invoice: PurchaseInvoice) -> None:
+def _assert_variance_noted(invoice: PurchaseInvoice, *, note: str) -> None:
     """Billing more than was received needs a note; the order is locked, so no other bill races."""
-    if invoice.variance_note:
-        return
+    if not note and _excess(invoice) > ZERO:
+        raise DomainRuleViolation({"variance_note": NOTE_NEEDED})
+
+
+def _excess(invoice: PurchaseInvoice) -> Decimal:
+    """What the order's invoices, with ``invoice`` as it is now, bill above the received goods."""
     others: Decimal = (
         PurchaseInvoice.objects.alive()
         .filter(purchase_order_id=invoice.purchase_order_id)
         .exclude(pk=invoice.pk)
         .aggregate(net=Sum("amount", default=ZERO))["net"]
     )
-    if others + invoice.amount > received_value(invoice.purchase_order.lines.all()):
-        raise DomainRuleViolation({"variance_note": NOTE_NEEDED})
+    return others + invoice.amount - received_value(invoice.purchase_order.lines.all())
+
+
+def _expense_description(invoice: PurchaseInvoice) -> str:
+    """Names the bill and any excess: whoever approves the payment may not open the invoice."""
+    order_no = invoice.purchase_order.po_no
+    description = f"Invoice {invoice.invoice_no} for purchase order {order_no}"
+    excess = _excess(invoice)
+    if excess <= ZERO:
+        return description
+    # The note may be on another invoice of the order, one recorded after this.
+    reason = invoice.variance_note or "no reason given on this invoice"
+    return (
+        f"{description}. The order is billed {quantize_money(excess)} above the goods received: "
+        f"{reason}"
+    )
 
 
 def _record_expense(invoice: PurchaseInvoice, *, actor_id: uuid.UUID) -> None:
@@ -225,7 +250,7 @@ def _record_expense(invoice: PurchaseInvoice, *, actor_id: uuid.UUID) -> None:
             expense_category_id=category_id,
             campus_id=order.campus_id,
             vendor_name=invoice.supplier.name,
-            description=f"Invoice {invoice.invoice_no} for purchase order {order.po_no}",
+            description=_expense_description(invoice),
             amount=invoice.amount,
             tax_amount=invoice.tax_amount,
             expense_date=invoice.invoice_date,

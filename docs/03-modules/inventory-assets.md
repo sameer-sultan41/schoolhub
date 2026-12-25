@@ -156,7 +156,7 @@ Actors: `store_keeper` (draft/receive), `school_admin`/`school_owner` (approval 
 - Only a `partially_received` order can be closed short, with a `closed_short_reason` of up to 500 characters. An order with a receipt can no longer be canceled.
 - An order can be billed once it has a receipt: `partially_received`, `received` or `closed_short`. The supplier is the order's, and the order of an invoice cannot be changed.
 - An invoice number is required, up to 50 characters, and unique per supplier ignoring case. The amount is net of tax and above zero, the tax is zero or more, and the date is not after today in the school's time zone.
-- A `variance_note` is required when all invoices of the order together, net of tax, exceed the value of the received goods at the order's prices. It is checked when an invoice is recorded and when its amount or note changes.
+- A `variance_note` is required when all invoices of the order together, net of tax, exceed the value of the received goods at the order's prices. It is checked when an invoice is recorded and when its amount or note changes. A correction that raises the amount of such an invoice has to send the note with it; the text may be the same.
 - An expense category is required only while fees and finance is on: the invoice's, else the order's, else the default in the settings. An invoice file is an upload of the caller's own.
 - PO approval tiers by amount are tenant-configured; each supplier invoice has at most one live finance expense ([ADR-0046](../decisions/0046-module-expenses.md)).
 - Amounts are in the tenant's configured currency ([`multi-tenancy.md`](../02-architecture/multi-tenancy.md) §5); no currency assumed.
@@ -432,7 +432,10 @@ describe planned behaviour.
   submitted expense, with the order's campus, the supplier's name and the bill as its receipt. When
   finance refuses it, nothing is saved. With finance off the invoice is saved alone, and
   `:post-expense` records the expense later.
-- **Corrections.** While the expense is live, only `variance_note` can change. After finance rejects or
+- **An excess reaches finance.** The accountant cannot open the invoice or `/match`. So when the
+  order's invoices exceed the received goods, the expense's description gives the excess, net of tax,
+  and the `variance_note`.
+- **Corrections.** While the expense is live, nothing on the invoice can change. After finance rejects or
   reverses it, correct the invoice and call `:post-expense` for a new one; an edit never records one.
 - **Billing is a total only.** An invoice bills an order, not its lines, so `/match` compares quantities
   per line and money per order. All its amounts are net; the billed tax is shown apart.

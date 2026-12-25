@@ -20235,7 +20235,7 @@ export interface components {
             expense_category_id?: string | null;
             /** Format: uuid */
             file_id?: string | null;
-            /** @description Required when the order's invoices exceed the value of the received goods. */
+            /** @description Required when the order's invoices exceed the value of the received goods, and to be sent again, the same or not, when the amount is raised then. Finance reads it. */
             variance_note?: string;
             /** Format: uuid */
             readonly expense_id?: string | null;
@@ -21765,7 +21765,7 @@ export interface components {
             expense_category_id?: string | null;
             /** Format: uuid */
             file_id?: string | null;
-            /** @description Required when the order's invoices exceed the value of the received goods. */
+            /** @description Required when the order's invoices exceed the value of the received goods, and to be sent again, the same or not, when the amount is raised then. Finance reads it. */
             variance_note?: string;
             /** Format: uuid */
             readonly expense_id: string | null;

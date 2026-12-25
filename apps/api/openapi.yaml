@@ -43291,7 +43291,8 @@ components:
         variance_note:
           type: string
           description: Required when the order's invoices exceed the value of the
-            received goods.
+            received goods, and to be sent again, the same or not, when the amount
+            is raised then. Finance reads it.
           maxLength: 2000
         expense_id:
           type: string
@@ -46662,7 +46663,8 @@ components:
         variance_note:
           type: string
           description: Required when the order's invoices exceed the value of the
-            received goods.
+            received goods, and to be sent again, the same or not, when the amount
+            is raised then. Finance reads it.
           maxLength: 2000
         expense_id:
           type: string

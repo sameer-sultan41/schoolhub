@@ -37,7 +37,10 @@ class PurchaseInvoiceSerializer(ExpenseResultSerializer, serializers.ModelSerial
         max_length=2000,
         required=False,
         allow_blank=True,
-        help_text="Required when the order's invoices exceed the value of the received goods.",
+        help_text=(
+            "Required when the order's invoices exceed the value of the received goods, and to be "
+            "sent again, the same or not, when the amount is raised then. Finance reads it."
+        ),
     )
 
     class Meta:
