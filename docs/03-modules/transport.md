@@ -314,7 +314,7 @@ Each ride shows the route, stops and times, vehicle registration, usual driver's
 | A last day before the session ends | "Ending", with the date, through that day |
 | Approved, first day still to come | "Starts later", with the date |
 | Pending request | "Waiting for approval", the first day asked for, and that the ride cannot start before the school approves. No vehicle or driver is named yet |
-| Pending replacement | The current ride stays first. The request follows it and says that until it is approved, the current ride stays as it is. When that ride has an early last day or has not started, the request reads as any other |
+| Pending replacement | The current ride stays first. The request follows it and says that until it is approved, the current ride stays as it is. When that ride has an early last day, has not started or is on a switched-off route, the request reads as any other |
 | Route switched off (`route_running` false) | "This route is not running. Ask the school office.", on the page and the home tile. No vehicle, driver or "Riding" |
 | Rejected, or over | Nothing. With no other ride, "No school transport" |
 | No vehicle or driver on the route | "Not confirmed. Ask the school office." The same when the vehicle is in maintenance or retired, or the driver's record is inactive or no longer a driver's, their licence has expired, or they have left. The home tile says "Vehicle or driver not confirmed" |

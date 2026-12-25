@@ -75,13 +75,22 @@ def family_rides(
         .order_by("start_date", "id")
     )
     rides = sorted(rows, key=lambda ride: ride.status == AssignmentStatus.PENDING)
-    # Only a ride under way with no early last day is sure to run on until a request is decided.
-    running_on = {ride.pk for ride in rides if _state(ride, on=on) == FamilyRideState.ACTIVE}
+    # Only such a ride is sure to run on until a request is decided: under way, with no early
+    # last day, on a route that runs.
+    running_on = {
+        ride.pk
+        for ride in rides
+        if _state(ride, on=on) == FamilyRideState.ACTIVE and _route_runs(ride)
+    }
     for ride in rides:
         found[ride.student_id].append(
             _as_family_ride(ride, on=on, replaces_current=ride.replaces_id in running_on)
         )
     return found
+
+
+def _route_runs(ride: StudentTransportAssignment) -> bool:
+    return ride.route.status == RouteStatus.ACTIVE
 
 
 def _ends_early(ride: StudentTransportAssignment) -> bool:
@@ -102,7 +111,7 @@ def _as_family_ride(
     route, pickup, drop = ride.route, ride.pickup_stop, ride.drop_stop or ride.pickup_stop
     state = _state(ride, on=on)
     is_request = state == FamilyRideState.PENDING
-    route_running = route.status == RouteStatus.ACTIVE
+    route_running = _route_runs(ride)
 
     # A family learns who drives, and in what, once its seat is confirmed on a running route.
     names_crew = route_running and not is_request
