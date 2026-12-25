@@ -554,6 +554,7 @@ either this file or `project-status.md`.
     `hr.report-summary` (AI-HRL-03) or `library.catalogue-search` (AI-LIB-02). Their golden sets
     exist; neither has a committed `baseline.json`. Score every registered suite (a
     matrix over `eval_suites.keys()`) before any of these flags is turned on.
+  - **The two report summaries leave little room for thinking.** `fees.report-summary` and `hr.report-summary` cap an answer at 600 tokens and state no `effort`, so the model thinks at its default level inside that cap, and a long think cuts the answer off (a 503, still billed). Their first eval run shows how often: a cut-off case prints `stop_reason=max_tokens`. Then set `effort` and the cap for each ([ai-governance.md](04-ai/ai-governance.md) §5).
   - **Any label can cancel an `ai-evals` run.** Every `labeled` event starts the workflow. The
     job's `if` skips other labels, but the run has already joined the `ai-evals-<ref>` concurrency
     group, whose `cancel-in-progress` stops a real run on the same pull request. Move the
