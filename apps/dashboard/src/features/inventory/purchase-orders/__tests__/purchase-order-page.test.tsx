@@ -272,7 +272,7 @@ describe("a step the server refused for the order's status", () => {
   });
 });
 
-it("leaves a dialog opened since on screen, with its text, when an earlier step is answered", async () => {
+it("holds the reject dialog open until the server answers", async () => {
   let answer: () => void = () => undefined;
   orders.rejectPurchaseOrder.mockReturnValue(
     new Promise((resolve) => {
@@ -283,27 +283,23 @@ it("leaves a dialog opened since on screen, with its text, when an earlier step 
   );
   const user = renderPage(pending);
   await user.click(await screen.findByRole("button", { name: "Reject" }));
-  const first = within(await screen.findByRole("dialog"));
-  await user.type(first.getByRole("textbox", { name: "Note" }), "Too many");
-  await user.click(first.getByRole("button", { name: "Reject" }));
+  const dialog = within(await screen.findByRole("dialog"));
+  await user.type(dialog.getByRole("textbox", { name: "Note" }), "Too many");
+  await user.click(dialog.getByRole("button", { name: "Reject" }));
   await waitFor(() => {
-    expect(orders.rejectPurchaseOrder).toHaveBeenCalledWith(ORDER_ID, "Too many", ORDER_VERSION);
+    expect(dialog.getByRole("button", { name: "Cancel" })).toBeDisabled();
   });
-  await user.click(first.getByRole("button", { name: "Cancel" }));
-  await waitFor(() => {
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-  });
-  await user.click(await screen.findByRole("button", { name: "Cancel order" }));
-  await user.type(await screen.findByRole("textbox", { name: "Reason" }), "Too dear");
+  await user.keyboard("{Escape}");
+  expect(screen.getByRole("dialog")).toBeInTheDocument();
   expect(toast.success).not.toHaveBeenCalled();
 
   orders.fetchPurchaseOrder.mockResolvedValue(orderRecord());
   answer();
   await waitFor(() => {
-    expect(toast.success).toHaveBeenCalled();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
+  expect(toast.success).toHaveBeenCalled();
   expect(await screen.findByText("Draft")).toBeInTheDocument();
-  expect(screen.getByRole("textbox", { name: "Reason" })).toHaveValue("Too dear");
 });
 
 describe("an order that changed after the dialog opened", () => {
