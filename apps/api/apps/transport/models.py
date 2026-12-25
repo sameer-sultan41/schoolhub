@@ -240,3 +240,84 @@ class RouteStop(TenantOwnedModel):
 
     def __str__(self) -> str:
         return self.name
+
+
+class AssignmentStatus(models.TextChoices):
+    PENDING = "pending", "Pending approval"
+    ACTIVE = "active", "Active"
+    REJECTED = "rejected", "Rejected"
+    ENDED = "ended", "Ended"
+
+
+class StudentTransportAssignment(TenantOwnedModel):
+    """One student's ride on a route for a session, or a request for one.
+
+    Who rides on a day comes from the dates, never from `status`: an ended ride may still have
+    days to run. Read it through `assignments/riders.py`.
+    """
+
+    student = models.ForeignKey(
+        "student_management.Student", on_delete=models.PROTECT, related_name="transport_assignments"
+    )
+    route = models.ForeignKey(Route, on_delete=models.PROTECT, related_name="assignments")
+    pickup_stop = models.ForeignKey(
+        RouteStop, on_delete=models.PROTECT, related_name="pickup_assignments"
+    )
+    drop_stop = models.ForeignKey(
+        RouteStop,
+        on_delete=models.PROTECT,
+        related_name="drop_assignments",
+        null=True,
+        blank=True,
+        help_text="Null: the pickup stop.",
+    )
+    academic_session = models.ForeignKey(
+        "school_organization.AcademicSession", on_delete=models.PROTECT, related_name="+"
+    )
+    start_date = models.DateField()
+    end_date = models.DateField(
+        null=True, blank=True, help_text="Last day ridden. Null: until the session ends."
+    )
+    status = models.CharField(
+        max_length=10, choices=AssignmentStatus.choices, default=AssignmentStatus.ACTIVE
+    )
+    activated_at = models.DateTimeField(
+        null=True, blank=True, help_text="When it was approved, or created if no approval applied."
+    )
+    decided_by = models.UUIDField(null=True, blank=True, help_text="users(id).")
+    decided_at = models.DateTimeField(null=True, blank=True)
+    decision_note = models.CharField(max_length=300, blank=True, default="")
+
+    class Meta:
+        db_table = "student_transport_assignments"
+        ordering = ["-start_date"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["tenant", "student", "academic_session"],
+                condition=models.Q(deleted_at__isnull=True)
+                & models.Q(status__in=[AssignmentStatus.PENDING, AssignmentStatus.ACTIVE]),
+                name="transport_assignments_one_open_uniq",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(end_date__isnull=True)
+                | models.Q(end_date__gte=models.F("start_date")),
+                name="transport_assignments_end_after_start",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["tenant", "route", "status"], name="transport_rides_route_idx"),
+            models.Index(fields=["tenant", "student"], name="transport_rides_student_idx"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.student_id} on {self.route_id}"
+
+    @classmethod
+    def filter_owned_by_user(cls, queryset, user):
+        """Record scope `own`: a student's own rides, a guardian's children's."""
+        if user is None or not getattr(user, "is_authenticated", False):
+            return queryset.none()
+        from apps.student_management.models import Student
+
+        visible = Student.filter_owned_by_user(Student.objects.alive(), user)
+        return queryset.filter(student__in=visible)
