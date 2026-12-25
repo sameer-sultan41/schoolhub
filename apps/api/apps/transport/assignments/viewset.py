@@ -37,6 +37,7 @@ from apps.transport.views import FEATURE, PORTAL_PERMISSIONS, STAFF_PERMISSIONS
 from core.api.pagination import PageNumberPagination
 from core.api.viewsets import ActionResponse, TenantScopedViewSetMixin
 from core.audit.services import record_audit
+from core.rbac.permissions import is_restricted_principal
 
 if TYPE_CHECKING:
     from rest_framework.request import Request
@@ -44,10 +45,10 @@ if TYPE_CHECKING:
 RELATED = ("student", "route", "pickup_stop", "drop_stop")
 
 
-def _body(ride: StudentTransportAssignment, request: Request) -> dict:
-    """The row as the API shows it, read again with its names."""
+def _staff_body(ride: StudentTransportAssignment) -> dict:
+    """The row as staff see it, read again with its names. Only staff change rides."""
     fresh = StudentTransportAssignment.objects.select_related(*RELATED).get(pk=ride.pk)
-    return TransportAssignmentSerializer(fresh, context={"request": request}).data
+    return TransportAssignmentSerializer(fresh, context={"for_family": False}).data
 
 
 class StudentTransportViewSet(TenantScopedViewSetMixin, viewsets.GenericViewSet):
@@ -80,7 +81,7 @@ class StudentTransportViewSet(TenantScopedViewSetMixin, viewsets.GenericViewSet)
             actor_id=request.user.pk,
             assert_reach=partial(assert_row_in_reach, request.user, ASSIGNMENT_ASSIGN),
         )
-        after = _body(ride, request)
+        after = _staff_body(ride)
         record_audit(request, "assign", ride, after=after)
         return ActionResponse.ok(after, message="Transport assigned.", status=201)
 
@@ -129,6 +130,11 @@ class TransportAssignmentViewSet(
         rides = narrow_assignments(super().get_queryset(), self.request.user)
         return rides.select_related(*RELATED)
 
+    def get_serializer_context(self) -> dict:
+        staff_only = self.action in self.required_permission_map
+        for_family = not staff_only and is_restricted_principal(self.request.user)
+        return {**super().get_serializer_context(), "for_family": for_family}
+
     def _assert_reach(self, campus_id) -> None:
         assert_row_in_reach(self.request.user, self.required_permission_map[self.action], campus_id)
 
@@ -144,7 +150,7 @@ class TransportAssignmentViewSet(
             assert_reach=self._assert_reach,
             **arguments,
         )
-        after = _body(ride, self.request)
+        after = _staff_body(ride)
         record_audit(self.request, self.action, ride, before=before, after=after)
         return ActionResponse.ok(after, message=message)
 

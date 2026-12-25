@@ -14,7 +14,6 @@ from apps.transport.assignments.services import BULK_ASSIGN_MAX, BulkResult, Ref
 from apps.transport.fields import AliveRowField, ReachableRowField
 from apps.transport.models import Route, RouteShift, StudentTransportAssignment
 from apps.transport.scope import ASSIGNMENT_ASSIGN, reachable_routes
-from core.rbac.permissions import is_restricted_principal
 
 NOTE_MAX_LENGTH = 300
 
@@ -70,8 +69,8 @@ class TransportAssignmentSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
     def _for_family(self) -> bool:
-        request = self.context.get("request")
-        return request is None or is_restricted_principal(request.user)
+        # The view decides once per request; one that forgets to shows the family's version.
+        return bool(self.context.get("for_family", True))
 
     def get_student_name(self, ride: StudentTransportAssignment) -> str:
         return f"{ride.student.first_name} {ride.student.last_name}".strip()
