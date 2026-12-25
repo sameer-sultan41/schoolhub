@@ -42,6 +42,10 @@ PLAIN_COLUMNS = (
     "purchase_cost",
     "warranty_expiry",
 )
+COLUMNS = (*PLAIN_COLUMNS, "category", "campus_code")
+# PostgreSQL stores it in neither text nor jsonb, so no issue may repeat a cell that holds one.
+NUL = "\x00"
+UNREADABLE_CELL = "This cell holds a character that cannot be saved. Type the value again."
 # The columns a refusal names, where the serializer's or a rule's field is called otherwise.
 COLUMN_OF = {"asset_category_id": "category", "campus_id": "campus_code"}
 
@@ -127,16 +131,20 @@ class _Importer:
         return {}
 
     def _read(self, row: Row) -> tuple[dict[str, Any], Issues]:
-        issues = {column: "Enter a value." for column in REQUIRED_COLUMNS if not _cell(row, column)}
+        cells = {column: _cell(row, column) for column in COLUMNS}
+        issues = {column: "Enter a value." for column in REQUIRED_COLUMNS if not cells[column]}
+        unreadable = [column for column, value in cells.items() if NUL in value]
+        issues |= dict.fromkeys(unreadable, UNREADABLE_CELL)
+        cells |= dict.fromkeys(unreadable, "")
         fields: dict[str, Any] = {
-            column: value for column in PLAIN_COLUMNS if (value := _cell(row, column))
+            column: value for column in PLAIN_COLUMNS if (value := cells[column])
         }
-        if category := _cell(row, "category"):
+        if category := cells["category"]:
             try:
                 fields["asset_category_id"] = self.categories.resolve(category)
             except ValueError as exc:
                 issues["category"] = str(exc)
-        if campus_code := _cell(row, "campus_code"):
+        if campus_code := cells["campus_code"]:
             if campus_id := self.campus_ids.get(campus_code):
                 fields["campus_id"] = campus_id
             else:
@@ -192,7 +200,7 @@ def import_rows(
     on_row: Callable[[int], None],
 ) -> dict[str, Any]:
     """Create an asset for each good row; the result lists what is wrong with the others."""
-    codes = {code for row in rows if (code := _cell(row, "campus_code"))}
+    codes = {code for row in rows if (code := _cell(row, "campus_code")) and NUL not in code}
     with tenant_atomic(tenant_id):
         user = User.objects.get(pk=actor_id)
         importer = _Importer(

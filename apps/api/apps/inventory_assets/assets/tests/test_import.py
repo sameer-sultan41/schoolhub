@@ -6,6 +6,7 @@ from unittest.mock import patch
 
 from django.core.files.uploadedfile import SimpleUploadedFile
 
+from apps.inventory_assets.assets.import_assets import COLUMNS, UNREADABLE_CELL
 from apps.inventory_assets.models import Asset
 from apps.inventory_assets.tasks import import_assets_task
 from apps.inventory_assets.tests.base import ASSETS_URL, AssetTestCase
@@ -174,6 +175,14 @@ class AssetImportTests(AssetImportTestCase):
         expected = [(str(row), column) for row, (column, _) in enumerate(cases, start=2)]
         self.assertEqual(self.refused(result), expected)
         self.assertEqual(result["succeeded"], 1)
+
+    def test_a_nul_character_is_refused_in_its_own_cell(self) -> None:
+        result = self.import_rows(*({column: "go\x00od"} for column in COLUMNS), {"name": "Good"})
+
+        expected = [(str(row), column) for row, column in enumerate(COLUMNS, start=2)]
+        self.assertEqual(self.refused(result), expected)
+        self.assertEqual({error["issue"] for error in result["errors"]}, {UNREADABLE_CELL})
+        self.assertEqual(self.stored_names(), ["Good"])
 
     def test_a_second_delivery_imports_nothing_twice(self) -> None:
         job = self.run_job(IMPORT_URL, self.file({"name": "Once"}))
