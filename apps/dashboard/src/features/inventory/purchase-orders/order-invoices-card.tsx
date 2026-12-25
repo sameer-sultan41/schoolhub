@@ -58,8 +58,7 @@ export function OrderInvoicesCard({ order }: { order: PurchaseOrderRecord }) {
     placeholderData: keepPreviousData,
   });
   const onOpenChange = (open: boolean) => {
-    // Only the opening it belongs to: a late answer must not close the dialog opened since.
-    if (!open) setDialog((current) => (current === dialog ? null : current));
+    if (!open) setDialog(null);
   };
   const target =
     dialog && dialog.kind !== "create"

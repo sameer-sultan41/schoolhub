@@ -121,6 +121,8 @@ export function ReceiveOrderDialog({ order, outcome, onOpenChange }: ReceiveOrde
       idempotencyKey.clear();
       outcome.markRecorded();
       toast.success(t("purchaseOrders.receive.done", { number: order.po_no }));
+    },
+    close: () => {
       onOpenChange(false);
     },
     onError: outcome.markFailed,

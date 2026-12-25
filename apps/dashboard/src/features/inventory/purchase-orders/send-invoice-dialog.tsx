@@ -28,6 +28,8 @@ export function SendInvoiceDialog({ invoice, onOpenChange }: SendInvoiceDialogPr
     onSuccess: () => {
       invalidateInvoices();
       toast.success(t("done", { number }));
+    },
+    close: () => {
       onOpenChange(false);
     },
     onError: invalidateInvoices,

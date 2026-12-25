@@ -48,6 +48,8 @@ export function OrderStepDialog({ step, order, onOpenChange }: OrderStepDialogPr
       invalidateInventory();
       const isAutoApproved = step === "submit" && saved.status === "approved";
       toast.success(t(isAutoApproved ? "submit.doneApproved" : `${step}.done`, { number }));
+    },
+    close: () => {
       onOpenChange(false);
     },
     // The step may have been taken, or refused for a status this page does not show yet.

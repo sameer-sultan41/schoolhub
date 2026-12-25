@@ -39,10 +39,7 @@ export function OrderActions({ order }: { order: PurchaseOrderRecord }) {
   const t = useTranslations("inventory.purchaseOrders");
   const tCommon = useTranslations("common");
   const { data: user } = useCurrentUser();
-  // A new object per opening: an answer that arrives after its dialog was closed must not close the
-  // one opened since.
-  const [dialog, setDialog] = useState<{ kind: DialogKind } | null>(null);
-  const kind = dialog?.kind ?? null;
+  const [kind, setKind] = useState<DialogKind | null>(null);
   const receiveOutcome = useReceiveOutcome(order.id);
   const invalidateInventory = useInvalidateModule(INVENTORY_QUERY_MODULE);
 
@@ -53,10 +50,10 @@ export function OrderActions({ order }: { order: PurchaseOrderRecord }) {
   const number = order.po_no;
   const reasonAction = kind !== null && kind in REASON_ACTIONS ? (kind as ReasonAction) : null;
   const onOpenChange = (open: boolean) => {
-    if (!open) setDialog((current) => (current === dialog ? null : current));
+    if (!open) setKind(null);
   };
   const open = (next: DialogKind) => () => {
-    setDialog({ kind: next });
+    setKind(next);
   };
 
   return (

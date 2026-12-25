@@ -144,7 +144,6 @@ export function InvoiceFormDialog({ order, record, onOpenChange }: InvoiceFormDi
       invalidateInvoices();
       if (isFound) {
         toast.warning(t("purchaseOrders.invoices.found", { number: saved.invoice_no }));
-        onOpenChange(false);
         return;
       }
       const isSent = !record && saved.expense_status !== null;
@@ -153,6 +152,8 @@ export function InvoiceFormDialog({ order, record, onOpenChange }: InvoiceFormDi
           number: saved.invoice_no,
         }),
       );
+    },
+    close: () => {
       onOpenChange(false);
     },
     onError: (error) => {
