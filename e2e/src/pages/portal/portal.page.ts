@@ -8,6 +8,7 @@ export type PortalTab =
   | "Fees"
   | "Results"
   | "Timetable"
+  | "Transport"
   | "Messages"
   | "Notices"
   | "Notifications"
@@ -48,6 +49,13 @@ export class PortalPage extends BasePage {
   /** The shell's badge, "2 unread notifications". */
   get unreadBadge(): Locator {
     return this.page.getByText(/^\d+ unread notifications?$/);
+  }
+
+  /** How many pixels the page scrolls sideways; 0 when everything fits. */
+  async sidewaysOverflow(): Promise<number> {
+    return this.page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
   }
 
   get signOut(): Locator {
