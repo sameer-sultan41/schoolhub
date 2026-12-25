@@ -443,9 +443,8 @@ def revert_batch(*, batch_id: uuid.UUID, actor_id: uuid.UUID) -> int:
 
     "Downstream" can only mean the enrollments this batch created, because no
     other module that could reference them exists yet. That is a real limit, not
-    a complete check — the same shape as student-management's clearance checks,
-    which always return "clear" for the same reason. When attendance and
-    examinations land, this predicate must grow to consult them.
+    a complete check. When attendance and examinations land, this predicate must
+    grow to consult them.
     """
     rows = list(batch_queryset(batch_id, for_update=True))
     if not rows:
@@ -594,6 +593,7 @@ def _execute_one(*, row: StudentPromotion, tenant_id: uuid.UUID, actor_id: uuid.
     from apps.student_management.services import (
         close_graduated_portal_accounts,
         enroll_student,
+        lock_student,
     )
     from core.tenancy.context import tenant_atomic
 
@@ -622,6 +622,9 @@ def _execute_one(*, row: StudentPromotion, tenant_id: uuid.UUID, actor_id: uuid.
             )
             return
 
+        # Student before enrollment, the order a withdrawal takes them in.
+        if lock_student(row.student_id) is None:
+            raise DomainRuleViolation({"student_id": "This student's record no longer exists."})
         # The enrollment can end after the batch was approved (a withdrawal or transfer);
         # closing it would then match nothing, and the student would still be enrolled onward.
         source_status = (

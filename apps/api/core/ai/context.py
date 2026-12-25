@@ -20,6 +20,9 @@ from core.ai.redaction import Pseudonymizer
 #: The table a prompt carries is cut to this many rows; the facts always span every row.
 MAX_TABLE_ROWS = 50
 
+#: How much of one label from the school's records a prompt carries.
+MAX_LABEL_LENGTH = 80
+
 
 @dataclass
 class SummaryFacts:
@@ -42,10 +45,10 @@ class SummaryContext:
     grounding: GroundingContext
 
 
-def neutralise(value: str) -> str:
+def neutralise(value: str, *, limit: int = MAX_LABEL_LENGTH) -> str:
     """Record text cannot close the fence or start a new line of instructions."""
     cleaned = " ".join(value.split()).replace("<", "‹").replace(">", "›").replace('"', "'")
-    return cleaned.replace("{{", "{ {").replace("}}", "} }")[:80]
+    return cleaned.replace("{{", "{ {").replace("}}", "} }")[:limit]
 
 
 def period_years(facts: dict[str, str]) -> frozenset[str]:

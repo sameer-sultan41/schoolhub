@@ -28,7 +28,7 @@ from rest_framework.response import Response
 from apps.attendance.models import DayPart, LeaveRequest, LeaveStatus
 from apps.hr_leave.analytics import coverage
 from apps.hr_leave.analytics.serializers import CoverageRiskSerializer
-from apps.hr_leave.features import COVERAGE_RISK_FEATURE, detector_enabled
+from apps.hr_leave.features import COVERAGE_RISK_FEATURE
 from apps.hr_leave.leave_requests import services
 from apps.hr_leave.leave_requests.eligibility import (
     APPROVE_KEY,
@@ -53,6 +53,7 @@ from apps.hr_leave.leave_requests.serializers import (
 )
 from apps.hr_leave.leave_requests.services import CREATE_KEY, MANAGE_KEY, UPDATE_KEY
 from apps.hr_leave.views import FEATURE, STAFF_PERMISSIONS
+from core.ai.features import ai_feature_enabled
 from core.api.pagination import PageNumberPagination
 from core.api.viewsets import ActionResponse, TenantScopedViewSetMixin
 from core.audit.services import record_audit
@@ -144,7 +145,7 @@ class StaffLeaveRequestViewSet(
         """AI-HRL-02 is for the request's deciders and HR (decision 10): the flag is on, the
         caller is not the subject, and they may decide the current step or hold `.manage` for
         the row. HR never sees the warning on their own leave."""
-        if not detector_enabled(COVERAGE_RISK_FEATURE, tenant_id=request.tenant.pk):
+        if not ai_feature_enabled(COVERAGE_RISK_FEATURE, tenant_id=request.tenant.pk):
             return False
         if subject_of(leave_request).user_id == request.user.pk:
             return False

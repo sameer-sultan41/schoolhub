@@ -70,6 +70,14 @@ the PR (remove and re-add it to run again), or run the `generate-baselines` work
 one patch: `gh run download <run-id> -n ci-generated` and `git apply ci-generated.patch`. The
 baselines are excluded from Prettier and cspell — ESLint owns their format.
 
+## Permission keys — `test_endpoint_contracts.py`
+
+`test_every_inline_permission_key_can_be_read` in
+[`apps/api/tests/test_endpoint_contracts.py`](../../apps/api/tests/test_endpoint_contracts.py)
+fails when it cannot resolve the key given to `scopes_for`, `scope_queryset`, `holds_key_for` or
+`holds_key_for_row`. It reads `for` statements and assignments, not comprehensions, so write
+`for key in keys:` when the key is a loop variable, rather than adding a `DATA_KEY_SITES` entry.
+
 ## Spelling — cspell
 
 Configured in `cspell.json`; run with root `pnpm spell`; enforced in CI by `repo-hygiene.yml`.

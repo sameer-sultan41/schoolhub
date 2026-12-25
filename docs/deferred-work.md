@@ -10,6 +10,39 @@ either this file or `project-status.md`.
 
 ## Deliberately NOT done
 
+- **Library, what the catalogue (PR A) and the plan leave out** ([ADR-0045](decisions/0045-library-fines-and-clearance.md), plan `docs/superpowers/plans/2026-12-22-library.md`).
+  - **`book_copies.supplier_id`.** The entity spec has it, but the `suppliers` table belongs to inventory-assets and does not exist. Add the nullable foreign key in a library migration once that table is on `main`.
+  - **An invoice for a single fine.** A fine posted to finance is billed on the student's next invoice run, and invoice generation reads only active enrolments. A student who leaves first is never billed for it. This needs a finance feature that invoices one fine.
+  - **Loan notices by push and SMS.** The module doc planned them, but neither adapter exists. `library.book-issued`, `library.due-reminder`, `library.overdue-fine` and `library.fine-posted` go in-app and by email; add the channels when the adapters ship.
+  - **Campus deletion does not look at library copies.** Deleting a campus is a soft delete, so its copies keep pointing at it. School-organization needs a check it can ask other modules to answer.
+  - **The unrouted `student_management/transfers/services.py` runs no exit steps.** Its `complete_transfer` is a copy nothing calls. If it is ever routed, it must lock the student and call `exit_hooks.run_exit_handlers` for an outgoing transfer, as `student_management/services.py` does; otherwise a transferred student keeps an active library membership.
+  - **A graduate can be a borrower again.** Graduation suspends the membership but leaves `Student.status` `active`, so a librarian can set the member back to `active`, or create one, and lend to someone who has left. Closing this needs the students module to record that a student has graduated.
+  - **The audit `before` value can be stale.** For a loan action, a fine edit, waiver or posting, or a limits-only member `PATCH`, it is read before the row lock, so two simultaneous changes can record the same old value. The record itself stays correct.
+  - **A stored `overdue` can outlast a time-zone change.** If a school's time zone moves back a date just after the nightly job stored `overdue`, a loan due that day keeps the stored value until it is renewed, returned or lost. The API works the status out from the dates and reports it correctly. The family does not get a second overdue notice when the loan is overdue again.
+  - **A file download does not re-check campus scope.** `/library-exports/{job_id}:download` gives the requester their own file while they hold the key that queued it (`library.book.export`, `library.report.export` or `library.fine-report.export`). If their campuses were narrowed after the job ran, they can still download what they could read then.
+  - **Marking more than 200 copies when a stock audit closes.** `:close` marks at most 200 copies lost and 200 withdrawn, because each is locked, recounted and audited in one request. The rest are changed one at a time through `/book-copies/{id}`. A school that writes off more at once needs a background job.
+  - **No stored date for a lost book.** `book_issues` records when a book was returned but not when it was marked lost, so the circulation report counts a loss on the day the loan was last changed. That is right while nothing changes a lost loan. Code that ever edits one, a data migration included, must first add a `lost_on` column and point the report at it.
+  - **No index for the circulation dates.** The circulation and utilization reports filter loans by `issued_on` and `returned_on`, and `book_issues` has an index on neither. One school's loans are few enough today; add `(tenant, issued_on)` and `(tenant, returned_on)` when a large library makes the reports slow.
+  - **Other library lookups cannot use their expression indexes.** Under row-level security PostgreSQL uses an index only for a condition built from leakproof functions, and `upper` and `to_tsvector` are not. Catalogue search (`book_titles_search_idx`) and the case-insensitive lookups of an accession number, barcode or member number therefore read all of the school's rows; the unique indexes still refuse duplicates. The import's title lookup avoids this with the stored column `book_titles.title_upper`. Do the same for the number columns when a large library makes scans or imports slow; search needs a design of its own.
+  - **Reports use a student's current class.** A loan is counted under the class the student is in now, so last year's figures move with promotion. Counting it under the class of the time needs a student-management service that gives a student's class on a date.
+  - **AI-LIB-02 has no eval baseline.** Its golden set exists, but nothing has been scored. The baseline needs the `ai-evals` environment's `ANTHROPIC_API_KEY` and a run that writes it. The `ai-evals:write-baseline` label alone scores the fees suite (see "`ai-evals` scores one feature on a pull request" below), so run the workflow by hand on the branch with `feature` set to `library.catalogue-search` and `write_baseline` on, then commit the uploaded `baseline.json`. The suite has 18 cases, so one miss lowers a score by 0.056, more than the default tolerance of 0.05: write the baseline with a larger `--tolerance` or add cases first. The workflow does not pass `--tolerance`, so either add an input for it or change `tolerance` in the uploaded file before committing it. No school's flag may be turned on before that and the governance §10 checklist.
+  - **The AI search fallback needs every word.** When AI cannot answer, the whole question goes to the catalogue search, which matches titles holding all its words, so a sentence usually finds nothing. Dropping common words or matching any word would change the search every screen uses.
+  - **Names typed into an AI question reach the provider.** Only email addresses and long numbers are aliased. Recognising names would need the school's people read for each question, or a name detector.
+  - **AI-LIB-01 (reading recommendations) and AI-LIB-03 (cover OCR).** Recommendations are wave 3 in `ai-features.md`. OCR needs the AI gateway to accept images; it accepts text only.
+  - **Domain events.** The module doc plans `library.book.issued`, `library.book.overdue` and `library.fine.posted`, but the repository has no event bus or webhook delivery to send them through. Notifications and audit rows cover today's consumers; emit the events when that delivery exists.
+  - **Fee reminders still run for suspended schools.** `send_fee_reminders` in `fees_finance/tasks.py` visits every school through the same sweep as the library's nightly job, with no status check. A suspended or deprovisioned school's families still get invoice reminders, and its invoices still become overdue. Finance needs to decide whether to skip schools that are not operational, as the library job does.
+  - **Invoice generation locks more fines than it bills.** It locks the pending fines of every student the fee structure covers before it skips the ones already billed for the period. A waiver or edit of a skipped student's fine waits for the run and then succeeds. Working out who is already billed before reading the fines would avoid the wait.
+  - **Two blocks of code are written twice.** The QR code as a data URI is in `apps/library/labels.py` (`_qr_data_uri`) and in the ID card code of `student_management/services.py`. The export download (find the file, audit it, answer with a signed link and `no-store`) is in `apps/library/exports/viewset.py` and `apps/admissions/reports/viewset.py`. Move the first next to `core.documents` and the second into `core/exports/`; both change another module, so they are left out of the library pull request.
+  - **Five local copies of `DetailFact`.** `leave-detail-sheet.tsx` (attendance), `enquiry-detail-sheet.tsx` (admissions), `result-detail-sheet.tsx` (exams), and `approval-detail-sheet.tsx` and `request-timeline-sheet.tsx` (hr) each declare a local `Fact` with the same markup as `apps/dashboard/src/components/detail-fact.tsx`; only the admissions one also breaks long words. Swap each for the shared component when its screen next changes.
+  - **Two near-identical delete dialogs.** `features/library/shared/delete-library-record-dialog.tsx` and `features/school/shared/remove-record-dialog.tsx` differ in their messages, the module they refresh, and how a 409 is worded. Move one version to `src/components/` that takes those as props.
+  - **The cover preview in the edit form is a circle.** `PhotoUploadField` previews every image in an avatar, so a book cover is cropped there; the directory and the detail sheet show it as a rectangle. An optional preview shape on `PhotoUploadField` would fix it.
+  - **An open stock audit has no running total.** The API returns a summary only once an audit is closed, and it has no list of scans. The page counts what was recorded since it was opened, and that count starts again after a reload; the lists of differences do not. Return the scanned count with an open audit to show a total.
+  - **Choices for missing copies are lost on reload.** Marking a copy lost or withdrawn is kept on the page until the audit is closed. Keeping it longer, or sharing it between two librarians, needs the API to store it.
+  - **Fast scanning can hit the rate limit.** Every signed-in user gets 60 requests a minute (`THROTTLE_RATES["user"]`), and each scan is one request. Past that the API answers `429`; the page lists those scans as not recorded and they must be scanned again. Give `:scan` its own higher rate, or accept several codes in one request.
+  - **The API does not say whether the viewer may change an audit.** Only someone with access to every campus may scan or close a whole-school audit, and the dashboard cannot tell who that is. A librarian limited to some campuses is offered both and gets the API's reason with each 403. Return a flag on the audit, such as `can_change`, and hide the scan field and the close when it is false.
+  - **The AI search shows its first 25 titles.** The screen says so when there are more. The rest can be read by sending the interpreted filters to `GET /book-titles`, which needs a pager in the answer.
+  - **A language filter on the catalogue screen.** `GET /book-titles` filters by `language`, but it is free text and no endpoint lists the languages in use, so a filter could only be another text box that needs an exact match. Add the filter with an endpoint that lists them.
+
 - **Website & CMS, what PR A (the foundation) and the plan leave out** ([ADR-0038](decisions/0038-website-content-blocks-and-schema-validated-sections.md), plan `docs/superpowers/plans/2026-11-15-website-cms.md`). Each item is written here by the PR that skips it, and deleted by the one that ships it.
   - **The renderer's enquiry form still posts as a contact submission** (`subject="Admission enquiry"`). The admissions endpoint now exists (`POST /api/v1/public/admissions/enquiries`, admissions PR D); the renderer switches to it, with the Turnstile widget, in the admissions website PR (PR E).
   - **The admissions form limits are hand-copied between Python and TypeScript.** `packages/types/src/admissions-form.ts` repeats the caps in `apps/admissions/constants.py` (D12; `form_schema.py` only imports them), and nothing checks the two agree. A cross-language sync check was parked; the fix is to serialise the limits from the API (a typed serializer) so the renderer reads them instead of copying them.
@@ -527,9 +560,15 @@ either this file or `project-status.md`.
     go-live item above is what closes this.
   - **`ai-evals` scores one feature on a pull request.** The workflow's `FEATURE` defaults to
     `fees.report-summary` for every trigger but a hand-run dispatch, so a PR that changes
-    `hr_leave/ai.py` or its prompt scores the fees suite, not `hr.report-summary` (AI-HRL-03). Its
-    golden set exists; it has no committed `baseline.json`. Score every registered suite (a
-    matrix over `eval_suites.keys()`) before either flag is turned on.
+    `hr_leave/ai.py` or `library/ai.py`, or their prompts, scores the fees suite, not
+    `hr.report-summary` (AI-HRL-03) or `library.catalogue-search` (AI-LIB-02). Their golden sets
+    exist; neither has a committed `baseline.json`. Score every registered suite (a
+    matrix over `eval_suites.keys()`) before any of these flags is turned on.
+  - **The two report summaries leave little room for thinking.** `fees.report-summary` and `hr.report-summary` cap an answer at 600 tokens and state no `effort`, so the model thinks at its default level inside that cap, and a long think cuts the answer off (a 503, still billed). Their first eval run shows how often: a cut-off case prints `stop_reason=max_tokens`. Then set `effort` and the cap for each ([ai-governance.md](04-ai/ai-governance.md) §5).
+  - **Any label can cancel an `ai-evals` run.** Every `labeled` event starts the workflow. The
+    job's `if` skips other labels, but the run has already joined the `ai-evals-<ref>` concurrency
+    group, whose `cancel-in-progress` stops a real run on the same pull request. Move the
+    concurrency group to the job, or give runs for other labels a group of their own.
 
 - **Account invitations: what Task A2 left out** (PR A, `feat/account-invitations`;
   [ADR-0033](decisions/0033-account-invitations-and-auth-email.md)).
@@ -1582,8 +1621,8 @@ period_id)` — a cell in a weekly grid whose times come from the period it
   response instead of acting on the second. Follow-up: include the resolved path
   or record id in the fingerprint, or in the `endpoint` string.
 - **Withdrawal is a single audited action**, not initiate/approve — no
-  `student_withdrawals` entity exists. Clearance checks (fees/library/
-  transport) always return "clear" since none of those modules exist yet.
+  `student_withdrawals` entity exists. The library registers a clearance
+  check (unreturned books); fees and transport have none yet, so neither blocks a withdrawal.
   `student-transfers`' `:cancel` action and the `incoming` transfer type's
   execution workflow are both undefined — documented gaps, not oversights.
 - **`core.jobs` and `core.tenancy.tasks.TenantAwareTask` now exist** (PR 4):
@@ -1883,7 +1922,10 @@ period_id)` — a cell in a weekly grid whose times come from the period it
     on the inbox until someone grants it. Role management has to grant it by default.
   - **Portal users can create unlimited pending upload slots.** Only the per-user throttle
     caps `POST /files` for a guardian or student; nothing expires or counts unconfirmed slots.
-  - **Library and transport panels** (§5.8). Neither module is built.
+  - **Transport panel** (§5.8). The module is not built.
+  - **Renewing a loan online, and a library card on the portal home.** The Library page is
+    read-only; `:renew` needs a staff key, and `/parent-portal/dashboard` carries only the
+    `modules.library` flag, no loan count.
   - **Announcement browse** for guardians and students. Announcements reach them only as inbox
     notifications.
   - **Notice attachments** in the portal shape (agent-lessons L29: no attachment field ships
@@ -2026,14 +2068,6 @@ first_name, id) > (<previous chunk's last row>) ORDER BY last_name, first_name, 
   message plainly rather than adding a button that can't do anything. Not scheduled in
   `docs/superpowers/plans/2026-09-30-students-dashboard-phase-1.md`'s Phases 2-4 Roadmap — its
   own small follow-up (a backend field plus a client "create anyway" affordance).
-
-- **`waive_clearance` has no UI control on `/students`' withdraw dialog.**
-  `clearance_blockers()` (`student_management`'s withdraw path) is hard-coded to return `[]`
-  until a fees/library/transport module exists, so a checkbox would always be a no-op today;
-  `withdrawStudent` (`students-dashboard-phase1` Task 3) always sends `waiveClearance: false`.
-  Not one of `docs/superpowers/plans/2026-09-30-students-dashboard-phase-1.md`'s Phases 2-4 —
-  genuinely blocked on `fees-finance`/`library`/`transport` (Tier 3/5+) shipping real blockers
-  first, not on anything in this plan's own Roadmap.
 
 - ~~**`/students`' directory filters stop at search/status/campus/house**~~ **Closed by students
   Phase 3.** `academic_session_id`/`class_id`/`section_id` are now live `Select`s in
