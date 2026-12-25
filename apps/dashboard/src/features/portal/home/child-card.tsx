@@ -52,7 +52,7 @@ export function ChildCard({ child, linked = true }: { child: PortalChild; linked
             {[classLine, student.admission_number].filter(Boolean).join(" · ")}
           </p>
         </div>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {attendance ? (
             <Link
               href={Paths.PORTAL_ATTENDANCE(student.id)}
