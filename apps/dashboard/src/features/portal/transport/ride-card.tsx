@@ -4,7 +4,7 @@ import { useId } from "react";
 import { Card, CardContent } from "@schoolhub/ui";
 import { useLocale, useTranslations } from "next-intl";
 
-import { Detail } from "@/features/transport/shared/detail";
+import { DetailFact } from "@/components/detail-fact";
 import { RideStateBadge } from "@/features/transport/shared/transport-status-badge";
 import { formatMoney } from "@/lib/format-decimal";
 import { formatDate } from "@/lib/helpers";
@@ -50,27 +50,31 @@ export function RideCard({ ride }: { ride: PortalRide }) {
           ) : null}
           <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {ride.route_shift === "afternoon" ? null : (
-              <Detail label={t("pickup")}>{stopAt(ride.pickup_stop_name, ride.pickup_time)}</Detail>
+              <DetailFact label={t("pickup")}>
+                {stopAt(ride.pickup_stop_name, ride.pickup_time)}
+              </DetailFact>
             )}
             {ride.route_shift === "morning" ? null : (
-              <Detail label={t("drop")}>{stopAt(ride.drop_stop_name, ride.drop_time)}</Detail>
+              <DetailFact label={t("drop")}>
+                {stopAt(ride.drop_stop_name, ride.drop_time)}
+              </DetailFact>
             )}
             {isRequest || !ride.route_running ? null : (
               <>
-                <Detail label={t("vehicle")}>
+                <DetailFact label={t("vehicle")}>
                   {ride.vehicle_registration_no ?? t("notConfirmed")}
-                </Detail>
-                <Detail label={t("driver")}>{ride.driver_name ?? t("notConfirmed")}</Detail>
+                </DetailFact>
+                <DetailFact label={t("driver")}>{ride.driver_name ?? t("notConfirmed")}</DetailFact>
               </>
             )}
-            <Detail label={t("fee")}>{fee()}</Detail>
-            <Detail label={isRequest ? t("firstDayAsked") : t("firstDay")}>
+            <DetailFact label={t("fee")}>{fee()}</DetailFact>
+            <DetailFact label={isRequest ? t("firstDayAsked") : t("firstDay")}>
               {formatDate(ride.start_date, locale)}
-            </Detail>
+            </DetailFact>
             {isRequest ? null : (
-              <Detail label={t("lastDay")}>
+              <DetailFact label={t("lastDay")}>
                 {ride.end_date ? formatDate(ride.end_date, locale) : t("sessionEnd")}
-              </Detail>
+              </DetailFact>
             )}
           </dl>
         </CardContent>
