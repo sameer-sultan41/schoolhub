@@ -1,8 +1,8 @@
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { PermissionKey } from "@schoolhub/types";
 
-import { Services } from "@/services";
+import { Services, type AssetCategoryRecord } from "@/services";
 import {
   ASSET_ID,
   assetRecord,
@@ -16,14 +16,18 @@ import {
   SUPPLIER_ID,
   supplierRecord,
 } from "@/services/modules/inventory/suppliers/__tests__/suppliers-fixtures";
-import { categoryRecord } from "@/services/modules/inventory/asset-categories/__tests__/asset-categories-fixtures";
+import {
+  categoryRecord,
+  FURNITURE_ID,
+} from "@/services/modules/inventory/asset-categories/__tests__/asset-categories-fixtures";
+import { deferred } from "@/services/modules/promotions/__tests__/promotions-fixtures";
 import { lastArg, pick, urlParam } from "@/test-fixtures/list-screen";
 import { USER_LOADED, UserLoaded } from "@/test-fixtures/user-loaded";
 import { renderWithProviders, setUrl } from "@/test-utils";
 
 import { AssetsTable } from "../assets-table";
 import { AssetsToolbar } from "../assets-toolbar";
-import { MANAGER, refusal, stubAssetReads, VIEWER } from "./assets-support";
+import { CAMPUSES, MANAGER, refusal, stubAssetReads, VIEWER } from "./assets-support";
 
 jest.mock("next/navigation", () => {
   const testUtils = jest.requireActual<{ createNavigationMock: () => unknown }>("@/test-utils");
@@ -63,13 +67,7 @@ function renderScreen(permissions: PermissionKey[] = MANAGER, stub?: () => void)
   return userEvent.setup();
 }
 
-/** A checkbox, once the lists the rows take names from are in: their arrival rebuilds the columns and
- * replaces every row's controls, so a click on one found earlier would be lost. */
-async function box(name: string) {
-  await screen.findByRole("combobox", { name: "Category" });
-  await screen.findByRole("combobox", { name: "Campus" });
-  return screen.findByRole("checkbox", { name });
-}
+const box = (name: string) => screen.findByRole("checkbox", { name });
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -222,6 +220,36 @@ describe("asset register actions", () => {
     expect(await screen.findByRole("button", { name: `Assign ${TAG}` })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: `Edit ${OTHER_TAG}` })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: `Assign ${OTHER_TAG}` })).not.toBeInTheDocument();
+  });
+
+  it("keeps a tick and its focus when the campus and category names arrive later", async () => {
+    const campuses = deferred<typeof CAMPUSES>();
+    const categories = deferred<{ items: AssetCategoryRecord[]; isTruncated: boolean }>();
+    const user = renderScreen(MANAGER, () => {
+      assets.fetchAssetPage.mockResolvedValue(
+        onePage([assetRecord({ asset_category_id: FURNITURE_ID })]),
+      );
+      jest.mocked(Services.dashboard.fetchCampuses).mockReturnValue(campuses.promise);
+      jest
+        .mocked(Services.assetCategories.fetchAssetCategories)
+        .mockReturnValue(categories.promise);
+    });
+    const checkbox = await box(`Select ${TAG}`);
+    const row = within(screen.getByRole("row", { name: new RegExp(TAG) }));
+    await user.click(checkbox);
+    expect(checkbox).toHaveFocus();
+    expect(row.queryByText("Main Campus")).not.toBeInTheDocument();
+
+    campuses.resolve(CAMPUSES);
+    expect(await row.findByText("Main Campus")).toBeInTheDocument();
+    expect(row.getByRole("checkbox")).toBe(checkbox);
+
+    categories.resolve({ items: [categoryRecord()], isTruncated: false });
+    expect(await row.findByText("Furniture")).toBeInTheDocument();
+    expect(row.getByRole("checkbox")).toBe(checkbox);
+    expect(checkbox).toBeChecked();
+    expect(checkbox).toHaveFocus();
+    expect(screen.getByText("1 asset selected")).toBeInTheDocument();
   });
 
   it("keeps the ticked assets across a sort and clears them on a new filter", async () => {

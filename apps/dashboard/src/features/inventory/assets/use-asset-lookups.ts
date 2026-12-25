@@ -26,7 +26,7 @@ export interface AssetLookup {
 
 const NO_OPTIONS: readonly LookupOption[] = [];
 
-/** `options` must be stable between renders: `nameOf` is a dependency of the table's columns. */
+/** `options` must be stable between renders, or `nameOf` is rebuilt on each one. */
 function useLookup(
   canRead: boolean,
   query: AssetLookup["query"],
@@ -45,33 +45,33 @@ function useLookup(
   return { canRead, query, options, isTruncated, nameOf };
 }
 
+export function useCategoryLookup(): AssetLookup {
+  const { data: user } = useCurrentUser();
+  const canRead = hasPermission(user, "inventory.asset-category.view");
+  const query = useAssetCategories({ enabled: canRead });
+  const options = useMemo(() => parentOptions(query.data?.items ?? []), [query.data]);
+  return useLookup(canRead, query, options, query.data?.isTruncated);
+}
+
+export function useCampusLookup(): AssetLookup {
+  const { data: user } = useCurrentUser();
+  const canRead = hasPermission(user, "school.campus.view");
+  const query = useCampuses({ enabled: canRead });
+  return useLookup(canRead, query, query.data ?? NO_OPTIONS);
+}
+
+function useSupplierLookup(): AssetLookup {
+  const { data: user } = useCurrentUser();
+  const canRead = hasPermission(user, "inventory.supplier.view");
+  const query = useAllSuppliers({ enabled: canRead });
+  return useLookup(canRead, query, query.data?.items ?? NO_OPTIONS, query.data?.isTruncated);
+}
+
 /** The lists an asset names records from: categories, campuses and suppliers. */
 export function useAssetLookups() {
-  const { data: user } = useCurrentUser();
-  const canReadCategories = hasPermission(user, "inventory.asset-category.view");
-  const canReadCampuses = hasPermission(user, "school.campus.view");
-  const canReadSuppliers = hasPermission(user, "inventory.supplier.view");
-  const categories = useAssetCategories({ enabled: canReadCategories });
-  const campuses = useCampuses({ enabled: canReadCampuses });
-  const suppliers = useAllSuppliers({ enabled: canReadSuppliers });
-  const categoryOptions = useMemo(
-    () => parentOptions(categories.data?.items ?? []),
-    [categories.data],
-  );
-
   return {
-    categories: useLookup(
-      canReadCategories,
-      categories,
-      categoryOptions,
-      categories.data?.isTruncated,
-    ),
-    campuses: useLookup(canReadCampuses, campuses, campuses.data ?? NO_OPTIONS),
-    suppliers: useLookup(
-      canReadSuppliers,
-      suppliers,
-      suppliers.data?.items ?? NO_OPTIONS,
-      suppliers.data?.isTruncated,
-    ),
+    categories: useCategoryLookup(),
+    campuses: useCampusLookup(),
+    suppliers: useSupplierLookup(),
   };
 }

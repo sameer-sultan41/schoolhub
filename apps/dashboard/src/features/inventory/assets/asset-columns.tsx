@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, type ReactNode } from "react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -23,24 +23,31 @@ import type { AssetRecord } from "@/services";
 import { ASSETS_ACTIONS_COLUMN_ID } from "@/services/modules/inventory/assets/assets-constant";
 import { isActionAllowed, needsDetails } from "@/services/modules/inventory/assets/assets-helper";
 import { AssetStatusBadge } from "./asset-status-badge";
-import type { AssetLookup } from "./use-asset-lookups";
+import { useCampusLookup, useCategoryLookup } from "./use-asset-lookups";
 
 export interface AssetColumnOptions {
   canUpdate: boolean;
   canAssign: boolean;
-  categoryName: AssetLookup["nameOf"];
-  campusName: AssetLookup["nameOf"];
   /** `useCallback`-stable, as the columns are memoized on them. */
   onEdit: (record: AssetRecord) => void;
   onAssign: (record: AssetRecord) => void;
+}
+
+/** Its own component, so the list arriving re-renders the cell and not the columns: a new `cell`
+ * function would remount every row's controls. */
+function CategoryName({ id }: { id: string | null | undefined }) {
+  return useCategoryLookup().nameOf(id);
+}
+
+/** A component for the same reason as `CategoryName`. */
+function CampusName({ id }: { id: string | null | undefined }) {
+  return useCampusLookup().nameOf(id);
 }
 
 /** The register's columns; the sortable ids are `ASSETS_SORT_FIELD`'s keys. */
 export function useAssetColumns({
   canUpdate,
   canAssign,
-  categoryName,
-  campusName,
   onEdit,
   onAssign,
 }: AssetColumnOptions): ColumnDef<AssetRecord>[] {
@@ -51,7 +58,7 @@ export function useAssetColumns({
     const text = (
       id: string,
       title: string,
-      value: (record: AssetRecord) => string,
+      value: (record: AssetRecord) => ReactNode,
       isSortable = false,
     ): ColumnDef<AssetRecord> => ({
       id,
@@ -130,10 +137,10 @@ export function useAssetColumns({
         },
       },
       text("holder", t("assets.columns.holder"), (record) => record.holder_name || EMPTY_VALUE),
-      text("category", t("assets.columns.category"), (record) =>
-        categoryName(record.asset_category_id),
-      ),
-      text("campus", t("assets.columns.campus"), (record) => campusName(record.campus_id)),
+      text("category", t("assets.columns.category"), (record) => (
+        <CategoryName id={record.asset_category_id} />
+      )),
+      text("campus", t("assets.columns.campus"), (record) => <CampusName id={record.campus_id} />),
       text("condition", t("assets.columns.condition"), (record) =>
         enumLabel(t, ASSET_CONDITION_LABEL_KEY, record.condition ?? "good"),
       ),
@@ -183,5 +190,5 @@ export function useAssetColumns({
         meta: { skeleton: <Skeleton className="h-7 w-16" /> },
       },
     ];
-  }, [t, locale, canUpdate, canAssign, categoryName, campusName, onEdit, onAssign]);
+  }, [t, locale, canUpdate, canAssign, onEdit, onAssign]);
 }

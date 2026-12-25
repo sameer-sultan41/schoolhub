@@ -33,7 +33,6 @@ import { AssetFormDialog } from "./asset-form-dialog";
 import { AssetSelectionBar } from "./asset-selection-bar";
 import { AssignAssetsDialog } from "./assign-assets-dialog";
 import { useAssetColumns } from "./asset-columns";
-import { useAssetLookups } from "./use-asset-lookups";
 import { useAssetSelection } from "./use-asset-selection";
 
 /**
@@ -50,7 +49,6 @@ export function AssetsTable() {
   const { data: currentUser } = useCurrentUser();
   const canUpdate = hasPermission(currentUser, "inventory.asset.update");
   const canAssign = hasPermission(currentUser, "inventory.asset.assign");
-  const { categories, campuses } = useAssetLookups();
 
   // Stable, so the columns' own `useMemo` skips a rebuild on a keystroke or a page change.
   const onEdit = useCallback((record: AssetRecord) => {
@@ -62,8 +60,6 @@ export function AssetsTable() {
   const columns = useAssetColumns({
     canUpdate,
     canAssign,
-    categoryName: categories.nameOf,
-    campusName: campuses.nameOf,
     onEdit,
     onAssign,
   });
