@@ -31,9 +31,9 @@ from core.tenancy.models import TenantSettings
 class RunRaceTests(RaceTestCase):
     def setUp(self) -> None:
         super().setUp()
-        for feature in ("module.transport", "module.fees_finance"):
-            enable_feature(self.tenant, feature)
         with tenant_atomic(self.tenant.id):
+            for feature in ("module.transport", "module.fees_finance"):
+                enable_feature(self.tenant, feature)
             account = LedgerAccountFactory(tenant=self.tenant, code="4200")
             bus, tuition = (
                 FeeHeadFactory(tenant=self.tenant, ledger_account=account, category=category)
