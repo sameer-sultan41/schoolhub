@@ -57,6 +57,11 @@ export type {
   RouteShift,
   RoutesQuery,
   RouteUncoveredReason,
+  DelayReported,
+  ReportDelayInput,
+  RouteDelayReason,
+  RouteManifest,
+  TripShift,
 } from "./modules/transport/routes";
 export type {
   TransportExpenseCategory,

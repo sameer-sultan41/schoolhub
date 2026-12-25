@@ -45,6 +45,9 @@ export const transportEndpoints = {
     list: "/routes",
     detail: (id: string) => `/routes/${id}`,
     allocate: (id: string) => `/routes/${id}:allocate`,
+    /** Who rides one run of the route on a day, as rows or a PDF. */
+    manifest: (id: string) => `/routes/${id}/manifest`,
+    reportDelay: (id: string) => `/routes/${id}:report-delay`,
     reorderStops: (id: string) => `/routes/${id}:reorder-stops`,
   },
   routeStops: {

@@ -6,6 +6,7 @@ import type {
   NoFeeReason,
   ReconciliationState,
   RideState,
+  RouteDelayReason,
   RouteShift,
   RouteStopWarning,
   RouteUncoveredReason,
@@ -112,6 +113,15 @@ export const ROUTE_SHIFT_KEYS: Record<RouteShift, string> = {
   morning: "shift.morning",
   afternoon: "shift.afternoon",
   both: "shift.both",
+};
+
+export const DELAY_REASON_KEYS: Record<RouteDelayReason, string> = {
+  traffic: "delay.reasons.traffic",
+  vehicle_problem: "delay.reasons.vehicle_problem",
+  weather: "delay.reasons.weather",
+  road_closed: "delay.reasons.road_closed",
+  late_start: "delay.reasons.late_start",
+  other: "delay.reasons.other",
 };
 
 export const UNCOVERED_REASON_KEYS: Record<RouteUncoveredReason, string> = {

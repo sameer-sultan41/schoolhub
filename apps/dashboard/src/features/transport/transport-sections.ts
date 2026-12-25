@@ -1,6 +1,7 @@
 import type { ModuleSection } from "@/components/module-sections/module-sections";
 import { Paths } from "@/config/paths";
 import {
+  ALL_ROUTES_KEYS,
   ASSIGNMENT_KEYS,
   DRIVER_KEYS,
   MAINTENANCE_KEYS,
@@ -16,6 +17,14 @@ import {
  * the API also refuses every transport route while `module.transport` is off.
  */
 export const TRANSPORT_SECTIONS = [
+  // First, so a driver or attendant lands on it.
+  {
+    href: Paths.TRANSPORT_MY_ROUTE,
+    labelKey: "nav.myRoute",
+    menuTitle: "My route",
+    permission: ROUTE_KEYS.view,
+    hiddenFromHolders: ALL_ROUTES_KEYS,
+  },
   {
     href: Paths.TRANSPORT_ROUTES,
     labelKey: "nav.routes",

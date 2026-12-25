@@ -6,7 +6,16 @@ import { endpoints } from "@/services/endpoints";
 import { TRANSPORT_STATUS_ACTIVE } from "@/services/modules/transport/drivers/drivers-constant";
 import { TRANSPORT_OPTIONS_MAX_PAGES } from "@/services/shared/transport";
 import { toRoutesQueryParams } from "./routes-helper";
-import type { AllocateRouteInput, RouteInput, RouteRecord, RoutesQuery } from "./routes-type";
+import type {
+  AllocateRouteInput,
+  DelayReported,
+  ReportDelayInput,
+  RouteInput,
+  RouteManifest,
+  RouteRecord,
+  RoutesQuery,
+  TripShift,
+} from "./routes-type";
 
 /** The routes' API calls (`/routes`), reached through `Services.transportRoutes.*`. Without
  * `transport.route.update` the API returns only the routes the caller runs. */
@@ -47,5 +56,35 @@ export async function deleteRoute(id: string): Promise<void> {
 /** Sets the vehicle, driver and attendant; a refusal names the slot. */
 export async function allocateRoute(id: string, input: AllocateRouteInput): Promise<RouteRecord> {
   const { data } = await apiClient.post<RouteRecord>(endpoints.transportRoutes.allocate(id), input);
+  return data;
+}
+
+/** Today's riders of one run, in stop order. The date is left out: only the server knows the
+ * school's own today. */
+export async function fetchManifest(id: string, shift: TripShift): Promise<RouteManifest> {
+  const { data } = await apiClient.get<RouteManifest>(endpoints.transportRoutes.manifest(id), {
+    query: { shift },
+  });
+  return data;
+}
+
+/** The same list as a PDF to print. */
+export async function downloadManifest(id: string, shift: TripShift): Promise<Blob> {
+  return apiClient.downloadBlob(endpoints.transportRoutes.manifest(id), {
+    query: { shift, format: "pdf" },
+  });
+}
+
+/** Tells the families of today's riders, once per `idempotencyKey`; answers how many ride. */
+export async function reportDelay(
+  id: string,
+  input: ReportDelayInput,
+  idempotencyKey: string,
+): Promise<DelayReported> {
+  const { data } = await apiClient.post<DelayReported>(
+    endpoints.transportRoutes.reportDelay(id),
+    input,
+    { idempotencyKey },
+  );
   return data;
 }

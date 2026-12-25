@@ -6696,7 +6696,8 @@
       "assignments": "Riders",
       "settings": "Transport settings",
       "maintenance": "Maintenance",
-      "reports": "Reports"
+      "reports": "Reports",
+      "myRoute": "My route"
     },
     "vehicleType": {
       "bus": "Bus",
@@ -7278,6 +7279,54 @@
         "noPrice": "Neither its stop nor its route has a fee. The amounts leave that ride out and \"Billed too much\" is blank, so don't bill or refund by them until the fee is set.",
         "noFeeHead": "There is an amount to bill, but the transport settings name no fee head that can be used. Choose one there.",
         "passedOver": "The ride has a price now, but had none when the month was invoiced, or transport billing had not started. Later months' runs don't go back for it. Run the same month's invoices again, or use Bill now for that month."
+      }
+    },
+    "myRoute": {
+      "title": "My route",
+      "summary": "Who rides with you today, stop by stop.",
+      "loadError": "Your route couldn't be loaded.",
+      "emptyTitle": "You have no route",
+      "emptyDescription": "No active route has you as its driver or attendant. Ask the transport manager if that is wrong.",
+      "notCrewTitle": "This page is for drivers and attendants",
+      "notCrewDescription": "You can see every route. Open one to print its riders.",
+      "openRoutes": "Open routes",
+      "noVehicle": "No vehicle"
+    },
+    "manifest": {
+      "riders": "Riders",
+      "heading": "{shift}, {date}: {count, plural, =0 {no riders} one {# rider} other {# riders}}",
+      "stop": "{time}, {stop}",
+      "call": "Call the emergency contact of {name}, {phone}",
+      "noPhone": "No phone number",
+      "loadError": "The riders couldn't be loaded.",
+      "emptyTitle": "Nobody rides this run today",
+      "emptyDescription": "Riders appear here from the first day of their ride.",
+      "download": "Riders PDF: {shift}",
+      "downloading": "Preparing the PDF…",
+      "downloadFailed": "The PDF couldn't be downloaded."
+    },
+    "delay": {
+      "report": "Report delay",
+      "title": "Report a delay on {name}",
+      "description": "The families of today's riders on this run are told.",
+      "run": "Run",
+      "minutes": "Minutes late",
+      "minutesHint": "From {min, number} to {max, number}.",
+      "minutesInvalid": "Enter a whole number from {min, number} to {max, number}.",
+      "reason": "Reason",
+      "chooseReason": "Choose a reason",
+      "reasonRequired": "Choose a reason.",
+      "submit": "Tell families",
+      "sending": "Sending…",
+      "reported": "{count, plural, one {The family of # rider is being told.} other {The families of # riders are being told.}}",
+      "nobody": "Nobody rides this run today, so no message was sent.",
+      "reasons": {
+        "traffic": "Traffic",
+        "vehicle_problem": "A problem with the vehicle",
+        "weather": "Bad weather",
+        "road_closed": "A closed road",
+        "late_start": "A late start",
+        "other": "Other"
       }
     }
   },

@@ -20,6 +20,8 @@ export interface MenuItem {
   /** The permission key gating this item (e.g. "academics.curriculum.view"), or a list of
    * keys any one of which will do — an app filters on this; this package never does. */
   permission?: string | readonly string[];
+  /** Holders of any of these keys don't see the item, even with `permission`. */
+  hiddenFromHolders?: readonly string[];
 }
 
 export type MenuConfig = MenuItem[];

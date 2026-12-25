@@ -44,6 +44,12 @@ export const TRANSPORT_REPORT_KEYS = {
   export: "transport.report.export",
 } as const;
 
+/** Either key shows its holder every route in scope; without both, a viewer sees only the routes
+ * they run (`narrow_routes`). */
+export const ALL_ROUTES_KEYS = [ROUTE_KEYS.update, TRANSPORT_REPORT_KEYS.view] as const;
+
+export const TRIP_ALERT_CREATE_KEY = "transport.trip-alert.create";
+
 /** Inventory's key: a job names its workshop from the suppliers. */
 export const SUPPLIER_VIEW_KEY = "inventory.supplier.view";
 
