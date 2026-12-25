@@ -99,6 +99,7 @@ class PeriodSerializer(serializers.ModelSerializer):
             campus_id=campus.pk if campus else None,
             start_time=start,
             end_time=end,
+            weekdays=attrs.get("weekdays", getattr(self.instance, "weekdays", None)),
             exclude_pk=self.instance.pk if self.instance else None,
         )
         return attrs

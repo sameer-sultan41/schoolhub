@@ -46,6 +46,7 @@ jest.mock("@/services", () => ({
       fetchAcademicSessions: jest.fn(),
       fetchClasses: jest.fn(),
       fetchSections: jest.fn(),
+      fetchHolidayCalendar: jest.fn(),
     },
     periods: { fetchCampusPeriods: jest.fn() },
     rooms: { fetchActiveRooms: jest.fn() },
@@ -134,6 +135,21 @@ describe("TimetableGridScreen", () => {
     expect(screen.getAllByText("Break")).toHaveLength(5);
     expect(svc.timetableSlots.fetchSectionSlots).toHaveBeenCalledWith(SESSION_ID, SECTION_ID);
     expect(svc.periods.fetchCampusPeriods).toHaveBeenCalledWith(CAMPUS_ID);
+  });
+
+  it("offers an empty Saturday to a school that works on Saturdays", async () => {
+    mocked(svc.auth.fetchCurrentUser).mockResolvedValue(
+      buildUser([...BUILDER, "school.settings.view"]),
+    );
+    mocked(svc.schoolOrganization.fetchHolidayCalendar).mockResolvedValue({
+      working_days: [0, 1, 2, 3, 4, 5],
+      holidays: [],
+    });
+    renderScreen();
+
+    expect(
+      await screen.findByRole("button", { name: "Fill Saturday · Period 1" }),
+    ).toBeInTheDocument();
   });
 
   it("gives a pure draft a move handle, and a published cell none", async () => {

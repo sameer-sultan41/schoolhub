@@ -19,7 +19,7 @@ export const SLOT_STATUS_PUBLISHED = "published";
 /** Monday (0) to Sunday (6), the API's `day_of_week`. */
 export const ALL_WEEKDAYS = [0, 1, 2, 3, 4, 5, 6] as const;
 
-/** Monday to Friday: the columns a week shows before any weekend day has a cell. */
+/** Monday to Friday: the columns a week shows when the school's working days are not known. */
 export const DEFAULT_VISIBLE_WEEKDAYS: readonly number[] = [0, 1, 2, 3, 4];
 
 /** The grid's URL keys: the session (`""` = the current one), then class, then section. */

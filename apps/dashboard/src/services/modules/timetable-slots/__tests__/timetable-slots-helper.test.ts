@@ -61,6 +61,13 @@ describe("visibleWeekdays and periodRunsOn", () => {
     expect(visibleWeekdays([slotRecord({ day_of_week: 5 })])).toEqual([0, 1, 2, 3, 4, 5]);
   });
 
+  it("shows the school's own working days, and any other day a period runs on", () => {
+    expect(visibleWeekdays([], { workingDays: [6, 0, 1, 2, 3] })).toEqual([0, 1, 2, 3, 6]);
+    expect(visibleWeekdays([], { periods: [{ weekdays: [5] }, { weekdays: null }] })).toEqual([
+      0, 1, 2, 3, 4, 5,
+    ]);
+  });
+
   it("reads null or empty weekdays as every working day", () => {
     expect(periodRunsOn(null, 3)).toBe(true);
     expect(periodRunsOn([], 3)).toBe(true);

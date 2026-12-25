@@ -103,11 +103,26 @@ export function buildCellIndex(slots: readonly TimetableSlotRecord[]): Map<strin
   return index;
 }
 
-/** The week's columns: Monday to Friday, plus any weekend day that holds a cell, so a
- * Saturday school is never cut short. */
-export function visibleWeekdays(slots: readonly { day_of_week: number }[]): number[] {
-  const scheduled = new Set(slots.map((slot) => slot.day_of_week));
-  return ALL_WEEKDAYS.filter((day) => DEFAULT_VISIBLE_WEEKDAYS.includes(day) || scheduled.has(day));
+/**
+ * The week's columns: the school's working days (Monday to Friday when not known), plus any
+ * other day a period is set to run on or a cell already sits on, so nothing is hidden.
+ */
+export function visibleWeekdays(
+  slots: readonly { day_of_week: number }[],
+  {
+    workingDays = DEFAULT_VISIBLE_WEEKDAYS,
+    periods = [],
+  }: {
+    workingDays?: readonly number[];
+    periods?: readonly { weekdays?: readonly number[] | null }[];
+  } = {},
+): number[] {
+  const shown = new Set([
+    ...workingDays,
+    ...periods.flatMap((period) => period.weekdays ?? []),
+    ...slots.map((slot) => slot.day_of_week),
+  ]);
+  return ALL_WEEKDAYS.filter((day) => shown.has(day));
 }
 
 /** Whether a period runs on `day`: a null list is the tenant's working days, every column. */
