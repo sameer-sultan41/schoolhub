@@ -1,6 +1,7 @@
 import { ApiError } from "@schoolhub/api-client";
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { toast } from "sonner";
 import type { PermissionKey } from "@schoolhub/types";
 
 import { refusal } from "@/features/inventory/assets/__tests__/assets-support";
@@ -266,28 +267,36 @@ describe("a step the server refused for the order's status", () => {
 });
 
 it("leaves a dialog opened since on screen, with its text, when an earlier step is answered", async () => {
-  let approve: () => void = () => undefined;
-  orders.approvePurchaseOrder.mockReturnValue(
+  let answer: () => void = () => undefined;
+  orders.rejectPurchaseOrder.mockReturnValue(
     new Promise((resolve) => {
-      approve = () => {
-        resolve(orderRecord({ status: "approved" }));
+      answer = () => {
+        resolve(orderRecord());
       };
     }),
   );
   const user = renderPage(pending);
-  await user.click(await screen.findByRole("button", { name: "Approve" }));
-  const question = within(await screen.findByRole("alertdialog"));
-  await user.click(question.getByRole("button", { name: "Approve" }));
-  await user.keyboard("{Escape}");
+  await user.click(await screen.findByRole("button", { name: "Reject" }));
+  const first = within(await screen.findByRole("dialog"));
+  await user.type(first.getByRole("textbox", { name: "Note" }), "Too many");
+  await user.click(first.getByRole("button", { name: "Reject" }));
   await waitFor(() => {
-    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    expect(orders.rejectPurchaseOrder).toHaveBeenCalledWith(ORDER_ID, "Too many");
+  });
+  await user.click(first.getByRole("button", { name: "Cancel" }));
+  await waitFor(() => {
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
   await user.click(await screen.findByRole("button", { name: "Cancel order" }));
   await user.type(await screen.findByRole("textbox", { name: "Reason" }), "Too dear");
+  expect(toast.success).not.toHaveBeenCalled();
 
-  orders.fetchPurchaseOrder.mockResolvedValue(orderRecord({ status: "approved" }));
-  approve();
-  expect(await screen.findByText("Approved")).toBeInTheDocument();
+  orders.fetchPurchaseOrder.mockResolvedValue(orderRecord());
+  answer();
+  await waitFor(() => {
+    expect(toast.success).toHaveBeenCalled();
+  });
+  expect(await screen.findByText("Draft")).toBeInTheDocument();
   expect(screen.getByRole("textbox", { name: "Reason" })).toHaveValue("Too dear");
 });
 
