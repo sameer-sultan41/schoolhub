@@ -32,6 +32,7 @@ from apps.inventory_assets.purchase_orders.serializers import (
     PurchaseOrderRejectSerializer,
     PurchaseOrderSerializer,
     PurchaseOrderUpdateSerializer,
+    PurchaseOrderVersionSerializer,
     PurchaseReceiptSerializer,
     PurchaseReceiveSerializer,
 )
@@ -45,6 +46,8 @@ from core.audit.services import record_audit, record_audits
 from core.rbac.permissions import route_permission, scope_queryset
 
 NOT_PRINTABLE = "Only an approved order can be printed."
+
+STALE = OpenApiResponse(description="The order changed since the version sent. Nothing is written.")
 
 
 class PurchaseOrderViewSet(
@@ -180,9 +183,10 @@ class PurchaseOrderViewSet(
 
     @extend_schema(
         summary="Submit a draft purchase order",
-        request=None,
+        request=PurchaseOrderVersionSerializer,
         responses={
             200: PurchaseOrderSerializer,
+            409: STALE,
             422: OpenApiResponse(
                 description=(
                     "Not a draft, no lines, a supplier, campus, category or line that can no "
@@ -194,13 +198,17 @@ class PurchaseOrderViewSet(
     )
     def submit(self, request: Request, pk: str | None = None) -> Response:
         """`POST /purchase-orders/{id}:submit` — approved at once within the auto-approve limit."""
-        return self._act(approval.submit_order, "Purchase order submitted.")
+        serializer = PurchaseOrderVersionSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        seen = serializer.validated_data["updated_at"]
+        return self._act(approval.submit_order, "Purchase order submitted.", seen=seen)
 
     @extend_schema(
         summary="Approve a submitted purchase order",
-        request=None,
+        request=PurchaseOrderVersionSerializer,
         responses={
             200: PurchaseOrderSerializer,
+            409: STALE,
             422: OpenApiResponse(
                 description=(
                     "Not pending approval, an approval tier that cannot be used, or a caller who "
@@ -211,13 +219,17 @@ class PurchaseOrderViewSet(
     )
     def approve(self, request: Request, pk: str | None = None) -> Response:
         """`POST /purchase-orders/{id}:approve` — needs a role of the order's tier."""
-        return self._act(approval.approve_order, "Purchase order approved.")
+        serializer = PurchaseOrderVersionSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        seen = serializer.validated_data["updated_at"]
+        return self._act(approval.approve_order, "Purchase order approved.", seen=seen)
 
     @extend_schema(
         summary="Reject a submitted purchase order",
         request=PurchaseOrderRejectSerializer,
         responses={
             200: PurchaseOrderSerializer,
+            409: STALE,
             422: OpenApiResponse(
                 description="Not pending approval, or a caller who created or submitted the order."
             ),
@@ -227,8 +239,13 @@ class PurchaseOrderViewSet(
         """`POST /purchase-orders/{id}:reject` — back to draft, with the note."""
         serializer = PurchaseOrderRejectSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        note = serializer.validated_data["decision_note"]
-        return self._act(approval.reject_order, "Purchase order returned to draft.", note=note)
+        fields = serializer.validated_data
+        return self._act(
+            approval.reject_order,
+            "Purchase order returned to draft.",
+            seen=fields["updated_at"],
+            note=fields["decision_note"],
+        )
 
     @extend_schema(
         summary="Place an approved purchase order",
@@ -248,6 +265,7 @@ class PurchaseOrderViewSet(
         request=PurchaseReceiveSerializer,
         responses={
             200: PurchaseReceiptSerializer,
+            409: STALE,
             422: OpenApiResponse(
                 description=(
                     "Not placed or no longer open, a date before the order or in the future, a "
@@ -264,10 +282,12 @@ class PurchaseOrderViewSet(
         serializer = PurchaseReceiveSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         fields = serializer.validated_data
+        seen = fields.pop("updated_at")
         lines = [receiving.ReceivedLine(**line) for line in fields.pop("lines")]
         receipt, update, assets = receiving.receive_order(
             self.get_queryset(),
             self.kwargs["pk"],
+            seen=seen,
             lines=lines,
             request_key=key,
             user=request.user,
@@ -315,7 +335,7 @@ class PurchaseOrderViewSet(
         return self._act(approval.cancel_order, "Purchase order canceled.", reason=reason)
 
     def _act(
-        self, change: Callable[..., drafts.OrderUpdate], message: str, **details: str
+        self, change: Callable[..., drafts.OrderUpdate], message: str, **details: Any
     ) -> Response:
         """Run a status change on the order the action's own key reaches, and record it."""
         order, before, after = change(

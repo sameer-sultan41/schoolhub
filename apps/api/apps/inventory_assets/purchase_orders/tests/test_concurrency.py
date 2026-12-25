@@ -11,11 +11,7 @@ from apps.inventory_assets.models import (
     PurchaseReceipt,
     StockItem,
 )
-from apps.inventory_assets.purchase_orders.services.approval import (
-    NOT_PENDING,
-    approve_order,
-    submit_order,
-)
+from apps.inventory_assets.purchase_orders.services.approval import approve_order, submit_order
 from apps.inventory_assets.purchase_orders.services.drafts import NOT_DRAFT, create_draft
 from apps.inventory_assets.purchase_orders.services.receiving import ReceivedLine, receive_order
 from apps.inventory_assets.stock_items.services import UNIT_ON_ORDER
@@ -93,11 +89,12 @@ class PurchaseOrderRaceTests(InventoryConcurrencyTestCase):
             )
 
         def approve_first() -> None:
-            approve_order(PurchaseOrder.objects.all(), row.pk, user=first)
+            approve_order(PurchaseOrder.objects.all(), row.pk, seen=row.updated_at, user=first)
 
-        response = self.post_during(approve_first, f"{PURCHASE_ORDERS_URL}/{row.pk}:approve", {})
+        body = {"updated_at": row.updated_at.isoformat()}
+        response = self.post_during(approve_first, f"{PURCHASE_ORDERS_URL}/{row.pk}:approve", body)
 
-        self.assert_says(response, "status", NOT_PENDING)
+        self.assertEqual(response.status_code, 409, response.content)
         with tenant_atomic(self.tenant.id):
             row.refresh_from_db()
             told = Notification.objects.filter(event_key="inventory.po-decision")
@@ -129,7 +126,12 @@ class UnitRaceTests(InventoryConcurrencyTestCase):
 
     def test_a_unit_change_that_waited_for_a_submission_is_refused(self) -> None:
         def submit() -> None:
-            submit_order(PurchaseOrder.objects.all(), self.row.pk, user=self.user)
+            submit_order(
+                PurchaseOrder.objects.all(),
+                self.row.pk,
+                seen=self.row.updated_at,
+                user=self.user,
+            )
 
         response = self.patch_during(submit, f"{STOCK_ITEMS_URL}/{self.item.pk}", {"unit": "box"})
 
@@ -140,7 +142,10 @@ class UnitRaceTests(InventoryConcurrencyTestCase):
         def change_unit() -> None:
             StockItem.objects.filter(pk=self.item.pk).update(unit="box")
 
-        response = self.post_during(change_unit, f"{PURCHASE_ORDERS_URL}/{self.row.pk}:submit", {})
+        body = {"updated_at": self.row.updated_at.isoformat()}
+        response = self.post_during(
+            change_unit, f"{PURCHASE_ORDERS_URL}/{self.row.pk}:submit", body
+        )
 
         self.assertEqual(response.status_code, 200, response.content)
         self.assert_both_say("box")
@@ -169,6 +174,7 @@ class ReceivingRaceTests(InventoryConcurrencyTestCase):
             receive_order(
                 PurchaseOrder.objects.all(),
                 row.pk,
+                seen=row.updated_at,
                 received_on=self.tenant.local_date(),
                 delivery_note_no="",
                 lines=[ReceivedLine(line.pk, Decimal(quantity)) for line in row.lines.all()],
@@ -183,7 +189,11 @@ class ReceivingRaceTests(InventoryConcurrencyTestCase):
     ):
         with tenant_atomic(self.tenant.id):
             lines = [{"id": str(line.pk), "quantity": str(quantity)} for line in row.lines.all()]
-        body = {"received_on": str(self.tenant.local_date()), "lines": lines}
+        body = {
+            "updated_at": row.updated_at.isoformat(),
+            "received_on": str(self.tenant.local_date()),
+            "lines": lines,
+        }
         url = f"{PURCHASE_ORDERS_URL}/{row.pk}:receive"
         return self.post_during(change, url, body, HTTP_IDEMPOTENCY_KEY=key, **options)
 
@@ -206,13 +216,14 @@ class ReceivingRaceTests(InventoryConcurrencyTestCase):
             receipt = PurchaseReceipt.objects.get()
         self.assertEqual(response.json()["data"]["id"], str(receipt.pk))
 
-    def test_different_keys_in_parallel_cannot_exceed_ordered(self) -> None:
-        first = self.receive_first(self.row, 6, "delivery-1")
+    def test_a_receipt_that_waited_for_another_is_refused(self) -> None:
+        # Together they fit, so only the version the second page showed can refuse it.
+        first = self.receive_first(self.row, 4, "delivery-1")
 
-        response = self.receive_during(first, self.row, 6, "delivery-2")
+        response = self.receive_during(first, self.row, 4, "delivery-2")
 
-        self.assert_says(response, "lines.0.quantity", "Only 4.00 left to receive.")
-        self.assert_received(self.row, 6, receipts=1)
+        self.assertEqual(response.status_code, 409, response.content)
+        self.assert_received(self.row, 4, receipts=1)
 
     def test_the_same_key_on_two_orders_at_once_is_refused_for_the_second(self) -> None:
         with tenant_atomic(self.tenant.id):

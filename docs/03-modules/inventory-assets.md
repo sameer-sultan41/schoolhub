@@ -147,6 +147,7 @@ Actors: `store_keeper` (draft/receive), `school_admin`/`school_owner` (approval 
 - The number, line totals, subtotal and total of an order are the server's; values the client sends for them are ignored. A line total or order total above 9,999,999,999.99 is refused.
 - Only a `draft` order can be changed. Sent `lines` replace all lines; left out, they stay. A campus change without new lines is refused while the order has stock lines. A supplier, campus or expense category is checked again only when it changes, so a draft whose supplier became inactive stays editable.
 - Each action on an order is allowed from these statuses only; any other is refused on `status`: submit from `draft`; approve and reject from `pending_approval`; order from `approved`; cancel from `draft`, `pending_approval`, `approved` and `ordered`.
+- Submit, approve, reject and receive send the `updated_at` of the order as the user saw it. When the order changed since, the answer is 409 and nothing is written ([ADR-0051](../decisions/0051-stale-action-version-conflict.md)).
 - An order needs a line to be submitted, and its supplier, campus, expense category and lines are all checked again then. Each stock item's name and unit are copied onto its line, and the order, its receipts, `/match` and the PDF show that copy. The supplier is checked once more when the order is placed.
 - A total up to the auto-approve limit is approved on submission. With the limit at 0, the default, every order needs a decision, one with a total of 0 included.
 - Neither the creator nor the submitter of an order approves or rejects it. An order that nobody else could approve is refused on submission.
@@ -284,10 +285,10 @@ or route), answers 422 `idempotency_key_reused`.
 
 - `GET /api/v1/purchase-orders` — without lines, with `line_count`; filters `status`, `supplier_id`, `campus_id`; `search` on the number and supplier name; `ordering` by `created_at`, `expected_date`, `total_amount` or `po_no`
 - `POST /api/v1/purchase-orders` · `GET/PATCH /api/v1/purchase-orders/{id}` — a draft and its nested `lines` as one document (R12)
-- `POST /api/v1/purchase-orders/{id}:submit` · `:order` · `:cancel` (`cancel_reason`) — with `inventory.purchase-order.update`
-- `POST /api/v1/purchase-orders/{id}:approve` · `:reject` (`decision_note`) — with `inventory.purchase-order.approve`
+- `POST /api/v1/purchase-orders/{id}:submit` (`updated_at`) · `:order` · `:cancel` (`cancel_reason`) — with `inventory.purchase-order.update`
+- `POST /api/v1/purchase-orders/{id}:approve` (`updated_at`) · `:reject` (`updated_at`, `decision_note`) — with `inventory.purchase-order.approve`
 - `POST /api/v1/purchase-orders/{id}:close` (`closed_short_reason`) — with `inventory.purchase-order.update`; this and the five actions above answer with the whole order
-- `POST /api/v1/purchase-orders/{id}:receive` — with `inventory.purchase-order.receive`; `received_on`, optional `delivery_note_no`, `lines` (`[{id, quantity}]`, the ids of order lines, at most 500 assets in total); answers with the receipt and its lines
+- `POST /api/v1/purchase-orders/{id}:receive` — with `inventory.purchase-order.receive`; `updated_at`, `received_on`, optional `delivery_note_no`, `lines` (`[{id, quantity}]`, the ids of order lines, at most 500 assets in total); answers with the receipt and its lines
 - `GET /api/v1/purchase-orders/{id}/receipts` — the order's receipts with their lines, newest first
 - `GET /api/v1/purchase-orders/{id}/match` — ordered, received and remaining per line, and the totals ordered, received, billed and received but not billed
 - `GET /api/v1/purchase-orders/{id}/pdf` — the order for the supplier, as a PDF; only once it is approved
@@ -398,6 +399,9 @@ describe planned behaviour.
 - **Items at submission.** Submitting locks the order, then its stock items by id, before it checks and
   copies them. A unit change at the same moment is either copied or refused.
 - **Placing** sets `order_date` to today in the school's time zone.
+- **Version.** Every edit, action and receipt gives the order a new `updated_at`. `assert_version`
+  (`versions.py`) compares it with the one sent as soon as the order is locked, before any other rule.
+  So nobody approves an order that was rejected, changed and submitted again behind an open page.
 - **Notices** hold the number, supplier, total and status, never a staff name or the note. A failed
   notice does not undo the action. Placing and canceling send none.
 - The database refuses a status whose submission, approval, order date or reason is missing, and an
@@ -418,7 +422,8 @@ describe planned behaviour.
 - **Audit.** `receive` and `close` are recorded on the order with what changed, and each new asset has
   its own entry, all written in one insert (`record_audits`). A repeated request writes none.
 - **Locks** run order, stock items by id, then the tag counter. The key is looked up after the order is
-  locked and before its status is checked.
+  locked and before its version and status are checked, so a retry with the old `updated_at` still gets
+  its first answer. A second page with a new key and that version gets 409.
 - The database refuses any change to a receipt or its lines.
 
 ### Supplier invoices, match and PDF

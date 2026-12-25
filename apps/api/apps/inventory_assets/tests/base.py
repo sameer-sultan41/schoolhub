@@ -55,6 +55,8 @@ STOCK_CATALOG_URL = "/api/v1/stock-catalog"
 PURCHASE_ORDERS_URL = "/api/v1/purchase-orders"
 PURCHASE_INVOICES_URL = "/api/v1/purchase-invoices"
 
+VERSIONED_ORDER_ACTIONS = ("submit", "approve", "reject", "receive")
+
 
 class InventoryAPITestCase(APITestCase):
     def setUp(self) -> None:
@@ -208,8 +210,15 @@ class StockTestCase(InventoryAPITestCase):
         """`PATCH /purchase-orders/{id}`."""
         return self.client.patch(f"{PURCHASE_ORDERS_URL}/{row.pk}", body, format="json")
 
+    def order_version(self, row: PurchaseOrder) -> str:
+        """The `updated_at` a user who opens ``row`` now would send with an action."""
+        with tenant_context(row.tenant_id):
+            return PurchaseOrder.objects.get(pk=row.pk).updated_at.isoformat()
+
     def change_order(self, row: PurchaseOrder, action: str, **body):
-        """`POST /purchase-orders/{id}:{action}`."""
+        """`POST /purchase-orders/{id}:{action}`, with the order's version now unless given."""
+        if action in VERSIONED_ORDER_ACTIONS:
+            body = {"updated_at": self.order_version(row)} | body
         return self.client.post(f"{PURCHASE_ORDERS_URL}/{row.pk}:{action}", body, format="json")
 
     def request_adjustment(self, item: StockItem, quantity_delta, **body):
