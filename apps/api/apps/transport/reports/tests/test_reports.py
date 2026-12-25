@@ -15,9 +15,11 @@ from apps.transport.tasks import export_transport_report_task
 from apps.transport.tests.assignment_base import DAY, AssignmentTestCase
 from apps.transport.tests.factories import (
     CampusFactory,
+    FileFactory,
     VehicleMaintenanceFactory,
     grant,
 )
+from core.audit.models import AuditLog
 from core.exports import tabular
 from core.exports.scope import MISSING_SCOPE_PERMISSION
 from core.jobs.models import BackgroundJob, JobStatus
@@ -271,6 +273,64 @@ class ReportAccessTests(ReportTestCase):
             tenant_id=self.tenant.pk,
             actor_id=self.user.pk,
         )
+
+    def exported(self, **body) -> BackgroundJob:
+        response = self.client.post(f"{REPORTS}/fleet-register:export", body, format="json")
+        self.assertEqual(response.status_code, 202, response.content)
+        job_id = response.json()["data"]["job_id"]
+        self.run_job(job_id)
+        return self.job(job_id)
+
+    def download(self, job: BackgroundJob):
+        return self.client.post(f"{REPORTS}/exports/{job.pk}:download")
+
+    def test_the_general_file_routes_never_serve_an_export(self) -> None:
+        file_id = self.exported().result["result_file_id"]
+        with tenant_context(self.tenant.id):
+            other_file = FileFactory(tenant=self.tenant)
+        driver_keys = ("platform.file.view", "transport.route.view", "transport.trip-alert.create")
+
+        # A teacher holds the file key alone; a driver holds the crew's keys as well.
+        for keys in (driver_keys[:1], driver_keys):
+            with self.subTest(keys=keys):
+                self.sign_in(*keys)
+                listed = {row["id"] for row in self.client.get("/api/v1/files").json()["data"]}
+                self.assertIn(str(other_file.pk), listed)
+                self.assertNotIn(file_id, listed)
+                for response in (
+                    self.client.get(f"/api/v1/files/{file_id}"),
+                    self.client.post(f"/api/v1/files/{file_id}:download"),
+                ):
+                    self.assertEqual(response.status_code, 404)
+
+    def test_the_requester_downloads_their_export_and_it_is_audited(self) -> None:
+        job = self.exported()
+
+        response = self.download(job)
+
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertTrue(response.json()["data"]["download_url"])
+        self.assertEqual(response["Cache-Control"], "no-store")
+        with tenant_context(self.tenant.id):
+            entry = AuditLog.objects.get(action="export_download", resource_id=job.pk)
+        self.assertEqual(entry.after, {"file_id": job.result["result_file_id"]})
+
+    def test_another_managers_export_is_404(self) -> None:
+        self.user = self.sign_in(VIEW, EXPORT, scope=RecordScope.CAMPUS, scope_ref=self.campus.pk)
+        job = self.exported()
+        self.sign_in(VIEW, EXPORT)
+
+        self.assertEqual(self.download(job).status_code, 404)
+
+    def test_a_download_needs_the_view_key_and_a_finished_job(self) -> None:
+        user = self.sign_in(EXPORT)
+        self.user = user
+        job = self.exported()
+        self.assertEqual(self.download(job).status_code, 403)
+
+        grant(user, VIEW)
+        self.assertEqual(self.download(job).status_code, 200)
+        self.assertEqual(self.download(self.queued()).status_code, 409)
 
     def queued(self, **payload) -> BackgroundJob:
         with tenant_context(self.tenant.id):

@@ -61,6 +61,7 @@ class TransportAccessTests(TransportAPITestCase):
             self.client.get(f"/api/v1/routes/{row}/route-stops"),
             self.client.get(f"/api/v1/routes/{row}/manifest"),
             self.client.post("/api/v1/transport-reports/fleet-register:export"),
+            self.client.post(f"/api/v1/transport-reports/exports/{row}:download"),
             self.client.post(f"/api/v1/routes/{row}/route-stops", {}, format="json"),
             self.client.post(f"/api/v1/students/{row}:assign-transport", {}, format="json"),
             self.client.post(f"{RIDES}:bulk-assign", {}, format="json"),
