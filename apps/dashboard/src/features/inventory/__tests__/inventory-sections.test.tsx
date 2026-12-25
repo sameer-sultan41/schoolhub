@@ -131,11 +131,7 @@ describe("inventory sections hide what the user cannot open", () => {
       ],
     ],
     ["a librarian", LIBRARIAN, ["Suppliers", "My items", "My requests"]],
-    [
-      "an IT admin",
-      IT_ADMIN,
-      ["Assets", "Asset categories", "Reports", "My items", "My requests"],
-    ],
+    ["an IT admin", IT_ADMIN, ["Assets", "Asset categories", "Reports", "My items", "My requests"]],
     ["a teacher", TEACHER, ["My items", "My requests"]],
     ["an approver of requests", REQUEST_APPROVER, ["Requests"]],
   ])("shows %s the same sections in the tabs and the sidebar", async (_role, keys, titles) => {
