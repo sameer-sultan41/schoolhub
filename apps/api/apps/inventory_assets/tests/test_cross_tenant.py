@@ -36,6 +36,7 @@ from apps.inventory_assets.tests.base import (
     SETTINGS_URL,
     STOCK_ADJUSTMENTS_URL,
     STOCK_AUDITS_URL,
+    STOCK_CATALOG_CAMPUSES_URL,
     STOCK_CATALOG_URL,
     STOCK_ITEMS_URL,
     STOCK_MOVEMENTS_URL,
@@ -600,6 +601,13 @@ class StockCrossTenantTests(StockTestCase):
         listed = self.client.get(STOCK_CATALOG_URL).json()["data"]
 
         self.assertEqual([row["id"] for row in listed], [str(self.mine.pk)])
+
+    def test_the_request_campuses_are_only_this_schools(self) -> None:
+        listed = self.client.get(STOCK_CATALOG_CAMPUSES_URL).json()["data"]
+
+        ids = {row["id"] for row in listed}
+        self.assertIn(str(self.mine.campus_id), ids)
+        self.assertNotIn(str(self.theirs.campus_id), ids)
 
     def test_the_other_schools_purchase_orders_are_not_found(self) -> None:
         mine = purchase_order(self.tenant)

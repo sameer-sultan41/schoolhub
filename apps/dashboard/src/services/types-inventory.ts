@@ -48,3 +48,48 @@ export type {
   AssetMaintenanceUpdateInput,
 } from "./modules/inventory/asset-maintenance";
 export type { MyAssetQuery, MyAssetRecord } from "./modules/inventory/my-assets";
+export type {
+  StockItemInput,
+  StockItemQuery,
+  StockItemRecord,
+  StockItemStatus,
+  StockItemUpdateInput,
+  StockPurchaseQuery,
+  StockPurchaseRecord,
+  StockTransferTargets,
+} from "./modules/inventory/stock-items";
+export type {
+  RecordableMovementType,
+  StockMovementInput,
+  StockMovementQuery,
+  StockMovementRecord,
+  StockMovementType,
+  StockTransferInput,
+  StockTransferResult,
+} from "./modules/inventory/stock-movements";
+export type {
+  StockCatalogCampusRecord,
+  StockCatalogRecord,
+  StockRequestInput,
+  StockRequestIssueInput,
+  StockRequestItemRecord,
+  StockRequestQuery,
+  StockRequestRecord,
+  StockRequestStatus,
+} from "./modules/inventory/stock-requests";
+export type {
+  AdjustableStockItem,
+  StockAdjustmentInput,
+  StockAdjustmentKind,
+  StockAdjustmentQuery,
+  StockAdjustmentRecord,
+  StockAdjustmentStatus,
+} from "./modules/inventory/stock-adjustments";
+export type {
+  InventoryStockAuditInput,
+  InventoryStockAuditItemRecord,
+  InventoryStockAuditQuery,
+  InventoryStockAuditRecord,
+  InventoryStockAuditStatus,
+  StockCountLine,
+} from "./modules/inventory/stock-audits";

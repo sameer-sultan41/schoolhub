@@ -5,9 +5,16 @@ from __future__ import annotations
 from django.urls import path
 from rest_framework.routers import SimpleRouter
 
-from apps.inventory_assets.stock_requests.viewset import StockCatalogViewSet, StockRequestViewSet
+from apps.inventory_assets.stock_requests.viewset import (
+    StockCatalogCampusViewSet,
+    StockCatalogViewSet,
+    StockRequestViewSet,
+)
 
 router = SimpleRouter(trailing_slash=False)
+router.register(
+    "stock-catalog/campuses", StockCatalogCampusViewSet, basename="stock-catalog-campuses"
+)
 router.register("stock-catalog", StockCatalogViewSet, basename="stock-catalog")
 router.register("stock-requests", StockRequestViewSet, basename="stock-requests")
 

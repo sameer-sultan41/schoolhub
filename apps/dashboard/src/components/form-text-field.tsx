@@ -21,6 +21,8 @@ export interface FormTextFieldProps<TFieldValues extends FieldValues> {
   type?: "text" | "email" | "tel" | "date" | "datetime-local";
   placeholder?: string;
   disabled?: boolean;
+  /** Shown and still submitted, but not editable: a `disabled` field drops its value. */
+  readOnly?: boolean;
   /** The on-screen keyboard, e.g. `numeric` for a whole number kept as text (blank allowed). */
   inputMode?: "text" | "numeric" | "decimal" | "email" | "tel";
   autoComplete?: string;
@@ -41,6 +43,7 @@ export function FormTextField<TFieldValues extends FieldValues>({
   type = "text",
   placeholder,
   disabled,
+  readOnly,
   inputMode,
   autoComplete,
   dir,
@@ -63,6 +66,7 @@ export function FormTextField<TFieldValues extends FieldValues>({
               maxLength={maxLength}
               placeholder={placeholder}
               disabled={disabled ?? field.disabled}
+              readOnly={readOnly}
               inputMode={inputMode}
               autoComplete={autoComplete}
               dir={dir}

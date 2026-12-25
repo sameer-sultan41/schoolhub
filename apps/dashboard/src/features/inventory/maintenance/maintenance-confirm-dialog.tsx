@@ -41,6 +41,8 @@ export function MaintenanceConfirmDialog({
     onSuccess: () => {
       invalidate();
       toast.success(t(`${action}.done`, { tag }));
+    },
+    close: () => {
       onOpenChange(false);
     },
     // The record may have moved on since it was read, so what is offered for it is read again.

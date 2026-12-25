@@ -112,6 +112,8 @@ export function MaintenanceFormDialog({ onOpenChange, record, asset }: Maintenan
       toast.success(
         t(isNew ? "maintenance.scheduledDone" : "maintenance.saved", { tag: saved.asset_tag }),
       );
+    },
+    close: () => {
       onOpenChange(false);
     },
     fallbackMessage: tCommon("submitFailed"),

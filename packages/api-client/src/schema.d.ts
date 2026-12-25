@@ -13937,6 +13937,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/stock-catalog/campuses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The active campuses the caller can request stock at, by name. */
+        get: operations["stock_catalog_campuses_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/stock-items": {
         parameters: {
             query?: never;
@@ -28657,6 +28674,11 @@ export interface components {
             on_loan: number;
             marked_lost: number;
             marked_withdrawn: number;
+        };
+        StockCatalogCampus: {
+            /** Format: uuid */
+            readonly id: string;
+            readonly name: string;
         };
         /** @description What any staff member may see of a stock item: no quantity, cost, SKU or reorder data. */
         StockCatalogItem: {
@@ -50710,6 +50732,30 @@ export interface operations {
             };
         };
     };
+    stock_catalog_campuses_list: {
+        parameters: {
+            query?: {
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description A search term. */
+                search?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockCatalogCampus"][];
+                };
+            };
+        };
+    };
     stock_items_list: {
         parameters: {
             query?: {
@@ -50971,6 +51017,8 @@ export interface operations {
         parameters: {
             query?: {
                 campus_id?: string;
+                /** @description True lists only the caller's own requests; false changes nothing. */
+                mine?: boolean;
                 /** @description Which field to use when ordering the results. */
                 ordering?: string;
                 /** @description A page number within the paginated result set. */

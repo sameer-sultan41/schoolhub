@@ -7,6 +7,7 @@ from rest_framework import serializers
 from apps.inventory_assets.models import StockItem, StockRequest, StockRequestItem
 from apps.inventory_assets.stock_movements.services import SMALLEST_QUANTITY
 from apps.inventory_assets.stock_requests.services import MAX_LINES
+from apps.school_organization.models import Campus
 
 
 class StockCatalogItemSerializer(serializers.ModelSerializer):
@@ -17,6 +18,13 @@ class StockCatalogItemSerializer(serializers.ModelSerializer):
     class Meta:
         model = StockItem
         fields = ("id", "name", "unit", "campus_id")
+        read_only_fields = fields
+
+
+class StockCatalogCampusSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Campus
+        fields = ("id", "name")
         read_only_fields = fields
 
 

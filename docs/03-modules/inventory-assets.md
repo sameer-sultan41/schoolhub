@@ -47,7 +47,7 @@ Permissions follow the RBAC model in [`auth-and-rbac.md`](../02-architecture/aut
 | `inventory.custody.report-fault` | Report a fault on an asset assigned to me | all staff (own only) |
 | `inventory.stock-movement.view` | Stock ledger | `store_keeper`, `school_admin` |
 | `inventory.stock-adjustment.view/approve` | Adjustments and write-offs awaiting a decision | view: `store_keeper`, `school_admin`, `school_owner`; approve: `school_admin`, `school_owner` |
-| `inventory.stock-request.view/create` | Own consumable requests, and the catalog they are made from; `create` also cancels | all staff (own only) |
+| `inventory.stock-request.view/create` | Own consumable requests, and the catalog they are made from with its campuses; `create` also cancels | all staff (own only) |
 | `inventory.stock-request.fulfil` | See the requests of a campus and issue against them | `store_keeper` |
 | `inventory.stock-request.approve` | See the requests of a campus and approve or reject them | `school_admin` |
 | `inventory.stock-audit.view/create/update` | Physical count sessions; `update` enters counts, closes and cancels | `store_keeper` (view also `school_admin`) |
@@ -336,7 +336,8 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md).
 - `GET/POST /api/v1/stock-adjustments` — `stock_item_id`, `kind`, `quantity_delta` (signed), `reason`; filters: `status`, `kind`, `stock_item_id`, `campus_id`, `stock_audit_id`, `search`
 - `POST /api/v1/stock-adjustments/{id}:approve` · `:reject` (with a `decision_note`) — accepted only while `pending`, so a repeat is refused with 422 and posts no second movement
 - `GET /api/v1/stock-catalog` — active items at active campuses: the caller's own staff campus and those the scope of `inventory.stock-request.view` reaches; `id`, `name`, `unit`, `campus_id`, never a quantity or cost; filters: `campus_id`, `search` (name)
-- `GET/POST /api/v1/stock-requests` — `campus_id`, `needed_by`, `purpose`, `items` (`[{item_id, quantity}]`); filters: `status`, `campus_id`; ordering: `created_at`, `needed_by`
+- `GET /api/v1/stock-catalog/campuses` — the active campuses a request of the caller's is accepted at, as `id` and `name`: their own staff campus and those the scope of `inventory.stock-request.create` reaches. Needs `inventory.stock-request.view`. Not paged. `GET /campuses` cannot serve this: it lists none for a role with `assigned` scope, such as a teacher
+- `GET/POST /api/v1/stock-requests` — `campus_id`, `needed_by`, `purpose`, `items` (`[{item_id, quantity}]`); filters: `status`, `campus_id`, `mine` (`true` lists only the caller's own requests); ordering: `created_at`, `needed_by`
 - `POST /api/v1/stock-requests/{id}:approve` · `:reject` (with a `decision_note`) · `:cancel` — a repeat is refused with 422
 - `POST /api/v1/stock-requests/{id}:issue` — `updated_at` of the request as the user saw it, `items` (`[{item_id, quantity}]`); every line is issued or none is; 409 when the request changed since ([ADR-0051](../decisions/0051-stale-action-version-conflict.md))
 - `GET/POST /api/v1/inventory-stock-audits` · `GET /api/v1/inventory-stock-audits/{id}` — `campus_id`, optional `asset_category_id`; each audit carries `item_count`, `counted_count` and `variance_count`; filters: `status`, `campus_id`; ordering: `started_at`, `closed_at`
@@ -535,10 +536,17 @@ shows the API's refusal.
 | `/inventory/assets/[id]` | One asset: its facts, purchase, custody history and repairs, and its actions |
 | `/inventory/maintenance` | The maintenance records: server paged, sorted and searched, with status, type, campus, supplier, asset and "next due before" filters kept in the URL. Schedule maintenance |
 | `/inventory/maintenance/[id]` | One record: the work, the reported fault, the cost and what finance did with it, and its actions |
+| `/inventory/stock` | Stock items: server paged, sorted and searched, with status, category, campus and "Low stock" filters kept in the URL. Add with opening stock, and edit |
+| `/inventory/stock/[id]` | One stock item: its balance and average cost, the movement ledger and the purchase history. Edit, deactivate, reactivate, issue, return and transfer |
 | `/inventory/suppliers` | Server-paged list with search, status and tag filters kept in the URL. Add, edit, deactivate and reactivate; no delete |
 | `/inventory/categories` | The category tree. Add, add under, rename, move and set the yearly rate. The parent picker leaves out the category and everything under it |
+| `/inventory/requests` | Everyone's stock requests in the user's reach, with status and campus filters. Approve, reject with a note, and issue all or part of what is owed |
+| `/inventory/adjustments` | Adjustments, write-offs and stock count differences, by item and campus. Ask for one, review it with its resulting balance, approve or reject |
+| `/inventory/stock-counts` | Stock counts by campus with their progress. Start one for a campus, or for one category there |
+| `/inventory/stock-counts/[id]` | The count sheet: enter counts, save, close or cancel, and open the adjustments it asked for |
 | `/inventory/settings` | Number patterns, auto-approve limit, approval tiers, stock request approval, default expense category |
-| `/inventory/my-items` | What the signed-in staff member holds, and "Report a fault". The only section a teacher has |
+| `/inventory/my-items` | What the signed-in staff member holds, and "Report a fault" |
+| `/inventory/my-requests` | The user's own stock requests. Ask for items by name and unit, and cancel before the first issue. With "My items", the sections a teacher has |
 
 - **Asset actions** show only to their key and only from a status that allows them. Assign needs
   `in_store`. Return needs an active assignment, so an asset under repair can still be returned.
@@ -556,6 +564,25 @@ shows the API's refusal.
   and saving sends only what the user changed. The campus is locked unless the asset is in store.
 - **Import** lists what goes in each column, then the created count and each refused row with its
   line, field and issue. Rows already created stay, and the dialog says so.
+- **A stock request** shows item names and units, never what is in stock or what it costs. Its
+  campuses come from `GET /stock-catalog/campuses`. One campus is chosen already; with none, the form
+  says whom to ask. "My requests" always sends `mine=true`, as the list returns more to a fulfiller
+  or an approver.
+- **Issuing a request** reads what is still owed each time the dialog opens. It is sent and retried
+  as every stock move is (see "A stock move under way").
+- **An adjustment** takes a positive amount and a direction. The requester sees it without Approve
+  and Reject. The review reads the balance again and adds up the other pending adjustments to the
+  same item. If that read fails it shows no balance. The stock item page opens the same form.
+- **The count sheet** hides the expected quantity until a count is stored. Counts are saved in
+  batches of 200, and those not stored stay on the sheet. Closing waits until every count is saved,
+  reads the count again and says how many items were not counted.
+- **Two people on one count.** A save reads the sheet first. A count stored since the user typed
+  theirs is not replaced: the user keeps their own or takes the stored one. The screen says only that
+  a different count is stored, as it may be the user's own after a lost save. If someone
+  else ends the count, the unsaved counts stay in view as a list.
+- **Unsaved counts** are also kept in `sessionStorage`, per count and user, and put back with a note
+  when the sheet opens again, as the browser's Back button cannot be held. They go once saved, when
+  the count ends, on sign-out and with the tab. A link and a reload ask first.
 - **Maintenance actions** show only to `inventory.maintenance.update` and only from a status that
   allows them: start from `scheduled`, complete from `in_progress`, cancel from either, post expense
   from `completed` with a cost and no live expense. A canceled record cannot be edited. The asset's
@@ -569,6 +596,33 @@ shows the API's refusal.
   are read-only. After a rejection or reversal they can be changed and sent again.
 - **With fees and finance off** the work still completes. The screen says the cost was kept and can be
   sent later with "Post expense".
+- **Low stock** is an item at or below its reorder level, marked with a text badge in the list and on
+  its page. The list filter uses the same rule.
+- **The balance and the average cost** are read-only everywhere. Opening stock is entered only on a new
+  item and posts as its first movement. The campus never changes, and a used unit is refused by the
+  API, which the form shows under the unit.
+- **Issue and transfer** are offered while there is stock, and refuse more than the balance shown.
+  They and the return read the balance as they open, and send nothing until that read is in. A refusal
+  by the API re-reads it.
+- **A stock move under way** (issue, return, transfer, or the issue of a request) cannot be edited or
+  closed. One `Idempotency-Key` covers one attempt. After a lost answer (network error or 5xx) the
+  form stays locked as it was sent, says that the stock may already have moved, and offers "Try
+  again", which sends the same request with the same key: the stock moves once. The user can also
+  close it. That re-reads the balance and the ledger, and the next open waits for its own read. If the
+  read fails, the page and the dialog say so.
+- **Issuing a request** sends the version (`updated_at`) of the request that the dialog showed. When
+  someone else changed the request since, nothing is issued. The dialog stays open with the
+  quantities as typed, reads the request again, and offers Issue once what is still owed is up to
+  date. If the request can no longer be issued, it says so and offers only Cancel. "Try again" after a lost answer sends the version of the first send.
+- **A new item whose answer was lost** may already exist. The form says so and the list is read again,
+  as adding an item has no `Idempotency-Key`.
+- **A transfer** goes to an active item with the same SKU and unit on another active campus. The dialog
+  offers only those the user can see, and says why when there is none or the item has no SKU.
+- **A campus filter from a link** stays visible and can be cleared, even when the user cannot see that
+  campus or the campus list. This covers requests, adjustments and stock counts.
+- **The stock ledger** needs `inventory.stock-movement.view`; without it the item page leaves it out.
+  A reference that is a record's id is never shown: an issue says "Stock request", a purchase says
+  "Delivery", and an adjustment or write-off shows none.
 - **My items** shows the tag, the name, the two dates and "In repair" while a repair is open. A fault
   can be reported on an item with no open repair. It shows no cost, supplier or keeper.
 - **A reported fault** shows its description but not who reported it: the API gives only an id.
@@ -588,7 +642,7 @@ shows the API's refusal.
 - **Default expense category** needs `fees.expense.view` and the finance module. Without either, a
   sentence replaces the picker and the stored value is kept.
 - **Whole lists.** The tree, the role list and the supplier and category lists load every page, up to
-  2,000 rows, and say so when they stop there. The asset and staff pickers show 10 matches and say
+  2,000 rows, and say so when they stop there. The asset, staff and stock item pickers show 10 matches and say
   when there may be more.
 
 ### Planned rules
@@ -606,7 +660,8 @@ shows the API's refusal.
 | E | Purchase orders, receipts, invoices | Built, not merged |
 | F | Reports and insights | Built, not merged |
 | G | Dashboard: asset register, maintenance, my items, suppliers, asset categories, settings | In progress |
-| H–I | Remaining dashboard screens | Planned |
+| H | Dashboard: stock items and movements, stock requests, adjustments, stock counts | In progress |
+| I | Remaining dashboard screens | Planned |
 
 The staff exit check ships in the first inventory PR opened after library's clearance registry
 (`apps/staff_management/exit_hooks.py`) is on `main`.

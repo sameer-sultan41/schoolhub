@@ -91,6 +91,8 @@ export function SupplierFormDialog({ open, onOpenChange, record }: SupplierFormD
     onSuccess: () => {
       invalidateInventory();
       toast.success(t("suppliers.saved"));
+    },
+    close: () => {
       onOpenChange(false);
     },
     onError: invalidateInventory,

@@ -97,6 +97,8 @@ export function CompleteMaintenanceDialog({
     onSuccess: (saved) => {
       invalidate();
       toast.success(t(doneKey(saved), { tag: saved.asset_tag }));
+    },
+    close: () => {
       onOpenChange(false);
     },
     // The record may have moved on since it was read, so what is offered for it is read again.

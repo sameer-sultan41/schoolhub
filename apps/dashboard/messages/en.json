@@ -6679,6 +6679,7 @@
     "nav": {
       "label": "Inventory sections",
       "assets": "Assets",
+      "stock": "Stock",
       "maintenance": "Maintenance",
       "suppliers": "Suppliers",
       "categories": "Asset categories",
@@ -6731,11 +6732,17 @@
       "calibration": "Calibration"
     },
     "form": {
+      "changed": {
+        "reading": "Reading the latest version. Wait before you send this again.",
+        "readFailed": "The latest version could not be read. Nothing can be sent until it is."
+      },
       "tooLong": "This is too long.",
       "amountInvalid": "Enter an amount of 0 or more, with up to 2 decimals.",
       "dateInvalid": "Enter a date.",
       "future": "This date is in the future.",
-      "moreMatches": "There may be more matches. Type more to find them."
+      "moreMatches": "There may be more matches. Type more to find them.",
+      "allPicked": "Every item found is already chosen.",
+      "outcomeUnknown": "No answer came back, so this stock may already have moved. Try again to find out: it never moves twice. To send something else, close this and open it again."
     },
     "assets": {
       "title": "Assets",
@@ -6970,6 +6977,482 @@
         "details": "Details",
         "supplier": "Supplier",
         "cost": "Cost"
+      }
+    },
+    "stockRequests": {
+      "title": "Requests",
+      "summary": "What staff have asked for from the stores, and what has been issued.",
+      "status": {
+        "submitted": "Waiting for approval",
+        "approved": "Approved",
+        "rejected": "Rejected",
+        "partially_issued": "Partly issued",
+        "issued": "Issued",
+        "canceled": "Canceled"
+      },
+      "columns": {
+        "requester": "Requested by",
+        "items": "Items",
+        "campus": "Campus",
+        "neededBy": "Needed by",
+        "requestedAt": "Requested on",
+        "status": "Status",
+        "actions": "Actions"
+      },
+      "filters": {
+        "status": "Status",
+        "allStatuses": "All statuses"
+      },
+      "actions": {
+        "view": "View the request from {name}",
+        "approve": "Approve the request from {name}",
+        "reject": "Reject the request from {name}",
+        "issue": "Issue items to {name}",
+        "viewMine": "View the request of {date}",
+        "cancelMine": "Cancel the request of {date}"
+      },
+      "list": {
+        "caption": "Stock requests",
+        "loadError": "The requests could not be loaded.",
+        "emptyTitle": "No requests yet",
+        "emptyDescription": "Requests appear here once staff ask for items.",
+        "noMatches": "No matching requests",
+        "noMatchesDescription": "Try clearing the filters."
+      },
+      "mine": {
+        "title": "My requests",
+        "summary": "What you have asked for from the stores.",
+        "create": "New request",
+        "loadError": "Your requests could not be loaded.",
+        "emptyTitle": "You have not asked for anything yet",
+        "emptyDescription": "Ask for items with New request and follow them here."
+      },
+      "lines": {
+        "title": "Requested items",
+        "item": "Item",
+        "requested": "Requested",
+        "issued": "Issued"
+      },
+      "detail": {
+        "title": "Request from {name}",
+        "decisionNote": "Note on the decision"
+      },
+      "form": {
+        "title": "New request",
+        "items": "Items",
+        "addItem": "Add an item",
+        "searchItems": "Search items",
+        "itemsLoadError": "The items could not be loaded.",
+        "campusFirst": "Choose a campus to see its items.",
+        "noCampus": "There is no campus you can ask at. Ask the school office to check that your staff record has an active campus.",
+        "lineQuantity": "{name} ({unit})",
+        "removeItem": "Remove {name}",
+        "quantityInvalid": "Enter a quantity above 0, with up to 2 decimals.",
+        "itemsRequired": "Add at least one item.",
+        "itemsLimit": "A request can have at most {max} items.",
+        "purpose": "What it is for",
+        "optional": "Leave blank if there is no fixed date.",
+        "submit": "Send request",
+        "done": "Request sent."
+      },
+      "approve": {
+        "title": "Approve the request from {name}?",
+        "description": "The store can then issue the items.",
+        "confirm": "Approve",
+        "done": "Request approved."
+      },
+      "cancel": {
+        "title": "Cancel this request?",
+        "description": "The store will not issue it. You can send a new request later.",
+        "confirm": "Cancel request",
+        "done": "Request canceled."
+      },
+      "reject": {
+        "title": "Reject the request from {name}?",
+        "intro": "The person who asked sees your note.",
+        "note": "Reason",
+        "submit": "Reject",
+        "done": "Request rejected."
+      },
+      "issue": {
+        "title": "Issue items to {name}",
+        "intro": "Enter what you are handing over now. Leave an item blank to issue it later.",
+        "owed": "Still owed: {quantity}",
+        "quantityInvalid": "Enter a quantity above 0, with up to 2 decimals.",
+        "overOwed": "Only {quantity} is still owed.",
+        "nothingToIssue": "Enter a quantity for at least one item.",
+        "submit": "Issue",
+        "submitting": "Issuing",
+        "done": "All items issued.",
+        "donePart": "Items issued. The rest is still owed.",
+        "nothingOwed": "Nothing is still owed on this request: everything has been issued.",
+        "owedLoadError": "What is still owed could not be loaded.",
+        "over": "The request is at another step now, so nothing can be issued. Close this to see where it stands.",
+        "changed": "What is still owed is up to date now. Someone else may have issued these items already, so check your quantities before you issue."
+      }
+    },
+    "stockAdjustments": {
+      "title": "Adjustments",
+      "summary": "Changes to stock that need another person's approval.",
+      "status": {
+        "pending": "Waiting for approval",
+        "approved": "Approved",
+        "rejected": "Rejected"
+      },
+      "kind": {
+        "adjustment": "Adjustment",
+        "write_off": "Write-off"
+      },
+      "change": {
+        "increase": "Increase the stock",
+        "decrease": "Decrease the stock",
+        "write_off": "Write off"
+      },
+      "columns": {
+        "item": "Item",
+        "campus": "Campus",
+        "kind": "Type",
+        "change": "Change",
+        "reason": "Reason",
+        "status": "Status",
+        "requestedAt": "Requested on",
+        "decidedAt": "Decided on",
+        "actions": "Actions"
+      },
+      "filters": {
+        "search": "Search adjustments",
+        "searchPlaceholder": "Item or code",
+        "clearSearch": "Clear search",
+        "status": "Status",
+        "allStatuses": "All statuses",
+        "kind": "Type",
+        "allKinds": "All types",
+        "clearAudit": "From one stock count"
+      },
+      "actions": {
+        "create": "Adjust or write off",
+        "review": "Review the adjustment to {name}",
+        "view": "View the adjustment to {name}"
+      },
+      "list": {
+        "loadError": "The adjustments could not be loaded.",
+        "emptyTitle": "No adjustments yet",
+        "emptyDescription": "Adjustments, write-offs and stock count differences appear here.",
+        "noMatches": "No matching adjustments",
+        "noMatchesDescription": "Try a different search or clear the filters."
+      },
+      "form": {
+        "title": "Adjust or write off stock",
+        "titleFor": "Adjust or write off {name}",
+        "intro": "The stock changes only after another person approves.",
+        "item": "Item",
+        "itemRequired": "Choose an item.",
+        "chooseItem": "Choose an item",
+        "searchItems": "Search stock items",
+        "itemsLoadError": "The stock items could not be loaded.",
+        "itemsNoAccess": "You do not have access to stock items.",
+        "change": "What to do",
+        "chooseChange": "Choose what to do",
+        "quantity": "Quantity",
+        "quantityIn": "Quantity ({unit})",
+        "quantityInvalid": "Enter a quantity above 0, with up to 2 decimals.",
+        "balance": "In stock now: {current}.",
+        "balanceAfter": "In stock now: {current}. After approval: {after}.",
+        "submit": "Send for approval",
+        "done": "Sent for approval.",
+        "itemCampus": "Kept at {campus}."
+      },
+      "review": {
+        "title": "Adjustment to {name}",
+        "current": "In stock now",
+        "currentUnknown": "Could not be checked",
+        "after": "After this adjustment",
+        "afterAll": "After all pending adjustments",
+        "note": "Note on the decision",
+        "short": "There is not enough stock for this adjustment, so it cannot be approved now.",
+        "others": "Other pending adjustments to this item",
+        "noOthers": "There are no others.",
+        "othersTruncated": "More adjustments are waiting than are listed here.",
+        "othersLoadError": "The other pending adjustments could not be loaded.",
+        "own": "You asked for this adjustment, so another person has to decide it.",
+        "approve": "Approve",
+        "reject": "Reject",
+        "approved": "Adjustment approved."
+      },
+      "reject": {
+        "title": "Reject the adjustment to {name}?",
+        "intro": "The stock stays as it is.",
+        "note": "Reason",
+        "submit": "Reject",
+        "done": "Adjustment rejected."
+      }
+    },
+    "stockAudits": {
+      "title": "Stock counts",
+      "summary": "Count what is on the shelves and compare it with the records.",
+      "status": {
+        "counting": "Counting",
+        "closed": "Closed",
+        "canceled": "Canceled"
+      },
+      "everyCategory": "Every category",
+      "progress": "{counted} of {total} counted",
+      "columns": {
+        "campus": "Campus",
+        "category": "Category",
+        "status": "Status",
+        "progress": "Progress",
+        "differences": "Differences",
+        "startedAt": "Started",
+        "closedAt": "Closed"
+      },
+      "filters": {
+        "status": "Status",
+        "allStatuses": "All statuses"
+      },
+      "actions": {
+        "start": "Start a count",
+        "open": "{campus}, count started {date}",
+        "backToList": "All stock counts",
+        "adjustments": "See its adjustments",
+        "cancel": "Cancel count",
+        "close": "Close count"
+      },
+      "list": {
+        "loadError": "The stock counts could not be loaded.",
+        "emptyTitle": "No stock counts yet",
+        "emptyDescription": "Counts appear here once someone starts one.",
+        "noMatches": "No matching stock counts",
+        "noMatchesDescription": "Try clearing the filters."
+      },
+      "start": {
+        "title": "Start a stock count",
+        "intro": "The count sheet lists every item in stock at the campus, or only those of one category.",
+        "categoriesTruncated": "Only the first {count} categories are listed.",
+        "submit": "Start counting",
+        "done": "Stock count started."
+      },
+      "page": {
+        "title": "{campus}, {date}",
+        "loadError": "The stock count could not be loaded.",
+        "notFound": "Stock count not found",
+        "notFoundDescription": "It may be at a campus you cannot see."
+      },
+      "sheet": {
+        "title": "Items to count",
+        "search": "Search the count sheet",
+        "searchPlaceholder": "Item or code",
+        "clearSearch": "Clear search",
+        "onlyUncounted": "Only uncounted",
+        "truncated": "Only the first {count} items are listed. To count them all, cancel this count and start one for each category.",
+        "noMatches": "No items match.",
+        "notCounted": "Not counted",
+        "cleared": "Count cleared, not saved yet",
+        "unsaved": "Not saved yet",
+        "expected": "Expected {quantity}",
+        "difference": "Difference",
+        "quantityInvalid": "Enter 0 or more, with up to 2 decimals.",
+        "unsavedCount": "{count, plural, =0 {All counts are saved} one {# count not saved} other {# counts not saved}}",
+        "save": "Save counts",
+        "saved": "Counts saved.",
+        "invalid": "Correct these counts, then save again: {names}.",
+        "refused": "These counts were refused: {names}. Undo them to save the others.",
+        "conflict": "A different count, {quantity}, is stored.",
+        "conflictCleared": "The stored count has been cleared since you typed yours.",
+        "conflicts": "A different count is stored for: {names}. Choose which count to keep, then save again.",
+        "keepMine": "Keep mine",
+        "keepMineOf": "Keep my count of {name}",
+        "useStored": "Use the stored one",
+        "useStoredOf": "Use the stored count of {name}",
+        "undo": "Undo",
+        "undoOf": "Undo my count of {name}",
+        "restored": "The counts you had not saved are back. Check them, then save.",
+        "lost": {
+          "title": "Counts not saved",
+          "closed": "This count was closed before these counts were saved, so they were not used. Write them down if you still need them.",
+          "canceled": "This count was canceled before these counts were saved. Write them down if you still need them."
+        }
+      },
+      "close": {
+        "title": "Close this count?",
+        "description": "Each difference becomes an adjustment that another person has to approve. The count cannot be changed afterwards.",
+        "uncounted": "{count, plural, one {# item has not been counted and stays as it is.} other {# items have not been counted and stay as they are.}}",
+        "confirm": "Close count",
+        "done": "Stock count closed.",
+        "saveFirst": "Save your counts before you close the count.",
+        "checking": "Checking what has been counted.",
+        "checkFailed": "What has been counted could not be checked, so others may have counted more since."
+      },
+      "cancel": {
+        "title": "Cancel this count?",
+        "description": "The counts entered are not used and the stock stays as it is.",
+        "confirm": "Cancel count",
+        "done": "Stock count canceled."
+      },
+      "leave": {
+        "title": "Leave without saving?",
+        "description": "The counts you have not saved are kept only in this browser tab. Come back here to save them.",
+        "confirm": "Leave"
+      }
+    },
+    "stock": {
+      "title": "Stock",
+      "summary": "Supplies your school keeps, how much of each there is and where it went.",
+      "lowStock": "Low stock",
+      "saved": "{name} saved.",
+      "status": {
+        "active": "Active",
+        "inactive": "Inactive"
+      },
+      "movementType": {
+        "purchase_in": "Purchase",
+        "issue_out": "Issue",
+        "return_in": "Return",
+        "adjustment": "Adjustment",
+        "transfer_in": "Transfer in",
+        "transfer_out": "Transfer out",
+        "write_off": "Write-off"
+      },
+      "actions": {
+        "create": "New stock item",
+        "editRow": "Edit {name}",
+        "deactivate": "Deactivate",
+        "reactivate": "Reactivate",
+        "issue": "Issue",
+        "return": "Return",
+        "transfer": "Transfer",
+        "backToList": "Back to stock"
+      },
+      "filters": {
+        "search": "Search stock",
+        "searchPlaceholder": "Name or SKU",
+        "clearSearch": "Clear search",
+        "status": "Status",
+        "allStatuses": "All statuses",
+        "category": "Category",
+        "categoryAll": "All categories",
+        "campus": "Campus",
+        "campusAll": "All campuses",
+        "lowStock": "Low stock"
+      },
+      "columns": {
+        "name": "Name",
+        "sku": "SKU",
+        "quantity": "In stock",
+        "reorderLevel": "Reorder level",
+        "averageCost": "Average cost",
+        "category": "Category",
+        "campus": "Campus",
+        "storageLocation": "Storage location",
+        "status": "Status"
+      },
+      "list": {
+        "caption": "Stock items",
+        "loadError": "The stock items could not be loaded.",
+        "emptyTitle": "No stock items yet",
+        "emptyDescription": "Stock items appear here once someone adds them.",
+        "noMatches": "No matching stock items",
+        "noMatchesDescription": "Try a different search or clear the filters."
+      },
+      "form": {
+        "createTitle": "New stock item",
+        "editTitle": "Edit stock item",
+        "name": "Name",
+        "sku": "SKU",
+        "skuHint": "Give the same item the same SKU on every campus, so its stock can be transferred between them.",
+        "category": "Category",
+        "none": "None",
+        "unit": "Unit",
+        "unitHint": "For example: piece, box or ream. It is fixed once stock has moved.",
+        "unitFixedHint": "It cannot change once stock has moved or the item is on an open purchase order.",
+        "campus": "Campus",
+        "chooseCampus": "Choose a campus",
+        "campusFixed": "A stock item stays on its campus. Transfer its stock instead.",
+        "storageLocation": "Storage location",
+        "reorderLevel": "Reorder level",
+        "reorderHint": "The item is marked as low at or below this quantity.",
+        "openingQuantity": "Opening quantity",
+        "openingHint": "What is in store now. Later changes are made by moving stock.",
+        "openingUnitCost": "Opening unit cost",
+        "quantityInvalid": "Enter a quantity of 0 or more, with up to 2 decimals.",
+        "costWithoutQuantity": "Enter the opening quantity this cost is for.",
+        "outcomeUnknown": "No answer came back, so this item may already have been added. Close this and look for it in the list before you save it again."
+      },
+      "facts": {
+        "balance": "Balance",
+        "title": "Details"
+      },
+      "page": {
+        "loadError": "The stock item could not be loaded.",
+        "notRefreshed": "The stock item could not be read again, so the balance shown may be out of date.",
+        "notFound": "Stock item not found",
+        "notFoundDescription": "It may be on a campus you cannot see, or the link may be wrong."
+      },
+      "move": {
+        "quantity": "Quantity",
+        "inStock": "{quantity} in stock.",
+        "quantityInvalid": "Enter a quantity above 0, with up to 2 decimals.",
+        "aboveBalance": "Only {quantity} in stock.",
+        "chooseStaff": "Choose a staff member",
+        "reference": "Reference",
+        "checking": "Checking what is in stock…"
+      },
+      "issue": {
+        "title": "Issue {name}",
+        "staff": "Issued to (optional)",
+        "done": "{quantity} issued."
+      },
+      "return": {
+        "title": "Return {name}",
+        "staff": "Returned by (optional)",
+        "done": "{quantity} returned to stock."
+      },
+      "transfer": {
+        "title": "Transfer {name}",
+        "target": "Transfer to",
+        "chooseTarget": "Choose a campus",
+        "targetHint": "Campuses that keep the same SKU in the same unit.",
+        "targetRequired": "Choose a campus.",
+        "option": "{campus} ({quantity} {unit} there)",
+        "reason": "Reason",
+        "noSku": "This item has no SKU. Stock moves only between items with the same SKU, so give it one first.",
+        "noTarget": "No other campus you can see has an active item with the SKU {sku} counted in {unit}. Stock can be transferred only where such an item exists.",
+        "truncated": "Too many items match this SKU to check them all, so a campus may be missing here.",
+        "loadError": "The items on other campuses could not be loaded.",
+        "done": "{quantity} transferred."
+      },
+      "deactivate": {
+        "title": "Deactivate {name}?",
+        "description": "It can no longer be ordered or receive transfers. Its stock and history stay, and you can reactivate it later.",
+        "done": "Stock item deactivated."
+      },
+      "reactivate": {
+        "title": "Reactivate {name}?",
+        "description": "It can be ordered and receive transfers again.",
+        "done": "Stock item reactivated."
+      },
+      "ledger": {
+        "title": "Stock movements",
+        "loadError": "The stock movements could not be loaded.",
+        "empty": "No stock has moved yet.",
+        "source": { "delivery": "Delivery", "request": "Stock request" },
+        "movedAt": "Date",
+        "type": "Type",
+        "quantity": "Quantity",
+        "balance": "Balance after",
+        "staff": "Staff member",
+        "reference": "Reference",
+        "reason": "Reason"
+      },
+      "purchases": {
+        "title": "Purchase history",
+        "loadError": "The purchase history could not be loaded.",
+        "empty": "Nothing has been received on a purchase order yet.",
+        "receivedOn": "Received on",
+        "supplier": "Supplier",
+        "quantity": "Quantity",
+        "unitPrice": "Unit price",
+        "order": "Purchase order"
       }
     },
     "maintenance": {

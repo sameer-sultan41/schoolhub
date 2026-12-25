@@ -127,6 +127,18 @@ export function refusal(field: string, issue: string) {
   });
 }
 
+/** The API's 409 when the version sent is not the record's any more (ADR-0051). */
+export function staleVersion() {
+  const issue = "This record changed since you opened it. Reload it and check again.";
+  return new ApiError({
+    code: "conflict",
+    message: issue,
+    status: 409,
+    url: "/inventory",
+    details: [{ field: "non_field", issue }],
+  });
+}
+
 /** Submits the form around `element` twice in one tick, as a double click does. */
 export function submitTwice(element: HTMLElement) {
   const form = element.closest("form");

@@ -3163,6 +3163,29 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
   one on each of its invoices.
 - **Invoice lines.** A supplier invoice bills an order as a whole. The three-way match shows billing as
   a total, not per order line.
+- **An Idempotency-Key on `POST /stock-requests` and `POST /stock-adjustments`.** Neither takes one,
+  so a retry after a lost answer can create a second one. Both wait for a person before stock moves,
+  and the lists are read again after a failure, so the first one shows.
+- **A stock move that arrives very late.** After a lost answer the user may close the dialog, and the
+  next one starts from a new read of the balance. If the first request reaches the server only after
+  that read, an issue, a return or a transfer can be stored twice. Keeping the key across dialogs
+  would close this. The issue of a stock request is safe: it names the version it was typed over, so
+  the later of the two is refused.
+- **An `Idempotency-Key` on `POST /stock-items`.** After a lost answer, saving again can add the item
+  and its opening stock a second time; only a SKU stops it. The form warns and the list is read again.
+- **Dialogs that still close from `onSuccess`.** `useFormDialogSubmit` and `useConfirmAction` take a
+  `close` that a late answer cannot reach. The inventory dialogs and the fees `ReasonDialog` use it.
+  The others across the dashboard still close from `onSuccess`, so a late answer can close a dialog
+  opened since. `SectionToolbar` guards its own; toolbars that hold their own open state (curriculum,
+  campaigns, enquiries) do not.
+- **A version check on stock counts.** `PATCH /inventory-stock-audits/{id}/items` replaces a count whatever it
+  was. The dashboard reads the sheet just before it saves and asks when a count has changed, so only
+  two saves within the same moment can still replace each other. The API would need the count that
+  each line was typed over.
+- **The signed-in user's staff id.** `GET /auth/me` does not return it, so the requests screen reads
+  it from the user's latest request to hide Approve on their own.
+- **Stock counts of more than 2,000 items.** The sheet lists the first 2,000 and tells the user to
+  count by category.
 - **The audit variance report.** `GET /inventory-stock-audits` and its items carry the differences; the
   shrinkage trend and the export come with the module's reports.
 - **Other pending adjustments on the approver's screen.** An adjustment requested between a count
@@ -3177,7 +3200,7 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
   the unit or the version of the item.
 - **Hidden campus and class relations in other modules.** `student_management` and `examinations`
   have foreign keys with `related_name="+"`, so the delete guard of a campus, class, section or
-  subject misses their rows (lesson L175).
+  subject misses their rows (lesson L212).
 - **NUL characters in the other CSV imports.** Only the asset import refuses them on the cell. The
   students, staff, admissions, attendance and examinations imports are unchecked.
 - **Removing the "Store - Admin" demo menu.** It goes when the inventory screens replace it.
@@ -3193,6 +3216,11 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
 - **An unchecked key in the admissions export.** `apps/api/apps/admissions/reports/viewset.py` stores an
   optional `Idempotency-Key` without a length check, and the column holds 64 characters. Inventory's
   `optional_request_key` has the check.
+- **Who recorded a stock movement.** The ledger names who received or returned the stock. The API sends
+  `created_by` as an id alone, so showing the recorder needs a name on `GET /stock-movements`.
+- **An exact SKU filter on stock items.** The transfer dialog searches by SKU text, reads one page of
+  100 and keeps the exact matches. An exact `sku` filter on `GET /stock-items` would replace that and
+  the notice that the search was cut short.
 - **An asset's purchase order number and who disposed of it.** The API sends only their ids, so the
   asset page says "Received on a purchase order" and shows a disposal's date and reason. PR I links
   the order once it has a page.

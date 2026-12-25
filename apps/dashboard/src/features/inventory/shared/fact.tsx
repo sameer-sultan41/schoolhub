@@ -4,7 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@schoolhub/ui";
 import { EMPTY_VALUE } from "@/lib/constants";
 
 /** One labelled value of a record, inside a `<dl>`. */
-export function Fact({ label, value }: { label: string; value?: string | null }) {
+export function Fact({ label, value }: { label: string; value?: ReactNode }) {
   return (
     <div className="min-w-0 space-y-0.5">
       <dt className="text-sm text-muted-foreground">{label}</dt>

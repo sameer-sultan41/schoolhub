@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import type { FieldValues, UseFormReturn } from "react-hook-form";
 
 import { useGuardedSubmit, useSubmitGuard } from "@/hooks/use-submit-guard";
+import { useWhileMounted } from "@/hooks/use-while-mounted";
 import { applyServerFieldErrors, foldUnknownFieldErrors } from "@/lib/error-message";
 
 export interface FormDialogSubmitOptions<TValues extends FieldValues, TResult> {
@@ -18,6 +19,9 @@ export interface FormDialogSubmitOptions<TValues extends FieldValues, TResult> {
    */
   knownFields: readonly string[] | (() => readonly string[]);
   onSuccess: (result: TResult, values: TValues) => void;
+  /** Closes the dialog. Called after `onSuccess`, unless the dialog has gone meanwhile: called from
+   * `onSuccess` itself, a late answer would close whichever dialog the parent shows by then. */
+  close?: (result: TResult) => void;
   /** Shown when the failure is not an API error. */
   fallbackMessage: string;
   /** The caller's own wording for a refusal whose meaning rides in `meta` (a flag, a list of
@@ -41,6 +45,7 @@ export function useFormDialogSubmit<TValues extends FieldValues, TResult>({
   mutationFn,
   knownFields,
   onSuccess,
+  close,
   fallbackMessage,
   describeError,
   onError,
@@ -48,6 +53,7 @@ export function useFormDialogSubmit<TValues extends FieldValues, TResult>({
 }: FormDialogSubmitOptions<TValues, TResult>) {
   const tErrors = useTranslations("errors");
   const submitGuard = useSubmitGuard();
+  const closeWhileMounted = useWhileMounted(close);
   const [formError, setFormError] = useState<string | null>(null);
 
   const mutation = useMutation({
@@ -55,6 +61,7 @@ export function useFormDialogSubmit<TValues extends FieldValues, TResult>({
     ...(gcTime === undefined ? {} : { gcTime }),
     onSuccess: (result, values) => {
       onSuccess(result, values);
+      closeWhileMounted(result);
     },
     onError: (error, values) => {
       const described = describeError?.(error);

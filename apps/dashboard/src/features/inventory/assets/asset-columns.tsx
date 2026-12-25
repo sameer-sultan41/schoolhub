@@ -16,6 +16,7 @@ import { Pencil, UserPlus } from "lucide-react";
 import { Paths } from "@/config/paths";
 import { RowIconButton } from "@/features/admissions/row-icon-button";
 import { ASSET_CONDITION_LABEL_KEY } from "@/features/inventory/inventory-labels";
+import { CampusName, CategoryName } from "@/features/inventory/shared/lookup-names";
 import { EMPTY_VALUE } from "@/lib/constants";
 import { enumLabel } from "@/lib/enum-label";
 import { formatDate } from "@/lib/helpers";
@@ -23,7 +24,6 @@ import type { AssetRecord } from "@/services";
 import { ASSETS_ACTIONS_COLUMN_ID } from "@/services/modules/inventory/assets/assets-constant";
 import { isActionAllowed, needsDetails } from "@/services/modules/inventory/assets/assets-helper";
 import { AssetStatusBadge } from "./asset-status-badge";
-import { useCampusLookup, useCategoryLookup } from "./use-asset-lookups";
 
 export interface AssetColumnOptions {
   canUpdate: boolean;
@@ -31,17 +31,6 @@ export interface AssetColumnOptions {
   /** `useCallback`-stable, as the columns are memoized on them. */
   onEdit: (record: AssetRecord) => void;
   onAssign: (record: AssetRecord) => void;
-}
-
-/** Its own component, so the list arriving re-renders the cell and not the columns: a new `cell`
- * function would remount every row's controls. */
-function CategoryName({ id }: { id: string | null | undefined }) {
-  return useCategoryLookup().nameOf(id);
-}
-
-/** A component for the same reason as `CategoryName`. */
-function CampusName({ id }: { id: string | null | undefined }) {
-  return useCampusLookup().nameOf(id);
 }
 
 /** The register's columns; the sortable ids are `ASSETS_SORT_FIELD`'s keys. */

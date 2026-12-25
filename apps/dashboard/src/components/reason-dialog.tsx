@@ -91,6 +91,8 @@ export function ReasonDialog({
       invalidate();
       onDone?.();
       toast.success(doneMessage);
+    },
+    close: () => {
       onOpenChange(false);
     },
     onError: () => {

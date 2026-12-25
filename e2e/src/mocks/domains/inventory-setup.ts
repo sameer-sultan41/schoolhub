@@ -148,12 +148,16 @@ export function inventorySetupModule(options: InventorySetupOptions = {}): MockM
   };
 }
 
-/** Every inventory section's read but "My items", as the API answers a viewer without the view keys. */
+/** Every inventory section's read but "My items" and the requests, as the API answers a viewer
+ * without the view keys. */
 export function inventoryForbiddenModule(): MockModule {
   return (api) => {
     for (const path of [
       "/assets",
       "/asset-maintenance",
+      "/stock-items",
+      "/stock-adjustments",
+      "/inventory-stock-audits",
       "/suppliers",
       "/asset-categories",
       "/inventory/settings",

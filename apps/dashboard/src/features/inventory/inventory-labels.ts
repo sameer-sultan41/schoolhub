@@ -5,6 +5,12 @@ import type {
   AssetMaintenanceType,
   AssetStatus,
   ExpenseStatus,
+  StockAdjustmentKind,
+  StockAdjustmentStatus,
+  InventoryStockAuditStatus,
+  StockItemStatus,
+  StockMovementType,
+  StockRequestStatus,
   SupplierStatus,
   SupplierTag,
 } from "@/services";
@@ -109,4 +115,85 @@ export const MAINTENANCE_EXPENSE_MEANING_KEY: Readonly<Record<ExpenseStatus, str
   paid: "maintenance.expense.meaning.paid",
   rejected: "maintenance.expense.meaning.rejected",
   reversed: "maintenance.expense.meaning.reversed",
+};
+
+export const STOCK_ITEM_STATUS_LABEL_KEY: Readonly<Record<StockItemStatus, string>> = {
+  active: "stock.status.active",
+  inactive: "stock.status.inactive",
+};
+
+export const STOCK_ITEM_STATUS_VARIANT: Readonly<Record<StockItemStatus, "success" | "secondary">> =
+  {
+    active: "success",
+    inactive: "secondary",
+  };
+
+export const STOCK_MOVEMENT_TYPE_LABEL_KEY: Readonly<Record<StockMovementType, string>> = {
+  purchase_in: "stock.movementType.purchase_in",
+  issue_out: "stock.movementType.issue_out",
+  return_in: "stock.movementType.return_in",
+  adjustment: "stock.movementType.adjustment",
+  transfer_in: "stock.movementType.transfer_in",
+  transfer_out: "stock.movementType.transfer_out",
+  write_off: "stock.movementType.write_off",
+};
+
+/** What the id in a movement's reference names, where the type alone tells. */
+export const STOCK_MOVEMENT_SOURCE_LABEL_KEY: Readonly<Partial<Record<StockMovementType, string>>> =
+  {
+    purchase_in: "stock.ledger.source.delivery",
+    issue_out: "stock.ledger.source.request",
+  };
+
+export const STOCK_REQUEST_STATUS_LABEL_KEY: Readonly<Record<StockRequestStatus, string>> = {
+  submitted: "stockRequests.status.submitted",
+  approved: "stockRequests.status.approved",
+  rejected: "stockRequests.status.rejected",
+  partially_issued: "stockRequests.status.partially_issued",
+  issued: "stockRequests.status.issued",
+  canceled: "stockRequests.status.canceled",
+};
+
+export const STOCK_REQUEST_STATUS_VARIANT: Readonly<
+  Record<StockRequestStatus, "info" | "warning" | "success" | "destructive" | "secondary">
+> = {
+  submitted: "warning",
+  approved: "info",
+  rejected: "destructive",
+  partially_issued: "info",
+  issued: "success",
+  canceled: "secondary",
+};
+
+export const ADJUSTMENT_STATUS_LABEL_KEY: Readonly<Record<StockAdjustmentStatus, string>> = {
+  pending: "stockAdjustments.status.pending",
+  approved: "stockAdjustments.status.approved",
+  rejected: "stockAdjustments.status.rejected",
+};
+
+export const ADJUSTMENT_STATUS_VARIANT: Readonly<
+  Record<StockAdjustmentStatus, "warning" | "success" | "destructive">
+> = {
+  pending: "warning",
+  approved: "success",
+  rejected: "destructive",
+};
+
+export const ADJUSTMENT_KIND_LABEL_KEY: Readonly<Record<StockAdjustmentKind, string>> = {
+  adjustment: "stockAdjustments.kind.adjustment",
+  write_off: "stockAdjustments.kind.write_off",
+};
+
+export const STOCK_AUDIT_STATUS_LABEL_KEY: Readonly<Record<InventoryStockAuditStatus, string>> = {
+  counting: "stockAudits.status.counting",
+  closed: "stockAudits.status.closed",
+  canceled: "stockAudits.status.canceled",
+};
+
+export const STOCK_AUDIT_STATUS_VARIANT: Readonly<
+  Record<InventoryStockAuditStatus, "warning" | "success" | "secondary">
+> = {
+  counting: "warning",
+  closed: "success",
+  canceled: "secondary",
 };

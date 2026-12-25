@@ -1187,6 +1187,16 @@
 - **Mistake.** The inventory settings form started from the cached settings, which another screen had read, and ignored the refetch that followed. The approval tiers go out as one list, so ticking one role would have put back tiers a colleague had just changed. The module doc promised the opposite, because "send only what changed" holds between fields and not inside a list (inventory PR G, caught in review). Its action dialogs also refreshed on success only, so a refusal left the page offering the same action.
 - **Check.** Pass the live record to every edit form, and test two refetches: one into an untouched form, one into an edited form. For each field sent as a whole list, say what happens when the server's copy changes during the edit. Give each action dialog an `onError` that reads the record again, and test what the page offers after a refusal.
 
+### L208. A form's picker must list something for every role that may submit it
+
+- **Mistake.** The stock request form took its campuses from `GET /campuses`. A teacher holds that key, but `assigned` scope makes the list empty, so the one role the form was built for could not send it. The tests passed because their mock gave every role the same campuses (inventory PR H, caught in review).
+- **Check.** For each role that holds the form's create key, ask what each picker's endpoint returns at that role's default scope. Where it can be empty, serve the choices from the same rule the create service checks, and test the form with the general list empty.
+
+### L209. After a lost answer, neither a new key nor an old row
+
+- **Mistake.** The dialogs that move stock could be closed or edited while a request was out or after its answer was lost, and the next attempt went out under a new `Idempotency-Key` from an old balance, so the same stock could move twice. The request issue was fixed first and alone; issue, return and transfer had the same fault (inventory PR H, caught twice in review).
+- **Check.** For each write that cannot be undone, try: slow answer then close, lost answer then edit, lost answer then close and reopen. Hold the dialog while it is under way, lock what was sent until an answer comes, and start the next attempt from a fresh read. Use `useLedgerSubmit` (`features/inventory/shared/`), and look for the same fault in every dialog that writes to the same ledger.
+
 ### L212. A foreign key to a record with a delete guard has a named reverse relation
 
 - **Mistake.** `Asset.campus` used `related_name="+"`. The campus delete guard (`_live_dependents` in `school_organization/services.py`) loops over `_meta.related_objects`, which leaves hidden relations out, and `PROTECT` never fires on a soft delete. A campus full of assets could be deleted (inventory PR B, caught in review).
@@ -1201,6 +1211,11 @@
 
 - **Mistake.** An invoice above the received goods needed a note, but the note stayed on the invoice, which the accountant who approves the expense cannot open (inventory PR E, caught in review).
 - **Check.** For each required reason, name who decides next, and test that the record they open holds the reason.
+
+### L215. Every query field a component may need is read on every render
+
+- **Mistake.** After a 409 the issue form read `query.fetchStatus` behind a `refused === version &&`. TanStack Query re-renders only for the fields a render has read, so a read that started before the next render went unnoticed, and the form called old figures up to date (inventory PR H, caught by CI).
+- **Check.** Destructure the query fields at the top of the component or helper, before any condition. Test the state between the refusal and the new read with a paused read.
 
 ### L216. A new top-level path is searched for in every module before it is registered
 

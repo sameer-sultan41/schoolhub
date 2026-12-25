@@ -1,5 +1,6 @@
 import { act } from "@testing-library/react";
 
+import { DRAFT_KEY_PREFIX } from "@/hooks/use-session-storage-state";
 import { accessTokenStore } from "@/lib/auth";
 import { queryKeys } from "@/lib/query-client";
 import { Services } from "@/services";
@@ -38,6 +39,21 @@ describe("useSignOut", () => {
 
     expect(queryClient.getQueryData(queryKeys.currentUser())).toBeUndefined();
     expect(mockReplace).toHaveBeenCalledWith("/login");
+  });
+
+  it("signing out drops the unsaved drafts and nothing else kept in the tab", async () => {
+    window.sessionStorage.setItem(`${DRAFT_KEY_PREFIX}stock-count:user-1:a`, "{}");
+    window.sessionStorage.setItem("other", "kept");
+    mockLogout.mockResolvedValue(undefined);
+    const { result } = renderHookWithClient(() => useSignOut());
+
+    await act(async () => {
+      result.current();
+      await Promise.resolve();
+    });
+
+    expect(Object.keys(window.sessionStorage)).toEqual(["other"]);
+    window.sessionStorage.clear();
   });
 
   it("still clears the cache and reaches /login when logout fails unexpectedly", async () => {
