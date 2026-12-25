@@ -1,6 +1,7 @@
 /**
  * The transport paths (`apps/api/apps/transport`), spread into `endpoints` (`./endpoints`); split
- * out so that file stays small. Retire, allocate and reorder are colon-actions on the row.
+ * out so that file stays small. Retire, allocate, reorder and the ride
+ * changes are colon-actions on the row.
  */
 export const transportEndpoints = {
   /** `/transport-settings`: one row per school, so its detail path has no id. */
@@ -30,5 +31,15 @@ export const transportEndpoints = {
   routeStops: {
     list: (routeId: string) => `/routes/${routeId}/route-stops`,
     detail: (routeId: string, stopId: string) => `/routes/${routeId}/route-stops/${stopId}`,
+  },
+  /** `/student-transport-assignments`: a ride is made under its student, and changed on its own. */
+  transportAssignments: {
+    list: "/student-transport-assignments",
+    detail: (id: string) => `/student-transport-assignments/${id}`,
+    end: (id: string) => `/student-transport-assignments/${id}:end`,
+    approve: (id: string) => `/student-transport-assignments/${id}:approve`,
+    reject: (id: string) => `/student-transport-assignments/${id}:reject`,
+    bulkAssign: "/student-transport-assignments:bulk-assign",
+    assign: (studentId: string) => `/students/${studentId}:assign-transport`,
   },
 } as const;

@@ -4,6 +4,17 @@
  */
 
 export type {
+  AssignmentRecord,
+  AssignmentsQuery,
+  AssignmentStatus,
+  AssignTransportInput,
+  BulkAssignInput,
+  BulkAssignOutcome,
+  BulkAssignRefusal,
+  BulkAssignResult,
+  RideState,
+} from "./modules/transport/assignments";
+export type {
   DriverCreateInput,
   DriverRecord,
   DriversQuery,

@@ -2,6 +2,7 @@ import {
   allocateRoute,
   createRoute,
   deleteRoute,
+  fetchActiveRoutes,
   fetchRoute,
   fetchRoutePage,
   updateRoute,
@@ -9,6 +10,7 @@ import {
 
 export const TransportRoutesService = {
   fetchRoutePage,
+  fetchActiveRoutes,
   fetchRoute,
   createRoute,
   updateRoute,

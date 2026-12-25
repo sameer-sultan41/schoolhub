@@ -1,8 +1,10 @@
-import { fetchPage } from "@schoolhub/api-client";
+import { collectNumberedPages, fetchPage, MAX_PAGE_SIZE } from "@schoolhub/api-client";
 import type { Page } from "@schoolhub/types";
 
 import { apiClient } from "@/lib/auth";
 import { endpoints } from "@/services/endpoints";
+import { TRANSPORT_STATUS_ACTIVE } from "@/services/modules/transport/drivers/drivers-constant";
+import { TRANSPORT_OPTIONS_MAX_PAGES } from "@/services/shared/transport";
 import { toRoutesQueryParams } from "./routes-helper";
 import type { AllocateRouteInput, RouteInput, RouteRecord, RoutesQuery } from "./routes-type";
 
@@ -12,6 +14,14 @@ import type { AllocateRouteInput, RouteInput, RouteRecord, RoutesQuery } from ".
 export async function fetchRoutePage(query: RoutesQuery): Promise<Page<RouteRecord>> {
   return fetchPage<RouteRecord>(apiClient, endpoints.transportRoutes.list, {
     query: toRoutesQueryParams(query),
+  });
+}
+
+/** Every active route: the only ones a student may be put on. */
+export async function fetchActiveRoutes(): Promise<RouteRecord[]> {
+  return collectNumberedPages<RouteRecord>(apiClient, endpoints.transportRoutes.list, {
+    query: toRoutesQueryParams({ status: TRANSPORT_STATUS_ACTIVE, pageSize: MAX_PAGE_SIZE }),
+    maxPages: TRANSPORT_OPTIONS_MAX_PAGES,
   });
 }
 

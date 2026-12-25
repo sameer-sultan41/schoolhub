@@ -1,7 +1,7 @@
 import { Regex } from "@/lib/regex";
 import { isUuid } from "@/lib/helpers";
 
-/** What the transport modules (vehicles, drivers, routes, stops, settings) share. */
+/** What the transport modules (vehicles, drivers, routes, stops, assignments, settings) share. */
 
 /** The query-key module every transport read lives under. One module, because a vehicle or driver
  * change also moves a route's cover status. */

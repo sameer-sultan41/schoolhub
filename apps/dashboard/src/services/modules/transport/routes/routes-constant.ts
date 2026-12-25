@@ -6,6 +6,8 @@ import type { RouteShift, RoutesQuery } from "./routes-type";
 
 export const ROUTES_LIST_RESOURCE = "routes";
 export const ROUTE_DETAIL_RESOURCE = "route";
+/** Every active route, for a select. */
+export const ROUTES_OPTIONS_RESOURCE = "route-options";
 
 /** Every shift, keyed so the compiler checks the set against the generated enum. */
 const ROUTE_SHIFTS_SET: Record<RouteShift, true> = { morning: true, afternoon: true, both: true };
