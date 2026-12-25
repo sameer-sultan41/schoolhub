@@ -70,9 +70,14 @@ def unfinished_promotions(session: AcademicSession) -> list[UnfinishedWork]:
                 names=tuple(name for _, name in batches[:MAX_NAMES]),
             )
         )
+    # A deleted student can keep a live enrollment, which no screen could then clear.
     students = (
         StudentEnrollment.objects.alive()
-        .filter(academic_session=session, status=EnrollmentStatus.ACTIVE)
+        .filter(
+            academic_session=session,
+            status=EnrollmentStatus.ACTIVE,
+            student__deleted_at__isnull=True,
+        )
         .count()
     )
     if students:

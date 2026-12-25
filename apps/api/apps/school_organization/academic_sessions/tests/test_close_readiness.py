@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import uuid
 
+from django.utils import timezone
 from rest_framework import status
 
 from apps.academics.models import PromotionDecision, PromotionStatus, StudentPromotion
@@ -110,6 +111,14 @@ class CloseReadinessTests(SchoolOrganizationAPITestCase):
         self.assertEqual(set(unfinished), {"students_not_promoted"})
         self.assertEqual(unfinished["students_not_promoted"]["count"], 2)
         self.assertEqual(unfinished["students_not_promoted"]["names"], [])
+
+    def test_a_deleted_student_is_not_left_to_promote(self) -> None:
+        student = self.enroll().student
+        with tenant_context(self.tenant.id):
+            student.deleted_at = timezone.now()
+            student.save(update_fields=["deleted_at"])
+
+        self.assertEqual(self.unfinished(), {})
 
     def test_only_exams_without_published_results_are_named(self) -> None:
         self.make_exam(name="Annual", status=ExamStatus.APPROVED)

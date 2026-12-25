@@ -105,9 +105,10 @@ export async function seedPromotionBatch(client: ApiClient): Promise<PromotionBa
   for (const row of detail.data.decisions) {
     // `decision` is re-sent, not left alone: `create_promotion_batch` proposes `graduated` at
     // the top of the level ladder, or `undecided` when the next level has no active class, and
-    // `PromotionDecisionSerializer.validate` refuses either with a target class. Sending both together makes the row's shape
-    // independent of whatever other classes happen to exist in the tenant. The target is a
-    // random-level class, not the proposed next level, so submit demands an override reason.
+    // `PromotionDecisionSerializer.validate` refuses either with a target class. Sending both
+    // together makes the row's shape independent of whatever other classes happen to exist in
+    // the tenant. The target is a random-level class, not the proposed next level, so submit
+    // demands an override reason.
     await client.patch(`/student-promotions/${batch.batch_id}/decisions/${row.student_id}`, {
       decision: "promoted",
       to_class_id: toClass.id,

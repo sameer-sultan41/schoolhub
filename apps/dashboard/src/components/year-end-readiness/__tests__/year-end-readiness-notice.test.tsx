@@ -116,7 +116,7 @@ describe("year-end readiness", () => {
     load.mockRejectedValueOnce(apiError(400, "unexpected"));
     const user = renderNotice();
 
-    await user.click(await screen.findByRole("button", { name: "Retry" }));
+    await user.click(await screen.findByRole("button", { name: "Try again" }));
 
     await waitFor(() => {
       expect(confirmButton()).toBeEnabled();
@@ -128,7 +128,7 @@ describe("year-end readiness", () => {
     load.mockRejectedValue(apiError(400, "unexpected"));
     renderNotice();
 
-    await screen.findByRole("button", { name: "Retry" });
+    await screen.findByRole("button", { name: "Try again" });
     expect(confirmButton()).toBeDisabled();
   });
 
@@ -144,6 +144,21 @@ describe("year-end readiness", () => {
     await user.click(screen.getByRole("button", { name: "Refuse" }));
 
     expect(await tick()).not.toBeChecked();
+    expect(confirmButton()).toBeDisabled();
+  });
+
+  it("holds the confirm when that second check fails, whatever the first one said", async () => {
+    load.mockResolvedValueOnce(yearEndReadiness());
+    load.mockRejectedValue(apiError(400, "unexpected"));
+    const user = renderNotice();
+    await waitFor(() => {
+      expect(confirmButton()).toBeEnabled();
+    });
+
+    refusal = unprocessable("acknowledge_unfinished", "Unfinished work.");
+    await user.click(screen.getByRole("button", { name: "Refuse" }));
+
+    await screen.findByRole("button", { name: "Try again" });
     expect(confirmButton()).toBeDisabled();
   });
 

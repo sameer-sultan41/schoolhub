@@ -196,9 +196,10 @@ const TRAIL_AT = "2026-09-02T09:00:00Z";
  * `/student-promotions`: list, create, detail, the decision PATCH and the colon-actions
  * (`:execute` answers `202` with a job: give `jobsModule` `promotionExecuteJob(report)`).
  * Stateful, `409` for the wrong status; models submit's §11 override-reason refusal, `:execute`'s
- * refusal over unacknowledged `unfinished` work and `:approve`'s segregation-of-duties refusal (`approverIsPreparer`). `:execute` flips the batch
- * to `executed` at queue time though the real one changes when the worker finishes: the screen
- * only reloads it when the job ends, so it cannot tell. Sessions, classes and sections stay in
+ * refusal over unacknowledged `unfinished` work and `:approve`'s segregation-of-duties refusal
+ * (`approverIsPreparer`). `:execute` flips the batch to `executed` at queue time though the real
+ * one changes when the worker finishes: the screen only reloads it when the job ends, so it
+ * cannot tell. Sessions, classes and sections stay in
  * `schoolOrganizationModule`; a spec passes the same lists to both.
  */
 export function academicsPromotionsModule(options: AcademicsPromotionsOptions = {}): MockModule {

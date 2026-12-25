@@ -132,6 +132,7 @@ Approval gate: `school.academic-session.close` is restricted and audited; closin
 - `classes.level` unique per tenant (promotion ladder integrity).
 - Deletion rules: entities with dependents (enrollments, timetable slots, marks, invoices) cannot be deleted — deactivate instead; soft delete allowed only when no references exist.
 - Closed/archived sessions reject writes from transactional modules (enforced at service layer).
+- Closing over unfinished work (open promotion batches, unpublished results, students still enrolled) is a `422` until the request sends `acknowledge_unfinished: true` ([ADR-0064](../decisions/0064-year-end-steps-need-an-acknowledgement.md)).
 - Timezone must be a valid IANA identifier; currency a valid ISO 4217 code — both tenant-chosen, no default country assumed.
 
 ## 12. Notifications

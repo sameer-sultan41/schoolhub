@@ -1233,6 +1233,16 @@
 - **Mistake.** Inventory and library both registered `/stock-audits`. Django serves the first match, so one module's list would have answered for the other. Only the equal schema name `StockAudit` stopped the OpenAPI generator; two paths alone raise nothing (inventory's merge of `main`).
 - **Check.** Search `router.register("<path>"` in all of `apps/api/apps`, and in the open pull requests of parallel modules. Put the module's name in front of a general word: `library-members`, `inventory-stock-audits`.
 
+### L217. A count of enrollments leaves out deleted students
+
+- **Mistake.** The close check counted active enrollments with `StudentEnrollment.objects.alive()` alone. A deleted student can keep a live enrollment, so the school would have been asked about a student no screen shows (ADR-0064, caught in review).
+- **Check.** A query that counts or lists students through `StudentEnrollment` also filters `student__deleted_at__isnull=True`, with a test that deletes the student and keeps the enrollment.
+
+### L218. A confirm that waits for a read is held by a failed reload too
+
+- **Mistake.** `useYearEndReadiness` held the confirm on `!data`. TanStack Query keeps `data` when a refetch fails (L173), so after a refusal and a failed reload the button was enabled over an answer the server had just denied (caught in review).
+- **Check.** Where an action depends on fresh data, ask about `error` as well as `data`, and test a good read followed by a failed one.
+
 ## 4. Adding a lesson
 
 1. Number it next (`L14`) and give it a short title that states the rule.

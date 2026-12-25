@@ -55,7 +55,9 @@ export function useYearEndReadiness({
     isAcknowledged,
     setAcknowledged,
     isConfirmDisabled:
-      enabled && (isFetching || !data || (unfinished.length > 0 && !isAcknowledged)),
+      // A failed reload keeps the old `data`, so the error is asked about too.
+      enabled &&
+      (isFetching || error !== null || !data || (unfinished.length > 0 && !isAcknowledged)),
     onRefused: (refusal) => {
       if (!isUnacknowledgedRefusal(refusal)) return;
       setAcknowledged(false);

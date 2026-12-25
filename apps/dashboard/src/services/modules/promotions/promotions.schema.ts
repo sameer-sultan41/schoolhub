@@ -33,9 +33,10 @@ export interface PromotionDecisionFormMessages {
 /**
  * The decision editor's schema. Ids are `""` for "none" (the dialog sends `null`). Every
  * decision but graduated and undecided needs a target class
- * (`PromotionDecisionSerializer.validate`); the target section is optional here, because only executing the batch needs it. The override
- * reason is not required here either: the server asks for it where a row deviates from its
- * proposal, when the batch is submitted, so a reviewer can work through a draft in any order.
+ * (`PromotionDecisionSerializer.validate`); the target section is optional here, because only
+ * executing the batch needs it. The override reason is not required here either: the server asks
+ * for it where a row deviates from its proposal, when the batch is submitted, so a reviewer can
+ * work through a draft in any order.
  */
 export function createPromotionDecisionFormSchema(messages: PromotionDecisionFormMessages) {
   return z

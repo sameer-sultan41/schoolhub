@@ -56,9 +56,9 @@ export interface PromotionDecisionFieldsProps {
 /**
  * The decision editor's inputs, with the server's rules mirrored so a reviewer isn't offered
  * what it would refuse: graduating (or being undecided) clears and disables the target class and
- * section, retaining fixes the class to the one the student is in, and a class always has its own sections. A
- * decision or class that differs from the proposal marks the override reason as required (the
- * server asks for it when the batch is submitted).
+ * section, retaining fixes the class to the one the student is in, and a class always has its own
+ * sections. A decision or class that differs from the proposal marks the override reason as
+ * required (the server asks for it when the batch is submitted).
  */
 export function PromotionDecisionFields({
   form,

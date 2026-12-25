@@ -156,10 +156,10 @@ export function hasDecisionChanges(update: UpdateDecisionInput): boolean {
 
 /**
  * The target class and section the editor holds once the decision moves to `next`, mirroring the
- * server's rules: a graduating or undecided student has neither; a retained one stays in `fromClassId` (and
- * keeps its section only if that is already the class); a promotion can't stay in the class the
- * student is leaving, so one that came from retaining starts with no class. A new class always
- * means a new section, so that is the caller's to clear.
+ * server's rules: a graduating or undecided student has neither; a retained one stays in
+ * `fromClassId` (and keeps its section only if that is already the class); a promotion can't stay
+ * in the class the student is leaving, so one that came from retaining starts with no class. A new
+ * class always means a new section, so that is the caller's to clear.
  */
 export function targetsAfterDecisionChange(
   next: PromotionDecisionValue,
