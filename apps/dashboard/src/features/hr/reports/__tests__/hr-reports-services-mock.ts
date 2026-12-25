@@ -10,10 +10,11 @@ export function hrReportsServicesMock() {
     hrReports: [
       "runHrReport",
       "exportHrReport",
+      "fetchExportUrl",
       "summarizeHrReport",
       "fetchLopSummary",
       "fetchHrAnomalies",
     ],
-    jobs: ["fetchJob", "fetchFileDownloadUrl"],
+    jobs: ["fetchJob"],
   });
 }

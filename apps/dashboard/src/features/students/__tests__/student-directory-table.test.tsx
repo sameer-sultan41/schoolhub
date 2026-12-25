@@ -33,7 +33,7 @@ jest.mock("@/services", () => ({
       generateIdCards: jest.fn(),
       fetchStudentHistory: jest.fn().mockResolvedValue([]),
     },
-    jobs: { fetchJob: jest.fn(), fetchFileDownloadUrl: jest.fn() },
+    jobs: { fetchJob: jest.fn() },
     dashboard: { fetchCampuses: jest.fn().mockResolvedValue([]) },
     schoolOrganization: {
       fetchHouses: jest.fn().mockResolvedValue([]),

@@ -21,11 +21,12 @@ jest.mock("@/services", () => ({
     students: {
       fetchStudentsPage: jest.fn(),
       triggerStudentExport: jest.fn(),
+      fetchExportUrl: jest.fn(),
       triggerStudentImport: jest.fn(),
     },
     dashboard: { fetchCampuses: jest.fn().mockResolvedValue([]) },
     schoolOrganization: { fetchHouses: jest.fn().mockResolvedValue([]) },
-    jobs: { fetchJob: jest.fn(), fetchFileDownloadUrl: jest.fn() },
+    jobs: { fetchJob: jest.fn() },
   },
   // The real class: `StudentCreateProfileStep` `instanceof`-checks it.
   ApiError: jest.requireActual<{ ApiError: unknown }>("@schoolhub/api-client").ApiError,
@@ -53,8 +54,8 @@ const mockTriggerStudentExport = Services.students.triggerStudentExport as jest.
   typeof Services.students.triggerStudentExport
 >;
 const mockFetchJob = Services.jobs.fetchJob as jest.MockedFunction<typeof Services.jobs.fetchJob>;
-const mockFetchFileDownloadUrl = Services.jobs.fetchFileDownloadUrl as jest.MockedFunction<
-  typeof Services.jobs.fetchFileDownloadUrl
+const mockFetchExportUrl = Services.students.fetchExportUrl as jest.MockedFunction<
+  typeof Services.students.fetchExportUrl
 >;
 const mockToastSuccess = toast.success as jest.MockedFunction<typeof toast.success>;
 
@@ -105,7 +106,7 @@ describe("StudentToolbar", () => {
     mockFetchStudentsPage.mockReset();
     mockTriggerStudentExport.mockReset();
     mockFetchJob.mockReset();
-    mockFetchFileDownloadUrl.mockReset();
+    mockFetchExportUrl.mockReset();
     mockToastSuccess.mockReset();
     mockUseCurrentUser.mockReset().mockReturnValue({ data: PERMITTED_USER, isError: false });
   });
@@ -226,14 +227,14 @@ describe("StudentToolbar", () => {
     resolveStats();
     mockTriggerStudentExport.mockResolvedValue({ jobId: "job-export-1" });
     mockFetchJob.mockResolvedValue(exportJob("job-export-1", "succeeded", "f1"));
-    mockFetchFileDownloadUrl.mockResolvedValue("https://storage.test/students-export.csv");
+    mockFetchExportUrl.mockResolvedValue("https://storage.test/students-export.csv");
     const clickSpy = jest.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
 
     renderWithProviders(<StudentToolbar />);
     await userEvent.setup().click(screen.getByRole("button", { name: "Export CSV" }));
 
     await waitFor(() => {
-      expect(mockFetchFileDownloadUrl).toHaveBeenCalledWith("f1");
+      expect(mockFetchExportUrl).toHaveBeenCalledWith("job-export-1");
     });
     await waitFor(() => {
       expect(mockToastSuccess).toHaveBeenCalledWith("Student list exported");
@@ -275,7 +276,7 @@ describe("StudentToolbar", () => {
       // Status 0 is a transient network failure, so the job stays resumable (a 404/403 drops it).
       .mockRejectedValueOnce(new ApiError({ code: "network_error", message: "x", status: 0 }))
       .mockResolvedValue(exportJob("job-export-3", "succeeded", "f3"));
-    mockFetchFileDownloadUrl.mockResolvedValue("https://storage.test/students-export.csv");
+    mockFetchExportUrl.mockResolvedValue("https://storage.test/students-export.csv");
     jest.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
 
     renderWithProviders(<StudentToolbar />);
@@ -284,7 +285,7 @@ describe("StudentToolbar", () => {
     await user.click(await screen.findByRole("button", { name: "Check export status" }));
 
     await waitFor(() => {
-      expect(mockFetchFileDownloadUrl).toHaveBeenCalledWith("f3");
+      expect(mockFetchExportUrl).toHaveBeenCalledWith("job-export-3");
     });
     expect(mockTriggerStudentExport).toHaveBeenCalledTimes(1);
   });

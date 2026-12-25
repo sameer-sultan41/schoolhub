@@ -8,8 +8,10 @@ export const JobsService = {
 export type {
   BackgroundJobRecord,
   ExportJobResult,
+  FinishedFileJob,
   ImportJobResult,
   ImportRowError,
   JobAccepted,
   JobStatus,
+  StartedFileJob,
 } from "./jobs-service";

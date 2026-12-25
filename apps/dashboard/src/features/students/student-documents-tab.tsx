@@ -125,9 +125,6 @@ export function StudentDocumentsTab({
   });
 
   const downloadMutation = useMutation({
-    // `Services.students.getDocumentDownloadUrl` (Task 3), keyed on the document's own
-    // id — Task 1's new `students.document.view`-gated `:download` action, not the
-    // generic `Services.jobs.fetchFileDownloadUrl` that `/staff`'s export still uses.
     // Takes the document's own title alongside its id, purely for the anchor's
     // `download` filename hint below — never sent to the server.
     mutationFn: async ({ documentId }: { documentId: string; title: string }) => ({

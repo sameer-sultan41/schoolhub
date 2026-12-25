@@ -68,7 +68,7 @@ export function buildQuestion(overrides: Partial<Question> = {}): Question {
   };
 }
 
-/** The signed link `POST /files/{id}:download` answers with for a paper. */
+/** The signed link `POST /question-papers/{job}:download` answers with for a paper. */
 export function paperUrl(fileId: string): string {
   return `https://storage.e2e.test/papers/${fileId}.pdf`;
 }
@@ -112,7 +112,7 @@ function withMeta(response: MockResponse, meta: Record<string, unknown>): MockRe
 /**
  * `/question-banks` (page numbers, ordered by name), a bank's `/questions` (a cursor, in
  * creation order), `:approve`, `:assemble-paper` and the paper job's `GET /jobs/{id}` and
- * `POST /files/{id}:download`, in the shapes the server sends.
+ * `POST /question-papers/{job}:download`, in the shapes the server sends.
  *
  * Mirrors the server's rules the screens surface (lesson L5), in its words:
  * - **record scope**: with `assignedSubjectIds`, the list holds only those subjects' banks, at
@@ -125,8 +125,7 @@ function withMeta(response: MockResponse, meta: Record<string, unknown>): MockRe
  *   `error.meta.sections` before any job; otherwise a `202` whose job succeeds with
  *   `{result_file_id, questions, total_marks}`, each used question's `usage_count` raised.
  *
- * Owns `GET /jobs/:jobId` and `POST /files/:fileAction`, so a spec using it registers no
- * `jobsModule` (a later stub wins). Whether the server enforces any of this is the live lane's
+ * Owns `GET /jobs/:jobId`, so a spec using it registers no `jobsModule` (a later stub wins). Whether the server enforces any of this is the live lane's
  * (`tests/live/api/exams-question-banks.spec.ts`).
  */
 export function examsQuestionBanksModule(options: QuestionBanksOptions = {}): MockModule {
@@ -137,7 +136,7 @@ export function examsQuestionBanksModule(options: QuestionBanksOptions = {}): Mo
     const classes = options.classes ?? [];
     const scope = options.assignedSubjectIds;
     const jobs = new Map<string, Record<string, unknown>>();
-    const files = new Set<string>();
+    const paperFiles = new Map<string, string>();
 
     const inScope = (bank: QuestionBank) => !scope || scope.includes(bank.subject_id);
     const findBank = (bankId: string | undefined) =>
@@ -271,7 +270,7 @@ export function examsQuestionBanksModule(options: QuestionBanksOptions = {}): Mo
       const paper = assemble(bank, body.sections);
       const jobId = uuid();
       const fileId = uuid();
-      files.add(fileId);
+      paperFiles.set(jobId, fileId);
       jobs.set(jobId, {
         id: jobId,
         job_type: "exams.assemble-paper",
@@ -295,9 +294,10 @@ export function examsQuestionBanksModule(options: QuestionBanksOptions = {}): Mo
       return job ? ok(job) : fail(404, "Not found.");
     });
 
-    api.post("/files/:fileAction", (request) => {
-      const [fileId = "", action] = (request.params["fileAction"] ?? "").split(":");
-      if (action !== "download" || !files.has(fileId)) return fail(404, "Not found.");
+    api.post("/question-papers/:jobAction", (request) => {
+      const [jobId = "", action] = (request.params["jobAction"] ?? "").split(":");
+      const fileId = paperFiles.get(jobId);
+      if (action !== "download" || !fileId) return fail(404, "Not found.");
       return ok({ download_url: paperUrl(fileId) });
     });
 

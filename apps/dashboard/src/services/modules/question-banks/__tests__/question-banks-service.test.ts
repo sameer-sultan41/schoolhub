@@ -171,4 +171,12 @@ describe("question-banks-service", () => {
     await expect(assemblePaper(BANK, blueprint)).resolves.toEqual({ jobId: "j1" });
     expect(mockPost).toHaveBeenCalledWith("/question-banks/b1:assemble-paper", blueprint);
   });
+
+  it("asks the job's own route for its file's link", async () => {
+    const { fetchPaperUrl } = await import("../question-banks-service");
+    mockPost.mockResolvedValue({ data: { download_url: "https://files.test/x" }, status: 200 });
+
+    await expect(fetchPaperUrl("j1")).resolves.toBe("https://files.test/x");
+    expect(mockPost).toHaveBeenCalledWith("/question-papers/j1:download");
+  });
 });

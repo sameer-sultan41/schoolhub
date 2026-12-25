@@ -5,7 +5,7 @@ export function examReportsServicesMock() {
   return servicesMock({
     auth: ["fetchCurrentUser"],
     exams: ["fetchExamsPage"],
-    examReports: ["runReport", "exportReport"],
-    jobs: ["fetchJob", "fetchFileDownloadUrl"],
+    examReports: ["runReport", "exportReport", "fetchExportUrl"],
+    jobs: ["fetchJob"],
   });
 }

@@ -135,6 +135,7 @@ export function HrReportsScreen({ kind }: { kind: HrReportKind }) {
         }}
         start={(format) => Services.hrReports.exportHrReport(applied, format)}
         filenameFor={(format) => hrReportFilename(applied, format)}
+        fetchDownloadUrl={({ jobId }) => Services.hrReports.fetchExportUrl(jobId)}
         disabledReason={exportDisabledReason}
         exceedsPdfLimit={"jobId" in report.data}
       />
@@ -148,6 +149,7 @@ export function HrReportsScreen({ kind }: { kind: HrReportKind }) {
             jobId={report.data.jobId}
             filename={hrReportFilename(applied, QUEUED_REPORT_FORMAT)}
             rowLimit={HR_REPORT_INLINE_ROW_LIMIT}
+            fetchDownloadUrl={({ jobId }) => Services.hrReports.fetchExportUrl(jobId)}
             onRestart={() => {
               void report.refetch();
             }}

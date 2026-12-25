@@ -3,6 +3,7 @@ import type { Page } from "@schoolhub/types";
 import { apiClient } from "@/lib/auth";
 import { endpoints } from "@/services/endpoints";
 import type { JobAccepted } from "@/services/modules/jobs/jobs-service";
+import { fetchSignedDownloadUrl } from "@/services/shared/signed-download";
 import { RELATION_PAGE_SIZE } from "./students-constant";
 import { toStudentBody, toStudentsQueryParams } from "./students-helper";
 import type {
@@ -218,8 +219,7 @@ export async function verifyDocument(
   return data;
 }
 
-/** Task 1's own `students.document.view`-gated action — distinct from the generic
- * `Services.jobs.fetchFileDownloadUrl`, which stays `/staff`'s export download path. */
+/** The document's own `students.document.view`-gated action. */
 export async function getDocumentDownloadUrl(documentId: string): Promise<string> {
   const { data } = await apiClient.post<{ download_url: string }>(
     endpoints.studentDocuments.download(documentId),
@@ -240,11 +240,15 @@ export async function triggerStudentImport(file: File): Promise<{ jobId: string 
   return { jobId: data.job_id };
 }
 
-/** `POST /student-exports` -> `202` + job. The job's `result` on success is
- * `ExportJobResult` — pass its `result_file_id` to `Services.jobs.fetchFileDownloadUrl`. */
+/** `POST /student-exports` -> `202` + job. Pass its id to `fetchExportUrl` once done. */
 export async function triggerStudentExport(): Promise<{ jobId: string }> {
   const { data } = await apiClient.post<JobAccepted>(endpoints.students.exports);
   return { jobId: data.job_id };
+}
+
+/** The link to a finished roster export, for whoever ran it. */
+export async function fetchExportUrl(jobId: string): Promise<string> {
+  return fetchSignedDownloadUrl(endpoints.students.exportDownload(jobId));
 }
 
 /** `POST /id-cards:generate` -> `202` + job. One merged PDF for `studentIds`; the job's
@@ -253,6 +257,11 @@ export async function generateIdCards(studentIds: string[]): Promise<{ jobId: st
   const body: IdCardGenerateBody = { student_ids: studentIds };
   const { data } = await apiClient.post<JobAccepted>(endpoints.idCards.generate, body);
   return { jobId: data.job_id };
+}
+
+/** The link to a finished ID-card batch, for whoever generated it. */
+export async function fetchIdCardsUrl(jobId: string): Promise<string> {
+  return fetchSignedDownloadUrl(endpoints.idCards.batchDownload(jobId));
 }
 
 /**

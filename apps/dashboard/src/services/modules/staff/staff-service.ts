@@ -1,7 +1,8 @@
 import { collectNumberedPages, fetchPage, type Page } from "@schoolhub/api-client";
 import { apiClient } from "@/lib/auth";
 import { endpoints } from "@/services/endpoints";
-import type { JobAccepted } from "@/services/modules/jobs/jobs-service";
+import type { JobAccepted, StartedFileJob } from "@/services/modules/jobs/jobs-service";
+import { fetchSignedDownloadUrl } from "@/services/shared/signed-download";
 import {
   ACTIVE_EMPLOYMENT_STATUS,
   MAX_PAGE_SIZE,
@@ -193,13 +194,16 @@ export async function fetchStaffById(id: string): Promise<StaffDetailRecord> {
   return data;
 }
 
-/** `POST /staff-exports` -> `202` + job (module doc §16). The job's `result` on
- * success is `ExportJobResult` (`@/services/modules/jobs/jobs-service`) — pass its
- * `result_file_id` to `Services.jobs.fetchFileDownloadUrl` for the actual download
- * URL. */
-export async function triggerStaffExport(): Promise<{ jobId: string }> {
+/** `POST /staff-exports` -> `202` + job (module doc §16). The job names its own download route,
+ * which `useJobFileDownload` uses when its caller passes none. */
+export async function triggerStaffExport(): Promise<StartedFileJob> {
   const { data } = await apiClient.post<JobAccepted>(endpoints.dashboard.staffExports);
-  return { jobId: data.job_id };
+  return { jobId: data.job_id, fetchDownloadUrl: ({ jobId }) => fetchExportUrl(jobId) };
+}
+
+/** The link to a finished directory export, for whoever ran it. */
+export async function fetchExportUrl(jobId: string): Promise<string> {
+  return fetchSignedDownloadUrl(endpoints.dashboard.staffExportDownload(jobId));
 }
 
 /** `POST /staff-imports` (multipart) -> `202` + job. `file` must be `.csv` or
