@@ -248,6 +248,7 @@ All four are built, as is the catalogue export (§11). Each answers one page of 
 - **Loss rate** is missing copies divided by expected copies, and null when none were expected. It can read low for a reader without access to every campus if copies moved to another campus after the audit: expected copies stay as counted at close, while missing copies cover only those the reader can still read.
 - **Stock audit totals add up audits, not distinct copies.** A copy covered by two audits in the period, such as a campus audit and a whole-school one, counts in both, so the totals can be higher than the number of copies the school has.
 - **Campus scope** narrows rows, totals and exports to the reader's campuses and the copies every campus shares. Another campus's id gives an empty report, not an error. Choosing a campus leaves out shared copies. A reader without access to every campus does not see whole-school audits here, because their counts cover other campuses. An export needs only the export key, but holds only rows the view key also lets its requester read.
+- **In the reporting catalog** ([reporting-analytics](reporting-analytics.md) §20) the same four reports hold the same rows, by the same keys and record scope. The catalog's reports always need a period, except the overdue one.
 - Role visibility is in §4. The accountant reads the overdue report, borrower names included, and no other. Guardians and students have no reports; they see their own loans and fines.
 
 ## 14. AI Capabilities
