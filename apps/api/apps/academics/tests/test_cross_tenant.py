@@ -12,6 +12,7 @@ import uuid
 
 from rest_framework import status
 
+from apps.academics.models import PromotionDecision, StudentPromotion
 from apps.academics.tests.base import AcademicsAPITestCase
 from apps.academics.tests.factories import (
     AcademicSessionFactory,
@@ -25,6 +26,7 @@ from apps.academics.tests.factories import (
     TenantFactory,
     enable_feature,
 )
+from apps.student_management.tests.factories import StudentEnrollmentFactory, StudentFactory
 from core.rbac.registry import registry
 from core.tenancy.context import tenant_context
 
@@ -57,6 +59,24 @@ class AcademicsCrossTenantTests(AcademicsAPITestCase):
                 section=self.other_section,
                 subject=self.other_subject,
                 staff=self.other_staff,
+            )
+            self.other_student = StudentFactory(tenant=self.other, campus=other_campus)
+            self.other_batch_id = uuid.uuid4()
+            StudentPromotion.objects.create(
+                tenant=self.other,
+                batch_id=self.other_batch_id,
+                student=self.other_student,
+                from_enrollment=StudentEnrollmentFactory(
+                    tenant=self.other,
+                    student=self.other_student,
+                    academic_session=self.other_session,
+                    school_class=other_class,
+                    section=self.other_section,
+                ),
+                from_academic_session=self.other_session,
+                to_academic_session=AcademicSessionFactory(tenant=self.other),
+                from_class=other_class,
+                decision=PromotionDecision.GRADUATED,
             )
 
     # ---- detail reads -----------------------------------------------------
@@ -238,6 +258,22 @@ class AcademicsCrossTenantTests(AcademicsAPITestCase):
                     f"/api/v1/student-promotions/{stray}:{action}", {}, format="json"
                 )
                 self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+    def test_every_route_of_another_tenants_promotion_batch_is_404(self) -> None:
+        url = f"/api/v1/student-promotions/{self.other_batch_id}"
+
+        for path in (url, f"{url}/execute-readiness"):
+            with self.subTest(get=path):
+                self.assertEqual(self.client.get(path).status_code, status.HTTP_404_NOT_FOUND)
+        for action in ("submit", "approve", "reject", "execute", "revert"):
+            with self.subTest(action=action):
+                body = {"acknowledge_unfinished": True} if action == "execute" else {}
+                response = self.client.post(f"{url}:{action}", body, format="json")
+                self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+        edit = self.client.patch(
+            f"{url}/decisions/{self.other_student.pk}", {"remarks": "Hijacked"}, format="json"
+        )
+        self.assertEqual(edit.status_code, status.HTTP_404_NOT_FOUND)
 
     # ---- positive control -------------------------------------------------
 

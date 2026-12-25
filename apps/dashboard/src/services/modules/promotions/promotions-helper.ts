@@ -3,6 +3,7 @@ import {
   PROMOTION_DECISION,
   PROMOTION_DECISION_BODY_FIELDS,
   PROMOTION_DECISIONS,
+  PROMOTION_DECISIONS_WITHOUT_TARGET,
   PROMOTION_QUERY_FIELDS,
   PROMOTION_UNPROPOSED_DECISIONS,
 } from "./promotions-constant";
@@ -15,6 +16,8 @@ import type {
   PromotionDecisionValue,
   PromotionExecutionReport,
   PromotionProposal,
+  UndecidedReason,
+  UndecidedStudents,
   UpdateDecisionInput,
 } from "./promotions-type";
 
@@ -153,7 +156,7 @@ export function hasDecisionChanges(update: UpdateDecisionInput): boolean {
 
 /**
  * The target class and section the editor holds once the decision moves to `next`, mirroring the
- * server's rules: a graduating student has neither; a retained one stays in `fromClassId` (and
+ * server's rules: a graduating or undecided student has neither; a retained one stays in `fromClassId` (and
  * keeps its section only if that is already the class); a promotion can't stay in the class the
  * student is leaving, so one that came from retaining starts with no class. A new class always
  * means a new section, so that is the caller's to clear.
@@ -163,7 +166,9 @@ export function targetsAfterDecisionChange(
   current: Pick<PromotionDecisionFormValues, "to_class_id" | "to_section_id">,
   fromClassId: string,
 ): Pick<PromotionDecisionFormValues, "to_class_id" | "to_section_id"> {
-  if (next === PROMOTION_DECISION.graduated) return { to_class_id: "", to_section_id: "" };
+  if (PROMOTION_DECISIONS_WITHOUT_TARGET.includes(next)) {
+    return { to_class_id: "", to_section_id: "" };
+  }
   if (next === PROMOTION_DECISION.retained) {
     return {
       to_class_id: fromClassId,
@@ -172,6 +177,16 @@ export function targetsAfterDecisionChange(
   }
   if (current.to_class_id === fromClassId) return { to_class_id: "", to_section_id: "" };
   return current;
+}
+
+/**
+ * The decisions the picker offers for a row. `undecided` is the server's proposal and never a
+ * choice, so only a row that still is undecided shows it.
+ */
+export function selectableDecisions(current: PromotionDecisionValue): PromotionDecisionValue[] {
+  return PROMOTION_DECISIONS.filter(
+    (decision) => decision !== PROMOTION_DECISION.undecided || current === decision,
+  );
 }
 
 function isDecisionValue(value: unknown): value is PromotionDecisionValue {
@@ -208,7 +223,29 @@ export function deviatesFromProposal(
 
 /** True for a row that will fail on execute: it moves on to a class but has no section. */
 export function lacksTargetSection(row: PromotionDecisionRecord): boolean {
-  return row.decision !== PROMOTION_DECISION.graduated && !row.to_section_id;
+  return !PROMOTION_DECISIONS_WITHOUT_TARGET.includes(row.decision) && !row.to_section_id;
+}
+
+/**
+ * The batch's undecided students, or `null` when there are none. Every row was proposed from
+ * the same class, so the first one's reason is everyone's.
+ */
+export function undecidedStudents(
+  rows: readonly PromotionDecisionRecord[],
+): UndecidedStudents | null {
+  const undecided = rows.filter((row) => row.decision === PROMOTION_DECISION.undecided);
+  const [first] = undecided;
+  if (!first) return null;
+  const basis: Record<string, unknown> = isRecord(first.decision_basis) ? first.decision_basis : {};
+  const { undecided_reason: code, next_class_name: name, next_level: level } = basis;
+  const reason: UndecidedReason =
+    code === "next_class_inactive" || code === "next_level_missing" ? code : "unknown";
+  return {
+    count: undecided.length,
+    reason,
+    nextClass: typeof name === "string" ? name : "",
+    level: typeof level === "number" ? String(level) : "",
+  };
 }
 
 /** How many of a batch's rows lack a target section (see `lacksTargetSection`). */

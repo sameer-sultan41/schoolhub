@@ -66,6 +66,29 @@ export interface paths {
         patch: operations["academic_sessions_partial_update"];
         trace?: never;
     };
+    "/api/v1/academic-sessions/{id}/close-readiness": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What is unfinished before an academic session closes
+         * @description Academic sessions and their lifecycle (module doc §5.4, §7).
+         *
+         *     No destroy: §16 exposes no DELETE and §4 grants no delete key. A session that
+         *     should no longer be used is closed, which keeps its history addressable.
+         */
+        get: operations["academic_sessions_close_readiness_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/academic-sessions/{id}:activate": {
         parameters: {
             query?: never;
@@ -14599,6 +14622,36 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/student-promotions/{id}/execute-readiness": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What is unfinished before a batch executes
+         * @description `/student-promotions` — the batch resource (§16).
+         *
+         *     Every `{id}` on this prefix is a **batch id**. That was not true before: GET
+         *     and PATCH resolved a decision-row id while the colon-actions resolved a batch
+         *     id, so one path prefix carried two id spaces and a client could not tell
+         *     which it held. Decisions are now a sub-resource keyed by student, which is
+         *     also the shape §16 describes.
+         *
+         *     A batch has no table — it is aggregated from its rows (see
+         *     `PromotionBatchSerializer`), so this list is read-only and `create` is the
+         *     dedicated `create_batch` handler below.
+         */
+        get: operations["student_promotions_execute_readiness_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/student-promotions/{id}:approve": {
         parameters: {
             query?: never;
@@ -16032,6 +16085,14 @@ export interface components {
          * @enum {string}
          */
         AcademicSessionStatusEnum: "planned" | "active" | "closed" | "archived";
+        /** @description Input for a year-end step: ``:close`` here, and ``:execute`` on a promotion batch. */
+        AcknowledgeUnfinished: {
+            /**
+             * @description Continue although work is unfinished. Without it, unfinished work is a 422.
+             * @default false
+             */
+            acknowledge_unfinished: boolean;
+        };
         AdmissionCampaign: {
             /** Format: uuid */
             readonly id: string;
@@ -26162,9 +26223,10 @@ export interface components {
          *     * `retained` - Retained
          *     * `promoted_on_trial` - Promoted on trial
          *     * `graduated` - Graduated
+         *     * `undecided` - Undecided
          * @enum {string}
          */
-        PromotionDecisionEnum: "promoted" | "retained" | "promoted_on_trial" | "graduated";
+        PromotionDecisionEnum: "promoted" | "retained" | "promoted_on_trial" | "graduated" | "undecided";
         /**
          * @description * `draft` - Draft
          *     * `pending_approval` - Pending approval
@@ -30085,6 +30147,25 @@ export interface components {
          * @enum {string}
          */
         TrialBalanceReportRowKindEnum: "trial-balance";
+        /**
+         * @description * `session_not_ended` - The session has not ended
+         *     * `unpublished_results` - Exams with unpublished results
+         *     * `pending_promotions` - Promotion batches not executed
+         *     * `students_not_promoted` - Students still enrolled in the session
+         * @enum {string}
+         */
+        UnfinishedCodeEnum: "session_not_ended" | "unpublished_results" | "pending_promotions" | "students_not_promoted";
+        UnfinishedWork: {
+            code: components["schemas"]["UnfinishedCodeEnum"];
+            count: number;
+            /** @description The first few exams or classes; `count` is the total. */
+            names: string[];
+            /**
+             * Format: date
+             * @description The session's last day, for `session_not_ended` only.
+             */
+            ends_on: string | null;
+        };
         UnreadCount: {
             unread: number;
         };
@@ -30347,6 +30428,10 @@ export interface components {
             /** Format: date */
             year_end: string;
         };
+        /** @description What is unfinished before a year-end step. Empty means it needs no acknowledgement. */
+        YearEndReadiness: {
+            unfinished: components["schemas"]["UnfinishedWork"][];
+        };
     };
     responses: never;
     parameters: never;
@@ -30495,6 +30580,27 @@ export interface operations {
             };
         };
     };
+    academic_sessions_close_readiness_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["YearEndReadiness"];
+                };
+            };
+        };
+    };
     "academic_sessions_:activate_create": {
         parameters: {
             query?: never;
@@ -30559,7 +30665,13 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AcknowledgeUnfinished"];
+                "application/x-www-form-urlencoded": components["schemas"]["AcknowledgeUnfinished"];
+                "multipart/form-data": components["schemas"]["AcknowledgeUnfinished"];
+            };
+        };
         responses: {
             200: {
                 headers: {
@@ -30571,6 +30683,13 @@ export interface operations {
             };
             /** @description Not active */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unfinished work that was not acknowledged */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -51636,8 +51755,9 @@ export interface operations {
                  *     * `retained` - Retained
                  *     * `promoted_on_trial` - Promoted on trial
                  *     * `graduated` - Graduated
+                 *     * `undecided` - Undecided
                  */
-                decision?: "graduated" | "promoted" | "promoted_on_trial" | "retained";
+                decision?: "graduated" | "promoted" | "promoted_on_trial" | "retained" | "undecided";
                 from_academic_session_id?: string;
                 from_class_id?: string;
                 /** @description Which field to use when ordering the results. */
@@ -51749,6 +51869,27 @@ export interface operations {
             };
         };
     };
+    student_promotions_execute_readiness_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["YearEndReadiness"];
+                };
+            };
+        };
+    };
     "student_promotions_:approve_create": {
         parameters: {
             query?: never;
@@ -51779,10 +51920,23 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AcknowledgeUnfinished"];
+                "application/x-www-form-urlencoded": components["schemas"]["AcknowledgeUnfinished"];
+                "multipart/form-data": components["schemas"]["AcknowledgeUnfinished"];
+            };
+        };
         responses: {
             /** @description {'data': {'job_id': str, 'status': 'queued'}}. Poll GET /jobs/{id}; the per-student execution report is the finished job's `result`. */
             202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unfinished work that was not acknowledged */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

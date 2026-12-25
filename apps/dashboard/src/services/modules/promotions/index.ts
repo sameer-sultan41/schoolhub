@@ -1,6 +1,7 @@
 import {
   createPromotionBatch,
   executeBatch,
+  fetchExecuteReadiness,
   fetchPromotionBatch,
   fetchPromotionBatches,
   transitionBatch,
@@ -13,6 +14,7 @@ export const PromotionsService = {
   createPromotionBatch,
   updateDecision,
   transitionBatch,
+  fetchExecuteReadiness,
   executeBatch,
 };
 export type {

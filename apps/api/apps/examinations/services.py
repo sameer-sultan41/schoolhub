@@ -24,6 +24,7 @@ from django.shortcuts import get_object_or_404
 from django.utils import timezone
 
 from apps.examinations import conflicts, grading, processing, reports
+from apps.examinations.features import FEATURE
 from apps.examinations.models import (
     OCCUPYING_SCHEDULE_STATUSES,
     AdmitCard,
@@ -56,10 +57,16 @@ from apps.school_organization.models import (
     Subject,
     Term,
 )
+from apps.school_organization.session_readiness import (
+    MAX_NAMES,
+    UnfinishedCode,
+    UnfinishedWork,
+)
 from core.api.exceptions import Conflict, DomainRuleViolation
 from core.imports.tabular import parse_rows
 from core.rbac.models import RecordScope
 from core.rbac.permissions import scopes_for
+from core.tenancy.features import is_feature_enabled
 from core.tenancy.locks import AdvisoryLockNamespace, advisory_xact_lock
 
 if TYPE_CHECKING:
@@ -2018,6 +2025,36 @@ def publish_exam_results(*, exam: Exam, actor_id: uuid.UUID) -> dict:
         # rows. Only the winner's list is non-empty now.
         "published_ids": [str(row.pk) for row in publishable],
     }
+
+
+def unpublished_results(
+    session: AcademicSession, *, class_id: uuid.UUID | None = None
+) -> list[UnfinishedWork]:
+    """The session's exams whose results are not out, of one class when `class_id` is given.
+
+    Year-end steps ask before they end enrollments, because processing reads active ones only.
+    """
+    if not is_feature_enabled(FEATURE, tenant_id=session.tenant_id):
+        return []
+    exams = (
+        Exam.objects.alive()
+        .filter(academic_session=session)
+        .exclude(status__in=(ExamStatus.PUBLISHED, ExamStatus.ARCHIVED))
+    )
+    if class_id is not None:
+        exams = exams.filter(
+            pk__in=ExamSubject.objects.alive().filter(school_class_id=class_id).values("exam_id")
+        )
+    names = list(exams.order_by("starts_on", "name").values_list("name", flat=True))
+    if not names:
+        return []
+    return [
+        UnfinishedWork(
+            code=UnfinishedCode.UNPUBLISHED_RESULTS,
+            count=len(names),
+            names=tuple(names[:MAX_NAMES]),
+        )
+    ]
 
 
 # --- §5.7 report cards ----------------------------------------------------

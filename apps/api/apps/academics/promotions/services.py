@@ -11,6 +11,7 @@ from __future__ import annotations
 import logging
 import uuid
 from collections.abc import Callable
+from dataclasses import dataclass, field
 from typing import Any
 
 from django.db import transaction
@@ -57,18 +58,32 @@ BATCH_UNREADABLE_MESSAGE = (
 )
 
 
-def next_class_for(*, from_class: Class, tenant_id: uuid.UUID) -> Class | None:
-    """The class one `level` above, or None when there is nothing above it.
+@dataclass(frozen=True)
+class Proposal:
+    decision: str
+    to_class: Class | None = None
+    #: Why it is undecided, as codes and names the dashboard words; empty otherwise.
+    undecided_basis: dict[str, Any] = field(default_factory=dict)
 
-    None means "graduating" for the default proposal — the top of the ladder has
-    no next rung, which is exactly what `graduated` encodes.
+
+def propose_for_class(from_class: Class) -> Proposal:
+    """Up one `level`, graduated at the true top, and otherwise a question for a person.
+
+    An inactive class still counts as a rung: stepping over it would skip a year, and reading
+    it as the top would graduate a class that has somewhere to go (ADR-0064).
     """
-    return (
-        Class.objects.alive()
-        .filter(level__gt=from_class.level, is_active=True)
-        .order_by("level")
-        .first()
-    )
+    above = Class.objects.alive().filter(level__gt=from_class.level).order_by("level").first()
+    if above is None:
+        return Proposal(PromotionDecision.GRADUATED)
+    next_level = from_class.level + 1
+    if above.level == next_level and above.is_active:
+        return Proposal(PromotionDecision.PROMOTED, above)
+    basis: dict[str, Any] = {"next_level": next_level}
+    if above.level == next_level:
+        basis |= {"undecided_reason": "next_class_inactive", "next_class_name": above.name}
+    else:
+        basis |= {"undecided_reason": "next_level_missing", "next_class_name": None}
+    return Proposal(PromotionDecision.UNDECIDED, undecided_basis=basis)
 
 
 @transaction.atomic
@@ -82,12 +97,13 @@ def create_promotion_batch(
 ) -> tuple[uuid.UUID, list[StudentPromotion]]:
     """Propose one decision per actively-enrolled student in `school_class`.
 
-    The proposal is deliberately naive — everyone moves up a level, or graduates
-    at the top — because nothing reads the §7.2 inputs (published final results,
-    attendance percentages) yet: examinations and attendance have shipped, but
-    proposals do not use them. `decision_basis` records that explicitly rather
-    than leaving a reviewer to assume a rule ran. Reviewers then adjust drafts,
-    which is the step the workflow actually gates on.
+    The proposal is deliberately naive — everyone moves up a level, graduates at
+    the top, or is left undecided (`propose_for_class`) — because nothing reads
+    the §7.2 inputs (published final results, attendance percentages) yet:
+    examinations and attendance have shipped, but proposals do not use them.
+    `decision_basis` records that explicitly rather than leaving a reviewer to
+    assume a rule ran. Reviewers then adjust drafts, which is the step the
+    workflow actually gates on.
     """
     if from_session.pk == to_session.pk:
         raise DomainRuleViolation(
@@ -126,10 +142,8 @@ def create_promotion_batch(
     if existing:
         raise Conflict("A promotion batch already exists for this class and session pair.")
 
-    target = next_class_for(from_class=school_class, tenant_id=tenant_id)
-    proposed_decision = (
-        PromotionDecision.GRADUATED if target is None else PromotionDecision.PROMOTED
-    )
+    proposal = propose_for_class(school_class)
+    target = proposal.to_class
     batch_id = uuid.uuid4()
     basis = {
         "rule": "level+1",
@@ -141,9 +155,10 @@ def create_promotion_batch(
         ),
         # The proposal as made, which the row's own editable `decision`/`to_class_id`
         # are later compared against at submit. `proposed_to_class_id` is always
-        # present, None when graduating, so a missing key means a pre-recording row.
-        "proposed_decision": proposed_decision,
+        # present, None when graduating or undecided, so a missing key means a pre-recording row.
+        "proposed_decision": proposal.decision,
         "proposed_to_class_id": str(target.pk) if target is not None else None,
+        **proposal.undecided_basis,
     }
 
     rows = [
@@ -156,7 +171,7 @@ def create_promotion_batch(
             to_academic_session=to_session,
             from_class=school_class,
             to_class=target,
-            decision=proposed_decision,
+            decision=proposal.decision,
             decision_basis=basis,
             status=PromotionStatus.DRAFT,
             created_by=actor_id,
@@ -302,21 +317,31 @@ def submit_batch(*, batch_id: uuid.UUID, actor_id: uuid.UUID) -> int:
     return updated
 
 
-# from_class_id -> next-level class id (None when graduating), for rows with no recorded proposal.
-_LegacyTargets = dict[uuid.UUID, str | None]
+# from_class_id -> today's proposal, for rows with no recorded one.
+_LegacyProposals = dict[uuid.UUID, Proposal]
 
 
 def _assert_decisions_complete(rows: list[StudentPromotion]) -> None:
-    """§11: a decision or target class deviating from the proposal needs a reason.
+    """§11: every student needs a decision, and one deviating from the proposal needs a reason.
 
     Checked at submit rather than on every draft edit, so a reviewer can work
     through a batch in any order without the form fighting them.
     """
-    legacy_targets: _LegacyTargets = {}
+    undecided = sum(row.decision == PromotionDecision.UNDECIDED for row in rows)
+    if undecided:
+        raise DomainRuleViolation(
+            {
+                "decision": (
+                    "Choose a decision for every student before submitting. "
+                    f"Undecided for {undecided} student(s)."
+                )
+            }
+        )
+    legacy_proposals: _LegacyProposals = {}
     missing = [
         str(row.student_id)
         for row in rows
-        if not row.override_reason and _deviates_from_proposal(row, legacy_targets)
+        if not row.override_reason and _deviates_from_proposal(row, legacy_proposals)
     ]
     if missing:
         raise DomainRuleViolation(
@@ -329,36 +354,27 @@ def _assert_decisions_complete(rows: list[StudentPromotion]) -> None:
         )
 
 
-def _deviates_from_proposal(row: StudentPromotion, legacy_targets: _LegacyTargets) -> bool:
-    if row.decision != _proposed_decision(row, legacy_targets):
-        return True
+def _deviates_from_proposal(row: StudentPromotion, legacy_proposals: _LegacyProposals) -> bool:
     current_target = str(row.to_class_id) if row.to_class_id is not None else None
-    return current_target != _proposed_to_class_id(row, legacy_targets)
+    return (row.decision, current_target) != _recorded_proposal(row, legacy_proposals)
 
 
-def _proposed_to_class_id(row: StudentPromotion, legacy_targets: _LegacyTargets) -> str | None:
-    """The recorded proposal, else today's next level for a legacy row (one lookup per class)."""
-    basis = row.decision_basis or {}
-    if "proposed_to_class_id" in basis:
-        return basis["proposed_to_class_id"]
-    if row.from_class_id not in legacy_targets:
-        target = next_class_for(from_class=row.from_class, tenant_id=row.tenant_id)
-        legacy_targets[row.from_class_id] = str(target.pk) if target is not None else None
-    return legacy_targets[row.from_class_id]
+def _recorded_proposal(
+    row: StudentPromotion, legacy_proposals: _LegacyProposals
+) -> tuple[str, str | None]:
+    """The decision and class proposed at creation, read from the record and not from the row.
 
-
-def _proposed_decision(row: StudentPromotion, legacy_targets: _LegacyTargets) -> str:
-    """The decision proposed at creation, read from the record and not from the row.
-
-    Deriving it from the row's current `to_class_id` let a reviewer clear the target,
+    Deriving them from the row's current `to_class_id` let a reviewer clear the target,
     flip to `graduated`, and have that edit define the proposal it was checked against.
+    A legacy row has no record, so it gets today's proposal (one lookup per class).
     """
     basis = row.decision_basis or {}
-    return basis.get("proposed_decision") or (
-        PromotionDecision.GRADUATED
-        if _proposed_to_class_id(row, legacy_targets) is None
-        else PromotionDecision.PROMOTED
-    )
+    if "proposed_decision" in basis and "proposed_to_class_id" in basis:
+        return basis["proposed_decision"], basis["proposed_to_class_id"]
+    if row.from_class_id not in legacy_proposals:
+        legacy_proposals[row.from_class_id] = propose_for_class(row.from_class)
+    proposal = legacy_proposals[row.from_class_id]
+    return proposal.decision, str(proposal.to_class.pk) if proposal.to_class else None
 
 
 def assert_retention_keeps_the_class(
@@ -638,6 +654,9 @@ def _execute_one(*, row: StudentPromotion, tenant_id: uuid.UUID, actor_id: uuid.
             raise DomainRuleViolation(
                 {"from_enrollment_id": "The student's enrollment in the source class has ended."}
             )
+
+        if row.decision == PromotionDecision.UNDECIDED:
+            raise DomainRuleViolation({"decision": "Choose a decision for this student."})
 
         if row.decision == PromotionDecision.GRADUATED:
             _close_source_enrollment(row, EnrollmentStatus.GRADUATED, actor_id)

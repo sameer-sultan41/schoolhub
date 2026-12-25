@@ -198,6 +198,33 @@ paths:
               schema:
                 $ref: '#/components/schemas/AcademicSession'
           description: ''
+  /api/v1/academic-sessions/{id}/close-readiness:
+    get:
+      operationId: academic_sessions_close_readiness_retrieve
+      description: |-
+        Academic sessions and their lifecycle (module doc §5.4, §7).
+
+        No destroy: §16 exposes no DELETE and §4 grants no delete key. A session that
+        should no longer be used is closed, which keeps its history addressable.
+      summary: What is unfinished before an academic session closes
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - academic-sessions
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/YearEndReadiness'
+          description: ''
   /api/v1/academic-sessions/{id}:activate:
     post:
       operationId: academic_sessions_:activate_create
@@ -284,6 +311,17 @@ paths:
         required: true
       tags:
       - academic-sessions
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AcknowledgeUnfinished'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AcknowledgeUnfinished'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AcknowledgeUnfinished'
       security:
       - jwtAuth: []
       responses:
@@ -295,6 +333,8 @@ paths:
           description: ''
         '409':
           description: Not active
+        '422':
+          description: Unfinished work that was not acknowledged
   /api/v1/admission-campaigns:
     get:
       operationId: admission_campaigns_list
@@ -30011,11 +30051,13 @@ paths:
           - promoted
           - promoted_on_trial
           - retained
+          - undecided
         description: |-
           * `promoted` - Promoted
           * `retained` - Retained
           * `promoted_on_trial` - Promoted on trial
           * `graduated` - Graduated
+          * `undecided` - Undecided
       - in: query
         name: from_academic_session_id
         schema:
@@ -30203,6 +30245,40 @@ paths:
               schema:
                 $ref: '#/components/schemas/PromotionBatchDetail'
           description: ''
+  /api/v1/student-promotions/{id}/execute-readiness:
+    get:
+      operationId: student_promotions_execute_readiness_retrieve
+      description: |-
+        `/student-promotions` — the batch resource (§16).
+
+        Every `{id}` on this prefix is a **batch id**. That was not true before: GET
+        and PATCH resolved a decision-row id while the colon-actions resolved a batch
+        id, so one path prefix carried two id spaces and a client could not tell
+        which it held. Decisions are now a sub-resource keyed by student, which is
+        also the shape §16 describes.
+
+        A batch has no table — it is aggregated from its rows (see
+        `PromotionBatchSerializer`), so this list is read-only and `create` is the
+        dedicated `create_batch` handler below.
+      summary: What is unfinished before a batch executes
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - student-promotions
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/YearEndReadiness'
+          description: ''
   /api/v1/student-promotions/{id}:approve:
     post:
       operationId: student_promotions_:approve_create
@@ -30262,6 +30338,17 @@ paths:
         required: true
       tags:
       - student-promotions
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AcknowledgeUnfinished'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AcknowledgeUnfinished'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AcknowledgeUnfinished'
       security:
       - jwtAuth: []
       responses:
@@ -30269,6 +30356,8 @@ paths:
           description: '{''data'': {''job_id'': str, ''status'': ''queued''}}. Poll
             GET /jobs/{id}; the per-student execution report is the finished job''s
             `result`.'
+        '422':
+          description: Unfinished work that was not acknowledged
   /api/v1/student-promotions/{id}:reject:
     post:
       operationId: student_promotions_:reject_create
@@ -33482,6 +33571,16 @@ components:
         * `active` - Active
         * `closed` - Closed
         * `archived` - Archived
+    AcknowledgeUnfinished:
+      type: object
+      description: 'Input for a year-end step: ``:close`` here, and ``:execute`` on
+        a promotion batch.'
+      properties:
+        acknowledge_unfinished:
+          type: boolean
+          default: false
+          description: Continue although work is unfinished. Without it, unfinished
+            work is a 422.
     AdmissionCampaign:
       type: object
       properties:
@@ -54915,12 +55014,14 @@ components:
       - retained
       - promoted_on_trial
       - graduated
+      - undecided
       type: string
       description: |-
         * `promoted` - Promoted
         * `retained` - Retained
         * `promoted_on_trial` - Promoted on trial
         * `graduated` - Graduated
+        * `undecided` - Undecided
     PromotionStatusEnum:
       enum:
       - draft
@@ -63564,6 +63665,40 @@ components:
       - trial-balance
       type: string
       description: '* `trial-balance` - trial-balance'
+    UnfinishedCodeEnum:
+      enum:
+      - session_not_ended
+      - unpublished_results
+      - pending_promotions
+      - students_not_promoted
+      type: string
+      description: |-
+        * `session_not_ended` - The session has not ended
+        * `unpublished_results` - Exams with unpublished results
+        * `pending_promotions` - Promotion batches not executed
+        * `students_not_promoted` - Students still enrolled in the session
+    UnfinishedWork:
+      type: object
+      properties:
+        code:
+          $ref: '#/components/schemas/UnfinishedCodeEnum'
+        count:
+          type: integer
+        names:
+          type: array
+          items:
+            type: string
+          description: The first few exams or classes; `count` is the total.
+        ends_on:
+          type: string
+          format: date
+          nullable: true
+          description: The session's last day, for `session_not_ended` only.
+      required:
+      - code
+      - count
+      - ends_on
+      - names
     UnreadCount:
       type: object
       properties:
@@ -64139,6 +64274,17 @@ components:
           format: date
       required:
       - year_end
+    YearEndReadiness:
+      type: object
+      description: What is unfinished before a year-end step. Empty means it needs
+        no acknowledgement.
+      properties:
+        unfinished:
+          type: array
+          items:
+            $ref: '#/components/schemas/UnfinishedWork'
+      required:
+      - unfinished
   securitySchemes:
     jwtAuth:
       type: http

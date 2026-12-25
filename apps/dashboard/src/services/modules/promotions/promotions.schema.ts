@@ -1,6 +1,11 @@
 import { z } from "zod";
 import { Regex } from "@/lib/regex";
-import { OVERRIDE_REASON_MAX, PROMOTION_DECISION, REMARKS_MAX } from "./promotions-constant";
+import {
+  OVERRIDE_REASON_MAX,
+  PROMOTION_DECISION,
+  PROMOTION_DECISIONS_WITHOUT_TARGET,
+  REMARKS_MAX,
+} from "./promotions-constant";
 
 /**
  * The promotions module's Zod schemas. Field names are snake_case, matching the API's own, so
@@ -27,8 +32,8 @@ export interface PromotionDecisionFormMessages {
 
 /**
  * The decision editor's schema. Ids are `""` for "none" (the dialog sends `null`). Every
- * decision but graduating needs a target class (`PromotionDecisionSerializer.validate`); the
- * target section is optional here, because only executing the batch needs it. The override
+ * decision but graduated and undecided needs a target class
+ * (`PromotionDecisionSerializer.validate`); the target section is optional here, because only executing the batch needs it. The override
  * reason is not required here either: the server asks for it where a row deviates from its
  * proposal, when the batch is submitted, so a reviewer can work through a draft in any order.
  */
@@ -42,7 +47,8 @@ export function createPromotionDecisionFormSchema(messages: PromotionDecisionFor
       remarks: z.string().max(REMARKS_MAX, messages.remarksTooLong),
     })
     .refine(
-      (values) => values.decision === PROMOTION_DECISION.graduated || values.to_class_id !== "",
+      (values) =>
+        PROMOTION_DECISIONS_WITHOUT_TARGET.includes(values.decision) || values.to_class_id !== "",
       { path: ["to_class_id"], error: messages.required },
     );
 }

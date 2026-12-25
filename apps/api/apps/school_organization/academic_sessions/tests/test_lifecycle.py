@@ -112,7 +112,7 @@ class SessionLifecycleServiceTests(TenantFixtureMixin, TestCase):
         with tenant_context(self.tenant.id):
             session = self._complete_structure()
             activate_session(session, actor_id=self.actor_id)
-            closed = close_session(session, actor_id=self.actor_id)
+            closed, _ = close_session(session, actor_id=self.actor_id)
 
             self.assertFalse(closed.is_writable)
             with self.assertRaises(DomainRuleViolation):

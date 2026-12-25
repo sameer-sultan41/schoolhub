@@ -24,11 +24,13 @@ import {
   lacksTargetSection,
   promotionBatchRowId,
   readPromotionProposal,
+  selectableDecisions,
   targetsAfterDecisionChange,
   toCreateBatchInput,
   toDecisionBody,
   toPromotionExecutionReport,
   toPromotionQueryParams,
+  undecidedStudents,
 } from "../promotions-helper";
 import type { PromotionDecisionFormValues } from "../promotions.schema";
 import {
@@ -206,6 +208,7 @@ describe("promotions enums", () => {
       PROMOTION_DECISION.retained,
       PROMOTION_DECISION.promoted_on_trial,
       PROMOTION_DECISION.graduated,
+      PROMOTION_DECISION.undecided,
     ]);
   });
 });
@@ -462,6 +465,52 @@ describe("deviatesFromProposal", () => {
   );
 });
 
+describe("selectableDecisions", () => {
+  it("offers undecided only for a row that still is", () => {
+    expect(selectableDecisions("undecided")).toEqual(PROMOTION_DECISIONS);
+    expect(selectableDecisions("promoted")).toEqual(
+      PROMOTION_DECISIONS.filter((value) => value !== "undecided"),
+    );
+  });
+});
+
+describe("undecidedStudents", () => {
+  function undecidedRow(basis: Record<string, unknown> | null) {
+    return promotionDecision({ decision: "undecided", decision_basis: basis });
+  }
+
+  it("is null when every student has a decision", () => {
+    expect(undecidedStudents([promotionDecision()])).toBeNull();
+  });
+
+  it("counts the undecided, with the recorded reason", () => {
+    const row = undecidedRow({
+      undecided_reason: "next_class_inactive",
+      next_class_name: "Grade 6",
+      next_level: 6,
+    });
+
+    expect(undecidedStudents([promotionDecision(), row, row])).toEqual({
+      count: 2,
+      reason: "next_class_inactive",
+      nextClass: "Grade 6",
+      level: "6",
+    });
+  });
+
+  it.each([null, {}, { undecided_reason: "something_new" }])(
+    "gives no reason it does not know: %j",
+    (basis) => {
+      expect(undecidedStudents([undecidedRow(basis)])).toEqual({
+        count: 1,
+        reason: "unknown",
+        nextClass: "",
+        level: "",
+      });
+    },
+  );
+});
+
 describe("lacksTargetSection and countMissingSections", () => {
   const withSection = promotionDecision();
   const promotedWithout = promotionDecision({ to_section_id: null, to_section_name: null });
@@ -486,6 +535,10 @@ describe("lacksTargetSection and countMissingSections", () => {
   it("does not flag one with a section, or a graduate, who needs none", () => {
     expect(lacksTargetSection(withSection)).toBe(false);
     expect(lacksTargetSection(graduate)).toBe(false);
+  });
+
+  it("does not flag an undecided student, who needs a decision before a section", () => {
+    expect(lacksTargetSection({ ...graduate, decision: "undecided" })).toBe(false);
   });
 
   it("counts only the flagged", () => {

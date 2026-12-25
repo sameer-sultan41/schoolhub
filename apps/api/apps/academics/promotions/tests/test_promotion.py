@@ -7,6 +7,7 @@ out from under them.
 
 from __future__ import annotations
 
+import datetime
 import uuid
 from unittest import mock
 
@@ -67,6 +68,10 @@ class PromotionTestCase(AcademicsAPITestCase):
     def setUp(self) -> None:
         super().setUp()
         with tenant_context(self.tenant.id):
+            # A year that is over, whatever day the suite runs: `:execute` asks before the end.
+            self.session.start_date = datetime.date(2025, 4, 1)
+            self.session.end_date = datetime.date(2026, 3, 31)
+            self.session.save(update_fields=["start_date", "end_date"])
             self.student = StudentFactory(tenant=self.tenant, campus=self.campus)
             # enroll_student requires >=1 guardian and >=1 emergency contact
             # (student-management §11), and execution goes through it.
@@ -1032,10 +1037,10 @@ class OverrideReasonTests(PromotionTestCase):
         self.allow(*PREPARE_KEYS)
         self.enroll_classmate(self.next_class, self.next_section)
         with tenant_context(self.tenant.id):
-            Class.objects.filter(pk=self.skip_class.pk).update(is_active=False)
+            Class.objects.filter(pk=self.skip_class.pk).update(deleted_at=timezone.now())
         batch_id = self.create_batch(self.next_class)
         with tenant_context(self.tenant.id):
-            Class.objects.filter(pk=self.skip_class.pk).update(is_active=True)
+            Class.objects.filter(pk=self.skip_class.pk).update(deleted_at=None)
             row = StudentPromotion.objects.alive().get(batch_id=batch_id)
         self.assertEqual(row.decision, PromotionDecision.GRADUATED, "the setup must graduate")
 
@@ -1071,12 +1076,12 @@ class OverrideReasonTests(PromotionTestCase):
         self.strip_the_recorded_proposal(batch_id)
 
         with mock.patch.object(
-            services, "next_class_for", wraps=services.next_class_for
-        ) as next_class_for:
+            services, "propose_for_class", wraps=services.propose_for_class
+        ) as propose_for_class:
             response = self.transition(batch_id, "submit")
 
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
-        self.assertEqual(next_class_for.call_count, 1, "two rows, one class, one lookup")
+        self.assertEqual(propose_for_class.call_count, 1, "two rows, one class, one lookup")
 
     def test_a_recorded_proposal_never_consults_the_current_ladder(self) -> None:
         self.allow(*PREPARE_KEYS)
@@ -1084,12 +1089,12 @@ class OverrideReasonTests(PromotionTestCase):
         batch_id = self.create_batch()
 
         with mock.patch.object(
-            services, "next_class_for", wraps=services.next_class_for
-        ) as next_class_for:
+            services, "propose_for_class", wraps=services.propose_for_class
+        ) as propose_for_class:
             response = self.transition(batch_id, "submit")
 
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
-        next_class_for.assert_not_called()
+        propose_for_class.assert_not_called()
 
     def test_a_recorded_proposal_survives_a_later_change_to_the_ladder(self) -> None:
         """The proposal is what was proposed, whatever the classes look like by submit."""
@@ -1109,6 +1114,17 @@ class OverrideReasonTests(PromotionTestCase):
         self.strip_the_recorded_proposal(batch_id)
         with tenant_context(self.tenant.id):
             Class.objects.filter(pk=self.next_class.pk).update(is_active=False)
+
+        self.assert_reason_required(self.transition(batch_id, "submit"))
+
+    def test_a_legacy_row_is_never_a_graduation_because_the_next_class_is_off(self) -> None:
+        self.allow(*PREPARE_KEYS)
+        batch_id = self.create_batch()
+        self.strip_the_recorded_proposal(batch_id)
+        self.edit_decision(batch_id, {"decision": PromotionDecision.GRADUATED, "to_class_id": None})
+        with tenant_context(self.tenant.id):
+            Class.objects.filter(pk=self.next_class.pk).update(is_active=False)
+            Class.objects.filter(pk=self.skip_class.pk).update(deleted_at=timezone.now())
 
         self.assert_reason_required(self.transition(batch_id, "submit"))
 
