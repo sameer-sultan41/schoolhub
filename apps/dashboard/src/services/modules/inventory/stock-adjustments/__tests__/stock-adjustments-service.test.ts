@@ -43,16 +43,6 @@ describe("stock-adjustments-service", () => {
     });
   });
 
-  it("searches the stock items an adjustment can name", async () => {
-    const { searchAdjustableItems } = await import("../stock-adjustments-service");
-
-    await expect(searchAdjustableItems("chalk")).resolves.toEqual([{ id: ID }]);
-
-    expect(mockGet).toHaveBeenCalledWith("/stock-items", {
-      query: { page: 1, page_size: 20, search: "chalk", ordering: "name" },
-    });
-  });
-
   it("requests, approves and rejects", async () => {
     const { approveAdjustment, createAdjustment, rejectAdjustment } =
       await import("../stock-adjustments-service");

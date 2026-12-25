@@ -74,8 +74,6 @@ export const inventoryEndpoints = {
   },
   stockAdjustments: {
     list: stockAdjustments,
-    /** The stock items an adjustment can name. */
-    items: "/stock-items",
     approve: (id: string) => `${stockAdjustments}/${id}:approve`,
     reject: (id: string) => `${stockAdjustments}/${id}:reject`,
   },

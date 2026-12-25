@@ -1,5 +1,6 @@
 import type { ApiSchemas } from "@schoolhub/api-client";
 
+import type { StockItemRecord } from "@/services/modules/inventory/stock-items/stock-items-type";
 import type { InventoryListQuery } from "@/services/shared/inventory";
 
 /** The generated wire shapes (ADR-0017). */
@@ -10,8 +11,8 @@ export type StockAdjustmentInput = ApiSchemas["StockAdjustmentCreate"];
 
 /** What the adjust dialog needs of a stock item. */
 export type AdjustableStockItem = Pick<
-  ApiSchemas["StockItem"],
-  "id" | "name" | "unit" | "sku" | "current_quantity"
+  StockItemRecord,
+  "id" | "name" | "unit" | "sku" | "campus_id" | "current_quantity"
 >;
 
 /** The `GET /stock-adjustments` filters the dashboard sends. */

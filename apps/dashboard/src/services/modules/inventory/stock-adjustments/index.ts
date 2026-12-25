@@ -3,12 +3,10 @@ import {
   createAdjustment,
   fetchAdjustmentPage,
   rejectAdjustment,
-  searchAdjustableItems,
 } from "./stock-adjustments-service";
 
 export const StockAdjustmentsService = {
   fetchAdjustmentPage,
-  searchAdjustableItems,
   createAdjustment,
   approveAdjustment,
   rejectAdjustment,

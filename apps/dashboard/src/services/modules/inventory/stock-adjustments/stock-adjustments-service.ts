@@ -3,11 +3,8 @@ import type { Page } from "@schoolhub/types";
 
 import { apiClient } from "@/lib/auth";
 import { endpoints } from "@/services/endpoints";
-import { toInventoryQueryParams } from "@/services/shared/inventory";
-import { ADJUSTABLE_ITEMS_PAGE_SIZE } from "./stock-adjustments-constant";
 import { toStockAdjustmentQueryParams } from "./stock-adjustments-helper";
 import type {
-  AdjustableStockItem,
   StockAdjustmentInput,
   StockAdjustmentQuery,
   StockAdjustmentRecord,
@@ -24,19 +21,6 @@ export async function fetchAdjustmentPage(
   return fetchPage<StockAdjustmentRecord>(apiClient, paths.list, {
     query: toStockAdjustmentQueryParams(query),
   });
-}
-
-/** The first stock items matching `search` by name or SKU, for the adjust dialog's picker. */
-export async function searchAdjustableItems(search: string): Promise<AdjustableStockItem[]> {
-  const { items } = await fetchPage<AdjustableStockItem>(apiClient, paths.items, {
-    query: toInventoryQueryParams({
-      page: 1,
-      pageSize: ADJUSTABLE_ITEMS_PAGE_SIZE,
-      search,
-      ordering: "name",
-    }),
-  });
-  return items;
 }
 
 /** Records a request: the balance changes only once someone else approves it. */

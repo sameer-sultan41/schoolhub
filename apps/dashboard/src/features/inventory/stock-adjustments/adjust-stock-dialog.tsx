@@ -20,6 +20,7 @@ import { useInvalidateModule } from "@/hooks/use-invalidate-module";
 import { hasPermission } from "@/lib/permissions";
 import { Services, type AdjustableStockItem } from "@/services";
 import {
+  ADJUSTABLE_ITEMS_PAGE_SIZE,
   ADJUSTABLE_ITEMS_RESOURCE,
   ADJUSTMENT_CHANGES,
   ADJUSTMENT_ERROR_FIELDS,
@@ -124,7 +125,15 @@ export function AdjustStockDialog({ onOpenChange, item }: AdjustStockDialogProps
                     searchLabel={t("form.searchItems")}
                     loadError={t("form.itemsLoadError")}
                     resource={ADJUSTABLE_ITEMS_RESOURCE}
-                    fetchItems={Services.stockAdjustments.searchAdjustableItems}
+                    fetchItems={async (search) => {
+                      const { items } = await Services.stockItems.fetchStockItemPage({
+                        page: 1,
+                        pageSize: ADJUSTABLE_ITEMS_PAGE_SIZE,
+                        search,
+                        ordering: "name",
+                      });
+                      return items;
+                    }}
                     hintOf={(option) =>
                       [option.sku, quantity(option.current_quantity, option.unit)]
                         .filter(Boolean)

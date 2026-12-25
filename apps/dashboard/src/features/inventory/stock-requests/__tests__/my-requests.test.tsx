@@ -188,7 +188,7 @@ describe("request form", () => {
     expect(lastArg(requests.fetchCatalogPage)).toEqual(
       expect.objectContaining({ campusId: REQUEST_CAMPUS_ID }),
     );
-    expect(Services.stockAdjustments.searchAdjustableItems).not.toHaveBeenCalled();
+    expect(Services.stockItems.fetchStockItemPage).not.toHaveBeenCalled();
   });
 
   it("sends each picked item once, with the date and the purpose", async () => {

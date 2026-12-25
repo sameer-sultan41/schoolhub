@@ -62,7 +62,6 @@ export function inventoryServicesMock() {
     ],
     stockAdjustments: [
       "fetchAdjustmentPage",
-      "searchAdjustableItems",
       "createAdjustment",
       "approveAdjustment",
       "rejectAdjustment",

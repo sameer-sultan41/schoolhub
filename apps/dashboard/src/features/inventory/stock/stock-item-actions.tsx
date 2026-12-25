@@ -3,8 +3,17 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@schoolhub/ui";
-import { ArrowLeftRight, Ban, PackageMinus, PackagePlus, Pencil, RotateCcw } from "lucide-react";
+import {
+  ArrowLeftRight,
+  Ban,
+  PackageMinus,
+  PackagePlus,
+  Pencil,
+  RotateCcw,
+  Scale,
+} from "lucide-react";
 
+import { AdjustStockDialog } from "@/features/inventory/stock-adjustments/adjust-stock-dialog";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { hasPermission } from "@/lib/permissions";
 import type { StockItemRecord } from "@/services";
@@ -14,11 +23,12 @@ import { StockItemStatusDialog } from "./stock-item-status-dialog";
 import { StockMovementDialog } from "./stock-movement-dialog";
 import { StockTransferDialog } from "./stock-transfer-dialog";
 
-type DialogKind = "edit" | "status" | "issue" | "return" | "transfer";
+type DialogKind = "edit" | "status" | "issue" | "return" | "transfer" | "adjust";
 
 /** The item page's actions, each shown only to its key; stock leaves only while there is some. */
 export function StockItemActions({ item }: { item: StockItemRecord }) {
   const t = useTranslations("inventory.stock");
+  const tAdjustments = useTranslations("inventory.stockAdjustments");
   const tCommon = useTranslations("common");
   const { data: user } = useCurrentUser();
   // A new object per opening: an answer that arrives after its dialog was closed must not close the
@@ -31,6 +41,7 @@ export function StockItemActions({ item }: { item: StockItemRecord }) {
     hasPermission(user, "inventory.stock-movement.view") &&
     hasPermission(user, "inventory.stock-movement.create");
   const canTakeOut = canMove && hasStock(item);
+  const canAdjust = hasPermission(user, "inventory.stock-movement.adjust");
   const isInactive = item.status === "inactive";
 
   const onOpenChange = (open: boolean) => {
@@ -53,6 +64,12 @@ export function StockItemActions({ item }: { item: StockItemRecord }) {
             {t(isInactive ? "actions.reactivate" : "actions.deactivate")}
           </Button>
         </>
+      )}
+      {canAdjust && (
+        <Button variant="outline" onClick={open("adjust")}>
+          <Scale aria-hidden="true" />
+          {tAdjustments("actions.create")}
+        </Button>
       )}
       {canTakeOut && (
         <Button variant="outline" onClick={open("transfer")}>
@@ -82,6 +99,7 @@ export function StockItemActions({ item }: { item: StockItemRecord }) {
       {dialog?.kind === "return" && (
         <StockMovementDialog type="return_in" item={item} onOpenChange={onOpenChange} />
       )}
+      {dialog?.kind === "adjust" && <AdjustStockDialog item={item} onOpenChange={onOpenChange} />}
       {dialog?.kind === "transfer" && (
         <StockTransferDialog item={item} onOpenChange={onOpenChange} />
       )}

@@ -109,33 +109,39 @@ export function ReviewAdjustmentDialog({
           <AdjustmentStatusBadge status={adjustment.status} />
           {error && <Alert variant="destructive">{error}</Alert>}
           <dl className="grid grid-cols-2 gap-x-3 gap-y-4">
-            <Fact label={t("stockAdjustments.columns.kind")}>
-              {enumLabel(t, ADJUSTMENT_KIND_LABEL_KEY, adjustment.kind)}
-            </Fact>
-            <Fact label={t("stockAdjustments.columns.change")}>
-              <SignedQuantity value={adjustment.quantity_delta} unit={adjustment.unit} />
-            </Fact>
-            <Fact label={t("stockAdjustments.columns.requestedAt")}>
-              {formatDateTime(adjustment.created_at, locale)}
-            </Fact>
-            <Fact label={t("stockAdjustments.columns.reason")}>{adjustment.reason}</Fact>
+            <Fact
+              label={t("stockAdjustments.columns.kind")}
+              value={enumLabel(t, ADJUSTMENT_KIND_LABEL_KEY, adjustment.kind)}
+            />
+            <Fact
+              label={t("stockAdjustments.columns.change")}
+              value={<SignedQuantity value={adjustment.quantity_delta} unit={adjustment.unit} />}
+            />
+            <Fact
+              label={t("stockAdjustments.columns.requestedAt")}
+              value={formatDateTime(adjustment.created_at, locale)}
+            />
+            <Fact label={t("stockAdjustments.columns.reason")} value={adjustment.reason} />
             {isPendingStatus && (
               <>
-                <Fact label={t("stockAdjustments.review.current")}>
-                  {quantity(balances.current, adjustment.unit)}
-                </Fact>
-                <Fact label={t("stockAdjustments.review.after")}>
-                  {quantity(balances.after, adjustment.unit)}
-                </Fact>
+                <Fact
+                  label={t("stockAdjustments.review.current")}
+                  value={quantity(balances.current, adjustment.unit)}
+                />
+                <Fact
+                  label={t("stockAdjustments.review.after")}
+                  value={quantity(balances.after, adjustment.unit)}
+                />
                 {others !== undefined && others.length > 0 && !isTruncated && (
-                  <Fact label={t("stockAdjustments.review.afterAll")}>
-                    {quantity(balances.afterAll, adjustment.unit)}
-                  </Fact>
+                  <Fact
+                    label={t("stockAdjustments.review.afterAll")}
+                    value={quantity(balances.afterAll, adjustment.unit)}
+                  />
                 )}
               </>
             )}
             {adjustment.decision_note && (
-              <Fact label={t("stockAdjustments.review.note")}>{adjustment.decision_note}</Fact>
+              <Fact label={t("stockAdjustments.review.note")} value={adjustment.decision_note} />
             )}
           </dl>
           {isPendingStatus && isShort && (

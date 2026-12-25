@@ -66,7 +66,7 @@ export function stubStockReads(permissions: PermissionKey[]) {
   services.stockRequests.fetchCatalogPage.mockResolvedValue(onePage(CATALOG));
   services.stockRequests.fetchOwnRequesterId.mockResolvedValue(null);
   services.stockAdjustments.fetchAdjustmentPage.mockResolvedValue(onePage([adjustmentRecord()]));
-  services.stockAdjustments.searchAdjustableItems.mockResolvedValue([CHALK_ITEM]);
+  services.stockItems.fetchStockItemPage.mockResolvedValue(onePage([CHALK_ITEM]));
   services.stockAudits.fetchAuditPage.mockResolvedValue(onePage([auditRecord()]));
   services.stockAudits.fetchAudit.mockResolvedValue(auditRecord());
   services.stockAudits.fetchAuditItems.mockResolvedValue({

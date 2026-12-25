@@ -57,7 +57,15 @@ function renderPage(
   return userEvent.setup();
 }
 
-const ACTIONS = ["Edit", "Deactivate", "Reactivate", "Transfer", "Return", "Issue"];
+const ACTIONS = [
+  "Edit",
+  "Deactivate",
+  "Reactivate",
+  "Adjust or write off",
+  "Transfer",
+  "Return",
+  "Issue",
+];
 const shownActions = () =>
   ACTIONS.filter((name) => screen.queryByRole("button", { name }) !== null);
 const heading = (name = "A4 paper") => screen.findByRole("heading", { name });
@@ -99,6 +107,12 @@ describe("stock item actions", () => {
       without(KEEPER, "inventory.stock-item.update"),
       ["Transfer", "Return", "Issue"],
     ],
+    [
+      "to someone who may only ask for adjustments",
+      stockItemRecord(),
+      [...VIEWER, "inventory.stock-movement.adjust"],
+      ["Adjust or write off"],
+    ],
   ])("an item %s offers only what it allows", async (_case, item, permissions, expected) => {
     renderPage(item, permissions);
     await heading();
@@ -122,6 +136,14 @@ describe("stock item actions", () => {
     await waitFor(() => {
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     });
+  });
+
+  it("adjusts this item, with no other to choose", async () => {
+    const user = renderPage(stockItemRecord(), [...VIEWER, "inventory.stock-movement.adjust"]);
+    await user.click(await screen.findByRole("button", { name: "Adjust or write off" }));
+
+    const dialog = await screen.findByRole("dialog", { name: "Adjust or write off A4 paper" });
+    expect(within(dialog).queryByRole("button", { name: "Choose an item" })).toBeNull();
   });
 
   it.each([
