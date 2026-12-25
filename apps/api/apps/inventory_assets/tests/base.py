@@ -105,6 +105,13 @@ class InventoryAPITestCase(APITestCase):
         self.assertEqual(response.status_code, 422, response.content)
         self.assertEqual(self.field_errors(response), set(fields))
 
+    def run_job(self, url: str, body: dict, **extra) -> BackgroundJob:
+        """Post to an endpoint that starts a job, run the job, and return it."""
+        response = run_on_commit(self, lambda: self.client.post(url, body, **extra))
+        self.assertEqual(response.status_code, 202, response.content)
+        with tenant_context(self.tenant.id):
+            return BackgroundJob.objects.get(pk=response.json()["data"]["job_id"])
+
 
 class AssetTestCase(InventoryAPITestCase):
     def setUp(self) -> None:
@@ -125,13 +132,6 @@ class AssetTestCase(InventoryAPITestCase):
     def act(self, row: Asset, action: str, **body):
         """`POST /assets/{id}:{action}`."""
         return self.client.post(f"{ASSETS_URL}/{row.pk}:{action}", body, format="json")
-
-    def run_job(self, url: str, body: dict, **extra) -> BackgroundJob:
-        """Post to an endpoint that starts a job, run the job, and return it."""
-        response = run_on_commit(self, lambda: self.client.post(url, body, **extra))
-        self.assertEqual(response.status_code, 202, response.content)
-        with tenant_context(self.tenant.id):
-            return BackgroundJob.objects.get(pk=response.json()["data"]["job_id"])
 
     def assignments_of(self, row: Asset) -> list[AssetAssignment]:
         with tenant_context(self.tenant.id):

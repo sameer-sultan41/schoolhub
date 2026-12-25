@@ -55,7 +55,8 @@ Permissions follow the RBAC model in [`auth-and-rbac.md`](../02-architecture/aut
 | `inventory.purchase-order.view/create/update` | Draft and manage POs; `view` also opens supplier invoices, the match and the PDF, and `update` records invoices | `store_keeper` |
 | `inventory.purchase-order.approve` | Approve POs (threshold-tiered) | `school_admin`, `school_owner` |
 | `inventory.purchase-order.receive` | Record goods receipt against a PO | `store_keeper` |
-| `inventory.report.view/export` · `inventory.asset.import` | Reports; bulk import | `store_keeper`, `school_admin`, `it_admin` |
+| `inventory.asset.import` | Bulk import | `store_keeper`, `school_admin`, `it_admin` |
+| `inventory.report.view/export` | Read reports; export them to a file and download it | `store_keeper`, `school_admin`, `it_admin`, `school_owner` |
 
 `inventory.asset.view`, `inventory.stock-item.view` and `inventory.purchase-order.view` also go to
 every role that approves or disposes, so an approver can open what they decide on.
@@ -63,8 +64,9 @@ every role that approves or disposes, so an approver can open what they decide o
 **Registered today:** `inventory.setting.*`, `inventory.supplier.*`, `inventory.asset-category.*`,
 `inventory.asset.view/create/update/assign/dispose/import`, `inventory.maintenance.*`,
 `inventory.custody.*`, `inventory.stock-item.*`, `inventory.stock-movement.*`,
-`inventory.stock-adjustment.*`, `inventory.stock-request.*`, `inventory.stock-audit.*` and
-`inventory.purchase-order.view/create/update/approve/receive`. Each other key is registered in the
+`inventory.stock-adjustment.*`, `inventory.stock-request.*`, `inventory.stock-audit.*`,
+`inventory.purchase-order.view/create/update/approve/receive`, `inventory.report.view/export` and
+`inventory.insight.view`. Each other key is registered in the
 pull request that adds its first endpoint. The custody keys reach only the caller's own items, whatever scope
 the role is given. `inventory.stock-request.view` shows only the caller's own requests, also at
 `all` scope; `fulfil` and `approve` add the requests their own scope reaches.
@@ -205,22 +207,82 @@ Channels and delivery behavior follow [`notifications.md`](../02-architecture/no
 
 ## 13. Reports
 
-- **Asset register:** by category/campus/status/holder; valuation at cost; export XLSX/PDF.
-- **Stock ledger & valuation:** movement history per item, current balances, consumption by department/period.
-- **Procurement report:** POs by supplier/status, spend by category, ordered-vs-received variance, supplier lead times.
-- **Audit variance** (counted vs. system, shrinkage trend) and **maintenance cost** (cost/downtime per asset/category) reports.
-- Visibility per RBAC (`inventory.report.view`); finance figures reconcile with fees-finance expense reports.
+Seven reports, each at `GET /inventory/reports/{kind}`. The movement history of an item is not one of
+them: it is `GET /stock-movements`.
+
+| Kind | One row per | What it holds |
+| ---- | ----------- | ------------- |
+| `asset-register` | Asset | Category, campus, status, condition, holder, supplier, purchase cost and `value`: the cost, 0 for a disposed or lost asset, blank without a cost |
+| `stock-valuation` | Item that had moved by `as_of` | Balance and average cost after its last movement by then ([ADR-0048](../decisions/0048-stock-ledger.md)), and their product |
+| `stock-consumption` | Department and item | Issues minus returns, at the unit cost of each movement. Transfers, write-offs and adjustments are not consumption |
+| `procurement` | Supplier and order status | Orders created in the period: ordered, received, outstanding, received but not billed, average lead time |
+| `procurement-spend` | Expense category | Only orders sent to the supplier, so no draft, pending, approved or canceled ones: ordered and received by the order's category, billed by the invoice's own |
+| `audit-variance` | Counted item of an audit closed in the period | Expected, counted, variance, and its value at the item's average cost when it was counted |
+| `maintenance-cost` | Asset | Work completed in the period with its cost and tax, and days out of service |
+
+- **Dates.** `date_from` and `date_to` are days in the school's time zone, both included. `as_of` is
+  the end of that day; without it the valuation is of now, and a future day is refused.
+- **Department.** Consumption counts under the department the staff member has now, so a later
+  department change moves their past consumption with them. Movements without a staff member, and staff
+  without a department, form one group with a null id and a blank name.
+- **Missing costs.** A movement without a cost adds its quantity and no value. A row with no known cost
+  at all has a null value, not 0.
+- **Procurement.** Orders of every status are listed, but only an ordered or partially received one has
+  an outstanding value; for every other status it is 0. Received but not billed is worked out per
+  order as in the three-way match, never below 0, then summed. Lead time runs from the order date to
+  the first receipt; orders without a receipt are left out of the average.
+- **Out of service.** From the start of the work, or from the report for a fault a staff member
+  reported, to its finish, or to now while it is open. Only the part inside the period counts, and
+  overlapping repairs count once. Canceled work is left out: no end is stored for it.
+- **Totals.** `meta` holds `kind`, `row_count` and `totals`, the sums of the money columns.
+  The totals of `procurement` count only orders sent to the supplier, as `procurement-spend` does, so
+  both give the same ordered value; the rows still list every status.
+- **Rows.** Limited by the campus scope of the key the route needs. A `campus_id` out of scope answers
+  as an unknown one, with no rows. Over 1,000 rows, `GET` is refused with 422 and asks for an export.
+- **Export.** CSV, XLSX or PDF (up to 2,000 rows), made by a job under the scope the request was
+  admitted on. The title and the file name carry the date or period, and the campus when one was
+  chosen: `inventory-stock-valuation-2026-03-31-north-campus.pdf`. A valuation without `as_of` names
+  the school's today; the sheet name of an XLSX is cut at 31 characters, so rely on the file name. Only the user who asked for the file can download it; the request and each download are
+  audited.
 
 ## 14. AI Capabilities
 
 Cross-referenced to [`ai-features.md`](../04-ai/ai-features.md).
 
-Planned: `AI-INV-01` and `AI-INV-03` are calculated from history with no model call, behind their
-`ai.*` flags. `AI-INV-02` is deferred (R2).
+`AI-INV-01` and `AI-INV-03` are built as calculations from the school's own records, with no model
+call. Both are advisory: they write nothing, send nothing and create no purchase order. Each needs
+the AI gateway flag (`ai.gateway`) and its own flag, which is off by default; otherwise the answer
+is 403 `module_disabled`. `AI-INV-02` is deferred (R2).
 
-- **`AI-INV-01` Reorder & demand prediction** — forecasts consumable demand from movement history and the academic calendar (e.g. exam-season paper spikes); proposes reorder quantities; `store_keeper` confirms every PO (human approval required).
-- **`AI-INV-02` Document extraction for procurement** — OCR extraction of supplier invoices/quotes into PO/receiving fields; all extracted values reviewed before save.
-- **`AI-INV-03` Asset anomaly insights** — flags assets with outlier maintenance cost/frequency and suggests repair-vs-replace based on cost history; advisory only.
+**`AI-INV-01` Reorder suggestions** (`ai.inventory-reorder`). One row per active stock item, the
+soonest to run out first:
+
+| Figure | How it is calculated |
+| ------ | -------------------- |
+| Net use | Issued less returned in the last 90 days of the school's calendar, today included; never below 0. Adjustments, write-offs and transfers are not use |
+| History days | Days since the item's first movement, at most 90 |
+| Average daily use | Net use divided by history days |
+| Days until empty | Current quantity divided by average daily use; 0 when nothing is in stock, and not given for an item in stock that was not used |
+| On order | Ordered less received on orders that are waiting for approval, approved, placed or partly received; drafts are not counted |
+| Suggested quantity | 30 days of use plus the reorder level, less the current quantity and what is on order; never below 0, rounded up to a whole number |
+
+An item with under 30 days of history is marked `insufficient_history`, has no average, days until
+empty or suggestion, and comes last. The store keeper decides and creates every order. The academic
+calendar is not used yet, so a rise in use before exams is not foreseen.
+
+**`AI-INV-03` Repair insights** (`ai.inventory-maintenance`). The assets that match at least one
+rule, counting completed maintenance of the type `repair` that finished in the last 12 months:
+
+- `repair_count` — 3 or more repairs.
+- `repair_cost` — repairs cost more than 50% of the purchase cost. The cost is without tax, as in the
+  maintenance cost report. An asset without a purchase cost, or with 0, is judged on the count only.
+
+Each row names the rules it matched, with the repair count, the repair cost, the purchase cost and
+their ratio. Disposed and lost assets are left out. Whether to repair or replace is for the school
+to decide.
+
+**`AI-INV-02` Document extraction for procurement** — OCR extraction of supplier invoices/quotes into
+PO/receiving fields; all extracted values reviewed before save.
 
 ## 15. Database Entities
 
@@ -300,6 +362,11 @@ or route), answers 422 `idempotency_key_reused`.
 - `GET /api/v1/purchase-invoices/{id}/file` — a short-lived link to the supplier's bill
 - `GET /api/v1/stock-items/{id}/purchase-history` — what was received of an item, newest first: date, supplier, quantity, unit price and order number; needs only `inventory.stock-item.view`
 
+- `GET /api/v1/inventory/reports/{kind}` — with `inventory.report.view`; every kind takes `campus_id`. Also: `asset-register` takes `asset_category_id`, `status` and `holder_staff_id`; `stock-valuation` takes `as_of`; the other kinds (section 13) take `date_from` and `date_to`. A filter the kind does not take is refused with 400
+- `POST /api/v1/inventory/reports/{kind}:export` — with `inventory.report.export`; the same filters and `format` (`csv`, `xlsx`, `pdf`); 202 with a job; optional `Idempotency-Key` of up to 64 characters: a key that was used before answers 409 and starts no job, a blank one counts as none
+- `GET /api/v1/inventory/report-exports/{job_id}/file` — with `inventory.report.export`; a short-lived link to the finished file, for the user who asked for it; 404 for anyone else
+- `GET /api/v1/inventory/insights/reorder` · `GET /api/v1/inventory/insights/maintenance` — with `inventory.insight.view`; the rows of section 14 for the caller's campuses, paged by `page` and `page_size`; both take `campus_id`
+
 `:receive` requires an `Idempotency-Key` of up to 64 characters. A repeat answers 200 with the first
 receipt and changes nothing, also after the order was completed or closed. The same key with another
 order, date, delivery note or lines answers 422 `idempotency_key_reused`.
@@ -360,6 +427,8 @@ The app is `apps/api/apps/inventory_assets`, with one package per resource
 | Stock requests (`stock_requests/`) | A request reserves no stock. The approval setting is read when an issue is attempted, not when the request was made: turning it off lets the store issue what was waiting, and an approved request stays issuable when it is turned on. An approver can decide a `submitted` request whatever the setting. With approval off, a keeper cannot decline a request; only an approver or the requester can close it. A partly issued request that nobody will complete stays open. A new request locks the requester's staff row, then its items by id, so no item's unit changes meanwhile. An issue locks the requester's staff row, the request, then its items by id, and posts one `issue_out` movement per line whose `reference` is the request's id. A repeated `Idempotency-Key` is answered before the version and the status are checked, and writes no audit entry and no notice. The version stops a second keeper from recording one handover again under another key while the request still has room for it. Low stock is the ledger's refusal, named by line. Nothing can be issued to a requester who left the school. The requester comes from the caller's account, so a user without a staff record gets 422. The catalog and a new request share one campus rule, `request_campuses` in `services.py`; the catalog also hides items of an inactive campus, where a request is refused. Reading uses `own_or_wider_scope` in `core/rbac/permissions.py` |
 | Stock audits (`stock_audits/`) | Starting writes one line per item on the campus that is active or still holds stock; an item created later is not on the sheet. A count is compared with the balance of the moment it is **entered**, so enter each count straight after counting: stock moved between the two looks like a difference. The expected quantity shows only once an item is counted. Sending the same count again keeps the balance it was compared with; to count an item afresh, clear it first. Closing changes no balance: it requests one adjustment per difference, for counted minus expected, and another user approves each one. Items that were not counted get none, and are never taken as zero. An item with a pending adjustment has to have it decided before it is counted, because that request may explain the shortage already; one requested after the count is a separate request. **Approving both can remove one loss twice:** with 10 on record and 8 counted, someone also requests -2 for the same loss before the audit closes; approving that and the audit's own -2 leaves 6. Check an item's other pending adjustments before approving. An item deleted since the audit started cannot be given a new count. Canceling keeps the counts and requests nothing. Locks run audit, then items by id |
 | Purchase orders (`purchase_orders/`) | Drafts are in `services/drafts.py`, the steps from submission to placing or canceling in `services/approval.py`, receiving and closing short in `services/receiving.py`, the match in `services/billing.py`, the PDF in `document.py`; there is no delete. A new order takes the next number of the school's `po_no_pattern` after every check has passed, and skips numbers in use, deleted orders included. An edit locks the order and reads its status again. The audit entry of an edit holds only what changed, with the old and new lines when those did; an edit that changes nothing writes no row and no entry. Receiving sets `assets.purchase_order` and `stock_movements.purchase_order_item`, and both responses show them |
+| Reports (`reports/`) | One builder per report; `services.py` maps each kind to its builder and sums the totals, `filters.py` turns local days into moments. `GET` and the export job (`tasks.py`) call the same `build_report_rows`, so a file holds what the screen shows. The last-movement lookup in `measures.py` serves the valuation and the audit variance; `with_billing` in `purchase_orders/services/billing.py` is the one definition of received but not billed, for the match and the report. `job_files.py` finds a finished job's file for its requester, for reports and asset labels. Each report runs a fixed number of queries; only the merging of overlapping repairs is done in Python |
+| Insights (`insights/`) | `reorder.py` and `maintenance.py` add the figures of section 14 as annotations, so rows are ordered and paged in the database and a page takes a fixed number of queries. Movements and order lines are summed in a subquery each, because joining both would multiply the sums. That subquery is `per_row` in the root `expressions.py`, which the order billing uses too. Net use and completed maintenance come from the reports' own definitions. `detector_enabled` in `features.py` checks the gateway flag and the insight's own |
 
 `numbering.py` allocates asset tags and purchase order numbers. `references.py` resolves the
 campus and category ids that assets and stock items accept.
@@ -464,7 +533,7 @@ describe planned behaviour.
 | C | Maintenance, my items, fault reports, import, labels, daily notices | Built, not merged |
 | D | Stock items, movements, adjustments, requests, audits | Built, not merged |
 | E | Purchase orders, receipts, invoices | Built, not merged |
-| F | Reports and insights | Planned |
+| F | Reports and insights | Built, not merged |
 | G–I | Dashboard screens | Planned |
 
 The staff exit check ships in the first inventory PR opened after library's clearance registry

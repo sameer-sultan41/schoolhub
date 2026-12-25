@@ -3127,7 +3127,10 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
 - **More than one document per asset.** An asset holds one photo.
 - **Outgoing webhooks for inventory events.** `inventory.stock.low`, `inventory.po-decision` and
   `inventory.asset.assigned` will be sent as notifications only.
-- **The academic calendar in the reorder insight.** `AI-INV-01` will use movement history alone.
+- **The academic calendar in the reorder insight.** `AI-INV-01` uses movement history alone.
+- **One shared `detector_enabled`.** Inventory's `features.py` holds its own copy of HR leave's check
+  that the gateway flag and a detector's flag are both on. Move it to `core/ai/features.py` once both
+  modules are on `main`.
 - **Blocking a room's removal while assets are assigned to it.** Needs a check in the timetable
   module, which owns room deletion.
 - **Moving HR's callers to the shared scope helper.** `scope_reaches_campus` in
@@ -3174,3 +3177,9 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
 - **NUL characters in the other CSV imports.** Only the asset import refuses them on the cell. The
   students, staff, admissions, attendance and examinations imports are unchecked.
 - **Removing the "Store - Admin" demo menu.** It goes when the inventory screens replace it.
+- **Typed report totals.** `meta.totals` has no type in the contract, for these reports as for the
+  admissions ones. Type it for all report modules together.
+- **The reorder insight on a large school.** It sorts by calculated values before it takes a page, so
+  the figures of every active item are worked out for each request. Measure it with a large catalog.
+- **Negative numbers in the platform export.** `apps/platform_admin/export/services.py` still puts an
+  apostrophe before a negative number. `core/exports` leaves numbers as they are.

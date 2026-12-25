@@ -218,7 +218,7 @@ def _excess(invoice: PurchaseInvoice) -> Decimal:
         .exclude(pk=invoice.pk)
         .aggregate(net=Sum("amount", default=ZERO))["net"]
     )
-    return others + invoice.amount - received_value(invoice.purchase_order.lines.all())
+    return others + invoice.amount - received_value(invoice.purchase_order)
 
 
 def _expense_description(invoice: PurchaseInvoice) -> str:

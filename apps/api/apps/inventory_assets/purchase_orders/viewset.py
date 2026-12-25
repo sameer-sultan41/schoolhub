@@ -86,7 +86,7 @@ class PurchaseOrderViewSet(
         orders = super().get_queryset().select_related("supplier", "campus")
         if self.action == "list":
             return orders.annotate(line_count=Count("lines"))
-        if self.action in {"retrieve", "match", "pdf"}:
+        if self.action in {"retrieve", "pdf"}:
             return orders.prefetch_related(drafts.order_lines())
         return orders
 

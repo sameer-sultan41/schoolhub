@@ -896,6 +896,9 @@ BILLABLE_STATUSES = (
     PurchaseOrderStatus.CLOSED_SHORT,
 )
 
+#: Sent to the supplier and more may still arrive.
+RECEIVABLE_STATUSES = (PurchaseOrderStatus.ORDERED, PurchaseOrderStatus.PARTIALLY_RECEIVED)
+
 #: Submitted and not over, so the units on its lines still count.
 OPEN_STATUSES = (
     PurchaseOrderStatus.PENDING_APPROVAL,

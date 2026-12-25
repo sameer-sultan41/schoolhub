@@ -7003,6 +7003,346 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/inventory/insights/maintenance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Assets repaired often, or for much of what they cost
+         * @description A list of advice, behind the module's flag, the AI gateway's and the insight's own.
+         */
+        get: operations["inventory_insights_maintenance_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inventory/insights/reorder": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Stock items by when they run out, with a quantity to order
+         * @description A list of advice, behind the module's flag, the AI gateway's and the insight's own.
+         */
+        get: operations["inventory_insights_reorder_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inventory/report-exports/{job_id}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download a finished report export
+         * @description `GET /inventory/report-exports/{job_id}/file` — only for the user who exported it.
+         */
+        get: operations["inventory_report_exports_file_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inventory/reports/asset-register": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Asset register
+         * @description Takes `asset_category_id`, `campus_id`, `holder_staff_id`, `status`; any other filter is refused.
+         */
+        get: operations["inventory_reports_asset_register_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inventory/reports/asset-register:export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Export: Asset register
+         * @description Takes `asset_category_id`, `campus_id`, `holder_staff_id`, `status`; any other filter is refused.
+         */
+        post: operations["inventory_reports_asset_register_export"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inventory/reports/audit-variance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Stock audit variance
+         * @description Takes `campus_id`, `date_from`, `date_to`; any other filter is refused.
+         */
+        get: operations["inventory_reports_audit_variance_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inventory/reports/audit-variance:export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Export: Stock audit variance
+         * @description Takes `campus_id`, `date_from`, `date_to`; any other filter is refused.
+         */
+        post: operations["inventory_reports_audit_variance_export"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inventory/reports/maintenance-cost": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Maintenance cost and time out of service by asset
+         * @description Takes `campus_id`, `date_from`, `date_to`; any other filter is refused.
+         */
+        get: operations["inventory_reports_maintenance_cost_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inventory/reports/maintenance-cost:export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Export: Maintenance cost and time out of service by asset
+         * @description Takes `campus_id`, `date_from`, `date_to`; any other filter is refused.
+         */
+        post: operations["inventory_reports_maintenance_cost_export"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inventory/reports/procurement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Purchase orders by supplier and status
+         * @description Takes `campus_id`, `date_from`, `date_to`; any other filter is refused.
+         */
+        get: operations["inventory_reports_procurement_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inventory/reports/procurement-spend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Procurement spend by expense category
+         * @description Takes `campus_id`, `date_from`, `date_to`; any other filter is refused.
+         */
+        get: operations["inventory_reports_procurement_spend_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inventory/reports/procurement-spend:export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Export: Procurement spend by expense category
+         * @description Takes `campus_id`, `date_from`, `date_to`; any other filter is refused.
+         */
+        post: operations["inventory_reports_procurement_spend_export"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inventory/reports/procurement:export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Export: Purchase orders by supplier and status
+         * @description Takes `campus_id`, `date_from`, `date_to`; any other filter is refused.
+         */
+        post: operations["inventory_reports_procurement_export"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inventory/reports/stock-consumption": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Stock consumption by department and item
+         * @description Takes `campus_id`, `date_from`, `date_to`; any other filter is refused.
+         */
+        get: operations["inventory_reports_stock_consumption_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inventory/reports/stock-consumption:export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Export: Stock consumption by department and item
+         * @description Takes `campus_id`, `date_from`, `date_to`; any other filter is refused.
+         */
+        post: operations["inventory_reports_stock_consumption_export"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inventory/reports/stock-valuation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Stock valuation on a date
+         * @description Takes `as_of`, `campus_id`; any other filter is refused.
+         */
+        get: operations["inventory_reports_stock_valuation_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inventory/reports/stock-valuation:export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Export: Stock valuation on a date
+         * @description Takes `as_of`, `campus_id`; any other filter is refused.
+         */
+        post: operations["inventory_reports_stock_valuation_export"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/inventory/settings": {
         parameters: {
             query?: never;
@@ -16469,6 +16809,28 @@ export interface components {
         AssetRecover: {
             reason: string;
         };
+        AssetRegisterRow: {
+            asset_tag: string;
+            name: string;
+            /** @description Blank without a category. */
+            category: string;
+            campus: string;
+            status: components["schemas"]["AssetStatusEnum"];
+            condition: components["schemas"]["AssetConditionEnum"];
+            /** @description The staff member or room, blank when with nobody. */
+            holder: string;
+            /** @description Blank without a supplier. */
+            supplier: string;
+            /** Format: date */
+            purchase_date: string | null;
+            /** Format: decimal */
+            purchase_cost: string | null;
+            /**
+             * Format: decimal
+             * @description The purchase cost, 0 for a disposed or lost asset. Null without a cost.
+             */
+            value: string | null;
+        };
         AssetReturn: {
             /**
              * Format: date
@@ -16710,6 +17072,33 @@ export interface components {
             campus_ids?: string[];
             user_ids?: string[];
             role_slugs?: string[];
+        };
+        AuditVarianceRow: {
+            /** Format: uuid */
+            stock_audit_id: string;
+            /** Format: date */
+            closed_on: string;
+            campus: string;
+            /** Format: uuid */
+            stock_item_id: string;
+            sku: string;
+            item: string;
+            /** Format: decimal */
+            expected_quantity: string;
+            /** Format: decimal */
+            counted_quantity: string;
+            /**
+             * Format: decimal
+             * @description Counted less expected.
+             */
+            variance: string;
+            /**
+             * Format: decimal
+             * @description The item's average cost when it was counted.
+             */
+            unit_cost: string | null;
+            /** Format: decimal */
+            variance_value: string | null;
         };
         BackgroundJob: {
             /** Format: uuid */
@@ -19907,6 +20296,48 @@ export interface components {
             readonly updated_at: string;
             readonly allowed_actions: string[];
         };
+        /** @description The filters of every report; one a report does not take is refused by name. */
+        InventoryReportExport: {
+            /** Format: uuid */
+            campus_id?: string;
+            /**
+             * Format: uuid
+             * @description Only for the asset register.
+             */
+            asset_category_id?: string;
+            /**
+             * @description Only for the asset register.
+             *
+             *     * `in_store` - In store
+             *     * `assigned` - Assigned
+             *     * `under_maintenance` - Under maintenance
+             *     * `disposed` - Disposed
+             *     * `lost` - Lost
+             */
+            status?: components["schemas"]["AssetStatusEnum"];
+            /**
+             * Format: uuid
+             * @description Only for the asset register: the staff member who holds the asset now.
+             */
+            holder_staff_id?: string;
+            /**
+             * Format: date
+             * @description First day of the period, in the school's time zone.
+             */
+            date_from?: string;
+            /**
+             * Format: date
+             * @description Last day of the period, included, in the school's time zone.
+             */
+            date_to?: string;
+            /**
+             * Format: date
+             * @description Only for the stock valuation: the end of this local day. Blank means now.
+             */
+            as_of?: string;
+            /** @default csv */
+            format: components["schemas"]["FormatEnum"];
+        };
         /** @description `GET /inventory/settings`: the effective values, defaults applied. */
         InventorySettings: {
             readonly asset_tag_pattern: string;
@@ -20848,6 +21279,49 @@ export interface components {
             unpaid_days: string;
             request_ids: string[];
         };
+        MaintenanceCostRow: {
+            asset_tag: string;
+            name: string;
+            /** @description Blank without a category. */
+            category: string;
+            campus: string;
+            /** @description Maintenance of any type finished in the period. */
+            completed_work: number;
+            /** Format: decimal */
+            cost: string;
+            /** Format: decimal */
+            tax: string;
+            /**
+             * Format: decimal
+             * @description Elapsed days in the period; repairs that overlap count once.
+             */
+            days_out_of_service: string;
+        };
+        MaintenanceInsight: {
+            /** Format: uuid */
+            asset_id: string;
+            asset_tag: string;
+            name: string;
+            /** Format: uuid */
+            campus_id: string;
+            campus: string;
+            /** @description 3 or more repairs, or repairs above half of the purchase cost. */
+            readonly matched_rules: components["schemas"]["MatchedRulesEnum"][];
+            /** @description Repairs completed in the last 12 months. */
+            repair_count: number;
+            /**
+             * Format: decimal
+             * @description The cost of those repairs, without tax.
+             */
+            repair_cost: string;
+            /** Format: decimal */
+            purchase_cost: string | null;
+            /**
+             * Format: decimal
+             * @description Repair cost over purchase cost. Null without a purchase cost above 0.
+             */
+            repair_cost_ratio: string | null;
+        };
         /** @description `POST /ledger-entries:post-journal` — §8's hand-written journal entry. */
         ManualJournal: {
             /** Format: date */
@@ -21011,6 +21485,12 @@ export interface components {
             unlocked_rows: number;
             already_unlocked: boolean;
         };
+        /**
+         * @description * `repair_count` - Repaired often
+         *     * `repair_cost` - Repairs cost much of the purchase cost
+         * @enum {string}
+         */
+        MatchedRulesEnum: "repair_count" | "repair_cost";
         /**
          * @description `/auth/me`: the user, plus the impersonation the session runs under (ADR-0037).
          *
@@ -22336,6 +22816,17 @@ export interface components {
                 };
             };
         };
+        PaginatedMaintenanceInsightList: {
+            data?: components["schemas"]["MaintenanceInsight"][];
+            meta?: {
+                pagination?: {
+                    page?: number;
+                    page_size?: number;
+                    total_count?: number;
+                    total_pages?: number;
+                };
+            };
+        };
         PaginatedMarksList: {
             data?: components["schemas"]["Marks"][];
             meta?: {
@@ -22576,6 +23067,17 @@ export interface components {
                     next_cursor?: string | null;
                     previous_cursor?: string | null;
                     page_size?: number;
+                };
+            };
+        };
+        PaginatedReorderInsightList: {
+            data?: components["schemas"]["ReorderInsight"][];
+            meta?: {
+                pagination?: {
+                    page?: number;
+                    page_size?: number;
+                    total_count?: number;
+                    total_pages?: number;
                 };
             };
         };
@@ -25456,6 +25958,50 @@ export interface components {
             method: components["schemas"]["PaymentMethodEnum"];
             reference_no?: string | null;
         };
+        ProcurementRow: {
+            /** Format: uuid */
+            supplier_id: string;
+            supplier: string;
+            status: components["schemas"]["PurchaseOrderStatusEnum"];
+            order_count: number;
+            /** Format: decimal */
+            ordered_value: string;
+            /** Format: decimal */
+            received_value: string;
+            /**
+             * Format: decimal
+             * @description 0 unless the orders are placed and still open.
+             */
+            outstanding_value: string;
+            /** Format: decimal */
+            received_not_billed: string;
+            /**
+             * Format: decimal
+             * @description From the order date to the first receipt. Null when none has a receipt.
+             */
+            average_lead_days: string | null;
+        };
+        ProcurementSpendRow: {
+            /** Format: uuid */
+            expense_category_id: string | null;
+            /** @description Blank for the group without a category. */
+            expense_category: string;
+            /**
+             * Format: decimal
+             * @description By the order's category.
+             */
+            ordered_value: string;
+            /**
+             * Format: decimal
+             * @description By the order's category.
+             */
+            received_value: string;
+            /**
+             * Format: decimal
+             * @description By the invoice's own category.
+             */
+            billed_value: string;
+        };
         /**
          * @description A batch, synthesised by aggregating its decision rows.
          *
@@ -26618,6 +27164,43 @@ export interface components {
          * @enum {string}
          */
         RelationshipEnum: "father" | "mother" | "grandparent" | "sibling" | "legal_guardian" | "other";
+        ReorderInsight: {
+            /** Format: uuid */
+            stock_item_id: string;
+            sku: string;
+            name: string;
+            unit: string;
+            /** Format: uuid */
+            campus_id: string;
+            campus: string;
+            /** Format: decimal */
+            current_quantity: string;
+            /** Format: decimal */
+            reorder_level: string;
+            /**
+             * Format: decimal
+             * @description Still to come on open orders. Drafts are not counted.
+             */
+            on_order: string;
+            /**
+             * Format: decimal
+             * @description Issued less returned in the last 90 days, never below 0.
+             */
+            net_use: string;
+            /** @description Days since the item's first movement, at most 90. */
+            history_days: number;
+            /** @description Under 30 days of history: the three figures after this one are null. */
+            insufficient_history: boolean;
+            /** Format: decimal */
+            average_daily_use: string | null;
+            /**
+             * Format: decimal
+             * @description 0 with nothing in stock. Null as well for an item in stock without use.
+             */
+            days_until_empty: string | null;
+            /** @description 30 days of use and the reorder level, less the stock and what is on order. */
+            suggested_quantity: number | null;
+        };
         ReorderItems: {
             ids: string[];
         };
@@ -28051,6 +28634,31 @@ export interface components {
             /** Format: uuid */
             readonly campus_id: string;
         };
+        StockConsumptionRow: {
+            /**
+             * Format: uuid
+             * @description The staff member's department now. Null without one.
+             */
+            department_id: string | null;
+            /** @description Blank for the group without a department. */
+            department: string;
+            /** Format: uuid */
+            stock_item_id: string;
+            sku: string;
+            item: string;
+            campus: string;
+            unit: string;
+            /**
+             * Format: decimal
+             * @description Issued less returned.
+             */
+            quantity: string;
+            /**
+             * Format: decimal
+             * @description At each movement's own cost. Null without any.
+             */
+            value: string | null;
+        };
         StockItem: {
             /** Format: uuid */
             readonly id: string;
@@ -28251,6 +28859,23 @@ export interface components {
         StockTransferResult: {
             readonly outgoing: components["schemas"]["StockMovement"];
             readonly incoming: components["schemas"]["StockMovement"];
+        };
+        StockValuationRow: {
+            /** Format: uuid */
+            stock_item_id: string;
+            sku: string;
+            item: string;
+            campus: string;
+            unit: string;
+            /** Format: decimal */
+            quantity: string;
+            /** Format: decimal */
+            average_cost: string | null;
+            /**
+             * Format: decimal
+             * @description Null while the item has no cost.
+             */
+            value: string | null;
         };
         Student: {
             /** Format: uuid */
@@ -39260,6 +39885,616 @@ export interface operations {
             };
             /** @description The audit is not open, or nothing was counted. */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    inventory_insights_maintenance_list: {
+        parameters: {
+            query?: {
+                campus_id?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedMaintenanceInsightList"];
+                };
+            };
+        };
+    };
+    inventory_insights_reorder_list: {
+        parameters: {
+            query?: {
+                campus_id?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedReorderInsightList"];
+                };
+            };
+        };
+    };
+    inventory_report_exports_file_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttachmentDownload"];
+                };
+            };
+            /** @description Not a report export of yours, or not finished. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    inventory_reports_asset_register_retrieve: {
+        parameters: {
+            query?: {
+                /** @description Only for the stock valuation: the end of this local day. Blank means now. */
+                as_of?: string;
+                /** @description Only for the asset register. */
+                asset_category_id?: string;
+                campus_id?: string;
+                /** @description First day of the period, in the school's time zone. */
+                date_from?: string;
+                /** @description Last day of the period, included, in the school's time zone. */
+                date_to?: string;
+                /** @description Only for the asset register: the staff member who holds the asset now. */
+                holder_staff_id?: string;
+                /**
+                 * @description Only for the asset register.
+                 *
+                 *     * `in_store` - In store
+                 *     * `assigned` - Assigned
+                 *     * `under_maintenance` - Under maintenance
+                 *     * `disposed` - Disposed
+                 *     * `lost` - Lost
+                 */
+                status?: "in_store" | "assigned" | "under_maintenance" | "disposed" | "lost";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The report's rows; `meta` carries `kind`, `row_count` and `totals`, the sums of purchase_cost, value as decimal strings. Over 1000 rows the response is a 422 carrying `meta.row_limit`; export instead. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetRegisterRow"][];
+                };
+            };
+        };
+    };
+    inventory_reports_asset_register_export: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description At most 64 characters. A key that was used before is refused with 409; a blank one counts as none. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["InventoryReportExport"];
+                "application/x-www-form-urlencoded": components["schemas"]["InventoryReportExport"];
+                "multipart/form-data": components["schemas"]["InventoryReportExport"];
+            };
+        };
+        responses: {
+            /** @description A job resource; poll GET /jobs/{id}. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The Idempotency-Key was used before. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    inventory_reports_audit_variance_retrieve: {
+        parameters: {
+            query?: {
+                /** @description Only for the stock valuation: the end of this local day. Blank means now. */
+                as_of?: string;
+                /** @description Only for the asset register. */
+                asset_category_id?: string;
+                campus_id?: string;
+                /** @description First day of the period, in the school's time zone. */
+                date_from?: string;
+                /** @description Last day of the period, included, in the school's time zone. */
+                date_to?: string;
+                /** @description Only for the asset register: the staff member who holds the asset now. */
+                holder_staff_id?: string;
+                /**
+                 * @description Only for the asset register.
+                 *
+                 *     * `in_store` - In store
+                 *     * `assigned` - Assigned
+                 *     * `under_maintenance` - Under maintenance
+                 *     * `disposed` - Disposed
+                 *     * `lost` - Lost
+                 */
+                status?: "in_store" | "assigned" | "under_maintenance" | "disposed" | "lost";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The report's rows; `meta` carries `kind`, `row_count` and `totals`, the sums of variance_value as decimal strings. Over 1000 rows the response is a 422 carrying `meta.row_limit`; export instead. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditVarianceRow"][];
+                };
+            };
+        };
+    };
+    inventory_reports_audit_variance_export: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description At most 64 characters. A key that was used before is refused with 409; a blank one counts as none. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["InventoryReportExport"];
+                "application/x-www-form-urlencoded": components["schemas"]["InventoryReportExport"];
+                "multipart/form-data": components["schemas"]["InventoryReportExport"];
+            };
+        };
+        responses: {
+            /** @description A job resource; poll GET /jobs/{id}. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The Idempotency-Key was used before. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    inventory_reports_maintenance_cost_retrieve: {
+        parameters: {
+            query?: {
+                /** @description Only for the stock valuation: the end of this local day. Blank means now. */
+                as_of?: string;
+                /** @description Only for the asset register. */
+                asset_category_id?: string;
+                campus_id?: string;
+                /** @description First day of the period, in the school's time zone. */
+                date_from?: string;
+                /** @description Last day of the period, included, in the school's time zone. */
+                date_to?: string;
+                /** @description Only for the asset register: the staff member who holds the asset now. */
+                holder_staff_id?: string;
+                /**
+                 * @description Only for the asset register.
+                 *
+                 *     * `in_store` - In store
+                 *     * `assigned` - Assigned
+                 *     * `under_maintenance` - Under maintenance
+                 *     * `disposed` - Disposed
+                 *     * `lost` - Lost
+                 */
+                status?: "in_store" | "assigned" | "under_maintenance" | "disposed" | "lost";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The report's rows; `meta` carries `kind`, `row_count` and `totals`, the sums of cost, tax as decimal strings. Over 1000 rows the response is a 422 carrying `meta.row_limit`; export instead. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaintenanceCostRow"][];
+                };
+            };
+        };
+    };
+    inventory_reports_maintenance_cost_export: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description At most 64 characters. A key that was used before is refused with 409; a blank one counts as none. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["InventoryReportExport"];
+                "application/x-www-form-urlencoded": components["schemas"]["InventoryReportExport"];
+                "multipart/form-data": components["schemas"]["InventoryReportExport"];
+            };
+        };
+        responses: {
+            /** @description A job resource; poll GET /jobs/{id}. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The Idempotency-Key was used before. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    inventory_reports_procurement_retrieve: {
+        parameters: {
+            query?: {
+                /** @description Only for the stock valuation: the end of this local day. Blank means now. */
+                as_of?: string;
+                /** @description Only for the asset register. */
+                asset_category_id?: string;
+                campus_id?: string;
+                /** @description First day of the period, in the school's time zone. */
+                date_from?: string;
+                /** @description Last day of the period, included, in the school's time zone. */
+                date_to?: string;
+                /** @description Only for the asset register: the staff member who holds the asset now. */
+                holder_staff_id?: string;
+                /**
+                 * @description Only for the asset register.
+                 *
+                 *     * `in_store` - In store
+                 *     * `assigned` - Assigned
+                 *     * `under_maintenance` - Under maintenance
+                 *     * `disposed` - Disposed
+                 *     * `lost` - Lost
+                 */
+                status?: "in_store" | "assigned" | "under_maintenance" | "disposed" | "lost";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The report's rows; `meta` carries `kind`, `row_count` and `totals`, the sums of ordered_value, received_value, outstanding_value, received_not_billed as decimal strings. The totals count only orders sent to the supplier. Over 1000 rows the response is a 422 carrying `meta.row_limit`; export instead. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProcurementRow"][];
+                };
+            };
+        };
+    };
+    inventory_reports_procurement_spend_retrieve: {
+        parameters: {
+            query?: {
+                /** @description Only for the stock valuation: the end of this local day. Blank means now. */
+                as_of?: string;
+                /** @description Only for the asset register. */
+                asset_category_id?: string;
+                campus_id?: string;
+                /** @description First day of the period, in the school's time zone. */
+                date_from?: string;
+                /** @description Last day of the period, included, in the school's time zone. */
+                date_to?: string;
+                /** @description Only for the asset register: the staff member who holds the asset now. */
+                holder_staff_id?: string;
+                /**
+                 * @description Only for the asset register.
+                 *
+                 *     * `in_store` - In store
+                 *     * `assigned` - Assigned
+                 *     * `under_maintenance` - Under maintenance
+                 *     * `disposed` - Disposed
+                 *     * `lost` - Lost
+                 */
+                status?: "in_store" | "assigned" | "under_maintenance" | "disposed" | "lost";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The report's rows; `meta` carries `kind`, `row_count` and `totals`, the sums of ordered_value, received_value, billed_value as decimal strings. Over 1000 rows the response is a 422 carrying `meta.row_limit`; export instead. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProcurementSpendRow"][];
+                };
+            };
+        };
+    };
+    inventory_reports_procurement_spend_export: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description At most 64 characters. A key that was used before is refused with 409; a blank one counts as none. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["InventoryReportExport"];
+                "application/x-www-form-urlencoded": components["schemas"]["InventoryReportExport"];
+                "multipart/form-data": components["schemas"]["InventoryReportExport"];
+            };
+        };
+        responses: {
+            /** @description A job resource; poll GET /jobs/{id}. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The Idempotency-Key was used before. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    inventory_reports_procurement_export: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description At most 64 characters. A key that was used before is refused with 409; a blank one counts as none. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["InventoryReportExport"];
+                "application/x-www-form-urlencoded": components["schemas"]["InventoryReportExport"];
+                "multipart/form-data": components["schemas"]["InventoryReportExport"];
+            };
+        };
+        responses: {
+            /** @description A job resource; poll GET /jobs/{id}. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The Idempotency-Key was used before. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    inventory_reports_stock_consumption_retrieve: {
+        parameters: {
+            query?: {
+                /** @description Only for the stock valuation: the end of this local day. Blank means now. */
+                as_of?: string;
+                /** @description Only for the asset register. */
+                asset_category_id?: string;
+                campus_id?: string;
+                /** @description First day of the period, in the school's time zone. */
+                date_from?: string;
+                /** @description Last day of the period, included, in the school's time zone. */
+                date_to?: string;
+                /** @description Only for the asset register: the staff member who holds the asset now. */
+                holder_staff_id?: string;
+                /**
+                 * @description Only for the asset register.
+                 *
+                 *     * `in_store` - In store
+                 *     * `assigned` - Assigned
+                 *     * `under_maintenance` - Under maintenance
+                 *     * `disposed` - Disposed
+                 *     * `lost` - Lost
+                 */
+                status?: "in_store" | "assigned" | "under_maintenance" | "disposed" | "lost";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The report's rows; `meta` carries `kind`, `row_count` and `totals`, the sums of value as decimal strings. Over 1000 rows the response is a 422 carrying `meta.row_limit`; export instead. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockConsumptionRow"][];
+                };
+            };
+        };
+    };
+    inventory_reports_stock_consumption_export: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description At most 64 characters. A key that was used before is refused with 409; a blank one counts as none. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["InventoryReportExport"];
+                "application/x-www-form-urlencoded": components["schemas"]["InventoryReportExport"];
+                "multipart/form-data": components["schemas"]["InventoryReportExport"];
+            };
+        };
+        responses: {
+            /** @description A job resource; poll GET /jobs/{id}. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The Idempotency-Key was used before. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    inventory_reports_stock_valuation_retrieve: {
+        parameters: {
+            query?: {
+                /** @description Only for the stock valuation: the end of this local day. Blank means now. */
+                as_of?: string;
+                /** @description Only for the asset register. */
+                asset_category_id?: string;
+                campus_id?: string;
+                /** @description First day of the period, in the school's time zone. */
+                date_from?: string;
+                /** @description Last day of the period, included, in the school's time zone. */
+                date_to?: string;
+                /** @description Only for the asset register: the staff member who holds the asset now. */
+                holder_staff_id?: string;
+                /**
+                 * @description Only for the asset register.
+                 *
+                 *     * `in_store` - In store
+                 *     * `assigned` - Assigned
+                 *     * `under_maintenance` - Under maintenance
+                 *     * `disposed` - Disposed
+                 *     * `lost` - Lost
+                 */
+                status?: "in_store" | "assigned" | "under_maintenance" | "disposed" | "lost";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The report's rows; `meta` carries `kind`, `row_count` and `totals`, the sums of value as decimal strings. Over 1000 rows the response is a 422 carrying `meta.row_limit`; export instead. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockValuationRow"][];
+                };
+            };
+        };
+    };
+    inventory_reports_stock_valuation_export: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description At most 64 characters. A key that was used before is refused with 409; a blank one counts as none. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["InventoryReportExport"];
+                "application/x-www-form-urlencoded": components["schemas"]["InventoryReportExport"];
+                "multipart/form-data": components["schemas"]["InventoryReportExport"];
+            };
+        };
+        responses: {
+            /** @description A job resource; poll GET /jobs/{id}. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The Idempotency-Key was used before. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

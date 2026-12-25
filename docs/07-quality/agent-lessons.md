@@ -1177,6 +1177,16 @@
 - **Mistake.** ADR-0048 and the module doc said a reused `Idempotency-Key` with other values answers 422. The stock ledger looked the key up by item and movement type, so the same key on another item, or with another type, posted a second movement (inventory PR D, caught in review).
 - **Check.** List the fields the lookup filters on. For each one, test the same key with another value of that field, and a key first used on each other route that shares the ledger. Expect a refusal and no new row, and keep a true retry in the test as the control.
 
+### L206. A guard for typed text checks the original value, not its string
+
+- **Mistake.** `core/exports/tabular.py` turned every cell into text before the formula guard, so `Decimal("-2.00")` got the apostrophe meant for a typed `-2+3`. In the audit variance CSV a surplus opened as a number and a shortage as text, so a SUM left the shortages out. The implementer saw it and listed it only as a doubt. The first fix removed the apostrophe but still wrote every XLSX number as text, so a SUM there gave 0, while its test compared strings and passed (inventory PR F, both caught in review).
+- **Check.** For each guard on exported values, decide by the type of the value before it becomes a string. Test a negative `Decimal`, a negative `int` and a string starting with `-` in every format. In XLSX assert the cell's type (`data_type == "n"`) and its number format, not its text. A new report that can hold negative figures gets one test that reads a negative figure from the file.
+
+### L212. A foreign key to a record with a delete guard has a named reverse relation
+
+- **Mistake.** `Asset.campus` used `related_name="+"`. The campus delete guard (`_live_dependents` in `school_organization/services.py`) loops over `_meta.related_objects`, which leaves hidden relations out, and `PROTECT` never fires on a soft delete. A campus full of assets could be deleted (inventory PR B, caught in review).
+- **Check.** For each foreign key to a model whose viewset uses `BlockingDestroyMixin` (campus, department, class, section, subject, house, class subject), give it a real `related_name`, and test that deleting the parent answers 422 and names the dependents.
+
 ### L213. A field that gives stored numbers their meaning is fixed while any table stores one
 
 - **Mistake.** A stock item's unit was fixed only once the item had a movement. Requests, adjustments and audit counts store a bare quantity too, so changing `box` to `pcs` turned an open request for 10 boxes into 10 pieces (inventory PR D, review of PR #247).
@@ -1186,11 +1196,6 @@
 
 - **Mistake.** An invoice above the received goods needed a note, but the note stayed on the invoice, which the accountant who approves the expense cannot open (inventory PR E, caught in review).
 - **Check.** For each required reason, name who decides next, and test that the record they open holds the reason.
-
-### L212. A foreign key to a record with a delete guard has a named reverse relation
-
-- **Mistake.** `Asset.campus` used `related_name="+"`. The campus delete guard (`_live_dependents` in `school_organization/services.py`) loops over `_meta.related_objects`, which leaves hidden relations out, and `PROTECT` never fires on a soft delete. A campus full of assets could be deleted (inventory PR B, caught in review).
-- **Check.** For each foreign key to a model whose viewset uses `BlockingDestroyMixin` (campus, department, class, section, subject, house, class subject), give it a real `related_name`, and test that deleting the parent answers 422 and names the dependents.
 
 ### L216. A new top-level path is searched for in every module before it is registered
 

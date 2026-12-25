@@ -6,9 +6,6 @@ import uuid
 from collections.abc import Iterable, Sequence
 
 from apps.inventory_assets.models import Asset
-from core.files.models import File
-from core.files.services import servable_file
-from core.jobs.models import BackgroundJob, JobStatus
 from core.rbac.permissions import RbacUser, scope_queryset
 
 VIEW_KEY = "inventory.asset.view"
@@ -74,13 +71,3 @@ def render_labels_pdf(assets: Sequence[Asset]) -> bytes:
         </html>
         """
     )
-
-
-def label_sheet(*, job_id: uuid.UUID, owner_id: uuid.UUID) -> File | None:
-    """The PDF of a finished label job ``owner_id`` started; anyone else's is not found."""
-    job = BackgroundJob.objects.filter(
-        pk=job_id, job_type=LABELS_JOB, created_by=owner_id, status=JobStatus.SUCCEEDED
-    ).first()
-    if job is None:
-        return None
-    return servable_file(File.objects.filter(pk=(job.result or {}).get("result_file_id")).first())

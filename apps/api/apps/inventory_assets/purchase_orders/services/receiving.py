@@ -21,6 +21,7 @@ from apps.inventory_assets.constraints import raise_on_duplicate
 from apps.inventory_assets.dates import assert_not_future
 from apps.inventory_assets.models import (
     MAX_RECEIPT_ASSETS,
+    RECEIVABLE_STATUSES,
     Asset,
     AssetCondition,
     AssetStatus,
@@ -50,8 +51,6 @@ from core.idempotency.services import IdempotencyKeyReused
 from core.money import quantize_money
 
 RECEIVE_KEY = "inventory.purchase-order.receive"
-
-RECEIVABLE = (PurchaseOrderStatus.ORDERED, PurchaseOrderStatus.PARTIALLY_RECEIVED)
 
 NOT_RECEIVABLE = "Only a placed order that is still open can be received."
 NOT_CLOSABLE = "Only a partially received order can be closed short."
@@ -135,7 +134,7 @@ def receive_order(
         return Receiving(earlier, None, [])
 
     assert_version(seen, order)
-    assert_status(order, *RECEIVABLE, refusal=NOT_RECEIVABLE)
+    assert_status(order, *RECEIVABLE_STATUSES, refusal=NOT_RECEIVABLE)
     assert_not_future(received_on, tenant_id=order.tenant_id, field="received_on")
     if order.order_date is not None and received_on < order.order_date:
         raise DomainRuleViolation({"received_on": BEFORE_ORDER})

@@ -13963,6 +13963,880 @@ paths:
           description: ''
         '422':
           description: The audit is not open, or nothing was counted.
+  /api/v1/inventory/insights/maintenance:
+    get:
+      operationId: inventory_insights_maintenance_list
+      description: A list of advice, behind the module's flag, the AI gateway's and
+        the insight's own.
+      summary: Assets repaired often, or for much of what they cost
+      parameters:
+      - in: query
+        name: campus_id
+        schema:
+          type: string
+          format: uuid
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      tags:
+      - inventory
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedMaintenanceInsightList'
+          description: ''
+  /api/v1/inventory/insights/reorder:
+    get:
+      operationId: inventory_insights_reorder_list
+      description: A list of advice, behind the module's flag, the AI gateway's and
+        the insight's own.
+      summary: Stock items by when they run out, with a quantity to order
+      parameters:
+      - in: query
+        name: campus_id
+        schema:
+          type: string
+          format: uuid
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      tags:
+      - inventory
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedReorderInsightList'
+          description: ''
+  /api/v1/inventory/report-exports/{job_id}/file:
+    get:
+      operationId: inventory_report_exports_file_retrieve
+      description: '`GET /inventory/report-exports/{job_id}/file` — only for the user
+        who exported it.'
+      summary: Download a finished report export
+      parameters:
+      - in: path
+        name: job_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - inventory
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttachmentDownload'
+          description: ''
+        '404':
+          description: Not a report export of yours, or not finished.
+  /api/v1/inventory/reports/asset-register:
+    get:
+      operationId: inventory_reports_asset_register_retrieve
+      description: Takes `asset_category_id`, `campus_id`, `holder_staff_id`, `status`;
+        any other filter is refused.
+      summary: Asset register
+      parameters:
+      - in: query
+        name: as_of
+        schema:
+          type: string
+          format: date
+        description: 'Only for the stock valuation: the end of this local day. Blank
+          means now.'
+      - in: query
+        name: asset_category_id
+        schema:
+          type: string
+          format: uuid
+        description: Only for the asset register.
+      - in: query
+        name: campus_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: date_from
+        schema:
+          type: string
+          format: date
+        description: First day of the period, in the school's time zone.
+      - in: query
+        name: date_to
+        schema:
+          type: string
+          format: date
+        description: Last day of the period, included, in the school's time zone.
+      - in: query
+        name: holder_staff_id
+        schema:
+          type: string
+          format: uuid
+        description: 'Only for the asset register: the staff member who holds the
+          asset now.'
+      - in: query
+        name: status
+        schema:
+          enum:
+          - in_store
+          - assigned
+          - under_maintenance
+          - disposed
+          - lost
+          type: string
+          minLength: 1
+        description: |-
+          Only for the asset register.
+
+          * `in_store` - In store
+          * `assigned` - Assigned
+          * `under_maintenance` - Under maintenance
+          * `disposed` - Disposed
+          * `lost` - Lost
+      tags:
+      - inventory
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AssetRegisterRow'
+          description: The report's rows; `meta` carries `kind`, `row_count` and `totals`,
+            the sums of purchase_cost, value as decimal strings. Over 1000 rows the
+            response is a 422 carrying `meta.row_limit`; export instead.
+  /api/v1/inventory/reports/asset-register:export:
+    post:
+      operationId: inventory_reports_asset_register_export
+      description: Takes `asset_category_id`, `campus_id`, `holder_staff_id`, `status`;
+        any other filter is refused.
+      summary: 'Export: Asset register'
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+        description: At most 64 characters. A key that was used before is refused
+          with 409; a blank one counts as none.
+      tags:
+      - inventory
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InventoryReportExport'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/InventoryReportExport'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/InventoryReportExport'
+      security:
+      - jwtAuth: []
+      responses:
+        '202':
+          description: A job resource; poll GET /jobs/{id}.
+        '409':
+          description: The Idempotency-Key was used before.
+  /api/v1/inventory/reports/audit-variance:
+    get:
+      operationId: inventory_reports_audit_variance_retrieve
+      description: Takes `campus_id`, `date_from`, `date_to`; any other filter is
+        refused.
+      summary: Stock audit variance
+      parameters:
+      - in: query
+        name: as_of
+        schema:
+          type: string
+          format: date
+        description: 'Only for the stock valuation: the end of this local day. Blank
+          means now.'
+      - in: query
+        name: asset_category_id
+        schema:
+          type: string
+          format: uuid
+        description: Only for the asset register.
+      - in: query
+        name: campus_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: date_from
+        schema:
+          type: string
+          format: date
+        description: First day of the period, in the school's time zone.
+      - in: query
+        name: date_to
+        schema:
+          type: string
+          format: date
+        description: Last day of the period, included, in the school's time zone.
+      - in: query
+        name: holder_staff_id
+        schema:
+          type: string
+          format: uuid
+        description: 'Only for the asset register: the staff member who holds the
+          asset now.'
+      - in: query
+        name: status
+        schema:
+          enum:
+          - in_store
+          - assigned
+          - under_maintenance
+          - disposed
+          - lost
+          type: string
+          minLength: 1
+        description: |-
+          Only for the asset register.
+
+          * `in_store` - In store
+          * `assigned` - Assigned
+          * `under_maintenance` - Under maintenance
+          * `disposed` - Disposed
+          * `lost` - Lost
+      tags:
+      - inventory
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AuditVarianceRow'
+          description: The report's rows; `meta` carries `kind`, `row_count` and `totals`,
+            the sums of variance_value as decimal strings. Over 1000 rows the response
+            is a 422 carrying `meta.row_limit`; export instead.
+  /api/v1/inventory/reports/audit-variance:export:
+    post:
+      operationId: inventory_reports_audit_variance_export
+      description: Takes `campus_id`, `date_from`, `date_to`; any other filter is
+        refused.
+      summary: 'Export: Stock audit variance'
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+        description: At most 64 characters. A key that was used before is refused
+          with 409; a blank one counts as none.
+      tags:
+      - inventory
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InventoryReportExport'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/InventoryReportExport'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/InventoryReportExport'
+      security:
+      - jwtAuth: []
+      responses:
+        '202':
+          description: A job resource; poll GET /jobs/{id}.
+        '409':
+          description: The Idempotency-Key was used before.
+  /api/v1/inventory/reports/maintenance-cost:
+    get:
+      operationId: inventory_reports_maintenance_cost_retrieve
+      description: Takes `campus_id`, `date_from`, `date_to`; any other filter is
+        refused.
+      summary: Maintenance cost and time out of service by asset
+      parameters:
+      - in: query
+        name: as_of
+        schema:
+          type: string
+          format: date
+        description: 'Only for the stock valuation: the end of this local day. Blank
+          means now.'
+      - in: query
+        name: asset_category_id
+        schema:
+          type: string
+          format: uuid
+        description: Only for the asset register.
+      - in: query
+        name: campus_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: date_from
+        schema:
+          type: string
+          format: date
+        description: First day of the period, in the school's time zone.
+      - in: query
+        name: date_to
+        schema:
+          type: string
+          format: date
+        description: Last day of the period, included, in the school's time zone.
+      - in: query
+        name: holder_staff_id
+        schema:
+          type: string
+          format: uuid
+        description: 'Only for the asset register: the staff member who holds the
+          asset now.'
+      - in: query
+        name: status
+        schema:
+          enum:
+          - in_store
+          - assigned
+          - under_maintenance
+          - disposed
+          - lost
+          type: string
+          minLength: 1
+        description: |-
+          Only for the asset register.
+
+          * `in_store` - In store
+          * `assigned` - Assigned
+          * `under_maintenance` - Under maintenance
+          * `disposed` - Disposed
+          * `lost` - Lost
+      tags:
+      - inventory
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MaintenanceCostRow'
+          description: The report's rows; `meta` carries `kind`, `row_count` and `totals`,
+            the sums of cost, tax as decimal strings. Over 1000 rows the response
+            is a 422 carrying `meta.row_limit`; export instead.
+  /api/v1/inventory/reports/maintenance-cost:export:
+    post:
+      operationId: inventory_reports_maintenance_cost_export
+      description: Takes `campus_id`, `date_from`, `date_to`; any other filter is
+        refused.
+      summary: 'Export: Maintenance cost and time out of service by asset'
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+        description: At most 64 characters. A key that was used before is refused
+          with 409; a blank one counts as none.
+      tags:
+      - inventory
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InventoryReportExport'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/InventoryReportExport'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/InventoryReportExport'
+      security:
+      - jwtAuth: []
+      responses:
+        '202':
+          description: A job resource; poll GET /jobs/{id}.
+        '409':
+          description: The Idempotency-Key was used before.
+  /api/v1/inventory/reports/procurement:
+    get:
+      operationId: inventory_reports_procurement_retrieve
+      description: Takes `campus_id`, `date_from`, `date_to`; any other filter is
+        refused.
+      summary: Purchase orders by supplier and status
+      parameters:
+      - in: query
+        name: as_of
+        schema:
+          type: string
+          format: date
+        description: 'Only for the stock valuation: the end of this local day. Blank
+          means now.'
+      - in: query
+        name: asset_category_id
+        schema:
+          type: string
+          format: uuid
+        description: Only for the asset register.
+      - in: query
+        name: campus_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: date_from
+        schema:
+          type: string
+          format: date
+        description: First day of the period, in the school's time zone.
+      - in: query
+        name: date_to
+        schema:
+          type: string
+          format: date
+        description: Last day of the period, included, in the school's time zone.
+      - in: query
+        name: holder_staff_id
+        schema:
+          type: string
+          format: uuid
+        description: 'Only for the asset register: the staff member who holds the
+          asset now.'
+      - in: query
+        name: status
+        schema:
+          enum:
+          - in_store
+          - assigned
+          - under_maintenance
+          - disposed
+          - lost
+          type: string
+          minLength: 1
+        description: |-
+          Only for the asset register.
+
+          * `in_store` - In store
+          * `assigned` - Assigned
+          * `under_maintenance` - Under maintenance
+          * `disposed` - Disposed
+          * `lost` - Lost
+      tags:
+      - inventory
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ProcurementRow'
+          description: The report's rows; `meta` carries `kind`, `row_count` and `totals`,
+            the sums of ordered_value, received_value, outstanding_value, received_not_billed
+            as decimal strings. The totals count only orders sent to the supplier.
+            Over 1000 rows the response is a 422 carrying `meta.row_limit`; export
+            instead.
+  /api/v1/inventory/reports/procurement-spend:
+    get:
+      operationId: inventory_reports_procurement_spend_retrieve
+      description: Takes `campus_id`, `date_from`, `date_to`; any other filter is
+        refused.
+      summary: Procurement spend by expense category
+      parameters:
+      - in: query
+        name: as_of
+        schema:
+          type: string
+          format: date
+        description: 'Only for the stock valuation: the end of this local day. Blank
+          means now.'
+      - in: query
+        name: asset_category_id
+        schema:
+          type: string
+          format: uuid
+        description: Only for the asset register.
+      - in: query
+        name: campus_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: date_from
+        schema:
+          type: string
+          format: date
+        description: First day of the period, in the school's time zone.
+      - in: query
+        name: date_to
+        schema:
+          type: string
+          format: date
+        description: Last day of the period, included, in the school's time zone.
+      - in: query
+        name: holder_staff_id
+        schema:
+          type: string
+          format: uuid
+        description: 'Only for the asset register: the staff member who holds the
+          asset now.'
+      - in: query
+        name: status
+        schema:
+          enum:
+          - in_store
+          - assigned
+          - under_maintenance
+          - disposed
+          - lost
+          type: string
+          minLength: 1
+        description: |-
+          Only for the asset register.
+
+          * `in_store` - In store
+          * `assigned` - Assigned
+          * `under_maintenance` - Under maintenance
+          * `disposed` - Disposed
+          * `lost` - Lost
+      tags:
+      - inventory
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ProcurementSpendRow'
+          description: The report's rows; `meta` carries `kind`, `row_count` and `totals`,
+            the sums of ordered_value, received_value, billed_value as decimal strings.
+            Over 1000 rows the response is a 422 carrying `meta.row_limit`; export
+            instead.
+  /api/v1/inventory/reports/procurement-spend:export:
+    post:
+      operationId: inventory_reports_procurement_spend_export
+      description: Takes `campus_id`, `date_from`, `date_to`; any other filter is
+        refused.
+      summary: 'Export: Procurement spend by expense category'
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+        description: At most 64 characters. A key that was used before is refused
+          with 409; a blank one counts as none.
+      tags:
+      - inventory
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InventoryReportExport'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/InventoryReportExport'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/InventoryReportExport'
+      security:
+      - jwtAuth: []
+      responses:
+        '202':
+          description: A job resource; poll GET /jobs/{id}.
+        '409':
+          description: The Idempotency-Key was used before.
+  /api/v1/inventory/reports/procurement:export:
+    post:
+      operationId: inventory_reports_procurement_export
+      description: Takes `campus_id`, `date_from`, `date_to`; any other filter is
+        refused.
+      summary: 'Export: Purchase orders by supplier and status'
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+        description: At most 64 characters. A key that was used before is refused
+          with 409; a blank one counts as none.
+      tags:
+      - inventory
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InventoryReportExport'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/InventoryReportExport'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/InventoryReportExport'
+      security:
+      - jwtAuth: []
+      responses:
+        '202':
+          description: A job resource; poll GET /jobs/{id}.
+        '409':
+          description: The Idempotency-Key was used before.
+  /api/v1/inventory/reports/stock-consumption:
+    get:
+      operationId: inventory_reports_stock_consumption_retrieve
+      description: Takes `campus_id`, `date_from`, `date_to`; any other filter is
+        refused.
+      summary: Stock consumption by department and item
+      parameters:
+      - in: query
+        name: as_of
+        schema:
+          type: string
+          format: date
+        description: 'Only for the stock valuation: the end of this local day. Blank
+          means now.'
+      - in: query
+        name: asset_category_id
+        schema:
+          type: string
+          format: uuid
+        description: Only for the asset register.
+      - in: query
+        name: campus_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: date_from
+        schema:
+          type: string
+          format: date
+        description: First day of the period, in the school's time zone.
+      - in: query
+        name: date_to
+        schema:
+          type: string
+          format: date
+        description: Last day of the period, included, in the school's time zone.
+      - in: query
+        name: holder_staff_id
+        schema:
+          type: string
+          format: uuid
+        description: 'Only for the asset register: the staff member who holds the
+          asset now.'
+      - in: query
+        name: status
+        schema:
+          enum:
+          - in_store
+          - assigned
+          - under_maintenance
+          - disposed
+          - lost
+          type: string
+          minLength: 1
+        description: |-
+          Only for the asset register.
+
+          * `in_store` - In store
+          * `assigned` - Assigned
+          * `under_maintenance` - Under maintenance
+          * `disposed` - Disposed
+          * `lost` - Lost
+      tags:
+      - inventory
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/StockConsumptionRow'
+          description: The report's rows; `meta` carries `kind`, `row_count` and `totals`,
+            the sums of value as decimal strings. Over 1000 rows the response is a
+            422 carrying `meta.row_limit`; export instead.
+  /api/v1/inventory/reports/stock-consumption:export:
+    post:
+      operationId: inventory_reports_stock_consumption_export
+      description: Takes `campus_id`, `date_from`, `date_to`; any other filter is
+        refused.
+      summary: 'Export: Stock consumption by department and item'
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+        description: At most 64 characters. A key that was used before is refused
+          with 409; a blank one counts as none.
+      tags:
+      - inventory
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InventoryReportExport'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/InventoryReportExport'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/InventoryReportExport'
+      security:
+      - jwtAuth: []
+      responses:
+        '202':
+          description: A job resource; poll GET /jobs/{id}.
+        '409':
+          description: The Idempotency-Key was used before.
+  /api/v1/inventory/reports/stock-valuation:
+    get:
+      operationId: inventory_reports_stock_valuation_retrieve
+      description: Takes `as_of`, `campus_id`; any other filter is refused.
+      summary: Stock valuation on a date
+      parameters:
+      - in: query
+        name: as_of
+        schema:
+          type: string
+          format: date
+        description: 'Only for the stock valuation: the end of this local day. Blank
+          means now.'
+      - in: query
+        name: asset_category_id
+        schema:
+          type: string
+          format: uuid
+        description: Only for the asset register.
+      - in: query
+        name: campus_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: date_from
+        schema:
+          type: string
+          format: date
+        description: First day of the period, in the school's time zone.
+      - in: query
+        name: date_to
+        schema:
+          type: string
+          format: date
+        description: Last day of the period, included, in the school's time zone.
+      - in: query
+        name: holder_staff_id
+        schema:
+          type: string
+          format: uuid
+        description: 'Only for the asset register: the staff member who holds the
+          asset now.'
+      - in: query
+        name: status
+        schema:
+          enum:
+          - in_store
+          - assigned
+          - under_maintenance
+          - disposed
+          - lost
+          type: string
+          minLength: 1
+        description: |-
+          Only for the asset register.
+
+          * `in_store` - In store
+          * `assigned` - Assigned
+          * `under_maintenance` - Under maintenance
+          * `disposed` - Disposed
+          * `lost` - Lost
+      tags:
+      - inventory
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/StockValuationRow'
+          description: The report's rows; `meta` carries `kind`, `row_count` and `totals`,
+            the sums of value as decimal strings. Over 1000 rows the response is a
+            422 carrying `meta.row_limit`; export instead.
+  /api/v1/inventory/reports/stock-valuation:export:
+    post:
+      operationId: inventory_reports_stock_valuation_export
+      description: Takes `as_of`, `campus_id`; any other filter is refused.
+      summary: 'Export: Stock valuation on a date'
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+        description: At most 64 characters. A key that was used before is refused
+          with 409; a blank one counts as none.
+      tags:
+      - inventory
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InventoryReportExport'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/InventoryReportExport'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/InventoryReportExport'
+      security:
+      - jwtAuth: []
+      responses:
+        '202':
+          description: A job resource; poll GET /jobs/{id}.
+        '409':
+          description: The Idempotency-Key was used before.
   /api/v1/inventory/settings:
     get:
       operationId: inventory_settings_retrieve
@@ -34288,6 +35162,56 @@ components:
           maxLength: 1000
       required:
       - reason
+    AssetRegisterRow:
+      type: object
+      properties:
+        asset_tag:
+          type: string
+        name:
+          type: string
+        category:
+          type: string
+          description: Blank without a category.
+        campus:
+          type: string
+        status:
+          $ref: '#/components/schemas/AssetStatusEnum'
+        condition:
+          $ref: '#/components/schemas/AssetConditionEnum'
+        holder:
+          type: string
+          description: The staff member or room, blank when with nobody.
+        supplier:
+          type: string
+          description: Blank without a supplier.
+        purchase_date:
+          type: string
+          format: date
+          nullable: true
+        purchase_cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,2})?$
+          nullable: true
+        value:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,2})?$
+          nullable: true
+          description: The purchase cost, 0 for a disposed or lost asset. Null without
+            a cost.
+      required:
+      - asset_tag
+      - campus
+      - category
+      - condition
+      - holder
+      - name
+      - purchase_cost
+      - purchase_date
+      - status
+      - supplier
+      - value
     AssetReturn:
       type: object
       properties:
@@ -34793,6 +35717,60 @@ components:
           type: array
           items:
             type: string
+    AuditVarianceRow:
+      type: object
+      properties:
+        stock_audit_id:
+          type: string
+          format: uuid
+        closed_on:
+          type: string
+          format: date
+        campus:
+          type: string
+        stock_item_id:
+          type: string
+          format: uuid
+        sku:
+          type: string
+        item:
+          type: string
+        expected_quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,2})?$
+        counted_quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,2})?$
+        variance:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,2})?$
+          description: Counted less expected.
+        unit_cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,2})?$
+          nullable: true
+          description: The item's average cost when it was counted.
+        variance_value:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,2})?$
+          nullable: true
+      required:
+      - campus
+      - closed_on
+      - counted_quantity
+      - expected_quantity
+      - item
+      - sku
+      - stock_audit_id
+      - stock_item_id
+      - unit_cost
+      - variance
+      - variance_value
     BackgroundJob:
       type: object
       properties:
@@ -41688,6 +42666,51 @@ components:
       - score
       - status
       - updated_at
+    InventoryReportExport:
+      type: object
+      description: The filters of every report; one a report does not take is refused
+        by name.
+      properties:
+        campus_id:
+          type: string
+          format: uuid
+        asset_category_id:
+          type: string
+          format: uuid
+          description: Only for the asset register.
+        status:
+          allOf:
+          - $ref: '#/components/schemas/AssetStatusEnum'
+          description: |-
+            Only for the asset register.
+
+            * `in_store` - In store
+            * `assigned` - Assigned
+            * `under_maintenance` - Under maintenance
+            * `disposed` - Disposed
+            * `lost` - Lost
+        holder_staff_id:
+          type: string
+          format: uuid
+          description: 'Only for the asset register: the staff member who holds the
+            asset now.'
+        date_from:
+          type: string
+          format: date
+          description: First day of the period, in the school's time zone.
+        date_to:
+          type: string
+          format: date
+          description: Last day of the period, included, in the school's time zone.
+        as_of:
+          type: string
+          format: date
+          description: 'Only for the stock valuation: the end of this local day. Blank
+            means now.'
+        format:
+          allOf:
+          - $ref: '#/components/schemas/FormatEnum'
+          default: csv
     InventorySettings:
       type: object
       description: '`GET /inventory/settings`: the effective values, defaults applied.'
@@ -43832,6 +44855,95 @@ components:
       - request_ids
       - staff_id
       - unpaid_days
+    MaintenanceCostRow:
+      type: object
+      properties:
+        asset_tag:
+          type: string
+        name:
+          type: string
+        category:
+          type: string
+          description: Blank without a category.
+        campus:
+          type: string
+        completed_work:
+          type: integer
+          description: Maintenance of any type finished in the period.
+        cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,2})?$
+        tax:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,2})?$
+        days_out_of_service:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,7}(?:\.\d{0,1})?$
+          description: Elapsed days in the period; repairs that overlap count once.
+      required:
+      - asset_tag
+      - campus
+      - category
+      - completed_work
+      - cost
+      - days_out_of_service
+      - name
+      - tax
+    MaintenanceInsight:
+      type: object
+      properties:
+        asset_id:
+          type: string
+          format: uuid
+        asset_tag:
+          type: string
+        name:
+          type: string
+        campus_id:
+          type: string
+          format: uuid
+        campus:
+          type: string
+        matched_rules:
+          type: array
+          items:
+            $ref: '#/components/schemas/MatchedRulesEnum'
+          readOnly: true
+          description: 3 or more repairs, or repairs above half of the purchase cost.
+        repair_count:
+          type: integer
+          description: Repairs completed in the last 12 months.
+        repair_cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,2})?$
+          description: The cost of those repairs, without tax.
+        purchase_cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,2})?$
+          nullable: true
+        repair_cost_ratio:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,4})?$
+          nullable: true
+          description: Repair cost over purchase cost. Null without a purchase cost
+            above 0.
+      required:
+      - asset_id
+      - asset_tag
+      - campus
+      - campus_id
+      - matched_rules
+      - name
+      - purchase_cost
+      - repair_cost
+      - repair_cost_ratio
+      - repair_count
     ManualJournal:
       type: object
       description: '`POST /ledger-entries:post-journal` — §8''s hand-written journal
@@ -44163,6 +45275,14 @@ components:
       required:
       - already_unlocked
       - unlocked_rows
+    MatchedRulesEnum:
+      enum:
+      - repair_count
+      - repair_cost
+      type: string
+      description: |-
+        * `repair_count` - Repaired often
+        * `repair_cost` - Repairs cost much of the purchase cost
     Me:
       type: object
       description: |-
@@ -47053,6 +48173,27 @@ components:
                   type: integer
                 total_pages:
                   type: integer
+    PaginatedMaintenanceInsightList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/MaintenanceInsight'
+        meta:
+          type: object
+          properties:
+            pagination:
+              type: object
+              properties:
+                page:
+                  type: integer
+                page_size:
+                  type: integer
+                total_count:
+                  type: integer
+                total_pages:
+                  type: integer
     PaginatedMarksList:
       type: object
       properties:
@@ -47535,6 +48676,27 @@ components:
                   type: string
                   nullable: true
                 page_size:
+                  type: integer
+    PaginatedReorderInsightList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReorderInsight'
+        meta:
+          type: object
+          properties:
+            pagination:
+              type: object
+              properties:
+                page:
+                  type: integer
+                page_size:
+                  type: integer
+                total_count:
+                  type: integer
+                total_pages:
                   type: integer
     PaginatedReportCardList:
       type: object
@@ -53335,6 +54497,83 @@ components:
           maxLength: 80
       required:
       - method
+    ProcurementRow:
+      type: object
+      properties:
+        supplier_id:
+          type: string
+          format: uuid
+        supplier:
+          type: string
+        status:
+          $ref: '#/components/schemas/PurchaseOrderStatusEnum'
+        order_count:
+          type: integer
+        ordered_value:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,2})?$
+        received_value:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,2})?$
+        outstanding_value:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,2})?$
+          description: 0 unless the orders are placed and still open.
+        received_not_billed:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,2})?$
+        average_lead_days:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,7}(?:\.\d{0,1})?$
+          nullable: true
+          description: From the order date to the first receipt. Null when none has
+            a receipt.
+      required:
+      - average_lead_days
+      - order_count
+      - ordered_value
+      - outstanding_value
+      - received_not_billed
+      - received_value
+      - status
+      - supplier
+      - supplier_id
+    ProcurementSpendRow:
+      type: object
+      properties:
+        expense_category_id:
+          type: string
+          format: uuid
+          nullable: true
+        expense_category:
+          type: string
+          description: Blank for the group without a category.
+        ordered_value:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,2})?$
+          description: By the order's category.
+        received_value:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,2})?$
+          description: By the order's category.
+        billed_value:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,2})?$
+          description: By the invoice's own category.
+      required:
+      - billed_value
+      - expense_category
+      - expense_category_id
+      - ordered_value
+      - received_value
     PromotionBatch:
       type: object
       description: |-
@@ -55995,6 +57234,81 @@ components:
         * `sibling` - Sibling
         * `legal_guardian` - Legal guardian
         * `other` - Other
+    ReorderInsight:
+      type: object
+      properties:
+        stock_item_id:
+          type: string
+          format: uuid
+        sku:
+          type: string
+        name:
+          type: string
+        unit:
+          type: string
+        campus_id:
+          type: string
+          format: uuid
+        campus:
+          type: string
+        current_quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,2})?$
+        reorder_level:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,2})?$
+        on_order:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,2})?$
+          description: Still to come on open orders. Drafts are not counted.
+        net_use:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,2})?$
+          description: Issued less returned in the last 90 days, never below 0.
+        history_days:
+          type: integer
+          description: Days since the item's first movement, at most 90.
+        insufficient_history:
+          type: boolean
+          description: 'Under 30 days of history: the three figures after this one
+            are null.'
+        average_daily_use:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,4})?$
+          nullable: true
+        days_until_empty:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,17}(?:\.\d{0,1})?$
+          nullable: true
+          description: 0 with nothing in stock. Null as well for an item in stock
+            without use.
+        suggested_quantity:
+          type: integer
+          nullable: true
+          description: 30 days of use and the reorder level, less the stock and what
+            is on order.
+      required:
+      - average_daily_use
+      - campus
+      - campus_id
+      - current_quantity
+      - days_until_empty
+      - history_days
+      - insufficient_history
+      - name
+      - net_use
+      - on_order
+      - reorder_level
+      - sku
+      - stock_item_id
+      - suggested_quantity
+      - unit
     ReorderItems:
       type: object
       properties:
@@ -59117,6 +60431,49 @@ components:
       - id
       - name
       - unit
+    StockConsumptionRow:
+      type: object
+      properties:
+        department_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: The staff member's department now. Null without one.
+        department:
+          type: string
+          description: Blank for the group without a department.
+        stock_item_id:
+          type: string
+          format: uuid
+        sku:
+          type: string
+        item:
+          type: string
+        campus:
+          type: string
+        unit:
+          type: string
+        quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,2})?$
+          description: Issued less returned.
+        value:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,2})?$
+          nullable: true
+          description: At each movement's own cost. Null without any.
+      required:
+      - campus
+      - department
+      - department_id
+      - item
+      - quantity
+      - sku
+      - stock_item_id
+      - unit
+      - value
     StockItem:
       type: object
       properties:
@@ -59561,6 +60918,44 @@ components:
       required:
       - incoming
       - outgoing
+    StockValuationRow:
+      type: object
+      properties:
+        stock_item_id:
+          type: string
+          format: uuid
+        sku:
+          type: string
+        item:
+          type: string
+        campus:
+          type: string
+        unit:
+          type: string
+        quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,2})?$
+        average_cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,2})?$
+          nullable: true
+        value:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,2})?$
+          nullable: true
+          description: Null while the item has no cost.
+      required:
+      - average_cost
+      - campus
+      - item
+      - quantity
+      - sku
+      - stock_item_id
+      - unit
+      - value
     Student:
       type: object
       properties:
