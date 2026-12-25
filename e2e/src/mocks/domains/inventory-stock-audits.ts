@@ -5,7 +5,7 @@ import { fail, ok, type MockResponse } from "../envelope";
 import { nameOf, ordered, pageOf, type Named } from "../list";
 import type { MockModule } from "../router";
 
-export type StockAudit = ApiSchemas["StockAudit"];
+export type InventoryStockAudit = ApiSchemas["InventoryStockAudit"];
 export type StockAuditLine = ApiSchemas["StockAuditItem"];
 export type StockAdjustment = ApiSchemas["StockAdjustment"];
 
@@ -32,7 +32,7 @@ export function emptyStockAuditCalls(): StockAuditCalls {
   return { starts: [], counts: [] };
 }
 
-export interface StockAuditsOptions {
+export interface InventoryStockAuditsOptions {
   stock: CountedStock[];
   campuses: Named[];
   /** Who is signed in; a spec that switches users changes `userId`. */
@@ -51,17 +51,17 @@ function ruleBroken(field: string, issue: string): MockResponse {
  * compared with the balance when it is entered, closing asks for one adjustment per difference,
  * and approving one, which whoever closed the count cannot do, moves the balance.
  */
-export function stockAuditsModule(options: StockAuditsOptions): MockModule {
+export function inventoryStockAuditsModule(options: InventoryStockAuditsOptions): MockModule {
   const { campuses, session } = options;
   const stock = options.stock.map((item) => ({ ...item }));
   const received = options.received ?? emptyStockAuditCalls();
-  const audits: StockAudit[] = [];
+  const audits: InventoryStockAudit[] = [];
   const lines = new Map<string, StockAuditLine[]>();
   const adjustments: StockAdjustment[] = [];
 
-  const linesOf = (audit: StockAudit) => lines.get(audit.id) ?? [];
+  const linesOf = (audit: InventoryStockAudit) => lines.get(audit.id) ?? [];
   const isDifferent = (line: StockAuditLine) => Number(line.variance ?? 0) !== 0;
-  const withProgress = (audit: StockAudit): StockAudit => ({
+  const withProgress = (audit: InventoryStockAudit): InventoryStockAudit => ({
     ...audit,
     counted_count: linesOf(audit).filter((line) => line.counted_quantity !== null).length,
     variance_count: linesOf(audit).filter(isDifferent).length,
@@ -69,8 +69,8 @@ export function stockAuditsModule(options: StockAuditsOptions): MockModule {
   const find = (id: string | undefined) => audits.find((audit) => audit.id === id);
   const balanceOf = (itemId: string) => stock.find((item) => item.id === itemId)?.balance ?? "0.00";
 
-  function start(campusId: string): StockAudit {
-    const audit: StockAudit = {
+  function start(campusId: string): InventoryStockAudit {
+    const audit: InventoryStockAudit = {
       id: uuid(),
       campus_id: campusId,
       campus_name: nameOf(campuses, campusId) ?? "",
@@ -104,7 +104,7 @@ export function stockAuditsModule(options: StockAuditsOptions): MockModule {
   }
 
   function enter(
-    audit: StockAudit,
+    audit: InventoryStockAudit,
     sent: { stock_item_id: string; counted_quantity: string | null }[],
   ) {
     for (const { stock_item_id, counted_quantity } of sent) {
@@ -130,7 +130,7 @@ export function stockAuditsModule(options: StockAuditsOptions): MockModule {
     }
   }
 
-  function close(audit: StockAudit) {
+  function close(audit: InventoryStockAudit) {
     Object.assign(audit, { status: "closed", closed_at: NOW, closed_by: session.userId });
     for (const line of linesOf(audit).filter(isDifferent)) {
       adjustments.unshift({
@@ -156,7 +156,7 @@ export function stockAuditsModule(options: StockAuditsOptions): MockModule {
   }
 
   return (api) => {
-    api.get("/stock-audits", (request) => {
+    api.get("/inventory-stock-audits", (request) => {
       const params = request.searchParams;
       const status = params.get("status");
       const matching = audits
@@ -165,24 +165,24 @@ export function stockAuditsModule(options: StockAuditsOptions): MockModule {
       return pageOf(ordered(matching, params.get("ordering") ?? "-started_at"), params);
     });
 
-    api.post("/stock-audits", (request) => {
+    api.post("/inventory-stock-audits", (request) => {
       const body = request.json() as { campus_id: string };
       received.starts.push(body);
       return ok(start(body.campus_id), { status: 201 });
     });
 
-    api.get("/stock-audits/:auditId", (request) => {
+    api.get("/inventory-stock-audits/:auditId", (request) => {
       const audit = find(request.params["auditId"]);
       return audit ? ok(withProgress(audit)) : fail(404, "Not found.");
     });
 
-    api.get("/stock-audits/:auditId/items", (request) => {
+    api.get("/inventory-stock-audits/:auditId/items", (request) => {
       const audit = find(request.params["auditId"]);
       if (!audit) return fail(404, "Not found.");
       return pageOf(ordered(linesOf(audit), "stock_item_name"), request.searchParams);
     });
 
-    api.patch("/stock-audits/:auditId/items", (request) => {
+    api.patch("/inventory-stock-audits/:auditId/items", (request) => {
       const audit = find(request.params["auditId"]);
       if (!audit) return fail(404, "Not found.");
       const body = request.json() as {
@@ -193,8 +193,8 @@ export function stockAuditsModule(options: StockAuditsOptions): MockModule {
       return ok(withProgress(audit));
     });
 
-    // `/stock-audits/{id}:close`: one segment, split on the colon.
-    api.post("/stock-audits/:auditAction", (request) => {
+    // `/inventory-stock-audits/{id}:close`: one segment, split on the colon.
+    api.post("/inventory-stock-audits/:auditAction", (request) => {
       const [auditId, action] = (request.params["auditAction"] ?? "").split(":");
       const audit = find(auditId);
       if (!audit || action !== "close") return fail(404, "Not found.");

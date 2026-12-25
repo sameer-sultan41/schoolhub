@@ -37,7 +37,7 @@ jest.mock("@/services", () =>
     .inventoryServicesMock(),
 );
 
-const audits = jest.mocked(Services.stockAudits);
+const audits = jest.mocked(Services.inventoryStockAudits);
 const CATEGORY_ID = "5d1c2b3a-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
 
 async function renderScreen(permissions: PermissionKey[] = KEEPER, stub?: () => void) {

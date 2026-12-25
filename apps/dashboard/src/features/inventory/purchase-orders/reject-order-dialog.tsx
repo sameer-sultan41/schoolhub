@@ -2,7 +2,7 @@
 
 import { useTranslations } from "next-intl";
 
-import { ReasonDialog } from "@/features/fees/shared/reason-dialog";
+import { ReasonDialog } from "@/components/reason-dialog";
 import { ChangedRecordNote } from "@/features/inventory/shared/changed-record-note";
 import { Services, type PurchaseOrderRecord } from "@/services";
 import { PURCHASE_ORDER_REASON_MAX } from "@/services/modules/inventory/purchase-orders/purchase-orders-constant";

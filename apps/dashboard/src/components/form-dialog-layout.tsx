@@ -32,8 +32,10 @@ export interface FormDialogLayoutProps<TValues extends FieldValues> {
   submitLabel?: string;
   /** Holds the submit back, e.g. until a value differs from the record it would change. */
   submitDisabled?: boolean;
-  /** Keeps the dialog open until the answer is in, for a write whose outcome must be seen. */
-  closeDisabled?: boolean;
+  /** Refuses to close while `isPending`, for a write whose answer must not be lost. */
+  holdOpenWhilePending?: boolean;
+  /** True for a form opened from inside an open sheet (see `ResponsiveDialog`). */
+  nested?: boolean;
   children: ReactNode;
 }
 
@@ -54,20 +56,26 @@ export function FormDialogLayout<TValues extends FieldValues>({
   submittingLabel,
   submitLabel,
   submitDisabled,
-  closeDisabled = false,
+  holdOpenWhilePending = false,
+  nested,
   children,
 }: FormDialogLayoutProps<TValues>) {
   const tCommon = useTranslations("common");
   const isMobile = !useIsDesktopShell();
+  const isHeldOpen = holdOpenWhilePending && isPending;
+
+  function handleOpenChange(next: boolean) {
+    if (!next && isHeldOpen) return;
+    onOpenChange(next);
+  }
 
   return (
-    <ResponsiveDialog
-      open={open}
-      onOpenChange={(next) => {
-        if (next || !closeDisabled) onOpenChange(next);
-      }}
-    >
-      <ResponsiveDialogContent className="max-w-lg" closeLabel={tCommon("close")}>
+    <ResponsiveDialog open={open} onOpenChange={handleOpenChange} nested={nested}>
+      <ResponsiveDialogContent
+        className="max-w-lg"
+        closeLabel={tCommon("close")}
+        showCloseButton={!isHeldOpen}
+      >
         <ResponsiveDialogHeader>
           <ResponsiveDialogTitle>
             {/* A title can hold a name of one long word. */}
@@ -95,9 +103,9 @@ export function FormDialogLayout<TValues extends FieldValues>({
               <Button
                 type="button"
                 variant="outline"
-                disabled={closeDisabled}
+                disabled={isHeldOpen}
                 onClick={() => {
-                  onOpenChange(false);
+                  handleOpenChange(false);
                 }}
               >
                 {tCommon("cancel")}

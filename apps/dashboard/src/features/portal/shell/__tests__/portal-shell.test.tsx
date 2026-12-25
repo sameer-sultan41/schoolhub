@@ -1,6 +1,7 @@
 import { ApiError } from "@schoolhub/api-client";
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 
 import { Services } from "@/services";
 import {
@@ -10,8 +11,10 @@ import {
   portalChild,
   portalDashboard,
 } from "@/test-fixtures/portal";
-import { renderWithProviders } from "@/test-utils";
+import { renderWithClient, renderWithProviders } from "@/test-utils";
 
+import { PortalHome } from "../../home/portal-home";
+import { ChildGate } from "../child-gate";
 import { PortalShell } from "../portal-shell";
 
 const mockPush = jest.fn();
@@ -40,6 +43,20 @@ const mockFetchDashboard = Services.parentPortal.fetchPortalDashboard as jest.Mo
 const mockFetchUnread = Services.notifications.fetchUnreadCount as jest.MockedFunction<
   typeof Services.notifications.fetchUnreadCount
 >;
+
+/** A page of one child with something half typed in it. */
+function HalfTyped() {
+  const [value, setValue] = useState("");
+  return (
+    <input
+      aria-label="Draft"
+      value={value}
+      onChange={(event) => {
+        setValue(event.target.value);
+      }}
+    />
+  );
+}
 
 describe("PortalShell", () => {
   beforeEach(() => {
@@ -153,6 +170,27 @@ describe("PortalShell", () => {
     await waitFor(() => {
       expect(screen.getByRole("link", { name: "Fees" })).toBeInTheDocument();
     });
+  });
+
+  it("keeps the open page, and what is typed in it, when a later read fails", async () => {
+    mockFetchDashboard.mockResolvedValueOnce(portalDashboard());
+    mockFetchDashboard.mockRejectedValue(new Error("offline"));
+    const user = userEvent.setup();
+    const { queryClient } = renderWithClient(
+      <PortalShell>
+        <ChildGate>{() => <HalfTyped />}</ChildGate>
+        <PortalHome />
+      </PortalShell>,
+    );
+    await user.type(await screen.findByRole("textbox", { name: "Draft" }), "12 Mall Road");
+
+    await act(() => queryClient.refetchQueries());
+
+    expect(mockFetchDashboard).toHaveBeenCalledTimes(2);
+    expect(screen.getByRole("textbox", { name: "Draft" })).toHaveValue("12 Mall Road");
+    expect(screen.getByRole("link", { name: "Fees" })).toBeInTheDocument();
+    expect(screen.getByText("Your children")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
   });
 
   it("says the portal is not enabled, with no retry, when the module is off", async () => {

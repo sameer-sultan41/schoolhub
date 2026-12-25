@@ -332,7 +332,7 @@ def transfer_stock(*, from_item_id, to_item_id, quantity, actor_id, reason="") -
 
 **Files:** create `stock_audits/` package; models `StockAudit` (`campus_id` required, `asset_category_id` null = all, `status counting/closed/canceled, started_at, closed_at, closed_by`), `StockAuditItem` (`expected_quantity, counted_quantity, counted_at, note`).
 
-**Produces:** `GET/POST /stock-audits`, `PATCH /stock-audits/{id}/items` (bulk counts), `:close`, `:cancel`.
+**Produces:** `GET/POST /inventory-stock-audits`, `PATCH /inventory-stock-audits/{id}/items` (bulk counts), `:close`, `:cancel`.
 
 - [ ] Failing tests: `test_closing_an_audit_keeps_issues_made_during_the_count` (expected 10, counted 8, issue 3 after the count, approve → 5); `test_expected_quantity_is_taken_when_the_count_is_entered`; `test_close_creates_one_pending_adjustment_per_variance`; `test_uncounted_items_are_listed_not_treated_as_zero`; `test_one_open_audit_per_campus_and_category_including_null_category` (`nulls_distinct=False`); `test_second_close_is_refused`; `test_counts_are_refused_after_close`
 - [ ] Implement; docs, ADR-0048, `change-reviewer`, fix pass, rebase, regenerate, open PR D, read CI

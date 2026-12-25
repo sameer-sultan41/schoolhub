@@ -344,3 +344,8 @@ export function buildLiveFeeStructure(sessionId: string, classId: string) {
     school_class: classId,
   };
 }
+
+/** A catalogue title; its copies are added on their own. */
+export function buildLiveBookTitle() {
+  return { title: `E2E Book ${uniqueTag()}`, authors: "E2E Author" };
+}

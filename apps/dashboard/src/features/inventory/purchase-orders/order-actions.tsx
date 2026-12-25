@@ -5,10 +5,9 @@ import { useTranslations } from "next-intl";
 import { Button } from "@schoolhub/ui";
 import { Ban, Check, PackageCheck, PackageMinus, Pencil, Send, Truck, X } from "lucide-react";
 
-import { ReasonDialog } from "@/features/fees/shared/reason-dialog";
+import { ReasonDialog } from "@/components/reason-dialog";
 import { PortalDownloadButton } from "@/features/portal/portal-download-button";
 import { useCurrentUser } from "@/hooks/use-current-user";
-import { useInvalidateModule } from "@/hooks/use-invalidate-module";
 import { saveBlob } from "@/lib/helpers";
 import { hasPermission } from "@/lib/permissions";
 import { Services, type PurchaseOrderRecord } from "@/services";
@@ -41,7 +40,6 @@ export function OrderActions({ order }: { order: PurchaseOrderRecord }) {
   const { data: user } = useCurrentUser();
   const [kind, setKind] = useState<DialogKind | null>(null);
   const receiveOutcome = useReceiveOutcome(order.id);
-  const invalidateInventory = useInvalidateModule(INVENTORY_QUERY_MODULE);
 
   const canUpdate = hasPermission(user, "inventory.purchase-order.update");
   const canReceive = hasPermission(user, "inventory.purchase-order.receive");
@@ -137,7 +135,7 @@ export function OrderActions({ order }: { order: PurchaseOrderRecord }) {
           submitLabel={t(`${reasonAction}.submit`)}
           doneMessage={t(`${reasonAction}.done`, { number })}
           queryModule={INVENTORY_QUERY_MODULE}
-          onError={invalidateInventory}
+          refreshOnRefusal
           action={(reason) => REASON_ACTIONS[reasonAction](order.id, reason)}
           knownFields={REASON_FIELDS}
         />

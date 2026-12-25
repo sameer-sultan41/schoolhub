@@ -1,4 +1,5 @@
 import {
+  changedFields,
   decimalFormat,
   downloadFile,
   formatDate,
@@ -6,6 +7,7 @@ import {
   isoToLocalDate,
   isoToLocalInput,
   isUuid,
+  isWholeNumberInRange,
   localDateToIso,
   localInputToIso,
   localMidnight,
@@ -280,6 +282,17 @@ describe("saveBlob", () => {
   });
 });
 
+describe("isWholeNumberInRange", () => {
+  it("takes whole numbers in range only", () => {
+    expect(isWholeNumberInRange("0", 0, 7)).toBe(true);
+    expect(isWholeNumberInRange("7", 0, 7)).toBe(true);
+    expect(isWholeNumberInRange("8", 0, 7)).toBe(false);
+    expect(isWholeNumberInRange("", 0, 7)).toBe(false);
+    expect(isWholeNumberInRange("2.5", 0, 7)).toBe(false);
+    expect(isWholeNumberInRange("-1", 0, 7)).toBe(false);
+  });
+});
+
 describe("withoutUndefined", () => {
   it("drops undefined fields and keeps null, false and empty strings", () => {
     expect(withoutUndefined({ a: undefined, b: null, c: false, d: "" })).toEqual({
@@ -287,6 +300,17 @@ describe("withoutUndefined", () => {
       c: false,
       d: "",
     });
+  });
+});
+
+describe("changedFields", () => {
+  it("keeps only the fields that differ, a cleared one included", () => {
+    type Row = { name: string; note: string; parent: string | null; year: number };
+    const before: Row = { name: "Fiction", note: "Novels", parent: "p1", year: 2002 };
+    const next: Row = { ...before, note: "", parent: null, year: 2003 };
+
+    expect(changedFields({ ...before }, before)).toEqual({});
+    expect(changedFields(next, before)).toEqual({ note: "", parent: null, year: 2003 });
   });
 });
 

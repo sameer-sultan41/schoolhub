@@ -3,7 +3,11 @@ import userEvent from "@testing-library/user-event";
 import type { PermissionKey } from "@schoolhub/types";
 
 import { KEEPER, stubStockReads } from "@/features/inventory/__tests__/stock-support";
-import { Services, type StockAuditItemRecord, type StockAuditRecord } from "@/services";
+import {
+  Services,
+  type InventoryStockAuditItemRecord,
+  type InventoryStockAuditRecord,
+} from "@/services";
 import {
   AUDIT_ID,
   auditItem,
@@ -21,12 +25,12 @@ export type User = ReturnType<typeof userEvent.setup>;
 
 interface Sheet {
   permissions?: PermissionKey[];
-  audit?: StockAuditRecord;
-  items?: StockAuditItemRecord[];
+  audit?: InventoryStockAuditRecord;
+  items?: InventoryStockAuditItemRecord[];
   isTruncated?: boolean;
 }
 
-let stored: StockAuditItemRecord[] = [];
+let stored: InventoryStockAuditItemRecord[] = [];
 
 /** Stores a count on the server only: a sheet already open shows it from its next read. */
 export function storeCount(itemId: string, counted: string | null) {
@@ -42,7 +46,7 @@ export async function renderSheet({
   items = [countedItem(), auditItem()],
   isTruncated = false,
 }: Sheet = {}): Promise<User> {
-  const audits = jest.mocked(Services.stockAudits);
+  const audits = jest.mocked(Services.inventoryStockAudits);
   stubStockReads(permissions);
   stored = items;
   audits.fetchAudit.mockResolvedValue(audit);

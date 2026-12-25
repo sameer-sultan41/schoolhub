@@ -1,18 +1,20 @@
 import { FILTER_ALL } from "@/lib/constants";
 import { isUuid } from "@/lib/helpers";
-import type { StockAuditStatus } from "./stock-audits-type";
+import type { InventoryStockAuditStatus } from "./stock-audits-type";
 
 /** The stock counts' constants. Reads live under `INVENTORY_QUERY_MODULE`. */
-export const STOCK_AUDITS_RESOURCE = "stock-audits";
+export const STOCK_AUDITS_RESOURCE = "inventory-stock-audits";
 export const STOCK_AUDIT_ITEMS_RESOURCE = "stock-audit-items";
 
 /** Keyed so the compiler checks the set against the generated enum. */
-const STOCK_AUDIT_STATUS_SET: Record<StockAuditStatus, true> = {
+const STOCK_AUDIT_STATUS_SET: Record<InventoryStockAuditStatus, true> = {
   counting: true,
   closed: true,
   canceled: true,
 };
-export const STOCK_AUDIT_STATUSES = Object.keys(STOCK_AUDIT_STATUS_SET) as StockAuditStatus[];
+export const STOCK_AUDIT_STATUSES = Object.keys(
+  STOCK_AUDIT_STATUS_SET,
+) as InventoryStockAuditStatus[];
 
 /** The most lines one save takes (`stock_audits/services.py` `MAX_LINES`). */
 export const COUNT_LINES_MAX = 200;

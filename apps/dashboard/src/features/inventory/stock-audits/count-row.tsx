@@ -6,7 +6,7 @@ import { Button, Input } from "@schoolhub/ui";
 
 import { useQuantity } from "@/features/inventory/shared/use-quantity";
 import { SignedQuantity } from "@/features/inventory/shared/signed-quantity";
-import type { StockAuditItemRecord } from "@/services";
+import type { InventoryStockAuditItemRecord } from "@/services";
 import {
   isCountChanged,
   isCountConflict,
@@ -16,7 +16,7 @@ import {
 import type { useCountSheet } from "./use-count-sheet";
 
 export interface CountRowProps {
-  item: StockAuditItemRecord;
+  item: InventoryStockAuditItemRecord;
   /** The open count's state; left out where the viewer cannot count: the count is then text. */
   sheet?: ReturnType<typeof useCountSheet>;
 }

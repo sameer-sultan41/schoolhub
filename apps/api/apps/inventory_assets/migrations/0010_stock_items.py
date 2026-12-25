@@ -13,7 +13,7 @@ class Migration(migrations.Migration):
         ('inventory_assets', '0009_notice_dates'),
         ('school_organization', '0003_show_on_website'),
         ('staff_management', '0005_show_on_website'),
-        ('tenancy', '0012_tenantsettings_inventory'),
+        ('tenancy', '0014_tenantsettings_inventory'),
     ]
 
     operations = [

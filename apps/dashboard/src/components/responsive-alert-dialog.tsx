@@ -47,9 +47,12 @@ export interface ResponsiveAlertDialogProps {
   description: string;
   confirmLabel: string;
   onConfirm: () => void;
+  /** Disables both buttons and refuses to close, so the answer always has a dialog to land in. */
   isPending: boolean;
-  /** Holds the confirm back while `Cancel` stays open, e.g. until a check it depends on is in. */
-  confirmDisabled?: boolean;
+  /** Holds the confirm back while the cancel stays open, e.g. until what it confirms is read. */
+  isConfirmDisabled?: boolean;
+  /** Moves the focus once the dialog is gone, for one opened with no Radix trigger. */
+  onCloseFocus?: () => void;
   /** A server error to show inline, without closing the dialog — e.g. a 422
    * segregation-of-duties rejection on a transfer decision. */
   error?: string;
@@ -70,13 +73,26 @@ export function ResponsiveAlertDialog({
   confirmLabel,
   onConfirm,
   isPending,
-  confirmDisabled = false,
+  isConfirmDisabled = false,
+  onCloseFocus,
   error,
   variant,
   children,
 }: ResponsiveAlertDialogProps) {
   const isDesktop = useIsDesktopShell();
   const tCommon = useTranslations("common");
+
+  function handleOpenChange(next: boolean) {
+    if (!next && isPending) return;
+    onOpenChange(next);
+  }
+
+  const onCloseAutoFocus = onCloseFocus
+    ? (event: Event) => {
+        event.preventDefault();
+        onCloseFocus();
+      }
+    : undefined;
 
   const errorAlert = error ? (
     <Alert variant="destructive">
@@ -86,8 +102,8 @@ export function ResponsiveAlertDialog({
 
   if (isDesktop) {
     return (
-      <AlertDialog open={open} onOpenChange={onOpenChange}>
-        <AlertDialogContent>
+      <AlertDialog open={open} onOpenChange={handleOpenChange}>
+        <AlertDialogContent onCloseAutoFocus={onCloseAutoFocus}>
           <AlertDialogHeader>
             <AlertDialogTitle>{title}</AlertDialogTitle>
             <AlertDialogDescription>{description}</AlertDialogDescription>
@@ -98,7 +114,7 @@ export function ResponsiveAlertDialog({
             <AlertDialogCancel disabled={isPending}>{tCommon("cancel")}</AlertDialogCancel>
             <AlertDialogAction
               variant={variant}
-              disabled={isPending || confirmDisabled}
+              disabled={isPending || isConfirmDisabled}
               onClick={(event) => {
                 event.preventDefault();
                 onConfirm();
@@ -113,8 +129,13 @@ export function ResponsiveAlertDialog({
   }
 
   return (
-    <Drawer open={open} onOpenChange={onOpenChange} dismissible={false}>
-      <DrawerContent role="alertdialog" closeLabel={tCommon("close")}>
+    <Drawer open={open} onOpenChange={handleOpenChange} dismissible={false}>
+      <DrawerContent
+        role="alertdialog"
+        closeLabel={tCommon("close")}
+        close={!isPending}
+        onCloseAutoFocus={onCloseAutoFocus}
+      >
         <DrawerHeader>
           <DrawerTitle>{title}</DrawerTitle>
           <DrawerDescription>{description}</DrawerDescription>
@@ -131,7 +152,7 @@ export function ResponsiveAlertDialog({
           >
             {tCommon("cancel")}
           </Button>
-          <Button variant={variant} disabled={isPending || confirmDisabled} onClick={onConfirm}>
+          <Button variant={variant} disabled={isPending || isConfirmDisabled} onClick={onConfirm}>
             {confirmLabel}
           </Button>
         </DrawerFooter>

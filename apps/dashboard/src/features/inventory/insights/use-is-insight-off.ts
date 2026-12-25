@@ -3,7 +3,7 @@
 import { useState } from "react";
 import type { UseQueryResult } from "@tanstack/react-query";
 
-import { isModuleDisabled } from "@/features/hr/shared/is-module-disabled";
+import { isModuleDisabled } from "@/lib/is-module-disabled";
 
 /**
  * Whether the school has an insight off, learned from its last answer. Remembered while the next

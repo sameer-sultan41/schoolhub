@@ -32,10 +32,10 @@ import { useCurrentUser } from "@/hooks/use-current-user";
 import { useJobPolling } from "@/hooks/use-job-polling";
 import { useSessionStorageState } from "@/hooks/use-session-storage-state";
 import { IMPORT_FILE_EXTENSIONS } from "@/lib/constants";
-import { resolveErrorMessage } from "@/lib/error-message";
+import { NON_FIELD, resolveErrorMessage } from "@/lib/error-message";
 import { queryKeys } from "@/lib/query-client";
 import { ApiError } from "@/services";
-import type { ImportJobResult } from "@/services/modules/jobs/jobs-service";
+import type { ImportJobResult, ImportRowError } from "@/services/modules/jobs/jobs-service";
 
 export interface BulkImportDialogProps {
   open: boolean;
@@ -256,35 +256,20 @@ export function BulkImportDialog({
                     {t("summaryFailed", { count: result.failed })}
                   </Badge>
                 ) : null}
+                {result.skipped ? (
+                  <Badge variant="secondary">
+                    {t("summarySkipped", { count: result.skipped })}
+                  </Badge>
+                ) : null}
               </div>
               {partialNote && result.succeeded > 0 && result.failed > 0 ? (
                 <p className="text-sm text-muted-foreground">{partialNote}</p>
               ) : null}
-              {result.errors.length > 0 ? (
-                // `max-h-[40vh] overflow-y-auto` alongside the horizontal scroll: a long
-                // error list (one row per bad import row) would otherwise grow the dialog
-                // unbounded, and the dialog's max-h-[90vh]/overflow-hidden safety net would
-                // silently clip its tail. Bounding this table's own region keeps it
-                // scrollable regardless.
-                <div className="max-h-[40vh] overflow-x-auto overflow-y-auto">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>{t("errorTable.row")}</TableHead>
-                        <TableHead>{t("errorTable.field")}</TableHead>
-                        <TableHead>{t("errorTable.issue")}</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {result.errors.map((rowError, index) => (
-                        <TableRow key={`${rowError.row}-${index}`}>
-                          <TableCell className="tabular-nums">{rowError.row}</TableCell>
-                          <TableCell>{rowError.field}</TableCell>
-                          <TableCell>{rowError.issue}</TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
+              <ImportRowsTable rows={result.errors} />
+              {result.skipped_rows && result.skipped_rows.length > 0 ? (
+                <div className="space-y-1.5">
+                  <p className="text-sm font-medium text-foreground">{t("skippedTitle")}</p>
+                  <ImportRowsTable rows={result.skipped_rows} />
                 </div>
               ) : null}
             </div>
@@ -339,5 +324,38 @@ export function BulkImportDialog({
         </ResponsiveDialogFooter>
       </ResponsiveDialogContent>
     </ResponsiveDialog>
+  );
+}
+
+/** The rows an import didn't add, each with its column and reason; nothing for no rows. */
+function ImportRowsTable({ rows }: { rows: readonly ImportRowError[] }) {
+  const t = useTranslations("bulkImport");
+  if (rows.length === 0) return null;
+  return (
+    // `max-h-[40vh] overflow-y-auto` alongside the horizontal scroll: a long list (one row per
+    // bad import row) would otherwise grow the dialog unbounded, and the dialog's
+    // max-h-[90vh]/overflow-hidden safety net would silently clip its tail.
+    <div className="max-h-[40vh] overflow-x-auto overflow-y-auto">
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>{t("errorTable.row")}</TableHead>
+            <TableHead>{t("errorTable.field")}</TableHead>
+            <TableHead>{t("errorTable.issue")}</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {rows.map((row, index) => (
+            <TableRow key={`${row.row}-${index}`}>
+              <TableCell className="tabular-nums">{row.row}</TableCell>
+              <TableCell>
+                {row.field === NON_FIELD ? t("errorTable.wholeRow") : row.field}
+              </TableCell>
+              <TableCell>{row.issue}</TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </div>
   );
 }

@@ -10,18 +10,18 @@ import { useConfirmAction } from "@/hooks/use-confirm-action";
 import { useInvalidateModule } from "@/hooks/use-invalidate-module";
 import { resolveErrorMessage } from "@/lib/error-message";
 import { queryKeys } from "@/lib/query-client";
-import { Services, type StockAuditRecord } from "@/services";
+import { Services, type InventoryStockAuditRecord } from "@/services";
 import { STOCK_AUDITS_RESOURCE } from "@/services/modules/inventory/stock-audits/stock-audits-constant";
 import { INVENTORY_QUERY_MODULE } from "@/services/shared/inventory";
 
 const AUDIT_ACTIONS = {
-  close: (id: string) => Services.stockAudits.closeAudit(id),
-  cancel: (id: string) => Services.stockAudits.cancelAudit(id),
+  close: (id: string) => Services.inventoryStockAudits.closeAudit(id),
+  cancel: (id: string) => Services.inventoryStockAudits.cancelAudit(id),
 };
 
 export interface AuditConfirmDialogProps {
   action: keyof typeof AUDIT_ACTIONS;
-  audit: StockAuditRecord;
+  audit: InventoryStockAuditRecord;
   onOpenChange: (open: boolean) => void;
   /** Called once the server has ended it. */
   onEnded: () => void;
@@ -43,7 +43,7 @@ export function AuditConfirmDialog({
   // The page's own read, made again: closing goes by what is stored now.
   const live = useQuery({
     queryKey: queryKeys.detail(INVENTORY_QUERY_MODULE, STOCK_AUDITS_RESOURCE, audit.id),
-    queryFn: () => Services.stockAudits.fetchAudit(audit.id),
+    queryFn: () => Services.inventoryStockAudits.fetchAudit(audit.id),
     staleTime: 0,
   });
   const isChecking = action === "close" && !live.isFetchedAfterMount;
@@ -73,7 +73,7 @@ export function AuditConfirmDialog({
       confirmLabel={t(`${action}.confirm`)}
       {...(action === "cancel" ? { variant: "destructive" as const } : {})}
       isPending={isPending}
-      confirmDisabled={isChecking}
+      isConfirmDisabled={isChecking}
       error={error ?? undefined}
       onConfirm={confirm}
     >

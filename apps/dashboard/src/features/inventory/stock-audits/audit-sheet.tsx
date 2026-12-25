@@ -12,7 +12,11 @@ import { UnsavedChangesGuard } from "@/features/inventory/shared/unsaved-changes
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { formatDate } from "@/lib/helpers";
 import { hasPermission } from "@/lib/permissions";
-import type { StockAuditItemRecord, StockAuditRecord, WholeList } from "@/services";
+import type {
+  InventoryStockAuditItemRecord,
+  InventoryStockAuditRecord,
+  WholeList,
+} from "@/services";
 import { AuditConfirmDialog } from "./audit-confirm-dialog";
 import { CountSheet } from "./count-sheet";
 import { LostCounts } from "./lost-counts";
@@ -20,8 +24,8 @@ import { StockAuditStatusBadge } from "./stock-audit-status-badge";
 import { useCountSheet } from "./use-count-sheet";
 
 export interface AuditSheetProps {
-  audit: StockAuditRecord;
-  lines: WholeList<StockAuditItemRecord>;
+  audit: InventoryStockAuditRecord;
+  lines: WholeList<InventoryStockAuditItemRecord>;
 }
 
 /**

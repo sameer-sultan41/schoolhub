@@ -46,6 +46,8 @@ function job(overrides: Partial<BackgroundJobRecord>): BackgroundJobRecord {
     progress: 100,
     result: null,
     error: null,
+    created_at: "2026-12-26T09:00:00Z",
+    started_at: "2026-12-26T09:00:01Z",
     ...overrides,
   };
 }

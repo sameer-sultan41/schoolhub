@@ -21,10 +21,12 @@ from typing import NamedTuple
 from django.db.models import Count, Min, Prefetch, Sum
 
 from apps.attendance import services as attendance_services
+from apps.certificates_documents.features import CERTIFICATES_FEATURE
 from apps.communication.features import FEATURE as COMMUNICATION_FEATURE
 from apps.communication.threads.services.access import unread_thread_count
 from apps.examinations import services as examinations_services
 from apps.fees_finance import services as fees_services
+from apps.library.features import FEATURE as LIBRARY_FEATURE
 from apps.student_management.models import EnrollmentStatus, Student, StudentEnrollment
 from core.notifications.services import unread_notification_count
 from core.rbac.permissions import (
@@ -52,6 +54,8 @@ MODULE_CARDS: dict[str, ModuleCard] = {
     "examinations": ModuleCard(examinations_services.RESULT_VIEW_KEY, "module.examinations"),
     "communication": ModuleCard("communication.thread.view", COMMUNICATION_FEATURE),
     "timetable": ModuleCard("timetable.timetable.view", "module.timetable"),
+    "library": ModuleCard("library.issue.view", LIBRARY_FEATURE),
+    "certificates": ModuleCard("certificates.certificate.request", CERTIFICATES_FEATURE),
 }
 
 

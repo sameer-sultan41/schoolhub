@@ -8,7 +8,7 @@ import {
   startAudit,
 } from "./stock-audits-service";
 
-export const StockAuditsService = {
+export const InventoryStockAuditsService = {
   fetchAuditPage,
   fetchAudit,
   fetchAuditItems,
@@ -18,10 +18,10 @@ export const StockAuditsService = {
   cancelAudit,
 };
 export type {
-  StockAuditInput,
-  StockAuditItemRecord,
-  StockAuditQuery,
-  StockAuditRecord,
-  StockAuditStatus,
+  InventoryStockAuditInput,
+  InventoryStockAuditItemRecord,
+  InventoryStockAuditQuery,
+  InventoryStockAuditRecord,
+  InventoryStockAuditStatus,
   StockCountLine,
 } from "./stock-audits-type";

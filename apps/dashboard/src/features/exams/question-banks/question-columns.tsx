@@ -6,6 +6,7 @@ import type { ColumnDef } from "@tanstack/react-table";
 import { Badge, Button, Skeleton } from "@schoolhub/ui";
 import { CircleCheck, Hourglass, ShieldCheck } from "lucide-react";
 
+import { AiGeneratedBadge } from "@/components/ai-generated-badge";
 import { RowEditRemoveActions } from "@/components/row-edit-remove-actions";
 import { EMPTY_VALUE } from "@/lib/constants";
 import type { QuestionRecord } from "@/services";
@@ -16,7 +17,6 @@ import {
   QUESTIONS_ACTIONS_COLUMN_ID,
 } from "@/services/modules/question-banks/question-banks-constant";
 import { isAwaitingApproval } from "@/services/modules/question-banks/question-banks-helper";
-import { AiGeneratedBadge } from "./ai-generated-badge";
 
 export interface QuestionRowActions {
   canUpdate: boolean;

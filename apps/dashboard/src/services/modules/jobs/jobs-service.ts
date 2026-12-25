@@ -27,6 +27,9 @@ export interface BackgroundJobRecord {
   progress: number;
   result: Record<string, unknown> | null;
   error: string | null;
+  created_at: string;
+  /** Null until a worker takes the job. A worker that was killed leaves its job `running`. */
+  started_at: string | null;
 }
 
 /** One failed row from a bulk import — `import_staff_row`'s return shape, verbatim
@@ -50,6 +53,9 @@ export interface ImportJobResult {
   succeeded: number;
   failed: number;
   errors: ImportRowError[];
+  /** Rows that were already there, with their reasons: only the library's import reports them. */
+  skipped?: number;
+  skipped_rows?: ImportRowError[];
 }
 
 /** A finished export job's `result` — `{result_file_id}`, the same shape every

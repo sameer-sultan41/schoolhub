@@ -6,15 +6,15 @@ import { isQuantity, toHundredths, toQuantityInput } from "@/services/shared/qua
 import { STOCK_AUDIT_STATUSES } from "./stock-audits-constant";
 import { countDraftSchema, type StartAuditFormValues } from "./stock-audits.schema";
 import type {
-  StockAuditInput,
-  StockAuditItemRecord,
-  StockAuditQuery,
+  InventoryStockAuditInput,
+  InventoryStockAuditItemRecord,
+  InventoryStockAuditQuery,
   StockCountLine,
 } from "./stock-audits-type";
 
 /** The stock counts' pure helpers: plain data in, plain data out. */
 
-export function toStockAuditQueryParams(query: StockAuditQuery): QueryParams {
+export function toStockAuditQueryParams(query: InventoryStockAuditQuery): QueryParams {
   return toInventoryQueryParams(query, { status: query.status, campus_id: query.campusId });
 }
 
@@ -29,7 +29,7 @@ export function toAuditFilterQuery(filters: Record<"status" | "campus", string>)
   };
 }
 
-export function buildStartAuditInput(values: StartAuditFormValues): StockAuditInput {
+export function buildStartAuditInput(values: StartAuditFormValues): InventoryStockAuditInput {
   return { campus_id: values.campus_id, asset_category_id: values.asset_category_id || null };
 }
 
@@ -42,13 +42,13 @@ export interface CountEdit {
 export type CountEdits = Readonly<Record<string, CountEdit>>;
 
 /** The count as its input shows it; blank means not counted, which is not zero. */
-export function savedCount(item: StockAuditItemRecord): string {
+export function savedCount(item: InventoryStockAuditItemRecord): string {
   return item.counted_quantity === null ? "" : toQuantityInput(item.counted_quantity);
 }
 
 /** Whether `value` says something else than the saved count ("5" and "5.00" say the same). */
 export function isCountChanged(
-  item: Pick<StockAuditItemRecord, "counted_quantity">,
+  item: Pick<InventoryStockAuditItemRecord, "counted_quantity">,
   value: string,
 ): boolean {
   if (value.trim() === "") return item.counted_quantity !== null;
@@ -64,7 +64,7 @@ export function isCountInvalid(value: string): boolean {
 
 /** The changed lines to send; a cleared one goes as `null`. */
 export function toCountLines(
-  items: readonly StockAuditItemRecord[],
+  items: readonly InventoryStockAuditItemRecord[],
   edits: CountEdits,
 ): StockCountLine[] {
   return items.flatMap((item) => {
@@ -75,7 +75,10 @@ export function toCountLines(
 }
 
 /** Whether someone else stored another count since this one was typed, so saving would replace it. */
-export function isCountConflict(item: StockAuditItemRecord, edit: CountEdit | undefined): boolean {
+export function isCountConflict(
+  item: InventoryStockAuditItemRecord,
+  edit: CountEdit | undefined,
+): boolean {
   if (edit === undefined || !isCountChanged(item, edit.value)) return false;
   if (item.counted_quantity === null || edit.from === null) {
     return item.counted_quantity !== edit.from;
@@ -86,7 +89,7 @@ export function isCountConflict(item: StockAuditItemRecord, edit: CountEdit | un
 /** `edits` that still say something else than the counts just read, and than the ones they were
  * typed over: a count typed back is no edit, whatever is stored since. */
 export function changedEdits(
-  items: readonly StockAuditItemRecord[],
+  items: readonly InventoryStockAuditItemRecord[],
   edits: CountEdits,
 ): CountEdits {
   const byId = new Map(items.map((item) => [item.stock_item_id, item]));
@@ -105,9 +108,9 @@ export function changedEdits(
 /** `items` with a stored batch in them. The balance each was compared with is the server's to
  * say, so it stays unknown until the next read. */
 export function withSavedLines(
-  items: readonly StockAuditItemRecord[],
+  items: readonly InventoryStockAuditItemRecord[],
   lines: readonly StockCountLine[],
-): StockAuditItemRecord[] {
+): InventoryStockAuditItemRecord[] {
   const counts = new Map(lines.map((line) => [line.stock_item_id, line.counted_quantity]));
   return items.map((item) => {
     const counted = counts.get(item.stock_item_id);

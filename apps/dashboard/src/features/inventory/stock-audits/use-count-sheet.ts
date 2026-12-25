@@ -12,8 +12,8 @@ import { queryKeys } from "@/lib/query-client";
 import {
   ApiError,
   Services,
-  type StockAuditItemRecord,
-  type StockAuditRecord,
+  type InventoryStockAuditItemRecord,
+  type InventoryStockAuditRecord,
   type StockCountLine,
   type WholeList,
 } from "@/services";
@@ -38,7 +38,7 @@ import { useCountDraft } from "./use-count-draft";
 export function countSheetQuery(auditId: string) {
   return queryOptions({
     queryKey: queryKeys.list(INVENTORY_QUERY_MODULE, STOCK_AUDIT_ITEMS_RESOURCE, { auditId }),
-    queryFn: () => Services.stockAudits.fetchAuditItems(auditId),
+    queryFn: () => Services.inventoryStockAudits.fetchAuditItems(auditId),
   });
 }
 
@@ -53,8 +53,8 @@ const omit = <T>(record: Readonly<Record<string, T>>, id: string): Record<string
  * save with the rest still typed.
  */
 export function useCountSheet(
-  audit: Pick<StockAuditRecord, "id" | "status">,
-  items: readonly StockAuditItemRecord[],
+  audit: Pick<InventoryStockAuditRecord, "id" | "status">,
+  items: readonly InventoryStockAuditItemRecord[],
 ) {
   const auditId = audit.id;
   const t = useTranslations("inventory.stockAudits.sheet");
@@ -97,7 +97,7 @@ export function useCountSheet(
   const conflictError =
     undecidedIds.length > 0 ? t("conflicts", { names: namesOf(undecidedIds) }) : null;
 
-  function setCount(item: StockAuditItemRecord, value: string) {
+  function setCount(item: InventoryStockAuditItemRecord, value: string) {
     const id = item.stock_item_id;
     setEdits((current) => ({
       ...current,
@@ -107,7 +107,7 @@ export function useCountSheet(
   }
 
   /** Lets the count typed replace the one stored since. */
-  function keepCount(item: StockAuditItemRecord) {
+  function keepCount(item: InventoryStockAuditItemRecord) {
     const id = item.stock_item_id;
     setEdits((current) =>
       current[id] ? { ...current, [id]: { ...current[id], from: item.counted_quantity } } : current,
@@ -115,17 +115,17 @@ export function useCountSheet(
   }
 
   /** Puts the stored count back. */
-  function undoCount(item: StockAuditItemRecord) {
+  function undoCount(item: InventoryStockAuditItemRecord) {
     setEdits((current) => omit(current, item.stock_item_id));
     setLineErrors((current) => omit(current, item.stock_item_id));
   }
 
   async function storeBatch(batch: StockCountLine[]) {
-    const saved = await Services.stockAudits.saveCounts(auditId, batch);
+    const saved = await Services.inventoryStockAudits.saveCounts(auditId, batch);
     const { queryKey } = countSheetQuery(auditId);
     // A read already on its way would put the old counts back over the stored ones.
     await queryClient.cancelQueries({ queryKey });
-    queryClient.setQueryData<WholeList<StockAuditItemRecord>>(
+    queryClient.setQueryData<WholeList<InventoryStockAuditItemRecord>>(
       queryKey,
       (sheet) => sheet && { ...sheet, items: withSavedLines(sheet.items, batch) },
     );
