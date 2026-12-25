@@ -22,9 +22,9 @@ export function NoteDialog({
       refreshOnRefusal
       queryModule={INVENTORY_QUERY_MODULE}
       knownFields={NOTE_FIELDS}
-      action={async (note) => {
+      action={async (note, idempotencyKey) => {
         try {
-          return await action(note);
+          return await action(note, idempotencyKey);
         } catch (error) {
           throw rekeyFieldErrors(error, (field) =>
             field === "decision_note" ? "reason" : undefined,
