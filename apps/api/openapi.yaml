@@ -2900,6 +2900,1340 @@ paths:
               schema:
                 $ref: '#/components/schemas/RefreshResponse'
           description: ''
+  /api/v1/book-categories:
+    get:
+      operationId: book_categories_list
+      description: |-
+        Applies tenant + record-scope narrowing and writes audit entries.
+
+        Subclasses declare::
+
+            required_feature = "module.students"   # optional; None means "core, ungated"
+            required_permission = "students.student.view"
+            required_permission_map = {"create": "students.student.create", ...}
+            scope_own_field = "user_id"      # optional, the simple `own` record scope
+            scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+
+        ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+        docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+        ahead of the feature-level (permission-key) check, and DRF evaluates
+        ``permission_classes`` in list order.
+
+        ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+        means more than one column — a guardian's own children, say — the model
+        declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+        it, the same way ``filter_assigned_to_user`` already works for
+        ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+
+        ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+        resource in a module tends to have — a child table (a student's guardians,
+        documents, …) has no such column of its own. Getting this wrong is not a
+        narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+        whatever this names, so a table without that column raises ``FieldError``
+        for every campus-scoped user the moment they hit the endpoint — override it
+        per child viewset rather than leaving the default.
+
+        A route whose declaration is not the read key (an update, a delete, a colon
+        action) is scoped by the read key and then by its own, so its target must be
+        one the caller may read as well as act on. The read key is
+        ``required_permission`` unless ``scope_read_permission`` names another, and
+        ``scope_read_exempt_actions`` lists any action with no read requirement.
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: parent_id
+        schema:
+          type: string
+          format: uuid
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - book-categories
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedBookCategoryList'
+          description: ''
+    post:
+      operationId: book_categories_create
+      description: |-
+        Applies tenant + record-scope narrowing and writes audit entries.
+
+        Subclasses declare::
+
+            required_feature = "module.students"   # optional; None means "core, ungated"
+            required_permission = "students.student.view"
+            required_permission_map = {"create": "students.student.create", ...}
+            scope_own_field = "user_id"      # optional, the simple `own` record scope
+            scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+
+        ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+        docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+        ahead of the feature-level (permission-key) check, and DRF evaluates
+        ``permission_classes`` in list order.
+
+        ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+        means more than one column — a guardian's own children, say — the model
+        declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+        it, the same way ``filter_assigned_to_user`` already works for
+        ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+
+        ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+        resource in a module tends to have — a child table (a student's guardians,
+        documents, …) has no such column of its own. Getting this wrong is not a
+        narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+        whatever this names, so a table without that column raises ``FieldError``
+        for every campus-scoped user the moment they hit the endpoint — override it
+        per child viewset rather than leaving the default.
+
+        A route whose declaration is not the read key (an update, a delete, a colon
+        action) is scoped by the read key and then by its own, so its target must be
+        one the caller may read as well as act on. The read key is
+        ``required_permission`` unless ``scope_read_permission`` names another, and
+        ``scope_read_exempt_actions`` lists any action with no read requirement.
+      tags:
+      - book-categories
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BookCategory'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/BookCategory'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/BookCategory'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookCategory'
+          description: ''
+  /api/v1/book-categories/{id}:
+    get:
+      operationId: book_categories_retrieve
+      description: |-
+        Applies tenant + record-scope narrowing and writes audit entries.
+
+        Subclasses declare::
+
+            required_feature = "module.students"   # optional; None means "core, ungated"
+            required_permission = "students.student.view"
+            required_permission_map = {"create": "students.student.create", ...}
+            scope_own_field = "user_id"      # optional, the simple `own` record scope
+            scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+
+        ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+        docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+        ahead of the feature-level (permission-key) check, and DRF evaluates
+        ``permission_classes`` in list order.
+
+        ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+        means more than one column — a guardian's own children, say — the model
+        declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+        it, the same way ``filter_assigned_to_user`` already works for
+        ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+
+        ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+        resource in a module tends to have — a child table (a student's guardians,
+        documents, …) has no such column of its own. Getting this wrong is not a
+        narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+        whatever this names, so a table without that column raises ``FieldError``
+        for every campus-scoped user the moment they hit the endpoint — override it
+        per child viewset rather than leaving the default.
+
+        A route whose declaration is not the read key (an update, a delete, a colon
+        action) is scoped by the read key and then by its own, so its target must be
+        one the caller may read as well as act on. The read key is
+        ``required_permission`` unless ``scope_read_permission`` names another, and
+        ``scope_read_exempt_actions`` lists any action with no read requirement.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this book category.
+        required: true
+      tags:
+      - book-categories
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookCategory'
+          description: ''
+    patch:
+      operationId: book_categories_partial_update
+      description: |-
+        Applies tenant + record-scope narrowing and writes audit entries.
+
+        Subclasses declare::
+
+            required_feature = "module.students"   # optional; None means "core, ungated"
+            required_permission = "students.student.view"
+            required_permission_map = {"create": "students.student.create", ...}
+            scope_own_field = "user_id"      # optional, the simple `own` record scope
+            scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+
+        ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+        docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+        ahead of the feature-level (permission-key) check, and DRF evaluates
+        ``permission_classes`` in list order.
+
+        ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+        means more than one column — a guardian's own children, say — the model
+        declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+        it, the same way ``filter_assigned_to_user`` already works for
+        ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+
+        ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+        resource in a module tends to have — a child table (a student's guardians,
+        documents, …) has no such column of its own. Getting this wrong is not a
+        narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+        whatever this names, so a table without that column raises ``FieldError``
+        for every campus-scoped user the moment they hit the endpoint — override it
+        per child viewset rather than leaving the default.
+
+        A route whose declaration is not the read key (an update, a delete, a colon
+        action) is scoped by the read key and then by its own, so its target must be
+        one the caller may read as well as act on. The read key is
+        ``required_permission`` unless ``scope_read_permission`` names another, and
+        ``scope_read_exempt_actions`` lists any action with no read requirement.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this book category.
+        required: true
+      tags:
+      - book-categories
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedBookCategory'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedBookCategory'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedBookCategory'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookCategory'
+          description: ''
+    delete:
+      operationId: book_categories_destroy
+      description: |-
+        Applies tenant + record-scope narrowing and writes audit entries.
+
+        Subclasses declare::
+
+            required_feature = "module.students"   # optional; None means "core, ungated"
+            required_permission = "students.student.view"
+            required_permission_map = {"create": "students.student.create", ...}
+            scope_own_field = "user_id"      # optional, the simple `own` record scope
+            scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+
+        ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+        docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+        ahead of the feature-level (permission-key) check, and DRF evaluates
+        ``permission_classes`` in list order.
+
+        ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+        means more than one column — a guardian's own children, say — the model
+        declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+        it, the same way ``filter_assigned_to_user`` already works for
+        ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+
+        ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+        resource in a module tends to have — a child table (a student's guardians,
+        documents, …) has no such column of its own. Getting this wrong is not a
+        narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+        whatever this names, so a table without that column raises ``FieldError``
+        for every campus-scoped user the moment they hit the endpoint — override it
+        per child viewset rather than leaving the default.
+
+        A route whose declaration is not the read key (an update, a delete, a colon
+        action) is scoped by the read key and then by its own, so its target must be
+        one the caller may read as well as act on. The read key is
+        ``required_permission`` unless ``scope_read_permission`` names another, and
+        ``scope_read_exempt_actions`` lists any action with no read requirement.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this book category.
+        required: true
+      tags:
+      - book-categories
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/book-copies:
+    get:
+      operationId: book_copies_list
+      description: |-
+        Applies tenant + record-scope narrowing and writes audit entries.
+
+        Subclasses declare::
+
+            required_feature = "module.students"   # optional; None means "core, ungated"
+            required_permission = "students.student.view"
+            required_permission_map = {"create": "students.student.create", ...}
+            scope_own_field = "user_id"      # optional, the simple `own` record scope
+            scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+
+        ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+        docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+        ahead of the feature-level (permission-key) check, and DRF evaluates
+        ``permission_classes`` in list order.
+
+        ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+        means more than one column — a guardian's own children, say — the model
+        declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+        it, the same way ``filter_assigned_to_user`` already works for
+        ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+
+        ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+        resource in a module tends to have — a child table (a student's guardians,
+        documents, …) has no such column of its own. Getting this wrong is not a
+        narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+        whatever this names, so a table without that column raises ``FieldError``
+        for every campus-scoped user the moment they hit the endpoint — override it
+        per child viewset rather than leaving the default.
+
+        A route whose declaration is not the read key (an update, a delete, a colon
+        action) is scoped by the read key and then by its own, so its target must be
+        one the caller may read as well as act on. The read key is
+        ``required_permission`` unless ``scope_read_permission`` names another, and
+        ``scope_read_exempt_actions`` lists any action with no read requirement.
+      parameters:
+      - in: query
+        name: book_title_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: campus_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: code
+        schema:
+          type: string
+        description: 'A scanned code: an exact barcode, or else an exact accession
+          number.'
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - available
+          - damaged
+          - issued
+          - lost
+          - reserved
+          - withdrawn
+        description: |-
+          * `available` - Available
+          * `issued` - Issued
+          * `reserved` - Reserved
+          * `lost` - Lost
+          * `damaged` - Damaged
+          * `withdrawn` - Withdrawn
+      tags:
+      - book-copies
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedBookCopyList'
+          description: ''
+    post:
+      operationId: book_copies_create
+      description: |-
+        Applies tenant + record-scope narrowing and writes audit entries.
+
+        Subclasses declare::
+
+            required_feature = "module.students"   # optional; None means "core, ungated"
+            required_permission = "students.student.view"
+            required_permission_map = {"create": "students.student.create", ...}
+            scope_own_field = "user_id"      # optional, the simple `own` record scope
+            scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+
+        ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+        docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+        ahead of the feature-level (permission-key) check, and DRF evaluates
+        ``permission_classes`` in list order.
+
+        ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+        means more than one column — a guardian's own children, say — the model
+        declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+        it, the same way ``filter_assigned_to_user`` already works for
+        ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+
+        ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+        resource in a module tends to have — a child table (a student's guardians,
+        documents, …) has no such column of its own. Getting this wrong is not a
+        narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+        whatever this names, so a table without that column raises ``FieldError``
+        for every campus-scoped user the moment they hit the endpoint — override it
+        per child viewset rather than leaving the default.
+
+        A route whose declaration is not the read key (an update, a delete, a colon
+        action) is scoped by the read key and then by its own, so its target must be
+        one the caller may read as well as act on. The read key is
+        ``required_permission`` unless ``scope_read_permission`` names another, and
+        ``scope_read_exempt_actions`` lists any action with no read requirement.
+      tags:
+      - book-copies
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BookCopy'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/BookCopy'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/BookCopy'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookCopy'
+          description: ''
+  /api/v1/book-copies/{id}:
+    get:
+      operationId: book_copies_retrieve
+      description: |-
+        Applies tenant + record-scope narrowing and writes audit entries.
+
+        Subclasses declare::
+
+            required_feature = "module.students"   # optional; None means "core, ungated"
+            required_permission = "students.student.view"
+            required_permission_map = {"create": "students.student.create", ...}
+            scope_own_field = "user_id"      # optional, the simple `own` record scope
+            scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+
+        ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+        docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+        ahead of the feature-level (permission-key) check, and DRF evaluates
+        ``permission_classes`` in list order.
+
+        ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+        means more than one column — a guardian's own children, say — the model
+        declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+        it, the same way ``filter_assigned_to_user`` already works for
+        ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+
+        ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+        resource in a module tends to have — a child table (a student's guardians,
+        documents, …) has no such column of its own. Getting this wrong is not a
+        narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+        whatever this names, so a table without that column raises ``FieldError``
+        for every campus-scoped user the moment they hit the endpoint — override it
+        per child viewset rather than leaving the default.
+
+        A route whose declaration is not the read key (an update, a delete, a colon
+        action) is scoped by the read key and then by its own, so its target must be
+        one the caller may read as well as act on. The read key is
+        ``required_permission`` unless ``scope_read_permission`` names another, and
+        ``scope_read_exempt_actions`` lists any action with no read requirement.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this book copy.
+        required: true
+      tags:
+      - book-copies
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookCopy'
+          description: ''
+    patch:
+      operationId: book_copies_partial_update
+      description: |-
+        Applies tenant + record-scope narrowing and writes audit entries.
+
+        Subclasses declare::
+
+            required_feature = "module.students"   # optional; None means "core, ungated"
+            required_permission = "students.student.view"
+            required_permission_map = {"create": "students.student.create", ...}
+            scope_own_field = "user_id"      # optional, the simple `own` record scope
+            scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+
+        ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+        docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+        ahead of the feature-level (permission-key) check, and DRF evaluates
+        ``permission_classes`` in list order.
+
+        ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+        means more than one column — a guardian's own children, say — the model
+        declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+        it, the same way ``filter_assigned_to_user`` already works for
+        ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+
+        ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+        resource in a module tends to have — a child table (a student's guardians,
+        documents, …) has no such column of its own. Getting this wrong is not a
+        narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+        whatever this names, so a table without that column raises ``FieldError``
+        for every campus-scoped user the moment they hit the endpoint — override it
+        per child viewset rather than leaving the default.
+
+        A route whose declaration is not the read key (an update, a delete, a colon
+        action) is scoped by the read key and then by its own, so its target must be
+        one the caller may read as well as act on. The read key is
+        ``required_permission`` unless ``scope_read_permission`` names another, and
+        ``scope_read_exempt_actions`` lists any action with no read requirement.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this book copy.
+        required: true
+      tags:
+      - book-copies
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedBookCopy'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedBookCopy'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedBookCopy'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookCopy'
+          description: ''
+  /api/v1/book-copies/{id}:issue:
+    post:
+      operationId: book_copies_:issue_create
+      description: Issue a copy to a member. Accepts `Idempotency-Key`.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - book-copies
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IssueCopy'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/IssueCopy'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/IssueCopy'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookIssue'
+          description: ''
+  /api/v1/book-copies:labels:
+    post:
+      operationId: book_copies:labels_create
+      description: '`202` + job; its PDF is read at `/library-exports/{job_id}:download`.'
+      summary: Print labels for the chosen copies as one PDF
+      tags:
+      - book-copies:labels
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CopyLabels'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CopyLabels'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CopyLabels'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '202':
+          description: A job resource; poll GET /jobs/{id}.
+  /api/v1/book-issues:
+    get:
+      operationId: book_issues_list
+      description: |-
+        Applies tenant + record-scope narrowing and writes audit entries.
+
+        Subclasses declare::
+
+            required_feature = "module.students"   # optional; None means "core, ungated"
+            required_permission = "students.student.view"
+            required_permission_map = {"create": "students.student.create", ...}
+            scope_own_field = "user_id"      # optional, the simple `own` record scope
+            scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+
+        ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+        docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+        ahead of the feature-level (permission-key) check, and DRF evaluates
+        ``permission_classes`` in list order.
+
+        ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+        means more than one column — a guardian's own children, say — the model
+        declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+        it, the same way ``filter_assigned_to_user`` already works for
+        ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+
+        ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+        resource in a module tends to have — a child table (a student's guardians,
+        documents, …) has no such column of its own. Getting this wrong is not a
+        narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+        whatever this names, so a table without that column raises ``FieldError``
+        for every campus-scoped user the moment they hit the endpoint — override it
+        per child viewset rather than leaving the default.
+
+        A route whose declaration is not the read key (an update, a delete, a colon
+        action) is scoped by the read key and then by its own, so its target must be
+        one the caller may read as well as act on. The read key is
+        ``required_permission`` unless ``scope_read_permission`` names another, and
+        ``scope_read_exempt_actions`` lists any action with no read requirement.
+      parameters:
+      - in: query
+        name: book_copy_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: book_title_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: due_before
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: member_id
+        schema:
+          type: string
+          format: uuid
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - issued
+          - lost
+          - overdue
+          - returned
+        description: |-
+          An open loan past its due date is `overdue`, never `issued`.
+
+          * `issued` - Issued
+          * `overdue` - Overdue
+          * `returned` - Returned
+          * `lost` - Lost
+      - in: query
+        name: student_id
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - book-issues
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedBookIssueList'
+          description: ''
+  /api/v1/book-issues/{id}:
+    get:
+      operationId: book_issues_retrieve
+      description: |-
+        Applies tenant + record-scope narrowing and writes audit entries.
+
+        Subclasses declare::
+
+            required_feature = "module.students"   # optional; None means "core, ungated"
+            required_permission = "students.student.view"
+            required_permission_map = {"create": "students.student.create", ...}
+            scope_own_field = "user_id"      # optional, the simple `own` record scope
+            scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+
+        ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+        docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+        ahead of the feature-level (permission-key) check, and DRF evaluates
+        ``permission_classes`` in list order.
+
+        ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+        means more than one column — a guardian's own children, say — the model
+        declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+        it, the same way ``filter_assigned_to_user`` already works for
+        ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+
+        ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+        resource in a module tends to have — a child table (a student's guardians,
+        documents, …) has no such column of its own. Getting this wrong is not a
+        narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+        whatever this names, so a table without that column raises ``FieldError``
+        for every campus-scoped user the moment they hit the endpoint — override it
+        per child viewset rather than leaving the default.
+
+        A route whose declaration is not the read key (an update, a delete, a colon
+        action) is scoped by the read key and then by its own, so its target must be
+        one the caller may read as well as act on. The read key is
+        ``required_permission`` unless ``scope_read_permission`` names another, and
+        ``scope_read_exempt_actions`` lists any action with no read requirement.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this book issue.
+        required: true
+      tags:
+      - book-issues
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookIssue'
+          description: ''
+  /api/v1/book-issues/{id}:mark-lost:
+    post:
+      operationId: book_issues_:mark_lost_create
+      description: Record that the member lost the book. The copy leaves circulation.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - book-issues
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookIssue'
+          description: ''
+  /api/v1/book-issues/{id}:renew:
+    post:
+      operationId: book_issues_:renew_create
+      description: Renew a loan from today. Accepts `Idempotency-Key`.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - book-issues
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookIssue'
+          description: ''
+  /api/v1/book-issues/{id}:return:
+    post:
+      operationId: book_issues_:return_create
+      description: Return a copy in the condition given. Accepts `Idempotency-Key`.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - book-issues
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReturnCopy'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ReturnCopy'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ReturnCopy'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookIssue'
+          description: ''
+  /api/v1/book-titles:
+    get:
+      operationId: book_titles_list
+      description: |-
+        Applies tenant + record-scope narrowing and writes audit entries.
+
+        Subclasses declare::
+
+            required_feature = "module.students"   # optional; None means "core, ungated"
+            required_permission = "students.student.view"
+            required_permission_map = {"create": "students.student.create", ...}
+            scope_own_field = "user_id"      # optional, the simple `own` record scope
+            scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+
+        ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+        docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+        ahead of the feature-level (permission-key) check, and DRF evaluates
+        ``permission_classes`` in list order.
+
+        ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+        means more than one column — a guardian's own children, say — the model
+        declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+        it, the same way ``filter_assigned_to_user`` already works for
+        ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+
+        ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+        resource in a module tends to have — a child table (a student's guardians,
+        documents, …) has no such column of its own. Getting this wrong is not a
+        narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+        whatever this names, so a table without that column raises ``FieldError``
+        for every campus-scoped user the moment they hit the endpoint — override it
+        per child viewset rather than leaving the default.
+
+        A route whose declaration is not the read key (an update, a delete, a colon
+        action) is scoped by the read key and then by its own, so its target must be
+        one the caller may read as well as act on. The read key is
+        ``required_permission`` unless ``scope_read_permission`` names another, and
+        ``scope_read_exempt_actions`` lists any action with no read requirement.
+      parameters:
+      - in: query
+        name: available
+        schema:
+          type: boolean
+      - in: query
+        name: category_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: language
+        schema:
+          type: string
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - book-titles
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedBookTitleList'
+          description: ''
+    post:
+      operationId: book_titles_create
+      description: |-
+        Applies tenant + record-scope narrowing and writes audit entries.
+
+        Subclasses declare::
+
+            required_feature = "module.students"   # optional; None means "core, ungated"
+            required_permission = "students.student.view"
+            required_permission_map = {"create": "students.student.create", ...}
+            scope_own_field = "user_id"      # optional, the simple `own` record scope
+            scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+
+        ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+        docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+        ahead of the feature-level (permission-key) check, and DRF evaluates
+        ``permission_classes`` in list order.
+
+        ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+        means more than one column — a guardian's own children, say — the model
+        declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+        it, the same way ``filter_assigned_to_user`` already works for
+        ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+
+        ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+        resource in a module tends to have — a child table (a student's guardians,
+        documents, …) has no such column of its own. Getting this wrong is not a
+        narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+        whatever this names, so a table without that column raises ``FieldError``
+        for every campus-scoped user the moment they hit the endpoint — override it
+        per child viewset rather than leaving the default.
+
+        A route whose declaration is not the read key (an update, a delete, a colon
+        action) is scoped by the read key and then by its own, so its target must be
+        one the caller may read as well as act on. The read key is
+        ``required_permission`` unless ``scope_read_permission`` names another, and
+        ``scope_read_exempt_actions`` lists any action with no read requirement.
+      tags:
+      - book-titles
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BookTitle'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/BookTitle'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/BookTitle'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookTitle'
+          description: ''
+  /api/v1/book-titles/{id}:
+    get:
+      operationId: book_titles_retrieve
+      description: |-
+        Applies tenant + record-scope narrowing and writes audit entries.
+
+        Subclasses declare::
+
+            required_feature = "module.students"   # optional; None means "core, ungated"
+            required_permission = "students.student.view"
+            required_permission_map = {"create": "students.student.create", ...}
+            scope_own_field = "user_id"      # optional, the simple `own` record scope
+            scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+
+        ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+        docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+        ahead of the feature-level (permission-key) check, and DRF evaluates
+        ``permission_classes`` in list order.
+
+        ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+        means more than one column — a guardian's own children, say — the model
+        declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+        it, the same way ``filter_assigned_to_user`` already works for
+        ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+
+        ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+        resource in a module tends to have — a child table (a student's guardians,
+        documents, …) has no such column of its own. Getting this wrong is not a
+        narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+        whatever this names, so a table without that column raises ``FieldError``
+        for every campus-scoped user the moment they hit the endpoint — override it
+        per child viewset rather than leaving the default.
+
+        A route whose declaration is not the read key (an update, a delete, a colon
+        action) is scoped by the read key and then by its own, so its target must be
+        one the caller may read as well as act on. The read key is
+        ``required_permission`` unless ``scope_read_permission`` names another, and
+        ``scope_read_exempt_actions`` lists any action with no read requirement.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this book title.
+        required: true
+      tags:
+      - book-titles
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookTitle'
+          description: ''
+    patch:
+      operationId: book_titles_partial_update
+      description: |-
+        Applies tenant + record-scope narrowing and writes audit entries.
+
+        Subclasses declare::
+
+            required_feature = "module.students"   # optional; None means "core, ungated"
+            required_permission = "students.student.view"
+            required_permission_map = {"create": "students.student.create", ...}
+            scope_own_field = "user_id"      # optional, the simple `own` record scope
+            scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+
+        ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+        docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+        ahead of the feature-level (permission-key) check, and DRF evaluates
+        ``permission_classes`` in list order.
+
+        ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+        means more than one column — a guardian's own children, say — the model
+        declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+        it, the same way ``filter_assigned_to_user`` already works for
+        ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+
+        ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+        resource in a module tends to have — a child table (a student's guardians,
+        documents, …) has no such column of its own. Getting this wrong is not a
+        narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+        whatever this names, so a table without that column raises ``FieldError``
+        for every campus-scoped user the moment they hit the endpoint — override it
+        per child viewset rather than leaving the default.
+
+        A route whose declaration is not the read key (an update, a delete, a colon
+        action) is scoped by the read key and then by its own, so its target must be
+        one the caller may read as well as act on. The read key is
+        ``required_permission`` unless ``scope_read_permission`` names another, and
+        ``scope_read_exempt_actions`` lists any action with no read requirement.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this book title.
+        required: true
+      tags:
+      - book-titles
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedBookTitle'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedBookTitle'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedBookTitle'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookTitle'
+          description: ''
+    delete:
+      operationId: book_titles_destroy
+      description: |-
+        Applies tenant + record-scope narrowing and writes audit entries.
+
+        Subclasses declare::
+
+            required_feature = "module.students"   # optional; None means "core, ungated"
+            required_permission = "students.student.view"
+            required_permission_map = {"create": "students.student.create", ...}
+            scope_own_field = "user_id"      # optional, the simple `own` record scope
+            scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+
+        ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+        docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+        ahead of the feature-level (permission-key) check, and DRF evaluates
+        ``permission_classes`` in list order.
+
+        ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+        means more than one column — a guardian's own children, say — the model
+        declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+        it, the same way ``filter_assigned_to_user`` already works for
+        ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+
+        ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+        resource in a module tends to have — a child table (a student's guardians,
+        documents, …) has no such column of its own. Getting this wrong is not a
+        narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+        whatever this names, so a table without that column raises ``FieldError``
+        for every campus-scoped user the moment they hit the endpoint — override it
+        per child viewset rather than leaving the default.
+
+        A route whose declaration is not the read key (an update, a delete, a colon
+        action) is scoped by the read key and then by its own, so its target must be
+        one the caller may read as well as act on. The read key is
+        ``required_permission`` unless ``scope_read_permission`` names another, and
+        ``scope_read_exempt_actions`` lists any action with no read requirement.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this book title.
+        required: true
+      tags:
+      - book-titles
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/book-titles/{id}:merge:
+    post:
+      operationId: book_titles_:merge_create
+      description: Move another title's copies here and delete that title. This title's
+        fields stay.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - book-titles
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MergeTitle'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/MergeTitle'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/MergeTitle'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookTitle'
+          description: ''
+  /api/v1/book-titles:ask:
+    post:
+      operationId: book_titles:ask_create
+      description: |-
+        The first page of titles for the filters AI read in the question.
+
+        When AI cannot answer, or is unsure, the question itself is the search text and
+        `used_fallback` is true. 403 when the feature is off for the school.
+      summary: Search the catalogue with a question
+      tags:
+      - book-titles:ask
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BookTitleAsk'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookTitleAskResponse'
+          description: ''
+  /api/v1/book-titles:export:
+    post:
+      operationId: book_titles:export_create
+      description: '`POST /book-titles:export` -> `202` + job.'
+      summary: Export titles and copies as CSV or XLSX
+      tags:
+      - book-titles:export
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BookTitleExport'
+      security:
+      - jwtAuth: []
+      responses:
+        '202':
+          description: A job resource; poll GET /jobs/{id}.
+  /api/v1/book-titles:import:
+    post:
+      operationId: book_titles:import_create
+      description: '`POST /book-titles:import` -> `202` + job.'
+      summary: Bulk-import titles and copies from a CSV or .xlsx file
+      tags:
+      - book-titles:import
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/BookTitleImportRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '202':
+          description: A job resource; poll GET /jobs/{id}.
   /api/v1/broadcasts:emergency:
     post:
       operationId: broadcasts:emergency_create
@@ -12609,6 +13943,991 @@ paths:
               schema:
                 $ref: '#/components/schemas/PaginatedLedgerEntryList'
           description: ''
+  /api/v1/library-catalogue:
+    get:
+      operationId: library_catalogue_list
+      description: |-
+        Applies tenant + record-scope narrowing and writes audit entries.
+
+        Subclasses declare::
+
+            required_feature = "module.students"   # optional; None means "core, ungated"
+            required_permission = "students.student.view"
+            required_permission_map = {"create": "students.student.create", ...}
+            scope_own_field = "user_id"      # optional, the simple `own` record scope
+            scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+
+        ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+        docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+        ahead of the feature-level (permission-key) check, and DRF evaluates
+        ``permission_classes`` in list order.
+
+        ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+        means more than one column — a guardian's own children, say — the model
+        declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+        it, the same way ``filter_assigned_to_user`` already works for
+        ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+
+        ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+        resource in a module tends to have — a child table (a student's guardians,
+        documents, …) has no such column of its own. Getting this wrong is not a
+        narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+        whatever this names, so a table without that column raises ``FieldError``
+        for every campus-scoped user the moment they hit the endpoint — override it
+        per child viewset rather than leaving the default.
+
+        A route whose declaration is not the read key (an update, a delete, a colon
+        action) is scoped by the read key and then by its own, so its target must be
+        one the caller may read as well as act on. The read key is
+        ``required_permission`` unless ``scope_read_permission`` names another, and
+        ``scope_read_exempt_actions`` lists any action with no read requirement.
+      parameters:
+      - in: query
+        name: available
+        schema:
+          type: boolean
+      - in: query
+        name: category_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: language
+        schema:
+          type: string
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - library-catalogue
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedLibraryCatalogueList'
+          description: ''
+  /api/v1/library-exports/{id}:download:
+    post:
+      operationId: library_exports_:download_create
+      description: 'Only the requester''s own jobs: a file holds what their campuses
+        let them read.'
+      summary: A signed link to your finished catalogue export, report export or label
+        sheet
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - library-exports
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttachmentDownload'
+          description: ''
+        '409':
+          description: 'conflict: the job has not succeeded.'
+  /api/v1/library-fines:
+    get:
+      operationId: library_fines_list
+      description: '`/library-fines`: what students owe the library for late, damaged
+        and lost books.'
+      parameters:
+      - in: query
+        name: book_issue_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: fine_type
+        schema:
+          type: string
+          enum:
+          - damage
+          - lost
+          - overdue
+        description: |-
+          * `overdue` - Overdue
+          * `lost` - Lost
+          * `damage` - Damage
+      - in: query
+        name: member_id
+        schema:
+          type: string
+          format: uuid
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - paid
+          - pending
+          - posted
+          - waived
+        description: |-
+          The status shown: a posted fine is `paid` or `waived` once finance says so.
+
+          * `pending` - Pending
+          * `posted` - Posted
+          * `paid` - Paid
+          * `waived` - Waived
+      - in: query
+        name: student_id
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - library-fines
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedLibraryFineReadList'
+          description: ''
+    post:
+      operationId: library_fines_create
+      description: Charge a student for a damaged or lost book.
+      tags:
+      - library-fines
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssessFine'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AssessFine'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AssessFine'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LibraryFine'
+          description: ''
+  /api/v1/library-fines/{id}:
+    get:
+      operationId: library_fines_retrieve
+      description: '`/library-fines`: what students owe the library for late, damaged
+        and lost books.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this library fine.
+        required: true
+      tags:
+      - library-fines
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LibraryFineRead'
+          description: ''
+    patch:
+      operationId: library_fines_partial_update
+      description: Change a pending fine's amount.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this library fine.
+        required: true
+      tags:
+      - library-fines
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedUpdateFine'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedUpdateFine'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedUpdateFine'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LibraryFine'
+          description: ''
+  /api/v1/library-fines/{id}:post:
+    post:
+      operationId: library_fines_:post_create
+      description: Post a pending fine to the student's fees. Accepts `Idempotency-Key`.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - library-fines
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LibraryFine'
+          description: ''
+  /api/v1/library-fines/{id}:waive:
+    post:
+      operationId: library_fines_:waive_create
+      description: |-
+        Waive a pending fine. Whoever set its amount may not. An overdue fine only once its
+        book is returned or marked lost.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - library-fines
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WaiveFine'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/WaiveFine'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/WaiveFine'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LibraryFine'
+          description: ''
+  /api/v1/library-members:
+    get:
+      operationId: library_members_list
+      description: |-
+        Applies tenant + record-scope narrowing and writes audit entries.
+
+        Subclasses declare::
+
+            required_feature = "module.students"   # optional; None means "core, ungated"
+            required_permission = "students.student.view"
+            required_permission_map = {"create": "students.student.create", ...}
+            scope_own_field = "user_id"      # optional, the simple `own` record scope
+            scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+
+        ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+        docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+        ahead of the feature-level (permission-key) check, and DRF evaluates
+        ``permission_classes`` in list order.
+
+        ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+        means more than one column — a guardian's own children, say — the model
+        declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+        it, the same way ``filter_assigned_to_user`` already works for
+        ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+
+        ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+        resource in a module tends to have — a child table (a student's guardians,
+        documents, …) has no such column of its own. Getting this wrong is not a
+        narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+        whatever this names, so a table without that column raises ``FieldError``
+        for every campus-scoped user the moment they hit the endpoint — override it
+        per child viewset rather than leaving the default.
+
+        A route whose declaration is not the read key (an update, a delete, a colon
+        action) is scoped by the read key and then by its own, so its target must be
+        one the caller may read as well as act on. The read key is
+        ``required_permission`` unless ``scope_read_permission`` names another, and
+        ``scope_read_exempt_actions`` lists any action with no read requirement.
+      parameters:
+      - in: query
+        name: member_no
+        schema:
+          type: string
+        description: The exact member number, in any case.
+      - in: query
+        name: member_type
+        schema:
+          type: string
+          enum:
+          - staff
+          - student
+        description: |-
+          * `student` - Student
+          * `staff` - Staff
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - active
+          - closed
+          - suspended
+        description: |-
+          * `active` - Active
+          * `suspended` - Suspended
+          * `closed` - Closed
+      tags:
+      - library-members
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedLibraryMemberList'
+          description: ''
+    post:
+      operationId: library_members_create
+      description: |-
+        Applies tenant + record-scope narrowing and writes audit entries.
+
+        Subclasses declare::
+
+            required_feature = "module.students"   # optional; None means "core, ungated"
+            required_permission = "students.student.view"
+            required_permission_map = {"create": "students.student.create", ...}
+            scope_own_field = "user_id"      # optional, the simple `own` record scope
+            scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+
+        ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+        docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+        ahead of the feature-level (permission-key) check, and DRF evaluates
+        ``permission_classes`` in list order.
+
+        ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+        means more than one column — a guardian's own children, say — the model
+        declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+        it, the same way ``filter_assigned_to_user`` already works for
+        ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+
+        ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+        resource in a module tends to have — a child table (a student's guardians,
+        documents, …) has no such column of its own. Getting this wrong is not a
+        narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+        whatever this names, so a table without that column raises ``FieldError``
+        for every campus-scoped user the moment they hit the endpoint — override it
+        per child viewset rather than leaving the default.
+
+        A route whose declaration is not the read key (an update, a delete, a colon
+        action) is scoped by the read key and then by its own, so its target must be
+        one the caller may read as well as act on. The read key is
+        ``required_permission`` unless ``scope_read_permission`` names another, and
+        ``scope_read_exempt_actions`` lists any action with no read requirement.
+      tags:
+      - library-members
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LibraryMember'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/LibraryMember'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/LibraryMember'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LibraryMember'
+          description: ''
+  /api/v1/library-members/{id}:
+    get:
+      operationId: library_members_retrieve
+      description: |-
+        Applies tenant + record-scope narrowing and writes audit entries.
+
+        Subclasses declare::
+
+            required_feature = "module.students"   # optional; None means "core, ungated"
+            required_permission = "students.student.view"
+            required_permission_map = {"create": "students.student.create", ...}
+            scope_own_field = "user_id"      # optional, the simple `own` record scope
+            scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+
+        ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+        docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+        ahead of the feature-level (permission-key) check, and DRF evaluates
+        ``permission_classes`` in list order.
+
+        ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+        means more than one column — a guardian's own children, say — the model
+        declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+        it, the same way ``filter_assigned_to_user`` already works for
+        ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+
+        ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+        resource in a module tends to have — a child table (a student's guardians,
+        documents, …) has no such column of its own. Getting this wrong is not a
+        narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+        whatever this names, so a table without that column raises ``FieldError``
+        for every campus-scoped user the moment they hit the endpoint — override it
+        per child viewset rather than leaving the default.
+
+        A route whose declaration is not the read key (an update, a delete, a colon
+        action) is scoped by the read key and then by its own, so its target must be
+        one the caller may read as well as act on. The read key is
+        ``required_permission`` unless ``scope_read_permission`` names another, and
+        ``scope_read_exempt_actions`` lists any action with no read requirement.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this library member.
+        required: true
+      tags:
+      - library-members
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LibraryMember'
+          description: ''
+    patch:
+      operationId: library_members_partial_update
+      description: |-
+        Applies tenant + record-scope narrowing and writes audit entries.
+
+        Subclasses declare::
+
+            required_feature = "module.students"   # optional; None means "core, ungated"
+            required_permission = "students.student.view"
+            required_permission_map = {"create": "students.student.create", ...}
+            scope_own_field = "user_id"      # optional, the simple `own` record scope
+            scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+
+        ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+        docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+        ahead of the feature-level (permission-key) check, and DRF evaluates
+        ``permission_classes`` in list order.
+
+        ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+        means more than one column — a guardian's own children, say — the model
+        declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+        it, the same way ``filter_assigned_to_user`` already works for
+        ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+
+        ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+        resource in a module tends to have — a child table (a student's guardians,
+        documents, …) has no such column of its own. Getting this wrong is not a
+        narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+        whatever this names, so a table without that column raises ``FieldError``
+        for every campus-scoped user the moment they hit the endpoint — override it
+        per child viewset rather than leaving the default.
+
+        A route whose declaration is not the read key (an update, a delete, a colon
+        action) is scoped by the read key and then by its own, so its target must be
+        one the caller may read as well as act on. The read key is
+        ``required_permission`` unless ``scope_read_permission`` names another, and
+        ``scope_read_exempt_actions`` lists any action with no read requirement.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this library member.
+        required: true
+      tags:
+      - library-members
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedLibraryMember'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedLibraryMember'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedLibraryMember'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LibraryMember'
+          description: ''
+  /api/v1/library-reports/circulation:
+    get:
+      operationId: library_reports_circulation_retrieve
+      description: |-
+        One page of rows, and totals over all of them. Both cover only copies the caller may
+        read: their own campuses' and those every campus shares.
+      summary: Books issued, returned and lost per month, by member type and class
+      parameters:
+      - in: query
+        name: campus_id
+        schema:
+          type: string
+          format: uuid
+        description: Only copies of this campus, without those every campus shares.
+      - in: query
+        name: category_id
+        schema:
+          type: string
+          format: uuid
+        description: Includes its subcategories.
+      - in: query
+        name: class_id
+        schema:
+          type: string
+          format: uuid
+        description: Only students who are in this class now.
+      - in: query
+        name: end_date
+        schema:
+          type: string
+          format: date
+        description: This day is included.
+      - in: query
+        name: member_type
+        schema:
+          enum:
+          - student
+          - staff
+          type: string
+          minLength: 1
+        description: |-
+          * `student` - Student
+          * `staff` - Staff
+      - in: query
+        name: page
+        schema:
+          type: integer
+      - in: query
+        name: page_size
+        schema:
+          type: integer
+        description: At most 100.
+      - in: query
+        name: start_date
+        schema:
+          type: string
+          format: date
+        description: With `end_date`, or neither for the last 30 days.
+      tags:
+      - library-reports
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LibraryCirculationReportResponse'
+          description: ''
+  /api/v1/library-reports/circulation:export:
+    post:
+      operationId: library_reports_circulation:export_create
+      description: |-
+        Queue a file of every row the report shows for the same filters, without the totals.
+        `POST /library-exports/{job_id}:download` gives its link.
+      summary: 'Export as CSV or XLSX: Library circulation'
+      tags:
+      - library-reports
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CirculationExport'
+      security:
+      - jwtAuth: []
+      responses:
+        '202':
+          description: A job resource; poll GET /jobs/{id}.
+  /api/v1/library-reports/overdue:
+    get:
+      operationId: library_reports_overdue_retrieve
+      description: |-
+        One page of rows, and totals over all of them. Both cover only copies the caller may
+        read: their own campuses' and those every campus shares.
+      summary: Books out past their due date now, and library fines by status
+      parameters:
+      - in: query
+        name: campus_id
+        schema:
+          type: string
+          format: uuid
+        description: Only copies of this campus, without those every campus shares.
+      - in: query
+        name: category_id
+        schema:
+          type: string
+          format: uuid
+        description: Includes its subcategories.
+      - in: query
+        name: class_id
+        schema:
+          type: string
+          format: uuid
+        description: Only students who are in this class now.
+      - in: query
+        name: member_type
+        schema:
+          enum:
+          - student
+          - staff
+          type: string
+          minLength: 1
+        description: |-
+          * `student` - Student
+          * `staff` - Staff
+      - in: query
+        name: page
+        schema:
+          type: integer
+      - in: query
+        name: page_size
+        schema:
+          type: integer
+        description: At most 100.
+      tags:
+      - library-reports
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LibraryOverdueReportResponse'
+          description: ''
+  /api/v1/library-reports/overdue:export:
+    post:
+      operationId: library_reports_overdue:export_create
+      description: |-
+        Queue a file of every row the report shows for the same filters, without the totals.
+        `POST /library-exports/{job_id}:download` gives its link.
+      summary: 'Export as CSV or XLSX: Overdue library books'
+      tags:
+      - library-reports
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OverdueExport'
+      security:
+      - jwtAuth: []
+      responses:
+        '202':
+          description: A job resource; poll GET /jobs/{id}.
+  /api/v1/library-reports/stock-audit:
+    get:
+      operationId: library_reports_stock_audit_retrieve
+      description: |-
+        One page of rows, and totals over all of them. Both cover only copies the caller may
+        read: their own campuses' and those every campus shares.
+      summary: The result of each closed stock audit, oldest first
+      parameters:
+      - in: query
+        name: campus_id
+        schema:
+          type: string
+          format: uuid
+        description: Only audits of this campus, without whole-school ones.
+      - in: query
+        name: category_id
+        schema:
+          type: string
+          format: uuid
+        description: Only audits of this category or one of its subcategories.
+      - in: query
+        name: end_date
+        schema:
+          type: string
+          format: date
+        description: This day is included.
+      - in: query
+        name: page
+        schema:
+          type: integer
+      - in: query
+        name: page_size
+        schema:
+          type: integer
+        description: At most 100.
+      - in: query
+        name: start_date
+        schema:
+          type: string
+          format: date
+        description: Audits closed from this day. With `end_date`, or neither for
+          the last 365 days.
+      tags:
+      - library-reports
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LibraryStockAuditReportResponse'
+          description: ''
+  /api/v1/library-reports/stock-audit:export:
+    post:
+      operationId: library_reports_stock_audit:export_create
+      description: |-
+        Queue a file of every row the report shows for the same filters, without the totals.
+        `POST /library-exports/{job_id}:download` gives its link.
+      summary: 'Export as CSV or XLSX: Library stock audits'
+      tags:
+      - library-reports
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StockAuditExport'
+      security:
+      - jwtAuth: []
+      responses:
+        '202':
+          description: A job resource; poll GET /jobs/{id}.
+  /api/v1/library-reports/utilization:
+    get:
+      operationId: library_reports_utilization_retrieve
+      description: |-
+        One page of rows, and totals over all of them. Both cover only copies the caller may
+        read: their own campuses' and those every campus shares.
+      summary: Most issued, least issued and idle titles, and loans per student
+      parameters:
+      - in: query
+        name: campus_id
+        schema:
+          type: string
+          format: uuid
+        description: Only copies of this campus, without those every campus shares.
+      - in: query
+        name: category_id
+        schema:
+          type: string
+          format: uuid
+        description: Includes its subcategories.
+      - in: query
+        name: end_date
+        schema:
+          type: string
+          format: date
+        description: This day is included.
+      - in: query
+        name: page
+        schema:
+          type: integer
+      - in: query
+        name: page_size
+        schema:
+          type: integer
+        description: At most 100.
+      - in: query
+        name: start_date
+        schema:
+          type: string
+          format: date
+        description: With `end_date`, or neither for the last 30 days.
+      - in: query
+        name: view
+        schema:
+          enum:
+          - most_issued
+          - least_issued
+          - idle
+          type: string
+          default: most_issued
+          minLength: 1
+        description: |-
+          Which titles are listed. The totals cover all of them.
+
+          * `most_issued` - Most issued
+          * `least_issued` - Least issued
+          * `idle` - Idle
+      tags:
+      - library-reports
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LibraryUtilizationReportResponse'
+          description: ''
+  /api/v1/library-reports/utilization:export:
+    post:
+      operationId: library_reports_utilization:export_create
+      description: |-
+        Queue a file of every row the report shows for the same filters, without the totals.
+        `POST /library-exports/{job_id}:download` gives its link.
+      summary: 'Export as CSV or XLSX: Library utilisation'
+      tags:
+      - library-reports
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UtilizationExport'
+      security:
+      - jwtAuth: []
+      responses:
+        '202':
+          description: A job resource; poll GET /jobs/{id}.
+  /api/v1/library-settings:
+    get:
+      operationId: library_settings_retrieve
+      description: 'The school''s library policy: loan limits, fine rules, reminders
+        and number patterns.'
+      summary: Read the library settings
+      tags:
+      - library-settings
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LibrarySettings'
+          description: ''
+    patch:
+      operationId: library_settings_partial_update
+      description: 'The school''s library policy: loan limits, fine rules, reminders
+        and number patterns.'
+      summary: Change the library settings
+      tags:
+      - library-settings
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedLibrarySettingsUpdate'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LibrarySettings'
+          description: ''
   /api/v1/lop-summary:
     get:
       operationId: lop_summary_list
@@ -22259,6 +24578,240 @@ paths:
               schema:
                 $ref: '#/components/schemas/StaffQualification'
           description: ''
+  /api/v1/stock-audits:
+    get:
+      operationId: stock_audits_list
+      description: '`/stock-audits`: checks of what is on the shelves against the
+        catalogue.'
+      parameters:
+      - in: query
+        name: campus_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: category_id
+        schema:
+          type: string
+          format: uuid
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - closed
+          - open
+        description: |-
+          * `open` - In progress
+          * `closed` - Closed
+      tags:
+      - stock-audits
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedStockAuditList'
+          description: ''
+    post:
+      operationId: stock_audits_create
+      description: '`/stock-audits`: checks of what is on the shelves against the
+        catalogue.'
+      tags:
+      - stock-audits
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StockAudit'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/StockAudit'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/StockAudit'
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockAudit'
+          description: ''
+  /api/v1/stock-audits/{id}:
+    get:
+      operationId: stock_audits_retrieve
+      description: '`/stock-audits`: checks of what is on the shelves against the
+        catalogue.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this stock audit.
+        required: true
+      tags:
+      - stock-audits
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockAudit'
+          description: ''
+  /api/v1/stock-audits/{id}/differences:
+    get:
+      operationId: stock_audits_differences_list
+      description: One list of differences, with the size of all three. A closed audit's
+        stay as closed.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: query
+        name: kind
+        schema:
+          enum:
+          - missing
+          - unexpected
+          - on_loan
+          type: string
+          default: missing
+          minLength: 1
+        description: |-
+          * `missing` - Missing
+          * `unexpected` - Unexpected
+          * `on_loan` - On loan
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      tags:
+      - stock-audits
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedStockAuditCopyList'
+          description: ''
+  /api/v1/stock-audits/{id}:close:
+    post:
+      operationId: stock_audits_:close_create
+      description: Close the audit, and mark chosen missing copies lost or withdrawn.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - stock-audits
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CloseStockAudit'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CloseStockAudit'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CloseStockAudit'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockAudit'
+          description: ''
+  /api/v1/stock-audits/{id}:scan:
+    post:
+      operationId: stock_audits_:scan_create
+      description: Record a copy found on the shelf. Scanning it again answers 200
+        and counts once.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - stock-audits
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ScanCopy'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ScanCopy'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ScanCopy'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockAuditScan'
+          description: ''
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockAuditScan'
+          description: ''
   /api/v1/student-attendance:
     get:
       operationId: student_attendance_list
@@ -26693,6 +29246,29 @@ components:
         * `generated` - Generated
         * `issued` - Issued
         * `revoked` - Revoked
+    AgeingBucketEnum:
+      enum:
+      - days_1_7
+      - days_8_30
+      - days_31_plus
+      type: string
+      description: |-
+        * `days_1_7` - days_1_7
+        * `days_8_30` - days_8_30
+        * `days_31_plus` - days_31_plus
+    AgeingTotals:
+      type: object
+      properties:
+        days_1_7:
+          type: integer
+        days_8_30:
+          type: integer
+        days_31_plus:
+          type: integer
+      required:
+      - days_1_7
+      - days_31_plus
+      - days_8_30
     Announcement:
       type: object
       properties:
@@ -27315,6 +29891,28 @@ components:
       required:
       - sections
       - title
+    AssessFine:
+      type: object
+      properties:
+        book_issue_id:
+          type: string
+          format: uuid
+        fine_type:
+          allOf:
+          - $ref: '#/components/schemas/ChargeableFineTypeEnum'
+          description: |-
+            `damage` for a returned loan or `lost` for a lost one.
+
+            * `lost` - Lost
+            * `damage` - Damage
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+      required:
+      - amount
+      - book_issue_id
+      - fine_type
     AttachDocument:
       type: object
       description: '`POST /application-documents`: a confirmed upload attached to
@@ -27384,7 +29982,7 @@ components:
           readOnly: true
         subject_type:
           allOf:
-          - $ref: '#/components/schemas/AttendanceCorrectionSubjectTypeEnum'
+          - $ref: '#/components/schemas/PersonTypeEnum'
           readOnly: true
         student_attendance_id:
           type: string
@@ -27508,14 +30106,6 @@ components:
         * `approved` - Approved
         * `rejected` - Rejected
         * `cancelled` - Cancelled
-    AttendanceCorrectionSubjectTypeEnum:
-      enum:
-      - student
-      - staff
-      type: string
-      description: |-
-        * `student` - Student
-        * `staff` - Staff
     AttendanceExceptionReportRow:
       type: object
       properties:
@@ -27895,6 +30485,381 @@ components:
       description: |-
         * `annual` - Annual
         * `monthly` - Monthly
+    BookCategory:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          maxLength: 100
+        parent_id:
+          type: string
+          format: uuid
+          nullable: true
+        description:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - id
+      - name
+      - updated_at
+    BookCopy:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        book_title_id:
+          type: string
+          format: uuid
+        title:
+          type: string
+          readOnly: true
+        accession_no:
+          type: string
+          description: Left out, the next number is allocated.
+          maxLength: 50
+        barcode:
+          type: string
+          maxLength: 100
+        campus_id:
+          type: string
+          format: uuid
+          nullable: true
+        campus_name:
+          type: string
+          readOnly: true
+          nullable: true
+        shelf_location:
+          type: string
+          maxLength: 100
+        purchase_date:
+          type: string
+          format: date
+          nullable: true
+        purchase_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          nullable: true
+        condition:
+          $ref: '#/components/schemas/BookCopyConditionEnum'
+        status:
+          $ref: '#/components/schemas/BookCopyStatusEnum'
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - book_title_id
+      - campus_name
+      - created_at
+      - id
+      - title
+      - updated_at
+    BookCopyConditionEnum:
+      enum:
+      - new
+      - good
+      - fair
+      - damaged
+      type: string
+      description: |-
+        * `new` - New
+        * `good` - Good
+        * `fair` - Fair
+        * `damaged` - Damaged
+    BookCopyStatusEnum:
+      enum:
+      - available
+      - issued
+      - reserved
+      - lost
+      - damaged
+      - withdrawn
+      type: string
+      description: |-
+        * `available` - Available
+        * `issued` - Issued
+        * `reserved` - Reserved
+        * `lost` - Lost
+        * `damaged` - Damaged
+        * `withdrawn` - Withdrawn
+    BookIssue:
+      type: object
+      description: A loan as the API shows it; every write goes through a colon-action.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        book_copy_id:
+          type: string
+          format: uuid
+          readOnly: true
+        accession_no:
+          type: string
+          readOnly: true
+        book_title_id:
+          type: string
+          format: uuid
+          readOnly: true
+        book_title:
+          type: string
+          readOnly: true
+        member_id:
+          type: string
+          format: uuid
+          readOnly: true
+        member_no:
+          type: string
+          readOnly: true
+        member_name:
+          type: string
+          readOnly: true
+        student_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        issued_on:
+          type: string
+          format: date
+          readOnly: true
+        due_on:
+          type: string
+          format: date
+          readOnly: true
+        returned_on:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+        renewals_count:
+          type: integer
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/BookIssueStatusEnum'
+          readOnly: true
+        condition_on_return:
+          oneOf:
+          - type: string
+            enum:
+            - good
+            - fair
+            - damaged
+          - type: string
+            enum:
+            - ''
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - accession_no
+      - book_copy_id
+      - book_title
+      - book_title_id
+      - condition_on_return
+      - created_at
+      - due_on
+      - id
+      - issued_on
+      - member_id
+      - member_name
+      - member_no
+      - renewals_count
+      - returned_on
+      - status
+      - student_id
+      - updated_at
+    BookIssueStatusEnum:
+      enum:
+      - issued
+      - overdue
+      - returned
+      - lost
+      type: string
+      description: |-
+        * `issued` - Issued
+        * `overdue` - Overdue
+        * `returned` - Returned
+        * `lost` - Lost
+    BookTitle:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        title:
+          type: string
+          maxLength: 255
+        subtitle:
+          type: string
+          maxLength: 255
+        authors:
+          type: string
+          maxLength: 255
+        isbn:
+          type: string
+          maxLength: 20
+        publisher:
+          type: string
+          maxLength: 150
+        edition:
+          type: string
+          maxLength: 50
+        publication_year:
+          type: integer
+          maximum: 32767
+          minimum: 0
+          nullable: true
+        language:
+          type: string
+          maxLength: 50
+        book_category_id:
+          type: string
+          format: uuid
+          nullable: true
+        cover_file_id:
+          type: string
+          format: uuid
+          nullable: true
+        cover_url:
+          type: string
+          nullable: true
+          readOnly: true
+        description:
+          type: string
+        total_copies:
+          type: integer
+          readOnly: true
+        available_copies:
+          type: integer
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - authors
+      - available_copies
+      - cover_url
+      - created_at
+      - id
+      - title
+      - total_copies
+      - updated_at
+    BookTitleAnswer:
+      type: object
+      properties:
+        interpreted_filters:
+          allOf:
+          - $ref: '#/components/schemas/InterpretedFilters'
+          description: The filters `results` came from; send them to GET /book-titles
+            for more pages.
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/BookTitle'
+          description: The first page of matching titles.
+        used_fallback:
+          type: boolean
+          description: True when AI did not interpret the question and its words were
+            searched for.
+      required:
+      - interpreted_filters
+      - results
+      - used_fallback
+    BookTitleAnswerMeta:
+      type: object
+      properties:
+        total_count:
+          type: integer
+          description: Matching titles on every page.
+        ai_request_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: For feedback on the interpretation; null when AI gave none.
+        budget_warning:
+          type: boolean
+      required:
+      - ai_request_id
+      - budget_warning
+      - total_count
+    BookTitleAsk:
+      type: object
+      properties:
+        question:
+          type: string
+          description: What to look for, in everyday words.
+          maxLength: 255
+      required:
+      - question
+    BookTitleAskResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/BookTitleAnswer'
+        meta:
+          $ref: '#/components/schemas/BookTitleAnswerMeta'
+      required:
+      - data
+      - meta
+    BookTitleExport:
+      type: object
+      description: The title list's own filters, and the file format.
+      properties:
+        search:
+          type: string
+          maxLength: 255
+        category_id:
+          type: string
+          format: uuid
+        language:
+          type: string
+        available:
+          type: boolean
+        format:
+          allOf:
+          - $ref: '#/components/schemas/CatalogueExportFormatEnum'
+          default: csv
+    BookTitleImportRequest:
+      type: object
+      properties:
+        file:
+          type: string
+          format: uri
+      required:
+      - file
     BroadcastPreview:
       type: object
       description: What a send would do right now.
@@ -28377,6 +31342,14 @@ components:
           type: string
       required:
       - download_url
+    CatalogueExportFormatEnum:
+      enum:
+      - csv
+      - xlsx
+      type: string
+      description: |-
+        * `csv` - csv
+        * `xlsx` - xlsx
     CertificateApproval:
       type: object
       description: 'One step of the chain: who it waits for, and its decision.'
@@ -28837,6 +31810,97 @@ components:
           nullable: true
       required:
       - section_id
+    ChargeableFineTypeEnum:
+      enum:
+      - lost
+      - damage
+      type: string
+      description: |-
+        * `lost` - Lost
+        * `damage` - Damage
+    CirculationExport:
+      type: object
+      properties:
+        format:
+          allOf:
+          - $ref: '#/components/schemas/CatalogueExportFormatEnum'
+          default: csv
+        class_id:
+          type: string
+          format: uuid
+          description: Only students who are in this class now.
+        member_type:
+          $ref: '#/components/schemas/PersonTypeEnum'
+        campus_id:
+          type: string
+          format: uuid
+          description: Only copies of this campus, without those every campus shares.
+        category_id:
+          type: string
+          format: uuid
+          description: Includes its subcategories.
+        start_date:
+          type: string
+          format: date
+          description: With `end_date`, or neither for the last 30 days.
+        end_date:
+          type: string
+          format: date
+          description: This day is included.
+    CirculationRow:
+      type: object
+      properties:
+        month:
+          type: string
+          format: date
+          description: The first day of the month.
+        member_type:
+          $ref: '#/components/schemas/PersonTypeEnum'
+        class_id:
+          type: string
+          format: uuid
+          nullable: true
+        class_name:
+          type: string
+          nullable: true
+          description: The student's class now, not when the book was borrowed.
+        issues:
+          type: integer
+        returns:
+          type: integer
+        lost:
+          type: integer
+        renewals_of_issued_loans:
+          type: integer
+          description: Renewals so far of the loans issued in the period, whenever
+            they were renewed.
+      required:
+      - class_id
+      - class_name
+      - issues
+      - lost
+      - member_type
+      - month
+      - renewals_of_issued_loans
+      - returns
+    CirculationTotals:
+      type: object
+      properties:
+        issues:
+          type: integer
+        returns:
+          type: integer
+        lost:
+          type: integer
+        renewals_of_issued_loans:
+          type: integer
+          description: Renewals so far of the loans issued in the period, whenever
+            they were renewed.
+      required:
+      - issues
+      - lost
+      - renewals_of_issued_loans
+      - returns
     Class:
       type: object
       properties:
@@ -28909,6 +31973,21 @@ components:
       required:
       - created
       - skipped
+    CloseStockAudit:
+      type: object
+      properties:
+        mark_lost_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 200
+        mark_withdrawn_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 200
     CollectionReportRow:
       type: object
       description: |-
@@ -29138,6 +32217,18 @@ components:
       - lead_id
       - status
       - submitted_via
+    CopyLabels:
+      type: object
+      properties:
+        copy_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 200
+          minItems: 1
+      required:
+      - copy_ids
     CorrectionDecision:
       type: object
       description: |-
@@ -32184,13 +35275,14 @@ components:
           type: string
         source_module:
           type: string
+          readOnly: true
           nullable: true
           description: Originating module slug, e.g. `library`. Null for a hand-raised
             fine.
-          maxLength: 30
         source_reference:
           type: string
           format: uuid
+          readOnly: true
           nullable: true
         status:
           allOf:
@@ -32219,12 +35311,31 @@ components:
       - fee_head
       - id
       - reason
+      - source_module
+      - source_reference
       - status
       - student
       - student_name
       - updated_at
       - waived_by
       - waived_reason
+    FineFeeHeadOption:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        code:
+          type: string
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+      required:
+      - code
+      - id
+      - name
     FineStatusEnum:
       enum:
       - pending
@@ -33797,6 +36908,28 @@ components:
       required:
       - payment_id
       - redirect_url
+    InterpretedFilters:
+      type: object
+      description: The title list's own filters; null means the filter was not applied.
+      properties:
+        search:
+          type: string
+          nullable: true
+        category_id:
+          type: string
+          format: uuid
+          nullable: true
+        language:
+          type: string
+          nullable: true
+        available:
+          type: boolean
+          nullable: true
+      required:
+      - available
+      - category_id
+      - language
+      - search
     Interview:
       type: object
       properties:
@@ -34088,6 +37221,24 @@ components:
           items:
             type: string
             format: uuid
+    IssueCopy:
+      type: object
+      properties:
+        member_id:
+          type: string
+          format: uuid
+        due_on:
+          type: string
+          format: date
+          nullable: true
+          description: Left out, the member's own loan period.
+        override_reason:
+          type: string
+          default: ''
+          description: Required with a due date other than the usual one.
+          maxLength: 500
+      required:
+      - member_id
     IssueVoucher:
       type: object
       properties:
@@ -35077,7 +38228,7 @@ components:
           readOnly: true
         requester_type:
           allOf:
-          - $ref: '#/components/schemas/AttendanceCorrectionSubjectTypeEnum'
+          - $ref: '#/components/schemas/PersonTypeEnum'
           readOnly: true
         student_id:
           type: string
@@ -35420,6 +38571,470 @@ components:
         * `fine` - Fine
         * `manual` - Manual journal
         * `reversal` - Reversal
+    LibraryCatalogue:
+      type: object
+      description: 'What students and guardians may see of a title: no prices, shelves
+        or accession numbers.'
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        title:
+          type: string
+          readOnly: true
+        subtitle:
+          type: string
+          readOnly: true
+        authors:
+          type: string
+          readOnly: true
+        category_name:
+          type: string
+          readOnly: true
+          nullable: true
+        language:
+          type: string
+          readOnly: true
+        cover_url:
+          type: string
+          nullable: true
+          readOnly: true
+        available_copies:
+          type: integer
+          readOnly: true
+      required:
+      - authors
+      - available_copies
+      - category_name
+      - cover_url
+      - id
+      - language
+      - subtitle
+      - title
+    LibraryCirculationReportData:
+      type: object
+      properties:
+        rows:
+          type: array
+          items:
+            $ref: '#/components/schemas/CirculationRow'
+        totals:
+          allOf:
+          - $ref: '#/components/schemas/CirculationTotals'
+          description: Over every row the filters match, whatever page is shown.
+      required:
+      - rows
+      - totals
+    LibraryCirculationReportResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/LibraryCirculationReportData'
+        meta:
+          $ref: '#/components/schemas/LibraryReportMeta'
+      required:
+      - data
+      - meta
+    LibraryFine:
+      type: object
+      description: A fine as staff see it.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        book_issue_id:
+          type: string
+          format: uuid
+          readOnly: true
+        accession_no:
+          type: string
+          readOnly: true
+        book_title:
+          type: string
+          readOnly: true
+        member_id:
+          type: string
+          format: uuid
+          readOnly: true
+        member_no:
+          type: string
+          readOnly: true
+        member_name:
+          type: string
+          readOnly: true
+        student_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        fine_type:
+          allOf:
+          - $ref: '#/components/schemas/LibraryFineTypeEnum'
+          readOnly: true
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/LibraryFineStatusEnum'
+          readOnly: true
+          description: |-
+            A posted fine is `paid` or `waived` once finance says so.
+
+            * `pending` - Pending
+            * `posted` - Posted
+            * `paid` - Paid
+            * `waived` - Waived
+        posted_fine_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        loan_status:
+          allOf:
+          - $ref: '#/components/schemas/BookIssueStatusEnum'
+          readOnly: true
+        assessed_by_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        waived_by_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        waived_reason:
+          type: string
+          readOnly: true
+      required:
+      - accession_no
+      - amount
+      - assessed_by_id
+      - book_issue_id
+      - book_title
+      - created_at
+      - fine_type
+      - id
+      - loan_status
+      - member_id
+      - member_name
+      - member_no
+      - posted_fine_id
+      - status
+      - student_id
+      - updated_at
+      - waived_by_id
+      - waived_reason
+    LibraryFineRead:
+      oneOf:
+      - $ref: '#/components/schemas/LibraryFine'
+      - $ref: '#/components/schemas/PortalLibraryFine'
+    LibraryFineStatusEnum:
+      enum:
+      - pending
+      - posted
+      - paid
+      - waived
+      type: string
+      description: |-
+        * `pending` - Pending
+        * `posted` - Posted
+        * `paid` - Paid
+        * `waived` - Waived
+    LibraryFineStatusTotal:
+      type: object
+      properties:
+        count:
+          type: integer
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,18}(?:\.\d{0,2})?$
+      required:
+      - amount
+      - count
+    LibraryFineTotals:
+      type: object
+      properties:
+        pending:
+          $ref: '#/components/schemas/LibraryFineStatusTotal'
+        posted:
+          $ref: '#/components/schemas/LibraryFineStatusTotal'
+        paid:
+          $ref: '#/components/schemas/LibraryFineStatusTotal'
+        waived:
+          $ref: '#/components/schemas/LibraryFineStatusTotal'
+      required:
+      - paid
+      - pending
+      - posted
+      - waived
+    LibraryFineTypeEnum:
+      enum:
+      - overdue
+      - lost
+      - damage
+      type: string
+      description: |-
+        * `overdue` - Overdue
+        * `lost` - Lost
+        * `damage` - Damage
+    LibraryMember:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        member_type:
+          $ref: '#/components/schemas/PersonTypeEnum'
+        student_id:
+          type: string
+          format: uuid
+          nullable: true
+        user_id:
+          type: string
+          format: uuid
+          nullable: true
+        member_name:
+          type: string
+          readOnly: true
+        member_no:
+          type: string
+          readOnly: true
+        max_books:
+          type: integer
+          description: Left out, the school's limit for the member type.
+        max_loan_days:
+          type: integer
+          description: Left out, the school's loan period for the member type.
+        status:
+          $ref: '#/components/schemas/LibraryMemberStatusEnum'
+        joined_on:
+          type: string
+          format: date
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - id
+      - joined_on
+      - member_name
+      - member_no
+      - member_type
+      - updated_at
+    LibraryMemberStatusEnum:
+      enum:
+      - active
+      - suspended
+      - closed
+      type: string
+      description: |-
+        * `active` - Active
+        * `suspended` - Suspended
+        * `closed` - Closed
+    LibraryOverdueReportData:
+      type: object
+      properties:
+        rows:
+          type: array
+          items:
+            $ref: '#/components/schemas/OverdueRow'
+        totals:
+          allOf:
+          - $ref: '#/components/schemas/OverdueTotals'
+          description: Over every row the filters match, whatever page is shown.
+      required:
+      - rows
+      - totals
+    LibraryOverdueReportResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/LibraryOverdueReportData'
+        meta:
+          $ref: '#/components/schemas/LibraryReportMeta'
+      required:
+      - data
+      - meta
+    LibraryReportMeta:
+      type: object
+      properties:
+        pagination:
+          $ref: '#/components/schemas/LibraryReportPagination'
+      required:
+      - pagination
+    LibraryReportPagination:
+      type: object
+      properties:
+        page:
+          type: integer
+        page_size:
+          type: integer
+        total_count:
+          type: integer
+        total_pages:
+          type: integer
+      required:
+      - page
+      - page_size
+      - total_count
+      - total_pages
+    LibrarySettings:
+      type: object
+      description: '`GET /library-settings`: the effective policy, defaults applied.'
+      properties:
+        student_max_books:
+          type: integer
+          readOnly: true
+        staff_max_books:
+          type: integer
+          readOnly: true
+        student_loan_days:
+          type: integer
+          readOnly: true
+        staff_loan_days:
+          type: integer
+          readOnly: true
+        max_renewals:
+          type: integer
+          readOnly: true
+        overdue_rate_per_day:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          readOnly: true
+        grace_days:
+          type: integer
+          readOnly: true
+        overdue_fine_cap:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          readOnly: true
+          nullable: true
+        blocking_threshold:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          readOnly: true
+          nullable: true
+        reminder_days_before:
+          type: array
+          items:
+            type: integer
+          readOnly: true
+        fine_fee_head_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        accession_pattern:
+          type: string
+          readOnly: true
+        member_no_pattern:
+          type: string
+          readOnly: true
+        fine_fee_head_options:
+          type: array
+          items:
+            $ref: '#/components/schemas/FineFeeHeadOption'
+          readOnly: true
+          description: Active fine-category fee heads; empty while fees & finance
+            is off.
+      required:
+      - accession_pattern
+      - blocking_threshold
+      - fine_fee_head_id
+      - fine_fee_head_options
+      - grace_days
+      - max_renewals
+      - member_no_pattern
+      - overdue_fine_cap
+      - overdue_rate_per_day
+      - reminder_days_before
+      - staff_loan_days
+      - staff_max_books
+      - student_loan_days
+      - student_max_books
+    LibraryStockAuditReportData:
+      type: object
+      properties:
+        rows:
+          type: array
+          items:
+            $ref: '#/components/schemas/StockAuditReportRow'
+        totals:
+          allOf:
+          - $ref: '#/components/schemas/StockAuditReportTotals'
+          description: Over every row the filters match, whatever page is shown.
+      required:
+      - rows
+      - totals
+    LibraryStockAuditReportResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/LibraryStockAuditReportData'
+        meta:
+          $ref: '#/components/schemas/LibraryReportMeta'
+      required:
+      - data
+      - meta
+    LibraryUtilizationReportData:
+      type: object
+      properties:
+        rows:
+          type: array
+          items:
+            $ref: '#/components/schemas/UtilizationRow'
+        totals:
+          allOf:
+          - $ref: '#/components/schemas/UtilizationTotals'
+          description: Over every row the filters match, whatever page is shown.
+      required:
+      - rows
+      - totals
+    LibraryUtilizationReportResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/LibraryUtilizationReportData'
+        meta:
+          $ref: '#/components/schemas/LibraryReportMeta'
+      required:
+      - data
+      - meta
+    LibraryUtilizationViewEnum:
+      enum:
+      - most_issued
+      - least_issued
+      - idle
+      type: string
+      description: |-
+        * `most_issued` - Most issued
+        * `least_issued` - Least issued
+        * `idle` - Idle
     Login:
       type: object
       description: |-
@@ -35937,6 +39552,15 @@ components:
           format: uuid
       required:
       - drop_id
+    MergeTitle:
+      type: object
+      properties:
+        source_id:
+          type: string
+          format: uuid
+          description: 'The duplicate: its copies move to this title and it is deleted.'
+      required:
+      - source_id
     Message:
       type: object
       description: One message in a thread, as its participants read it.
@@ -37066,6 +40690,96 @@ components:
       - outstanding-aging
       type: string
       description: '* `outstanding-aging` - outstanding-aging'
+    OverdueExport:
+      type: object
+      properties:
+        format:
+          allOf:
+          - $ref: '#/components/schemas/CatalogueExportFormatEnum'
+          default: csv
+        class_id:
+          type: string
+          format: uuid
+          description: Only students who are in this class now.
+        member_type:
+          $ref: '#/components/schemas/PersonTypeEnum'
+        campus_id:
+          type: string
+          format: uuid
+          description: Only copies of this campus, without those every campus shares.
+        category_id:
+          type: string
+          format: uuid
+          description: Includes its subcategories.
+    OverdueRow:
+      type: object
+      properties:
+        book_issue_id:
+          type: string
+          format: uuid
+        book_title:
+          type: string
+        accession_no:
+          type: string
+        campus_name:
+          type: string
+          nullable: true
+        member_no:
+          type: string
+        member_name:
+          type: string
+        member_type:
+          $ref: '#/components/schemas/PersonTypeEnum'
+        class_name:
+          type: string
+          nullable: true
+        issued_on:
+          type: string
+          format: date
+        due_on:
+          type: string
+          format: date
+        days_late:
+          type: integer
+          readOnly: true
+        ageing_bucket:
+          allOf:
+          - $ref: '#/components/schemas/AgeingBucketEnum'
+          readOnly: true
+        pending_fines:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,18}(?:\.\d{0,2})?$
+      required:
+      - accession_no
+      - ageing_bucket
+      - book_issue_id
+      - book_title
+      - campus_name
+      - class_name
+      - days_late
+      - due_on
+      - issued_on
+      - member_name
+      - member_no
+      - member_type
+      - pending_fines
+    OverdueTotals:
+      type: object
+      properties:
+        overdue_loans:
+          type: integer
+        ageing:
+          $ref: '#/components/schemas/AgeingTotals'
+        fines:
+          allOf:
+          - $ref: '#/components/schemas/LibraryFineTotals'
+          description: Every library fine, on returned and lost books too, by the
+            status shown.
+      required:
+      - ageing
+      - fines
+      - overdue_loans
     PagePreview:
       type: object
       properties:
@@ -37289,6 +41003,90 @@ components:
                   type: string
                   nullable: true
                 page_size:
+                  type: integer
+    PaginatedBookCategoryList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/BookCategory'
+        meta:
+          type: object
+          properties:
+            pagination:
+              type: object
+              properties:
+                page:
+                  type: integer
+                page_size:
+                  type: integer
+                total_count:
+                  type: integer
+                total_pages:
+                  type: integer
+    PaginatedBookCopyList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/BookCopy'
+        meta:
+          type: object
+          properties:
+            pagination:
+              type: object
+              properties:
+                page:
+                  type: integer
+                page_size:
+                  type: integer
+                total_count:
+                  type: integer
+                total_pages:
+                  type: integer
+    PaginatedBookIssueList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/BookIssue'
+        meta:
+          type: object
+          properties:
+            pagination:
+              type: object
+              properties:
+                page:
+                  type: integer
+                page_size:
+                  type: integer
+                total_count:
+                  type: integer
+                total_pages:
+                  type: integer
+    PaginatedBookTitleList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/BookTitle'
+        meta:
+          type: object
+          properties:
+            pagination:
+              type: object
+              properties:
+                page:
+                  type: integer
+                page_size:
+                  type: integer
+                total_count:
+                  type: integer
+                total_pages:
                   type: integer
     PaginatedBudgetList:
       type: object
@@ -38235,6 +42033,69 @@ components:
                   nullable: true
                 page_size:
                   type: integer
+    PaginatedLibraryCatalogueList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/LibraryCatalogue'
+        meta:
+          type: object
+          properties:
+            pagination:
+              type: object
+              properties:
+                page:
+                  type: integer
+                page_size:
+                  type: integer
+                total_count:
+                  type: integer
+                total_pages:
+                  type: integer
+    PaginatedLibraryFineReadList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/LibraryFineRead'
+        meta:
+          type: object
+          properties:
+            pagination:
+              type: object
+              properties:
+                page:
+                  type: integer
+                page_size:
+                  type: integer
+                total_count:
+                  type: integer
+                total_pages:
+                  type: integer
+    PaginatedLibraryMemberList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/LibraryMember'
+        meta:
+          type: object
+          properties:
+            pagination:
+              type: object
+              properties:
+                page:
+                  type: integer
+                page_size:
+                  type: integer
+                total_count:
+                  type: integer
+                total_pages:
+                  type: integer
     PaginatedMarksList:
       type: object
       properties:
@@ -38843,6 +42704,61 @@ components:
                   type: string
                   nullable: true
                 page_size:
+                  type: integer
+    PaginatedStockAuditCopyList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/StockAuditCopy'
+        meta:
+          type: object
+          properties:
+            pagination:
+              type: object
+              properties:
+                page:
+                  type: integer
+                page_size:
+                  type: integer
+                total_count:
+                  type: integer
+                total_pages:
+                  type: integer
+            counts:
+              type: object
+              properties:
+                missing:
+                  type: integer
+                unexpected:
+                  type: integer
+                on_loan:
+                  type: integer
+              required:
+              - missing
+              - unexpected
+              - on_loan
+    PaginatedStockAuditList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/StockAudit'
+        meta:
+          type: object
+          properties:
+            pagination:
+              type: object
+              properties:
+                page:
+                  type: integer
+                page_size:
+                  type: integer
+                total_count:
+                  type: integer
+                total_pages:
                   type: integer
     PaginatedStudentAttendanceList:
       type: object
@@ -39581,6 +43497,143 @@ components:
         leave_escalation_threshold_days:
           type: integer
           minimum: 1
+    PatchedBookCategory:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          maxLength: 100
+        parent_id:
+          type: string
+          format: uuid
+          nullable: true
+        description:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+    PatchedBookCopy:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        book_title_id:
+          type: string
+          format: uuid
+        title:
+          type: string
+          readOnly: true
+        accession_no:
+          type: string
+          description: Left out, the next number is allocated.
+          maxLength: 50
+        barcode:
+          type: string
+          maxLength: 100
+        campus_id:
+          type: string
+          format: uuid
+          nullable: true
+        campus_name:
+          type: string
+          readOnly: true
+          nullable: true
+        shelf_location:
+          type: string
+          maxLength: 100
+        purchase_date:
+          type: string
+          format: date
+          nullable: true
+        purchase_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          nullable: true
+        condition:
+          $ref: '#/components/schemas/BookCopyConditionEnum'
+        status:
+          $ref: '#/components/schemas/BookCopyStatusEnum'
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+    PatchedBookTitle:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        title:
+          type: string
+          maxLength: 255
+        subtitle:
+          type: string
+          maxLength: 255
+        authors:
+          type: string
+          maxLength: 255
+        isbn:
+          type: string
+          maxLength: 20
+        publisher:
+          type: string
+          maxLength: 150
+        edition:
+          type: string
+          maxLength: 50
+        publication_year:
+          type: integer
+          maximum: 32767
+          minimum: 0
+          nullable: true
+        language:
+          type: string
+          maxLength: 50
+        book_category_id:
+          type: string
+          format: uuid
+          nullable: true
+        cover_file_id:
+          type: string
+          format: uuid
+          nullable: true
+        cover_url:
+          type: string
+          nullable: true
+          readOnly: true
+        description:
+          type: string
+        total_copies:
+          type: integer
+          readOnly: true
+        available_copies:
+          type: integer
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
     PatchedBudget:
       type: object
       properties:
@@ -40658,13 +44711,14 @@ components:
           type: string
         source_module:
           type: string
+          readOnly: true
           nullable: true
           description: Originating module slug, e.g. `library`. Null for a hand-raised
             fine.
-          maxLength: 30
         source_reference:
           type: string
           format: uuid
+          readOnly: true
           nullable: true
         status:
           allOf:
@@ -41201,6 +45255,117 @@ components:
           type: string
           format: date-time
           readOnly: true
+    PatchedLibraryMember:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        member_type:
+          $ref: '#/components/schemas/PersonTypeEnum'
+        student_id:
+          type: string
+          format: uuid
+          nullable: true
+        user_id:
+          type: string
+          format: uuid
+          nullable: true
+        member_name:
+          type: string
+          readOnly: true
+        member_no:
+          type: string
+          readOnly: true
+        max_books:
+          type: integer
+          description: Left out, the school's limit for the member type.
+        max_loan_days:
+          type: integer
+          description: Left out, the school's loan period for the member type.
+        status:
+          $ref: '#/components/schemas/LibraryMemberStatusEnum'
+        joined_on:
+          type: string
+          format: date
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+    PatchedLibrarySettingsUpdate:
+      type: object
+      description: '`PATCH /library-settings`: any subset of the keys.'
+      properties:
+        student_max_books:
+          type: integer
+          maximum: 100
+          minimum: 1
+        staff_max_books:
+          type: integer
+          maximum: 100
+          minimum: 1
+        student_loan_days:
+          type: integer
+          maximum: 366
+          minimum: 1
+        staff_loan_days:
+          type: integer
+          maximum: 366
+          minimum: 1
+        max_renewals:
+          type: integer
+          maximum: 50
+          minimum: 0
+        overdue_rate_per_day:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          description: Charged to students only; 0 charges nobody.
+        grace_days:
+          type: integer
+          maximum: 90
+          minimum: 0
+        overdue_fine_cap:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          nullable: true
+          description: The most one overdue fine can reach; null for no cap.
+        blocking_threshold:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          nullable: true
+          description: Unpaid fines at which borrowing stops; null never blocks.
+        reminder_days_before:
+          type: array
+          items:
+            type: integer
+            maximum: 30
+            minimum: 0
+          description: Days before the due date to remind the borrower; 0 is the due
+            date.
+          maxItems: 5
+        fine_fee_head_id:
+          type: string
+          format: uuid
+          nullable: true
+        accession_pattern:
+          type: string
+          description: Use one {seq:0Nd} token, N from 1 to 9, and no other braces,
+            for example ACC-{seq:06d}.
+          maxLength: 40
+        member_no_pattern:
+          type: string
+          description: Use one {seq:0Nd} token, N from 1 to 9, and no other braces,
+            for example ACC-{seq:06d}.
+          maxLength: 40
     PatchedNavigationMenuUpdate:
       type: object
       properties:
@@ -42629,6 +46794,13 @@ components:
           type: string
           format: date-time
           readOnly: true
+    PatchedUpdateFine:
+      type: object
+      properties:
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
     PatchedWebsitePageUpdate:
       type: object
       description: 'PATCH cannot change `page_type`: a page''s type fixes its role
@@ -42888,6 +47060,14 @@ components:
       - sequence
       - start_time
       - updated_at
+    PersonTypeEnum:
+      enum:
+      - student
+      - staff
+      type: string
+      description: |-
+        * `student` - Student
+        * `staff` - Staff
     Plan:
       type: object
       description: A plan as the catalog shows it.
@@ -43190,6 +47370,88 @@ components:
           readOnly: true
       required:
       - portal_status
+    PortalLibraryFine:
+      type: object
+      description: 'A fine as a student or guardian sees it: not who set its amount
+        or waived it, nor why.'
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        book_issue_id:
+          type: string
+          format: uuid
+          readOnly: true
+        accession_no:
+          type: string
+          readOnly: true
+        book_title:
+          type: string
+          readOnly: true
+        member_id:
+          type: string
+          format: uuid
+          readOnly: true
+        member_no:
+          type: string
+          readOnly: true
+        member_name:
+          type: string
+          readOnly: true
+        student_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        fine_type:
+          allOf:
+          - $ref: '#/components/schemas/LibraryFineTypeEnum'
+          readOnly: true
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/LibraryFineStatusEnum'
+          readOnly: true
+          description: |-
+            A posted fine is `paid` or `waived` once finance says so.
+
+            * `pending` - Pending
+            * `posted` - Posted
+            * `paid` - Paid
+            * `waived` - Waived
+        posted_fine_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - accession_no
+      - amount
+      - book_issue_id
+      - book_title
+      - created_at
+      - fine_type
+      - id
+      - member_id
+      - member_name
+      - member_no
+      - posted_fine_id
+      - status
+      - student_id
+      - updated_at
     PortalModules:
       type: object
       properties:
@@ -43203,11 +47465,14 @@ components:
           type: boolean
         timetable:
           type: boolean
+        library:
+          type: boolean
       required:
       - attendance
       - communication
       - examinations
       - fees
+      - library
       - timetable
     PortalNotice:
       type: object
@@ -45835,6 +50100,23 @@ components:
       required:
       - reason
       - reopened
+    ReturnConditionEnum:
+      enum:
+      - good
+      - fair
+      - damaged
+      type: string
+      description: |-
+        * `good` - Good
+        * `fair` - Fair
+        * `damaged` - Damaged
+    ReturnCopy:
+      type: object
+      properties:
+        condition:
+          $ref: '#/components/schemas/ReturnConditionEnum'
+      required:
+      - condition
     ReturnDecision:
       type: object
       description: '`POST /admission-decisions/{id}:return`.'
@@ -45942,6 +50224,15 @@ components:
           default: true
       required:
       - provider
+    ScanCopy:
+      type: object
+      properties:
+        code:
+          type: string
+          description: A barcode or an accession number, in any case.
+          maxLength: 100
+      required:
+      - code
     ScheduleInterview:
       type: object
       description: '`POST /interviews`.'
@@ -47796,6 +52087,293 @@ components:
         * `application_started` - Application started
         * `converted` - Converted
         * `lost` - Lost
+    StockAudit:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        campus_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: Left out, the audit covers the whole school.
+        campus_name:
+          type: string
+          readOnly: true
+          nullable: true
+        book_category_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: Includes its subcategories. Left out, the audit covers every
+            category.
+        book_category_name:
+          type: string
+          readOnly: true
+          nullable: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/StockAuditStatusEnum'
+          readOnly: true
+        started_at:
+          type: string
+          format: date-time
+          readOnly: true
+        started_by_id:
+          type: string
+          format: uuid
+          readOnly: true
+        closed_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        closed_by_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        summary:
+          allOf:
+          - $ref: '#/components/schemas/StockAuditSummary'
+          nullable: true
+          readOnly: true
+          description: Null while open. With access to some campuses only, null for
+            a whole-school audit, and otherwise counted over the copies the caller
+            may read.
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - book_category_name
+      - campus_name
+      - closed_at
+      - closed_by_id
+      - created_at
+      - id
+      - started_at
+      - started_by_id
+      - status
+      - summary
+      - updated_at
+    StockAuditCopy:
+      type: object
+      description: A copy in one of an audit's lists of differences, as it is now.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        accession_no:
+          type: string
+          readOnly: true
+        barcode:
+          type: string
+          readOnly: true
+        book_title_id:
+          type: string
+          format: uuid
+          readOnly: true
+        book_title:
+          type: string
+          readOnly: true
+        book_category_name:
+          type: string
+          readOnly: true
+          nullable: true
+        campus_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        campus_name:
+          type: string
+          readOnly: true
+          nullable: true
+        shelf_location:
+          type: string
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/BookCopyStatusEnum'
+          readOnly: true
+      required:
+      - accession_no
+      - barcode
+      - book_category_name
+      - book_title
+      - book_title_id
+      - campus_id
+      - campus_name
+      - id
+      - shelf_location
+      - status
+    StockAuditExport:
+      type: object
+      properties:
+        format:
+          allOf:
+          - $ref: '#/components/schemas/CatalogueExportFormatEnum'
+          default: csv
+        campus_id:
+          type: string
+          format: uuid
+          description: Only audits of this campus, without whole-school ones.
+        category_id:
+          type: string
+          format: uuid
+          description: Only audits of this category or one of its subcategories.
+        start_date:
+          type: string
+          format: date
+          description: Audits closed from this day. With `end_date`, or neither for
+            the last 365 days.
+        end_date:
+          type: string
+          format: date
+          description: This day is included.
+    StockAuditReportRow:
+      type: object
+      properties:
+        stock_audit_id:
+          type: string
+          format: uuid
+        campus_name:
+          type: string
+          nullable: true
+          description: Null for the whole school.
+        book_category_name:
+          type: string
+          nullable: true
+          description: Null for every category.
+        closed_on:
+          type: string
+          format: date
+        expected:
+          type: integer
+        scanned:
+          type: integer
+        missing:
+          type: integer
+        marked_lost:
+          type: integer
+        marked_withdrawn:
+          type: integer
+        loss_rate:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,1}(?:\.\d{0,4})?$
+          nullable: true
+          description: Missing copies as a share of those expected; null when none
+            were expected.
+      required:
+      - book_category_name
+      - campus_name
+      - closed_on
+      - expected
+      - loss_rate
+      - marked_lost
+      - marked_withdrawn
+      - missing
+      - scanned
+      - stock_audit_id
+    StockAuditReportTotals:
+      type: object
+      properties:
+        expected:
+          type: integer
+        scanned:
+          type: integer
+        missing:
+          type: integer
+        marked_lost:
+          type: integer
+        marked_withdrawn:
+          type: integer
+        loss_rate:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,1}(?:\.\d{0,4})?$
+          nullable: true
+          description: Missing copies as a share of those expected; null when none
+            were expected.
+        audits:
+          type: integer
+      required:
+      - audits
+      - expected
+      - loss_rate
+      - marked_lost
+      - marked_withdrawn
+      - missing
+      - scanned
+    StockAuditScan:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        book_copy_id:
+          type: string
+          format: uuid
+          readOnly: true
+        accession_no:
+          type: string
+          readOnly: true
+        book_title:
+          type: string
+          readOnly: true
+        scanned_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - accession_no
+      - book_copy_id
+      - book_title
+      - id
+      - scanned_at
+    StockAuditStatusEnum:
+      enum:
+      - open
+      - closed
+      type: string
+      description: |-
+        * `open` - In progress
+        * `closed` - Closed
+    StockAuditSummary:
+      type: object
+      properties:
+        expected:
+          type: integer
+        scanned:
+          type: integer
+        missing:
+          type: integer
+        unexpected:
+          type: integer
+        on_loan:
+          type: integer
+        marked_lost:
+          type: integer
+        marked_withdrawn:
+          type: integer
+      required:
+      - expected
+      - marked_lost
+      - marked_withdrawn
+      - missing
+      - on_loan
+      - scanned
+      - unexpected
     Student:
       type: object
       properties:
@@ -50190,6 +54768,99 @@ components:
       - tenant
       - tenant_summary
       - username
+    UtilizationExport:
+      type: object
+      properties:
+        format:
+          allOf:
+          - $ref: '#/components/schemas/CatalogueExportFormatEnum'
+          default: csv
+        campus_id:
+          type: string
+          format: uuid
+          description: Only copies of this campus, without those every campus shares.
+        category_id:
+          type: string
+          format: uuid
+          description: Includes its subcategories.
+        start_date:
+          type: string
+          format: date
+          description: With `end_date`, or neither for the last 30 days.
+        end_date:
+          type: string
+          format: date
+          description: This day is included.
+        view:
+          allOf:
+          - $ref: '#/components/schemas/LibraryUtilizationViewEnum'
+          default: most_issued
+          description: |-
+            Which titles are listed. The totals cover all of them.
+
+            * `most_issued` - Most issued
+            * `least_issued` - Least issued
+            * `idle` - Idle
+    UtilizationRow:
+      type: object
+      properties:
+        book_title_id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        authors:
+          type: string
+        book_category_name:
+          type: string
+          nullable: true
+        copies_held:
+          type: integer
+          description: Without lost and withdrawn copies.
+        issues:
+          type: integer
+      required:
+      - authors
+      - book_category_name
+      - book_title_id
+      - copies_held
+      - issues
+      - title
+    UtilizationTotals:
+      type: object
+      properties:
+        total_issues:
+          type: integer
+        titles_issued:
+          type: integer
+        idle_titles:
+          type: integer
+          description: Titles in stock with no issue.
+        titles_in_stock:
+          type: integer
+        copies_in_stock:
+          type: integer
+        active_students:
+          type: integer
+          description: Active students who are in a class now.
+        active_student_issues:
+          type: integer
+          description: Loans issued to those students.
+        issues_per_active_student:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          nullable: true
+          description: Null without active students.
+      required:
+      - active_student_issues
+      - active_students
+      - copies_in_stock
+      - idle_titles
+      - issues_per_active_student
+      - titles_in_stock
+      - titles_issued
+      - total_issues
     VerificationStatusEnum:
       enum:
       - pending
@@ -50334,6 +55005,14 @@ components:
         reason:
           type: string
           maxLength: 2000
+      required:
+      - reason
+    WaiveFine:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 500
       required:
       - reason
     WebsiteContentStatusEnum:

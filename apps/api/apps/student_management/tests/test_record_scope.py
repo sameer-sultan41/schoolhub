@@ -395,8 +395,7 @@ class PrivilegeKeyScopeTests(APITestCase):
         self.assertEqual(response.json()["data"]["section_id"], str(self.full_section.pk))
 
     def _withdraw_waiving_clearance(self):
-        # `clearance_blockers` finds nothing until the owning modules ship, so the
-        # waiver branch is reached only with a blocker stubbed in.
+        # Stubbed, so the test does not depend on what other modules register as a blocker.
         with mock.patch(
             "apps.student_management.services.clearance_blockers",
             return_value=["Outstanding fee dues"],
