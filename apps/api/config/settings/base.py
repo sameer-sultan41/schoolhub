@@ -172,6 +172,7 @@ MODULE_APPS = [
     "apps.communication",
     "apps.parent_portal",
     "apps.website_cms",
+    "apps.library",
     "apps.platform_admin",
     "apps.admissions",
 ]

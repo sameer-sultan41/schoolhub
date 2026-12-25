@@ -10,6 +10,12 @@ either this file or `project-status.md`.
 
 ## Deliberately NOT done
 
+- **Library, what the catalogue (PR A) and the plan leave out** ([ADR-0045](decisions/0045-library-fines-and-clearance.md), plan `docs/superpowers/plans/2026-12-22-library.md`).
+  - **`book_copies.supplier_id`.** The entity spec has it, but the `suppliers` table belongs to inventory-assets and does not exist. Add the nullable foreign key in a library migration once that table is on `main`.
+  - **An invoice for a single fine.** A fine posted to finance is billed on the student's next invoice run, and invoice generation reads only active enrolments. A student who leaves first is never billed for it. This needs a finance feature that invoices one fine.
+  - **Catalogue search for students and guardians.** They hold `library.book.view`, but the catalogue routes are for staff only and answer 403. A later PR of the plan opens a read-only route to them.
+  - **Campus deletion does not look at library copies.** Deleting a campus is a soft delete, so its copies keep pointing at it. School-organization needs a check it can ask other modules to answer.
+
 - **Website & CMS, what PR A (the foundation) and the plan leave out** ([ADR-0038](decisions/0038-website-content-blocks-and-schema-validated-sections.md), plan `docs/superpowers/plans/2026-11-15-website-cms.md`). Each item is written here by the PR that skips it, and deleted by the one that ships it.
   - **The renderer's enquiry form still posts as a contact submission** (`subject="Admission enquiry"`). The admissions endpoint now exists (`POST /api/v1/public/admissions/enquiries`, admissions PR D); the renderer switches to it, with the Turnstile widget, in the admissions website PR (PR E).
   - **The admissions form limits are hand-copied between Python and TypeScript.** `packages/types/src/admissions-form.ts` repeats the caps in `apps/admissions/constants.py` (D12; `form_schema.py` only imports them), and nothing checks the two agree. A cross-language sync check was parked; the fix is to serialise the limits from the API (a typed serializer) so the renderer reads them instead of copying them.

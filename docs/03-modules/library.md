@@ -21,7 +21,7 @@ Manages the school library end-to-end: a bibliographic catalog where a **title**
 
 | Role | How they use this module |
 | ---- | ------------------------ |
-| `librarian` | Catalog CRUD, member management, issue/return/renew, fines, stock audits, reports |
+| `librarian` | Catalog CRUD, member management, issue/return/renew, fines, stock audits, library policy, reports |
 | `school_admin` | Library policy configuration (quotas, loan days, fine rates), oversight reports |
 | `teacher` | Searches catalog, borrows as a staff member, recommends titles (recommendation) |
 | `student` | Searches catalog, views availability and own loans/fines via the portal |
@@ -30,7 +30,7 @@ Manages the school library end-to-end: a bibliographic catalog where a **title**
 
 ## 4. Permissions
 
-Permissions follow the RBAC model in [`auth-and-rbac.md`](../02-architecture/auth-and-rbac.md). Module-specific action verbs declared here: `issue`, `return`, `renew`, `waive`.
+Permissions follow the RBAC model in [`auth-and-rbac.md`](../02-architecture/auth-and-rbac.md). Module-specific action verbs declared here: `issue`, `return`, `renew`, `waive`, `query`.
 
 | Permission key | Description | Default roles |
 | -------------- | ----------- | ------------- |
@@ -39,9 +39,18 @@ Permissions follow the RBAC model in [`auth-and-rbac.md`](../02-architecture/aut
 | `library.book.import/export` | Bulk catalog import/export (CSV) | `librarian`, `it_admin` |
 | `library.member.view/create/update` | Manage library members | `librarian` |
 | `library.book.issue` / `library.book.return` / `library.book.renew` | Circulation desk actions | `librarian` |
-| `library.fine.view` | See fines (guardian/student scope `own`) | `librarian`, `accountant`, `guardian`, `student` |
+| `library.issue.view` | See loans; without `library.member.view`, only the caller's own | all tenant roles |
+| `library.fine.view` | See fines (guardian/student scope `own`) | `librarian`, `school_admin`, `principal`, `accountant`, `guardian`, `student` |
 | `library.fine.create/update` | Assess/adjust fines pre-posting | `librarian` |
 | `library.fine.waive` | Waive a fine (audited, segregation of duties) | `school_admin`, `principal` |
+| `library.settings.view/update` | Read and change the library policy (§5.8) | `librarian`, `school_admin` |
+| `library.stock-audit.view` | See stock audits | `librarian`, `school_admin`, `principal` |
+| `library.stock-audit.create/update` | Start, scan into and close a stock audit | `librarian` |
+| `library.report.view/export` | Library reports (§13) | `librarian`, `school_admin`, `principal` |
+| `library.fine-report.view/export` | Fine reports (§13) | `librarian`, `school_admin`, `principal`, `accountant` |
+| `library.catalogue.query` | Natural-language catalog search (`AI-LIB-02`) | all staff roles |
+
+The module is gated by the `module.library` feature flag, off by default.
 
 ## 5. Main Features
 
@@ -52,13 +61,32 @@ Permissions follow the RBAC model in [`auth-and-rbac.md`](../02-architecture/aut
 5. **Fines** — auto-assessed overdue fines (per-day rate, cap), lost/damage charges (cost-based); posted into fees-finance `fines` for collection; waivable with approval.
 6. **Availability tracking** — live available/total counts per title; copy states `available/issued/reserved/lost/damaged/withdrawn`.
 7. **Inventory / stock audit** — periodic shelf audit by barcode scan; discrepancy list drives `lost`/`withdrawn` updates.
+8. **Library policy** — one policy per school in `tenant_settings.library`, read and changed at `/library-settings`:
+
+| Key | Default | Accepted | Meaning |
+| --- | ------- | -------- | ------- |
+| `student_max_books` / `staff_max_books` | 3 / 5 | 1–100 | Books on loan at once |
+| `student_loan_days` / `staff_loan_days` | 14 / 30 | 1–366 | Days until a loan is due |
+| `max_renewals` | 2 | 0–50 | Renewals per loan |
+| `overdue_rate_per_day` | 0.00 | 0 or more | Fine per day late; students only, so 0 charges nobody |
+| `grace_days` | 0 | 0–90 | Days late before a fine starts |
+| `overdue_fine_cap` | null | 0.01 or more | Most one overdue fine can reach; null is no cap |
+| `blocking_threshold` | null | 0.01 or more | Unpaid fines at which borrowing stops; null never blocks |
+| `reminder_days_before` | `[2, 0]` | up to 5 values, 0–30 | Days before the due date to send a reminder |
+| `fine_fee_head_id` | null | an active fee head in the `fine` category | Fee head that fines post to |
+| `accession_pattern` / `member_no_pattern` | `ACC-{seq:06d}` / `LIB-{seq:05d}` | up to 40 characters | Number formats |
+
+- A pattern is literal text around exactly one `{seq:0Nd}` token, N from 1 to 9, with no other braces.
+- The response adds `fine_fee_head_options` (id, code, name), because a librarian cannot list fee heads. It is empty, and no new head can be chosen, while the fees-finance module is off. Sending back the stored head always saves, even if that head is no longer active.
+- `PATCH` changes only the keys it is sent, and is audited with the policy before and after.
+- A stored value that is malformed or out of range is read as that key's default.
 
 ## 6. Sub-features
 
 - **Catalog:** ISBN lookup autofill (via `AI-LIB-03`/external ISBN API), cover images via `files`, duplicate-ISBN merge tool, bulk CSV import with per-row error report.
 - **Copies:** accession-number sequences per tenant, printable barcode/spine labels (PDF), campus-level location.
 - **Circulation desk:** member lookup by card/ID scan; block issue when member is at quota, suspended, or holds unpaid fines above a threshold (tenant-configurable); due-date override with reason (audited).
-- **Fines:** grace days, per-member-type rates, automatic stop at cap; replacement-cost charge for `lost`.
+- **Fines:** grace days, one overdue rate charged to students only, automatic stop at cap; replacement-cost charge for `lost`.
 - **Member self-service:** loan history, due dates, renew-online where allowed (recommendation).
 
 ## 7. Workflows
@@ -112,13 +140,21 @@ Actors: `librarian` (issue/return/assess), nightly Celery job (overdue detection
 
 ## 11. Validations
 
-- `isbn` unique per tenant on titles (nullable for legacy/local books); `accession_no` unique per tenant on copies.
+- `isbn` unique per tenant on titles (may be empty, for legacy/local books); `accession_no` unique per tenant on copies.
+- An ISBN is stored without hyphens and spaces, in capitals, and its ISBN-10 or ISBN-13 check digit must be right. The two forms of one ISBN are not converted into each other. Any number of titles may have no ISBN, and any number of copies no barcode.
+- `accession_no` and `barcode` are compared without regard to case, and surrounding or repeated spaces are removed. An accession number is never used again, even after its copy is deleted. A duplicate is a 400 on the field, including when two requests arrive together.
+- Optional text (`description`, `subtitle`, `isbn`, `publisher`, `edition`, `language`, `barcode`, `shelf_location`) is `""` when unset, never null. Blank input clears it, and a null is a 400 on the field.
+- A copy added without an `accession_no` gets the next number of the school's `accession_pattern` (§5.8). Numbers already typed by hand are skipped.
+- A category cannot be placed under itself or one of its descendants, and its name is unique among the categories with the same parent.
+- Deleting a title that has any copy, or a category that has titles or child categories, returns 409. A copy cannot be deleted; its status becomes `withdrawn`.
+- `issued` is never set or cleared by editing a copy; only a loan and its return do that. `total_copies` counts copies that are not `lost` or `withdrawn`; `available_copies` counts copies that are `available`.
+- A copy with no campus is shared by every campus. A campus-scoped user sees and edits copies of their own campuses and shared copies, and cannot put a copy in another campus. A copy cannot be added to or moved to a deleted campus; a copy already there can still be edited.
 - A copy can be in at most one open `book_issues` row (partial unique on open status).
 - Issue blocked: member inactive/suspended, quota reached, copy not `available`, blocking unpaid fines over threshold.
 - Renewals ≤ policy limit and refused when a reservation queue exists (phase 2).
 - Returns require condition selection; `damaged` triggers a fine draft, never an automatic post without librarian confirmation.
 - Fine waivers require `library.fine.waive`, a reason, and approver ≠ assessor; already-posted fines are waived through the fees-finance waiver flow (cross-module consistency).
-- Members map 1:1 to a tenant `users` account; student members auto-suspended on student transfer/withdrawal (event from student-management).
+- A student member has a `student_id` and no `user_id`; a staff member has a `user_id`. Each person has at most one membership. Student members are suspended when the student transfers out, graduates or withdraws ([ADR-0045](../decisions/0045-library-fines-and-clearance.md)).
 
 ## 12. Notifications
 
@@ -163,13 +199,14 @@ Owned tables (tenant-scoped, RLS; column specs in [`entities/library-transport-i
 
 Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md).
 
-- `GET/POST /api/v1/book-titles` · `PATCH/DELETE /api/v1/book-titles/{id}` — filters: `search`, `category_id`, `language`, `available=true`
-- `GET/POST /api/v1/book-copies` · `PATCH /api/v1/book-copies/{id}` — filters: `book_title_id`, `status`, `campus_id`
-- `GET/POST/PATCH /api/v1/book-categories`
+- `GET/POST /api/v1/book-titles` · `GET/PATCH/DELETE /api/v1/book-titles/{id}` — filters: `search`, `category_id`, `language`, `available=true`. `search` finds titles whose title, subtitle and authors contain a word starting with each search word, and an exact ISBN, barcode or accession number
+- `GET/POST /api/v1/book-copies` · `GET/PATCH /api/v1/book-copies/{id}` — filters: `book_title_id`, `status`, `campus_id`, `search` (accession number, barcode or title)
+- `GET/POST /api/v1/book-categories` · `GET/PATCH/DELETE /api/v1/book-categories/{id}` — filters: `search`, `parent_id`
 - `GET/POST/PATCH /api/v1/library-members` — filters: `member_type`, `status`, `search`
 - `POST /api/v1/book-copies/{id}:issue` · `POST /api/v1/book-issues/{id}:return` · `POST /api/v1/book-issues/{id}:renew` — colon-actions, permission-guarded, audited
 - `GET /api/v1/book-issues?member_id=…&status=overdue`
 - `GET /api/v1/library-fines` · `POST /api/v1/library-fines/{id}:waive` · `POST /api/v1/library-fines/{id}:post` (creates the finance `fines` row; idempotent via `Idempotency-Key`)
+- `GET/PATCH /api/v1/library-settings` — the library policy (§5.8)
 - `POST /api/v1/book-titles:import` — 202 + job resource (bulk CSV, api-architecture §2.7)
 
 ## 17. Integration Requirements
@@ -194,5 +231,5 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md).
 
 - **Authors as a field, not a table:** `book_titles.authors` holds author names (multi-value) — a normalized `authors` table is deferred until author-centric browsing is needed (recommendation; keeps the locked entity map intact).
 - Reservations/holds queue: **phase 2 recommendation** (adds `reserved` state already present on copies).
-- Blocking-fine threshold and whether staff members accrue fines at all: tenant-configurable, defaults proposed at Phase 0 sign-off.
+- Staff members never accrue overdue fines. The blocking-fine threshold is tenant-configurable and off by default (§5.8).
 - E-book/digital resource management is out of scope for v1 (future enhancement, scope §21).

@@ -262,6 +262,7 @@ tablename
 tableowner
 Talha
 telematics
+tenantsettings
 tflint
 tfranzel
 tfvars
@@ -274,6 +275,7 @@ transpiles
 trgm
 triaging
 Truncator
+tsquery
 tsvector
 TTFB
 Turbopack

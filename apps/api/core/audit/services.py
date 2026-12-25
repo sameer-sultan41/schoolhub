@@ -38,6 +38,7 @@ _REDACTED_FIELDS = frozenset(
         "cvv",
         "medical_notes",
         "photo_url",
+        "cover_url",
     }
 )
 
