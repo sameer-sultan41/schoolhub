@@ -179,8 +179,8 @@
 
 ### L18. A check added to an update path must name the transitions it guards
 
-- **Mistake.** A re-check of the teacher and curriculum was meant for Reinstate and promote-to-primary, but it was written as `effective_to is None`, which is true for every PATCH on an active row. Editing `weekly_periods` then failed whenever the teacher had gone inactive elsewhere.
-- **Check.** State the exact transitions the rule covers, build the condition from the before and after values, and add the negative test: an unrelated edit on the same row still succeeds.
+- **Mistake.** A re-check of the teacher and curriculum was meant for Reinstate and promote-to-primary, but it was written as `effective_to is None`, which is true for every PATCH on an active row. Editing `weekly_periods` then failed whenever the teacher had gone inactive elsewhere. The library module repeated it twice: re-sending the stored fine fee head after finance stopped offering it, and re-sending a copy's stored campus after that campus was deleted, each refused an unrelated edit.
+- **Check.** State the exact transitions the rule covers, build the condition from the before and after values, and add the negative test: an unrelated edit on the same row still succeeds. Validate a stored reference only when it changes: compare the sent id with the stored one, and test an edit that sends back a reference that has since been deleted or withdrawn.
 
 ### L19. Quote a heredoc that contains backticks or dollar signs
 
@@ -394,10 +394,13 @@
 - **Check.** When a record owns a login, list every route that ends the record (`:exit`,
   `:withdraw`, `DELETE`, imports) and route each through one access-ending service. Test the
   `DELETE` as well as the colon-action.
+
 ### L44. Granting a role an action key means checking the view's read key too
 
 - **Mistake.** Parent-portal PR B's backend gave guardians and students `platform.file.create` so they could upload, but `FileViewSet` declares `create` and `confirm` under that key while its read key `platform.file.view` stays staff-only. The tests hand-granted keys to a user, so every one passed; only CI's `DefaultRoleReadKeyTests` (ADR-0031 decision 3) caught it. The first fix exempted `confirm` alone because the CI log truncated the offender list (`[1393 chars]`), hiding `create`, so CI failed a second time.
 - **Check.** When a role gains an action key, read the viewset it reaches for its read key and `scope_read_exempt_actions`, and prove the path with the role's real keys (`keys_for_role`), not a hand-granted user. When a list assertion fails, read every element (the full `Diff` lines in the log) before fixing.
+- **Mistake (again, library PR B).** Two circulation tests granted `library.book.return` without the keys that let the user read the loan, so `:return` and `:mark-lost` answered 404 in CI.
+- **Check.** A test that expects an action to succeed grants the resource's read key as well, plus any key `get_queryset` needs to show another person's row.
 
 ### L45. A "matches X" claim must be checked against X's own predicate
 
@@ -558,7 +561,7 @@
 - **Mistake.** The AI gateway plan made `FinanceReportSummaryView` `non_atomic_requests` so the provider call holds no transaction, but the tenant binding is a `SET LOCAL`: with no transaction around `initial()`, the role and flag reads ran unbound (caught in Task 1's report, before Task 2 built the view). `TestCase` hid it: its test-wide transaction keeps the binding alive, and `force_login` gives the middleware a session production lacks.
 - **Check.** On a `non_atomic_requests` view, wrap `initial()` in `transaction.atomic()` and every database read in `tenant_atomic`, then call the long external step with nothing open (`FinanceReportSummaryView` is the pattern). Prove it with a `TransactionTestCase` that authenticates by token only (`test_report_summary_commit.py`). Its error-path `TestCase` tests need production's rollback: L67.
 - **Mistake (again, website CMS A3).** The `ensure_default_site` race test ran each thread's call under `tenant_context` with `transaction.atomic()` opened inside it. In a `TransactionTestCase` thread nothing is open, so the `SET LOCAL` ran in autocommit and unwound at once; the call then ran unbound. `TestCase` would have hidden it again.
-- **Check (tests).** In a `TransactionTestCase`, and in every thread a test starts, bind with `tenant_atomic(tenant.id)`, never a bare `tenant_context`: it opens the transaction first and binds inside it (`website_cms/tests/test_default_site.py`, `core/rbac/tests/test_concurrency.py`).
+- **Check (tests).** In a `TransactionTestCase`, and in every thread a test starts, bind with `tenant_atomic(tenant.id)`, never a bare `tenant_context`: it opens the transaction first and binds inside it (`website_cms/tests/test_default_site.py`, `core/rbac/tests/test_concurrency.py`). **Again (library PR C):** two race test classes called factories (`enable_feature`, `make_loan`) in `setUp` and helpers with nothing open. The factories bind with `tenant_context`, so every call to one, helpers included, goes inside `tenant_atomic`.
 
 ### L69. Hand `scope_queryset` a QuerySet, never a Manager
 
@@ -625,6 +628,7 @@
 
 - **Mistake.** Platform-admin PR D's export panel (`tenant-export-panel.tsx`) kept one key for the dialog's life. `:export` runs under `run_idempotent`, which replays a key's first 202, so after the job failed, "Export first" got the failed job back and the operator was stuck until they reopened Delete (review, Important 1).
 - **Check.** For any `Idempotency-Key` held across clicks, ask what the server replays for it. Mint a new key once the attempt it covered has ended, in success or in a failed job, and pin it with a test that the retry's key differs.
+- **Again.** The library desk kept an unanswered issue's key through the return of that same copy, so issuing it again replayed the first "Issued" with no open loan (PR #262, review). Another action on the page can end the attempt too: drop the key there as well.
 
 ### L82. A redirect target is safe only if the value you return resolves to your own origin
 
@@ -777,6 +781,7 @@
 
 - **Mistake.** The admissions cross-tenant export-download test used an intruder who was not the job's requester, so the requester filter alone returned the 404 and the test would have passed with tenant scoping removed (fixed in `325c30dd`).
 - **Check.** In a cross-tenant test, make the intruder pass every other filter on the route (own the row, hold the permission, sit in the campus) so tenant scope is the only reason left for the 404. Assert the response's message or `code`, then name the change that fails it: dropping the tenant filter.
+
 ### L136. An `AnyOf` never lists a `.view` key
 
 - **Mistake.** The hr-leave plan keyed `/leave-types` reads on `AnyOf("attendance.leave-request.view", …)` and `/leave-balances` reads on `AnyOf("hr.leave-balance.view", "hr.leave-balance.update")`. `test_an_any_of_never_lists_a_read_key` (`apps/api/tests/test_endpoint_contracts.py:185`) failed the build both times (hr-leave PR A, Tasks A2 `f3537e8e` and A3 `276de2cf`).
@@ -846,8 +851,8 @@
   gateway checked `ai.hr-report-summaries`, so a school with the feature off still paid for
   a full report read (hr-leave PR D, task D1, fixed in `d4dc0ee7`).
 - **Check.** Read the flag (and `ai.gateway` for an AI feature, through
-  `features.detector_enabled`) first, in the same transaction, and skip every query when it
-  is off. Test it by asserting the row builder is not called with the flag off.
+  `core.ai.features.ai_feature_enabled`) first, in the same transaction, and skip every
+  query when it is off. Test it by asserting the row builder is not called with the flag off.
 
 ### L147. A "fails when" line names a mutation its test actually catches
 
@@ -961,6 +966,56 @@
 
 - **Mistake.** A guardian's request ran `holds_key_for` twice for every staff member with the key before it answered, so its cost grew with the size of the school (certificates PR B review).
 - **Check.** When a write must find everyone who may see a record, queue a task with `transaction.on_commit` and do the search there. Make the task safe to deliver twice, and test that the request's query count is the same with one holder and with several.
+
+### L180. A skip-if-exists check with no unique index behind it needs a lock taken before the check
+
+- **Mistake.** The catalogue import looked for a title by name, authors and edition and created it when absent. No unique index covers those columns, so two imports running at once each found nothing and created the title twice (library PR D, review of the import task).
+- **Check.** For every "look it up, else create it", name the unique index that refuses the second insert. If there is none, lock a row both callers share before the lookup, as `import_title_row` does with the school's `tenants` row, and add a two-connection test in the module's `test_concurrency.py`.
+
+### L190. Offer a row action only in the states where the server can accept it
+
+- **Mistake.** The loans list offered "Add fine" on every ended student loan. Marking a book lost, or returning it damaged, already drafts that fine, and a loan holds one per type, so the button always ended in a 409 (PR #262, review).
+- **Check.** For each row action, read the service it calls and list the states it refuses. Hide or disable the action in each one the row's data can show, and test one refused state per action.
+
+### L191. Optional text is `NOT NULL DEFAULT ''`, and a unique index on it excludes `''`
+
+- **Mistake.** `apps/library/models.py` declared nine optional text columns with `null=True`. A blank barcode saved as `""` then clashed with the next blank one, because the unique index skipped only NULL. Turning blanks into NULL hid that until ruff's `DJ001` refused the commit (library PR A).
+- **Check.** Declare optional text as `blank=True, default=""`, with no `null=True` and no `noqa`. A column added to an existing table also needs `db_default=""` and a row in `apps/api/tests/test_column_db_defaults.py`. A unique constraint on it carries `condition=~Q(<column>="")`, and an exact-match search skips an empty term. Test that two blank rows are accepted, two equal values are refused, and `""` on PATCH clears a stored value.
+
+### L192. A new signed-URL field is added to the audit redaction list
+
+- **Mistake.** `BookTitleSerializer.cover_url` is a signed link, and `TenantScopedViewSetMixin` records `serializer.data` in the audit row, so every edit of a title with a cover stored a working link to the file (library PR A review). Security-relevant.
+- **Check.** A serializer field that returns a signed URL is added to `_REDACTED_FIELDS` in `core/audit/services.py` in the same commit, with a test that the audit row's `before` and `after` hold `[redacted]` for it.
+
+### L193. A function taking `**fields` makes its record argument positional-only
+
+- **Mistake.** `update_title(title, **fields)` in `apps/library/titles/services.py` received the serializer's `title` field as well, so renaming a book raised `TypeError` and would have returned 500. The test helper `patch(self, title, **body)` had the same clash, so its own error came first (library PR A, caught by CI).
+- **Check.** When a service or test helper takes a record plus `**fields`, write `def update_x(x, /, **fields)`. Each update service has a test that edits every kind of field through the API, including one that shares the record's name.
+
+### L194. A colon action on another package's resource goes in that resource's `urls.py`
+
+- **Mistake.** `book-copies/<uuid:pk>:issue` was declared in `apps/library/circulation/urls.py`, which `apps/library/urls.py` includes after `copies/urls.py`. The `book-copies` router's detail pattern `[^/.]+` accepts a colon, so it matched first and every issue request would have returned 405. The path still appeared in `openapi.yaml` (library PR B review).
+- **Check.** Declare the path in the `urls.py` that registers the resource's router, before `*router.urls`, importing the other package's viewset (`apps/library/copies/urls.py`). Never rely on include order. Have one test send the request to the URL: a service test or the generated contract does not show the clash.
+
+### L195. A queue of writes keeps every failure on screen until it is resolved
+
+- **Mistake.** The stock audit's scan panel kept only the latest result. When one scan failed and the next succeeded, the failure vanished, so a book on the shelf counted as missing and could be closed as lost (PR #264, review).
+- **Check.** Where writes can queue, list each failure until it is retried or dismissed, count the ones still waiting, and block any step that cannot be undone while either is open. Test a failure followed by a success.
+
+### L196. An index on a function is not used under forced row-level security unless the function is leakproof
+
+- **Mistake.** The catalogue import looked titles up with `iexact`, which had no index. The index first proposed for it, on `upper(title)`, would not have been used: PostgreSQL applies the tenant policy before a condition on a function that is not leakproof, as `upper` is not. A `models.GeneratedField` for the upper-cased title then made every management command need a database, because its system check connects, and the OpenAPI job in `api.yml` has none (library PR D, second review).
+- **Check.** Index a stored generated column created with `RunSQL`, as `library/migrations/0006_title_upper.py` does, and compare against that column. Add a test that reads the query's `EXPLAIN` as the app role. After a model change, run `apps/api/scripts/generate-openapi.sh` with no database running.
+
+### L197. A read-only or disabled input drops a scanner's keys without a trace
+
+- **Mistake.** The lending desk made its boxes read-only during a request. A code scanned at that moment lost its first keys, and the rest, with its Enter, was submitted as a whole code, which could lend another book. Moving the focus when an answer arrived cut codes scanned elsewhere in the same way (library PR G, second review).
+- **Check.** For an input fed by a scanner, test a code that starts before the answer and ends after it, with the focus in that box, in another box and outside the form. Never move the focus on an answer without checking where the user is typing.
+
+### L198. A component that owns a running job is not rendered behind a loading, error or tab condition
+
+- **Mistake.** The library reports screen drew its export buttons only after the report had loaded, so changing a date or a tab unmounted them and the export in progress never downloaded. Fixing the file name at the job's start then gave exam papers the previous paper's title, because their caller set the title in the same click (PR #264, second review).
+- **Check.** Start the job, change each input on the page, then finish it, and assert the download and its file name. A value the job needs is passed to `run`, not read from state set in the same handler.
 
 ## 4. Adding a lesson
 
