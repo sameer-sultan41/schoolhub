@@ -290,11 +290,14 @@ Plan: [`2026-12-25-transport.md`](../superpowers/plans/2026-12-25-transport.md).
 - **Assign student** picks the student, session, route, stops and first day.
   - Each route shows its seats left. A full one can still be picked, because the count is its busiest day; the server's refusal shows under the route.
   - The monthly fee is the pickup stop's, else the route's, else "no fee set".
-- **Change route** sends `replace: true`. The form says whether the current ride ends the day before, or continues until the request is approved. Without `transport.settings.view` it says that depends on the school.
+- **Change route** sends `replace: true`. The form says whether the current ride ends the day before, or continues until the request is approved, and that a request still waiting is rejected. Changing a request that replaces a ride says what happens to both.
+  - Without `transport.settings.view` this form, Assign and Bulk assign say that it depends on whether the school approves rides.
 - **End** warns that days already invoiced are not credited automatically. **Delete** says it is only for a ride entered by mistake.
-- A ride of a closed or archived session has no buttons.
-- **Bulk assign** lists the active students of a class or section, at most 100 at a time. It then shows a result for each student, with the reason in the viewer's language.
+  - Both stay on a ride of a closed or archived session, which the server still ends and deletes. Only "Change route" is hidden there.
+  - The last day offered is today, or the session's last day once that has passed. From then on an open ride is marked "Ended".
+- **Bulk assign** lists the active students of a class or section, at most 100 at a time. With no current session it asks for one first. It then shows a result for each student, with the reason in the viewer's language.
 - **Requests to approve** sits above the list for a holder of `transport.assignment.approve`, oldest first. It shows while approval is on, and after it is switched off until no request is left.
   - The viewer's own request has no Approve or Reject button.
   - When the first day asked for has passed, the confirm says that the ride starts today.
-  - School admins and owners hold no route key, so the page never asks the API for routes on their behalf.
+  - A school admin holds no route key, so the page never asks the API for routes on their behalf. A school owner holds every key, and gets the queue and the ride controls together.
+- **Added to the plan while building:** the "Seats taken" column on the routes list; `moreActions` on the shared `SectionToolbar`, for a second button beside "Assign student"; label, description and error props on the shared `StudentPicker`, for screen readers; and the queue staying until its last request is decided, after approval is switched off.
