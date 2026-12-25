@@ -14,6 +14,7 @@ import {
 } from "@/test-fixtures/transport";
 
 import {
+  heldReply,
   MANAGER_KEYS,
   OTHER_ROUTE_ID,
   pickIn,
@@ -98,11 +99,13 @@ describe("assigning a student", () => {
   });
 
   it("sends the ride once, from today in the current session, back from the same stop", async () => {
-    assign.mockResolvedValue(assignmentRecord());
+    const reply = heldReply(assignmentRecord());
+    assign.mockReturnValue(reply.pending);
     const opened = await openAssign();
     await fill(opened);
 
     await opened.user.dblClick(submit(opened.dialog));
+    reply.finish();
 
     await waitFor(() => {
       expect(toast.success).toHaveBeenCalledWith("Ayesha Khan is assigned to Gulberg.");

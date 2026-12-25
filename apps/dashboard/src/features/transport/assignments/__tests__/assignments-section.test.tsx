@@ -10,6 +10,7 @@ import { ASSIGNMENT_ID, assignmentRecord, ROUTE_ID, SESSION_ID } from "@/test-fi
 import {
   APPROVER_KEYS,
   CLOSED_SESSION_ID,
+  heldReply,
   MANAGER_KEYS,
   stubRides,
 } from "../../__tests__/rides-test-support";
@@ -219,11 +220,13 @@ describe("ending a ride", () => {
   }
 
   it("warns that no credit is automatic, and sends the last day once", async () => {
-    endAssignment.mockResolvedValue(assignmentRecord({ status: "ended", end_date: TODAY }));
+    const reply = heldReply(assignmentRecord({ status: "ended", end_date: TODAY }));
+    endAssignment.mockReturnValue(reply.pending);
     const { user, dialog } = await openEnd();
     expect(within(dialog).getByText(/already invoiced aren't credited/)).toBeInTheDocument();
 
     await user.dblClick(within(dialog).getByRole("button", { name: "End ride" }));
+    reply.finish();
 
     await waitFor(() => {
       expect(toast.success).toHaveBeenCalledWith(expect.stringMatching(/^Ayesha Khan's last day/));

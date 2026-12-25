@@ -984,6 +984,11 @@
 - **Mistake.** With approval on, asking to move a student to another route ended their current ride at once. A late or rejected request left the child with no transport (transport PR C, caught in review). The same PR approved requests without checking again that the route, campus and enrollment still allowed them.
 - **Check.** For each request that replaces something, test the state between the request and the decision, then the rejection. Test that approving re-checks every rule the request was admitted on, and that rejecting still works when one now fails.
 
+### L173. A form select ignores an empty change, and a double-click test holds its reply
+
+- **Mistake.** The ride form set the current session at the moment the session list arrived. Radix's hidden native select did not hold that option yet, so it reported `""`, and the default was wiped. Separately, three "sent once" tests used a reply that resolved at once, so the first request had finished before the second click (PR G, first CI run).
+- **Check.** `FormSelectField` drops `""`, which no option can hold; give a raw `Select` inside a form the same guard. In a double-click test, keep the request pending until both clicks have landed (`heldReply`).
+
 ## 4. Adding a lesson
 
 1. Number it next (`L14`) and give it a short title that states the rule.

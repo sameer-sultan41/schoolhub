@@ -6,7 +6,7 @@ import { studentRecord } from "@/test-fixtures/communication";
 import { lastArg, mocked, numberedPage } from "@/test-fixtures/list-screen";
 import { ROUTE_ID, routeStop, SESSION_ID } from "@/test-fixtures/transport";
 
-import { MANAGER_KEYS, pickIn, stubRides } from "../../__tests__/rides-test-support";
+import { heldReply, MANAGER_KEYS, pickIn, stubRides } from "../../__tests__/rides-test-support";
 import { refusal, renderTransport, stubTransport } from "../../__tests__/transport-test-support";
 import { AssignmentsSection } from "../assignments-section";
 
@@ -126,7 +126,8 @@ describe("bulk assignment", () => {
   });
 
   it("sends the chosen students once, and forgets a choice from another class", async () => {
-    bulkAssign.mockResolvedValue([outcome({ student_id: "s2" })]);
+    const reply = heldReply([outcome({ student_id: "s2" })]);
+    bulkAssign.mockReturnValue(reply.pending);
     const opened = await openOnClass();
     const { user, dialog } = opened;
     await user.click(await within(dialog).findByRole("checkbox", { name: /Ayesha Khan/ }));
@@ -138,6 +139,7 @@ describe("bulk assignment", () => {
     await chooseRide(opened);
 
     await user.dblClick(within(dialog).getByRole("button", { name: "Assign students" }));
+    reply.finish();
 
     await waitFor(() => {
       expect(bulkAssign).toHaveBeenCalledWith({

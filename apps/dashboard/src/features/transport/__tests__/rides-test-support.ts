@@ -71,3 +71,19 @@ export async function pickIn(
   await user.click(within(dialog).getByRole("combobox", { name: label }));
   await user.click(await screen.findByRole("option", { name: option }));
 }
+
+/** A reply held back until `finish`, so both clicks of a double click land while it is pending. */
+export function heldReply<T>(reply: T) {
+  let finish: () => void = () => undefined;
+  const pending = new Promise<T>((resolve) => {
+    finish = () => {
+      resolve(reply);
+    };
+  });
+  return {
+    pending,
+    finish: () => {
+      finish();
+    },
+  };
+}
