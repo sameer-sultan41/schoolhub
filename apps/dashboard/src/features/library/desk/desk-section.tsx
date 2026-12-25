@@ -22,7 +22,7 @@ export function DeskSection() {
   const { isLoaded, canIssueAtDesk, canReturnAtDesk } = useCirculationPermissions();
   const returnsSentRef = useRef(0);
 
-  function content() {
+  function desk() {
     if (!isLoaded) {
       if (isError) {
         return (
@@ -41,29 +41,18 @@ export function DeskSection() {
         </div>
       );
     }
-    if (!canIssueAtDesk && !canReturnAtDesk) {
-      return (
-        <EmptyState
-          icon={ScanBarcode}
-          title={t("desk.noAccess")}
-          description={t("desk.noAccessDescription")}
-        />
-      );
-    }
     return (
-      <ScanWatchProvider>
-        <div className="grid items-start gap-5 lg:grid-cols-2">
-          {canIssueAtDesk && <IssueCard returnsSentRef={returnsSentRef} />}
-          {canReturnAtDesk && (
-            <ReturnCard
-              focusOnLoad={!canIssueAtDesk}
-              onSent={() => {
-                returnsSentRef.current += 1;
-              }}
-            />
-          )}
-        </div>
-      </ScanWatchProvider>
+      <div className="grid items-start gap-5 lg:grid-cols-2">
+        {canIssueAtDesk && <IssueCard returnsSentRef={returnsSentRef} />}
+        {canReturnAtDesk && (
+          <ReturnCard
+            focusOnLoad={!canIssueAtDesk}
+            onSent={() => {
+              returnsSentRef.current += 1;
+            }}
+          />
+        )}
+      </div>
     );
   }
 
@@ -72,7 +61,16 @@ export function DeskSection() {
       <Toolbar>
         <ToolbarHeading title={t("desk.title")} description={t("desk.summary")} />
       </Toolbar>
-      {content()}
+      {isLoaded && !canIssueAtDesk && !canReturnAtDesk ? (
+        <EmptyState
+          icon={ScanBarcode}
+          title={t("desk.noAccess")}
+          description={t("desk.noAccessDescription")}
+        />
+      ) : (
+        // Around the wait for permissions too: a scan can begin before the boxes appear.
+        <ScanWatchProvider>{desk()}</ScanWatchProvider>
+      )}
     </div>
   );
 }

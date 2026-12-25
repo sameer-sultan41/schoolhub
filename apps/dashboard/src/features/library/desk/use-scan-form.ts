@@ -18,7 +18,7 @@ export interface ScanFormOptions<TValues extends FieldValues, TResult> {
   onDone: (result: TResult) => void;
   /** The other fields a server error may name. */
   knownFields?: readonly string[];
-  /** Whether the box takes the focus as it appears, unless the user is elsewhere on the desk. */
+  /** Whether the box takes the focus as it appears, unless the user is busy elsewhere. */
   focusOnMount: boolean;
 }
 
@@ -31,8 +31,8 @@ function describeRefusal(error: unknown): string | undefined {
 /**
  * A scan box's submit: one request at a time (a second Enter while one runs is dropped), a blank
  * scan does nothing, the end of a cut code is refused, a success empties the box and a refusal
- * selects its text. Either way the box holds the focus, so the next scan replaces what is there,
- * unless the user went to the other half of the desk meanwhile.
+ * selects its text. Either way the box holds the focus, so the next scan replaces what is there.
+ * If the user is busy elsewhere by then, the focus stays with them and a refusal empties the box.
  */
 export function useScanForm<TValues extends FieldValues, TResult>({
   form,
@@ -68,7 +68,11 @@ export function useScanForm<TValues extends FieldValues, TResult>({
     fallbackMessage: tCommon("submitFailed"),
     describeError: describeRefusal,
     onError: () => {
-      if (!watch.mayTakeFocus(boxRef.current?.form)) return;
+      if (!watch.mayTakeFocus(boxRef.current?.form)) {
+        // Text left unselected would have the next scan added to it.
+        form.resetField(field);
+        return;
+      }
       boxRef.current?.focus();
       boxRef.current?.select();
     },

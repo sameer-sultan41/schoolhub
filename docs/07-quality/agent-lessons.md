@@ -969,6 +969,11 @@
 - **Mistake.** `book-copies/<uuid:pk>:issue` was declared in `apps/library/circulation/urls.py`, which `apps/library/urls.py` includes after `copies/urls.py`. The `book-copies` router's detail pattern `[^/.]+` accepts a colon, so it matched first and every issue request would have returned 405. The path still appeared in `openapi.yaml` (library PR B review).
 - **Check.** Declare the path in the `urls.py` that registers the resource's router, before `*router.urls`, importing the other package's viewset (`apps/library/copies/urls.py`). Never rely on include order. Have one test send the request to the URL: a service test or the generated contract does not show the clash.
 
+### L197. A read-only or disabled input drops a scanner's keys without a trace
+
+- **Mistake.** The lending desk made its boxes read-only during a request. A code scanned at that moment lost its first keys, and the rest, with its Enter, was submitted as a whole code, which could lend another book. Moving the focus when an answer arrived cut codes scanned elsewhere in the same way (library PR G, second review).
+- **Check.** For an input fed by a scanner, test a code that starts before the answer and ends after it, with the focus in that box, in another box and outside the form. Never move the focus on an answer without checking where the user is typing.
+
 ## 4. Adding a lesson
 
 1. Number it next (`L14`) and give it a short title that states the rule.

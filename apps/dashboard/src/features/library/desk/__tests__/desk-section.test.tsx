@@ -1,3 +1,4 @@
+import type { ReactElement } from "react";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 
 import {
@@ -72,8 +73,8 @@ const returnCopyBox = () => half("Return").getByLabelText(COPY_LABEL);
 const issueCalls = () => mocked(loans.issueCopy).mock.calls;
 
 /** Opens the desk and scans the member's card. */
-async function scanMember() {
-  const user = renderSection(<DeskSection />);
+async function scanMember(page: ReactElement = <DeskSection />) {
+  const user = renderSection(page);
   await user.type(await screen.findByLabelText("Member number"), "MEM-000001{Enter}");
   await screen.findByText("Ayesha Khan");
   await waitFor(() => {
@@ -435,7 +436,13 @@ describe("lending desk: a scan that comes too early", () => {
   /** The codes looked up, in order. */
   const lookedUp = () => mocked(findCopy).mock.calls.map(([code]) => code);
 
+  /** When every key is typed. It stands still, so a slow run never looks like a pause. */
+  let now = 0;
+  let clock: jest.SpyInstance;
+
   beforeEach(() => {
+    now = 10_000;
+    clock = jest.spyOn(Event.prototype, "timeStamp", "get").mockImplementation(() => now);
     setUrl("/library/desk");
     asUser(...LIBRARIAN_KEYS);
     stubCirculationReads();
@@ -443,11 +450,15 @@ describe("lending desk: a scan that comes too early", () => {
     mocked(loans.returnLoan).mockResolvedValue(loanRecord(RETURNED));
   });
 
+  afterEach(() => {
+    clock.mockRestore();
+  });
+
   /** Scans a book whose issue stays unanswered; the box is waiting when this returns. */
-  async function scanUnansweredIssue() {
+  async function scanUnansweredIssue(page?: ReactElement) {
     const issue = unanswered<BookIssueRecord>();
     mocked(loans.issueCopy).mockReturnValueOnce(issue.promise);
-    const user = await scanMember();
+    const user = await scanMember(page);
     await user.keyboard("ACC-000001{Enter}");
     await waitFor(() => {
       expect(loans.issueCopy).toHaveBeenCalledTimes(1);
@@ -516,6 +527,137 @@ describe("lending desk: a scan that comes too early", () => {
 
     expect(issueCopyBox()).toHaveValue("");
     expect(lookedUp()).toEqual(["ACC-000001"]);
+  });
+
+  it("a click between the two parts of a cut code does not make the rest whole", async () => {
+    const { user, issue } = await scanUnansweredIssue();
+
+    await user.keyboard("ACC-000");
+    issue.answer(loanRecord());
+    await screen.findByText(/^Issued/);
+    await waitFor(() => {
+      expect(issueCopyBox()).not.toHaveAttribute("readonly");
+    });
+    await user.click(issueCopyBox());
+    await user.keyboard("518{Enter}");
+
+    expect(issueCopyBox()).toHaveValue("");
+    expect(lookedUp()).toEqual(["ACC-000001"]);
+  });
+
+  it("after a pause, a code is a new one", async () => {
+    const { user, issue } = await scanUnansweredIssue();
+
+    await user.keyboard("ACC-000");
+    issue.answer(loanRecord());
+    await screen.findByText(/^Issued/);
+    await waitFor(() => {
+      expect(issueCopyBox()).not.toHaveAttribute("readonly");
+    });
+    now += 1000;
+    await user.keyboard("ACC-000518{Enter}");
+
+    await waitFor(() => {
+      expect(lookedUp()).toEqual(["ACC-000001", "ACC-000518"]);
+    });
+  });
+
+  it.each([
+    ["Alt", "{Alt>}@{/Alt}"],
+    ["AltGr on Windows", "{Control>}{Alt>}{AltGraph>}@{/AltGraph}{/Alt}{/Control}"],
+  ])("a lost character typed with %s counts", async (_key, character) => {
+    const { user, issue } = await scanUnansweredIssue();
+
+    await user.keyboard(character);
+    issue.answer(loanRecord());
+    await screen.findByText(/^Issued/);
+    await waitFor(() => {
+      expect(issueCopyBox()).not.toHaveAttribute("readonly");
+    });
+    await user.keyboard("518{Enter}");
+
+    expect(screen.getByRole("alert")).toHaveTextContent(SCAN_AGAIN);
+    expect(lookedUp()).toEqual(["ACC-000001"]);
+  });
+
+  it("a copy whose first keys went to a control outside the desk is refused whole", async () => {
+    const { user, issue } = await scanUnansweredIssue(
+      <>
+        <button type="button">Top bar</button>
+        <DeskSection />
+      </>,
+    );
+    await user.click(screen.getByRole("button", { name: "Top bar" }));
+
+    await user.keyboard("ACC-000");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    issue.answer(loanRecord());
+    await waitFor(() => {
+      expect(issueCopyBox()).toHaveFocus();
+    });
+    await waitFor(() => {
+      expect(issueCopyBox()).not.toHaveAttribute("readonly");
+    });
+    await user.keyboard("518{Enter}");
+
+    expect(screen.getByRole("alert")).toHaveTextContent(SCAN_AGAIN);
+    expect(issueCopyBox()).toHaveValue("");
+    expect(lookedUp()).toEqual(["ACC-000001"]);
+  });
+
+  it("an answer leaves the focus in a text field outside the desk", async () => {
+    const { user, issue } = await scanUnansweredIssue(
+      <>
+        <input aria-label="Search" />
+        <DeskSection />
+      </>,
+    );
+    const search = screen.getByRole("textbox", { name: "Search" });
+    await user.click(search);
+
+    await user.keyboard("Aye");
+    issue.answer(loanRecord());
+    await screen.findByText(/^Issued/);
+    await user.keyboard("sha");
+
+    expect(search).toHaveFocus();
+    expect(search).toHaveValue("Ayesha");
+    expect(issueCopyBox()).toHaveValue("");
+  });
+
+  it("a member scanned before the boxes appear is refused whole", async () => {
+    const viewer = await Services.auth.fetchCurrentUser();
+    const load = unanswered<typeof viewer>();
+    mocked(Services.auth.fetchCurrentUser).mockReturnValue(load.promise);
+    const user = renderSection(<DeskSection />);
+    await screen.findByText("Checking your permissions…");
+
+    await user.keyboard("MEM-000");
+    load.answer(viewer);
+    await waitFor(() => {
+      expect(screen.getByLabelText("Member number")).toHaveFocus();
+    });
+    await user.keyboard("001{Enter}");
+
+    expect(screen.getByRole("alert")).toHaveTextContent(SCAN_AGAIN);
+    expect(screen.getByLabelText("Member number")).toHaveValue("");
+    expect(Services.libraryMembers.findMemberByNumber).not.toHaveBeenCalled();
+  });
+
+  it("a refusal that comes while the user is at the return box empties the issue box", async () => {
+    const lookup = unanswered<BookCopyRecord | null>();
+    mocked(findCopy).mockReturnValueOnce(lookup.promise);
+    const user = await scanMember();
+    await user.keyboard("ACC-000001{Enter}");
+    await user.click(returnCopyBox());
+
+    lookup.answer(null);
+
+    expect(
+      await half("Issue").findByText("No copy has this barcode or accession number."),
+    ).toBeInTheDocument();
+    expect(returnCopyBox()).toHaveFocus();
+    expect(issueCopyBox()).toHaveValue("");
   });
 
   it("a whole scan during a request is said to be lost; a second Enter alone is not", async () => {
