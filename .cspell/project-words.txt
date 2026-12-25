@@ -50,6 +50,7 @@ cacheonly
 chainguard
 Chandni
 chartable
+chartsheet
 choosable
 cityschool
 CLDR
@@ -131,6 +132,7 @@ Jumu
 Kashif
 Keyspace
 Kufi
+Kiritimati
 Laiba
 Laravel
 lastgroup
@@ -445,6 +447,10 @@ ihdr
 جاتی
 اسکول
 طالب
+سرٹیفکیٹ
+کارآمد
+نہیں
+کالعدم
 logformat
 kiritimati
 unpriced
@@ -461,3 +467,5 @@ khadija
 mastoor
 libfine
 austen
+recased
+tenantsettings

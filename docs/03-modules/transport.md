@@ -232,5 +232,5 @@ Plan: [`2026-12-25-transport.md`](../superpowers/plans/2026-12-25-transport.md).
 - **`:allocate`** sets the vehicle, driver and attendant. A null clears a slot, and one left out stays as it is.
   - Only a slot that changes is checked: the vehicle must be active, the driver must have the `driver` role, and both people must be available today.
   - One vehicle or driver may serve several routes, for consecutive runs.
-  - Vehicle and crew ids resolve within what the caller may read.
-- **`uncovered_reasons`** on every route says why it cannot run today, such as `no_vehicle` or `driver_on_leave`. An inactive route has none.
+  - Vehicle and crew ids resolve within what the caller may read, checked again under the lock. The row a slot already holds may always be sent back.
+- **`uncovered_reasons`** on every route says why it cannot run today, such as `no_vehicle` or `driver_on_leave`. An inactive route has none. A reader who may not open the driver's record, such as the route's own crew, gets `driver_unavailable` for every reason about the driver.

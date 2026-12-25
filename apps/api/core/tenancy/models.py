@@ -181,6 +181,14 @@ class TenantSettings(TimestampedModel):
         blank=True,
         help_text="Certificate settings: default_approval_chain and tc_requires_clear_dues.",
     )
+    inventory = models.JSONField(
+        default=dict,
+        db_default={},
+        blank=True,
+        help_text="The inventory module's choices: number patterns, purchase-order approval tiers "
+        "and limit, whether stock requests need approval, default expense category. A missing key "
+        "means its default (`inventory_assets.settings.services`).",
+    )
     transport = models.JSONField(
         default=dict,
         db_default={},

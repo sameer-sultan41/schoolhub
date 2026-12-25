@@ -69,6 +69,13 @@ export function ExpenseActionDialog({
       isPending={isPending}
       error={error ?? undefined}
       onConfirm={confirm}
-    />
+    >
+      {(action === "approve" || action === "reject") && (
+        // The list cuts the description, and a supplier's bill above the received goods gives its reason in it.
+        <p className="max-h-60 overflow-y-auto text-sm break-words whitespace-pre-wrap">
+          {expense.description}
+        </p>
+      )}
+    </ResponsiveAlertDialog>
   );
 }

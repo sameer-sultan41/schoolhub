@@ -178,6 +178,7 @@ MODULE_APPS = [
     "apps.certificates_documents",
     "apps.platform_admin",
     "apps.admissions",
+    "apps.inventory_assets",
     "apps.transport",
 ]
 
@@ -479,8 +480,9 @@ SPECTACULAR_SETTINGS = {
         # generation rather than deferring gracefully.
         "VehicleOwnershipEnum": "apps.transport.models.VehicleOwnership",
         "VehicleStatusEnum": "apps.transport.models.VehicleStatus",
-        # A driver's and a route's status have the same choices, so they share one component.
-        "TransportActiveStatusEnum": "apps.transport.models.RouteStatus",
+        # A driver's, a route's and a supplier's status have the same choices, and one choice set
+        # can carry only one name.
+        "ActiveStatusEnum": "apps.transport.models.RouteStatus",
         "RouteShiftEnum": "apps.transport.models.RouteShift",
         "RouteUncoveredReasonEnum": "apps.transport.routes.allocation.UncoveredReason",
         "RouteStopWarningEnum": "apps.transport.route_stops.services.StopWarning",
@@ -582,6 +584,20 @@ SPECTACULAR_SETTINGS = {
         "CustomDomainStatusEnum": "apps.website_cms.models.CustomDomainStatus",
         "CustomDomainTlsStatusEnum": "apps.website_cms.models.TlsStatus",
         "CustomDomainErrorCodeEnum": "apps.website_cms.models.DomainErrorCode",
+        "SupplierTagEnum": "apps.inventory_assets.models.SupplierTag",
+        "AssetStatusEnum": "apps.inventory_assets.models.AssetStatus",
+        "AssetConditionEnum": "apps.inventory_assets.models.AssetCondition",
+        "AssetDisposalOutcomeEnum": "apps.inventory_assets.models.DisposalOutcome",
+        "AssetAssigneeTypeEnum": "apps.inventory_assets.models.AssigneeType",
+        "AssetAssignmentStatusEnum": "apps.inventory_assets.models.AssignmentStatus",
+        "AssetReturnConditionEnum": "apps.inventory_assets.models.ReturnCondition",
+        "AssetMaintenanceTypeEnum": "apps.inventory_assets.models.MaintenanceType",
+        "AssetMaintenanceStatusEnum": "apps.inventory_assets.models.MaintenanceStatus",
+        "StockAdjustmentKindEnum": "apps.inventory_assets.models.StockAdjustmentKind",
+        "StockRequestStatusEnum": "apps.inventory_assets.models.StockRequestStatus",
+        "InventoryStockAuditStatusEnum": "apps.inventory_assets.models.StockAuditStatus",
+        "PurchaseOrderStatusEnum": "apps.inventory_assets.models.PurchaseOrderStatus",
+        "PurchaseOrderItemTypeEnum": "apps.inventory_assets.models.PurchaseOrderItemType",
         # The platform console: a school's `status` (the tenant row) and `tenant_status` (its
         # billing state) are one choice set, and a subscription's `status` is another. The public
         # content API's tenant `status` is the same set, beside pages' `status`.
@@ -663,6 +679,7 @@ CELERY_TASK_ROUTES = {
     "apps.academics.tasks.*": {"queue": "bulk"},
     "apps.student_management.tasks.*": {"queue": "bulk"},
     "apps.staff_management.tasks.*": {"queue": "bulk"},
+    "apps.inventory_assets.tasks.*": {"queue": "bulk"},
     # Not "bulk": §2 measures this module by whether a guardian hears about an
     # unexplained absence the same morning, and the bulk lane is rate-shaped.
     # notifications.md §5 puts absence alerts in the transactional lane by name.
@@ -891,6 +908,11 @@ CELERY_BEAT_SCHEDULE = {
     "reconcile-gateway-payments": {
         "task": "apps.fees_finance.tasks.reconcile_gateway_payments",
         "schedule": crontab(hour="5", minute="40"),
+    },
+    # Daily, after the finance sweeps: warranties ending, overdue returns, maintenance due.
+    "inventory-daily-notices": {
+        "task": "apps.inventory_assets.tasks.inventory_daily_notices",
+        "schedule": crontab(hour="5", minute="50"),
     },
     # Every 15 minutes: a school that has just set its DNS records sees its custom domain go
     # live without pressing Verify again. Claims older than 72 hours are left alone.

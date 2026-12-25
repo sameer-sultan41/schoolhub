@@ -2,7 +2,7 @@
 
 import { useLocale, useTranslations } from "next-intl";
 
-import { DecisionDialog } from "@/features/attendance/decision-dialog";
+import { DecisionDialog } from "@/components/decision-dialog";
 import { EMPTY_VALUE } from "@/lib/constants";
 import { formatDate } from "@/lib/helpers";
 import { Services, type AttendanceCorrectionRecord, type CorrectionAction } from "@/services";

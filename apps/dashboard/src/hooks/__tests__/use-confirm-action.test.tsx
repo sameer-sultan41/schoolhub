@@ -14,13 +14,15 @@ const noop = () => undefined;
 interface HarnessProps {
   mutationFn: () => Promise<string>;
   onSuccess?: (result: string) => void;
+  close?: (result: string) => void;
   onError?: (error: unknown) => void;
 }
 
-function Harness({ mutationFn, onSuccess = noop, onError }: HarnessProps) {
+function Harness({ mutationFn, onSuccess = noop, close, onError }: HarnessProps) {
   const { error, failure, isPending, confirm } = useConfirmAction({
     mutationFn,
     onSuccess,
+    close,
     onError,
     fallbackMessage: FALLBACK,
   });
@@ -192,5 +194,46 @@ describe("useConfirmAction", () => {
       await second.promise;
     });
     expect(await screen.findByText("idle")).toBeInTheDocument();
+  });
+
+  it("closes after a success", async () => {
+    const close = jest.fn();
+    renderWithProviders(<Harness mutationFn={() => Promise.resolve("saved")} close={close} />);
+
+    await confirmNow();
+
+    await waitFor(() => {
+      expect(close).toHaveBeenCalledWith("saved");
+    });
+  });
+
+  it("does not close after a refusal", async () => {
+    const close = jest.fn();
+    renderWithProviders(
+      <Harness mutationFn={() => Promise.reject(refusal("non_field", "Closed."))} close={close} />,
+    );
+
+    await confirmNow();
+
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(close).not.toHaveBeenCalled();
+  });
+
+  it("reports a success that comes after the dialog has gone, and closes nothing", async () => {
+    const request = deferred<string>();
+    const onSuccess = jest.fn();
+    const close = jest.fn();
+    const { unmount } = renderWithProviders(
+      <Harness mutationFn={() => request.promise} onSuccess={onSuccess} close={close} />,
+    );
+    await confirmNow();
+    await screen.findByText("pending");
+    unmount();
+    request.resolve("saved");
+
+    await waitFor(() => {
+      expect(onSuccess).toHaveBeenCalled();
+    });
+    expect(close).not.toHaveBeenCalled();
   });
 });

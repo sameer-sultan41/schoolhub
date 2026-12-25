@@ -30,6 +30,9 @@ export interface PickerPopoverProps {
   onPick: (id: string) => void;
   /** Close after a pick (a single choice); stay open to add several. */
   closeOnPick: boolean;
+  /** Said when there is nothing to pick; "no results" unless the caller knows better. */
+  emptyLabel?: string;
+  disabled?: boolean;
   /** Shown above the trigger: what is already chosen. */
   children?: ReactNode;
 }
@@ -52,6 +55,8 @@ export function PickerPopover({
   note,
   onPick,
   closeOnPick,
+  emptyLabel,
+  disabled,
   children,
 }: PickerPopoverProps) {
   const t = useTranslations("communication.messages.picker");
@@ -61,7 +66,12 @@ export function PickerPopover({
       {children}
       <Popover open={open} onOpenChange={onOpenChange}>
         <PopoverTrigger asChild>
-          <Button type="button" variant="outline" className="w-full justify-start">
+          <Button
+            type="button"
+            variant="outline"
+            className="w-full justify-start"
+            disabled={disabled}
+          >
             {triggerLabel}
           </Button>
         </PopoverTrigger>
@@ -77,7 +87,7 @@ export function PickerPopover({
           {error && <p className="px-1 text-sm text-destructive">{error}</p>}
           {isLoading && <p className="px-1 text-sm text-muted-foreground">{t("loading")}</p>}
           {!isLoading && !error && options.length === 0 && (
-            <p className="px-1 text-sm text-muted-foreground">{t("noResults")}</p>
+            <p className="px-1 text-sm text-muted-foreground">{emptyLabel ?? t("noResults")}</p>
           )}
           {note && <p className="px-1 text-sm text-muted-foreground">{note}</p>}
           <ul className="flex max-h-60 flex-col overflow-y-auto">

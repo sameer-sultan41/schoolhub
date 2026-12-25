@@ -52,6 +52,13 @@ export async function fetchActiveVersion({
   return rows.find((row) => (row.locale ?? "") === locale) ?? null;
 }
 
+/** Every active template, by name: what a document can be prepared from. */
+export async function fetchActiveTemplates(): Promise<CertificateTemplateRow[]> {
+  return collectNumberedPages<CertificateTemplateRow>(apiClient, paths.list, {
+    query: toTemplateQueryParams({ status: "active", ordering: "name", pageSize: MAX_PAGE_SIZE }),
+  });
+}
+
 /** A new template is a draft at version 1. */
 export async function createTemplate(
   input: CertificateTemplateInput,

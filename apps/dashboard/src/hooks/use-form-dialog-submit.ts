@@ -1,11 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, type NetworkMode } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import type { FieldValues, UseFormReturn } from "react-hook-form";
 
 import { useGuardedSubmit, useSubmitGuard } from "@/hooks/use-submit-guard";
+import { useWhileMounted } from "@/hooks/use-while-mounted";
 import { applyServerFieldErrors, foldUnknownFieldErrors } from "@/lib/error-message";
 
 export interface FormDialogSubmitOptions<TValues extends FieldValues, TResult> {
@@ -18,6 +19,9 @@ export interface FormDialogSubmitOptions<TValues extends FieldValues, TResult> {
    */
   knownFields: readonly string[] | (() => readonly string[]);
   onSuccess: (result: TResult, values: TValues) => void;
+  /** Closes the dialog. Called after `onSuccess`, unless the dialog has gone meanwhile: called from
+   * `onSuccess` itself, a late answer would close whichever dialog the parent shows by then. */
+  close?: (result: TResult) => void;
   /** Shown when the failure is not an API error. */
   fallbackMessage: string;
   /** The caller's own wording for a refusal whose meaning rides in `meta` (a flag, a list of
@@ -29,6 +33,9 @@ export interface FormDialogSubmitOptions<TValues extends FieldValues, TResult> {
   /** How long the settled mutation, result included, stays in the cache: 0 for a result that
    * holds a secret (a single-use link), so it is gone once the dialog closes. */
   gcTime?: number;
+  /** "always" for a write that holds its dialog or carries an `Idempotency-Key`: offline it then
+   * fails at once. By default it waits, pending, and goes out when the connection returns. */
+  networkMode?: NetworkMode;
 }
 
 /**
@@ -41,20 +48,25 @@ export function useFormDialogSubmit<TValues extends FieldValues, TResult>({
   mutationFn,
   knownFields,
   onSuccess,
+  close,
   fallbackMessage,
   describeError,
   onError,
   gcTime,
+  networkMode,
 }: FormDialogSubmitOptions<TValues, TResult>) {
   const tErrors = useTranslations("errors");
   const submitGuard = useSubmitGuard();
+  const closeWhileMounted = useWhileMounted(close);
   const [formError, setFormError] = useState<string | null>(null);
 
   const mutation = useMutation({
     mutationFn,
     ...(gcTime === undefined ? {} : { gcTime }),
+    ...(networkMode === undefined ? {} : { networkMode }),
     onSuccess: (result, values) => {
       onSuccess(result, values);
+      closeWhileMounted(result);
     },
     onError: (error, values) => {
       const described = describeError?.(error);
