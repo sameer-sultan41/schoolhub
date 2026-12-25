@@ -26,7 +26,6 @@ from apps.staff_management.models import (
 from apps.staff_management.serializers import READ_ONLY_FIELDS, _fk
 from apps.staff_management.staff.privacy import (
     SENSITIVE_FIELDS,
-    SHOW_SENSITIVE_FIELDS,
     sees_sensitive_fields,
 )
 from apps.staff_management.staff.services.create import (
@@ -130,7 +129,7 @@ class StaffSerializer(serializers.ModelSerializer):
 
     def to_representation(self, instance: Staff) -> dict[str, Any]:
         data = super().to_representation(instance)
-        if not data["sensitive_fields_visible"] and not self.context.get(SHOW_SENSITIVE_FIELDS):
+        if not data["sensitive_fields_visible"]:
             data.update(dict.fromkeys(SENSITIVE_FIELDS))
         return data
 

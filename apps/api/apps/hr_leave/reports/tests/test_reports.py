@@ -42,6 +42,7 @@ from apps.hr_leave.tests.factories import (
     grant,
 )
 from apps.school_organization.tests.factories import DepartmentFactory
+from apps.staff_management.models import EmploymentStatus
 from apps.staff_management.tests.factories import (
     DesignationFactory,
     FileFactory,
@@ -467,6 +468,21 @@ class StaffHistoryReportAccessTests(HrReportTestCase):
         self.assertEqual(self.history(self.staff).status_code, status.HTTP_404_NOT_FOUND)
         self.assertEqual(self.export_history(self.staff).status_code, status.HTTP_404_NOT_FOUND)
         self.assert_no_export_job()
+
+    def test_the_reason_they_left_needs_a_key_that_manages_staff(self) -> None:
+        with tenant_context(self.tenant.id):
+            self.staff.exit_date = timezone.localdate()
+            self.staff.exit_reason = "Moved city."
+            self.staff.employment_status = EmploymentStatus.RESIGNED
+            self.staff.save()
+        reader = ((STAFF_VIEW, RecordScope.ALL, None), (HISTORY_VIEW, RecordScope.ALL, None))
+        manager = (*reader, ("staff.staff.update", RecordScope.ALL, None))
+        for grants, reason in ((reader, None), (manager, "Moved city.")):
+            with self.subTest(reason=reason):
+                self.as_reader(*grants)
+                response = self.history(self.staff)
+                self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
+                self.assertEqual(response.json()["data"][-1]["detail"]["reason"], reason)
 
     def test_staff_view_on_one_campus_hides_the_other_campus(self) -> None:
         _, staff_b = self.staff_on_campus_b()

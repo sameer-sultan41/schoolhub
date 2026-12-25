@@ -106,7 +106,7 @@ class SensitiveFieldTests(PrivacyTestCase):
         with self.assertNumQueries(len(before)):
             self.client.get("/api/v1/staff")
 
-    def test_the_audit_row_keeps_what_the_creator_may_not_read_back(self) -> None:
+    def test_the_audit_row_names_the_personal_fields_given_but_not_their_values(self) -> None:
         """A create has no campus check, so a campus manager can file a record elsewhere."""
         grant(
             self.user,
@@ -136,7 +136,8 @@ class SensitiveFieldTests(PrivacyTestCase):
         created = response.json()["data"]
         self.assertIsNone(created["date_of_birth"])
         audit = AuditLog.objects.get(action="create", resource_id=created["id"])
-        self.assertEqual(audit.after["date_of_birth"], PERSONAL["date_of_birth"])
+        self.assertEqual(audit.after["sensitive_fields_given"], ["date_of_birth"])
+        self.assertNotIn(PERSONAL["date_of_birth"], str(audit.after))
 
 
 class OwnRecordAtAssignedScopeTests(PrivacyTestCase):

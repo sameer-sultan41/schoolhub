@@ -14,9 +14,6 @@ from core.rbac.permissions import AnyOf, RbacUser, holds_key_for, scope_queryset
 
 SENSITIVE_FIELDS = ("national_id", "date_of_birth", "address", "exit_reason")
 
-#: Set in a serializer's context for an audit payload, which records what was really stored.
-SHOW_SENSITIVE_FIELDS = "show_sensitive_fields"
-
 #: The annotation a list carries, so the answer costs no query per row.
 VISIBLE = "sensitive_fields_visible"
 

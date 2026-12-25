@@ -16,6 +16,7 @@ from apps.school_organization.tests.factories import (
     ClassFactory,
     SectionFactory,
     UserFactory,
+    authenticate,
     grant,
     grant_default_role,
 )
@@ -768,6 +769,47 @@ class InviteReaddressTests(StaffManagementAPITestCase):
             )
         self.assertIsNotNone(self.first_invitation.revoked_at)
         self.assertNotEqual(pending.pk, self.first_invitation.pk)
+
+    def assert_nothing_sent(self) -> None:
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.email, "tpyo@example.test")
+        with tenant_context(self.tenant.id):
+            self.assertEqual(Invitation.objects.get(user=self.user).pk, self.first_invitation.pk)
+            self.first_invitation.refresh_from_db()
+        self.assertIsNone(self.first_invitation.revoked_at)
+
+    def test_an_account_with_a_role_beyond_the_caller_is_not_sent_elsewhere(self) -> None:
+        """Otherwise whoever edits staff records could take over an owner yet to accept."""
+        grant(self.user, "exams.exam.view")
+
+        response = self.correct_email("mine@example.test")
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN, response.json())
+        self.assert_nothing_sent()
+
+        same_address = self.correct_email("tpyo@example.test")
+        self.assertEqual(same_address.status_code, status.HTTP_200_OK, same_address.json())
+
+    def test_a_role_held_more_widely_than_the_caller_is_beyond_them(self) -> None:
+        manager = UserFactory(tenant=self.tenant)
+        campus = {"scope": RecordScope.CAMPUS, "scope_ref": self.campus.pk}
+        grant(manager, "staff.staff.update", "staff.staff.view", **campus)
+        grant(self.user, "staff.staff.view")
+        authenticate(self.client, manager)
+
+        response = self.correct_email("mine@example.test")
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN, response.json())
+        self.assert_nothing_sent()
+
+    def test_an_account_whose_roles_the_caller_could_give_is_readdressed(self) -> None:
+        grant(self.user, "staff.staff.view")
+
+        response = self.correct_email("typo.fixed@example.test")
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.email, "typo.fixed@example.test")
 
     def test_resend_to_an_address_another_account_holds_is_409(self) -> None:
         UserFactory(tenant=self.tenant, email="taken@example.test")

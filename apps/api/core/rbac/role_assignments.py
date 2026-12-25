@@ -1,7 +1,8 @@
 """Giving a school's staff their roles, each with a record scope (ADR-0061).
 
-The one writer of a staff member's `user_roles`, used by staff `:invite` and the staff role
-endpoints. `users`, `roles` and `user_roles` carry no RLS, so every query here names the school.
+The only code that gives, changes or takes away a single staff role, used by staff `:invite` and
+the staff role endpoints. An exit and school provisioning write their own rows. `users`, `roles`
+and `user_roles` carry no RLS, so every query here names the school.
 Rows are saved and deleted one by one: `core.rbac.signals` then evicts the holder's caches.
 """
 
@@ -149,6 +150,22 @@ def remove_role(assignment: UserRole, *, actor: RbacUser) -> None:
         raise OwnLastRole()
     _assert_owner_remains(assignment)
     UserRole.objects.filter(pk=assignment.pk).delete()
+
+
+def assert_covers_held_roles(user: User, *, actor: RbacUser) -> None:
+    """403 unless ``actor`` could give every role ``user`` holds.
+
+    For an action that hands the account to whoever the actor chooses, such as sending a pending
+    account's invitation to another address: otherwise it would be a way around `assign_role`.
+    """
+    grants = scope_grants(actor)
+    for held in live_assignments(user).prefetch_related("role__permissions"):
+        keys = [permission.key for permission in held.role.permissions.all()]
+        if not _covers(grants, keys, held.scope, held.scope_ref):
+            raise PermissionDenied(
+                "This account holds a role with permissions you don't hold yourself, so you "
+                "can't send its invitation to another address."
+            )
 
 
 def _school_roles(tenant_id: uuid.UUID | None) -> QuerySet[Role]:

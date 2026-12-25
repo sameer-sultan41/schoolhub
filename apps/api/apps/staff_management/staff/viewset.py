@@ -29,7 +29,7 @@ from apps.staff_management import exit_hooks
 from apps.staff_management.models import Staff
 from apps.staff_management.services import STAFF_SCOPE, lock_staff_row
 from apps.staff_management.staff.filters import StaffFilterSet
-from apps.staff_management.staff.privacy import SHOW_SENSITIVE_FIELDS, with_sensitive_visibility
+from apps.staff_management.staff.privacy import SENSITIVE_FIELDS, with_sensitive_visibility
 from apps.staff_management.staff.serializers import (
     ExitRequestSerializer,
     InviteRequestSerializer,
@@ -144,10 +144,15 @@ class StaffViewSet(_StaffModuleViewSetMixin, viewsets.ModelViewSet):
             designation_name=F("designation__name"),
         )
 
-    def _audited(self, staff: Staff) -> dict[str, Any]:
-        """The record as stored: an audit row must not say a masked field was empty."""
-        context = {**self.get_serializer_context(), SHOW_SENSITIVE_FIELDS: True}
-        return StaffSerializer(staff, context=context).data
+    def _created_state(self, staff: Staff) -> dict[str, Any]:
+        """The new record for its audit row: which personal fields were given, never them (L166)."""
+        data = self.get_serializer(staff).data
+        for field in ("sensitive_fields_visible", *SENSITIVE_FIELDS):
+            data.pop(field)
+        return {
+            **data,
+            "sensitive_fields_given": [f for f in SENSITIVE_FIELDS if getattr(staff, f)],
+        }
 
     def perform_create(self, serializer) -> None:
         """Delegate to the service so the API and the bulk importer agree.
@@ -181,7 +186,10 @@ class StaffViewSet(_StaffModuleViewSetMixin, viewsets.ModelViewSet):
             tenant_id=self.request.tenant.pk,
         )
         record_audit(
-            self.request, "create", serializer.instance, after=self._audited(serializer.instance)
+            self.request,
+            "create",
+            serializer.instance,
+            after=self._created_state(serializer.instance),
         )
 
     @transaction.atomic
@@ -230,10 +238,10 @@ class StaffViewSet(_StaffModuleViewSetMixin, viewsets.ModelViewSet):
             # Read again under the lock: the row, or the caller's reach to it, may have changed.
             current = self.get_object()
             roles_before = held_role_states(current)
-            before = {**self._audited(current), "roles": roles_before}
+            before = {"user_id": current.user_id, "roles": roles_before}
             updated = invite_staff(staff=current, roles=data["roles"], actor=request.user)
             roles_after = held_role_states(updated)
-            after = {**self._audited(updated), "roles": roles_after}
+            after = {"user_id": updated.user_id, "email": updated.email, "roles": roles_after}
             record_audit(request, "invite", updated, before=before, after=after)
             if roles_after != roles_before:
                 record_security_event(

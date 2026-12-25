@@ -20,7 +20,7 @@ from core.rbac.invitations.services import (
 )
 from core.rbac.models import InvitationKind, User
 from core.rbac.permissions import live_restricted_role_assignments
-from core.rbac.role_assignments import assign_role
+from core.rbac.role_assignments import assert_covers_held_roles, assign_role
 
 if TYPE_CHECKING:
     from django.contrib.auth.base_user import AbstractBaseUser
@@ -65,7 +65,8 @@ def invite_staff(*, staff: Staff, roles: list[RoleGrant], actor: Actor) -> Staff
       link it and invite. An email already on another account here is a 409.
     - Inactive account, no usable password (invited, never accepted, including staff
       invited before invitations existed): resend, to ``Staff.email`` if it was corrected
-      since (``readdress_pending_account``). ``roles`` is ignored; they change at
+      since (``readdress_pending_account``); a corrected address is a 403 when the account
+      holds a role ``actor`` could not give. ``roles`` is ignored; they change at
       ``/staff/{id}/roles``.
     - Account that is a guardian's or student's login, or holds a restricted role: 409
       ``email_in_use``, nothing assigned.
@@ -94,6 +95,8 @@ def invite_staff(*, staff: Staff, roles: list[RoleGrant], actor: Actor) -> Staff
         if user.has_usable_password():
             _assign_roles(user=user, roles=roles, actor=actor)
         else:
+            if (staff.email or "").strip() != user.email:
+                assert_covers_held_roles(user, actor=actor)
             readdress_pending_account(user=user, email=staff.email)
         create_invitation(user=user, kind=InvitationKind.STAFF, actor_id=actor_id)
         return staff

@@ -638,6 +638,11 @@ either this file or `project-status.md`.
       the person, HR, the principal and the owner. `custom_fields` is not masked either.
     - **An exit does not protect the last owner.** `:exit` and `DELETE` on the staff record of a
       school's only `school_owner` remove the role without the check role changes make.
+    - **Someone may verify their own qualification or document.** `:verify` does not check whose
+      record it is. A role at `assigned` now reaches its holder's own rows, so it applies there too.
+    - **A staff edit, exit or delete still writes personal values to its audit row.** `PATCH`,
+      `:exit` and `DELETE /staff/{id}` store the birth date, address and exit reason (lesson L166);
+      create and `:invite` no longer do.
   - **A student invite to a once-active account asks for an email the server ignores.**
     `StudentInviteRequest.email` is required on every call. A resend to an account nobody has
     activated goes to it (that is how a mistyped address is corrected), but an `inactive`

@@ -20,6 +20,8 @@ exit reasons.
    role at `all`, or, for a `campus` assignment, at that campus. `assigned` needs `all`, because
    what is assigned to the holder can be at any campus. Changing an assignment checks the old scope
    and the new one, so HR staff cannot strip an owner.
+   The same rule covers sending a pending account's invitation to a corrected address: the new
+   inbox gets whatever the account holds, so the caller must be able to give all of it (403).
 3. **There is no exception for ordinary roles such as `teacher`.** `:invite` already refused them
    under this rule, so an exception would widen access. With the default grants, only
    `school_owner` can give `teacher` or `class_teacher`: `school_admin` lacks 8 and 3 of their keys
@@ -35,7 +37,9 @@ exit reasons.
    staff record, so its campus scope decides whose roles a caller can reach.
 8. **Personal fields need a key that manages staff records** (`staff.staff.create`, `.update` or
    `.delete`) reaching that row, or being that person. Otherwise they are `null` and
-   `sensitive_fields_visible` is `false`, so a client can tell hidden from empty.
+   `sensitive_fields_visible` is `false`, so a client can tell hidden from empty. The staff history
+   and its report hide the reason someone left by the same rule. The audit rows of a create and an
+   invite name the personal fields given, never their values.
 
 ## Alternatives considered
 
@@ -53,4 +57,9 @@ exit reasons.
 
 - `role_ids` on `:invite` is replaced by `roles`; sending the old field is a 400, not ignored.
 - Assignments made before this keep scope `all`. A school narrows them itself.
+- Someone who manages one campus and names another campus's id gets 403, and an unknown id 400, so
+  the two can be told apart. Campus ids are random UUIDs and the campus list is not confidential
+  within a school, so this is accepted.
+- A role with no permissions can be given by anyone who manages the staff member, at any scope. If
+  permissions are added to it later, those assignments already stand.
 - A role change takes effect on the holder's next request: row saves and deletes evict the caches.

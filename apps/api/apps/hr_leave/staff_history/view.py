@@ -47,7 +47,6 @@ class StaffHistoryView(TenantScopedViewSetMixin, APIView):
         user = request.user
         staff = get_object_or_404(services.readable_staff(Staff.objects.alive(), user), pk=pk)
 
-        zone = request.tenant.zone
-        events = services.timeline(staff, zone=zone, kinds=services.visible_kinds(user, staff))
+        events = services.timeline_for(user, staff, zone=request.tenant.zone)
         # PolymorphicProxySerializer documents the events; this dict serializes them (ADR-0022).
         return ActionResponse.ok([EVENT_SERIALIZERS[event["kind"]](event).data for event in events])
