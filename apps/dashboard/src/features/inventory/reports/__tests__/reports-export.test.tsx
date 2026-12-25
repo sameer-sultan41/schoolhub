@@ -154,12 +154,39 @@ describe("inventory report export", () => {
     });
   });
 
-  it("disables the export while the dates can't run", async () => {
-    await renderReports(
-      "/inventory/reports?kind=procurement&from=2026-12-02&to=2026-12-01",
-      EXPORT,
-    );
-    expect(await exportCsv()).toBeDisabled();
+  it("exports another report while the first still runs, and keeps each one's state", async () => {
+    fetchJob.mockResolvedValue(job({ status: "running", progress: 40, result: null }));
+    const user = await renderReports(REPORT_URL, EXPORT);
+    await user.click(await exportCsv());
+    expect(await screen.findByRole("button", { name: "Exporting CSV…" })).toBeInTheDocument();
+
+    await pick(user, "Report", "Stock valuation");
+    expect(await exportCsv()).toBeEnabled();
+    await user.click(await exportCsv());
+    await waitFor(() => {
+      expect(reports.exportReport).toHaveBeenLastCalledWith(
+        { ...QUERY, kind: "stock-valuation" },
+        "csv",
+        expect.any(String),
+      );
+    });
+
+    await pick(user, "Report", "Purchasing by supplier");
+    expect(await exportCsv()).toBeEnabled();
+    await pick(user, "Report", "Asset register");
+    expect(await screen.findByRole("button", { name: "Exporting CSV…" })).toBeDisabled();
+    expect(reports.exportReport).toHaveBeenCalledTimes(2);
+  });
+
+  it("offers no export while the dates can't run", async () => {
+    const period = "/inventory/reports?kind=procurement&from=2026-12-02&to=";
+    await renderReports(`${period}2026-12-03`, EXPORT);
+    await exportCsv();
+    cleanup();
+
+    await renderReports(`${period}2026-12-01`, EXPORT);
+    expect(await screen.findByText("These dates can't run")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Export/ })).not.toBeInTheDocument();
   });
 
   it("starts no second export while the first is running", async () => {

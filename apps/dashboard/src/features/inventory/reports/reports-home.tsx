@@ -7,8 +7,6 @@ import { CalendarX } from "lucide-react";
 
 import { Toolbar, ToolbarActions, ToolbarHeading } from "@/app/(app)/shell/toolbar";
 import { LoadErrorCard } from "@/components/load-error-card";
-import { ReportExportButtons } from "@/components/reports/report-export-buttons";
-import { useIntentKeys } from "@/features/inventory/shared/use-intent-keys";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { foldUnknownFieldErrors, NON_FIELD, resolveErrorMessage } from "@/lib/error-message";
 import { hasPermission } from "@/lib/permissions";
@@ -16,12 +14,11 @@ import { queryKeys } from "@/lib/query-client";
 import { Services } from "@/services";
 import { INVENTORY_REPORT_RESOURCE } from "@/services/modules/inventory/inventory-reports/inventory-reports-constant";
 import {
-  inventoryReportFilename,
   inventoryReportRowLimit,
   toInventoryReportParams,
 } from "@/services/modules/inventory/inventory-reports/inventory-reports-helper";
 import { INVENTORY_QUERY_MODULE } from "@/services/shared/inventory";
-import type { ReportFormat } from "@/services/shared/report-export";
+import { ReportExports } from "./report-exports";
 import { ReportForm } from "./report-form";
 import { ReportTable } from "./report-table";
 import { ReportTooLargeCard } from "./report-too-large-card";
@@ -39,7 +36,6 @@ export function ReportsHome() {
   const tErrors = useTranslations("errors");
   const { data: user } = useCurrentUser();
   const form = useReportForm();
-  const withKey = useIntentKeys();
   const { query } = form;
   const params = query ? { kind: query.kind, ...toInventoryReportParams(query) } : {};
 
@@ -49,14 +45,6 @@ export function ReportsHome() {
   });
 
   const canExport = hasPermission(user, "inventory.report.export");
-
-  function startExport(format: ReportFormat): Promise<{ jobId: string }> {
-    // Not reached from the buttons: they are disabled while there is no report to export.
-    if (query === null) return Promise.reject(new Error("No report to export"));
-    return withKey(JSON.stringify({ ...params, format }), (key) =>
-      Services.inventoryReports.exportReport(query, format, key),
-    );
-  }
 
   function results() {
     if (query === null) {
@@ -116,19 +104,9 @@ export function ReportsHome() {
     <>
       <Toolbar>
         <ToolbarHeading title={t("reports.title")} description={t("reports.summary")} />
-        {/* Outside the results, which unmount while another report loads: a running export has to
-         * keep polling to download its file. */}
         {canExport && (
           <ToolbarActions>
-            <ReportExportButtons
-              module={INVENTORY_QUERY_MODULE}
-              start={startExport}
-              filenameFor={(format) => (query ? inventoryReportFilename(query, format) : "")}
-              disabledReason={query ? undefined : t("reports.invalid.title")}
-              fetchDownloadUrl={({ jobId }) =>
-                Services.inventoryReports.fetchExportDownloadUrl(jobId)
-              }
-            />
+            <ReportExports query={query} />
           </ToolbarActions>
         )}
       </Toolbar>
