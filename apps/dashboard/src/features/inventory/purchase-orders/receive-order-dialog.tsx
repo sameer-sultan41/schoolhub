@@ -98,18 +98,19 @@ export function ReceiveOrderDialog({ order, outcome, onOpenChange }: ReceiveOrde
   const { refused, noteFailure } = useRefusedVersion();
   // This page's own earlier delivery came in late, and the form says so before anything was sent.
   const isOutdated = !isUntouched && outcome.recordedCount !== recordedAtOpen;
-  const isToldOfLateDelivery = isOutdated && !wasTried;
+  // It covers that one read, not what others record after it.
+  const isToldOfVersion = isOutdated && !wasTried && order.updated_at === outcome.recordedVersion;
   // Any other change must be refused by the server first.
   useEffect(() => {
     const version = getValues("updated_at");
-    if (order.updated_at === version || (version !== refused && !isToldOfLateDelivery)) return;
+    if (order.updated_at === version || (version !== refused && !isToldOfVersion)) return;
     setValue("updated_at", order.updated_at);
     for (const [index, row] of getValues("lines").entries()) {
       const line = order.lines.find((candidate) => candidate.id === row.line_id);
       if (line) setValue(`lines.${index}.remaining`, remainingQuantity(line));
     }
     void trigger("lines");
-  }, [order, refused, isToldOfLateDelivery, getValues, setValue, trigger]);
+  }, [order, refused, isToldOfVersion, getValues, setValue, trigger]);
   useEffect(() => {
     const subscription = form.watch(() => {
       setIsRetry(false);

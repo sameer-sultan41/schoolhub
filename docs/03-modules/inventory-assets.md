@@ -668,7 +668,9 @@ shows the API's refusal.
   delivery sent while offline counts as a lost answer at once. The form also sends the version of the
   order its quantities come from. When someone else received on the order since, the delivery is
   refused: the quantities stay as typed, and Receive returns once the order was read again. So a
-  delivery sent before cannot be recorded a second time by one typed over the older order.
+  delivery sent before cannot be recorded a second time by one typed over the older order. When the
+  form says that an own earlier delivery is now recorded, it takes the version of that one read; a
+  later change by someone else is refused again.
 - **Supplier invoices** cannot change while finance holds a live expense; Edit then only shows the
   invoice. A raised amount is sent together with the variance note, even when the note is unchanged.
   The note field shows once the bills pass the received value or the server asks for it. After a

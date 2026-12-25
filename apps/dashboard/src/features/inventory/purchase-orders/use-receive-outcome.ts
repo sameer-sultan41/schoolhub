@@ -24,6 +24,9 @@ export function useReceiveOutcome(orderId: string) {
   /** Whether the last attempt is one of those that may have been recorded. */
   const [canRetry, setCanRetry] = useState(false);
   const [recordedCount, setRecordedCount] = useState(0);
+  /** The version of the order that the read after the last recorded delivery brought. */
+  const [recordedVersion, setRecordedVersion] = useState<string | null>(null);
+  const awaitsRecordedRead = useRef(false);
   const sentKey = useRef("");
   /** The latest read of the order; an earlier one that ends later says nothing. */
   const lastRead = useRef(0);
@@ -37,11 +40,14 @@ export function useReceiveOutcome(orderId: string) {
     setOrderRead("reading");
     invalidateInventory();
     try {
-      await queryClient.fetchQuery({
+      const order = await queryClient.fetchQuery({
         queryKey: queryKeys.detail(INVENTORY_QUERY_MODULE, PURCHASE_ORDERS_RESOURCE, orderId),
         queryFn: () => Services.purchaseOrders.fetchPurchaseOrder(orderId),
       });
-      if (read === lastRead.current) setOrderRead("current");
+      if (read !== lastRead.current) return;
+      setOrderRead("current");
+      if (awaitsRecordedRead.current) setRecordedVersion(order.updated_at);
+      awaitsRecordedRead.current = false;
     } catch {
       if (read === lastRead.current) setOrderRead("failed");
     }
@@ -54,6 +60,7 @@ export function useReceiveOutcome(orderId: string) {
   const markRecorded = () => {
     unknownKeys.current.clear();
     setRecordedCount((count) => count + 1);
+    awaitsRecordedRead.current = true;
     setAttempt("settled");
     void readOrder();
   };
@@ -77,6 +84,7 @@ export function useReceiveOutcome(orderId: string) {
     canRetry,
     orderRead,
     recordedCount,
+    recordedVersion,
     readOrder,
     markSent,
     markRecorded,
