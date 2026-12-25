@@ -92,7 +92,7 @@ stateDiagram-v2
 
 - **Provider receipts and status webhooks** (bounces, SMS DLRs, WhatsApp read receipts) update rows asynchronously via the adapter's `parse_status_webhook`.
 - **Retries:** transient failures retry with exponential backoff + jitter (recommendation: 1 m, 5 m, 30 m, 2 h, 6 h; max 5 attempts), idempotent per notification ID so a retry can never double-send.
-  **As built:** one retry after 60 seconds. A delivery with a retry left stays `queued` with its error recorded, and becomes `failed` only when the last attempt fails.
+  **As built:** one retry after 60 seconds. A delivery with a retry left stays `queued` with its error recorded, and becomes `failed` only when the last attempt fails. Delivery is at least once: if the mail server accepts a message but answers after the timeout, the retry sends a second copy.
 - **Provider failover:** each channel may configure a secondary provider; after `N` consecutive provider-level failures or a health-check trip, the circuit breaker routes new sends to the fallback and alerts operations. Messages already with the failed provider finish their retry schedule there.
 - **Suppression lists:** hard email bounces, spam complaints, SMS opt-out keywords (STOP), and invalid numbers are written to a per-tenant suppression list checked before every enqueue; suppressed sends are recorded with reason, never silently dropped. Clearing an entry requires an admin action (audited).
 - **Dead-lettering:** permanently failed notifications land in a dead-letter state visible to tenant admins (delivery dashboard: sent/delivered/failed counts per trigger and channel).

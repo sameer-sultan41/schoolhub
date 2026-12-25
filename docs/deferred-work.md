@@ -10,6 +10,14 @@ either this file or `project-status.md`.
 
 ## Deliberately NOT done
 
+- **Email: what must happen before the first deploy, and later.**
+  - **Choose a mail provider and verify the sending domain.** Production refuses to start without
+    `EMAIL_HOST`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD` and `DEFAULT_FROM_EMAIL`. The two secrets go in
+    Secrets Manager and their ARNs in the Terraform variables. This needs a person.
+  - **Move to Django's `MAILERS` before Django 7.0,** which removes every `EMAIL_*` setting. The two cannot
+    be mixed, so all settings move in one change.
+  - **Nothing picks up a delivery left `queued`.** If Redis is down when a retry is scheduled, its rows stay
+    `queued` and the delivery log never shows a failure. A periodic task that fails old `queued` rows closes it.
 - **Library, what the catalogue (PR A) and the plan leave out** ([ADR-0045](decisions/0045-library-fines-and-clearance.md), plan `docs/superpowers/plans/2026-12-22-library.md`).
   - **`book_copies.supplier_id`.** The entity spec has it, but the `suppliers` table belongs to inventory-assets and does not exist. Add the nullable foreign key in a library migration once that table is on `main`.
   - **An invoice for a single fine.** A fine posted to finance is billed on the student's next invoice run, and invoice generation reads only active enrolments. A student who leaves first is never billed for it. This needs a finance feature that invoices one fine.

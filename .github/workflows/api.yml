@@ -208,6 +208,7 @@ jobs:
           INTEGRATIONS_ENCRYPTION_KEYS="$(uv run python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())')" \
           DASHBOARD_CLIENT_IP_SECRETS="$(uv run python -c 'import secrets; print(secrets.token_hex(32))')" \
           TURNSTILE_SECRET_KEY="$(uv run python -c 'import secrets; print(secrets.token_hex(32))')" \
+          EMAIL_HOST_PASSWORD="$(uv run python -c 'import secrets; print(secrets.token_hex(32))')" \
             uv run manage.py check --deploy --fail-level WARNING
         env:
           DJANGO_SETTINGS_MODULE: config.settings.prod
@@ -219,3 +220,6 @@ jobs:
           REDIS_HOST: redis.example.com
           REDIS_PORT: "6379"
           REDIS_AUTH_TOKEN: placeholder-not-a-secret
+          EMAIL_HOST: smtp.example.com
+          EMAIL_HOST_USER: placeholder-user
+          DEFAULT_FROM_EMAIL: SchoolHub <no-reply@example.com>
