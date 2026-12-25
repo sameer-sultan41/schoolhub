@@ -3,7 +3,9 @@ import userEvent from "@testing-library/user-event";
 import type { PermissionKey } from "@schoolhub/types";
 
 import { refusal, submitTwice } from "@/features/inventory/assets/__tests__/assets-support";
+import { queryKeys } from "@/lib/query-client";
 import { Services, type PurchaseOrderRecord } from "@/services";
+import { categoryRecord } from "@/services/modules/inventory/asset-categories/__tests__/asset-categories-fixtures";
 import {
   CAMPUS_ID,
   OTHER_CAMPUS_ID,
@@ -25,7 +27,13 @@ import { pick } from "@/test-fixtures/list-screen";
 import { renderWithClient, setUrl } from "@/test-utils";
 
 import { OrderFormDialog } from "../order-form-dialog";
-import { financeOff, lineOf, PURCHASER, stubOrderReads } from "./purchase-orders-support";
+import {
+  financeOff,
+  lineOf,
+  lostAnswer,
+  PURCHASER,
+  stubOrderReads,
+} from "./purchase-orders-support";
 
 jest.mock("next/navigation", () => {
   const testUtils = jest.requireActual<{ createNavigationMock: () => unknown }>("@/test-utils");
@@ -60,13 +68,15 @@ async function renderForm(
   const form = (live?: PurchaseOrderRecord) => (
     <OrderFormDialog record={live} onOpenChange={onOpenChange} onSaved={onSaved} />
   );
-  const { rerender } = renderWithClient(form(record));
+  const { rerender, queryClient } = renderWithClient(form(record));
+  const invalidate = jest.spyOn(queryClient, "invalidateQueries");
   await screen.findByRole("combobox", { name: "Supplier" });
   await screen.findByRole("combobox", { name: "Campus" });
   return {
     user: userEvent.setup(),
     onOpenChange,
     onSaved,
+    invalidate,
     refetch: (live: PurchaseOrderRecord) => {
       rerender(form(live));
     },
@@ -158,6 +168,31 @@ describe("writing an order", () => {
       ],
     ]);
     expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it("points to the list, read again, when the answer to a new draft was lost", async () => {
+    orders.createPurchaseOrder.mockRejectedValue(lostAnswer());
+    const { user, onOpenChange, invalidate } = await renderForm();
+    await pickSupplierAndCampus(user);
+    await user.click(save());
+
+    expect(await screen.findByText(/Check the list of orders/)).toBeInTheDocument();
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: queryKeys.module("inventory") });
+    expect(onOpenChange).not.toHaveBeenCalled();
+  });
+
+  it("says when the asset categories are cut short", async () => {
+    const { user } = await renderForm(undefined, PURCHASER, () => {
+      jest.mocked(Services.assetCategories.fetchAssetCategories).mockResolvedValue({
+        items: [categoryRecord({ id: ASSET_CATEGORY_ID, name: "Computers" })],
+        isTruncated: true,
+      });
+    });
+    await user.click(button("Add asset"));
+
+    expect(
+      await lineOf(1, "asset").findByText("Only the first 1 categories are listed."),
+    ).toBeInTheDocument();
   });
 
   it("asset lines accept whole numbers only", async () => {

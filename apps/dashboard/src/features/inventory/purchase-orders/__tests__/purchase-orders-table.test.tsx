@@ -9,7 +9,10 @@ import {
   orderListRecord,
   orderRecord,
 } from "@/services/modules/inventory/purchase-orders/__tests__/purchase-orders-fixtures";
-import { SUPPLIER_ID } from "@/services/modules/inventory/suppliers/__tests__/suppliers-fixtures";
+import {
+  SUPPLIER_ID,
+  supplierRecord,
+} from "@/services/modules/inventory/suppliers/__tests__/suppliers-fixtures";
 import { lastArg, pick, urlParam } from "@/test-fixtures/list-screen";
 import { USER_LOADED, UserLoaded } from "@/test-fixtures/user-loaded";
 import { renderWithProviders, setUrl } from "@/test-utils";
@@ -131,6 +134,17 @@ describe("the purchase orders list", () => {
         }),
       );
     });
+  });
+
+  it("says when the supplier filter is cut short", async () => {
+    renderList(PURCHASER, () => {
+      jest.mocked(Services.suppliers.fetchAllSuppliers).mockResolvedValue({
+        items: [supplierRecord()],
+        isTruncated: true,
+      });
+    });
+
+    expect(await screen.findByText("Only the first 1 suppliers are listed.")).toBeInTheDocument();
   });
 
   it("tells an empty list from a search that finds nothing", async () => {

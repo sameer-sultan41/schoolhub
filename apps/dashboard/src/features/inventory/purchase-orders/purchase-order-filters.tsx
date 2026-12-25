@@ -38,8 +38,14 @@ export function PurchaseOrderFilters({
   const t = useTranslations("inventory");
   const { campuses, suppliers } = useAssetLookups();
   const lookupFilters = [
-    { key: "supplier", lookup: suppliers },
-    { key: "campus", lookup: campuses },
+    {
+      key: "supplier",
+      lookup: suppliers,
+      note: suppliers.isTruncated
+        ? t("assets.form.suppliersTruncated", { count: suppliers.options.length })
+        : undefined,
+    },
+    { key: "campus", lookup: campuses, note: undefined },
   ] as const;
 
   return (
@@ -71,13 +77,14 @@ export function PurchaseOrderFilters({
           </SelectContent>
         </Select>
       )}
-      {lookupFilters.map(({ key, lookup }) => (
+      {lookupFilters.map(({ key, lookup, note }) => (
         <LookupGate
           key={key}
           canRead={lookup.canRead}
           noAccess={t(`assets.lookups.${key}.noAccess`)}
           loadError={t(`assets.lookups.${key}.loadError`)}
           query={lookup.query}
+          note={note}
         >
           <FilterSelect
             label={t(`assets.filters.${key}`)}

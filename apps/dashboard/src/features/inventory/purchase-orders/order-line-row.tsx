@@ -28,7 +28,7 @@ export interface OrderLineRowProps {
   index: number;
   row: PurchaseOrderLineFormValues;
   stock: LineLookup;
-  categories: LineLookup;
+  categories: LineLookup & Pick<AssetLookup, "isTruncated">;
   /** The saved line naming the same item or category, for its name. */
   stored: PurchaseOrderLineRecord | undefined;
   onRemove: () => void;
@@ -95,6 +95,11 @@ export function OrderLineRow({
                   row.asset_category_id,
                   stored?.asset_category_name ?? unavailable,
                 )}
+                description={
+                  categories.isTruncated
+                    ? t("assets.form.categoriesTruncated", { count: categories.options.length })
+                    : undefined
+                }
               />
             </LookupGate>
             <FormTextField
