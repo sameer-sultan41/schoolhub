@@ -8104,7 +8104,8 @@
           "checkFailed": "The order could not be read again, so what is still owed may be out of date. No delivery can be sent until it is read.",
           "recorded": "Goods were received on this order since you sent the delivery, so it was probably recorded. Close this form and check Deliveries. To record another delivery, open the form again.",
           "unsure": "An earlier delivery was sent and its answer did not arrive. Check Deliveries before you send another.",
-          "checkAgain": "Check again"
+          "checkAgain": "Check again",
+          "recordedLate": "The delivery sent before is now recorded, so less is still to come. Check your quantities before you send this one."
         }
       },
       "receipts": {

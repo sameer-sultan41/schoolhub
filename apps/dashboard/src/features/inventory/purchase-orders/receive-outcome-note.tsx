@@ -6,7 +6,7 @@ import { Alert, AlertDescription, Button } from "@schoolhub/ui";
 import type { ReceiveOutcome } from "./use-receive-outcome";
 
 export type ReceiveNote =
-  "unanswered" | "retry" | "checking" | "checkFailed" | "recorded" | "unsure";
+  "unanswered" | "retry" | "checking" | "checkFailed" | "recorded" | "recordedLate" | "unsure";
 
 export interface ReceiveFormState {
   /** The form still holds the very delivery it sent, so sending it again records it once. */
@@ -15,23 +15,26 @@ export interface ReceiveFormState {
   isPending: boolean;
   /** Goods were received on the order since the form took its quantities. */
   hasMoved: boolean;
+  /** An earlier delivery was recorded after the user began to fill this form. */
+  isOutdated: boolean;
 }
 
 /** What the form has to say about an earlier delivery, if anything. */
 export function receiveNote(
   { attempt, orderRead }: Pick<ReceiveOutcome, "attempt" | "orderRead">,
-  { isRetry, isPending, hasMoved }: ReceiveFormState,
+  { isRetry, isPending, hasMoved, isOutdated }: ReceiveFormState,
 ): ReceiveNote | null {
   if (attempt === "pending") return isPending ? null : "unanswered";
   if (attempt === "unknown" && isRetry) return "retry";
   if (orderRead !== "current") return orderRead === "failed" ? "checkFailed" : "checking";
   if (attempt === "unknown") return hasMoved ? "recorded" : "unsure";
-  return null;
+  return isOutdated ? "recordedLate" : null;
 }
 
-/** Whether the form may be sent: only a retry, or one written after the order was read again. */
+/** Only a retry, or a form the user can check against the order as it was read since. */
+const SENDABLE_NOTES: readonly ReceiveNote[] = ["retry", "recordedLate", "unsure"];
 export function canSendDelivery(note: ReceiveNote | null): boolean {
-  return note === null || note === "retry" || note === "unsure";
+  return note === null || SENDABLE_NOTES.includes(note);
 }
 
 export function ReceiveOutcomeNote({ note, onCheck }: { note: ReceiveNote; onCheck: () => void }) {

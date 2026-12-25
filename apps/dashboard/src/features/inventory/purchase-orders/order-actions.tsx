@@ -30,7 +30,7 @@ const REASON_ACTIONS = {
   close: (id: string, reason: string) => Services.purchaseOrders.closePurchaseOrder(id, reason),
 };
 type ReasonAction = keyof typeof REASON_ACTIONS;
-type OpenDialog = "edit" | "receive" | OrderStep | ReasonAction | null;
+type DialogKind = "edit" | "receive" | OrderStep | ReasonAction;
 
 const REASON_FIELDS = ["reason"] as const;
 
@@ -39,7 +39,10 @@ export function OrderActions({ order }: { order: PurchaseOrderRecord }) {
   const t = useTranslations("inventory.purchaseOrders");
   const tCommon = useTranslations("common");
   const { data: user } = useCurrentUser();
-  const [dialog, setDialog] = useState<OpenDialog>(null);
+  // A new object per opening: an answer that arrives after its dialog was closed must not close the
+  // one opened since.
+  const [dialog, setDialog] = useState<{ kind: DialogKind } | null>(null);
+  const kind = dialog?.kind ?? null;
   const receiveOutcome = useReceiveOutcome(order.id);
   const invalidateInventory = useInvalidateModule(INVENTORY_QUERY_MODULE);
 
@@ -48,13 +51,12 @@ export function OrderActions({ order }: { order: PurchaseOrderRecord }) {
   const canDecide = canDecideOrder(order, user);
 
   const number = order.po_no;
-  const reasonAction =
-    dialog !== null && dialog in REASON_ACTIONS ? (dialog as ReasonAction) : null;
+  const reasonAction = kind !== null && kind in REASON_ACTIONS ? (kind as ReasonAction) : null;
   const onOpenChange = (open: boolean) => {
-    if (!open) setDialog(null);
+    if (!open) setDialog((current) => (current === dialog ? null : current));
   };
-  const open = (next: OpenDialog) => () => {
-    setDialog(next);
+  const open = (next: DialogKind) => () => {
+    setDialog({ kind: next });
   };
 
   return (
@@ -119,12 +121,12 @@ export function OrderActions({ order }: { order: PurchaseOrderRecord }) {
           {t("actions.cancel")}
         </Button>
       )}
-      {dialog === "edit" && <OrderFormDialog onOpenChange={onOpenChange} record={order} />}
-      {dialog === "receive" && (
+      {kind === "edit" && <OrderFormDialog onOpenChange={onOpenChange} record={order} />}
+      {kind === "receive" && (
         <ReceiveOrderDialog order={order} outcome={receiveOutcome} onOpenChange={onOpenChange} />
       )}
-      {isOrderStep(dialog) && (
-        <OrderStepDialog key={dialog} step={dialog} order={order} onOpenChange={onOpenChange} />
+      {isOrderStep(kind) && (
+        <OrderStepDialog key={kind} step={kind} order={order} onOpenChange={onOpenChange} />
       )}
       {reasonAction && (
         <ReasonDialog

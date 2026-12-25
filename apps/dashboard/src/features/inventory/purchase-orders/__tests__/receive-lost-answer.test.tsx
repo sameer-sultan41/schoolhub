@@ -164,6 +164,28 @@ describe("a delivery whose answer was lost", () => {
   });
 });
 
+it("leaves a form opened since on screen when the earlier delivery is recorded late", async () => {
+  let record: () => void = () => undefined;
+  orders.receivePurchaseOrder.mockReturnValue(
+    new Promise((resolve) => {
+      record = () => {
+        resolve(receiptRecord());
+      };
+    }),
+  );
+  const user = await sendFour();
+  await user.click(button("Cancel"));
+  await openForm(user);
+  await user.type(field("Delivery note number"), "DN-79");
+
+  nowReceived("4.00");
+  record();
+  expect(await screen.findByText(/The delivery sent before is now recorded/)).toBeInTheDocument();
+  expect(field("Delivery note number")).toHaveValue("DN-79");
+  expect(field("A4 paper")).toHaveAccessibleDescription(/6 ream still to come/);
+  expect(button("Receive")).toBeEnabled();
+});
+
 it("says when the order could not be read again", async () => {
   orders.receivePurchaseOrder.mockImplementation(() => {
     orders.fetchPurchaseOrder.mockRejectedValue(new Error("offline"));

@@ -22,6 +22,7 @@ export function useReceiveOutcome(orderId: string) {
   const [orderRead, setOrderRead] = useState<"current" | "reading" | "failed">("current");
   /** Whether the last attempt is one of those that may have been recorded. */
   const [canRetry, setCanRetry] = useState(false);
+  const [recordedCount, setRecordedCount] = useState(0);
   const sentKey = useRef("");
   /** The latest read of the order; an earlier one that ends later says nothing. */
   const lastRead = useRef(0);
@@ -51,6 +52,7 @@ export function useReceiveOutcome(orderId: string) {
   };
   const markRecorded = () => {
     unknownKeys.current.clear();
+    setRecordedCount((count) => count + 1);
     setAttempt("settled");
     void readOrder();
   };
@@ -66,7 +68,16 @@ export function useReceiveOutcome(orderId: string) {
     void readOrder();
   };
 
-  return { attempt, canRetry, orderRead, readOrder, markSent, markRecorded, markFailed };
+  return {
+    attempt,
+    canRetry,
+    orderRead,
+    recordedCount,
+    readOrder,
+    markSent,
+    markRecorded,
+    markFailed,
+  };
 }
 
 export type ReceiveOutcome = ReturnType<typeof useReceiveOutcome>;

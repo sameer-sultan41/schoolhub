@@ -90,6 +90,7 @@ export function ReceiveOrderDialog({ order, outcome, onOpenChange }: ReceiveOrde
   const idempotencyKey = useIdempotencyKey(form);
   const rows = useWatch({ control: form.control, name: "lines" });
   const [isRetry, setIsRetry] = useState(false);
+  const [recordedAtOpen] = useState(outcome.recordedCount);
   useEffect(() => {
     const subscription = form.watch(() => {
       setIsRetry(false);
@@ -142,6 +143,7 @@ export function ReceiveOrderDialog({ order, outcome, onOpenChange }: ReceiveOrde
     isRetry: isRetry && outcome.canRetry,
     isPending,
     hasMoved,
+    isOutdated: !isUntouched && outcome.recordedCount !== recordedAtOpen,
   });
 
   return (

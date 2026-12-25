@@ -265,6 +265,32 @@ describe("a step the server refused for the order's status", () => {
   });
 });
 
+it("leaves a dialog opened since on screen, with its text, when an earlier step is answered", async () => {
+  let approve: () => void = () => undefined;
+  orders.approvePurchaseOrder.mockReturnValue(
+    new Promise((resolve) => {
+      approve = () => {
+        resolve(orderRecord({ status: "approved" }));
+      };
+    }),
+  );
+  const user = renderPage(pending);
+  await user.click(await screen.findByRole("button", { name: "Approve" }));
+  const question = within(await screen.findByRole("alertdialog"));
+  await user.click(question.getByRole("button", { name: "Approve" }));
+  await user.keyboard("{Escape}");
+  await waitFor(() => {
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+  });
+  await user.click(await screen.findByRole("button", { name: "Cancel order" }));
+  await user.type(await screen.findByRole("textbox", { name: "Reason" }), "Too dear");
+
+  orders.fetchPurchaseOrder.mockResolvedValue(orderRecord({ status: "approved" }));
+  approve();
+  expect(await screen.findByText("Approved")).toBeInTheDocument();
+  expect(screen.getByRole("textbox", { name: "Reason" })).toHaveValue("Too dear");
+});
+
 describe("the steps that ask why", () => {
   it.each([
     ["Reject", "Note", pending, orders.rejectPurchaseOrder],

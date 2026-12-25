@@ -311,6 +311,32 @@ describe("an invoice whose answer was lost", () => {
   });
 });
 
+it("leaves a form opened since on screen when an earlier invoice is recorded late", async () => {
+  let record: () => void = () => undefined;
+  invoices.createInvoice.mockReturnValue(
+    new Promise((resolve) => {
+      record = () => {
+        resolve(invoiceRecord());
+      };
+    }),
+  );
+  const user = renderCard();
+  await fillInvoice(user);
+  await user.click(save());
+  await waitFor(() => {
+    expect(invoices.createInvoice).toHaveBeenCalled();
+  });
+  await user.click(screen.getByRole("button", { name: "Cancel" }));
+  await user.click(await screen.findByRole("button", { name: "Record invoice" }));
+  await user.type(await screen.findByRole("textbox", { name: "Invoice number" }), "INV-10");
+
+  record();
+  await waitFor(() => {
+    expect(toast.success).toHaveBeenCalled();
+  });
+  expect(box("Invoice number")).toHaveValue("INV-10");
+});
+
 describe("the invoice's expense category", () => {
   it("is required when neither the order nor the settings name one", async () => {
     invoices.createInvoice.mockResolvedValue(invoiceRecord());
