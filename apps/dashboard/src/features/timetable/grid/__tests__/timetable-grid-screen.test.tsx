@@ -152,6 +152,17 @@ describe("TimetableGridScreen", () => {
     ).toBeInTheDocument();
   });
 
+  it("shows an error, not a Monday to Friday week, when the working days can't be read", async () => {
+    mocked(svc.auth.fetchCurrentUser).mockResolvedValue(
+      buildUser([...BUILDER, "school.settings.view"]),
+    );
+    mocked(svc.schoolOrganization.fetchHolidayCalendar).mockRejectedValue(new Error("offline"));
+    renderScreen();
+
+    expect(await screen.findByRole("button", { name: "Try again" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Fill/ })).not.toBeInTheDocument();
+  });
+
   it("gives a pure draft a move handle, and a published cell none", async () => {
     renderScreen();
 

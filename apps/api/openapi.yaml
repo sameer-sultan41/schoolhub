@@ -52313,7 +52313,7 @@ components:
             minimum: 0
             maximum: 6
           nullable: true
-          description: Applicable weekdays as 0-6; null = the tenant's working days.
+          description: Applicable weekdays as 0-6; null = every day.
         created_at:
           type: string
           format: date-time
@@ -54044,7 +54044,7 @@ components:
             minimum: 0
             maximum: 6
           nullable: true
-          description: Applicable weekdays as 0-6; null = the tenant's working days.
+          description: Applicable weekdays as 0-6; null = every day.
         created_at:
           type: string
           format: date-time

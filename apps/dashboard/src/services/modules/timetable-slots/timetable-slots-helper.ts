@@ -125,7 +125,7 @@ export function visibleWeekdays(
   return ALL_WEEKDAYS.filter((day) => shown.has(day));
 }
 
-/** Whether a period runs on `day`: a null list is the tenant's working days, every column. */
+/** Whether a period runs on `day`: a null list is every day, as the server's clash checks read it. */
 export function periodRunsOn(weekdays: readonly number[] | null | undefined, day: number) {
   return !weekdays || weekdays.length === 0 || weekdays.includes(day);
 }

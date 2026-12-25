@@ -275,7 +275,7 @@ or response shape changed anywhere in the module.
   the first section they may open. `/timetable/periods` is the bell schedule (sequence, name,
   time, kind, weekdays, campus; search, a campus filter that uses `for_campus`, and a kind
   filter, all in the URL), with add, edit and remove. The form picks weekdays with a toggle
-  group (none picked is `null`, the tenant's working days) and shows the server's overlap
+  group (none picked is `null`, every day) and shows the server's overlap
   error under the start time. `/timetable/rooms` lists rooms (code, name, type, capacity,
   location, campus, in or out of service; campus, type and status filters in the URL), with
   add, edit (including taking a room out of service) and remove. Removing either is refused

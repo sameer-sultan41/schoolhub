@@ -70,10 +70,12 @@ export function useWeekGrid() {
 
   const slots = useMemo(() => slotsQuery.data ?? [], [slotsQuery.data]);
   const cells = useMemo(() => buildCellIndex(slots), [slots]);
-  // A viewer without the calendar key, or a failed read, gets the Monday to Friday default.
+  // A viewer without the calendar key gets the Monday to Friday default.
   const { data: user } = useCurrentUser();
-  const calendar = useHolidayCalendar({ enabled: hasPermission(user, "school.settings.view") });
-  const workingDays = calendar.data?.working_days;
+  const calendarQuery = useHolidayCalendar({
+    enabled: hasPermission(user, "school.settings.view"),
+  });
+  const workingDays = calendarQuery.data?.working_days;
   const periods = periodsQuery.data;
   const weekdays = useMemo(
     () => visibleWeekdays(slots, { workingDays, periods }),
@@ -103,6 +105,7 @@ export function useWeekGrid() {
     weekdays,
     periodsQuery,
     slotsQuery,
+    calendarQuery,
     pick,
   };
 }

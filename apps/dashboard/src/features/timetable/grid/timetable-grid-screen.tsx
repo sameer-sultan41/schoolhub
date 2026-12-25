@@ -138,7 +138,8 @@ export function TimetableGridScreen() {
         </Card>
       );
     }
-    const failed = grid.periodsQuery.error ?? grid.slotsQuery.error;
+    const calendarError = grid.calendarQuery.data ? null : grid.calendarQuery.error;
+    const failed = grid.periodsQuery.error ?? grid.slotsQuery.error ?? calendarError;
     if (failed) {
       return (
         <LoadErrorCard
@@ -146,13 +147,20 @@ export function TimetableGridScreen() {
           onRetry={() => {
             void grid.periodsQuery.refetch();
             void grid.slotsQuery.refetch();
+            if (calendarError) void grid.calendarQuery.refetch();
           }}
         />
       );
     }
     // Never draw the cells before they are known: an empty index reads as "Fill" everywhere,
-    // and filling a cell that already has a draft would hide a second one under it.
-    if (!grid.periods || grid.slotsQuery.data === undefined) {
+    // and filling a cell that already has a draft would hide a second one under it. Nor the
+    // columns before the school's working days are, or a day moves under the pointer.
+    if (
+      !grid.periods ||
+      grid.slotsQuery.data === undefined ||
+      // `isPending` would never end for a viewer who may not read the calendar.
+      grid.calendarQuery.isLoading
+    ) {
       return <Skeleton className="h-96 w-full" />;
     }
     if (grid.periods.length === 0) {

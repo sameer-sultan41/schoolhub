@@ -47,7 +47,7 @@ export function toShortTime(time: string): string {
   return time.slice(0, PERIOD_TIME_LENGTH);
 }
 
-/** The record's days, with an omitted value read as `null` (the tenant's working days). */
+/** The record's days, with an omitted value read as `null` (every day). */
 export function periodWeekdays(record: PeriodRecord): number[] | null {
   return record.weekdays ?? null;
 }
@@ -68,7 +68,7 @@ export function lessonPeriodsOn(periods: readonly PeriodRecord[], isoDate: strin
   );
 }
 
-/** A new period's form values: every campus, the tenant's working days. */
+/** A new period's form values: every campus, every day. */
 export function defaultPeriodFormValues(): PeriodFormValues {
   return {
     campus_id: "",

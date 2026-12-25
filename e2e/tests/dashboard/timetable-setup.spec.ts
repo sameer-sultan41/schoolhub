@@ -153,6 +153,26 @@ test.describe("periods screen", () => {
     await expect(timetablePeriodsPage.field("Starts")).toHaveAttribute("aria-invalid", "true");
   });
 
+  test("lets a short Friday sit next to the other days' bells", async ({
+    timetablePeriodsPage,
+  }) => {
+    for (const [name, order, day] of [
+      ["Long Monday", "5", "Monday"],
+      ["Short Friday", "6", "Friday"],
+    ] as const) {
+      await timetablePeriodsPage.addButton.click();
+      await timetablePeriodsPage.field("Name").fill(name);
+      await timetablePeriodsPage.field("Daily order").fill(order);
+      await timetablePeriodsPage.field("Starts").fill("13:00");
+      await timetablePeriodsPage.field("Ends").fill("13:45");
+      await timetablePeriodsPage.weekday(day).click();
+      await timetablePeriodsPage.saveButton.click();
+      await expect(timetablePeriodsPage.formDialog).toBeHidden();
+    }
+
+    await expect(timetablePeriodsPage.row("Short Friday")).toContainText("Fri");
+  });
+
   test("removes a period", async ({ timetablePeriodsPage }) => {
     await timetablePeriodsPage.rowAction("Recess", "Remove").click();
     await timetablePeriodsPage.confirmRemove.click();

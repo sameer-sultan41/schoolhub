@@ -26,7 +26,7 @@ from apps.timetable.serializers import READ_ONLY_FIELDS, _fk
         "type": "array",
         "items": {"type": "integer", "minimum": 0, "maximum": 6},
         "nullable": True,
-        "description": "Applicable weekdays as 0-6; null = the tenant's working days.",
+        "description": "Applicable weekdays as 0-6; null = every day.",
     }
 )
 class WeekdaysField(serializers.JSONField):

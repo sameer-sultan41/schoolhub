@@ -2499,10 +2499,10 @@
       "form": {
         "createTitle": "Add a period",
         "editTitle": "Edit this period",
-        "description": "Periods in one day template may not overlap.",
+        "description": "Periods that run on the same weekday may not overlap.",
         "sequenceHint": "The order this period runs in the day, starting at 1.",
         "isBreakHint": "Breaks are never schedulable.",
-        "weekdaysHint": "Leave every box clear to run on the school's normal working days.",
+        "weekdaysHint": "Leave every box clear to run every day. For a different day, such as a short Friday, first tick the usual periods' own days.",
         "sequenceInvalid": "Enter a whole number of at least 1.",
         "endBeforeStart": "The end time must be after the start."
       },

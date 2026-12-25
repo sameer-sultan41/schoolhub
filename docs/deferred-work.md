@@ -1273,6 +1273,9 @@ either this file or `project-status.md`.
   (`_notify_decision`, `_notify_cancelled` and the assignment one), duplicated table markup between
   the queue and My timetable, `today` captured once in the substitutions table so it goes stale
   past midnight, and the propose fields' repeated placeholder ternaries. None changes behaviour.
+- **My timetable and the family's timetable start from Monday to Friday.** A Sunday to Thursday school sees
+  a Friday column marked "Free" there. Families may not read the school calendar, so `/timetables/my`
+  must send the working days.
 - **The grid shows no weekly-target indicator.** `weekly_periods` on the curriculum and on an
   allocation is not checked by the conflict engine, and the grid doesn't count placed periods
   against it either; a "Mathematics 4 of 5" strip is a client-side follow-up.
