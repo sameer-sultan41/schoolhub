@@ -9,5 +9,8 @@ urlpatterns = [
     path("", include("apps.library.categories.urls")),
     path("", include("apps.library.titles.urls")),
     path("", include("apps.library.copies.urls")),
+    path("", include("apps.library.members.urls")),
+    path("", include("apps.library.circulation.urls")),
+    path("", include("apps.library.catalogue.urls")),
     path("", include("apps.library.settings.urls")),
 ]

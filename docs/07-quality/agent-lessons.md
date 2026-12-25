@@ -396,6 +396,8 @@
 
 - **Mistake.** Parent-portal PR B's backend gave guardians and students `platform.file.create` so they could upload, but `FileViewSet` declares `create` and `confirm` under that key while its read key `platform.file.view` stays staff-only. The tests hand-granted keys to a user, so every one passed; only CI's `DefaultRoleReadKeyTests` (ADR-0031 decision 3) caught it. The first fix exempted `confirm` alone because the CI log truncated the offender list (`[1393 chars]`), hiding `create`, so CI failed a second time.
 - **Check.** When a role gains an action key, read the viewset it reaches for its read key and `scope_read_exempt_actions`, and prove the path with the role's real keys (`keys_for_role`), not a hand-granted user. When a list assertion fails, read every element (the full `Diff` lines in the log) before fixing.
+- **Mistake (again, library PR B).** Two circulation tests granted `library.book.return` without the keys that let the user read the loan, so `:return` and `:mark-lost` answered 404 in CI.
+- **Check.** A test that expects an action to succeed grants the resource's read key as well, plus any key `get_queryset` needs to show another person's row.
 
 ### L45. A "matches X" claim must be checked against X's own predicate
 
@@ -950,6 +952,11 @@
 
 - **Mistake.** `update_title(title, **fields)` in `apps/library/titles/services.py` received the serializer's `title` field as well, so renaming a book raised `TypeError` and would have returned 500. The test helper `patch(self, title, **body)` had the same clash, so its own error came first (library PR A, caught by CI).
 - **Check.** When a service or test helper takes a record plus `**fields`, write `def update_x(x, /, **fields)`. Each update service has a test that edits every kind of field through the API, including one that shares the record's name.
+
+### L194. A colon action on another package's resource goes in that resource's `urls.py`
+
+- **Mistake.** `book-copies/<uuid:pk>:issue` was declared in `apps/library/circulation/urls.py`, which `apps/library/urls.py` includes after `copies/urls.py`. The `book-copies` router's detail pattern `[^/.]+` accepts a colon, so it matched first and every issue request would have returned 405. The path still appeared in `openapi.yaml` (library PR B review).
+- **Check.** Declare the path in the `urls.py` that registers the resource's router, before `*router.urls`, importing the other package's viewset (`apps/library/copies/urls.py`). Never rely on include order. Have one test send the request to the URL: a service test or the generated contract does not show the clash.
 
 ## 4. Adding a lesson
 

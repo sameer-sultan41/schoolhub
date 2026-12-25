@@ -438,9 +438,14 @@ SPECTACULAR_SETTINGS = {
         # same hard/soft split, so one shared name rather than one owner's. Named
         # so a later `severity` choice elsewhere can't take the bare `SeverityEnum`.
         "ConflictSeverityEnum": [("hard", "hard"), ("soft", "soft")],
+        "LibraryMemberStatusEnum": "apps.library.models.MemberStatus",
+        "BookIssueStatusEnum": "apps.library.models.LoanStatus",
+        "BookCopyConditionEnum": "apps.library.models.CopyCondition",
+        "ReturnConditionEnum": "apps.library.models.ReturnCondition",
         "AttendanceCorrectionStatusEnum": "apps.attendance.models.CorrectionStatus",
         "AttendanceSourceEnum": "apps.attendance.models.AttendanceSource",
-        "AttendanceCorrectionSubjectTypeEnum": "apps.attendance.models.CorrectionSubjectType",
+        # Student or staff: attendance corrections and library members share the choice set.
+        "PersonTypeEnum": "apps.attendance.models.CorrectionSubjectType",
         # The new StudentHistoryEvent polymorphic response (GET
         # /students/{id}/history) reuses StudentEnrollmentSerializer's/
         # StudentTransferSerializer's own status choice sets in a second

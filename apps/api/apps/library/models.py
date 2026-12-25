@@ -5,6 +5,7 @@ Text columns use "" for "unset", never NULL, as in website_cms.
 
 from __future__ import annotations
 
+from django.conf import settings
 from django.core.validators import MinValueValidator
 from django.db import models
 from django.db.models.functions import Upper
@@ -16,6 +17,12 @@ CATEGORY_NAME_UNIQUE = "book_categories_name_unique"
 TITLE_ISBN_UNIQUE = "book_titles_isbn_unique"
 COPY_ACCESSION_UNIQUE = "book_copies_accession_unique"
 COPY_BARCODE_UNIQUE = "book_copies_barcode_unique"
+MEMBER_NO_UNIQUE = "library_members_member_no_unique"
+MEMBER_STUDENT_UNIQUE = "library_members_student_unique"
+MEMBER_USER_UNIQUE = "library_members_user_unique"
+
+# Not about a request field: circulation/services.py reports it as a conflict.
+LOAN_OPEN_COPY_UNIQUE = "book_issues_open_copy_unique"
 
 
 class CopyCondition(models.TextChoices):
@@ -36,6 +43,34 @@ class CopyStatus(models.TextChoices):
 
 #: Statuses of a copy the library no longer holds; `total_copies` leaves them out.
 NOT_HELD_STATUSES = (CopyStatus.LOST, CopyStatus.WITHDRAWN)
+
+
+class MemberType(models.TextChoices):
+    STUDENT = "student", "Student"
+    STAFF = "staff", "Staff"
+
+
+class MemberStatus(models.TextChoices):
+    ACTIVE = "active", "Active"
+    SUSPENDED = "suspended", "Suspended"
+    CLOSED = "closed", "Closed"
+
+
+class LoanStatus(models.TextChoices):
+    ISSUED = "issued", "Issued"
+    OVERDUE = "overdue", "Overdue"
+    RETURNED = "returned", "Returned"
+    LOST = "lost", "Lost"
+
+
+#: Loans whose book is still out.
+OPEN_LOAN_STATUSES = (LoanStatus.ISSUED, LoanStatus.OVERDUE)
+
+
+class ReturnCondition(models.TextChoices):
+    GOOD = "good", "Good"
+    FAIR = "fair", "Fair"
+    DAMAGED = "damaged", "Damaged"
 
 
 class BookCategory(TenantOwnedModel):
@@ -152,3 +187,108 @@ class BookCopy(TenantOwnedModel):
 
     def __str__(self) -> str:
         return self.accession_no
+
+
+class LibraryMember(TenantOwnedModel):
+    """One person's membership: a student by `student`, a staff member by `user`."""
+
+    member_type = models.CharField(max_length=10, choices=MemberType.choices)
+    student = models.ForeignKey(
+        "student_management.Student",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="library_memberships",
+    )
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="+",
+    )
+    member_no = models.CharField(max_length=50)
+    max_books = models.PositiveSmallIntegerField()
+    max_loan_days = models.PositiveSmallIntegerField()
+    status = models.CharField(
+        max_length=10, choices=MemberStatus.choices, default=MemberStatus.ACTIVE
+    )
+    joined_on = models.DateField()
+
+    class Meta:
+        db_table = "library_members"
+        ordering = ["member_no"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(
+                    member_type=MemberType.STUDENT, student__isnull=False, user__isnull=True
+                )
+                | models.Q(member_type=MemberType.STAFF, student__isnull=True, user__isnull=False),
+                name="library_members_identity_matches_type",
+            ),
+            models.UniqueConstraint("tenant", Upper("member_no"), name=MEMBER_NO_UNIQUE),
+            models.UniqueConstraint(
+                fields=["tenant", "student"],
+                name=MEMBER_STUDENT_UNIQUE,
+                condition=models.Q(student__isnull=False),
+            ),
+            models.UniqueConstraint(
+                fields=["tenant", "user"],
+                name=MEMBER_USER_UNIQUE,
+                condition=models.Q(user__isnull=False),
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return self.member_no
+
+    @property
+    def person_name(self) -> str:
+        """The name of the student or staff member who holds this membership."""
+        if self.student is not None:
+            return self.student.full_name.strip()
+        return self.user.get_full_name() if self.user is not None else ""
+
+
+class BookIssue(TenantOwnedModel):
+    """One loan of one copy to one member."""
+
+    book_copy = models.ForeignKey(BookCopy, on_delete=models.PROTECT, related_name="issues")
+    library_member = models.ForeignKey(
+        LibraryMember, on_delete=models.PROTECT, related_name="issues"
+    )
+    issued_on = models.DateField()
+    due_on = models.DateField()
+    returned_on = models.DateField(null=True, blank=True)
+    renewals_count = models.PositiveSmallIntegerField(default=0)
+    status = models.CharField(max_length=10, choices=LoanStatus.choices, default=LoanStatus.ISSUED)
+    condition_on_return = models.CharField(
+        max_length=10, choices=ReturnCondition.choices, blank=True, default=""
+    )
+    # The last day a notice went out, so the nightly job sends one per day at most.
+    last_notified_on = models.DateField(null=True, blank=True)
+
+    class Meta:
+        db_table = "book_issues"
+        ordering = ["-issued_on"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["tenant", "book_copy"],
+                name=LOAN_OPEN_COPY_UNIQUE,
+                condition=models.Q(status__in=OPEN_LOAN_STATUSES),
+            ),
+        ]
+        indexes = [
+            models.Index(
+                fields=["tenant", "library_member", "status"],
+                name="book_issues_member_status_idx",
+            ),
+            models.Index(
+                fields=["tenant", "due_on"],
+                name="book_issues_open_due_idx",
+                condition=models.Q(returned_on__isnull=True),
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.book_copy_id} to {self.library_member_id}"

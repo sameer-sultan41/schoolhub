@@ -73,13 +73,13 @@ Membership and quota state for borrowers (students and staff).
 | user_id | uuid | YES | null | FK → `users.id`; UNIQUE `(tenant_id, user_id)` where not null; null for students without portal accounts (student_id set instead) |
 | member_type | varchar(10) | NO | — | Enum: `student`, `staff` |
 | student_id | uuid | YES | null | FK → `students.id`; required when member_type = `student`; CHECK: exactly one of user_id/student_id populated per type |
-| member_no | varchar(50) | NO | — | UNIQUE `(tenant_id, member_no)`; printed on card |
+| member_no | varchar(50) | NO | — | Unique per tenant without regard to case; printed on card |
 | max_books | smallint | NO | — | Defaulted from tenant library policy at creation |
 | max_loan_days | smallint | NO | — | Defaulted from tenant library policy |
 | status | varchar(10) | NO | `'active'` | Enum: `active`, `suspended`, `closed`; auto-suspended on student withdrawal/transfer |
 | joined_on | date | NO | — | |
 
-Indexes: UNIQUE `(tenant_id, user_id)` where user_id not null; UNIQUE `(tenant_id, student_id)` where student_id not null; UNIQUE `(tenant_id, member_no)`.
+Indexes: UNIQUE `(tenant_id, user_id)` where user_id not null; UNIQUE `(tenant_id, student_id)` where student_id not null; UNIQUE `(tenant_id, upper(member_no))`.
 Relationships: N:1 `users`, `students`; 1:N `book_issues`; 1:N `library_fines`.
 
 ### book_issues
@@ -91,11 +91,12 @@ Circulation transactions: issue → renew → return lifecycle per copy.
 | book_copy_id | uuid | NO | — | FK → `book_copies.id`; partial UNIQUE on open rows (`status IN ('issued','overdue')`) |
 | library_member_id | uuid | NO | — | FK → `library_members.id` |
 | issued_on | date | NO | — | |
-| due_on | date | NO | — | `issued_on + member.max_loan_days`; librarian override audited |
+| due_on | date | NO | — | `issued_on + member.max_loan_days`; librarian override audited; a renewal sets today + `max_loan_days` |
 | returned_on | date | YES | — | |
 | renewals_count | smallint | NO | `0` | Capped by tenant policy |
-| status | varchar(10) | NO | `'issued'` | Enum: `issued`, `overdue`, `returned`, `lost` |
-| condition_on_return | varchar(10) | YES | — | Enum: `good`, `fair`, `damaged` |
+| status | varchar(10) | NO | `'issued'` | Enum: `issued`, `overdue`, `returned`, `lost`. The API derives `overdue` from `due_on`, so an open row past its date reads `overdue` while still stored as `issued` |
+| condition_on_return | varchar(10) | NO | `''` | Enum: `good`, `fair`, `damaged`; `''` until returned |
+| last_notified_on | date | YES | — | Day of the last due or overdue reminder, so the nightly job sends one a day |
 
 Indexes: partial UNIQUE `(tenant_id, book_copy_id) WHERE status IN ('issued','overdue')`; `(tenant_id, library_member_id, status)`; `(tenant_id, due_on) WHERE returned_on IS NULL`.
 Relationships: N:1 `book_copies`; N:1 `library_members`; 1:N `library_fines`.

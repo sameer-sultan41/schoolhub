@@ -5,10 +5,10 @@ from __future__ import annotations
 from rest_framework import mixins, viewsets
 from rest_framework.exceptions import ValidationError
 
-from apps.library.copies import services
 from apps.library.copies.filters import BookCopyFilterSet
 from apps.library.copies.serializers import BookCopySerializer
 from apps.library.models import BookCopy
+from apps.library.scoping import may_reach_campus
 from apps.library.views import (
     CATALOGUE_CREATE,
     CATALOGUE_UPDATE,
@@ -69,5 +69,5 @@ class BookCopyViewSet(
 
     def _assert_may_place(self, campus: Campus | None, permission: str) -> None:
         campus_id = None if campus is None else campus.pk
-        if not services.may_place_copy(self.request.user, permission, campus_id):
+        if not may_reach_campus(self.request.user, permission, campus_id):
             raise ValidationError({"campus_id": ["You cannot put a copy in this campus."]})

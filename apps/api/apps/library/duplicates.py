@@ -15,6 +15,9 @@ from apps.library.models import (
     CATEGORY_NAME_UNIQUE,
     COPY_ACCESSION_UNIQUE,
     COPY_BARCODE_UNIQUE,
+    MEMBER_NO_UNIQUE,
+    MEMBER_STUDENT_UNIQUE,
+    MEMBER_USER_UNIQUE,
     TITLE_ISBN_UNIQUE,
 )
 
@@ -23,6 +26,9 @@ _FIELD_ERRORS = {
     TITLE_ISBN_UNIQUE: ("isbn", "Another title already has this ISBN."),
     COPY_ACCESSION_UNIQUE: ("accession_no", "Another copy already has this accession number."),
     COPY_BARCODE_UNIQUE: ("barcode", "Another copy already has this barcode."),
+    MEMBER_NO_UNIQUE: ("member_no", "Another member already has this number. Try again."),
+    MEMBER_STUDENT_UNIQUE: ("student_id", "This student is already a library member."),
+    MEMBER_USER_UNIQUE: ("user_id", "This person is already a library member."),
 }
 
 

@@ -5,6 +5,8 @@ Factories other modules own are re-exported, so a library test imports from one 
 
 from __future__ import annotations
 
+import datetime
+
 import factory
 
 from apps.fees_finance.models import FeeHeadCategory
@@ -18,9 +20,18 @@ from apps.fees_finance.tests.factories import (
     enable_feature,
     grant,
 )
-from apps.library.models import BookCategory, BookCopy, BookTitle
+from apps.library.models import (
+    BookCategory,
+    BookCopy,
+    BookIssue,
+    BookTitle,
+    LibraryMember,
+    MemberType,
+)
 from apps.library.titles.services import recount_title
 from apps.school_organization.tests.factories import CampusFactory
+from apps.staff_management.tests.factories import StaffFactory
+from apps.student_management.tests.factories import StudentFactory
 from core.files.tests.factories import FileFactory
 from core.tenancy.context import tenant_context
 from core.tenancy.models import TenantSettings
@@ -28,10 +39,12 @@ from core.tenancy.models import TenantSettings
 __all__ = [
     "BookCategoryFactory",
     "BookCopyFactory",
+    "BookIssueFactory",
     "BookTitleFactory",
     "CampusFactory",
     "FeeHeadFactory",
     "FileFactory",
+    "LibraryMemberFactory",
     "TenantFactory",
     "UserFactory",
     "authenticate",
@@ -43,6 +56,10 @@ __all__ = [
     "make_category",
     "make_copy",
     "make_fee_head",
+    "make_loan",
+    "make_member",
+    "make_staff",
+    "make_student",
     "make_title",
     "stored_library",
 ]
@@ -68,6 +85,24 @@ class BookCopyFactory(factory.django.DjangoModelFactory):
         model = BookCopy
 
     accession_no = factory.Sequence(lambda n: f"TEST-{n:05d}")
+
+
+class LibraryMemberFactory(factory.django.DjangoModelFactory):
+    class Meta:
+        model = LibraryMember
+
+    member_no = factory.Sequence(lambda n: f"MEM-{n:05d}")
+    max_books = 3
+    max_loan_days = 14
+    joined_on = datetime.date(2026, 4, 1)
+
+
+class BookIssueFactory(factory.django.DjangoModelFactory):
+    class Meta:
+        model = BookIssue
+
+    issued_on = datetime.date(2026, 4, 1)
+    due_on = datetime.date(2026, 4, 15)
 
 
 def make_campus(tenant, **fields):
@@ -114,3 +149,40 @@ def configure_library(tenant, **keys) -> None:
 def stored_library(tenant) -> dict:
     with tenant_context(tenant.id):
         return TenantSettings.objects.get(tenant=tenant).library
+
+
+def make_student(tenant, *, campus=None, **fields):
+    with tenant_context(tenant.id):
+        campus = campus or CampusFactory(tenant=tenant)
+        return StudentFactory(tenant=tenant, campus=campus, **fields)
+
+
+def make_staff(tenant, *, account_active: bool = True, **fields):
+    """A staff member with their own account."""
+    user = UserFactory(tenant=tenant, is_active=account_active)
+    with tenant_context(tenant.id):
+        campus = CampusFactory(tenant=tenant)
+        return StaffFactory(tenant=tenant, campus=campus, user_id=user.pk, **fields)
+
+
+def make_member(tenant, *, student=None, user_id=None, **fields) -> LibraryMember:
+    """A staff membership when `user_id` is given, otherwise a student's (made if not passed)."""
+    if user_id is None:
+        student = student or make_student(tenant)
+    member_type = MemberType.STUDENT if user_id is None else MemberType.STAFF
+    with tenant_context(tenant.id):
+        return LibraryMemberFactory(
+            tenant=tenant,
+            member_type=member_type,
+            student=student,
+            user_id=user_id,
+            **fields,
+        )
+
+
+def make_loan(member: LibraryMember, copy: BookCopy, **fields) -> BookIssue:
+    """A loan row only: circulation's side effects on the copy are not applied."""
+    with tenant_context(member.tenant_id):
+        return BookIssueFactory(
+            tenant=member.tenant, library_member=member, book_copy=copy, **fields
+        )
