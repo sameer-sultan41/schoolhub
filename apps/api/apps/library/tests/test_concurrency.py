@@ -498,19 +498,37 @@ class NightlyJobRaceTests(RaceMixin, TransactionTestCase):
 
         self.assertIsNone(self.stored(loan).last_notified_on)
 
-    def test_fine_waived_during_run_stays_waived(self) -> None:
+    def late_loan_with_fine(self) -> tuple[BookIssue, LibraryFine]:
+        """A loan five days late whose fine was last updated the day before."""
         loan = self.loan_due(-5)
         with tenant_atomic(self.tenant.id):
             fine = make_fine(loan, fine_type=LibraryFineType.OVERDUE, amount=Decimal("40.00"))
+        return loan, fine
 
-        self.race(
-            lambda: waive_fine(fine_id=fine.pk, reason="Goodwill", actor_id=self.user.pk),
-            self.run_job,
-        )
+    def waive(self, fine: LibraryFine) -> LibraryFine:
+        return waive_fine(fine_id=fine.pk, reason="Goodwill", actor_id=self.user.pk)
+
+    def test_waiver_during_a_run_is_refused_and_the_fine_updated(self) -> None:
+        loan, fine = self.late_loan_with_fine()
+
+        self.assertIsInstance(self.race(self.run_job, lambda: self.waive(fine)), Conflict)
 
         stored = self.only_fine()
-        self.assertEqual((stored.status, stored.amount), (LibraryFineStatus.WAIVED, fine.amount))
+        self.assertEqual(
+            (stored.status, stored.amount), (LibraryFineStatus.PENDING, Decimal("50.00"))
+        )
         self.assertEqual(self.stored(loan).status, LoanStatus.OVERDUE)
+
+    def test_waiver_waits_for_a_return_and_is_allowed(self) -> None:
+        loan, fine = self.late_loan_with_fine()
+
+        outcome = self.race(lambda: self.bring_back(loan), lambda: self.waive(fine))
+
+        self.assertIsInstance(outcome, LibraryFine)
+        stored = self.only_fine()
+        self.assertEqual(
+            (stored.status, stored.amount), (LibraryFineStatus.WAIVED, Decimal("50.00"))
+        )
 
     def test_return_during_a_batch_waits_without_deadlock(self) -> None:
         """The return starts once the batch holds its loans, before it inserts their fines."""

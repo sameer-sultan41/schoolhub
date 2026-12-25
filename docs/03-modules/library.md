@@ -42,7 +42,7 @@ Permissions follow the RBAC model in [`auth-and-rbac.md`](../02-architecture/aut
 | `library.issue.view` | See loans: a student sees their own, a guardian their children's, and staff without `library.member.view` only their own. One account that is both staff and guardian sees both sets | all tenant roles |
 | `library.fine.view` | See fines. Guardians and students see only their own or linked children's, without drafts nobody has confirmed (§11) | `librarian`, `school_admin`, `principal`, `accountant`, `guardian`, `student` |
 | `library.fine.create/update` | Charge a damaged or lost book, change a pending amount; `create` also posts to fees | `librarian` |
-| `library.fine.waive` | Waive a pending fine; refused to whoever set its amount (§11) | `school_admin`, `principal` |
+| `library.fine.waive` | Waive a pending fine; refused to whoever set its amount, and for an overdue fine while the book is out (§11) | `school_admin`, `principal` |
 | `library.settings.view/update` | Read and change the library policy (§5.8) | `librarian`, `school_admin` |
 | `library.stock-audit.view` | See stock audits and their differences | `librarian`, `school_admin`, `principal` |
 | `library.stock-audit.create/update` | Start, scan into and close a stock audit | `librarian` |
@@ -183,13 +183,13 @@ Actors: `librarian` (issue/return/assess), nightly Celery job (overdue detection
 - Issuing is refused with 422 when the member is not `active`, the person has left the school, the member already has `max_books` open loans (overdue ones count), or the copy is not `available`. Two requests for one copy give one loan and one refusal. It is also refused when `blocking_threshold` is set and the member's unpaid fines total that much or more. Unpaid means `pending`, or `posted` and neither paid nor waived in finance. When such a fine is on an invoice, the message gives the invoice number and balance, because the fine stays unpaid until the whole invoice is paid.
 - `due_on` defaults to the issue date plus the member's `max_loan_days`. Any other date needs an `override_reason` and is audited as `due_date_overridden`; a date before today is refused.
 - "Today" is the date in the school's time zone. An open loan is overdue when its `due_on` is before today, and the API reports and filters it as `overdue` from that moment, whatever status is stored.
-- **Nightly job** (`run_library_overdue`, 07:20 UTC, for each school with the module on): it stores `overdue` on open loans past their due date, brings each pending overdue fine up to today's amount, and sends the reminders and overdue notices in §12. Loans are updated in batches; if one batch fails, it is logged and left unchanged, the later batches still run, and the school is counted as failed for that night. Amounts are worked out from the dates, so the next run corrects overdue statuses and fine amounts after a missed night or a failed batch. A due reminder missed that way is not sent later. A school that is not operational (provisioning, suspended or deprovisioned) is skipped: no status change, fine or notice, because its staff cannot record a return. After reinstatement the next run works from the dates again, so a fine then includes the days the school was suspended. A second run on the same day changes nothing and sends nothing. A fine that was waived or posted is left alone.
+- **Nightly job** (`run_library_overdue`, 07:20 UTC, for each school with the module on): it stores `overdue` on open loans past their due date, brings each pending overdue fine up to today's amount, and sends the reminders and overdue notices in §12. Loans are updated in batches; if one batch fails, it is logged and left unchanged, the later batches still run, and the school is counted as failed for that night. Amounts are worked out from the dates, so the next run corrects overdue statuses and fine amounts after a missed night or a failed batch. A due reminder missed that way is not sent later. A school that is not operational (provisioning, suspended or deprovisioned) is skipped: no status change, fine or notice, because its staff cannot record a return. After reinstatement the next run works from the dates again, so a fine then includes the days the school was suspended. A second run on the same day changes nothing and sends nothing.
 - A renewal sets `due_on` to today plus `max_loan_days` and the stored status to `issued`. It is refused with 422, and no renewal is used, when the loan is overdue, has used the school's `max_renewals`, or already has a due date on or after the new one (a later date set at issue, or a second renewal on the same day). Refusal when a reservation queue exists is phase 2.
 - A return needs a `condition`. `damaged` makes the copy `damaged`; any other condition makes it `available` and is recorded on the copy. A lost loan makes the copy `lost`. Both can draft fines, described below.
 - A loan that is `returned` or `lost` never changes again: returning, renewing or losing it is a 409. When a lost book is found, the loan stays `lost` and the librarian sets the copy back to `available`.
 - Suspended members and people who have left can still return a book, renew a loan that is not overdue, or have a book marked lost.
 - Only student loans are fined. A loan has at most one fine of each type, and a fine is posted to fees only when a librarian calls `:post`:
-  - **Overdue:** `overdue_rate_per_day` for each calendar day after `grace_days`, up to `overdue_fine_cap`. The nightly job updates it while it is `pending`. Returning the book or marking it lost sets the final amount. Before that the fine can be neither edited nor posted (409). It is never added by hand.
+  - **Overdue:** `overdue_rate_per_day` for each calendar day after `grace_days`, up to `overdue_fine_cap`. The nightly job updates it while it is `pending`. Returning the book or marking it lost sets the final amount. Before that the fine cannot be edited, posted or waived (409), because a waiver covers the whole loan and would stop it being charged again however long the book is kept. It is never added by hand.
   - **Damage:** a `damaged` return drafts a fine of 0 for the librarian to price.
   - **Lost:** marking a loan lost drafts a fine at the copy's `purchase_price`, or 0 when that is unknown.
 - A librarian can also charge a returned loan for damage, or a lost loan for the loss, when no such fine exists. A second one is a 409.
@@ -201,7 +201,8 @@ Actors: `librarian` (issue/return/assess), nightly Celery job (overdue detection
 
   | Fine | Where to waive it | Who |
   | ---- | ----------------- | --- |
-  | Pending | `POST /library-fines/{id}:waive` | `school_admin` or `principal`, but not the last person who set the amount (403) |
+  | Overdue, book still out | Nowhere yet: 409 until the book is returned or marked lost | Nobody |
+  | Any other pending fine | `POST /library-fines/{id}:waive` | `school_admin` or `principal`, but not the last person who set the amount (403) |
   | Posted, not on an invoice | Fees: `POST /fines/{id}:waive`. The library answers 409 and says so | Holders of `fees.fine.waive` |
   | On an invoice | Fees: cancel the invoice or add an adjustment. The library answers 409 and says so | Finance staff |
 
@@ -286,7 +287,7 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md).
 - `GET /api/v1/book-issues` · `GET /api/v1/book-issues/{id}` — filters: `member_id`, `student_id`, `book_title_id`, `status`, `due_before` (exclusive)
 - `GET /api/v1/library-fines` (filters `member_id`, `student_id`, `book_issue_id`, `fine_type`, `status`, where `status` takes the shown value) · `GET /api/v1/library-fines/{id}`; both leave out `assessed_by_id`, `waived_by_id` and `waived_reason` for students and guardians
 - `POST /api/v1/library-fines` (`damage` or `lost` only) · `PATCH /api/v1/library-fines/{id}` (`amount` only)
-- `POST /api/v1/library-fines/{id}:waive` (`reason`) · `POST /api/v1/library-fines/{id}:post` (creates the finance `fines` row; idempotent via `Idempotency-Key`)
+- `POST /api/v1/library-fines/{id}:waive` (`reason`; 409 for an overdue fine while the book is out) · `POST /api/v1/library-fines/{id}:post` (creates the finance `fines` row; idempotent via `Idempotency-Key`)
 - `GET/PATCH /api/v1/library-settings` — the library policy (§5.8)
 - `POST /api/v1/book-titles:import` — multipart `file`; 202 + job resource (api-architecture §2.7). Needs `library.book.import`
 - `POST /api/v1/book-titles:export` — `{search?, category_id?, language?, available?, format?}`, `format` being `csv` (default) or `xlsx`; 202 + job

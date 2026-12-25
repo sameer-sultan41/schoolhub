@@ -284,7 +284,10 @@ def update_fine_amount(*, fine_id: UUID, amount: Decimal, actor_id: UUID) -> Lib
 
 @transaction.atomic
 def waive_fine(*, fine_id: UUID, reason: str, actor_id: UUID) -> LibraryFine:
-    """Forgive a pending fine. Whoever set its amount may not waive it."""
+    """Forgive a pending fine, an overdue one only once its loan has ended.
+
+    Whoever set its amount may not waive it.
+    """
     fine = _lock_fine(fine_id)
     if fine.status == LibraryFineStatus.POSTED:
         state = (
@@ -296,6 +299,7 @@ def waive_fine(*, fine_id: UUID, reason: str, actor_id: UUID) -> LibraryFine:
     _refuse_unless_pending(fine)
     if fine.assessed_by_id == actor_id:
         raise PermissionDenied("You set this fine's amount, so someone else must waive it.")
+    _refuse_while_accruing(fine)
     fine.status = LibraryFineStatus.WAIVED
     fine.waived_by_id = actor_id
     fine.waived_reason = reason
