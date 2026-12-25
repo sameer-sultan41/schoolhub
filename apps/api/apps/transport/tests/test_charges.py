@@ -5,6 +5,7 @@ from __future__ import annotations
 import datetime
 import uuid
 from decimal import Decimal
+from unittest import mock
 
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
@@ -14,6 +15,7 @@ from apps.fees_finance import charge_sources, services
 from apps.fees_finance.models import (
     FeeHeadCategory,
     FeeInvoice,
+    GrantValueType,
     LedgerEntry,
     PaymentMethod,
     StudentCharge,
@@ -21,7 +23,7 @@ from apps.fees_finance.models import (
 )
 from apps.fees_finance.tests.base import SESSION_START
 from apps.fees_finance.tests.charge_base import OCT, SEP, InvoiceRunTestCase
-from apps.fees_finance.tests.factories import LedgerAccountFactory
+from apps.fees_finance.tests.factories import DiscountFactory, LedgerAccountFactory
 from apps.school_organization.models import AcademicSession, Term
 from apps.student_management.models import EnrollmentStatus, StudentEnrollment
 from apps.transport.assignments.services import decide_assignment, delete_assignment
@@ -42,6 +44,7 @@ from core.tenancy.models import TenantSettings
 MONTHLY = Decimal("3000.00")
 TUITION = Decimal("1000.00")
 JUNE, JULY, AUG = (datetime.date(2026, month, 1) for month in (6, 7, 8))
+NOV, DEC = datetime.date(2026, 11, 1), datetime.date(2026, 12, 1)
 SEP_END = datetime.date(2026, 9, 30)
 
 
@@ -67,7 +70,11 @@ class RiderBillingTestCase(InvoiceRunTestCase):
         self.structure, _, _ = self.active_structure()
 
     def configure(self, **stored) -> None:
-        values = {"fee_head_id": str(self.transport_head.pk), **stored}
+        values = {
+            "fee_head_id": str(self.transport_head.pk),
+            "billing_starts_on": SESSION_START.isoformat(),
+            **stored,
+        }
         with tenant_context(self.tenant.id):
             TenantSettings.objects.update_or_create(
                 tenant=self.tenant, defaults={"transport": values}
@@ -113,6 +120,23 @@ class RiderBillingTestCase(InvoiceRunTestCase):
                 }
             )
 
+    def approve(self, ride: StudentTransportAssignment, *, on: datetime.date) -> None:
+        with (
+            tenant_context(self.tenant.id),
+            mock.patch("apps.transport.assignments.services.local_date_for", return_value=on),
+        ):
+            decide_assignment(
+                assignment=ride,
+                approve=True,
+                note="",
+                actor_id=self.user.pk,
+                assert_reach=any_campus,
+            )
+
+    def request_ride(self, **fields) -> StudentTransportAssignment:
+        pending = {"status": AssignmentStatus.PENDING, "activated_at": None}
+        return self.ride(**pending, created_by=uuid.uuid4(), **fields)
+
     def end(self, ride: StudentTransportAssignment, on: datetime.date) -> None:
         self.change(ride, end_date=on, status=AssignmentStatus.ENDED)
 
@@ -149,7 +173,10 @@ class RiderBillingTestCase(InvoiceRunTestCase):
 
 class RiderInvoiceTests(RiderBillingTestCase):
     def test_transport_source_is_registered(self) -> None:
-        self.assertIn(raise_transport_charges, charge_sources._charge_sources)
+        with tenant_context(self.tenant.id):
+            self.assertEqual(
+                charge_sources.applicable_sources(self.tenant.pk), [raise_transport_charges]
+            )
 
     def test_rider_gets_one_transport_line_non_rider_none(self) -> None:
         ride = self.ride()
@@ -216,6 +243,17 @@ class RiderInvoiceTests(RiderBillingTestCase):
 
         self.assertEqual(self.charges(), [])
 
+    def test_an_active_ride_is_billed_beside_a_request_to_replace_it(self) -> None:
+        ride = self.ride()
+        self.request_ride(
+            replaces=ride, route=self.route(Decimal("6000.00")), start=datetime.date(2026, 9, 11)
+        )
+
+        self.generate(self.structure)
+
+        self.assertEqual(self.lines_on(SEP), {SEP: MONTHLY})
+        self.assertEqual([charge.source_reference for charge in self.charges()], [ride.pk])
+
 
 class TermRunTests(RiderBillingTestCase):
     def test_term_run_bills_each_month_once(self) -> None:
@@ -260,34 +298,21 @@ class CatchUpTests(RiderBillingTestCase):
         self.ride(start=datetime.date(2026, 9, 16))
 
         self.generate(self.structure, OCT)
-        self.generate(self.structure, datetime.date(2026, 11, 1))
+        self.generate(self.structure, NOV)
 
         self.assertEqual(self.lines_on(OCT), {SEP: Decimal("1500.00"), OCT: MONTHLY})
-        self.assertEqual(
-            self.lines_on(datetime.date(2026, 11, 1)), {datetime.date(2026, 11, 1): MONTHLY}
-        )
+        self.assertEqual(self.lines_on(NOV), {NOV: MONTHLY})
 
     def test_approved_after_invoice_is_caught_up(self) -> None:
-        ride = self.ride(
-            start=SEP,
-            status=AssignmentStatus.PENDING,
-            activated_at=None,
-            created_by=uuid.uuid4(),
-        )
+        ride = self.request_ride(start=SEP)
         self.generate(self.structure, SEP)
-        with tenant_context(self.tenant.id):
-            decide_assignment(
-                assignment=ride,
-                approve=True,
-                note="",
-                actor_id=self.user.pk,
-                assert_reach=any_campus,
-            )
+        self.approve(ride, on=datetime.date(2026, 9, 16))
 
         self.generate(self.structure, OCT)
 
         self.assertEqual(self.lines_on(SEP), {})
-        self.assertEqual(self.lines_on(OCT), {SEP: MONTHLY, OCT: MONTHLY})
+        # The ride starts on the day it was approved.
+        self.assertEqual(self.lines_on(OCT), {SEP: Decimal("1500.00"), OCT: MONTHLY})
 
     def test_fee_set_later_does_not_back_bill(self) -> None:
         self.reprice(None)
@@ -334,6 +359,56 @@ class CatchUpTests(RiderBillingTestCase):
         self.assertEqual(self.charges()[0].period_end, datetime.date(2026, 9, 15))
 
 
+class BillingStartTests(RiderBillingTestCase):
+    """No month before `billing_starts_on` is charged, however it would come up."""
+
+    def test_a_mid_session_rollout_bills_from_its_start_month(self) -> None:
+        self.configure(billing_starts_on=DEC.isoformat())
+        invoiced = [datetime.date(2026, month, 1) for month in range(4, 12)]
+        for month in invoiced:
+            self.generate(self.structure, month)
+        self.ride()
+
+        self.generate(self.structure, DEC)
+
+        self.assertEqual(self.lines_on(DEC), {DEC: MONTHLY})
+
+        self.configure(billing_starts_on=SESSION_START.isoformat())
+        january = datetime.date(2027, 1, 1)
+        self.generate(self.structure, january)
+
+        self.assertEqual(self.lines_on(january), dict.fromkeys([*invoiced, january], MONTHLY))
+
+    def test_a_term_run_and_billing_now_start_there_too(self) -> None:
+        self.configure(billing_starts_on=JULY.isoformat())
+        self.ride()
+
+        self.assertIsNone(self.bill_now(JUNE))
+        self.generate(self.structure, None, term=self.term)
+
+        self.assertEqual(self.months_billed(), {JULY: MONTHLY, AUG: MONTHLY})
+
+    def test_with_no_start_stored_a_run_bills_only_its_own_months(self) -> None:
+        self.configure(billing_starts_on=None)
+        self.generate(self.structure, SEP)
+        self.ride(start=datetime.date(2026, 9, 16))
+
+        self.generate(self.structure, OCT)
+
+        self.assertEqual(self.months_billed(), {OCT: MONTHLY})
+
+    def test_a_pending_charge_from_before_the_start_is_canceled(self) -> None:
+        self.ride()
+        self.generate(self.structure, SEP)
+        self.cancel(self.invoice())
+        self.configure(billing_starts_on=OCT.isoformat())
+
+        self.generate(self.structure, OCT)
+
+        self.assertEqual(self.charges(period_start=SEP)[0].status, StudentChargeStatus.CANCELED)
+        self.assertEqual(self.lines_on(OCT), {OCT: MONTHLY})
+
+
 class ChangedRideTests(RiderBillingTestCase):
     """A month is never billed above what its rides add up to."""
 
@@ -351,6 +426,45 @@ class ChangedRideTests(RiderBillingTestCase):
 
         # September adds up to 1000.00 + 4000.00, and 3000.00 of it is billed already.
         self.assertEqual(self.lines_on(OCT), {SEP: Decimal("2000.00"), OCT: Decimal("6000.00")})
+
+    def test_regenerating_the_first_month_bills_what_the_route_change_left(self) -> None:
+        ride = self.ride()
+        self.generate(self.structure, SEP)
+        self.move_on_the_eleventh(ride)
+        self.generate(self.structure, OCT)
+        self.cancel(self.invoice(period_label="2026-09"))
+
+        self.generate(self.structure, SEP)
+
+        # The month owes 5000.00 and the new ride's charge holds 2000.00 of it.
+        self.assertEqual(self.lines_on(SEP), {SEP: MONTHLY})
+        september = self.charges(period_start=SEP, status=StudentChargeStatus.INVOICED)
+        self.assertEqual(sum(charge.amount for charge in september), Decimal("5000.00"))
+
+    def test_a_ride_an_earlier_invoice_passed_over_is_not_charged_through_another(self) -> None:
+        self.reprice(None)
+        ride = self.ride()
+        self.generate(self.structure, SEP)
+        self.reprice(MONTHLY)
+        self.move_on_the_eleventh(ride)
+
+        self.generate(self.structure, OCT)
+
+        self.assertEqual(self.lines_on(OCT)[SEP], Decimal("4000.00"))
+
+    def test_a_replacement_approved_after_two_invoices_bills_from_the_approval_day(self) -> None:
+        ride = self.ride()
+        request = self.request_ride(
+            replaces=ride, route=self.route(Decimal("6000.00")), start=datetime.date(2026, 9, 11)
+        )
+        self.generate(self.structure, SEP)
+        self.generate(self.structure, OCT)
+        self.approve(request, on=datetime.date(2026, 10, 16))
+
+        self.generate(self.structure, NOV)
+
+        # October owes 15 days at 3000.00 (1451.61) and 16 at 6000.00 (3096.77), less 3000.00.
+        self.assertEqual(self.lines_on(NOV), {OCT: Decimal("1548.38"), NOV: Decimal("6000.00")})
 
     def test_a_charged_ride_counts_at_the_price_it_was_charged(self) -> None:
         ride = self.ride()
@@ -456,6 +570,39 @@ class ReleasedChargeTests(RiderBillingTestCase):
                 )
                 self.cancel(self.invoice())
 
+    def test_a_released_catch_up_is_billed_after_a_later_invoice_of_its_month(self) -> None:
+        self.generate(self.structure, SEP)
+        self.ride(start=datetime.date(2026, 9, 16))
+        self.generate(self.structure, OCT)
+        lab, _, _ = self.active_structure(name="Lab")
+        self.generate(lab, SEP)
+        self.cancel(self.invoice(period_label="2026-10"))
+
+        self.generate(self.structure, OCT)
+
+        self.assertEqual(self.lines_on(OCT), {SEP: Decimal("1500.00"), OCT: MONTHLY})
+
+    def test_a_removed_rides_released_charge_is_canceled(self) -> None:
+        """Whether the student is billed by a run or on their own, with no ride left."""
+        cases = {
+            "a run": lambda: self.generate(self.structure),
+            "bill now": lambda: self.bill_now(SEP_END),
+        }
+        for name, bill in cases.items():
+            with self.subTest(name):
+                ride = self.ride()
+                self.generate(self.structure)
+                self.change(ride, deleted_at=timezone.now())
+                self.cancel(self.invoice())
+
+                bill()
+
+                self.assertEqual(
+                    {charge.status for charge in self.charges()}, {StudentChargeStatus.CANCELED}
+                )
+                if name == "a run":
+                    self.cancel(self.invoice())
+
     def test_a_waived_month_is_never_billed_again(self) -> None:
         ride = self.ride()
         self.waive(self.release())
@@ -501,6 +648,46 @@ class ReleasedChargeTests(RiderBillingTestCase):
                 turn_on()
 
 
+class FixedTransportGrantTests(RiderBillingTestCase):
+    """A fixed discount on the transport head is given once a month (ADR-0052)."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        with tenant_context(self.tenant.id):
+            DiscountFactory(
+                tenant=self.tenant,
+                student=self.student,
+                academic_session=self.session,
+                discount_type=GrantValueType.FIXED,
+                value=Decimal("500.00"),
+                fee_head=self.transport_head,
+            )
+        ride = self.ride()
+        self.generate(self.structure, SEP)
+        self.assertEqual(self.invoice().discount_total, Decimal("500.00"))
+        self.end(ride, datetime.date(2026, 9, 10))
+        self.ride(route=self.route(Decimal("6000.00")), start=datetime.date(2026, 9, 11))
+
+    def test_a_second_invoice_of_the_month_does_not_give_it_again(self) -> None:
+        invoice = self.bill_now(SEP_END)
+
+        self.assertEqual(
+            (invoice.subtotal, invoice.discount_total), (Decimal("2000.00"), Decimal("0.00"))
+        )
+
+    def test_the_next_month_gives_it_to_its_own_line_only(self) -> None:
+        self.generate(self.structure, OCT)
+
+        invoice = self.invoice(period_label="2026-10")
+        discounts = {
+            line.amount: line.discount_amount for line in self.charge_lines(fee_invoice=invoice)
+        }
+        self.assertEqual(
+            discounts,
+            {Decimal("2000.00"): Decimal("0.00"), Decimal("6000.00"): Decimal("500.00")},
+        )
+
+
 class DeleteRideTests(RiderBillingTestCase):
     def test_an_invoiced_ride_cannot_be_deleted_until_its_invoice_is_cancelled(self) -> None:
         ride = self.ride()
@@ -539,6 +726,15 @@ class RunCostTests(RiderBillingTestCase):
 
         self.assertEqual(len(self.charges(period_start=OCT)), 3)
         self.assertEqual(len(three_riders), len(one_rider))
+
+    def test_a_run_locks_no_student_while_transport_is_off(self) -> None:
+        self.ride()
+        disable_feature(self.tenant, "module.transport")
+
+        with CaptureQueriesContext(connection) as captured:
+            self.generate(self.structure)
+
+        self.assertNotIn("students", locked_tables(captured))
 
     def test_a_run_locks_students_then_their_rides(self) -> None:
         """The order an exit, `:end` and a delete take, so none of them deadlocks with a run."""

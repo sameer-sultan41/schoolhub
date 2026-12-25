@@ -11,7 +11,7 @@ from apps.fees_finance.models import (
     FeeStructureStatus,
     StudentCharge,
 )
-from apps.fees_finance.services import generate_invoices
+from apps.fees_finance.services import generate_invoices, invoice_student_charges
 from apps.fees_finance.tests.factories import (
     FeeScheduleFactory,
     FeeStructureFactory,
@@ -122,10 +122,10 @@ class RunRaceTests(RaceTestCase):
         self.assertIsInstance(ride, StudentTransportAssignment)
         self.assert_newer_than_the_invoice(ride)
 
-    def test_a_run_waits_for_an_exit_and_bills_to_the_last_day(self) -> None:
+    def test_a_run_waits_for_an_exit_and_leaves_the_student_to_bill_now(self) -> None:
         self.stored_ride(self.rider)
 
-        self.race(
+        outcome = self.race(
             lambda: withdraw_student(
                 student=self.rider,
                 reason="Relocating",
@@ -135,6 +135,14 @@ class RunRaceTests(RaceTestCase):
             self.generate,
         )
 
+        self.assertEqual(outcome["issued"], 0)
         with tenant_atomic(self.tenant.id):
+            self.assertFalse(FeeInvoice.objects.exists())
+            invoice_student_charges(
+                student_id=self.rider.pk,
+                session_id=self.session.pk,
+                through=self.today,
+                actor_id=self.user.pk,
+            )
             charge = StudentCharge.objects.get()
         self.assertEqual(charge.period_end, self.today)

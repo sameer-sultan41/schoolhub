@@ -8,7 +8,7 @@ from decimal import Decimal
 
 from django.test import SimpleTestCase
 
-from apps.transport.billing import Ride, month_amounts, new_charge
+from apps.transport.billing import Ride, month_amounts, new_charges
 from apps.transport.settings.services import PartMonth
 
 # June has 30 days, May has 31.
@@ -85,19 +85,36 @@ class MonthAmountsTests(SimpleTestCase):
         self.assertEqual(self.amounts(ride("2026-06-30", rate="1000.00")), [Decimal("33.33")])
 
 
-class NewChargeTests(SimpleTestCase):
-    def charge(self, ride_amount: str, owed: str, charged: str) -> Decimal:
-        return new_charge(
-            ride_amount=Decimal(ride_amount),
-            month_owed=Decimal(owed),
-            month_charged=Decimal(charged),
-        )
+class NewChargesTests(SimpleTestCase):
+    """The amounts each unsettled ride is charged, in order."""
+
+    def charge(self, owed: list[str], *, settled: list[str], charged: str) -> list[Decimal]:
+        """`owed` are the unsettled rides' amounts, `settled` those of rides already charged."""
+        ids = [uuid.uuid4() for _ in [*settled, *owed]]
+        amounts = dict(zip(ids, map(Decimal, [*settled, *owed]), strict=True))
+        unsettled = ids[len(settled) :]
+        charges = new_charges(owed=amounts, unsettled=unsettled, charged=Decimal(charged))
+        return [charges[ride_id] for ride_id in unsettled]
 
     def test_a_route_change_charges_only_what_the_month_still_owes(self) -> None:
-        self.assertEqual(self.charge("4000", "5000", "3000"), Decimal("2000.00"))
+        self.assertEqual(
+            self.charge(["4000"], settled=["1000"], charged="3000"), [Decimal("2000.00")]
+        )
 
     def test_a_month_already_charged_in_full_adds_nothing(self) -> None:
-        self.assertEqual(self.charge("1000", "2000", "3000"), Decimal("0.00"))
+        self.assertEqual(self.charge(["1000"], settled=["1000"], charged="3000"), [Decimal("0.00")])
 
-    def test_a_first_charge_is_the_whole_ride_amount(self) -> None:
-        self.assertEqual(self.charge("1500", "1500", "0"), Decimal("1500.00"))
+    def test_unsettled_rides_are_charged_what_each_owes(self) -> None:
+        self.assertEqual(
+            self.charge(["1000", "4000"], settled=[], charged="0"),
+            [Decimal("1000.00"), Decimal("4000.00")],
+        )
+
+    def test_the_last_ride_takes_what_a_settled_one_was_not_charged(self) -> None:
+        # The settled ride owes 4000 and was charged 2000 while the other held 3000.
+        self.assertEqual(
+            self.charge(["1000"], settled=["4000"], charged="2000"), [Decimal("3000.00")]
+        )
+
+    def test_no_unsettled_ride_charges_nothing(self) -> None:
+        self.assertEqual(self.charge([], settled=["4000"], charged="2000"), [])

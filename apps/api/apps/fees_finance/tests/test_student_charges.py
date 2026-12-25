@@ -86,8 +86,21 @@ class ChargeSourceRegistryTests(SimpleTestCase):
             actor_id=None,
         )
 
-        self.assertEqual(charge_sources.confirmed_charge_ids(run), {billed})
+        sources = charge_sources.applicable_sources(run.tenant_id)
+        self.assertEqual(charge_sources.confirmed_charge_ids(run, sources), {billed})
         self.assertEqual(calls, [run])
+
+    def test_a_source_that_does_not_apply_is_left_out(self) -> None:
+        isolate_charge_sources(self)
+        school = uuid.uuid4()
+
+        def source(run) -> list[uuid.UUID]:
+            return []
+
+        register_charge_source(source, applies=lambda tenant_id: tenant_id == school)
+
+        self.assertEqual(charge_sources.applicable_sources(school), [source])
+        self.assertEqual(charge_sources.applicable_sources(uuid.uuid4()), [])
 
 
 class ChargedInvoiceTests(ChargeTestCase):
@@ -784,6 +797,8 @@ class ChargeQueryCountTests(ChargeTestCase):
         ]
         writes = [i for i, sql in enumerate(statements) if sql.startswith(("INSERT", "UPDATE"))]
         self.assertEqual(len(locks), 1)
+        turns = [i for i, sql in enumerate(statements) if "pg_advisory_xact_lock" in sql]
+        self.assertLess(turns[0], locks[0])
         self.assertLess(locks[0], writes[0])
         self.assertIn('ORDER BY "students"."id"', statements[locks[0]])
 
@@ -922,10 +937,17 @@ class SimultaneousRunTests(BlockingMixin, TransactionTestCase):
         tuition, lab = self.structures
         with ThreadPoolExecutor(max_workers=1) as pool:
             with tenant_atomic(self.tenant.id):
-                self.generate(tuition)
+                with CaptureQueriesContext(connection) as captured:
+                    self.generate(tuition)
                 contending = pool.submit(call_in_thread, self.tenant.id, lambda: self.generate(lab))
                 self.wait_until_blocked(contending)
             second = contending.result(timeout=LOCK_WAIT_SECONDS)
+
+        # The student rows would make these two wait as well; runs of other students need the turn.
+        statements = [query["sql"] for query in captured]
+        turn = next(i for i, sql in enumerate(statements) if "pg_advisory_xact_lock" in sql)
+        rows = next(i for i, sql in enumerate(statements) if "FOR NO KEY UPDATE" in sql)
+        self.assertLess(turn, rows)
 
         self.assertEqual(second["issued"], 1)
         with tenant_atomic(self.tenant.id):
