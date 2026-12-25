@@ -13,6 +13,9 @@ import {
   ResponsiveSheetTitle,
 } from "@/components/responsive-dialog";
 import { BookCover } from "@/features/library/shared/book-cover";
+import { CategoriesLoadError } from "@/features/library/shared/categories-load-error";
+import { CategoryName } from "@/features/library/shared/category-name";
+import { useBookCategories } from "@/features/library/shared/use-book-categories";
 import { EMPTY_VALUE } from "@/lib/constants";
 import { resolveErrorMessage } from "@/lib/error-message";
 import { queryKeys } from "@/lib/query-client";
@@ -104,7 +107,7 @@ interface TitleFactsProps {
 
 function TitleFacts({ record, categoryPaths }: TitleFactsProps) {
   const t = useTranslations("library");
-  const category = record.book_category_id && categoryPaths.get(record.book_category_id);
+  const { isPending } = useBookCategories();
 
   return (
     <section className="flex flex-col gap-4">
@@ -119,9 +122,10 @@ function TitleFacts({ record, categoryPaths }: TitleFactsProps) {
           </DetailFact>
         </dl>
       </div>
+      <CategoriesLoadError message={t("categories.optionsLoadError")} />
       <dl className="grid grid-cols-2 gap-x-3 gap-y-4">
         <DetailFact label={t("catalogue.columns.category")}>
-          <bdi>{category || EMPTY_VALUE}</bdi>
+          <CategoryName id={record.book_category_id} paths={categoryPaths} isPending={isPending} />
         </DetailFact>
         <DetailFact label={t("catalogue.columns.isbn")}>
           <span dir="ltr">{record.isbn || EMPTY_VALUE}</span>

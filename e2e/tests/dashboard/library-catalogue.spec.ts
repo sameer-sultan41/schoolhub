@@ -172,8 +172,7 @@ test.describe("library catalogue for a librarian", () => {
 
     await expect(form).toBeHidden();
     await expect(libraryPage.dialog("Pride and Prejudice").getByText("B2")).toBeVisible();
-    expect(received.copyUpdates).toHaveLength(1);
-    expect(received.copyUpdates[0]).not.toHaveProperty("status");
+    expect(received.copyUpdates).toEqual([{ shelf_location: "B2" }]);
   });
 
   test("a fine rate with no fee head warns, and choosing a head clears the warning", async ({

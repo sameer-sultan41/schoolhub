@@ -55,6 +55,7 @@ export function CopyFormDialog({ titleId, onOpenChange, record }: CopyFormDialog
     resolver: zodResolver(schema),
     defaultValues: record ? recordToCopyFormValues(record) : defaultCopyFormValues(),
   });
+  const { isDirty } = form.formState;
 
   const { handleSubmit, formError, isPending } = useFormDialogSubmit({
     form,
@@ -83,6 +84,7 @@ export function CopyFormDialog({ titleId, onOpenChange, record }: CopyFormDialog
       formError={formError}
       isPending={isPending}
       submittingLabel={tCommon("saving")}
+      submitDisabled={isEdit && !isDirty}
     >
       <CopyFormFields form={form} record={record} />
     </FormDialogLayout>

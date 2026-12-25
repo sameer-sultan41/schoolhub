@@ -8,6 +8,7 @@ import {
   save,
   stubLibraryReads,
 } from "@/features/library/__tests__/library-test-support";
+import { EMPTY_VALUE } from "@/lib/constants";
 import { Services } from "@/services";
 import {
   CATEGORY_HAS_TITLES,
@@ -19,7 +20,7 @@ import {
   URDU_ID,
   urduCategory,
 } from "@/services/modules/library/__tests__/library-fixtures";
-import { lastArg, mocked, numberedPage, pick, urlParam } from "@/test-fixtures/list-screen";
+import { lastArg, mocked, numberedPage, pick, rowOf, urlParam } from "@/test-fixtures/list-screen";
 import { USER_LOADED, UserLoaded } from "@/test-fixtures/user-loaded";
 import { renderWithProviders, setUrl } from "@/test-utils";
 
@@ -74,6 +75,23 @@ describe("book categories", () => {
     expect(await within(row).findByText("Fiction")).toBeInTheDocument();
   });
 
+  it("never shows an unread parent as no parent, and names it after Try again", async () => {
+    mocked(categories.fetchAllCategories).mockRejectedValue(serverError());
+    const user = renderSection();
+
+    expect(
+      await screen.findByText("The parent category names couldn't be loaded."),
+    ).toBeInTheDocument();
+    expect(await screen.findByText("Name unavailable")).toBeInTheDocument();
+    expect(rowOf("Fiction").getByText(EMPTY_VALUE)).toBeInTheDocument();
+
+    mocked(categories.fetchAllCategories).mockResolvedValue([categoryRecord(), urduCategory()]);
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+
+    expect(await rowOf("Urdu novels").findByText("Fiction")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
+  });
+
   it("keeps the parent filter in the URL and asks for its subcategories", async () => {
     const user = renderSection();
     await screen.findByText("Urdu novels");
@@ -120,6 +138,19 @@ describe("book categories", () => {
       "None (top level)",
       "Drama",
     ]);
+  });
+
+  it("an edit sends only what changed, and Save waits for a change", async () => {
+    mocked(categories.updateCategory).mockResolvedValue(urduCategory());
+    const { user, dialog } = await openEdit("Urdu novels");
+    expect(within(dialog).getByRole("button", { name: "Save" })).toBeDisabled();
+
+    await fill(user, dialog, "Description", "In Urdu");
+    await save(user, dialog);
+
+    await waitFor(() => {
+      expect(categories.updateCategory).toHaveBeenCalledWith(URDU_ID, { description: "In Urdu" });
+    });
   });
 
   it("shows a duplicate name on the name, keeping what was typed", async () => {

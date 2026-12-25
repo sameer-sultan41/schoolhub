@@ -1,5 +1,6 @@
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { toast } from "sonner";
 
 import { asUser, LIBRARIAN_KEYS } from "@/features/library/__tests__/library-test-support";
 import { queryKeys } from "@/lib/query-client";
@@ -237,6 +238,70 @@ describe("library settings form", () => {
       expect(screen.getByText("Saving").closest("button")).toBeDisabled();
     });
     expect(settings.updateSettings).toHaveBeenCalledTimes(1);
+  });
+
+  /** Saves a rate of 5, still unanswered; `answerSave` settles it with the saved settings. */
+  async function startSave() {
+    let answerSave: () => void = () => undefined;
+    const saved = librarySettings({ overdue_rate_per_day: "5.00" });
+    mocked(settings.updateSettings).mockReturnValueOnce(
+      new Promise((resolve) => {
+        answerSave = () => {
+          mocked(settings.fetchSettings).mockResolvedValue(saved);
+          resolve(saved);
+        };
+      }),
+    );
+    const user = await renderForm();
+    await user.clear(rate());
+    await user.type(rate(), "5");
+    await user.click(saveButton());
+    await screen.findByText("Saving");
+    return { user, answerSave };
+  }
+
+  it("keeps what is typed during a save, with the focus, and saves it next", async () => {
+    const { user, answerSave } = await startSave();
+    await user.clear(graceDays());
+    await user.type(graceDays(), "3");
+
+    answerSave();
+
+    await waitFor(() => {
+      expect(rate()).toHaveValue("5.00");
+    });
+    expect(graceDays()).toHaveValue("3");
+    expect(graceDays()).toHaveFocus();
+    expect(toast.success).toHaveBeenCalledWith(
+      "Library settings saved. The changes you made during the save are not saved yet.",
+    );
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
+    });
+
+    mocked(settings.updateSettings).mockResolvedValue(
+      librarySettings({ overdue_rate_per_day: "5.00", grace_days: 3 }),
+    );
+    await user.click(saveButton());
+    await waitFor(() => {
+      expect(settings.updateSettings).toHaveBeenLastCalledWith({ grace_days: 3 });
+    });
+  });
+
+  it("keeps a saved field typed back to its old value during the save", async () => {
+    const { user, answerSave } = await startSave();
+    await user.clear(rate());
+    await user.type(rate(), "0.00");
+
+    answerSave();
+
+    await waitFor(() => {
+      expect(toast.success).toHaveBeenCalled();
+    });
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
+    });
+    expect(rate()).toHaveValue("0.00");
   });
 
   it("shows a loading state, then the reason and a retry when the read fails", async () => {

@@ -6,6 +6,7 @@ import type { ColumnDef } from "@tanstack/react-table";
 import { DataGridColumnHeader, Skeleton } from "@schoolhub/ui";
 
 import { RowEditRemoveActions } from "@/components/row-edit-remove-actions";
+import { CategoryName } from "@/features/library/shared/category-name";
 import { EMPTY_VALUE } from "@/lib/constants";
 import type { BookCategoryRecord } from "@/services";
 import { CATEGORIES_ACTIONS_COLUMN_ID } from "@/services/modules/library/categories/categories-constant";
@@ -13,6 +14,8 @@ import { CATEGORIES_ACTIONS_COLUMN_ID } from "@/services/modules/library/categor
 export interface CategoryColumnsOptions {
   /** Category id -> its full path. */
   paths: ReadonlyMap<string, string>;
+  /** True while the paths are being read. */
+  pathsPending: boolean;
   canUpdate: boolean;
   canDelete: boolean;
   onEdit: (record: BookCategoryRecord) => void;
@@ -23,6 +26,7 @@ export interface CategoryColumnsOptions {
  * on its inputs, so callers pass stable handlers. */
 export function useCategoryColumns({
   paths,
+  pathsPending,
   canUpdate,
   canDelete,
   onEdit,
@@ -49,10 +53,9 @@ export function useCategoryColumns({
         id: "parent",
         enableSorting: false,
         header: () => t("categories.columns.parent"),
-        cell: ({ row }) => {
-          const parentId = row.original.parent_id;
-          return parentId ? <bdi>{paths.get(parentId) ?? EMPTY_VALUE}</bdi> : EMPTY_VALUE;
-        },
+        cell: ({ row }) => (
+          <CategoryName id={row.original.parent_id} paths={paths} isPending={pathsPending} />
+        ),
         meta: {
           headerTitle: t("categories.columns.parent"),
           skeleton: <Skeleton className="h-4 w-28" />,
@@ -95,6 +98,6 @@ export function useCategoryColumns({
         meta: { skeleton: <Skeleton className="size-7 rounded-full" /> },
       },
     ],
-    [t, paths, canUpdate, canDelete, onEdit, onDelete],
+    [t, paths, pathsPending, canUpdate, canDelete, onEdit, onDelete],
   );
 }

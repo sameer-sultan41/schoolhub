@@ -7,6 +7,7 @@ import { Button, DataGridColumnHeader, Skeleton } from "@schoolhub/ui";
 
 import { RowEditRemoveActions } from "@/components/row-edit-remove-actions";
 import { BookCover } from "@/features/library/shared/book-cover";
+import { CategoryName } from "@/features/library/shared/category-name";
 import { EMPTY_VALUE } from "@/lib/constants";
 import type { BookTitleRecord } from "@/services";
 import { TITLES_ACTIONS_COLUMN_ID } from "@/services/modules/library/titles/titles-constant";
@@ -15,6 +16,8 @@ import { AvailabilityBadge } from "./availability-badge";
 export interface TitleColumnsOptions {
   /** Category id -> its full path. */
   categoryPaths: ReadonlyMap<string, string>;
+  /** True while the categories are being read. */
+  categoriesPending: boolean;
   canUpdate: boolean;
   canDelete: boolean;
   onOpen: (record: BookTitleRecord) => void;
@@ -27,6 +30,7 @@ export interface TitleColumnsOptions {
  * Memoized on its inputs, so callers pass stable handlers. */
 export function useTitleColumns({
   categoryPaths,
+  categoriesPending,
   canUpdate,
   canDelete,
   onOpen,
@@ -93,11 +97,13 @@ export function useTitleColumns({
         id: "category",
         enableSorting: false,
         header: () => t("catalogue.columns.category"),
-        cell: ({ row }) => {
-          const categoryId = row.original.book_category_id;
-          if (!categoryId) return EMPTY_VALUE;
-          return <bdi>{categoryPaths.get(categoryId) ?? EMPTY_VALUE}</bdi>;
-        },
+        cell: ({ row }) => (
+          <CategoryName
+            id={row.original.book_category_id}
+            paths={categoryPaths}
+            isPending={categoriesPending}
+          />
+        ),
         meta: {
           headerTitle: t("catalogue.columns.category"),
           skeleton: <Skeleton className="h-4 w-24" />,
@@ -166,6 +172,6 @@ export function useTitleColumns({
         meta: { skeleton: <Skeleton className="size-7 rounded-full" /> },
       },
     ],
-    [t, categoryPaths, canUpdate, canDelete, onOpen, onEdit, onDelete],
+    [t, categoryPaths, categoriesPending, canUpdate, canDelete, onOpen, onEdit, onDelete],
   );
 }
