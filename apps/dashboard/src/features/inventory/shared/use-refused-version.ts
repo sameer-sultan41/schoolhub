@@ -25,12 +25,13 @@ export function useRefusedVersion() {
   };
 }
 
-/** Whether the refused version still shows because the read after the refusal is not in. A read that
- * brings the same version ends the wait: a 409 can have another cause. */
+/** Whether the refused version still shows because the read after the refusal is not in; one that
+ * waits for the connection is not in either. A read that brings the same version ends the wait: a 409
+ * can have another cause. */
 export function isAwaitingRead(
   refused: string | null,
   liveVersion: string,
-  query: Pick<UseQueryResult, "isFetching" | "isError">,
+  query: Pick<UseQueryResult, "fetchStatus" | "isError">,
 ): boolean {
-  return refused === liveVersion && (query.isFetching || query.isError);
+  return refused === liveVersion && (query.fetchStatus !== "idle" || query.isError);
 }

@@ -7107,6 +7107,7 @@
         "donePart": "Items issued. The rest is still owed.",
         "nothingOwed": "Nothing is still owed on this request: everything has been issued.",
         "owedLoadError": "What is still owed could not be loaded.",
+        "over": "The request is at another step now, so nothing can be issued. Close this to see where it stands.",
         "changed": "What is still owed is up to date now. Someone else may have issued these items already, so check your quantities before you issue."
       }
     },
