@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useTranslations } from "next-intl";
 import { useForm } from "react-hook-form";
@@ -59,6 +59,14 @@ export function IssueRequestDialog({ request, onOpenChange }: IssueRequestDialog
   });
   const idempotencyKey = useIdempotencyKey(form);
 
+  const hasFailedRef = useRef(false);
+  function handleOpenChange(open: boolean) {
+    // A failed issue may still have been stored: read again what is owed, as the next open starts
+    // from the row with a new key and could issue the same stock twice.
+    if (!open && hasFailedRef.current) invalidateInventory();
+    onOpenChange(open);
+  }
+
   const { handleSubmit, formError, isPending } = useFormDialogSubmit({
     form,
     mutationFn: async (values: IssueFormValues) => {
@@ -80,13 +88,18 @@ export function IssueRequestDialog({ request, onOpenChange }: IssueRequestDialog
       toast.success(t(issued.status === "issued" ? "issue.done" : "issue.donePart"));
       onOpenChange(false);
     },
+    onError: () => {
+      hasFailedRef.current = true;
+      // Also here, for a dialog closed before the failure came back.
+      invalidateInventory();
+    },
     fallbackMessage: tCommon("submitFailed"),
   });
 
   return (
     <FormDialogLayout
       open
-      onOpenChange={onOpenChange}
+      onOpenChange={handleOpenChange}
       title={t("issue.title", { name: request.requested_by_staff_name })}
       description={t("issue.intro")}
       form={form}

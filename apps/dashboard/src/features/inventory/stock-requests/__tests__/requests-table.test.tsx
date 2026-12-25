@@ -406,6 +406,53 @@ describe("issuing", () => {
     expect(keys()[2]).not.toBe(keys()[0]);
   });
 
+  it("reads again what is owed when the dialog closes after a lost answer", async () => {
+    const user = renderScreen(KEEPER, partlyIssuedRequest(), () => {
+      requests.issueRequest.mockRejectedValue(new Error("connection lost"));
+    });
+    await open(user, ISSUE);
+    await open(user, "Issue");
+    await screen.findByText("Something went wrong. Please try again.");
+    // The server did store it: the marker's last 3.25 are handed over.
+    requests.fetchRequestPage.mockResolvedValue(onePage([requestRecord({ status: "issued" })]));
+    await open(user, "Cancel");
+
+    expect(await screen.findByText("Issued")).toBeInTheDocument();
+    expect(action(ISSUE)).not.toBeInTheDocument();
+  });
+
+  it("reads again what is owed when the answer is lost after the dialog closed", async () => {
+    let lose: (reason: Error) => void = () => undefined;
+    const user = renderScreen(KEEPER, partlyIssuedRequest(), () => {
+      requests.issueRequest.mockImplementation(
+        () =>
+          new Promise((_resolve, reject) => {
+            lose = reject;
+          }),
+      );
+    });
+    await open(user, ISSUE);
+    await open(user, "Issue");
+    await waitFor(() => {
+      expect(requests.issueRequest).toHaveBeenCalled();
+    });
+    await open(user, "Cancel");
+    requests.fetchRequestPage.mockResolvedValue(onePage([requestRecord({ status: "issued" })]));
+    lose(new Error("connection lost"));
+
+    expect(await screen.findByText("Issued")).toBeInTheDocument();
+  });
+
+  it("does not read the list again when the dialog closes untried", async () => {
+    const user = renderScreen(KEEPER, partlyIssuedRequest());
+    await open(user, ISSUE);
+    const reads = requests.fetchRequestPage.mock.calls.length;
+    await open(user, "Cancel");
+
+    expect(await screen.findByRole("button", { name: ISSUE })).toBeInTheDocument();
+    expect(requests.fetchRequestPage).toHaveBeenCalledTimes(reads);
+  });
+
   it("shows a refused line under its own item, though blank lines were left out", async () => {
     const user = renderScreen(KEEPER, requestRecord({ status: "approved" }), () => {
       requests.issueRequest.mockRejectedValue(refusal("items.0.quantity", "Only 2.00 in stock."));
