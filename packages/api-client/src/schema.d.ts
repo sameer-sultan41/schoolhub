@@ -22346,19 +22346,21 @@ export interface components {
             /** Format: uuid */
             id: string;
             state: components["schemas"]["FamilyRideStateEnum"];
-            /** @description A request that takes over from a ride listed with it. */
+            /** @description A request to replace a ride under way that runs on until the decision. */
             replaces_current: boolean;
             route_name: string;
             route_shift: components["schemas"]["RouteShiftEnum"];
+            /** @description False: the school has switched the route off, so no vehicle or driver is named. */
+            route_running: boolean;
             pickup_stop_name: string;
             /** Format: time */
             pickup_time: string | null;
             drop_stop_name: string;
             /** Format: time */
             drop_time: string | null;
-            /** @description Null: no vehicle in service, or the ride is only a request. */
+            /** @description Null: no vehicle in service, the route is off, or it is only a request. */
             vehicle_registration_no: string | null;
-            /** @description Null: no active driver, or the ride is only a request. */
+            /** @description Null: no licensed driver, the route is off, or it is only a request. */
             driver_name: string | null;
             /**
              * Format: decimal

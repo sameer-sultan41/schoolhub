@@ -46,19 +46,24 @@ class PortalRideSerializer(serializers.Serializer):
     id = serializers.UUIDField()
     state = serializers.ChoiceField(choices=FamilyRideState.choices)
     replaces_current = serializers.BooleanField(
-        help_text="A request that takes over from a ride listed with it."
+        help_text="A request to replace a ride under way that runs on until the decision."
     )
     route_name = serializers.CharField()
     route_shift = serializers.ChoiceField(choices=RouteShift.choices)
+    route_running = serializers.BooleanField(
+        help_text="False: the school has switched the route off, so no vehicle or driver is named."
+    )
     pickup_stop_name = serializers.CharField()
     pickup_time = serializers.TimeField(allow_null=True)
     drop_stop_name = serializers.CharField()
     drop_time = serializers.TimeField(allow_null=True)
     vehicle_registration_no = serializers.CharField(
-        allow_null=True, help_text="Null: no vehicle in service, or the ride is only a request."
+        allow_null=True,
+        help_text="Null: no vehicle in service, the route is off, or it is only a request.",
     )
     driver_name = serializers.CharField(
-        allow_null=True, help_text="Null: no active driver, or the ride is only a request."
+        allow_null=True,
+        help_text="Null: no licensed driver, the route is off, or it is only a request.",
     )
     monthly_fee = serializers.DecimalField(
         max_digits=12, decimal_places=2, allow_null=True, help_text="Null: no fee is set."

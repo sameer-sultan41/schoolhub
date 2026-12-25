@@ -46119,11 +46119,16 @@ components:
           $ref: '#/components/schemas/FamilyRideStateEnum'
         replaces_current:
           type: boolean
-          description: A request that takes over from a ride listed with it.
+          description: A request to replace a ride under way that runs on until the
+            decision.
         route_name:
           type: string
         route_shift:
           $ref: '#/components/schemas/RouteShiftEnum'
+        route_running:
+          type: boolean
+          description: 'False: the school has switched the route off, so no vehicle
+            or driver is named.'
         pickup_stop_name:
           type: string
         pickup_time:
@@ -46139,11 +46144,13 @@ components:
         vehicle_registration_no:
           type: string
           nullable: true
-          description: 'Null: no vehicle in service, or the ride is only a request.'
+          description: 'Null: no vehicle in service, the route is off, or it is only
+            a request.'
         driver_name:
           type: string
           nullable: true
-          description: 'Null: no active driver, or the ride is only a request.'
+          description: 'Null: no licensed driver, the route is off, or it is only
+            a request.'
         monthly_fee:
           type: string
           format: decimal
@@ -46170,6 +46177,7 @@ components:
       - pickup_time
       - replaces_current
       - route_name
+      - route_running
       - route_shift
       - start_date
       - state
