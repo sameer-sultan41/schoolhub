@@ -88,6 +88,30 @@ describe("applyServerFieldErrors", () => {
     expect(setFormError).not.toHaveBeenCalledWith(expect.any(String));
   });
 
+  it("shows a reason that belongs to no field as the form's message, beside the matched field", () => {
+    const form = formStub();
+    const setFormError = jest.fn();
+    const error = apiError("unprocessable", [
+      { field: "phone", issue: "Enter a valid phone number." },
+      { field: "non_field", issue: "This record is locked." },
+    ]);
+
+    applyServerFieldErrors({
+      error,
+      form,
+      knownFields: ["phone"],
+      tErrors,
+      fallback: "fallback",
+      setFormError,
+    });
+
+    expect(form.setError).toHaveBeenCalledWith("phone", {
+      type: "server",
+      message: "Enter a valid phone number.",
+    });
+    expect(setFormError).toHaveBeenLastCalledWith("This record is locked.");
+  });
+
   it("falls back to setFormError with the resolved message when nothing matches a known field", () => {
     const form = formStub();
     const setFormError = jest.fn();

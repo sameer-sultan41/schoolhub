@@ -8,7 +8,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.transport.assignments.riders import rides_from
-from apps.transport.models import Route, RouteStop
+from apps.transport.models import Route, RouteStatus, RouteStop
 from apps.transport.notifications import route_changed
 from core.api.exceptions import Conflict
 from core.tenancy.dates import local_date_for
@@ -33,10 +33,18 @@ def create_route(*, data: dict, tenant_id: uuid.UUID, actor_id: uuid.UUID) -> Ro
     )
 
 
+def _assert_nobody_rides(route: Route) -> None:
+    if rides_from(local_date_for(route.tenant_id)).filter(route=route).exists():
+        raise Conflict(IN_USE)
+
+
 def update_route(*, route: Route, data: dict, actor_id: uuid.UUID) -> Route:
     """Edit a route locked by `lock_route`."""
     if "name" in data:
         _assert_name_free(data["name"], exclude=route.pk)
+    if data.get("status") == RouteStatus.INACTIVE and route.status != RouteStatus.INACTIVE:
+        # Families would go on being billed for a route that no longer runs.
+        _assert_nobody_rides(route)
     shift_changes = "shift" in data and data["shift"] != route.shift
     for field, value in data.items():
         setattr(route, field, value)
@@ -50,8 +58,7 @@ def update_route(*, route: Route, data: dict, actor_id: uuid.UUID) -> Route:
 @transaction.atomic
 def delete_route(*, route: Route, actor_id: uuid.UUID) -> None:
     """Soft-delete a route locked by `lock_route`, with its stops."""
-    if rides_from(local_date_for(route.tenant_id)).filter(route=route).exists():
-        raise Conflict(IN_USE)
+    _assert_nobody_rides(route)
     now = timezone.now()
     RouteStop.objects.alive().filter(route=route).update(
         deleted_at=now, updated_by=actor_id, updated_at=now

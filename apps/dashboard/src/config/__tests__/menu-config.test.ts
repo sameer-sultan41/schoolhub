@@ -167,6 +167,26 @@ describe("MENU_SIDEBAR's HR group", () => {
   });
 });
 
+describe("MENU_SIDEBAR's Transport group", () => {
+  const transportItems = (...keys: Parameters<typeof buildUser>[0]) =>
+    filterMenuByAccess(MENU_SIDEBAR, buildUser(keys))
+      .find((item) => item.title === "Transport")
+      ?.children?.map((child) => [child.title, child.path]);
+
+  it.each([
+    ["transport.route.view", "Routes", Paths.TRANSPORT_ROUTES],
+    ["transport.vehicle.view", "Vehicles", Paths.TRANSPORT_VEHICLES],
+    ["transport.driver.view", "Drivers and attendants", Paths.TRANSPORT_DRIVERS],
+    ["transport.settings.view", "Transport settings", Paths.TRANSPORT_SETTINGS],
+  ] as const)("shows only the section %s opens", (key, title, path) => {
+    expect(transportItems(key)).toEqual([[title, path]]);
+  });
+
+  it("shows no Transport group to a user with no transport key", () => {
+    expect(transportItems("fees.report.view")).toBeUndefined();
+  });
+});
+
 describe("MENU_SIDEBAR's Library group", () => {
   const libraryGroup = (menu: MenuConfig) => menu.find((item) => item.title === "Library");
 
@@ -191,5 +211,23 @@ describe("MENU_SIDEBAR's Library group", () => {
     expect(pathsFor("library.report.view")).toEqual([Paths.LIBRARY_REPORTS]);
     expect(pathsFor("library.fine-report.view")).toEqual([Paths.LIBRARY_REPORTS]);
     expect(pathsFor("fees.invoice.view")).toBeUndefined();
+  });
+});
+
+describe("MENU_SIDEBAR's Inventory group", () => {
+  const inventoryGroup = (menu: MenuConfig) => menu.find((item) => item.title === "Inventory");
+
+  it("shows a librarian Suppliers alone", () => {
+    const menu = filterMenuByAccess(MENU_SIDEBAR, buildUser(["inventory.supplier.view"]));
+
+    expect(inventoryGroup(menu)?.children?.map((child) => [child.title, child.path])).toEqual([
+      ["Suppliers", Paths.INVENTORY_SUPPLIERS],
+    ]);
+  });
+
+  it("shows no group to a holder of an inventory key that opens no section", () => {
+    const menu = filterMenuByAccess(MENU_SIDEBAR, buildUser(["inventory.stock-request.create"]));
+
+    expect(inventoryGroup(menu)).toBeUndefined();
   });
 });

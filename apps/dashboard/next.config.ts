@@ -80,6 +80,11 @@ const nextConfig: NextConfig = {
           { key: "X-Frame-Options", value: "DENY" },
         ],
       },
+      {
+        // Its URL holds a certificate's code (ADR-0050). The last match for a key wins.
+        source: "/verify",
+        headers: [{ key: "Referrer-Policy", value: "no-referrer" }],
+      },
     ];
   },
 };

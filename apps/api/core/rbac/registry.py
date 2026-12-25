@@ -50,6 +50,7 @@ EXTRA_ACTIONS = frozenset(
         "return",
         "renew",
         "assign",
+        "reassign",
         "receive",
         "adjust",
         "dispose",
@@ -78,6 +79,10 @@ EXTRA_ACTIONS = frozenset(
         # `students.portal-account.invite`: emails a guardian or student their account link
         # (ADR-0033).
         "invite",
+        # `inventory.custody.report-fault`: staff report a fault on an item they hold.
+        "report-fault",
+        # `inventory.stock-request.fulfil`: the store hands over what a staff request asked for.
+        "fulfil",
     }
 )
 

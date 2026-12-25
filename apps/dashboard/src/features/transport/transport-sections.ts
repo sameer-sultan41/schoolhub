@@ -1,0 +1,40 @@
+import type { ModuleSection } from "@/components/module-sections/module-sections";
+import { Paths } from "@/config/paths";
+import {
+  DRIVER_KEYS,
+  ROUTE_KEYS,
+  TRANSPORT_SETTINGS_KEYS,
+  VEHICLE_KEYS,
+} from "@/features/transport/transport-permissions";
+
+/**
+ * The one list of Transport sections, in tab order: tabs, the `/transport` landing and the
+ * sidebar's children all derive from it. Each is gated on its own `.view` key (`transport.md` §4);
+ * the API also refuses every transport route while `module.transport` is off.
+ */
+export const TRANSPORT_SECTIONS = [
+  {
+    href: Paths.TRANSPORT_ROUTES,
+    labelKey: "nav.routes",
+    menuTitle: "Routes",
+    permission: ROUTE_KEYS.view,
+  },
+  {
+    href: Paths.TRANSPORT_VEHICLES,
+    labelKey: "nav.vehicles",
+    menuTitle: "Vehicles",
+    permission: VEHICLE_KEYS.view,
+  },
+  {
+    href: Paths.TRANSPORT_DRIVERS,
+    labelKey: "nav.drivers",
+    menuTitle: "Drivers and attendants",
+    permission: DRIVER_KEYS.view,
+  },
+  {
+    href: Paths.TRANSPORT_SETTINGS,
+    labelKey: "nav.settings",
+    menuTitle: "Transport settings",
+    permission: TRANSPORT_SETTINGS_KEYS.view,
+  },
+] as const satisfies readonly ModuleSection[];

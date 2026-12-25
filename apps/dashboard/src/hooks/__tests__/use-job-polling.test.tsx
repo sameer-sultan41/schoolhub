@@ -34,6 +34,8 @@ function jobRecord(id: string, status: JobStatus): BackgroundJobRecord {
   return {
     id,
     job_type: "export.staff",
+    created_at: "2026-12-20T09:00:00Z",
+    started_at: "2026-12-20T09:00:01Z",
     status,
     progress: status === "succeeded" ? 100 : 0,
     result: status === "succeeded" ? { result_file_id: "file-1" } : null,
@@ -63,6 +65,8 @@ describe("useJobPolling", () => {
       .mockResolvedValueOnce({
         id: "job-1",
         job_type: "export.staff",
+        created_at: "2026-12-20T09:00:00Z",
+        started_at: "2026-12-20T09:00:01Z",
         status: "running",
         progress: 10,
         result: null,
@@ -71,6 +75,8 @@ describe("useJobPolling", () => {
       .mockResolvedValueOnce({
         id: "job-1",
         job_type: "export.staff",
+        created_at: "2026-12-20T09:00:00Z",
+        started_at: "2026-12-20T09:00:01Z",
         status: "succeeded",
         progress: 100,
         result: { result_file_id: "file-1" },
@@ -106,6 +112,8 @@ describe("useJobPolling", () => {
     mockFetchJob.mockResolvedValue({
       id: "job-2",
       job_type: "export.staff",
+      created_at: "2026-12-20T09:00:00Z",
+      started_at: "2026-12-20T09:00:01Z",
       status: "running",
       progress: 0,
       result: null,
@@ -135,6 +143,8 @@ describe("useJobPolling", () => {
     mockFetchJob.mockResolvedValue({
       id: "job-a",
       job_type: "export.staff",
+      created_at: "2026-12-20T09:00:00Z",
+      started_at: "2026-12-20T09:00:01Z",
       status: "running",
       progress: 0,
       result: null,
@@ -168,6 +178,8 @@ describe("useJobPolling", () => {
     mockFetchJob.mockResolvedValue({
       id: "job-4",
       job_type: "export.staff",
+      created_at: "2026-12-20T09:00:00Z",
+      started_at: "2026-12-20T09:00:01Z",
       status: "succeeded",
       progress: 100,
       result: { result_file_id: "file-1" },

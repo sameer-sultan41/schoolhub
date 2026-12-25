@@ -47,8 +47,8 @@ from core.exports.tabular import spreadsheet_safe_row
 from core.files.services import assert_file_usable
 from core.imports.tabular import ROW_NUMBER_KEY
 from core.rbac.permissions import ScopeKwargs
+from core.tenancy import number_patterns
 from core.tenancy.context import tenant_atomic
-from core.tenancy.numbering import assert_pattern_tokens_valid, render_pattern, render_series
 from core.tenancy.quotas import QuotaExceeded, check_quota
 from core.tenancy.sequences import allocate_number
 
@@ -61,6 +61,9 @@ STUDENT_SCOPE: ScopeKwargs = {
     "campus_field": "campus_id",
     "campus_allows_null": False,
 }
+
+# The names an admission-number pattern may use besides `seq`.
+_PATTERN_TOKENS = ("campus", "year")
 
 _DEFAULT_PATTERN = "{year}-{seq:04d}"
 
@@ -80,16 +83,31 @@ def enrollment_roll_order() -> tuple[OrderBy | str, ...]:
     )
 
 
+def assert_pattern_tokens_valid(pattern: str) -> None:
+    """Reject a pattern containing a `{...}` block that isn't a known token."""
+    number_patterns.assert_pattern_is_valid(
+        pattern, field="admission_number_pattern", tokens=_PATTERN_TOKENS, require_seq=False
+    )
+
+
+def _pattern_values(*, campus_code: str, admission_date: date) -> dict[str, str]:
+    return {"campus": campus_code, "year": str(admission_date.year)}
+
+
 def admission_number_series(*, pattern: str, campus_code: str, admission_date: date) -> str:
-    """The counter's series key (core.tenancy.numbering.render_series)."""
-    return render_series(pattern, on_date=admission_date, tokens={"campus": campus_code})
+    """The counter's series key (`number_patterns.series_for`)."""
+    return number_patterns.series_for(
+        pattern, values=_pattern_values(campus_code=campus_code, admission_date=admission_date)
+    )
 
 
 def render_admission_number(
     *, pattern: str, campus_code: str, admission_date: date, sequence: int
 ) -> str:
-    return render_pattern(
-        pattern, seq=sequence, on_date=admission_date, tokens={"campus": campus_code}
+    return number_patterns.render(
+        pattern,
+        values=_pattern_values(campus_code=campus_code, admission_date=admission_date),
+        sequence=sequence,
     )
 
 
@@ -106,7 +124,7 @@ def allocate_admission_number(*, campus, admission_date: date, tenant_id: uuid.U
     pattern = (tenant_settings.get("admission_number_pattern") or _DEFAULT_PATTERN).strip()
     if not pattern:
         pattern = _DEFAULT_PATTERN
-    assert_pattern_tokens_valid(pattern, field="admission_number_pattern")
+    assert_pattern_tokens_valid(pattern)
 
     series = admission_number_series(
         pattern=pattern, campus_code=campus.code, admission_date=admission_date
@@ -953,6 +971,34 @@ def complete_transfer(
     transfer.updated_by = actor_id
     transfer.save(update_fields=["status", "updated_by", "updated_at"])
     return transfer
+
+
+def attach_transfer_certificate(
+    *, student_id: uuid.UUID, document_id: uuid.UUID, actor_id: uuid.UUID
+) -> bool:
+    """Link the transfer certificate issued to a student to the transfer that took them away.
+
+    A replacement certificate replaces the link. False when the student did not leave by a
+    transfer recorded here: withdrawn, graduated, or readmitted since.
+    """
+    transfer = (
+        StudentTransfer.objects.alive()
+        .select_for_update(of=("self",))
+        .filter(
+            student_id=student_id,
+            student__status=StudentStatus.TRANSFERRED,
+            transfer_type=TransferType.OUTGOING,
+            status=TransferStatus.COMPLETED,
+        )
+        .order_by("-effective_date", "-created_at")
+        .first()
+    )
+    if transfer is None:
+        return False
+    transfer.certificate_document_id = document_id
+    transfer.updated_by = actor_id
+    transfer.save(update_fields=["certificate_document_id", "updated_by", "updated_at"])
+    return True
 
 
 def close_graduated_portal_accounts(*, student_id: uuid.UUID, actor_id: uuid.UUID) -> None:

@@ -11,6 +11,7 @@ import uuid
 
 from django.test import SimpleTestCase, TestCase
 from django.urls import get_resolver, resolve
+from rest_framework.filters import OrderingFilter
 from rest_framework.permissions import AllowAny
 
 from core.api.viewsets import TenantScopedViewSetMixin
@@ -69,7 +70,7 @@ def _is_exempt(route: str) -> bool:
 
 class RouteReachabilityTests(SimpleTestCase):
     def test_no_route_is_hidden_by_an_earlier_one(self):
-        """A router's `students/{pk}` also matches `students/{id}:verb` declared after it (L167)."""
+        """A router's `students/{pk}` also matches `students/{id}:verb` declared after it (L194)."""
         checked = 0
         for route, view, actions in _api_routes():
             # Router patterns are regexes; the colon actions they can hide are plain paths.
@@ -625,6 +626,9 @@ class OrderingContractTests(TestCase):
             model = getattr(queryset, "model", None)
             if model is None or not hasattr(view, "list"):
                 continue
+            # A list without the filter takes no `?ordering=` at all.
+            if not any(issubclass(f, OrderingFilter) for f in view.filter_backends):
+                continue
             yield route, view, model
 
     def test_every_list_declares_what_it_can_be_sorted_by(self):
@@ -699,6 +703,9 @@ PUBLIC_ANONYMOUS_ROUTES = {
     ),
     "api/v1/public/contact-submissions": (
         "the public contact form; throttled per IP and per school, honeypot, Origin check"
+    ),
+    "api/v1/public/certificates:verify": (
+        "the public certificate check, opened by a random 256-bit code; throttled per IP"
     ),
     "api/v1/public/admissions/campaigns": (
         "the open admission campaigns an applicant browses; throttled per IP, Origin check"

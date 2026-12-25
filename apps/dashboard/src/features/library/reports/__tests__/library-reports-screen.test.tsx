@@ -324,7 +324,7 @@ describe("library reports", () => {
       await user.click(await screen.findByRole("button", { name: "Export CSV" }));
 
       await waitFor(() => {
-        expect(toast.error).toHaveBeenCalledWith("The export failed.");
+        expect(toast.error).toHaveBeenCalledWith("The export of Circulation (CSV) failed.");
       });
       expect(screen.getByRole("button", { name: "Export CSV" })).toBeEnabled();
     });

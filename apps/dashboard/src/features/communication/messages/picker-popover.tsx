@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { Button, Input, Popover, PopoverContent, PopoverTrigger } from "@schoolhub/ui";
 
@@ -30,8 +30,17 @@ export interface PickerPopoverProps {
   onPick: (id: string) => void;
   /** Close after a pick (a single choice); stay open to add several. */
   closeOnPick: boolean;
+  /** Said when there is nothing to pick; "no results" unless the caller knows better. */
+  emptyLabel?: string;
+  disabled?: boolean;
   /** Shown above the trigger: what is already chosen. */
   children?: ReactNode;
+  /** Set by a surrounding `FormControl` (`Slot`): ties the field's label and error to the trigger. */
+  id?: string;
+  /** The field label's id: the trigger is then named by the label and its own text. */
+  "aria-labelledby"?: string;
+  "aria-describedby"?: string;
+  "aria-invalid"?: boolean;
 }
 
 /**
@@ -52,17 +61,33 @@ export function PickerPopover({
   note,
   onPick,
   closeOnPick,
+  emptyLabel,
+  disabled,
   children,
+  id,
+  "aria-labelledby": labelId,
+  "aria-describedby": ariaDescribedBy,
+  "aria-invalid": ariaInvalid,
 }: PickerPopoverProps) {
   const t = useTranslations("communication.messages.picker");
+  const triggerTextId = useId();
 
   return (
     <div className="flex flex-col gap-2">
       {children}
       <Popover open={open} onOpenChange={onOpenChange}>
         <PopoverTrigger asChild>
-          <Button type="button" variant="outline" className="w-full justify-start">
-            {triggerLabel}
+          <Button
+            id={id}
+            aria-labelledby={labelId ? `${labelId} ${triggerTextId}` : undefined}
+            aria-describedby={ariaDescribedBy}
+            aria-invalid={ariaInvalid}
+            type="button"
+            variant="outline"
+            className="w-full justify-start"
+            disabled={disabled}
+          >
+            <span id={triggerTextId}>{triggerLabel}</span>
           </Button>
         </PopoverTrigger>
         <PopoverContent className="flex w-80 flex-col gap-2 p-2" align="start" label={triggerLabel}>
@@ -77,7 +102,7 @@ export function PickerPopover({
           {error && <p className="px-1 text-sm text-destructive">{error}</p>}
           {isLoading && <p className="px-1 text-sm text-muted-foreground">{t("loading")}</p>}
           {!isLoading && !error && options.length === 0 && (
-            <p className="px-1 text-sm text-muted-foreground">{t("noResults")}</p>
+            <p className="px-1 text-sm text-muted-foreground">{emptyLabel ?? t("noResults")}</p>
           )}
           {note && <p className="px-1 text-sm text-muted-foreground">{note}</p>}
           <ul className="flex max-h-60 flex-col overflow-y-auto">

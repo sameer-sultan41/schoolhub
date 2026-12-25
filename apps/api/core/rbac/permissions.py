@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import uuid
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Collection, Mapping
 from typing import Any, TypedDict
 
 from django.contrib.auth.models import AbstractBaseUser, AnonymousUser
@@ -117,15 +117,24 @@ def scope_reaches_campus(
 
 
 def holders_reaching_campus(
-    key: str, *, tenant_id: uuid.UUID | None, campus_id: uuid.UUID | None
+    key: str,
+    *,
+    tenant_id: uuid.UUID | None,
+    campus_id: uuid.UUID | None,
+    role_ids: Collection[uuid.UUID] | None = None,
 ) -> list[uuid.UUID]:
     """The `holders_of_permission` whose scope for ``key`` reaches ``campus_id``.
 
+    ``role_ids`` counts only the assignments of those roles, so one role has to grant the key
+    and reach the campus. None is no filter; an empty collection is nobody.
+
     One query however many holders there are, and none on a missing tenant.
     """
+    assignments = _live_assignments_granting(key)
+    if role_ids is not None:
+        assignments = assignments.filter(role_id__in=role_ids)
     rows = (
-        _live_assignments_granting(key)
-        .filter(user__in=holders_of_permission(key, tenant_id=tenant_id))
+        assignments.filter(user__in=holders_of_permission(key, tenant_id=tenant_id))
         .order_by("user_id")
         .values_list("user_id", "scope", "scope_ref")
     )
@@ -480,6 +489,37 @@ def scope_queryset(
     for member in members:
         match |= Q(Exists(member.filter(pk=OuterRef("pk"))))
     return queryset.filter(match)
+
+
+def own_or_wider_scope(
+    queryset: QuerySet[Any],
+    user: RbacUser,
+    *,
+    own: Q,
+    wider: str | AnyOf,
+    own_field: str | None = None,
+    campus_field: str | None = "campus_id",
+    campus_allows_null: bool = False,
+) -> QuerySet[Any]:
+    """The rows ``own`` matches, plus those the ``wider`` key's scope reaches.
+
+    For a resource everyone reads for themself and a manager reads for others: the view key's
+    own scope decides neither half, so a view role at `all` shows nobody else's rows.
+    ``own`` must not join a to-many relation, which would repeat a row.
+    """
+    reached = scope_queryset(
+        queryset,
+        user,
+        permission=wider,
+        own_field=own_field,
+        campus_field=campus_field,
+        campus_allows_null=campus_allows_null,
+    )
+    if reached is queryset:
+        return queryset
+    if reached.query.is_empty():
+        return queryset.filter(own)
+    return queryset.filter(own | Q(Exists(reached.filter(pk=OuterRef("pk")))))
 
 
 def _narrow_by_scope(

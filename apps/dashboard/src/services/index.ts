@@ -38,6 +38,11 @@ import { AttendanceSettingsService } from "./modules/attendance-settings";
 import { AuthService } from "./modules/auth";
 import { BookIssuesService } from "./modules/library/issues";
 import { BroadcastsService } from "./modules/broadcasts";
+import { CertificateDocumentsService } from "./modules/certificate-documents";
+import { CertificateRegistryService } from "./modules/certificate-registry";
+import { CertificateReportsService } from "./modules/certificate-reports";
+import { CertificateVerificationService } from "./modules/certificate-verification";
+import { CertificatesService } from "./modules/certificates";
 import { CurriculumService } from "./modules/curriculum";
 import { DashboardService } from "./modules/dashboard";
 import { DeliveryLogsService } from "./modules/delivery-logs";
@@ -49,6 +54,22 @@ import { ExamsService } from "./modules/exams";
 import { FilesService } from "./modules/files";
 import { GradingScalesService } from "./modules/grading-scales";
 import { GuardiansService } from "./modules/guardians";
+import { AssetAssignmentsService } from "./modules/inventory/asset-assignments";
+import { AssetCategoriesService } from "./modules/inventory/asset-categories";
+import { AssetMaintenanceService } from "./modules/inventory/asset-maintenance";
+import { AssetsService } from "./modules/inventory/assets";
+import { InventoryInsightsService } from "./modules/inventory/inventory-insights";
+import { InventoryReportsService } from "./modules/inventory/inventory-reports";
+import { InventorySettingsService } from "./modules/inventory/inventory-settings";
+import { MyAssetsService } from "./modules/inventory/my-assets";
+import { StockAdjustmentsService } from "./modules/inventory/stock-adjustments";
+import { InventoryStockAuditsService } from "./modules/inventory/stock-audits";
+import { StockItemsService } from "./modules/inventory/stock-items";
+import { StockMovementsService } from "./modules/inventory/stock-movements";
+import { StockRequestsService } from "./modules/inventory/stock-requests";
+import { PurchaseInvoicesService } from "./modules/inventory/purchase-invoices";
+import { PurchaseOrdersService } from "./modules/inventory/purchase-orders";
+import { SuppliersService } from "./modules/inventory/suppliers";
 import { JobsService } from "./modules/jobs";
 import { HrReportsService } from "./modules/hr-reports";
 import { HrSettingsService } from "./modules/hr-settings";
@@ -67,6 +88,7 @@ import { LibraryFinesService } from "./modules/library/fines";
 import { LibraryMembersService } from "./modules/library/members";
 import { StaffLeaveRequestsService } from "./modules/staff-leave-requests";
 import { MarksService } from "./modules/marks";
+import { MyCertificatesService } from "./modules/my-certificates";
 import { PeriodsService } from "./modules/periods";
 import { PromotionsService } from "./modules/promotions";
 import { QuestionBanksService } from "./modules/question-banks";
@@ -87,6 +109,11 @@ import { StudentTransfersService } from "./modules/student-transfers";
 import { TeacherAllocationsService } from "./modules/teacher-allocations";
 import { TeacherSubstitutionsService } from "./modules/teacher-substitutions";
 import { TimetableSlotsService } from "./modules/timetable-slots";
+import { DriversService } from "./modules/transport/drivers";
+import { RouteStopsService } from "./modules/transport/route-stops";
+import { TransportRoutesService } from "./modules/transport/routes";
+import { TransportSettingsService } from "./modules/transport/transport-settings";
+import { VehiclesService } from "./modules/transport/vehicles";
 import { ContactSubmissionsService } from "./modules/website/contact-submissions";
 import { CustomDomainsService } from "./modules/website/custom-domains";
 import { GalleryAlbumsService } from "./modules/website/gallery-albums";
@@ -110,12 +137,15 @@ export { ApiError } from "@schoolhub/api-client";
 /** A failed upload, by the step that failed, for the same `instanceof` checks. */
 export { FileUploadError } from "./modules/files/files-errors";
 
-/** Every module's public types live in `./types`, `./types-communication`, `./types-hr` and
- * `./types-library` (this file stays under the 400-line cap). */
+/** Every module's public types live in `./types`, `./types-communication`, `./types-hr`,
+ * `./types-library`, `./types-certificates` and
+ * `./types-transport` (this file stays under the 400-line cap). */
 export * from "./types";
 export * from "./types-communication";
 export * from "./types-hr";
 export * from "./types-library";
+export * from "./types-certificates";
+export * from "./types-transport";
 
 /**
  * Every domain's API calls, aggregated behind one object. A component imports `Services`
@@ -203,6 +233,11 @@ export const Services = {
   libraryFines: LibraryFinesService,
   libraryMembers: LibraryMembersService,
   libraryCatalogue: LibraryCatalogueService,
+  transportSettings: TransportSettingsService,
+  vehicles: VehiclesService,
+  drivers: DriversService,
+  transportRoutes: TransportRoutesService,
+  routeStops: RouteStopsService,
   websiteSettings: WebsiteSettingsService,
   themes: ThemesService,
   websitePages: WebsitePagesService,
@@ -213,6 +248,12 @@ export const Services = {
   galleryAlbums: GalleryAlbumsService,
   contactSubmissions: ContactSubmissionsService,
   customDomains: CustomDomainsService,
+  certificates: CertificatesService,
+  certificateDocuments: CertificateDocumentsService,
+  certificateRegistry: CertificateRegistryService,
+  certificateReports: CertificateReportsService,
+  myCertificates: MyCertificatesService,
+  certificateVerification: CertificateVerificationService,
   admissionCampaigns: AdmissionCampaignsService,
   enquiries: EnquiriesService,
   leads: LeadsService,
@@ -227,4 +268,20 @@ export const Services = {
   librarySettings: LibrarySettingsService,
   stockAudits: StockAuditsService,
   libraryReports: LibraryReportsService,
+  suppliers: SuppliersService,
+  assetCategories: AssetCategoriesService,
+  inventorySettings: InventorySettingsService,
+  assets: AssetsService,
+  assetAssignments: AssetAssignmentsService,
+  assetMaintenance: AssetMaintenanceService,
+  myAssets: MyAssetsService,
+  stockItems: StockItemsService,
+  stockMovements: StockMovementsService,
+  stockRequests: StockRequestsService,
+  stockAdjustments: StockAdjustmentsService,
+  inventoryStockAudits: InventoryStockAuditsService,
+  purchaseOrders: PurchaseOrdersService,
+  purchaseInvoices: PurchaseInvoicesService,
+  inventoryReports: InventoryReportsService,
+  inventoryInsights: InventoryInsightsService,
 } as const;

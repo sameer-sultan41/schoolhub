@@ -182,13 +182,29 @@ export function isIsoDate(value: string): boolean {
 }
 
 /**
- * Today's date as `YYYY-MM-DD`, in UTC. The server runs on UTC (`TIME_ZONE`), so its "today"
- * (`timezone.localdate()`: the ceiling for an end date, the load summary's current window) is
- * the UTC date. The viewer's local date, east of UTC, is ahead of it for part of every day and
- * would be refused as "in the future".
+ * Today's date as `YYYY-MM-DD`, in UTC. It matches the server where a module still uses the UTC date
+ * (attendance, teacher allocations, fees, timetable). Transport and others use the school's local
+ * date (`Tenant.local_date()`, L158), which the dashboard cannot work out without its timezone, so
+ * there this is a day behind for the first hours of the day in a school ahead of UTC.
  */
 export function todayIsoDate(): string {
   return new Date().toISOString().slice(0, ISO_DATE_LENGTH);
+}
+
+/** Today's `YYYY-MM-DD` in `timeZone`, or `undefined` for a zone the browser does not know. */
+export function todayInTimeZone(timeZone: string, now: Date = new Date()): string | undefined {
+  try {
+    const parts = new Intl.DateTimeFormat("en", {
+      timeZone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).formatToParts(now);
+    const part = (type: string) => parts.find((item) => item.type === type)?.value ?? "";
+    return `${part("year")}-${part("month")}-${part("day")}`;
+  } catch {
+    return undefined;
+  }
 }
 
 const decimalFormats = new Map<string, Intl.NumberFormat>();

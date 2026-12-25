@@ -27,6 +27,7 @@ urlpatterns = [
     path("", include("apps.communication.urls")),
     path("", include("apps.parent_portal.urls")),
     path("", include("apps.website_cms.urls")),
+    path("", include("apps.certificates_documents.urls")),
     path("", include("apps.admissions.urls")),
     path("", include("apps.library.urls")),
     path("", include("apps.inventory_assets.urls")),
