@@ -1,10 +1,10 @@
 import { ApiError } from "@schoolhub/api-client";
-import { act, screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { toast } from "sonner";
 
 import { refusal } from "@/features/inventory/assets/__tests__/assets-support";
-import { Services, type StockMovementRecord } from "@/services";
+import { Services, type StockItemRecord, type StockMovementRecord } from "@/services";
 import { onePage } from "@/services/modules/inventory/assets/__tests__/assets-fixtures";
 import {
   STOCK_ITEM_ID,
@@ -16,6 +16,7 @@ import { pick } from "@/test-fixtures/list-screen";
 import { renderWithClient, setUrl } from "@/test-utils";
 
 import { StockItemPage } from "../stock-item-page";
+import { stockItemQuery } from "../use-balance-check";
 import { KEEPER, lostAnswer, stubStockReads } from "./stock-support";
 
 jest.mock("next/navigation", () => {
@@ -43,6 +44,19 @@ const NOT_REFRESHED =
   "The stock item could not be read again, so the balance shown may be out of date.";
 const button = (name: string) => screen.getByRole("button", { name });
 const quantity = () => screen.getByRole("textbox", { name: "Quantity" });
+/** The dialog after a lost answer. */
+const unanswered = () => screen.findByText(/^No answer came back, so this stock may already/);
+type User = ReturnType<typeof userEvent.setup>;
+
+/** Opens `action`'s dialog and asks for `amount`, going to the only other campus for a transfer. */
+async function fill(user: User, action: string, amount: string) {
+  await user.click(await screen.findByRole("button", { name: action }));
+  if (action === "Transfer") {
+    await screen.findByRole("combobox", { name: "Transfer to" });
+    await pick(user, "Transfer to", "City Campus (3 ream there)");
+  }
+  await user.type(quantity(), amount);
+}
 
 /** The item page, from which the server takes 30 of the 40.5 without its answer arriving. */
 async function openPage() {
@@ -51,10 +65,11 @@ async function openPage() {
   movements.fetchStockMovementPage.mockReset().mockResolvedValue(onePage([]));
   movements.recordStockMovement.mockReset();
   movements.transferStock.mockReset();
-  const { queryClient } = renderWithClient(<StockItemPage itemId={STOCK_ITEM_ID} />);
+  stockItems.updateStockItem.mockReset();
+  const { queryClient, unmount } = renderWithClient(<StockItemPage itemId={STOCK_ITEM_ID} />);
   await screen.findByText("No stock has moved yet.");
   await screen.findByRole("button", { name: "Issue" });
-  return { user: userEvent.setup(), queryClient };
+  return { user: userEvent.setup(), queryClient, unmount };
 }
 
 /** From here on the reads show that the 30 did leave. */
@@ -80,45 +95,45 @@ describe("a stock movement whose answer was lost", () => {
     const { user } = await openPage();
     movements.recordStockMovement.mockRejectedValue(error);
     movements.transferStock.mockRejectedValue(error);
-    await user.click(button(action));
-    if (action === "Transfer") {
-      await screen.findByRole("combobox", { name: "Transfer to" });
-      await pick(user, "Transfer to", "City Campus (3 ream there)");
-    }
-    await user.type(quantity(), "30");
+    await fill(user, action, "30");
     stockHasMoved();
     await user.click(button(action));
-    await screen.findByRole("alert");
-    expect(stockItems.fetchStockItem).toHaveBeenCalledTimes(1);
+    await unanswered();
+    // The page's read and the one the dialog made as it opened.
+    expect(stockItems.fetchStockItem).toHaveBeenCalledTimes(2);
     expect(movements.fetchStockMovementPage).toHaveBeenCalledTimes(1);
 
     await user.click(button("Cancel"));
 
     expect(await screen.findByRole("cell", { name: "-30" })).toBeInTheDocument();
     expect(screen.getByText("10.5 ream")).toBeInTheDocument();
-    expect(stockItems.fetchStockItem).toHaveBeenCalledTimes(2);
+    expect(stockItems.fetchStockItem).toHaveBeenCalledTimes(3);
     expect(movements.fetchStockMovementPage).toHaveBeenCalledTimes(2);
   });
 
-  it("re-reads when the answer is lost after the dialog was closed", async () => {
+  it("reads the item again when the answer is lost after the page was left", async () => {
     let lose: (error: Error) => void = () => undefined;
-    const { user } = await openPage();
+    const { user, queryClient, unmount } = await openPage();
     movements.recordStockMovement.mockReturnValue(
       new Promise<StockMovementRecord>((_resolve, reject) => {
         lose = reject;
       }),
     );
-    await user.click(button("Issue"));
-    await user.type(quantity(), "30");
+    await fill(user, "Issue", "30");
     await user.click(button("Issue"));
     await waitFor(() => {
       expect(movements.recordStockMovement).toHaveBeenCalled();
     });
-    await user.click(button("Cancel"));
-    stockHasMoved();
+    unmount();
+    // Read by another screen meanwhile, before the server took the stock.
+    const { queryKey } = stockItemQuery(STOCK_ITEM_ID);
+    queryClient.setQueryData(queryKey, stockItemRecord());
+    expect(queryClient.getQueryState(queryKey)?.isInvalidated).toBe(false);
     lose(lostAnswer());
 
-    expect(await screen.findByText("10.5 ream")).toBeInTheDocument();
+    await waitFor(() => {
+      expect(queryClient.getQueryState(queryKey)?.isInvalidated).toBe(true);
+    });
   });
 
   it("says that the old balance is on screen when the re-read fails too", async () => {
@@ -141,27 +156,46 @@ describe("a stock movement whose answer was lost", () => {
     expect(screen.queryByText(NOT_REFRESHED)).not.toBeInTheDocument();
   });
 
-  it("re-reads when the form was edited before the answer was lost", async () => {
-    let lose: (error: Error) => void = () => undefined;
-    const { user } = await openPage();
-    movements.recordStockMovement.mockReturnValue(
-      new Promise<StockMovementRecord>((_resolve, reject) => {
-        lose = reject;
-      }),
-    );
-    await user.click(button("Issue"));
-    await user.type(quantity(), "3");
-    // Submitted from the field, so that it can be edited while the request is out.
-    await user.type(quantity(), "0{Enter}");
-    await waitFor(() => {
-      expect(movements.recordStockMovement).toHaveBeenCalled();
-    });
-    await user.type(quantity(), ".5");
-    stockHasMoved();
-    lose(lostAnswer());
+  it.each(["Issue", "Return", "Transfer"])(
+    "%s: takes no edit and no close while it is out, and is retried as it was sent",
+    async (action) => {
+      const send = action === "Transfer" ? movements.transferStock : movements.recordStockMovement;
+      let lose: (error: Error) => void = () => undefined;
+      const { user } = await openPage();
+      send.mockReturnValueOnce(
+        new Promise<never>((_resolve, reject) => {
+          lose = reject;
+        }),
+      );
+      await fill(user, action, "30");
+      await user.click(button(action));
+      await waitFor(() => {
+        expect(send).toHaveBeenCalled();
+      });
+      expect(button("Cancel")).toBeDisabled();
+      await user.keyboard("{Escape}");
+      await user.type(quantity(), ".5");
+      expect(quantity()).toHaveValue("30");
+      if (action === "Transfer") {
+        expect(screen.getByRole("combobox", { name: "Transfer to" })).toBeDisabled();
+        expect(screen.getByRole("textbox", { name: "Reason" })).toHaveAttribute("readonly");
+      } else {
+        expect(button("Choose a staff member")).toBeDisabled();
+        expect(screen.getByRole("textbox", { name: "Reference" })).toHaveAttribute("readonly");
+      }
+      lose(lostAnswer());
+      await unanswered();
+      await user.type(quantity(), ".5");
+      expect(quantity()).toHaveValue("30");
+      send.mockRejectedValue(refusal("quantity", "Refused."));
 
-    expect(await screen.findByText("10.5 ream in stock.")).toBeInTheDocument();
-  });
+      await user.click(button("Try again"));
+
+      expect(await screen.findByText("Refused.")).toBeInTheDocument();
+      const [first, second] = send.mock.calls;
+      expect(second).toEqual(first);
+    },
+  );
 
   it("lets the same issue be retried after a refetch lowered the balance", async () => {
     const { user, queryClient } = await openPage();
@@ -177,7 +211,7 @@ describe("a stock movement whose answer was lost", () => {
     await act(() => queryClient.refetchQueries());
     expect(await screen.findByText("10.5 ream in stock.")).toBeInTheDocument();
 
-    await user.click(button("Issue"));
+    await user.click(button("Try again"));
 
     await waitFor(() => {
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
@@ -187,24 +221,52 @@ describe("a stock movement whose answer was lost", () => {
     expect(keys[1]).toBe(keys[0]);
   });
 
-  it("re-reads and checks the new balance once the form is changed", async () => {
+  it.each(["Issue", "Transfer"])(
+    "%s: opened again, sends nothing until the balance was read",
+    async (action) => {
+      const send = action === "Transfer" ? movements.transferStock : movements.recordStockMovement;
+      const { user } = await openPage();
+      send.mockRejectedValue(lostAnswer());
+      await fill(user, action, "30");
+      await user.click(button(action));
+      await unanswered();
+      const read = deferred<StockItemRecord>();
+      stockItems.fetchStockItem.mockReturnValue(read.promise);
+      await user.click(button("Cancel"));
+
+      await fill(user, action, "20");
+      expect(screen.getByText("Checking what is in stock…")).toBeInTheDocument();
+      expect(button(action)).toBeDisabled();
+      read.resolve(stockItemRecord({ current_quantity: "10.50" }));
+      expect(await screen.findByText("10.5 ream in stock.")).toBeInTheDocument();
+      await user.click(button(action));
+
+      await waitFor(() => {
+        expect(quantity()).toHaveAccessibleDescription("Only 10.5 ream in stock.");
+      });
+      expect(send).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it("opened again, sends nothing when the balance could not be read", async () => {
     const { user } = await openPage();
-    movements.recordStockMovement.mockRejectedValueOnce(lostAnswer());
+    movements.recordStockMovement.mockRejectedValue(lostAnswer());
+    await fill(user, "Issue", "30");
     await user.click(button("Issue"));
-    await user.type(quantity(), "30");
-    await user.click(button("Issue"));
-    await screen.findByText(LOST);
+    await unanswered();
+    stockItems.fetchStockItem.mockRejectedValue(lostAnswer());
+    await user.click(button("Cancel"));
+    await fill(user, "Issue", "20");
+    const dialog = within(screen.getByRole("dialog", { name: "Issue A4 paper" }));
+    // The page behind it says so too.
+    expect(await dialog.findByText(NOT_REFRESHED)).toBeInTheDocument();
+    expect(button("Issue")).toBeDisabled();
+
     stockHasMoved();
+    await user.click(button("Try again"));
 
-    await user.clear(quantity());
-    await user.type(quantity(), "20");
     expect(await screen.findByText("10.5 ream in stock.")).toBeInTheDocument();
-    await user.click(button("Issue"));
-
-    await waitFor(() => {
-      expect(quantity()).toHaveAccessibleDescription("Only 10.5 ream in stock.");
-    });
-    expect(movements.recordStockMovement).toHaveBeenCalledTimes(1);
+    expect(button("Issue")).toBeEnabled();
   });
 
   it("checks the new balance once the retry is refused", async () => {
@@ -217,7 +279,7 @@ describe("a stock movement whose answer was lost", () => {
     await user.click(button("Issue"));
     await screen.findByText(LOST);
     stockHasMoved();
-    await user.click(button("Issue"));
+    await user.click(button("Try again"));
     expect(await screen.findByText("Only 10.50 ream in stock.")).toBeInTheDocument();
     expect(await screen.findByText("10.5 ream in stock.")).toBeInTheDocument();
 
@@ -231,38 +293,37 @@ describe("a stock movement whose answer was lost", () => {
 
   it("re-reads nothing when a dialog is closed without sending", async () => {
     const { user } = await openPage();
-    await user.click(button("Issue"));
-    await user.type(quantity(), "30");
+    await fill(user, "Issue", "30");
+    await screen.findByText("40.5 ream in stock.");
     await user.click(button("Cancel"));
     await waitFor(() => {
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     });
 
-    expect(stockItems.fetchStockItem).toHaveBeenCalledTimes(1);
+    expect(stockItems.fetchStockItem).toHaveBeenCalledTimes(2);
+    expect(movements.fetchStockMovementPage).toHaveBeenCalledTimes(1);
   });
 });
 
-describe("a stock movement answered after its dialog was closed", () => {
-  it.each(["Return", "Issue"])("leaves a %s dialog opened since on screen", async (next) => {
-    const answer = deferred<StockMovementRecord>();
+describe("a save answered after its dialog was closed", () => {
+  it("leaves an Issue dialog opened since on screen", async () => {
+    const answer = deferred<StockItemRecord>();
     const { user } = await openPage();
-    movements.recordStockMovement.mockReturnValue(answer.promise);
-    await user.click(button("Issue"));
-    await user.type(quantity(), "30");
-    await user.click(button("Issue"));
+    stockItems.updateStockItem.mockReturnValue(answer.promise);
+    await user.click(button("Edit"));
+    await user.type(await screen.findByRole("textbox", { name: "Name" }), " 80g");
+    await user.click(button("Save"));
     await waitFor(() => {
-      expect(movements.recordStockMovement).toHaveBeenCalled();
+      expect(stockItems.updateStockItem).toHaveBeenCalled();
     });
     await user.click(button("Cancel"));
-    await user.click(await screen.findByRole("button", { name: next }));
-    await user.type(quantity(), "2");
-    stockHasMoved();
-    answer.resolve(movementRecord());
+    await fill(user, "Issue", "2");
+    answer.resolve(stockItemRecord({ name: "A4 paper 80g" }));
 
-    // The balance in the open dialog, re-read after the answer.
-    expect(await screen.findByText("10.5 ream in stock.")).toBeInTheDocument();
-    expect(toast.success).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole("dialog", { name: `${next} A4 paper` })).toBeInTheDocument();
+    await waitFor(() => {
+      expect(toast.success).toHaveBeenCalledWith("A4 paper 80g saved.");
+    });
+    expect(screen.getByRole("dialog", { name: "Issue A4 paper" })).toBeInTheDocument();
     expect(quantity()).toHaveValue("2");
   });
 });

@@ -200,7 +200,8 @@ describe("stock item actions", () => {
     await user.click(screen.getByRole("button", { name: "Issue" }));
     await screen.findByText("We could not reach the server. Check your connection.");
 
-    expect(stockItems.fetchStockItem).toHaveBeenCalledTimes(1);
+    // The page's read and the one the dialog made as it opened.
+    expect(stockItems.fetchStockItem).toHaveBeenCalledTimes(2);
   });
 });
 

@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { Button, Input } from "@schoolhub/ui";
 
 import { useQuantity } from "@/features/inventory/shared/use-quantity";
-import { SignedQuantity } from "@/features/inventory/stock-adjustments/signed-quantity";
+import { SignedQuantity } from "@/features/inventory/shared/signed-quantity";
 import type { StockAuditItemRecord } from "@/services";
 import {
   isCountChanged,
@@ -100,12 +100,12 @@ export function CountRow({ item, sheet }: CountRowProps) {
               type="button"
               variant="outline"
               size="sm"
-              aria-label={t(isConflict ? "useTheirsOf" : "undoOf", { name: item.stock_item_name })}
+              aria-label={t(isConflict ? "useStoredOf" : "undoOf", { name: item.stock_item_name })}
               onClick={() => {
                 sheet.undoCount(item);
               }}
             >
-              {t(isConflict ? "useTheirs" : "undo")}
+              {t(isConflict ? "useStored" : "undo")}
             </Button>
           </div>
         )}

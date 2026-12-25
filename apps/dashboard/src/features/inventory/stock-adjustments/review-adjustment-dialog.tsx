@@ -38,7 +38,7 @@ import { INVENTORY_QUERY_MODULE } from "@/services/shared/inventory";
 import { toHundredths } from "@/services/shared/quantity";
 import { AdjustmentStatusBadge } from "./adjustment-status-badge";
 import { OtherPending } from "./other-pending";
-import { SignedQuantity } from "./signed-quantity";
+import { SignedQuantity } from "@/features/inventory/shared/signed-quantity";
 
 export interface ReviewAdjustmentDialogProps {
   adjustment: StockAdjustmentRecord;

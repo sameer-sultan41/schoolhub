@@ -1,14 +1,14 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useLocale, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 
-import { FormDialogLayout } from "@/components/form-dialog-layout";
 import { LookupGate } from "@/features/inventory/shared/lookup-gate";
-import { formatDecimal } from "@/lib/format-decimal";
+import { useLedgerSubmit } from "@/features/inventory/shared/use-ledger-submit";
+import { useQuantity } from "@/features/inventory/shared/use-quantity";
 import { Services, type StockItemRecord } from "@/services";
 import { STOCK_TRANSFER_ERROR_FIELDS } from "@/services/modules/inventory/stock-movements/stock-movements-constant";
 import {
@@ -19,9 +19,8 @@ import {
   createStockTransferFormSchema,
   type StockTransferFormValues,
 } from "@/services/modules/inventory/stock-movements/stock-movements.schema";
+import { StockMoveLayout } from "./stock-move-layout";
 import { StockTransferFields } from "./stock-transfer-fields";
-import { useMoveOutcome } from "./use-move-outcome";
-import { useStockMoveSubmit } from "./use-stock-move-submit";
 import { useTransferTargets } from "./use-transfer-targets";
 
 export interface StockTransferDialogProps {
@@ -34,15 +33,15 @@ export interface StockTransferDialogProps {
  * Moves stock to the item with the same SKU and unit on another campus, or says why there is none.
  *
  * Mounting contract: the caller mounts this only while it is open, so every open is a fresh form
- * with its own idempotency key.
+ * and a new attempt.
  */
 export function StockTransferDialog({ item, onOpenChange }: StockTransferDialogProps) {
   const t = useTranslations("inventory");
-  const tCommon = useTranslations("common");
-  const locale = useLocale();
+  const quantity = useQuantity();
   const targets = useTransferTargets(item);
-  const outcome = useMoveOutcome(item.current_quantity);
-  const { limit } = outcome;
+  const [isUnknown, setIsUnknown] = useState(false);
+  // An unanswered attempt was within the balance as it was sent, and may be what lowered it since.
+  const limit = isUnknown ? undefined : item.current_quantity;
 
   const schema = useMemo(
     () =>
@@ -51,33 +50,32 @@ export function StockTransferDialog({ item, onOpenChange }: StockTransferDialogP
           targetRequired: t("stock.transfer.targetRequired"),
           quantityInvalid: t("stock.move.quantityInvalid"),
           aboveBalance: t("stock.move.aboveBalance", {
-            quantity: formatDecimal(locale, limit),
-            unit: item.unit,
+            quantity: quantity(item.current_quantity, item.unit),
           }),
           tooLong: t("form.tooLong"),
         },
         limit,
       ),
-    [t, locale, limit, item.unit],
+    [t, quantity, limit, item.current_quantity, item.unit],
   );
   const form = useForm<StockTransferFormValues>({
     resolver: zodResolver(schema),
     defaultValues: defaultStockTransferFormValues(),
   });
 
-  const { handleSubmit, formError, isPending } = useStockMoveSubmit({
+  const submit = useLedgerSubmit({
     form,
-    outcome,
-    move: (values, key) =>
+    isUnknown,
+    onUnknownChange: setIsUnknown,
+    send: (values: StockTransferFormValues, key) =>
       Services.stockMovements.transferStock(buildStockTransferInput(item.id, values), key),
     knownFields: STOCK_TRANSFER_ERROR_FIELDS,
-    onMoved: ({ outgoing }) => {
+    onStored: ({ outgoing }) => {
       toast.success(
-        t("stock.transfer.done", {
-          quantity: formatDecimal(locale, outgoing.quantity),
-          unit: outgoing.unit,
-        }),
+        t("stock.transfer.done", { quantity: quantity(outgoing.quantity, outgoing.unit) }),
       );
+    },
+    close: () => {
       onOpenChange(false);
     },
   });
@@ -86,19 +84,13 @@ export function StockTransferDialog({ item, onOpenChange }: StockTransferDialogP
   const isTruncated = targets.query.data?.isTruncated ?? false;
 
   return (
-    <FormDialogLayout
-      open
+    <StockMoveLayout
+      item={item}
+      form={form}
+      submit={submit}
+      isUnknown={isUnknown}
       onOpenChange={onOpenChange}
       title={t("stock.transfer.title", { name: item.name })}
-      description={t("stock.move.inStock", {
-        quantity: formatDecimal(locale, item.current_quantity),
-        unit: item.unit,
-      })}
-      form={form}
-      onSubmit={handleSubmit}
-      formError={formError}
-      isPending={isPending}
-      submittingLabel={tCommon("saving")}
       submitLabel={t("stock.actions.transfer")}
       submitDisabled={!hasTargets}
     >
@@ -125,12 +117,18 @@ export function StockTransferDialog({ item, onOpenChange }: StockTransferDialogP
             {isTruncated && (
               <p className="text-sm text-muted-foreground">{t("stock.transfer.truncated")}</p>
             )}
-            {hasTargets && <StockTransferFields form={form} options={targets.options} />}
+            {hasTargets && (
+              <StockTransferFields
+                form={form}
+                options={targets.options}
+                isLocked={submit.isLocked}
+              />
+            )}
           </LookupGate>
         </LookupGate>
       ) : (
         <p className="text-sm">{t("stock.transfer.noSku")}</p>
       )}
-    </FormDialogLayout>
+    </StockMoveLayout>
   );
 }

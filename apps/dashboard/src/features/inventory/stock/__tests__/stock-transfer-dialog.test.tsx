@@ -107,8 +107,7 @@ describe("transferring stock", () => {
     await pick(user, "Transfer to", CITY);
     await user.type(quantity(), "5");
     await user.click(submit());
-    await screen.findByText("We could not reach the server. Check your connection.");
-    await user.click(submit());
+    await user.click(await screen.findByRole("button", { name: "Try again" }));
 
     await waitFor(() => {
       expect(onOpenChange).toHaveBeenCalledWith(false);

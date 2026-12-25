@@ -60,7 +60,7 @@ beforeEach(() => {
 describe("issuing stock", () => {
   it("issue form blocks a quantity above the balance", async () => {
     const user = renderDialog();
-    expect(screen.getByText("40.5 ream in stock.")).toBeInTheDocument();
+    expect(await screen.findByText("40.5 ream in stock.")).toBeInTheDocument();
 
     await user.type(quantity(), "40.51");
     await user.click(submit());
@@ -111,7 +111,7 @@ describe("issuing stock", () => {
     ).toBeInTheDocument();
     expect(quantity()).toHaveValue("5");
 
-    await user.click(submit());
+    await user.click(submit("Try again"));
 
     await waitFor(() => {
       expect(onOpenChange).toHaveBeenCalledWith(false);
@@ -120,20 +120,21 @@ describe("issuing stock", () => {
     expect(sentKeys()[1]).toBe(sentKeys()[0]);
   });
 
-  it("a changed form uses a new key", async () => {
+  it("an issue changed after a refusal uses a new key", async () => {
     const user = renderDialog();
-    record.mockRejectedValueOnce(lostAnswer());
+    record.mockRejectedValueOnce(refusal("quantity", "Only 4.00 ream in stock."));
     await user.type(quantity(), "5");
     await user.click(submit());
-    await screen.findByText("We could not reach the server. Check your connection.");
+    await screen.findByText("Only 4.00 ream in stock.");
 
-    await user.type(quantity(), ".5");
+    await user.clear(quantity());
+    await user.type(quantity(), "4");
     await user.click(submit());
 
     await waitFor(() => {
       expect(record).toHaveBeenCalledTimes(2);
     });
-    expect(record.mock.calls[1]?.[0].quantity).toBe("5.5");
+    expect(record.mock.calls[1]?.[0].quantity).toBe("4");
     expect(sentKeys()[1]).not.toBe(sentKeys()[0]);
   });
 

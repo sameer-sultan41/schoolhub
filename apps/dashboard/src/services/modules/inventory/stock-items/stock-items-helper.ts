@@ -1,7 +1,7 @@
 import type { QueryParams } from "@schoolhub/api-client";
 
-import { amountToCents } from "@/services/modules/ledger-entries/ledger-entries-helper";
 import { changedFields, toInventoryQueryParams } from "@/services/shared/inventory";
+import { isPositiveQuantity, toHundredths } from "@/services/shared/quantity";
 import type { StockItemFormValues } from "./stock-items.schema";
 import type {
   StockItemInput,
@@ -25,11 +25,13 @@ export function toStockItemQueryParams(query: StockItemQuery): QueryParams {
 export function isBelowReorder(
   item: Pick<StockItemRecord, "current_quantity" | "reorder_level">,
 ): boolean {
-  return amountToCents(item.current_quantity) <= amountToCents(item.reorder_level ?? "0");
+  return (
+    (toHundredths(item.current_quantity) ?? 0) <= (toHundredths(item.reorder_level ?? "0") ?? 0)
+  );
 }
 
 export function hasStock(item: Pick<StockItemRecord, "current_quantity">): boolean {
-  return amountToCents(item.current_quantity) > 0;
+  return isPositiveQuantity(item.current_quantity);
 }
 
 /** Whether `candidate` can receive a transfer from `item`: the same SKU, whatever its case, and
@@ -90,7 +92,7 @@ export function buildStockItemInput(values: StockItemFormValues): StockItemInput
   const input: StockItemInput = { ...buildEditableFields(values), campus_id: values.campus_id };
   const quantity = values.opening_quantity.trim();
   const unitCost = values.opening_unit_cost.trim();
-  if (amountToCents(quantity) > 0) {
+  if (isPositiveQuantity(quantity)) {
     input.opening_quantity = quantity;
     if (unitCost !== "") input.opening_unit_cost = unitCost;
   }

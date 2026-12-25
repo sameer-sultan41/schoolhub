@@ -10,6 +10,7 @@ import { Pencil } from "lucide-react";
 import { Paths } from "@/config/paths";
 import { RowIconButton } from "@/features/admissions/row-icon-button";
 import { CampusName, CategoryName } from "@/features/inventory/shared/lookup-names";
+import { useQuantity } from "@/features/inventory/shared/use-quantity";
 import { EMPTY_VALUE } from "@/lib/constants";
 import { formatDecimal, formatMoney } from "@/lib/format-decimal";
 import type { StockItemRecord } from "@/services";
@@ -22,11 +23,10 @@ export interface StockColumnOptions {
 }
 
 /** The stock list's columns; the sortable ids are `STOCK_ITEMS_SORT_FIELD`'s keys. */
-export function useStockColumns({
-  onEdit,
-}: StockColumnOptions): ColumnDef<StockItemRecord>[] {
+export function useStockColumns({ onEdit }: StockColumnOptions): ColumnDef<StockItemRecord>[] {
   const t = useTranslations("inventory.stock");
   const locale = useLocale();
+  const quantity = useQuantity();
 
   return useMemo<ColumnDef<StockItemRecord>[]>(() => {
     const column = (
@@ -68,12 +68,7 @@ export function useStockColumns({
         t("columns.quantity"),
         (record) => (
           <div className="flex flex-wrap items-center gap-1.5">
-            <span>
-              {t("quantityWithUnit", {
-                quantity: formatDecimal(locale, record.current_quantity),
-                unit: record.unit,
-              })}
-            </span>
+            <span>{quantity(record.current_quantity, record.unit)}</span>
             <LowStockBadge item={record} />
           </div>
         ),
@@ -117,5 +112,5 @@ export function useStockColumns({
         meta: { skeleton: <Skeleton className="h-7 w-8" /> },
       },
     ];
-  }, [t, locale, onEdit]);
+  }, [t, locale, quantity, onEdit]);
 }

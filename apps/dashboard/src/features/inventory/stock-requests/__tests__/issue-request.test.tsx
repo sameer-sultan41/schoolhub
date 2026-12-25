@@ -178,6 +178,35 @@ describe("issuing", () => {
     expect(requests.issueRequest).not.toHaveBeenCalled();
   });
 
+  it("takes no edit while it is out, and is retried as it was sent", async () => {
+    let lose: (error: Error) => void = () => undefined;
+    const user = renderScreen(KEEPER, partlyIssuedRequest(), () => {
+      requests.issueRequest
+        .mockReturnValueOnce(
+          new Promise((_resolve, reject) => {
+            lose = reject;
+          }),
+        )
+        .mockResolvedValue(requestRecord({ status: "issued" }));
+    });
+    await open(user, ISSUE);
+    await open(user, "Issue");
+    await waitFor(() => {
+      expect(requests.issueRequest).toHaveBeenCalled();
+    });
+    const marker = screen.getByRole("textbox", { name: "Marker" });
+    await user.type(marker, "1");
+    expect(marker).toHaveValue("3.25");
+    lose(new Error("connection lost"));
+    await open(user, "Try again");
+
+    await waitFor(() => {
+      expect(toast.success).toHaveBeenCalledWith("All items issued.");
+    });
+    const [first, second] = requests.issueRequest.mock.calls;
+    expect(second).toEqual(first);
+  });
+
   it("retries a lost answer as it was sent, with the same key", async () => {
     const user = renderScreen(KEEPER, requestRecord({ status: "approved" }), () => {
       requests.issueRequest
@@ -186,7 +215,7 @@ describe("issuing", () => {
     });
     await open(user, ISSUE);
     await open(user, "Issue");
-    expect(await screen.findByText(/^No answer came back, so these items may/)).toBeInTheDocument();
+    expect(await screen.findByText(/^No answer came back, so this stock may/)).toBeInTheDocument();
     expect(screen.getByRole("textbox", { name: "Marker" })).toHaveAttribute("readonly");
     await open(user, "Try again");
 

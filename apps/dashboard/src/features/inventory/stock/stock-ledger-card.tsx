@@ -7,6 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 
 import { STOCK_MOVEMENT_TYPE_LABEL_KEY } from "@/features/inventory/inventory-labels";
 import { ChildListCard } from "@/features/inventory/shared/child-list-card";
+import { SignedQuantity } from "@/features/inventory/shared/signed-quantity";
 import { DEFAULT_LIST_PAGE_SIZE, EMPTY_VALUE } from "@/lib/constants";
 import { enumLabel } from "@/lib/enum-label";
 import { formatDecimal } from "@/lib/format-decimal";
@@ -15,12 +16,6 @@ import { queryKeys } from "@/lib/query-client";
 import { Services } from "@/services";
 import { STOCK_MOVEMENTS_RESOURCE } from "@/services/modules/inventory/stock-movements/stock-movements-constant";
 import { INVENTORY_QUERY_MODULE } from "@/services/shared/inventory";
-
-/** `delta` with its sign: "+5" in, "-5" out. */
-function signedQuantity(locale: string, delta: string): string {
-  const formatted = formatDecimal(locale, delta);
-  return delta.startsWith("-") ? formatted : `+${formatted}`;
-}
 
 /** Every movement of the item's stock, newest first, with the balance each one left. */
 export function StockLedgerCard({ itemId }: { itemId: string }) {
@@ -65,7 +60,7 @@ export function StockLedgerCard({ itemId }: { itemId: string }) {
                   {enumLabel(t, STOCK_MOVEMENT_TYPE_LABEL_KEY, item.movement_type)}
                 </TableCell>
                 <TableCell>
-                  <bdi dir="ltr">{signedQuantity(locale, item.quantity_delta)}</bdi>
+                  <SignedQuantity value={item.quantity_delta} />
                 </TableCell>
                 <TableCell>{formatDecimal(locale, item.balance_after)}</TableCell>
                 <TableCell>{item.issued_to_staff_name ?? EMPTY_VALUE}</TableCell>

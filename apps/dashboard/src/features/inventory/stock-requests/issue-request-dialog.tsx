@@ -6,9 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
-import { Alert, AlertDescription } from "@schoolhub/ui";
 
-import { FormDialogLayout } from "@/components/form-dialog-layout";
 import { FormTextField } from "@/components/form-text-field";
 import {
   ResponsiveDialog,
@@ -17,14 +15,12 @@ import {
   ResponsiveDialogHeader,
   ResponsiveDialogTitle,
 } from "@/components/responsive-dialog";
+import { LedgerFormLayout } from "@/features/inventory/shared/ledger-form-layout";
 import { LookupStandIn } from "@/features/inventory/shared/lookup-stand-in";
-import { isOutcomeUnknown } from "@/features/inventory/shared/outcome-unknown";
+import { useLedgerSubmit } from "@/features/inventory/shared/use-ledger-submit";
 import { useQuantity } from "@/features/inventory/shared/use-quantity";
-import { useFormDialogSubmit } from "@/hooks/use-form-dialog-submit";
-import { useIdempotencyKey } from "@/hooks/use-idempotency-key";
-import { useInvalidateModule } from "@/hooks/use-invalidate-module";
 import { queryKeys } from "@/lib/query-client";
-import { ApiError, Services, type StockRequestRecord } from "@/services";
+import { Services, type StockRequestRecord } from "@/services";
 import { STOCK_REQUESTS_RESOURCE } from "@/services/modules/inventory/stock-requests/stock-requests-constant";
 import {
   buildIssueInput,
@@ -92,16 +88,9 @@ export function IssueRequestDialog({ request, onOpenChange }: IssueRequestDialog
   );
 }
 
-/**
- * One key covers one attempt, so a retry after a lost answer never issues the stock twice. Until an
- * answer says what became of it the quantities stay as sent: changed ones would be a second issue
- * on top of one that may have gone through.
- */
 function IssueForm({ request, onOpenChange }: IssueRequestDialogProps) {
   const t = useTranslations("inventory.stockRequests");
-  const tCommon = useTranslations("common");
   const quantity = useQuantity();
-  const invalidateInventory = useInvalidateModule(INVENTORY_QUERY_MODULE);
 
   const schema = useMemo(
     () =>
@@ -117,60 +106,41 @@ function IssueForm({ request, onOpenChange }: IssueRequestDialogProps) {
     resolver: zodResolver(schema),
     defaultValues: startValues,
   });
-  const idempotencyKey = useIdempotencyKey(form);
-
   const [isUnknown, setIsUnknown] = useState(false);
   const owedNow = new Map(request.items.map((line) => [line.item_id, owedQuantity(line)]));
 
-  const { handleSubmit, formError, isPending } = useFormDialogSubmit({
+  const submit = useLedgerSubmit({
     form,
-    mutationFn: async (values: IssueFormValues) => {
+    isUnknown,
+    onUnknownChange: setIsUnknown,
+    send: async (values: IssueFormValues, key) => {
       const input = buildIssueInput(values);
       try {
-        return await Services.stockRequests.issueRequest(
-          request.id,
-          input,
-          idempotencyKey.current(),
-        );
+        return await Services.stockRequests.issueRequest(request.id, input, key);
       } catch (error) {
         throw mapRequestLineErrors(error, input.items, values.items);
       }
     },
     knownFields: startValues.items.map((_, index) => lineQuantityField(index)),
-    onSuccess: (issued) => {
-      idempotencyKey.clear();
-      invalidateInventory();
+    onStored: (issued) => {
       toast.success(t(issued.status === "issued" ? "issue.done" : "issue.donePart"));
+    },
+    close: () => {
       onOpenChange(false);
     },
-    onError: (error) => {
-      // Only a refusal of these same quantities says that an earlier attempt was not stored.
-      const isRefused = error instanceof ApiError && error.isValidation;
-      setIsUnknown((wasUnknown) => isOutcomeUnknown(error) || (wasUnknown && !isRefused));
-      invalidateInventory();
-    },
-    fallbackMessage: tCommon("submitFailed"),
   });
 
   return (
-    <FormDialogLayout
-      open
+    <LedgerFormLayout
+      form={form}
+      submit={submit}
+      isUnknown={isUnknown}
       onOpenChange={onOpenChange}
       title={t("issue.title", { name: request.requested_by_staff_name })}
       description={t("issue.intro")}
-      form={form}
-      onSubmit={handleSubmit}
-      formError={formError}
-      isPending={isPending}
+      submitLabel={t("issue.submit")}
       submittingLabel={t("issue.submitting")}
-      submitLabel={isUnknown ? tCommon("retry") : t("issue.submit")}
-      closeDisabled={isPending}
     >
-      {isUnknown && (
-        <Alert variant="warning" appearance="light">
-          <AlertDescription>{t("issue.outcomeUnknown")}</AlertDescription>
-        </Alert>
-      )}
       <ItemsGroup form={form} label={t("lines.title")}>
         {startValues.items.map((line, index) => (
           <FormTextField
@@ -183,10 +153,10 @@ function IssueForm({ request, onOpenChange }: IssueRequestDialogProps) {
             })}
             inputMode="decimal"
             autoComplete="off"
-            readOnly={isUnknown}
+            readOnly={submit.isLocked}
           />
         ))}
       </ItemsGroup>
-    </FormDialogLayout>
+    </LedgerFormLayout>
   );
 }

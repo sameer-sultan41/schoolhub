@@ -6,7 +6,7 @@ import { Button, Skeleton } from "@schoolhub/ui";
 
 import { resolveErrorMessage } from "@/lib/error-message";
 import type { StockAdjustmentRecord } from "@/services";
-import { SignedQuantity } from "./signed-quantity";
+import { SignedQuantity } from "@/features/inventory/shared/signed-quantity";
 
 export interface OtherPendingProps {
   others: readonly StockAdjustmentRecord[] | undefined;

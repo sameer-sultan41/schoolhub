@@ -12,10 +12,12 @@ import type { StockTransferFormValues } from "@/services/modules/inventory/stock
 export interface StockTransferFieldsProps {
   form: UseFormReturn<StockTransferFormValues>;
   options: readonly { id: string; name: string }[];
+  /** Shows what was sent, and takes no change. */
+  isLocked: boolean;
 }
 
 /** Where the stock goes, how much of it and why. */
-export function StockTransferFields({ form, options }: StockTransferFieldsProps) {
+export function StockTransferFields({ form, options, isLocked }: StockTransferFieldsProps) {
   const t = useTranslations("inventory.stock");
 
   return (
@@ -26,9 +28,16 @@ export function StockTransferFields({ form, options }: StockTransferFieldsProps)
         label={t("transfer.target")}
         placeholder={t("transfer.chooseTarget")}
         options={options}
+        disabled={isLocked}
         description={t("transfer.targetHint")}
       />
-      <FormTextField form={form} name="quantity" label={t("move.quantity")} inputMode="decimal" />
+      <FormTextField
+        form={form}
+        name="quantity"
+        label={t("move.quantity")}
+        inputMode="decimal"
+        readOnly={isLocked}
+      />
       <FormField
         control={form.control}
         name="reason"
@@ -36,7 +45,12 @@ export function StockTransferFields({ form, options }: StockTransferFieldsProps)
           <FormItem>
             <FormLabel>{t("transfer.reason")}</FormLabel>
             <FormControl>
-              <Textarea rows={2} maxLength={STOCK_TRANSFER_REASON_MAX} {...field} />
+              <Textarea
+                rows={2}
+                maxLength={STOCK_TRANSFER_REASON_MAX}
+                readOnly={isLocked}
+                {...field}
+              />
             </FormControl>
             <FormMessage />
           </FormItem>

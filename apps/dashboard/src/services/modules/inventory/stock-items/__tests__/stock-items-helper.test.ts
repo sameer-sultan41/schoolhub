@@ -128,6 +128,7 @@ describe("the balance", () => {
     // As text "9" sorts after "10".
     ["9.00", "10.00", true],
     ["0.00", undefined, true],
+    ["-3.00", "0.00", true],
   ])("%s against a reorder level of %s is low: %s", (current_quantity, reorder_level, isLow) => {
     expect(isBelowReorder({ current_quantity, reorder_level })).toBe(isLow);
   });
@@ -135,6 +136,7 @@ describe("the balance", () => {
   it.each([
     ["0.00", false],
     ["0.01", true],
+    ["-3.00", false],
   ])("%s is stock to hand out: %s", (current_quantity, expected) => {
     expect(hasStock({ current_quantity })).toBe(expected);
   });

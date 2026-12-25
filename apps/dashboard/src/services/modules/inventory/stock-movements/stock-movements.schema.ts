@@ -1,7 +1,6 @@
 import { z } from "zod";
 
-import { Regex } from "@/lib/regex";
-import { amountToCents } from "@/services/modules/ledger-entries/ledger-entries-helper";
+import { isPositiveQuantity, toHundredths } from "@/services/shared/quantity";
 import {
   STOCK_MOVEMENT_REFERENCE_MAX,
   STOCK_TRANSFER_REASON_MAX,
@@ -27,12 +26,10 @@ function quantityField(
   return z
     .string()
     .trim()
+    .refine(isPositiveQuantity, messages.quantityInvalid)
     .refine(
-      (value) => Regex.MONEY_AMOUNT.test(value) && amountToCents(value) > 0,
-      messages.quantityInvalid,
-    )
-    .refine(
-      (value) => balance === undefined || amountToCents(value) <= amountToCents(balance),
+      (value) =>
+        balance === undefined || (toHundredths(value) ?? 0) <= (toHundredths(balance) ?? 0),
       messages.aboveBalance,
     );
 }
@@ -61,7 +58,7 @@ export const STOCK_TRANSFER_FORM_MESSAGE_KEYS: StockTransferFormMessages = {
 
 export function createStockTransferFormSchema(
   messages: StockTransferFormMessages,
-  balance: string,
+  balance: string | undefined,
 ) {
   return z.object({
     to_item_id: z.string().min(1, messages.targetRequired),

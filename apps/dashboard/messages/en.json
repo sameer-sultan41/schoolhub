@@ -6752,7 +6752,8 @@
       "dateInvalid": "Enter a date.",
       "future": "This date is in the future.",
       "moreMatches": "There may be more matches. Type more to find them.",
-      "allPicked": "Every item found is already chosen."
+      "allPicked": "Every item found is already chosen.",
+      "outcomeUnknown": "No answer came back, so this stock may already have moved. Try again to find out: it never moves twice. To send something else, close this and open it again."
     },
     "assets": {
       "title": "Assets",
@@ -7096,8 +7097,7 @@
         "done": "All items issued.",
         "donePart": "Items issued. The rest is still owed.",
         "nothingOwed": "Nothing is still owed on this request: everything has been issued.",
-        "owedLoadError": "What is still owed could not be loaded.",
-        "outcomeUnknown": "No answer came back, so these items may already have been issued. Try again to find out: nothing is issued twice. To issue other quantities, close this and open it again."
+        "owedLoadError": "What is still owed could not be loaded."
       }
     },
     "stockAdjustments": {
@@ -7308,7 +7308,6 @@
       "title": "Stock",
       "summary": "Supplies your school keeps, how much of each there is and where it went.",
       "lowStock": "Low stock",
-      "quantityWithUnit": "{quantity} {unit}",
       "saved": "{name} saved.",
       "status": {
         "active": "Active",
@@ -7385,7 +7384,8 @@
         "openingHint": "What is in store now. Later changes are made by moving stock.",
         "openingUnitCost": "Opening unit cost",
         "quantityInvalid": "Enter a quantity of 0 or more, with up to 2 decimals.",
-        "costWithoutQuantity": "Enter the opening quantity this cost is for."
+        "costWithoutQuantity": "Enter the opening quantity this cost is for.",
+        "outcomeUnknown": "No answer came back, so this item may already have been added. Close this and look for it in the list before you save it again."
       },
       "facts": {
         "balance": "Balance",
@@ -7399,21 +7399,22 @@
       },
       "move": {
         "quantity": "Quantity",
-        "inStock": "{quantity} {unit} in stock.",
+        "inStock": "{quantity} in stock.",
         "quantityInvalid": "Enter a quantity above 0, with up to 2 decimals.",
-        "aboveBalance": "Only {quantity} {unit} in stock.",
+        "aboveBalance": "Only {quantity} in stock.",
         "chooseStaff": "Choose a staff member",
-        "reference": "Reference"
+        "reference": "Reference",
+        "checking": "Checking what is in stock…"
       },
       "issue": {
         "title": "Issue {name}",
         "staff": "Issued to (optional)",
-        "done": "{quantity} {unit} issued."
+        "done": "{quantity} issued."
       },
       "return": {
         "title": "Return {name}",
         "staff": "Returned by (optional)",
-        "done": "{quantity} {unit} returned to stock."
+        "done": "{quantity} returned to stock."
       },
       "transfer": {
         "title": "Transfer {name}",
@@ -7427,7 +7428,7 @@
         "noTarget": "No other campus you can see has an active item with the SKU {sku} counted in {unit}. Stock can be transferred only where such an item exists.",
         "truncated": "Too many items match this SKU to check them all, so a campus may be missing here.",
         "loadError": "The items on other campuses could not be loaded.",
-        "done": "{quantity} {unit} transferred."
+        "done": "{quantity} transferred."
       },
       "deactivate": {
         "title": "Deactivate {name}?",

@@ -30,10 +30,18 @@ export interface StaffPickerProps {
   triggerLabel: string;
   /** Lists those who have left too: a filter looks for what they still hold. */
   includeLeft?: boolean;
+  /** Shows the choice, and takes no change. */
+  disabled?: boolean;
 }
 
 /** One staff member, searched through the staff list; the chosen one shows as a chip. */
-export function StaffPicker({ value, onChange, triggerLabel, includeLeft }: StaffPickerProps) {
+export function StaffPicker({
+  value,
+  onChange,
+  triggerLabel,
+  includeLeft,
+  disabled,
+}: StaffPickerProps) {
   const t = useTranslations("inventory.assets.staffPicker");
   const tForm = useTranslations("inventory.form");
   const tErrors = useTranslations("errors");
@@ -74,12 +82,14 @@ export function StaffPicker({ value, onChange, triggerLabel, includeLeft }: Staf
         if (option) onChange({ id: option.id, name: option.label });
       }}
       closeOnPick
+      disabled={disabled}
       note={hasMore ? tForm("moreMatches") : undefined}
     >
       {value && (
         <RemovableChip
           label={value.name}
           className="w-fit"
+          disabled={disabled}
           onRemove={() => {
             onChange(null);
           }}

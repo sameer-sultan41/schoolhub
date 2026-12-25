@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { Regex } from "@/lib/regex";
-import { amountToCents } from "@/services/modules/ledger-entries/ledger-entries-helper";
+import { isPositiveQuantity } from "@/services/shared/quantity";
 import {
   STOCK_ITEM_LOCATION_MAX,
   STOCK_ITEM_NAME_MAX,
@@ -45,7 +45,7 @@ export function createStockItemFormSchema(messages: StockItemFormMessages) {
       opening_unit_cost: decimal(messages.amountInvalid),
     })
     .superRefine((values, context) => {
-      if (values.opening_unit_cost !== "" && amountToCents(values.opening_quantity) === 0) {
+      if (values.opening_unit_cost !== "" && !isPositiveQuantity(values.opening_quantity)) {
         context.addIssue({
           code: "custom",
           path: ["opening_unit_cost"],

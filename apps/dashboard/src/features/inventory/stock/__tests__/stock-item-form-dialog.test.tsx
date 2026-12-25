@@ -3,17 +3,20 @@ import userEvent from "@testing-library/user-event";
 import { toast } from "sonner";
 
 import { refusal, submitTwice } from "@/features/inventory/assets/__tests__/assets-support";
+import { queryKeys } from "@/lib/query-client";
 import { Services, type StockItemRecord } from "@/services";
 import { CAMPUS_ID } from "@/services/modules/inventory/assets/__tests__/assets-fixtures";
+import { STOCK_ITEMS_RESOURCE } from "@/services/modules/inventory/stock-items/stock-items-constant";
 import {
   STOCK_ITEM_ID,
   stockItemRecord,
 } from "@/services/modules/inventory/stock-items/__tests__/stock-items-fixtures";
+import { INVENTORY_QUERY_MODULE } from "@/services/shared/inventory";
 import { pick } from "@/test-fixtures/list-screen";
 import { renderWithClient } from "@/test-utils";
 
 import { StockItemFormDialog } from "../stock-item-form-dialog";
-import { closeCityCampus, KEEPER, stubStockReads, without } from "./stock-support";
+import { closeCityCampus, KEEPER, lostAnswer, stubStockReads, without } from "./stock-support";
 
 jest.mock("next/navigation", () => {
   const testUtils = jest.requireActual<{ createNavigationMock: () => unknown }>("@/test-utils");
@@ -111,6 +114,23 @@ describe("a new stock item", () => {
     });
     expect(textbox("Name")).toHaveValue("A4 paper");
     expect(textbox("SKU")).toHaveValue("PAP-A4");
+    expect(screen.queryByText(/^No answer came back/)).not.toBeInTheDocument();
+    expect(onOpenChange).not.toHaveBeenCalled();
+  });
+
+  it("says after a lost answer that the item may exist, and reads the list again", async () => {
+    stockItems.createStockItem.mockRejectedValueOnce(lostAnswer());
+    const { user, queryClient } = renderDialog();
+    const listKey = queryKeys.list(INVENTORY_QUERY_MODULE, STOCK_ITEMS_RESOURCE);
+    queryClient.setQueryData(listKey, []);
+    await fillRequired(user);
+    await user.click(save());
+
+    expect(
+      await screen.findByText(/^No answer came back, so this item may already have been added\./),
+    ).toBeInTheDocument();
+    expect(queryClient.getQueryState(listKey)?.isInvalidated).toBe(true);
+    expect(textbox("Name")).toHaveValue("A4 paper");
     expect(onOpenChange).not.toHaveBeenCalled();
   });
 

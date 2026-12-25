@@ -2,17 +2,17 @@
 
 import { useMemo, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useLocale, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { FormField, FormItem } from "@schoolhub/ui";
 
-import { FormDialogLayout } from "@/components/form-dialog-layout";
 import { FormTextField } from "@/components/form-text-field";
 import { StaffPicker, type PickedStaff } from "@/features/inventory/assets/staff-picker";
 import { FieldGroup } from "@/features/inventory/shared/field-group";
+import { useLedgerSubmit } from "@/features/inventory/shared/use-ledger-submit";
+import { useQuantity } from "@/features/inventory/shared/use-quantity";
 import { useCurrentUser } from "@/hooks/use-current-user";
-import { formatDecimal } from "@/lib/format-decimal";
 import { hasPermission } from "@/lib/permissions";
 import { Services, type RecordableMovementType, type StockItemRecord } from "@/services";
 import {
@@ -27,8 +27,7 @@ import {
   createStockMovementFormSchema,
   type StockMovementFormValues,
 } from "@/services/modules/inventory/stock-movements/stock-movements.schema";
-import { useMoveOutcome } from "./use-move-outcome";
-import { useStockMoveSubmit } from "./use-stock-move-submit";
+import { StockMoveLayout } from "./stock-move-layout";
 
 export interface StockMovementDialogProps {
   type: RecordableMovementType;
@@ -41,18 +40,18 @@ export interface StockMovementDialogProps {
  * Issues stock, or takes it back, naming a staff member and a reference if there are any.
  *
  * Mounting contract: the caller mounts this only while it is open, so every open is a fresh form
- * with its own idempotency key.
+ * and a new attempt.
  */
 export function StockMovementDialog({ type, item, onOpenChange }: StockMovementDialogProps) {
   const t = useTranslations("inventory");
-  const tCommon = useTranslations("common");
-  const locale = useLocale();
+  const quantity = useQuantity();
   const { data: user } = useCurrentUser();
   const [staff, setStaff] = useState<PickedStaff | null>(null);
   const isIssue = type === "issue_out";
   const verb = isIssue ? "issue" : "return";
-  const outcome = useMoveOutcome(item.current_quantity);
-  const { limit } = outcome;
+  const [isUnknown, setIsUnknown] = useState(false);
+  // An unanswered attempt was within the balance as it was sent, and may be what lowered it since.
+  const limit = isIssue && !isUnknown ? item.current_quantity : undefined;
 
   const schema = useMemo(
     () =>
@@ -60,54 +59,47 @@ export function StockMovementDialog({ type, item, onOpenChange }: StockMovementD
         {
           quantityInvalid: t("stock.move.quantityInvalid"),
           aboveBalance: t("stock.move.aboveBalance", {
-            quantity: formatDecimal(locale, limit),
-            unit: item.unit,
+            quantity: quantity(item.current_quantity, item.unit),
           }),
           tooLong: t("form.tooLong"),
         },
-        isIssue ? limit : undefined,
+        limit,
       ),
-    [t, locale, isIssue, limit, item.unit],
+    [t, quantity, limit, item.current_quantity, item.unit],
   );
   const form = useForm<StockMovementFormValues>({
     resolver: zodResolver(schema),
     defaultValues: defaultStockMovementFormValues(),
   });
 
-  const { handleSubmit, formError, isPending } = useStockMoveSubmit({
+  const submit = useLedgerSubmit({
     form,
-    outcome,
-    move: (values, key) =>
+    isUnknown,
+    onUnknownChange: setIsUnknown,
+    send: (values: StockMovementFormValues, key) =>
       Services.stockMovements.recordStockMovement(
         buildStockMovementInput(item.id, type, values),
         key,
       ),
     knownFields: STOCK_MOVEMENT_ERROR_FIELDS,
-    onMoved: (movement) => {
+    onStored: (movement) => {
       toast.success(
-        t(`stock.${verb}.done`, {
-          quantity: formatDecimal(locale, movement.quantity),
-          unit: movement.unit,
-        }),
+        t(`stock.${verb}.done`, { quantity: quantity(movement.quantity, movement.unit) }),
       );
+    },
+    close: () => {
       onOpenChange(false);
     },
   });
 
   return (
-    <FormDialogLayout
-      open
+    <StockMoveLayout
+      item={item}
+      form={form}
+      submit={submit}
+      isUnknown={isUnknown}
       onOpenChange={onOpenChange}
       title={t(`stock.${verb}.title`, { name: item.name })}
-      description={t("stock.move.inStock", {
-        quantity: formatDecimal(locale, item.current_quantity),
-        unit: item.unit,
-      })}
-      form={form}
-      onSubmit={handleSubmit}
-      formError={formError}
-      isPending={isPending}
-      submittingLabel={tCommon("saving")}
       submitLabel={t(`stock.actions.${verb}`)}
     >
       <FormTextField
@@ -115,6 +107,7 @@ export function StockMovementDialog({ type, item, onOpenChange }: StockMovementD
         name="quantity"
         label={t("stock.move.quantity")}
         inputMode="decimal"
+        readOnly={submit.isLocked}
       />
       {hasPermission(user, "staff.staff.view") ? (
         <FormField
@@ -132,6 +125,7 @@ export function StockMovementDialog({ type, item, onOpenChange }: StockMovementD
                   triggerLabel={t("stock.move.chooseStaff")}
                   // The API takes stock back from someone who has left, but issues them none.
                   includeLeft={!isIssue}
+                  disabled={submit.isLocked}
                 />
               </FieldGroup>
             </FormItem>
@@ -145,7 +139,8 @@ export function StockMovementDialog({ type, item, onOpenChange }: StockMovementD
         name="reference"
         label={t("stock.move.reference")}
         maxLength={STOCK_MOVEMENT_REFERENCE_MAX}
+        readOnly={submit.isLocked}
       />
-    </FormDialogLayout>
+    </StockMoveLayout>
   );
 }

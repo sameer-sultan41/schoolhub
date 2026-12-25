@@ -16,7 +16,7 @@ import type { StockAdjustmentRecord } from "@/services";
 import { ADJUSTMENTS_ACTIONS_COLUMN_ID } from "@/services/modules/inventory/stock-adjustments/stock-adjustments-constant";
 import { isDecidableBy } from "@/services/modules/inventory/stock-adjustments/stock-adjustments-helper";
 import { AdjustmentStatusBadge } from "./adjustment-status-badge";
-import { SignedQuantity } from "./signed-quantity";
+import { SignedQuantity } from "@/features/inventory/shared/signed-quantity";
 
 export interface AdjustmentColumnOptions {
   canApprove: boolean;

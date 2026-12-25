@@ -1,12 +1,14 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useTranslations } from "next-intl";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
+import { Alert, AlertDescription } from "@schoolhub/ui";
 
 import { FormDialogLayout } from "@/components/form-dialog-layout";
+import { isOutcomeUnknown } from "@/features/inventory/shared/outcome-unknown";
 import { useFreshForm } from "@/features/inventory/shared/use-fresh-form";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { useFormDialogSubmit } from "@/hooks/use-form-dialog-submit";
@@ -48,6 +50,8 @@ export function StockItemFormDialog({ onOpenChange, record }: StockItemFormDialo
   const invalidateInventory = useInvalidateModule(INVENTORY_QUERY_MODULE);
   const { data: user } = useCurrentUser();
   const isNew = record === undefined;
+  // Adding an item carries no `Idempotency-Key`, so saving again after a lost answer may add another.
+  const [mayExist, setMayExist] = useState(false);
 
   const schema = useMemo(
     () =>
@@ -88,6 +92,11 @@ export function StockItemFormDialog({ onOpenChange, record }: StockItemFormDialo
     close: () => {
       onOpenChange(false);
     },
+    onError: (error) => {
+      // The write may be stored although its answer was lost.
+      invalidateInventory();
+      if (isNew && isOutcomeUnknown(error)) setMayExist(true);
+    },
     fallbackMessage: tCommon("submitFailed"),
   });
 
@@ -104,6 +113,11 @@ export function StockItemFormDialog({ onOpenChange, record }: StockItemFormDialo
       // A new item needs a campus, which a viewer without the campus list cannot choose.
       submitDisabled={isNew ? !hasPermission(user, "school.campus.view") : !isDirty}
     >
+      {mayExist && (
+        <Alert variant="warning" appearance="light">
+          <AlertDescription>{t("stock.form.outcomeUnknown")}</AlertDescription>
+        </Alert>
+      )}
       <StockItemFormFields form={form} record={record} />
     </FormDialogLayout>
   );
