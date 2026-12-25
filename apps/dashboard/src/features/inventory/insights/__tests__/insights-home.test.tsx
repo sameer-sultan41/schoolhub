@@ -86,7 +86,7 @@ describe("inventory insights", () => {
       "20",
       "10",
       "180",
-      "2",
+      "2 (over 90 days)",
       "12",
       "46 ream",
     ]);
@@ -108,6 +108,19 @@ describe("inventory insights", () => {
     expect(panel(REORDER).getByText(/over the last 90 days.*30 days of use/)).toBeInTheDocument();
     expect(panel(MAINTENANCE).getByText("Advisory")).toBeInTheDocument();
     expect(panel(MAINTENANCE).getByText(/3 or more completed repairs/)).toBeInTheDocument();
+  });
+
+  it("shows how many days a newer item's daily use is worked out over", async () => {
+    // 90 used in 45 days is 2 a day, not 1.
+    insights.fetchReorderInsights.mockResolvedValue(
+      numberedPage([reorderInsight({ net_use: "90.00", history_days: 45 })]),
+    );
+    await renderInsights();
+
+    expect((await cellsOf(REORDER)).slice(5, 7)).toEqual(["90", "2 (over 45 days)"]);
+    expect(
+      panel(REORDER).getByText(/or since the item's first movement if that is shorter/),
+    ).toBeInTheDocument();
   });
 
   it("says in words when an item's history is too short, or it is not being used", async () => {

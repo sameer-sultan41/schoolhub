@@ -7875,10 +7875,11 @@
       },
       "reorder": {
         "title": "Stock to reorder",
-        "explanation": "Daily use is what was issued, less returns, over the last {days} days. The suggested order covers {supply} days of use and the reorder level, less what is in stock and on order.",
+        "explanation": "Daily use is what was issued, less returns, over the last {days} days, or since the item's first movement if that is shorter. The suggested order covers {supply} days of use and the reorder level, less what is in stock and on order.",
         "empty": "There are no active stock items here.",
         "notEnoughHistory": "Not enough history ({days, plural, one {# day} other {# days}})",
         "noUse": "No recent use",
+        "dailyUse": "{use} (over {days, plural, one {# day} other {# days}})",
         "columns": {
           "item": "Item",
           "campus": "Campus",

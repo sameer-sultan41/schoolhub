@@ -56,7 +56,10 @@ export function ReorderTable({ items }: { items: readonly ReorderInsight[] }) {
             <TableCell className="tabular-nums">
               {item.average_daily_use === null
                 ? EMPTY_VALUE
-                : formatDecimal(locale, item.average_daily_use, DAILY_USE_DIGITS)}
+                : t("dailyUse", {
+                    use: formatDecimal(locale, item.average_daily_use, DAILY_USE_DIGITS),
+                    days: item.history_days,
+                  })}
             </TableCell>
             <TableCell className="tabular-nums">{daysLeft(item)}</TableCell>
             <TableCell className="font-medium tabular-nums">
