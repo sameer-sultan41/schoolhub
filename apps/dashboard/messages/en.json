@@ -535,7 +535,8 @@
         "capacityHint": "The most students it takes. Leave blank for no limit.",
         "classTeacherHint": "Marks this section's attendance and sees its students. Only active teaching staff are offered.",
         "noTeacher": "No class teacher",
-        "formerTeacher": "Current class teacher (no longer active teaching staff)"
+        "unlistedTeacher": "Current class teacher (not in your staff list)",
+        "teachersLoadError": "The staff list couldn't be loaded, so the class teacher can't be changed now."
       }
     },
     "subjects": {

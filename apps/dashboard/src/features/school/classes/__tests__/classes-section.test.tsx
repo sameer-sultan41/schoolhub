@@ -78,7 +78,7 @@ const retired = classRecord({
 const LEVEL_TAKEN = "Level 1 is already used by class 'Grade 1'.";
 
 const TEACHER_ID = "4c5d6e7f-8a9b-4c0d-9e1f-2a3b4c5d6e7f";
-const FORMER_TEACHER_ID = "5d6e7f8a-9b0c-4d1e-8f2a-3b4c5d6e7f8a";
+const UNLISTED_TEACHER_ID = "5d6e7f8a-9b0c-4d1e-8f2a-3b4c5d6e7f8a";
 const OLD_CAMPUS_ID = "3b4c5d6e-7f8a-4b9c-8d0e-1f2a3b4c5d6e";
 
 /** `services.assert_deletable`'s 422, naming the relations that still point at the row. */
@@ -217,9 +217,9 @@ describe("classes section", () => {
     expect(mockFetchCampuses).toHaveBeenCalledWith({ isActive: true });
   });
 
-  it("replaces a class teacher who has left with an active one", async () => {
+  it("replaces a class teacher outside the viewer's staff list", async () => {
     mockFetchCurrentUser.mockResolvedValue(buildUser([...STRUCTURE_KEYS, "staff.staff.view"]));
-    const section = sectionRecord({ class_teacher_staff_id: FORMER_TEACHER_ID });
+    const section = sectionRecord({ class_teacher_staff_id: UNLISTED_TEACHER_ID });
     so.fetchClassSections.mockResolvedValue([section]);
     so.updateSection.mockResolvedValue(section);
     const user = renderSection();
@@ -229,8 +229,9 @@ describe("classes section", () => {
     const dialog = await screen.findByRole("dialog");
     const teacher = await within(dialog).findByRole("combobox", { name: "Class teacher" });
     await waitFor(() => {
-      expect(teacher).toHaveTextContent("Current class teacher (no longer active teaching staff)");
+      expect(teacher).toHaveTextContent("Current class teacher (not in your staff list)");
     });
+    expect(teacher).toBeEnabled();
     await user.click(teacher);
     await user.click(await screen.findByRole("option", { name: "Amna Raza" }));
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
@@ -241,6 +242,44 @@ describe("classes section", () => {
         expect.objectContaining({ class_teacher_staff_id: TEACHER_ID }),
       );
     });
+  });
+
+  it("keeps the stored class teacher when the staff list fails to load", async () => {
+    mockFetchCurrentUser.mockResolvedValue(buildUser([...STRUCTURE_KEYS, "staff.staff.view"]));
+    (
+      Services.staff.fetchTeachingStaffOptions as jest.MockedFunction<
+        typeof Services.staff.fetchTeachingStaffOptions
+      >
+    ).mockRejectedValue(new Error("offline"));
+    so.fetchClassSections.mockResolvedValue([
+      sectionRecord({ class_teacher_staff_id: UNLISTED_TEACHER_ID }),
+    ]);
+    const user = renderSection();
+
+    await user.click(await screen.findByRole("button", { name: "Show sections for Grade 1" }));
+    await user.click(await screen.findByRole("button", { name: "Edit A" }));
+    const dialog = await screen.findByRole("dialog");
+
+    expect(
+      await within(dialog).findByText(/The staff list couldn't be loaded/),
+    ).toBeInTheDocument();
+    const teacher = within(dialog).getByRole("combobox", { name: "Class teacher" });
+    expect(teacher).toBeDisabled();
+    expect(teacher).toHaveTextContent("Current class teacher (not in your staff list)");
+  });
+
+  it("offers no class teacher picker to a viewer who can't see staff", async () => {
+    so.fetchClassSections.mockResolvedValue([sectionRecord()]);
+    const user = renderSection();
+
+    await user.click(await screen.findByRole("button", { name: "Show sections for Grade 1" }));
+    await user.click(await screen.findByRole("button", { name: "Edit A" }));
+    const dialog = await screen.findByRole("dialog");
+
+    expect(
+      within(dialog).queryByRole("combobox", { name: "Class teacher" }),
+    ).not.toBeInTheDocument();
+    expect(Services.staff.fetchTeachingStaffOptions).not.toHaveBeenCalled();
   });
 
   it("asks for a campus before sending a section", async () => {
