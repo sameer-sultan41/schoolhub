@@ -6,6 +6,7 @@ import {
   schoolToday,
   submitTwice,
 } from "@/features/inventory/assets/__tests__/assets-support";
+import { queryKeys } from "@/lib/query-client";
 import { Services, type PurchaseOrderRecord } from "@/services";
 import {
   ASSET_LINE_ID,
@@ -53,13 +54,15 @@ async function renderReceive(order: PurchaseOrderRecord = PARTLY) {
   const dialog = (live: PurchaseOrderRecord) => (
     <ReceiveOrderDialog order={live} onOpenChange={onOpenChange} />
   );
-  const { rerender } = renderWithClient(dialog(order));
+  const { rerender, queryClient } = renderWithClient(dialog(order));
+  const invalidate = jest.spyOn(queryClient, "invalidateQueries");
   await waitFor(() => {
     expect(screen.getByLabelText("Received on")).toHaveValue(schoolToday());
   });
   return {
     user: userEvent.setup(),
     onOpenChange,
+    invalidate,
     refetch: (live: PurchaseOrderRecord) => {
       rerender(dialog(live));
     },
@@ -203,6 +206,35 @@ describe("receiving goods", () => {
       expect(keys()).toHaveLength(2);
     });
     expect(keys()[1]).toBe(keys()[0]);
+  });
+
+  it("reads the order again when closed after a lost answer, and not when nothing was tried", async () => {
+    let lose: (error: Error) => void = () => undefined;
+    orders.receivePurchaseOrder.mockReturnValue(
+      new Promise((_resolve, reject) => {
+        lose = reject;
+      }),
+    );
+    const { user, onOpenChange, invalidate } = await renderReceive();
+    const cancel = () => screen.getByRole("button", { name: "Cancel" });
+    await user.click(cancel());
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+    expect(invalidate).not.toHaveBeenCalled();
+
+    await user.click(receive());
+    await waitFor(() => {
+      expect(keys()).toHaveLength(1);
+    });
+    await user.click(cancel());
+    expect(invalidate).toHaveBeenCalledTimes(1);
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: queryKeys.module("inventory") });
+
+    lose(new Error("timeout"));
+    await waitFor(() => {
+      expect(invalidate).toHaveBeenCalledTimes(2);
+    });
+    await user.click(cancel());
+    expect(invalidate).toHaveBeenCalledTimes(3);
   });
 
   it("shows a refused line under its own quantity", async () => {

@@ -77,7 +77,8 @@ export function ReceiveOrderDialog({ order, onOpenChange }: ReceiveOrderDialogPr
   const { isDirty, isSubmitting, submitCount } = form.formState;
   // Never once a submit was tried: its outcome may be unknown, and a reset would drop its key,
   // so the retry would record the delivery twice.
-  const isUntouched = !isDirty && !isSubmitting && submitCount === 0;
+  const wasTried = isSubmitting || submitCount > 0;
+  const isUntouched = !isDirty && !wasTried;
   useEffect(() => {
     if (isUntouched) {
       reset({ ...orderToReceiveValues(order), received_on: getValues("received_on") });
@@ -107,13 +108,21 @@ export function ReceiveOrderDialog({ order, onOpenChange }: ReceiveOrderDialogPr
       toast.success(t("purchaseOrders.receive.done", { number: order.po_no }));
       onOpenChange(false);
     },
+    // The delivery may have been recorded although the answer was lost.
+    onError: invalidateInventory,
     fallbackMessage: tCommon("submitFailed"),
   });
+
+  function handleOpenChange(open: boolean) {
+    // The next open is a new intent with a new key, so it must start from what is owed now.
+    if (!open && wasTried) invalidateInventory();
+    onOpenChange(open);
+  }
 
   return (
     <FormDialogLayout
       open
-      onOpenChange={onOpenChange}
+      onOpenChange={handleOpenChange}
       title={t("purchaseOrders.receive.title", { number: order.po_no })}
       description={t("purchaseOrders.receive.intro")}
       form={form}

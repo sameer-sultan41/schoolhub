@@ -364,7 +364,7 @@ describe("what the page says", () => {
       orders.fetchPurchaseOrderMatch.mockRejectedValueOnce(new Error("offline"));
     });
     expect(await screen.findByText("The comparison could not be loaded.")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Retry" }));
+    await user.click(screen.getByRole("button", { name: "Try again" }));
 
     expect(
       await screen.findByRole("table", { name: "Ordered, received and billed" }),
@@ -400,6 +400,10 @@ describe("the PDF", () => {
       expect(click).toHaveBeenCalledTimes(1);
     });
     expect((click.mock.contexts[0] as HTMLAnchorElement).download).toBe(`${NUMBER}.pdf`);
+    // `saveBlob` lets go of the blob a tick later, before the stubs go.
+    await new Promise((resolve) => {
+      setTimeout(resolve, 0);
+    });
     click.mockRestore();
     restore();
   });
@@ -433,7 +437,7 @@ describe("an order that does not load", () => {
         .mockResolvedValue(orderRecord());
     });
     expect(await screen.findByText("The purchase order could not be loaded.")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Retry" }));
+    await user.click(screen.getByRole("button", { name: "Try again" }));
 
     expect(await screen.findByRole("heading", { name: NUMBER })).toBeInTheDocument();
   });

@@ -106,6 +106,7 @@ describe("the purchase orders list", () => {
     const user = renderList();
     await screen.findByRole("link", { name: "PO-2026-00001" });
     await screen.findByRole("combobox", { name: "Supplier" });
+    await screen.findByRole("combobox", { name: "Campus" });
 
     await pick(user, "Status", "Closed short");
     await pick(user, "Supplier", "Paper World");
@@ -142,7 +143,7 @@ describe("the purchase orders list", () => {
         .mockResolvedValue(onePage([orderListRecord()]));
     });
     expect(await screen.findByText("The purchase orders could not be loaded.")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Retry" }));
+    await user.click(screen.getByRole("button", { name: "Try again" }));
 
     expect(await screen.findByRole("link", { name: "PO-2026-00001" })).toBeInTheDocument();
   });

@@ -88,6 +88,13 @@ async function pickInLine(
   await user.click(await screen.findByRole("option", { name: option }));
 }
 
+/** Waits for a line's select to show `value`. */
+async function expectChosen(line: ReturnType<typeof lineOf>, field: string, value: string) {
+  await waitFor(() => {
+    expect(line.getByRole("combobox", { name: field })).toHaveTextContent(value);
+  });
+}
+
 async function pickSupplierAndCampus(user: User) {
   await pick(user, "Supplier", "Paper World");
   await pick(user, "Campus", "Main Campus");
@@ -213,7 +220,7 @@ describe("writing an order", () => {
       expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
     });
     expect(screen.getByRole("combobox", { name: "Campus" })).toHaveTextContent("Main Campus");
-    expect(lineOf(1, "stock item").getByText("A4 paper (ream)")).toBeInTheDocument();
+    await expectChosen(lineOf(1, "stock item"), "Stock item", "A4 paper (ream)");
 
     await pick(user, "Campus", "City Campus");
     await user.click(await screen.findByRole("button", { name: "Change and remove lines" }));
@@ -312,8 +319,8 @@ describe("editing a draft", () => {
     });
 
     expect(screen.getByRole("combobox", { name: "Supplier" })).toHaveTextContent("Paper World");
-    expect(await lineOf(1, "stock item").findByText("A4 paper")).toBeInTheDocument();
-    expect(await lineOf(2, "asset").findByText("Computers")).toBeInTheDocument();
+    await expectChosen(lineOf(1, "stock item"), "Stock item", "A4 paper");
+    await expectChosen(lineOf(2, "asset"), "Asset category", "Computers");
     expect(
       screen.getByText("Only the first 0 stock items of the campus are listed."),
     ).toBeInTheDocument();

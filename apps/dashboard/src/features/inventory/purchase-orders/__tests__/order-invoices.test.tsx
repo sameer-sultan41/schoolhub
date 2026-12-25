@@ -118,7 +118,9 @@ describe("recording an invoice", () => {
         },
       ],
     ]);
-    expect(invoices.fetchInvoicePage).toHaveBeenCalledTimes(2);
+    await waitFor(() => {
+      expect(invoices.fetchInvoicePage).toHaveBeenCalledTimes(2);
+    });
   });
 
   it("asks why once the bills pass what was received", async () => {
@@ -226,7 +228,7 @@ describe("the invoice's expense category", () => {
     });
   });
 
-  it.each([
+  it.each<[string, RenderOptions]>([
     ["the order names one", { order: { ...BILLABLE, expense_category_id: EXPENSE_CATEGORY_ID } }],
     [
       "the settings name one",
@@ -240,7 +242,7 @@ describe("the invoice's expense category", () => {
         },
       },
     ],
-  ])("may be left out when %s", async (_why, options: RenderOptions) => {
+  ])("may be left out when %s", async (_why, options) => {
     invoices.createInvoice.mockResolvedValue(invoiceRecord());
     const user = renderCard({ permissions: WITH_FINANCE, ...options });
     await fillInvoice(user);
