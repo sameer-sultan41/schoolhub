@@ -13,12 +13,15 @@ export interface ScanFieldProps<TValues extends FieldValues> {
   submitLabel: string;
   submittingLabel: string;
   isPending: boolean;
+  /** Given the box itself, to focus it. */
+  attachBox: (box: HTMLInputElement | null) => void;
   /** Why the last scan was refused, read out and tied to the field. */
   refusal: string | null;
 }
 
 /** One scan box and its button. A scanner types the code and presses Enter, which submits the
- * form. While a request runs the box is read-only, not disabled, so it keeps the focus. */
+ * form. While a request runs the box is read-only, not disabled, so it keeps the focus; the desk's
+ * `ScanWatch` catches the keys it drops. */
 export function ScanField<TValues extends FieldValues>({
   form,
   name,
@@ -27,6 +30,7 @@ export function ScanField<TValues extends FieldValues>({
   submitLabel,
   submittingLabel,
   isPending,
+  attachBox,
   refusal,
 }: ScanFieldProps<TValues>) {
   const refusalId = useId();
@@ -41,6 +45,10 @@ export function ScanField<TValues extends FieldValues>({
             <FormControl>
               <Input
                 {...field}
+                ref={(box) => {
+                  field.ref(box);
+                  attachBox(box);
+                }}
                 dir="ltr"
                 autoComplete="off"
                 spellCheck={false}

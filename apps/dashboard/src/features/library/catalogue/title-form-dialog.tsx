@@ -57,6 +57,7 @@ export function TitleFormDialog({ onOpenChange, record }: TitleFormDialogProps) 
     resolver: zodResolver(schema),
     defaultValues: record ? recordToTitleFormValues(record) : defaultTitleFormValues(),
   });
+  const { isDirty } = form.formState;
 
   const { handleSubmit, formError, isPending } = useFormDialogSubmit({
     form,
@@ -89,7 +90,7 @@ export function TitleFormDialog({ onOpenChange, record }: TitleFormDialogProps) 
       formError={formError}
       isPending={isPending}
       submittingLabel={tCommon("saving")}
-      submitDisabled={isCoverUploading}
+      submitDisabled={isCoverUploading || (record !== undefined && !isDirty)}
     >
       <TitleFormFields form={form} record={record} onUploadingChange={setIsCoverUploading} />
     </FormDialogLayout>

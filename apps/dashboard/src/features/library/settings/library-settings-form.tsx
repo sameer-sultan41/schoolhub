@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
@@ -31,6 +31,7 @@ import {
 } from "@/services/modules/library/settings/library-settings-constant";
 import {
   buildLibrarySettingsChanges,
+  settingsEditedSince,
   settingsToFormValues,
 } from "@/services/modules/library/settings/library-settings-helper";
 import {
@@ -113,6 +114,8 @@ function SettingsFormBody({ settings, canUpdate, permissionsKnown }: SettingsFor
   // `opened` is what the form starts from; `source` is the read it was last checked against.
   const [baseline, setBaseline] = useState({ opened: settings, source: settings });
   const { opened, source } = baseline;
+  // What the last save sent, until the form has been refilled with its answer.
+  const submittedRef = useRef<LibrarySettingsFormValues | null>(null);
 
   const schema = useMemo(
     () =>
@@ -141,8 +144,17 @@ function SettingsFormBody({ settings, canUpdate, permissionsKnown }: SettingsFor
   // With unsaved edits the old start stays, so a save sends only what was typed.
   if (!isDirty && settings !== source) setBaseline({ opened: settings, source: settings });
 
+  // The fields stay editable during a save: disabling them would move the focus and lose a
+  // keyboard or screen reader user's place. What was typed meanwhile is put back as unsaved.
   useEffect(() => {
+    const submitted = submittedRef.current;
+    submittedRef.current = null;
+    const current = form.getValues();
     form.reset(settingsToFormValues(opened));
+    if (!submitted) return;
+    for (const field of settingsEditedSince(submitted, current)) {
+      form.setValue(field, current[field], { shouldDirty: true });
+    }
   }, [form, opened]);
 
   const { handleSubmit, formError, isPending } = useFormDialogSubmit({
@@ -150,11 +162,13 @@ function SettingsFormBody({ settings, canUpdate, permissionsKnown }: SettingsFor
     mutationFn: (values: LibrarySettingsFormValues) =>
       Services.librarySettings.updateSettings(buildLibrarySettingsChanges(values, opened)),
     knownFields: LIBRARY_SETTING_FIELDS,
-    onSuccess: (saved) => {
+    onSuccess: (saved, submitted) => {
+      const hasLaterEdits = settingsEditedSince(submitted, form.getValues()).length > 0;
+      submittedRef.current = submitted;
       queryClient.setQueryData(settingsQueryKey(), saved);
       invalidate();
       setBaseline({ opened: saved, source: settings });
-      toast.success(t("settings.saved"));
+      toast.success(t(hasLaterEdits ? "settings.savedWithLaterEdits" : "settings.saved"));
     },
     fallbackMessage: tCommon("submitFailed"),
     describeError: conflictMessage,

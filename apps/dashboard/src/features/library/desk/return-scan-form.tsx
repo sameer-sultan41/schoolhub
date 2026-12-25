@@ -21,7 +21,7 @@ export function ReturnScanForm({ onFound, focusOnMount }: ReturnScanFormProps) {
   const t = useTranslations("library");
   const form = useForm({ defaultValues: { code: "" } });
 
-  const { onSubmit, refusal, isPending } = useScanForm({
+  const { onSubmit, attachBox, refusal, isPending } = useScanForm({
     form,
     field: "code",
     run: async ({ code }) => {
@@ -45,6 +45,7 @@ export function ReturnScanForm({ onFound, focusOnMount }: ReturnScanFormProps) {
           submitLabel={t("desk.return.findLoan")}
           submittingLabel={t("desk.lookingUp")}
           isPending={isPending}
+          attachBox={attachBox}
           refusal={refusal}
         />
       </form>

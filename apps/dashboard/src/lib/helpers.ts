@@ -248,6 +248,17 @@ export function withoutUndefined(input: object): Record<string, unknown> {
   return Object.fromEntries(entries.filter(([, value]) => value !== undefined));
 }
 
+/** An edit's `PATCH` body: the fields of `next` whose value differs from the one in `before`, so
+ * the save can't undo someone else's change to another field. Build both the same way, as the API
+ * takes them. Values are compared with `===`: not for arrays or objects. */
+export function changedFields<T extends object>(next: T, before: T): Partial<T> {
+  const changes: Partial<T> = {};
+  for (const field of Object.keys(next) as (keyof T)[]) {
+    if (next[field] !== before[field]) changes[field] = next[field];
+  }
+  return changes;
+}
+
 /**
  * A grid's sort as the list endpoint's `?ordering=` value: the first sort's API field from
  * `sortFieldMap` (column id -> field), with a `-` prefix when descending. `undefined` (the

@@ -68,6 +68,16 @@ export function buildLibrarySettingsChanges(
   return changes;
 }
 
+/** The settings whose text changed after `submitted` was sent: typed while the save was running. */
+export function settingsEditedSince(
+  submitted: LibrarySettingsFormValues,
+  current: LibrarySettingsFormValues,
+): (keyof LibrarySettingsInput)[] {
+  return LIBRARY_SETTING_FIELDS.filter(
+    (field) => current[field].trim() !== submitted[field].trim(),
+  );
+}
+
 /** The stored fee head's id when the API no longer offers it (inactive, or fees is off). */
 export function unavailableFeeHeadId(settings: LibrarySettingsRecord): string | null {
   const stored = settings.fine_fee_head_id;

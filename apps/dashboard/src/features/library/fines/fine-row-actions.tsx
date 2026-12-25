@@ -4,7 +4,7 @@ import { useTranslations } from "next-intl";
 
 import { RowTextAction } from "@/features/library/shared/row-text-action";
 import type { StaffLibraryFineRecord } from "@/services";
-import { isAccruing } from "@/services/modules/library/fines/library-fines-helper";
+import { isAccruing, isUnpriced } from "@/services/modules/library/fines/library-fines-helper";
 
 export interface FineActionsOptions {
   /** The signed-in user, who may not waive a fine whose amount they set. */
@@ -17,11 +17,11 @@ export interface FineActionsOptions {
   onWaive: (fine: StaffLibraryFineRecord) => void;
 }
 
-/** The id of the note saying why an unfinished overdue fine's actions are disabled. */
-export const accruingNoteId = (fineId: string) => `fine-${fineId}-accruing`;
+/** The id of the note saying why some of a fine's actions are disabled. */
+export const fineNoteId = (fineId: string) => `fine-${fineId}-note`;
 
 /** A pending fine's actions; any other status has none here. All wait while an overdue fine is not
- * final. The API enforces every rule again. */
+ * final, and Post waits for an amount. The API enforces every rule again. */
 export function FineRowActions({
   fine,
   viewerId,
@@ -37,7 +37,9 @@ export function FineRowActions({
 
   const names = { title: fine.book_title, name: fine.member_name };
   const waiting = isAccruing(fine);
-  const describedBy = waiting ? accruingNoteId(fine.id) : undefined;
+  const cannotPost = waiting || isUnpriced(fine);
+  const noteId = fineNoteId(fine.id);
+  const describedBy = waiting ? noteId : undefined;
   return (
     <div className="flex items-center gap-1">
       {canEdit && (
@@ -55,8 +57,8 @@ export function FineRowActions({
         <RowTextAction
           text={t("fines.actions.post")}
           label={t("fines.actions.postRow", names)}
-          disabled={waiting}
-          describedBy={describedBy}
+          disabled={cannotPost}
+          describedBy={cannotPost ? noteId : undefined}
           onClick={() => {
             onPost(fine);
           }}

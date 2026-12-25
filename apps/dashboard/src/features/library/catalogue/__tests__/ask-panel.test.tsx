@@ -10,6 +10,7 @@ import {
 } from "@/features/library/__tests__/library-test-support";
 import { ApiError, Services, type BookTitleAskResult } from "@/services";
 import {
+  categoryRecord,
   FICTION_ID,
   serverError,
   titleRecord,
@@ -182,6 +183,23 @@ describe("AI catalogue search", () => {
     await ask();
 
     expect(await screen.findByText("No titles match")).toBeInTheDocument();
+  });
+
+  it("says that a category's name couldn't be loaded, and names it after Try again", async () => {
+    const fetchAll = mocked(Services.bookCategories.fetchAllCategories);
+    fetchAll.mockRejectedValue(serverError());
+    askTitles.mockResolvedValue(answer());
+    const user = await ask();
+
+    const found = within(await screen.findByRole("list", { name: "Titles found" }));
+    expect(await found.findByText("Name unavailable")).toBeInTheDocument();
+    expect(screen.getByText("The categories couldn't be loaded.")).toBeInTheDocument();
+
+    fetchAll.mockResolvedValue([categoryRecord()]);
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+
+    expect(await found.findByText("Fiction")).toBeInTheDocument();
+    expect(screen.queryByText("The categories couldn't be loaded.")).not.toBeInTheDocument();
   });
 
   it("the answer is still there after a look at the list", async () => {

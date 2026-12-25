@@ -8,6 +8,7 @@ import { FolderTree } from "lucide-react";
 import { FilterSelect } from "@/components/filter-select";
 import { PagedGridCard } from "@/components/paged-grid-card";
 import { SearchInput } from "@/components/search-input";
+import { CategoriesLoadError } from "@/features/library/shared/categories-load-error";
 import { DeleteLibraryRecordDialog } from "@/features/library/shared/delete-library-record-dialog";
 import { useBookCategories } from "@/features/library/shared/use-book-categories";
 import { useBookPermissions } from "@/features/library/shared/use-book-permissions";
@@ -44,7 +45,7 @@ export function CategoriesTable() {
 
   const { canUpdate, canDelete } = useBookPermissions();
 
-  const allCategories = useBookCategories().data ?? NO_CATEGORIES;
+  const { data: allCategories = NO_CATEGORIES, isPending: pathsPending } = useBookCategories();
   const paths = useMemo(() => categoryPaths(allCategories), [allCategories]);
   const parentOptions = useMemo(() => categoryOptions(allCategories), [allCategories]);
 
@@ -56,6 +57,7 @@ export function CategoriesTable() {
   }, []);
   const columns = useCategoryColumns({
     paths,
+    pathsPending,
     canUpdate,
     canDelete,
     onEdit: handleEdit,
@@ -104,6 +106,7 @@ export function CategoriesTable() {
               }}
               options={parentOptions}
             />
+            <CategoriesLoadError message={t("categories.parentsLoadError")} />
           </>
         }
         emptyState={

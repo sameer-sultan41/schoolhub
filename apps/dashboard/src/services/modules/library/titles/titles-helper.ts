@@ -1,3 +1,4 @@
+import { changedFields } from "@/lib/helpers";
 import { TITLE_AVAILABILITY } from "./titles-constant";
 import type { TitleFormValues } from "./titles.schema";
 import type { BookTitleInput, BookTitleRecord, BookTitleUpdateInput } from "./titles-type";
@@ -61,17 +62,11 @@ export function buildTitleInput(values: TitleFormValues): BookTitleInput {
   };
 }
 
-/** An edit's body: the category and the cover only when changed, so an old reference the API
- * would no longer accept can't block an unrelated edit. */
+/** An edit's body: only what differs from `record`, the title the form opened with. An old category
+ * or cover the API would now refuse can't block an unrelated edit. */
 export function buildTitleUpdate(
   values: TitleFormValues,
   record: BookTitleRecord,
 ): BookTitleUpdateInput {
-  const { book_category_id, cover_file_id, ...fields } = buildTitleInput(values);
-  const update: BookTitleUpdateInput = fields;
-  if (book_category_id !== (record.book_category_id ?? null)) {
-    update.book_category_id = book_category_id;
-  }
-  if (cover_file_id !== (record.cover_file_id ?? null)) update.cover_file_id = cover_file_id;
-  return update;
+  return changedFields(buildTitleInput(values), buildTitleInput(recordToTitleFormValues(record)));
 }

@@ -163,6 +163,13 @@ class LibrarySettingsUpdateTests(LibraryAPITestCase):
                 self.assertEqual(self.field_errors(refused), {field})
                 self.assertEqual(stored_library(self.tenant)[field], "BK-{seq:04d}")
 
+    def test_spaces_in_a_pattern_are_collapsed(self) -> None:
+        for field in ("accession_pattern", "member_no_pattern"):
+            with self.subTest(field=field):
+                self.patch({field: "BK  {seq:04d}"})
+
+                self.assertEqual(stored_library(self.tenant)[field], "BK {seq:04d}")
+
     def test_non_fine_head_rejected(self) -> None:
         enable_feature(self.tenant, "module.fees_finance")
         fine = make_fee_head(self.tenant)

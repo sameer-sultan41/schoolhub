@@ -1,3 +1,4 @@
+import { changedFields } from "@/lib/helpers";
 import {
   COPY_CONDITIONS,
   COPY_STATUSES,
@@ -68,18 +69,31 @@ export function buildCopyInput(values: CopyFormValues, bookTitleId: string): Boo
   };
 }
 
-/** An edit's body: the campus and the status only when changed. The API checks both again on
- * every send, and a loan may have changed the status since the form opened. */
+/** Everything an edit may send. */
+function editFields(values: CopyFormValues) {
+  return {
+    ...sharedFields(values),
+    accession_no: values.accession_no.trim(),
+    campus_id: values.campus_id || null,
+    status: parseCopyStatus(values.status),
+  };
+}
+
+/** "1250.5" and "1250.50" are one price; a blank one equals only another blank. */
+function isSamePrice(a: string | null, b: string | null): boolean {
+  return a === b || (a !== null && b !== null && Number(a) === Number(b));
+}
+
+/** An edit's body: only what differs from `record`, the copy the form opened with. A loan may have
+ * changed the status since, and the API checks a sent status or campus again. */
 export function buildCopyUpdate(
   values: CopyFormValues,
   record: BookCopyRecord,
 ): BookCopyUpdateInput {
-  const update: BookCopyUpdateInput = {
-    ...sharedFields(values),
-    accession_no: values.accession_no.trim(),
-  };
-  const before = recordToCopyFormValues(record);
-  if (values.campus_id !== before.campus_id) update.campus_id = values.campus_id || null;
-  if (values.status !== before.status) update.status = parseCopyStatus(values.status);
-  return update;
+  const before = editFields(recordToCopyFormValues(record));
+  const next = editFields(values);
+  if (isSamePrice(next.purchase_price, before.purchase_price)) {
+    next.purchase_price = before.purchase_price;
+  }
+  return changedFields(next, before);
 }

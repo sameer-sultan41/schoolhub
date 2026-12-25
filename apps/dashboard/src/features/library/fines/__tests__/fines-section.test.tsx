@@ -165,6 +165,16 @@ describe("library fines", () => {
     expect(screen.queryByText(/Not final yet/)).not.toBeInTheDocument();
   });
 
+  it("a fine with no amount can't be posted until it has one, and says why", async () => {
+    listed(fineRecord({ amount: "0.00" }));
+    renderSection(<FinesSection />);
+
+    const post = await screen.findByRole("button", { name: POST });
+    expect(post).toBeDisabled();
+    expect(post).toHaveAccessibleDescription("No amount yet. Set one to post this fine.");
+    expect(screen.getByRole("button", { name: EDIT })).toBeEnabled();
+  });
+
   it("hides Post without library.fine.create and Edit without library.fine.update", async () => {
     asUser("library.fine.view", "library.fine.update");
     renderSection(<FinesSection />);

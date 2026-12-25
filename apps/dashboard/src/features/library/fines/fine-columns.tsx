@@ -17,8 +17,8 @@ import { formatMoney } from "@/lib/format-decimal";
 import { formatDate } from "@/lib/helpers";
 import type { StaffLibraryFineRecord } from "@/services";
 import { LIBRARY_FINES_ACTIONS_COLUMN_ID } from "@/services/modules/library/fines/library-fines-constant";
-import { isAccruing } from "@/services/modules/library/fines/library-fines-helper";
-import { accruingNoteId, FineRowActions, type FineActionsOptions } from "./fine-row-actions";
+import { isAccruing, isUnpriced } from "@/services/modules/library/fines/library-fines-helper";
+import { fineNoteId, FineRowActions, type FineActionsOptions } from "./fine-row-actions";
 import { PostedFineLink } from "./posted-fine-link";
 
 /** The fines table's columns; sortable ids are the keys of `LIBRARY_FINES_SORT_FIELD`. Memoized on
@@ -108,6 +108,7 @@ export function useFineColumns({
         header: () => t("fines.columns.status"),
         cell: ({ row }) => {
           const fine = row.original;
+          const waiting = isAccruing(fine);
           return (
             <div className="space-y-1">
               <EnumBadge
@@ -115,9 +116,9 @@ export function useFineColumns({
                 labels={FINE_STATUS_LABEL_KEY}
                 variants={FINE_STATUS_VARIANT}
               />
-              {isAccruing(fine) && (
-                <p id={accruingNoteId(fine.id)} className="max-w-56 text-xs text-muted-foreground">
-                  {t("fines.accruing")}
+              {(waiting || isUnpriced(fine)) && (
+                <p id={fineNoteId(fine.id)} className="max-w-56 text-xs text-muted-foreground">
+                  {t(waiting ? "fines.accruing" : "fines.unpriced")}
                 </p>
               )}
               {fine.posted_fine_id !== null && fine.student_id !== null && (

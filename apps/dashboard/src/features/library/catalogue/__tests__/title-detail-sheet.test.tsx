@@ -11,6 +11,7 @@ import {
 } from "@/features/library/__tests__/library-test-support";
 import { ApiError, Services } from "@/services";
 import {
+  categoryRecord,
   COPY_ID,
   copyRecord,
   fieldError,
@@ -103,6 +104,20 @@ describe("title detail sheet", () => {
 
     await user.click(await screen.findByRole("button", { name: "Try again" }));
     expect(await screen.findByText("A comedy of manners.")).toBeInTheDocument();
+  });
+
+  it("never shows an unread category as no category, and names it after Try again", async () => {
+    const fetchAll = mocked(Services.bookCategories.fetchAllCategories);
+    fetchAll.mockRejectedValue(serverError());
+    const { user, sheet } = await renderSheet();
+
+    expect(await within(sheet).findByText("Name unavailable")).toBeInTheDocument();
+    expect(within(sheet).getByText("The categories couldn't be loaded.")).toBeInTheDocument();
+
+    fetchAll.mockResolvedValue([categoryRecord()]);
+    await user.click(within(sheet).getByRole("button", { name: "Try again" }));
+
+    expect(await within(sheet).findByText("Fiction")).toBeInTheDocument();
   });
 
   it("shows the placeholder when the cover image fails to load", async () => {
@@ -225,7 +240,7 @@ describe("copies", () => {
     ]);
   });
 
-  it("locks an issued copy's status and leaves it out of the save", async () => {
+  it("locks an issued copy's status, and sends only the field that changed", async () => {
     mocked(copies.fetchCopyPage).mockResolvedValue(
       numberedPage([copyRecord({ status: "issued" })]),
     );
@@ -241,11 +256,17 @@ describe("copies", () => {
     await waitFor(() => {
       expect(copies.updateCopy).toHaveBeenCalledTimes(1);
     });
-    const [id, body] = mocked(copies.updateCopy).mock.calls[0] ?? [];
-    expect(id).toBe(COPY_ID);
-    expect(body).toMatchObject({ shelf_location: "" });
-    expect(body).not.toHaveProperty("status");
-    expect(body).not.toHaveProperty("campus_id");
+    expect(copies.updateCopy).toHaveBeenCalledWith(COPY_ID, { shelf_location: "" });
+  });
+
+  it("Save waits for a change to the copy", async () => {
+    const { user, dialog } = await openEditCopy();
+    const saveButton = within(dialog).getByRole("button", { name: "Save" });
+    expect(saveButton).toBeDisabled();
+
+    await fill(user, dialog, "Shelf", "B2");
+
+    expect(saveButton).toBeEnabled();
   });
 
   it("shows the server's campus refusal on the campus and keeps the choice", async () => {
@@ -261,10 +282,7 @@ describe("copies", () => {
       expect(campus).toHaveAccessibleDescription(issue);
     });
     expect(campus).toHaveTextContent("Shared by all campuses");
-    expect(copies.updateCopy).toHaveBeenCalledWith(
-      COPY_ID,
-      expect.objectContaining({ campus_id: null }),
-    );
+    expect(copies.updateCopy).toHaveBeenCalledWith(COPY_ID, { campus_id: null });
   });
 
   it("keeps showing the campus of a copy whose campus was deactivated", async () => {
@@ -281,10 +299,7 @@ describe("copies", () => {
     mocked(copies.updateCopy).mockResolvedValue(copyRecord());
     await save(user, dialog);
     await waitFor(() => {
-      expect(copies.updateCopy).toHaveBeenCalledWith(
-        COPY_ID,
-        expect.objectContaining({ campus_id: MAIN_CAMPUS_ID }),
-      );
+      expect(copies.updateCopy).toHaveBeenCalledWith(COPY_ID, { campus_id: MAIN_CAMPUS_ID });
     });
   });
 

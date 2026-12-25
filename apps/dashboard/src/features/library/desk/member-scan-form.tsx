@@ -15,7 +15,7 @@ export function MemberScanForm({ onFound }: { onFound: (member: LibraryMemberRec
   const t = useTranslations("library");
   const form = useForm({ defaultValues: { member_no: "" } });
 
-  const { onSubmit, refusal, isPending } = useScanForm({
+  const { onSubmit, attachBox, refusal, isPending } = useScanForm({
     form,
     field: "member_no",
     run: async ({ member_no }) => {
@@ -38,6 +38,7 @@ export function MemberScanForm({ onFound }: { onFound: (member: LibraryMemberRec
           submitLabel={t("desk.issue.findMember")}
           submittingLabel={t("desk.lookingUp")}
           isPending={isPending}
+          attachBox={attachBox}
           refusal={refusal}
         />
       </form>

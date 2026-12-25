@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Set as AbstractSet
 from uuid import UUID
 
 from django.db import IntegrityError, transaction
@@ -28,8 +29,17 @@ def find_copy(code: str) -> BookCopy | None:
     return by_barcode or copies.filter(accession_no__iexact=code).first()
 
 
-def create_copy(*, book_title: BookTitle, accession_no: str | None = None, **fields) -> BookCopy:
-    """Add a copy, numbering it when the caller typed no accession number."""
+def create_copy(
+    *,
+    book_title: BookTitle,
+    accession_no: str | None = None,
+    reserved_numbers: AbstractSet[str] = frozenset(),
+    **fields,
+) -> BookCopy:
+    """Add a copy, numbering it when the caller typed no accession number.
+
+    A generated number is never one of `reserved_numbers`, which are upper case.
+    """
     if fields.get("status") == CopyStatus.ISSUED:
         raise DomainRuleViolation({"status": ISSUED_BY_LOAN})
     lock_title(book_title.pk)
@@ -39,16 +49,16 @@ def create_copy(*, book_title: BookTitle, accession_no: str | None = None, **fie
                 book_title=book_title, accession_no=accession_no, **fields
             )
     else:
-        copy = _create_numbered_copy(book_title=book_title, **fields)
+        copy = _create_numbered_copy(reserved_numbers, book_title=book_title, **fields)
     recount_title(title_id=book_title.pk)
     return copy
 
 
-def _create_numbered_copy(**fields) -> BookCopy:
+def _create_numbered_copy(reserved_numbers: AbstractSet[str], /, **fields) -> BookCopy:
     """Insert under the next free number. A concurrent request may type that same number first;
     each repeat needs one more such request, so this ends."""
     while True:
-        accession_no = next_accession_no(tenant_id=fields["tenant"].pk)
+        accession_no = next_accession_no(tenant_id=fields["tenant"].pk, reserved=reserved_numbers)
         try:
             with duplicates_as_field_errors(unless=COPY_ACCESSION_UNIQUE):
                 return BookCopy.objects.create(accession_no=accession_no, **fields)

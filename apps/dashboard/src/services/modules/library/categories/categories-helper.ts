@@ -1,6 +1,11 @@
+import { changedFields } from "@/lib/helpers";
 import { CATEGORY_PATH_SEPARATOR } from "./categories-constant";
 import type { CategoryFormValues } from "./categories.schema";
-import type { BookCategoryInput, BookCategoryRecord } from "./categories-type";
+import type {
+  BookCategoryInput,
+  BookCategoryRecord,
+  BookCategoryUpdateInput,
+} from "./categories-type";
 
 /** The book categories' pure helpers: plain data in, plain data out. */
 
@@ -73,4 +78,16 @@ export function buildCategoryInput(values: CategoryFormValues): BookCategoryInpu
     parent_id: values.parent_id || null,
     description: values.description.trim(),
   };
+}
+
+/** An edit's body: only what differs from `record`, the category the form opened with, so a
+ * renamed category never moves back under an old parent. */
+export function buildCategoryUpdate(
+  values: CategoryFormValues,
+  record: BookCategoryRecord,
+): BookCategoryUpdateInput {
+  return changedFields(
+    buildCategoryInput(values),
+    buildCategoryInput(recordToCategoryFormValues(record)),
+  );
 }

@@ -6,6 +6,7 @@ import { EmptyState, Tabs, TabsList, TabsTrigger } from "@schoolhub/ui";
 import { LibraryBig } from "lucide-react";
 
 import { PagedGridCard } from "@/components/paged-grid-card";
+import { CategoriesLoadError } from "@/features/library/shared/categories-load-error";
 import { DeleteLibraryRecordDialog } from "@/features/library/shared/delete-library-record-dialog";
 import { useBookCategories } from "@/features/library/shared/use-book-categories";
 import { useBookPermissions } from "@/features/library/shared/use-book-permissions";
@@ -75,7 +76,7 @@ export function TitlesTable() {
   const isAsking = canAsk && mode === "ask";
   const labels = useCopyLabels();
 
-  const categories = useBookCategories().data ?? NO_CATEGORIES;
+  const { data: categories = NO_CATEGORIES, isPending: categoriesPending } = useBookCategories();
   const paths = useMemo(() => categoryPaths(categories), [categories]);
   const options = useMemo(() => categoryOptions(categories), [categories]);
 
@@ -108,6 +109,7 @@ export function TitlesTable() {
   }, []);
   const columns = useTitleColumns({
     categoryPaths: paths,
+    categoriesPending,
     canUpdate,
     canDelete,
     onOpen: handleOpen,
@@ -160,6 +162,7 @@ export function TitlesTable() {
         </div>
       )}
       {labels.canPrint && <CopyLabelsBar labels={labels} />}
+      {isAsking && <CategoriesLoadError message={t("categories.optionsLoadError")} />}
       {canAsk && (
         // Hidden, not unmounted: going back to the list and returning keeps the answer.
         <div hidden={!isAsking}>

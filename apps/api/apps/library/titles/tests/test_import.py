@@ -16,6 +16,7 @@ from apps.library import tasks
 from apps.library.models import BookCopy, BookTitle, CopyCondition, CopyStatus
 from apps.library.tests.base import LibraryAPITestCase
 from apps.library.tests.factories import (
+    configure_library,
     disable_feature,
     grant,
     make_campus,
@@ -226,6 +227,28 @@ class ImportRowTests(ImportTestCase):
         )
         self.assertEqual([title.title for title in self.titles()], ["First"])
 
+    def test_generated_number_is_never_one_typed_anywhere_in_the_file(self) -> None:
+        configure_library(self.tenant, accession_pattern="ACC {seq:03d}")
+
+        result = self.outcome(
+            {"title": "New book", "copies": "2"},
+            {"title": "Old book", "accession_no": " acc  001 "},
+            {"title": "Refused", "accession_no": "ACC 002", "isbn": "9780306406158"},
+            {"title": "Typed twice", "accession_no": "ACC 001"},
+        )
+
+        self.assertEqual(
+            [(error["row"], error["field"]) for error in result["errors"]], [("4", "isbn")]
+        )
+        self.assertEqual(
+            [(row["row"], row["field"]) for row in result["skipped_rows"]],
+            [("5", "accession_no")],
+        )
+        self.assertEqual(
+            {(copy.book_title.title, copy.accession_no) for copy in self.copies()},
+            {("New book", "ACC 003"), ("New book", "ACC 004"), ("Old book", "acc 001")},
+        )
+
     def test_number_of_a_deleted_copy_is_not_used_again(self) -> None:
         copy = make_copy(make_title(self.tenant), accession_no="OLD-1")
         with tenant_context(self.tenant.id):
@@ -295,6 +318,44 @@ class ImportRowTests(ImportTestCase):
 
         self.assertEqual(self.refused({"category": "General"}), [("2", "category")])
         self.assertEqual(self.titles(), [])
+
+    def test_new_copy_of_a_known_title_still_has_its_category_and_campus_checked(self) -> None:
+        make_title(self.tenant, title="Physics", authors="R. Khan")
+
+        refused = self.refused(
+            {"category": "Poetry", "accession_no": "OLD-1"},
+            {"campus_code": "NOWHERE", "accession_no": "OLD-2"},
+        )
+
+        self.assertEqual(refused, [("2", "category"), ("3", "campus_code")])
+        self.assertEqual(self.copies(), [])
+
+    def test_title_lookups_use_the_index_under_row_level_security(self) -> None:
+        with tenant_context(self.tenant.id):
+            target = make_title(self.tenant, title="Kept")
+            merged = {"merged_into": target, "deleted_at": timezone.now()}
+            BookTitle.objects.bulk_create(
+                BookTitle(
+                    tenant=self.tenant,
+                    title=f"Book {number}",
+                    authors="A. Author",
+                    **(merged if number % 2 else {}),
+                )
+                for number in range(400)
+            )
+            with CaptureQueriesContext(connection) as captured:
+                import_titles._existing_title({"title": "Nowhere", "authors": "A. Author"})
+            with connection.cursor() as cursor:
+                cursor.execute("ANALYZE book_titles")
+                cursor.execute("SET LOCAL enable_seqscan = off")
+                plans = []
+                for query in captured.captured_queries:
+                    cursor.execute(f"EXPLAIN {query['sql']}")
+                    plans.append("\n".join(line for (line,) in cursor.fetchall()))
+
+        self.assertEqual(len(plans), 2)  # the live title, then a merged one
+        for plan in plans:
+            self.assertRegex(plan, r"Index Cond: .*title_upper")
 
     def test_unprintable_text_fails_its_own_row_only(self) -> None:
         refused = self.refused(

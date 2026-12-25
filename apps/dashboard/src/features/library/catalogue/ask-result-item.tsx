@@ -4,6 +4,8 @@ import { useQuery } from "@tanstack/react-query";
 import { Button } from "@schoolhub/ui";
 
 import { BookCover } from "@/features/library/shared/book-cover";
+import { CategoryName } from "@/features/library/shared/category-name";
+import { useBookCategories } from "@/features/library/shared/use-book-categories";
 import { queryKeys } from "@/lib/query-client";
 import { Services, type BookTitleRecord } from "@/services";
 import { TITLES_RESOURCE } from "@/services/modules/library/titles/titles-constant";
@@ -25,7 +27,7 @@ export function AskResultItem({ title, categoryPaths, onOpen }: AskResultItemPro
     enabled: false,
     initialData: title,
   });
-  const category = record.book_category_id && categoryPaths.get(record.book_category_id);
+  const { isPending } = useBookCategories();
 
   return (
     <li className="flex items-start gap-3 rounded-md border border-border p-4">
@@ -43,10 +45,14 @@ export function AskResultItem({ title, categoryPaths, onOpen }: AskResultItemPro
         <p className="max-w-full text-sm break-words text-muted-foreground">
           <bdi>{record.authors}</bdi>
         </p>
-        {category && (
-          <p className="max-w-full text-xs break-words text-muted-foreground">
-            <bdi>{category}</bdi>
-          </p>
+        {record.book_category_id && (
+          <div className="max-w-full text-xs break-words text-muted-foreground">
+            <CategoryName
+              id={record.book_category_id}
+              paths={categoryPaths}
+              isPending={isPending}
+            />
+          </div>
         )}
         <AvailabilityBadge available={record.available_copies} total={record.total_copies} />
       </div>
