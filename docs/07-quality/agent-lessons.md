@@ -1014,6 +1014,11 @@
 - **Mistake.** The portal's fee pages used `formatDecimal` ("3,500") while its ride card and the staff screens used `formatMoney` ("3,500.00"). A live spec expected one text on both, and no test read a fee amount (transport PR H, caught in review).
 - **Check.** Search the area you touch for `formatDecimal` on an amount. Before a spec expects a formatted value, open the component that prints it.
 
+### L178. A detail route's query parameter must not share a list filter's name
+
+- **Mistake.** `GET /routes/{id}/manifest?shift=morning` answered 404 for every route that runs both shifts. `get_object()` applies the viewset's list filters, and the routes list also filters by `shift` (transport PR E, caught by CI).
+- **Check.** For a detail `GET` with query parameters, compare their names with the viewset's `filterset_class`, `search` and `ordering`. Route it with `filter_backends=[]` when one matches; the tenant and role scope is in `get_queryset()`.
+
 ## 4. Adding a lesson
 
 1. Number it next (`L14`) and give it a short title that states the rule.

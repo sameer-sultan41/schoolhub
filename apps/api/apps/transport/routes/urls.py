@@ -19,7 +19,8 @@ urlpatterns = [
     ),
     path(
         "routes/<uuid:pk>/manifest",
-        RouteViewSet.as_view({"get": "manifest"}),
+        # Its `shift` picks a run; the list filter of that name would hide a route that runs both.
+        RouteViewSet.as_view({"get": "manifest"}, filter_backends=[]),
         name="routes-manifest",
     ),
     *router.urls,
