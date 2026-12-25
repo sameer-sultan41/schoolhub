@@ -51,6 +51,7 @@ chainguard
 Chandni
 chartable
 choosable
+Chowk
 cityschool
 CLDR
 cmdk
@@ -89,6 +90,7 @@ Farooq
 Fdashboard
 filterset
 filtersets
+Firdous
 formatjs
 Fraunces
 frontends
@@ -102,10 +104,12 @@ graphify
 graphify's
 greenvalley
 greppable
+Gulberg
 healthcheck
 healthz
 hideable
 Hina
+Hino
 Hira
 homeroom
 hotspots
@@ -124,7 +128,9 @@ Iqra
 isready
 Javed
 JazzCash
+Johar
 Jumu
+Kalma
 Kashif
 Keyspace
 Laiba

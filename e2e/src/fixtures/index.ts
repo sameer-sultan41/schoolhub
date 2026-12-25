@@ -79,6 +79,9 @@ import {
   TimetablePeriodsPage,
   TimetableRoomsPage,
   TimetableSubstitutionsPage,
+  TransportDriversPage,
+  TransportRoutesPage,
+  TransportVehiclesPage,
   WeekGridPage,
 } from "@/pages";
 
@@ -196,6 +199,9 @@ export interface E2EFixtures {
   websiteContentPage: WebsiteContentPage;
   websitePagesPage: WebsitePagesPage;
   websiteSitePage: WebsiteSitePage;
+  transportDriversPage: TransportDriversPage;
+  transportRoutesPage: TransportRoutesPage;
+  transportVehiclesPage: TransportVehiclesPage;
   /**
    * Signs a **second** identity in, on its own browser context, and hands back that
    * context's page objects.
@@ -532,6 +538,18 @@ export const test = base.extend<E2EOptions & E2EFixtures, E2EWorkerFixtures>({
 
   websiteSitePage: async ({ page }, use) => {
     await use(new WebsiteSitePage(page));
+  },
+
+  transportDriversPage: async ({ page }, use) => {
+    await use(new TransportDriversPage(page));
+  },
+
+  transportRoutesPage: async ({ page }, use) => {
+    await use(new TransportRoutesPage(page));
+  },
+
+  transportVehiclesPage: async ({ page }, use) => {
+    await use(new TransportVehiclesPage(page));
   },
 
   feeGrantsPage: async ({ page }, use) => {
