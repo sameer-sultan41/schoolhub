@@ -17,8 +17,9 @@ from apps.fees_finance.tests.charge_base import OCT, SEP
 from apps.school_organization.tests.factories import CampusFactory
 from apps.student_management.models import EnrollmentStatus
 from apps.transport.assignments.exit import end_on_exit
+from apps.transport.reports import builders
 from apps.transport.tests.factories import UserFactory, authenticate, grant
-from apps.transport.tests.test_charges import MONTHLY, NOV, RiderBillingTestCase
+from apps.transport.tests.test_charges import DEC, MONTHLY, NOV, RiderBillingTestCase
 from core.rbac.models import RecordScope
 from core.tenancy.context import tenant_context
 
@@ -238,6 +239,64 @@ class ReconciliationTests(RiderBillingTestCase):
         self.generate(self.structure)
 
         self.assert_state("billed", invoiced=MONTHLY)
+
+    def test_a_priced_ride_pays_a_full_month_for_an_unpriced_one(self) -> None:
+        self.configure(part_month="full_month")
+        self.change_route(self.ride(), fee=None)
+        self.generate(self.structure)
+
+        self.assert_state("billed", invoiced=MONTHLY)
+
+    def test_a_missing_price_is_shown_before_an_over_billed_month(self) -> None:
+        first = self.ride()
+        self.generate(self.structure)
+        self.change_route(first, fee=None)
+
+        self.assert_state("no_fee_set", expected=HALF, invoiced=MONTHLY, over_billed_amount=HALF)
+
+    def test_a_missing_price_is_shown_before_the_month_is_invoiced(self) -> None:
+        self.change_route(self.ride(), fee=None)
+
+        self.assert_state("no_fee_set", expected=HALF, unbilled_amount=HALF)
+
+    def test_a_month_before_a_late_joiners_first_invoice_needs_bill_now(self) -> None:
+        self.ride(start=datetime.date(2026, 10, 20))
+        self.generate(self.structure, NOV)
+        self.generate(self.structure, DEC)
+        self.assertNotIn(OCT, self.lines_on(DEC))
+        # 12 of October's 31 days.
+        owed = Decimal("1161.29")
+
+        self.assert_state("needs_bill_now", month=OCT, expected=owed, unbilled_amount=owed)
+
+        self.bill_now(OCT)
+        self.assert_state("billed", month=OCT, expected=owed, invoiced=owed)
+
+    def test_a_cancelled_month_behind_a_later_invoice_needs_bill_now(self) -> None:
+        self.ride()
+        self.generate(self.structure)
+        self.generate(self.structure, OCT)
+        self.cancel(self.invoice(period_label="2026-09"))
+
+        self.generate(self.structure, NOV)
+
+        self.assertNotIn(SEP, self.lines_on(NOV))
+        self.assert_state("needs_bill_now", unbilled_amount=MONTHLY)
+
+    def test_a_read_that_becomes_a_job_stops_at_the_limit(self) -> None:
+        for student in self.students:
+            self.ride(student)
+
+        with (
+            mock.patch.object(builders, "SYNCHRONOUS_ROW_LIMIT", 0),
+            mock.patch.object(builders, "state_of", wraps=builders.state_of) as decided,
+        ):
+            response = self.client.get(
+                URL, {"start_date": SEP.isoformat(), "end_date": SEP.isoformat()}
+            )
+
+        self.assertEqual(response.status_code, 202)
+        self.assertEqual(decided.call_count, 1)
 
     def test_a_free_ride_has_no_row_before_or_after_its_invoice(self) -> None:
         self.reprice(Decimal("0.00"))
