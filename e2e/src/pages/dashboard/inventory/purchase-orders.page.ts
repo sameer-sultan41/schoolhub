@@ -13,6 +13,11 @@ export class PurchaseOrdersPage extends BasePage {
     return this.page.getByRole("link", { name: number, exact: true });
   }
 
+  /** The order's row in the list. */
+  listRow(number: string): Locator {
+    return this.page.getByRole("row").filter({ has: this.orderLink(number) });
+  }
+
   orderHeading(number: string): Locator {
     return this.page.getByRole("heading", { name: number, exact: true });
   }

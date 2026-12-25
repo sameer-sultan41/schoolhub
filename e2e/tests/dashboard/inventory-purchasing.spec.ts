@@ -1,6 +1,7 @@
 import type { PermissionKey } from "@schoolhub/types";
 import { expect, test } from "@/fixtures";
 import { buildUser, ORG_IDS, SCHOOL_ADMIN_PERMISSIONS, uuid } from "@/data/factories";
+import { dialogOverflow } from "@/lib/overflow";
 import {
   authModule,
   buildCampus,
@@ -278,6 +279,53 @@ test.describe("purchasing", () => {
       );
       expect(overflow, `${path} is wider than the phone`).toBeLessThanOrEqual(0);
     }
+  });
+
+  test("the order, receive and invoice forms fit a phone, with a long item name", async ({
+    page,
+    mockApi,
+    signedIn: _signedIn,
+    purchaseOrdersPage,
+  }) => {
+    const long = { id: uuid(), name: "Unbroken".repeat(15), unit: "piece" };
+    const order = buildPurchaseOrder({
+      campus_id: CAMPUS.id,
+      supplier_id: SUPPLIER.id,
+      status: "partially_received",
+      order_date: "2026-01-12",
+      created_by: KEEPER.id,
+      lines: [
+        buildPurchaseOrderLine({ received_quantity: "8.00" }),
+        buildPurchaseOrderLine({ line_no: 2, stock_item_id: long.id, stock_item_name: long.name }),
+      ],
+    });
+    mockApi.use(...lookups());
+    mockApi.use(inventoryPurchasingModule({ orders: [order], stockItems: [PAPER, long] }));
+    await page.setViewportSize({ width: 375, height: 812 });
+    const { dialog } = purchaseOrdersPage;
+
+    await purchaseOrdersPage.goto();
+    await purchaseOrdersPage.action("New order").click();
+    await purchaseOrdersPage.choose("Supplier", "Paper World");
+    await purchaseOrdersPage.choose("Campus", "Main Campus");
+    await purchaseOrdersPage.dialogButton("Add stock item").click();
+    await purchaseOrdersPage.choose("Stock item", `${long.name} (piece)`);
+    await purchaseOrdersPage.dialogButton("Add asset").click();
+    await expect(purchaseOrdersPage.totals).toBeVisible();
+    expect(await dialogOverflow(dialog), "the order form").toBeLessThanOrEqual(0);
+    await purchaseOrdersPage.dialogButton("Cancel").click();
+    await expect(dialog).toHaveCount(0);
+
+    await purchaseOrdersPage.goto({ path: `${purchaseOrdersPage.path}/${order.id}` });
+    await purchaseOrdersPage.action("Receive goods").click();
+    await expect(purchaseOrdersPage.field(long.name)).toHaveValue("10.00");
+    expect(await dialogOverflow(dialog), "the receive form").toBeLessThanOrEqual(0);
+    await purchaseOrdersPage.dialogButton("Cancel").click();
+    await expect(dialog).toHaveCount(0);
+
+    await purchaseOrdersPage.action("Record invoice").click();
+    await expect(purchaseOrdersPage.field("Invoice number")).toBeVisible();
+    expect(await dialogOverflow(dialog), "the invoice form").toBeLessThanOrEqual(0);
   });
 });
 
