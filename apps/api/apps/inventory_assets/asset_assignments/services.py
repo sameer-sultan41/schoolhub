@@ -1,7 +1,8 @@
 """The rules of custody: who may hold an asset, and how it comes back.
 
 Lock order: the staff row, the asset rows by id, then the assignment. An exit that commits
-first refuses the assignment. The reverse is not covered: the exit does not check custody yet.
+first refuses the assignment, and an assignment that commits first refuses the exit
+(`clearance.py`).
 """
 
 from __future__ import annotations

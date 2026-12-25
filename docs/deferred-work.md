@@ -2928,9 +2928,10 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
 - **Turning a stock request into a purchase order.** The store keeper drafts the order by hand.
 - **Barcodes.** Asset labels will carry a QR code only.
 - **Printed handover and receipt slips.** The assignment and receipt records hold the same facts.
-- **The staff exit check.** Nothing stops a staff member from leaving with assets still assigned to
-  them. It needs library's clearance registry (`apps/staff_management/exit_hooks.py`) on `main`, and
-  ships in the first inventory PR opened after that.
+- **One sentence in the exit code to correct.** The docstring of `clearance_blockers`
+  (`staff_management/staff/services/exit.py`) says library registers a check and assets have none.
+  The file is a copy of library's, kept identical so both stacks merge cleanly. Whichever stack
+  merges second corrects it.
 - **More than one document per asset.** An asset holds one photo.
 - **Who reported a fault.** The maintenance API returns the reporter's id and no name, so the screen
   shows the description alone.
