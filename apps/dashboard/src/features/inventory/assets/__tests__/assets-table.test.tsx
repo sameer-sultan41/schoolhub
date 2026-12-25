@@ -63,7 +63,13 @@ function renderScreen(permissions: PermissionKey[] = MANAGER, stub?: () => void)
   return userEvent.setup();
 }
 
-const box = (name: string) => screen.findByRole("checkbox", { name });
+/** A checkbox, once the lists the rows take names from are in: their arrival rebuilds the columns and
+ * replaces every row's controls, so a click on one found earlier would be lost. */
+async function box(name: string) {
+  await screen.findByRole("combobox", { name: "Category" });
+  await screen.findByRole("combobox", { name: "Campus" });
+  return screen.findByRole("checkbox", { name });
+}
 
 beforeEach(() => {
   jest.clearAllMocks();

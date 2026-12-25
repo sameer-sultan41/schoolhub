@@ -157,6 +157,8 @@ describe("suppliers list", () => {
 
   it("gives a store keeper all three controls", async () => {
     renderScreen();
+    // "New supplier" is there but disabled until the viewer is known.
+    await screen.findByText(USER_LOADED);
 
     for (const name of ["New supplier", "Edit Paper World", "Deactivate Paper World"]) {
       expect(await screen.findByRole("button", { name })).toBeEnabled();
