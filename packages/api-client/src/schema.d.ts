@@ -2779,6 +2779,612 @@ export interface paths {
         patch: operations["campuses_partial_update"];
         trace?: never;
     };
+    "/api/v1/certificate-approvals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Rows come from the step rule and not the record scope: a manager's staff may be anywhere. */
+        get: operations["certificate_approvals_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/certificate-approvals/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Rows come from the step rule and not the record scope: a manager's staff may be anywhere. */
+        get: operations["certificate_approvals_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/certificate-approvals/{id}:preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Render a document waiting for the caller as a PDF marked as a draft
+         * @description Rows come from the step rule and not the record scope: a manager's staff may be anywhere.
+         */
+        get: operations["certificate_approvals_:preview_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/certificate-merge-fields": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the merge fields
+         * @description The record fields a template may print; a manual field is declared by the template.
+         */
+        get: operations["certificate_merge_fields_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/certificate-reports/issuance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the issuance register
+         * @description Applies tenant + record-scope narrowing and writes audit entries.
+         *
+         *     Subclasses declare::
+         *
+         *         required_feature = "module.students"   # optional; None means "core, ungated"
+         *         required_permission = "students.student.view"
+         *         required_permission_map = {"create": "students.student.create", ...}
+         *         scope_own_field = "user_id"      # optional, the simple `own` record scope
+         *         scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+         *
+         *     ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+         *     docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+         *     ahead of the feature-level (permission-key) check, and DRF evaluates
+         *     ``permission_classes`` in list order.
+         *
+         *     ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+         *     means more than one column — a guardian's own children, say — the model
+         *     declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+         *     it, the same way ``filter_assigned_to_user`` already works for
+         *     ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+         *
+         *     ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+         *     resource in a module tends to have — a child table (a student's guardians,
+         *     documents, …) has no such column of its own. Getting this wrong is not a
+         *     narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+         *     whatever this names, so a table without that column raises ``FieldError``
+         *     for every campus-scoped user the moment they hit the endpoint — override it
+         *     per child viewset rather than leaving the default.
+         *
+         *     A route whose declaration is not the read key (an update, a delete, a colon
+         *     action) is scoped by the read key and then by its own, so its target must be
+         *     one the caller may read as well as act on. The read key is
+         *     ``required_permission`` unless ``scope_read_permission`` names another, and
+         *     ``scope_read_exempt_actions`` lists any action with no read requirement.
+         */
+        get: operations["certificate_reports_issuance_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/certificate-reports/issuance/exports/{job_id}:download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a download link for an export of the issuance register
+         * @description Only the person who asked for an export gets its file, with the report's key and for 24
+         *     hours after it was made.
+         */
+        get: operations["certificate_reports_issuance_exports_:download_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/certificate-reports/issuance:export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Export the issuance register as CSV, Excel or PDF
+         * @description Applies tenant + record-scope narrowing and writes audit entries.
+         *
+         *     Subclasses declare::
+         *
+         *         required_feature = "module.students"   # optional; None means "core, ungated"
+         *         required_permission = "students.student.view"
+         *         required_permission_map = {"create": "students.student.create", ...}
+         *         scope_own_field = "user_id"      # optional, the simple `own` record scope
+         *         scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+         *
+         *     ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+         *     docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+         *     ahead of the feature-level (permission-key) check, and DRF evaluates
+         *     ``permission_classes`` in list order.
+         *
+         *     ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+         *     means more than one column — a guardian's own children, say — the model
+         *     declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+         *     it, the same way ``filter_assigned_to_user`` already works for
+         *     ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+         *
+         *     ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+         *     resource in a module tends to have — a child table (a student's guardians,
+         *     documents, …) has no such column of its own. Getting this wrong is not a
+         *     narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+         *     whatever this names, so a table without that column raises ``FieldError``
+         *     for every campus-scoped user the moment they hit the endpoint — override it
+         *     per child viewset rather than leaving the default.
+         *
+         *     A route whose declaration is not the read key (an update, a delete, a colon
+         *     action) is scoped by the read key and then by its own, so its target must be
+         *     one the caller may read as well as act on. The read key is
+         *     ``required_permission`` unless ``scope_read_permission`` names another, and
+         *     ``scope_read_exempt_actions`` lists any action with no read requirement.
+         */
+        post: operations["certificate_reports_issuance:export_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/certificate-reports/pending-ageing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the pending approvals by age
+         * @description Applies tenant + record-scope narrowing and writes audit entries.
+         *
+         *     Subclasses declare::
+         *
+         *         required_feature = "module.students"   # optional; None means "core, ungated"
+         *         required_permission = "students.student.view"
+         *         required_permission_map = {"create": "students.student.create", ...}
+         *         scope_own_field = "user_id"      # optional, the simple `own` record scope
+         *         scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+         *
+         *     ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+         *     docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+         *     ahead of the feature-level (permission-key) check, and DRF evaluates
+         *     ``permission_classes`` in list order.
+         *
+         *     ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+         *     means more than one column — a guardian's own children, say — the model
+         *     declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+         *     it, the same way ``filter_assigned_to_user`` already works for
+         *     ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+         *
+         *     ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+         *     resource in a module tends to have — a child table (a student's guardians,
+         *     documents, …) has no such column of its own. Getting this wrong is not a
+         *     narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+         *     whatever this names, so a table without that column raises ``FieldError``
+         *     for every campus-scoped user the moment they hit the endpoint — override it
+         *     per child viewset rather than leaving the default.
+         *
+         *     A route whose declaration is not the read key (an update, a delete, a colon
+         *     action) is scoped by the read key and then by its own, so its target must be
+         *     one the caller may read as well as act on. The read key is
+         *     ``required_permission`` unless ``scope_read_permission`` names another, and
+         *     ``scope_read_exempt_actions`` lists any action with no read requirement.
+         */
+        get: operations["certificate_reports_pending_ageing_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/certificate-reports/pending-ageing/exports/{job_id}:download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a download link for an export of the pending approvals by age
+         * @description Only the person who asked for an export gets its file, with the report's key and for 24
+         *     hours after it was made.
+         */
+        get: operations["certificate_reports_pending_ageing_exports_:download_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/certificate-reports/pending-ageing:export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Export the pending approvals by age as CSV, Excel or PDF
+         * @description Applies tenant + record-scope narrowing and writes audit entries.
+         *
+         *     Subclasses declare::
+         *
+         *         required_feature = "module.students"   # optional; None means "core, ungated"
+         *         required_permission = "students.student.view"
+         *         required_permission_map = {"create": "students.student.create", ...}
+         *         scope_own_field = "user_id"      # optional, the simple `own` record scope
+         *         scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+         *
+         *     ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+         *     docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+         *     ahead of the feature-level (permission-key) check, and DRF evaluates
+         *     ``permission_classes`` in list order.
+         *
+         *     ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+         *     means more than one column — a guardian's own children, say — the model
+         *     declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+         *     it, the same way ``filter_assigned_to_user`` already works for
+         *     ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+         *
+         *     ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+         *     resource in a module tends to have — a child table (a student's guardians,
+         *     documents, …) has no such column of its own. Getting this wrong is not a
+         *     narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+         *     whatever this names, so a table without that column raises ``FieldError``
+         *     for every campus-scoped user the moment they hit the endpoint — override it
+         *     per child viewset rather than leaving the default.
+         *
+         *     A route whose declaration is not the read key (an update, a delete, a colon
+         *     action) is scoped by the read key and then by its own, so its target must be
+         *     one the caller may read as well as act on. The read key is
+         *     ``required_permission`` unless ``scope_read_permission`` names another, and
+         *     ``scope_read_exempt_actions`` lists any action with no read requirement.
+         */
+        post: operations["certificate_reports_pending_ageing:export_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/certificate-reports/revocations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the revocation log
+         * @description Applies tenant + record-scope narrowing and writes audit entries.
+         *
+         *     Subclasses declare::
+         *
+         *         required_feature = "module.students"   # optional; None means "core, ungated"
+         *         required_permission = "students.student.view"
+         *         required_permission_map = {"create": "students.student.create", ...}
+         *         scope_own_field = "user_id"      # optional, the simple `own` record scope
+         *         scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+         *
+         *     ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+         *     docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+         *     ahead of the feature-level (permission-key) check, and DRF evaluates
+         *     ``permission_classes`` in list order.
+         *
+         *     ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+         *     means more than one column — a guardian's own children, say — the model
+         *     declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+         *     it, the same way ``filter_assigned_to_user`` already works for
+         *     ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+         *
+         *     ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+         *     resource in a module tends to have — a child table (a student's guardians,
+         *     documents, …) has no such column of its own. Getting this wrong is not a
+         *     narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+         *     whatever this names, so a table without that column raises ``FieldError``
+         *     for every campus-scoped user the moment they hit the endpoint — override it
+         *     per child viewset rather than leaving the default.
+         *
+         *     A route whose declaration is not the read key (an update, a delete, a colon
+         *     action) is scoped by the read key and then by its own, so its target must be
+         *     one the caller may read as well as act on. The read key is
+         *     ``required_permission`` unless ``scope_read_permission`` names another, and
+         *     ``scope_read_exempt_actions`` lists any action with no read requirement.
+         */
+        get: operations["certificate_reports_revocations_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/certificate-reports/revocations/exports/{job_id}:download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a download link for an export of the revocation log
+         * @description Only the person who asked for an export gets its file, with the report's key and for 24
+         *     hours after it was made.
+         */
+        get: operations["certificate_reports_revocations_exports_:download_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/certificate-reports/revocations:export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Export the revocation log as CSV, Excel or PDF
+         * @description Applies tenant + record-scope narrowing and writes audit entries.
+         *
+         *     Subclasses declare::
+         *
+         *         required_feature = "module.students"   # optional; None means "core, ungated"
+         *         required_permission = "students.student.view"
+         *         required_permission_map = {"create": "students.student.create", ...}
+         *         scope_own_field = "user_id"      # optional, the simple `own` record scope
+         *         scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+         *
+         *     ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+         *     docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+         *     ahead of the feature-level (permission-key) check, and DRF evaluates
+         *     ``permission_classes`` in list order.
+         *
+         *     ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+         *     means more than one column — a guardian's own children, say — the model
+         *     declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+         *     it, the same way ``filter_assigned_to_user`` already works for
+         *     ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+         *
+         *     ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+         *     resource in a module tends to have — a child table (a student's guardians,
+         *     documents, …) has no such column of its own. Getting this wrong is not a
+         *     narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+         *     whatever this names, so a table without that column raises ``FieldError``
+         *     for every campus-scoped user the moment they hit the endpoint — override it
+         *     per child viewset rather than leaving the default.
+         *
+         *     A route whose declaration is not the read key (an update, a delete, a colon
+         *     action) is scoped by the read key and then by its own, so its target must be
+         *     one the caller may read as well as act on. The read key is
+         *     ``required_permission`` unless ``scope_read_permission`` names another, and
+         *     ``scope_read_exempt_actions`` lists any action with no read requirement.
+         */
+        post: operations["certificate_reports_revocations:export_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/certificate-reports/template-usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the template usage report
+         * @description Applies tenant + record-scope narrowing and writes audit entries.
+         *
+         *     Subclasses declare::
+         *
+         *         required_feature = "module.students"   # optional; None means "core, ungated"
+         *         required_permission = "students.student.view"
+         *         required_permission_map = {"create": "students.student.create", ...}
+         *         scope_own_field = "user_id"      # optional, the simple `own` record scope
+         *         scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+         *
+         *     ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+         *     docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+         *     ahead of the feature-level (permission-key) check, and DRF evaluates
+         *     ``permission_classes`` in list order.
+         *
+         *     ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+         *     means more than one column — a guardian's own children, say — the model
+         *     declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+         *     it, the same way ``filter_assigned_to_user`` already works for
+         *     ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+         *
+         *     ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+         *     resource in a module tends to have — a child table (a student's guardians,
+         *     documents, …) has no such column of its own. Getting this wrong is not a
+         *     narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+         *     whatever this names, so a table without that column raises ``FieldError``
+         *     for every campus-scoped user the moment they hit the endpoint — override it
+         *     per child viewset rather than leaving the default.
+         *
+         *     A route whose declaration is not the read key (an update, a delete, a colon
+         *     action) is scoped by the read key and then by its own, so its target must be
+         *     one the caller may read as well as act on. The read key is
+         *     ``required_permission`` unless ``scope_read_permission`` names another, and
+         *     ``scope_read_exempt_actions`` lists any action with no read requirement.
+         */
+        get: operations["certificate_reports_template_usage_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/certificate-reports/template-usage/exports/{job_id}:download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a download link for an export of the template usage report
+         * @description Only the person who asked for an export gets its file, with the report's key and for 24
+         *     hours after it was made.
+         */
+        get: operations["certificate_reports_template_usage_exports_:download_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/certificate-reports/template-usage:export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Export the template usage report as CSV, Excel or PDF
+         * @description Applies tenant + record-scope narrowing and writes audit entries.
+         *
+         *     Subclasses declare::
+         *
+         *         required_feature = "module.students"   # optional; None means "core, ungated"
+         *         required_permission = "students.student.view"
+         *         required_permission_map = {"create": "students.student.create", ...}
+         *         scope_own_field = "user_id"      # optional, the simple `own` record scope
+         *         scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+         *
+         *     ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+         *     docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+         *     ahead of the feature-level (permission-key) check, and DRF evaluates
+         *     ``permission_classes`` in list order.
+         *
+         *     ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+         *     means more than one column — a guardian's own children, say — the model
+         *     declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+         *     it, the same way ``filter_assigned_to_user`` already works for
+         *     ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+         *
+         *     ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+         *     resource in a module tends to have — a child table (a student's guardians,
+         *     documents, …) has no such column of its own. Getting this wrong is not a
+         *     narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+         *     whatever this names, so a table without that column raises ``FieldError``
+         *     for every campus-scoped user the moment they hit the endpoint — override it
+         *     per child viewset rather than leaving the default.
+         *
+         *     A route whose declaration is not the read key (an update, a delete, a colon
+         *     action) is scoped by the read key and then by its own, so its target must be
+         *     one the caller may read as well as act on. The read key is
+         *     ``required_permission`` unless ``scope_read_permission`` names another, and
+         *     ``scope_read_exempt_actions`` lists any action with no read requirement.
+         */
+        post: operations["certificate_reports_template_usage:export_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/certificate-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the certificate settings
+         * @description The school's default approval chain and transfer certificate rule.
+         */
+        get: operations["certificate_settings_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change the certificate settings
+         * @description The school's default approval chain and transfer certificate rule.
+         */
+        patch: operations["certificate_settings_partial_update"];
+        trace?: never;
+    };
     "/api/v1/class-subjects": {
         parameters: {
             query?: never;
@@ -3179,6 +3785,169 @@ export interface paths {
          *     rewrite.
          */
         post: operations["discounts_:revoke_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/document-template-starters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the starter templates
+         * @description The built-in templates a school can copy into a draft.
+         */
+        get: operations["document_template_starters_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/document-templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Full CRUD for a tenant-owned resource. */
+        get: operations["document_templates_list"];
+        put?: never;
+        /** @description Full CRUD for a tenant-owned resource. */
+        post: operations["document_templates_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/document-templates/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Full CRUD for a tenant-owned resource. */
+        get: operations["document_templates_retrieve"];
+        put?: never;
+        post?: never;
+        /**
+         * Deactivate a template
+         * @description Full CRUD for a tenant-owned resource.
+         */
+        delete: operations["document_templates_destroy"];
+        options?: never;
+        head?: never;
+        /**
+         * Edit a draft template
+         * @description Full CRUD for a tenant-owned resource.
+         */
+        patch: operations["document_templates_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/document-templates/{id}:activate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Put a draft template into use
+         * @description Full CRUD for a tenant-owned resource.
+         */
+        post: operations["document_templates_:activate_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/document-templates/{id}:new-version": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Copy a template into a new draft version
+         * @description Full CRUD for a tenant-owned resource.
+         */
+        post: operations["document_templates_:new_version_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/document-templates/{id}:preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Render a template as a PDF with sample data
+         * @description Full CRUD for a tenant-owned resource.
+         */
+        post: operations["document_templates_:preview_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/document-templates/approver-roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The roles a certificate approval chain may name
+         * @description Every role the chain validator accepts, by name, paged like every list.
+         */
+        get: operations["document_templates_approver_roles_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/document-templates:draft-with-ai": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Draft template wording with AI
+         * @description Wording for the editor. Nothing is saved: a person reviews, saves and activates it.
+         */
+        post: operations["document_templates:draft_with_ai_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4902,6 +5671,295 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/generated-documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Record scope comes from the document's student or staff member (`SubjectScopedModel`). */
+        get: operations["generated_documents_list"];
+        put?: never;
+        /**
+         * Prepare a document from the live record
+         * @description Record scope comes from the document's student or staff member (`SubjectScopedModel`).
+         */
+        post: operations["generated_documents_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/generated-documents/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Record scope comes from the document's student or staff member (`SubjectScopedModel`). */
+        get: operations["generated_documents_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Edit a draft and read its record again
+         * @description Record scope comes from the document's student or staff member (`SubjectScopedModel`).
+         */
+        patch: operations["generated_documents_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/generated-documents/{id}/eligible-approvers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Who a document's current step may be given to
+         * @description Empty when the document is not waiting for approval, or when nobody is left who could
+         *     decide it; such a document can still be cancelled.
+         */
+        get: operations["generated_documents_eligible_approvers_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/generated-documents/{id}:approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve a document's current step
+         * @description Record scope comes from the document's student or staff member (`SubjectScopedModel`).
+         */
+        post: operations["generated_documents_:approve_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/generated-documents/{id}:cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel a document that is not issued yet
+         * @description Record scope comes from the document's student or staff member (`SubjectScopedModel`).
+         */
+        post: operations["generated_documents_:cancel_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/generated-documents/{id}:issue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Issue an approved document as a numbered certificate
+         * @description Record scope comes from the document's student or staff member (`SubjectScopedModel`).
+         */
+        post: operations["generated_documents_:issue_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/generated-documents/{id}:preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Render a document as a PDF marked as a draft
+         * @description Record scope comes from the document's student or staff member (`SubjectScopedModel`).
+         */
+        get: operations["generated_documents_:preview_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/generated-documents/{id}:reassign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Give a document's current step to one person
+         * @description Record scope comes from the document's student or staff member (`SubjectScopedModel`).
+         */
+        post: operations["generated_documents_:reassign_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/generated-documents/{id}:reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject a document for good
+         * @description Record scope comes from the document's student or staff member (`SubjectScopedModel`).
+         */
+        post: operations["generated_documents_:reject_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/generated-documents/{id}:submit-for-approval": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a draft for approval
+         * @description Reads the record a last time and freezes the values. A bonafide certificate whose
+         *     template needs no approval is approved at once.
+         */
+        post: operations["generated_documents_:submit_for_approval_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/generated-documents:bulk-approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve the current step of up to 100 documents
+         * @description Each item is decided on its own and reports its own outcome, in the order sent. An id the
+         *     caller cannot see is `not_found`, as an unknown one is; a stale level is `refused` with the
+         *     code `conflict`. A repeated id keeps its first level.
+         */
+        post: operations["generated_documents:bulk_approve_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/generated-documents:bulk-generate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Prepare one draft for each person of a section, class, department or list
+         * @description Runs in the background with the caller's access at that time. A person who cannot have
+         *     the document is listed in the job's result and does not stop the others.
+         */
+        post: operations["generated_documents:bulk_generate_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/generated-documents:bulk-issue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Issue up to 100 approved documents as numbered certificates
+         * @description Each id reports its own outcome, in the order sent. A refused document uses no serial
+         *     number. One job makes the PDFs of everything issued.
+         */
+        post: operations["generated_documents:bulk_issue_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/generated-documents:bulk-submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send up to 100 drafts for approval
+         * @description Each id is submitted on its own and reports its own outcome, in the order sent. An id
+         *     the caller cannot see is `not_found`, as an unknown one is.
+         */
+        post: operations["generated_documents:bulk_submit_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/grading-scales": {
         parameters: {
             query?: never;
@@ -5608,6 +6666,120 @@ export interface paths {
         put?: never;
         /** @description `POST /interviews/{id}:reschedule` — the old booking is kept as `rescheduled`. */
         post: operations["interviews_:reschedule_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/issued-certificates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Record scope comes from the holder, a student or staff member (`SubjectScopedModel`). */
+        get: operations["issued_certificates_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/issued-certificates/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Record scope comes from the holder, a student or staff member (`SubjectScopedModel`). */
+        get: operations["issued_certificates_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/issued-certificates/{id}:download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A signed link to a certificate's PDF
+         * @description A revoked certificate stays downloadable: the office keeps the record.
+         */
+        get: operations["issued_certificates_:download_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/issued-certificates/{id}:issue-duplicate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Issue a duplicate of a certificate
+         * @description Record scope comes from the holder, a student or staff member (`SubjectScopedModel`).
+         */
+        post: operations["issued_certificates_:issue_duplicate_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/issued-certificates/{id}:render": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Render the PDF of a certificate that has none
+         * @description Record scope comes from the holder, a student or staff member (`SubjectScopedModel`).
+         */
+        post: operations["issued_certificates_:render_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/issued-certificates/{id}:revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Revoke a certificate and its duplicates
+         * @description Record scope comes from the holder, a student or staff member (`SubjectScopedModel`).
+         */
+        post: operations["issued_certificates_:revoke_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7420,6 +8592,104 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/my-certificates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Always the caller's own students, however wide the scope their key was granted at. */
+        get: operations["my_certificates_list"];
+        put?: never;
+        /**
+         * Ask the school for a certificate
+         * @description Always the caller's own students, however wide the scope their key was granted at.
+         */
+        post: operations["my_certificates_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/my-certificates/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Always the caller's own students, however wide the scope their key was granted at. */
+        get: operations["my_certificates_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/my-certificates/{id}:cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel an own request the office has not sent for approval
+         * @description Always the caller's own students, however wide the scope their key was granted at.
+         */
+        post: operations["my_certificates_:cancel_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/my-certificates/{id}:download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A signed link to an issued certificate's PDF
+         * @description Always the caller's own students, however wide the scope their key was granted at.
+         */
+        get: operations["my_certificates_:download_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/my-certificates:options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The certificates that can be asked for
+         * @description Only for a student the caller may ask for, paged like every list.
+         */
+        get: operations["my_certificates:options_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/navigation-menus": {
         parameters: {
             query?: never;
@@ -8977,6 +10247,23 @@ export interface paths {
         put?: never;
         /** @description `POST enquiries`: a `website` enquiry, which staff are told about. */
         post: operations["public_admissions_enquiries_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/certificates:verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Check a certificate by the code printed on it */
+        get: operations["public_certificates:verify_retrieve"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -14236,6 +15523,13 @@ export interface components {
          * @enum {string}
          */
         AppliesToEnum: "staff" | "student" | "both";
+        /**
+         * @description * `reports_to` - The subject's manager
+         *     * `role` - A holder of a role
+         *     * `any` - Any holder of the approve key
+         * @enum {string}
+         */
+        ApprovalStepKindEnum: "reports_to" | "role" | "any";
         /** @description `POST /admission-decisions/{id}:approve`. */
         ApproveDecision: {
             /** @default  */
@@ -14917,8 +16211,200 @@ export interface components {
          * @enum {string}
          */
         CatalogueExportFormatEnum: "csv" | "xlsx";
+        /** @description One step of the chain: who it waits for, and its decision. */
+        CertificateApproval: {
+            /** Format: uuid */
+            readonly id: string;
+            /** @description 1-based step order. */
+            readonly level: number;
+            readonly step_kind: components["schemas"]["ApprovalStepKindEnum"];
+            /**
+             * Format: uuid
+             * @description roles(id) for a `role` step; copied from the chain.
+             */
+            readonly assignee_role_id: string | null;
+            /**
+             * Format: uuid
+             * @description users(id); filled when the step becomes current.
+             */
+            readonly assignee_user_id: string | null;
+            readonly assignee_name: string | null;
+            /**
+             * Format: uuid
+             * @description users(id); set on decision, never a preparer.
+             */
+            readonly approver_id: string | null;
+            readonly approver_name: string | null;
+            readonly decision: components["schemas"]["LeaveApprovalDecisionEnum"];
+            /** Format: date-time */
+            readonly decided_at: string | null;
+            readonly note: string;
+            /** @description True when a rejection or a cancellation ended the step before anybody decided it. False on a step skipped because nobody could decide it. */
+            readonly is_closed: boolean;
+        };
+        /** @description A document waiting for the caller, and which of its steps is theirs. */
+        CertificateApprovalQueue: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: uuid */
+            readonly document_template_id: string;
+            readonly template_name: string;
+            readonly template_code: string;
+            readonly category: components["schemas"]["CertificateCategoryEnum"];
+            readonly subject_type: components["schemas"]["CertificateSubjectTypeEnum"];
+            /** Format: uuid */
+            readonly student_id: string | null;
+            /** Format: uuid */
+            readonly staff_id: string | null;
+            /** @description Blank for a document about neither a student nor a staff member. */
+            readonly subject_name: string;
+            readonly purpose: string;
+            readonly status: components["schemas"]["GeneratedDocumentStatusEnum"];
+            /** @description A student or guardian (`created_by`) asked for it through the portal. */
+            readonly requested_in_portal: boolean;
+            /** @description Keys of the required fields that are still blank, as on a new portal request. */
+            readonly missing_fields: string[];
+            readonly rejection_reason: string;
+            /** @description Required once the document was submitted. */
+            readonly cancel_reason: string;
+            /**
+             * Format: uuid
+             * @description users(id) of the final approver; never a preparer.
+             */
+            readonly approved_by: string | null;
+            /** Format: date-time */
+            readonly approved_at: string | null;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+            /** @description 1-based level of the open step. */
+            readonly current_level: number | null;
+            /** @description How many steps the chain has. */
+            readonly level_count: number;
+        };
+        /** @description A role an approval chain step may name. */
+        CertificateApproverRole: {
+            /** Format: uuid */
+            readonly id: string;
+            readonly name: string;
+        };
+        CertificateBulkApproveResult: {
+            results: components["schemas"]["DocumentBulkOutcome"][];
+        };
+        /**
+         * @description * `approved` - approved
+         *     * `pending_approval` - waiting for its next step
+         *     * `issued` - issued
+         *     * `refused` - refused
+         *     * `not_found` - not found
+         *     * `failed` - failed
+         * @enum {string}
+         */
+        CertificateBulkOutcomeEnum: "approved" | "pending_approval" | "issued" | "refused" | "not_found" | "failed";
+        CertificateBulkSubmitResult: {
+            results: components["schemas"]["DocumentBulkOutcome"][];
+        };
+        /**
+         * @description * `bonafide` - Bonafide certificate
+         *     * `transfer_certificate` - Transfer certificate
+         *     * `character_certificate` - Character certificate
+         *     * `staff_experience_letter` - Experience letter
+         *     * `staff_appointment_letter` - Appointment letter
+         *     * `staff_noc` - No objection certificate
+         *     * `custom` - Custom
+         * @enum {string}
+         */
+        CertificateCategoryEnum: "bonafide" | "transfer_certificate" | "character_certificate" | "staff_experience_letter" | "staff_appointment_letter" | "staff_noc" | "custom";
+        CertificateDownload: {
+            /** Format: uri */
+            download_url: string;
+        };
+        /**
+         * @description * `start` - Start
+         *     * `center` - Centre
+         *     * `end` - End
+         * @enum {string}
+         */
+        CertificateHeaderAlignEnum: "start" | "center" | "end";
+        CertificateIssue: {
+            /** Format: date-time */
+            expires_at?: string | null;
+        };
+        CertificateMergeField: {
+            readonly key: string;
+            readonly label: string;
+            /**
+             * @description Null: usable on every template.
+             *
+             *     * `student` - Student
+             *     * `staff` - Staff
+             *     * `other` - Other
+             */
+            readonly subject_type: components["schemas"]["CertificateSubjectTypeEnum"] | null;
+            readonly sample: string;
+        };
+        /**
+         * @description * `record` - Record
+         *     * `manual` - Manual
+         * @enum {string}
+         */
+        CertificateMergeFieldSourceEnum: "record" | "manual";
+        /**
+         * @description * `approver` - The approver's name
+         *     * `fixed` - A fixed name
+         * @enum {string}
+         */
+        CertificateNameSourceEnum: "approver" | "fixed";
+        /**
+         * @description * `portrait` - Portrait
+         *     * `landscape` - Landscape
+         * @enum {string}
+         */
+        CertificateOrientationEnum: "portrait" | "landscape";
+        /**
+         * @description * `A4` - A4
+         *     * `Letter` - Letter
+         * @enum {string}
+         */
+        CertificatePaperSizeEnum: "A4" | "Letter";
+        /** @description 202: the certificate exists, and `GET /jobs/{job_id}` follows its PDF. */
+        CertificateRenderAccepted: {
+            /** Format: uuid */
+            job_id: string;
+            status: string;
+            certificate: components["schemas"]["IssuedCertificate"];
+        };
+        CertificateRevoke: {
+            /**
+             * @description Required. Shown only to holders of `certificates.revocation.view`.
+             * @default
+             */
+            reason: string;
+        };
+        /** @description `GET /certificate-settings`: the effective values, defaults applied. */
+        CertificateSettings: {
+            readonly default_approval_chain: components["schemas"]["ChainStep"][];
+            /** @description True: a transfer certificate is refused while the student owes fees. */
+            readonly tc_requires_clear_dues: boolean;
+        };
+        /**
+         * @description * `student` - Student
+         *     * `staff` - Staff
+         *     * `other` - Other
+         * @enum {string}
+         */
+        CertificateSubjectTypeEnum: "student" | "staff" | "other";
+        /**
+         * @description * `draft` - Draft
+         *     * `active` - Active
+         *     * `superseded` - Superseded
+         *     * `deactivated` - Deactivated
+         * @enum {string}
+         */
+        CertificateTemplateStatusEnum: "draft" | "active" | "superseded" | "deactivated";
         ChainStep: {
-            kind: components["schemas"]["LeaveApprovalStepKindEnum"];
+            kind: components["schemas"]["ApprovalStepKindEnum"];
             /** Format: uuid */
             role_id?: string;
         };
@@ -15515,6 +17001,73 @@ export interface components {
             value: string;
             keep_after_verification: boolean;
         };
+        DocumentApprove: {
+            /** @description The step the user saw. A document that has moved to another step is a 409. */
+            level: number;
+            /** @default  */
+            note: string;
+        };
+        DocumentBulkApprove: {
+            items: components["schemas"]["DocumentBulkApproveItem"][];
+            /** @default  */
+            note: string;
+        };
+        /** @description One document to approve, with the step the user saw. */
+        DocumentBulkApproveItem: {
+            /** Format: uuid */
+            id: string;
+            /** @description The step the user saw. A document that has moved to another step is a 409. */
+            level: number;
+        };
+        /**
+         * @description `section_id`, `class_id` or `student_ids` for a student template, `department_id` or
+         *     `staff_ids` for a staff one. The typed values are the same for everybody.
+         */
+        DocumentBulkGenerate: {
+            purpose?: string;
+            /** @description Values of the template's manual fields, by key, such as manual.conduct. */
+            manual?: {
+                [key: string]: string;
+            };
+            /** Format: uuid */
+            document_template_id: string;
+            /** Format: uuid */
+            section_id?: string;
+            /** Format: uuid */
+            class_id?: string;
+            /** Format: uuid */
+            department_id?: string;
+            student_ids?: string[];
+            staff_ids?: string[];
+        };
+        /**
+         * @description 202: `GET /jobs/{job_id}` follows it. Its result counts the drafts made and lists each
+         *     person without one under `failures`, with `subject_id`, `code` and `message`. A job that stops
+         *     part-way fails, and its result then holds only `total` and `generated`.
+         */
+        DocumentBulkGenerateAccepted: {
+            /** Format: uuid */
+            job_id: string;
+            status: string;
+        };
+        DocumentBulkIds: {
+            ids: string[];
+        };
+        DocumentBulkIssueResult: {
+            results: components["schemas"]["DocumentBulkOutcome"][];
+            /**
+             * Format: uuid
+             * @description `GET /jobs/{render_job_id}` follows the PDFs. Null when nothing was issued.
+             */
+            render_job_id: string | null;
+        };
+        DocumentBulkOutcome: {
+            /** Format: uuid */
+            id: string;
+            outcome: components["schemas"]["CertificateBulkOutcomeEnum"];
+            code: string | null;
+            message: string | null;
+        };
         DocumentDetail: {
             /** Format: uuid */
             document_id: string;
@@ -15522,6 +17075,85 @@ export interface components {
             document_type: string;
             /** Format: date */
             expires_at: string | null;
+        };
+        DocumentReassign: {
+            /** @description The step the user saw. A document that has moved to another step is a 409. */
+            level: number;
+            /** Format: uuid */
+            assignee_user_id: string;
+            /** @default  */
+            reason: string;
+        };
+        DocumentReject: {
+            /** @description The step the user saw. A document that has moved to another step is a 409. */
+            level: number;
+            /** @description Shown to whoever asked for the document. A rejection is final. */
+            reason: string;
+        };
+        DocumentTemplate: {
+            /** Format: uuid */
+            readonly id: string;
+            name: string;
+            code: string;
+            category: components["schemas"]["CertificateCategoryEnum"];
+            subject_type: components["schemas"]["CertificateSubjectTypeEnum"];
+            /** @description HTML with {{merge.field}} placeholders; disallowed markup is removed. */
+            body_html: string;
+            merge_fields?: components["schemas"]["TemplateMergeField"][];
+            paper_size?: components["schemas"]["CertificatePaperSizeEnum"];
+            orientation?: components["schemas"]["CertificateOrientationEnum"];
+            header_config?: components["schemas"]["TemplateHeader"];
+            signatory_config?: components["schemas"]["TemplateSignatory"][];
+            /** @description Blank: the school's default language. */
+            locale?: string;
+            readonly version: number;
+            readonly status: components["schemas"]["CertificateTemplateStatusEnum"];
+            /** @description False is allowed for bonafide certificates only. */
+            requires_approval?: boolean;
+            /** @description Null: the school's default chain. */
+            approval_chain?: components["schemas"]["ChainStep"][] | null;
+            /** @description Student templates: one active certificate per student and session. */
+            one_per_session?: boolean;
+            /** @description Students and guardians may ask for it. */
+            requestable_in_portal?: boolean;
+            /** @description Blank: the default serial format. */
+            serial_format?: string;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+        };
+        /** @description A list row: everything but the body, which can be 100 KB. */
+        DocumentTemplateList: {
+            /** Format: uuid */
+            readonly id: string;
+            name: string;
+            code: string;
+            category: components["schemas"]["CertificateCategoryEnum"];
+            subject_type: components["schemas"]["CertificateSubjectTypeEnum"];
+            merge_fields?: components["schemas"]["TemplateMergeField"][];
+            paper_size?: components["schemas"]["CertificatePaperSizeEnum"];
+            orientation?: components["schemas"]["CertificateOrientationEnum"];
+            header_config?: components["schemas"]["TemplateHeader"];
+            signatory_config?: components["schemas"]["TemplateSignatory"][];
+            /** @description Blank: the school's default language. */
+            locale?: string;
+            readonly version: number;
+            readonly status: components["schemas"]["CertificateTemplateStatusEnum"];
+            /** @description False is allowed for bonafide certificates only. */
+            requires_approval?: boolean;
+            /** @description Null: the school's default chain. */
+            approval_chain?: components["schemas"]["ChainStep"][] | null;
+            /** @description Student templates: one active certificate per student and session. */
+            one_per_session?: boolean;
+            /** @description Students and guardians may ask for it. */
+            requestable_in_portal?: boolean;
+            /** @description Blank: the default serial format. */
+            serial_format?: string;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
         };
         /**
          * @description * `birth_certificate` - Birth certificate
@@ -15623,6 +17255,11 @@ export interface components {
             /** @description Per-cell note, e.g. "double period". */
             notes?: string | null;
             readonly substitution: components["schemas"]["SlotSubstitution"] | null;
+        };
+        EligibleApprover: {
+            /** Format: uuid */
+            id: string;
+            name: string | null;
         };
         EmergencyContact: {
             /** Format: uuid */
@@ -16670,6 +18307,119 @@ export interface components {
             /** Format: uuid */
             term?: string | null;
         };
+        /** @description One document. The queryset joins its template, student and staff member. */
+        GeneratedDocument: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: uuid */
+            readonly document_template_id: string;
+            readonly template_name: string;
+            readonly template_code: string;
+            readonly category: components["schemas"]["CertificateCategoryEnum"];
+            readonly subject_type: components["schemas"]["CertificateSubjectTypeEnum"];
+            /** Format: uuid */
+            readonly student_id: string | null;
+            /** Format: uuid */
+            readonly staff_id: string | null;
+            /** @description Blank for a document about neither a student nor a staff member. */
+            readonly subject_name: string;
+            readonly purpose: string;
+            readonly status: components["schemas"]["GeneratedDocumentStatusEnum"];
+            /** @description A student or guardian (`created_by`) asked for it through the portal. */
+            readonly requested_in_portal: boolean;
+            /** @description Keys of the required fields that are still blank, as on a new portal request. */
+            readonly missing_fields: string[];
+            readonly rejection_reason: string;
+            /** @description Required once the document was submitted. */
+            readonly cancel_reason: string;
+            /** @description The value of each merge field. The document's date is set when it is issued. */
+            readonly merge_data: {
+                [key: string]: string;
+            };
+            /** @description users(id) of everyone who created or edited it; append-only. */
+            readonly preparer_ids: string[];
+            /** @description The approval steps in order; none on a draft. */
+            readonly approvals: components["schemas"]["CertificateApproval"][];
+            /**
+             * Format: uuid
+             * @description users(id) of the final approver; never a preparer.
+             */
+            readonly approved_by: string | null;
+            /** Format: date-time */
+            readonly approved_at: string | null;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+        };
+        GeneratedDocumentCancel: {
+            /**
+             * @description Required once the document was sent for approval, and for a portal request that someone other than its requester cancels, whose family sees it.
+             * @default
+             */
+            reason: string;
+        };
+        /** @description `student_id` for a student template, `staff_id` for a staff one, neither for any other. */
+        GeneratedDocumentCreate: {
+            purpose?: string;
+            /** @description Values of the template's manual fields, by key, such as manual.conduct. */
+            manual?: {
+                [key: string]: string;
+            };
+            /** Format: uuid */
+            document_template_id: string;
+            /** Format: uuid */
+            student_id?: string | null;
+            /** Format: uuid */
+            staff_id?: string | null;
+        };
+        /** @description A list row: no printed values, which hold personal details, and no approval steps. */
+        GeneratedDocumentList: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: uuid */
+            readonly document_template_id: string;
+            readonly template_name: string;
+            readonly template_code: string;
+            readonly category: components["schemas"]["CertificateCategoryEnum"];
+            readonly subject_type: components["schemas"]["CertificateSubjectTypeEnum"];
+            /** Format: uuid */
+            readonly student_id: string | null;
+            /** Format: uuid */
+            readonly staff_id: string | null;
+            /** @description Blank for a document about neither a student nor a staff member. */
+            readonly subject_name: string;
+            readonly purpose: string;
+            readonly status: components["schemas"]["GeneratedDocumentStatusEnum"];
+            /** @description A student or guardian (`created_by`) asked for it through the portal. */
+            readonly requested_in_portal: boolean;
+            /** @description Keys of the required fields that are still blank, as on a new portal request. */
+            readonly missing_fields: string[];
+            readonly rejection_reason: string;
+            /** @description Required once the document was submitted. */
+            readonly cancel_reason: string;
+            /**
+             * Format: uuid
+             * @description users(id) of the final approver; never a preparer.
+             */
+            readonly approved_by: string | null;
+            /** Format: date-time */
+            readonly approved_at: string | null;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+        };
+        /**
+         * @description * `draft` - Draft
+         *     * `pending_approval` - Pending approval
+         *     * `approved` - Approved
+         *     * `rejected` - Rejected
+         *     * `cancelled` - Cancelled
+         *     * `issued` - Issued
+         * @enum {string}
+         */
+        GeneratedDocumentStatusEnum: "draft" | "pending_approval" | "approved" | "rejected" | "cancelled" | "issued";
         /**
          * @description `grade_bands` — one band of a grading scale (§5.5).
          *
@@ -17278,6 +19028,47 @@ export interface components {
         InviteRequest: {
             role_ids?: string[];
         };
+        /** @description A report with no filters. */
+        IssuanceExport: {
+            /**
+             * Format: date
+             * @description First day, in the school's time zone.
+             */
+            start_date: string;
+            /**
+             * Format: date
+             * @description Last day, included.
+             */
+            end_date: string;
+            certificate_type?: components["schemas"]["CertificateCategoryEnum"];
+            /**
+             * Format: uuid
+             * @description Holders in this class in the certificate's session.
+             */
+            class_id?: string;
+            /**
+             * Format: uuid
+             * @description Holders in this section in the certificate's session.
+             */
+            section_id?: string;
+            /**
+             * Format: uuid
+             * @description The user who issued the certificate.
+             */
+            issued_by?: string;
+            /** @default csv */
+            format: components["schemas"]["FormatEnum"];
+        };
+        IssuanceReportRow: {
+            serial_number: string;
+            certificate_type: components["schemas"]["CertificateCategoryEnum"];
+            holder_name: string;
+            /** Format: date */
+            issued_on: string;
+            issued_by: string | null;
+            is_duplicate: boolean;
+            status: components["schemas"]["IssuedCertificateStatusEnum"];
+        };
         IssueCopy: {
             /** Format: uuid */
             member_id: string;
@@ -17296,6 +19087,66 @@ export interface components {
             provider: components["schemas"]["VoucherProviderEnum"];
             validity_days?: number;
         };
+        /**
+         * @description One registry row, for staff. The queryset joins its document and academic session.
+         *
+         *     Who revoked it and why is left out: that needs `certificates.revocation.view`.
+         */
+        IssuedCertificate: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: uuid */
+            readonly document_id: string;
+            /**
+             * @description The template's category, copied at issue.
+             *
+             *     * `bonafide` - Bonafide certificate
+             *     * `transfer_certificate` - Transfer certificate
+             *     * `character_certificate` - Character certificate
+             *     * `staff_experience_letter` - Experience letter
+             *     * `staff_appointment_letter` - Appointment letter
+             *     * `staff_noc` - No objection certificate
+             *     * `custom` - Custom
+             */
+            readonly certificate_type: components["schemas"]["CertificateCategoryEnum"];
+            /** @description The template's code, copied at issue. */
+            readonly template_code: string;
+            /** Format: uuid */
+            readonly student_id: string | null;
+            /** Format: uuid */
+            readonly staff_id: string | null;
+            /** @description The name as printed. */
+            readonly holder_name: string;
+            /** Format: uuid */
+            readonly academic_session_id: string | null;
+            readonly academic_session_name: string | null;
+            /** @description Copied from the template at issue. */
+            readonly one_per_session: boolean;
+            readonly serial_number: string;
+            readonly verification_url: string;
+            /** Format: date-time */
+            readonly issued_at: string;
+            /** Format: uuid */
+            readonly approved_by_id: string | null;
+            readonly approved_by_name: string | null;
+            /** @description Issued from a template that needs no approval. */
+            readonly auto_approved: boolean;
+            /** Format: date-time */
+            readonly expires_at: string | null;
+            readonly is_duplicate: boolean;
+            /** Format: uuid */
+            readonly original_certificate_id: string | null;
+            readonly status: components["schemas"]["IssuedCertificateStatusEnum"];
+            /** Format: date-time */
+            readonly revoked_at: string | null;
+            readonly has_pdf: boolean;
+        };
+        /**
+         * @description * `issued` - Issued
+         *     * `revoked` - Revoked
+         * @enum {string}
+         */
+        IssuedCertificateStatusEnum: "issued" | "revoked";
         /** @description `:reissue-token` → the raw token and the link that carries it, shown once (D5). */
         IssuedToken: {
             readonly token: string;
@@ -17394,13 +19245,6 @@ export interface components {
          * @enum {string}
          */
         LeaveApprovalDecisionEnum: "pending" | "approved" | "rejected" | "skipped";
-        /**
-         * @description * `reports_to` - The subject's manager
-         *     * `role` - A holder of a role
-         *     * `any` - Any holder of the approve key
-         * @enum {string}
-         */
-        LeaveApprovalStepKindEnum: "reports_to" | "role" | "any";
         LeaveBalance: {
             /** Format: uuid */
             readonly id: string;
@@ -18366,6 +20210,52 @@ export interface components {
          * @enum {string}
          */
         ModeEnum: "in_person" | "online";
+        /** @description Leaves out the printed values, who prepared it and who approved it. */
+        MyCertificate: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: uuid */
+            readonly template_id: string;
+            readonly template_name: string;
+            readonly category: components["schemas"]["CertificateCategoryEnum"];
+            /** Format: uuid */
+            readonly student_id: string;
+            readonly student_name: string;
+            readonly purpose: string;
+            readonly status: components["schemas"]["GeneratedDocumentStatusEnum"];
+            readonly rejection_reason: string;
+            /** @description What the office wrote when it cancelled the request. */
+            readonly cancel_reason: string;
+            readonly can_download: boolean;
+            readonly is_revoked: boolean;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+        };
+        MyCertificateCreate: {
+            /** Format: uuid */
+            student_id: string;
+            /** Format: uuid */
+            template_id: string;
+            /** @default  */
+            purpose: string;
+            /** @description Values of the fields the option lists, by key, such as manual.address. */
+            manual?: {
+                [key: string]: string;
+            };
+        };
+        /** @description One certificate that can be asked for, with the fields the requester fills in. */
+        MyCertificateOption: {
+            /** Format: uuid */
+            readonly id: string;
+            readonly name: string;
+            readonly category: components["schemas"]["CertificateCategoryEnum"];
+            /** @description Blank: the school's default language. */
+            readonly locale: string;
+            readonly fields_to_fill: components["schemas"]["RequesterField"][];
+            readonly purpose_required: boolean;
+        };
         /** @description One register the caller marks on a date. The period fields are null in daily mode. */
         MyRegister: {
             /** Format: uuid */
@@ -18893,6 +20783,28 @@ export interface components {
                 };
             };
         };
+        PaginatedCertificateApprovalQueueList: {
+            data?: components["schemas"]["CertificateApprovalQueue"][];
+            meta?: {
+                pagination?: {
+                    page?: number;
+                    page_size?: number;
+                    total_count?: number;
+                    total_pages?: number;
+                };
+            };
+        };
+        PaginatedCertificateApproverRoleList: {
+            data?: components["schemas"]["CertificateApproverRole"][];
+            meta?: {
+                pagination?: {
+                    page?: number;
+                    page_size?: number;
+                    total_count?: number;
+                    total_pages?: number;
+                };
+            };
+        };
         PaginatedClassList: {
             data?: components["schemas"]["Class"][];
             meta?: {
@@ -18976,6 +20888,17 @@ export interface components {
                     next_cursor?: string | null;
                     previous_cursor?: string | null;
                     page_size?: number;
+                };
+            };
+        };
+        PaginatedDocumentTemplateListList: {
+            data?: components["schemas"]["DocumentTemplateList"][];
+            meta?: {
+                pagination?: {
+                    page?: number;
+                    page_size?: number;
+                    total_count?: number;
+                    total_pages?: number;
                 };
             };
         };
@@ -19175,6 +21098,17 @@ export interface components {
                 };
             };
         };
+        PaginatedGeneratedDocumentListList: {
+            data?: components["schemas"]["GeneratedDocumentList"][];
+            meta?: {
+                pagination?: {
+                    page?: number;
+                    page_size?: number;
+                    total_count?: number;
+                    total_pages?: number;
+                };
+            };
+        };
         PaginatedGradingScaleList: {
             data?: components["schemas"]["GradingScale"][];
             meta?: {
@@ -19209,6 +21143,17 @@ export interface components {
         };
         PaginatedInterviewWithActionsList: {
             data?: components["schemas"]["InterviewWithActions"][];
+            meta?: {
+                pagination?: {
+                    page?: number;
+                    page_size?: number;
+                    total_count?: number;
+                    total_pages?: number;
+                };
+            };
+        };
+        PaginatedIssuedCertificateList: {
+            data?: components["schemas"]["IssuedCertificate"][];
             meta?: {
                 pagination?: {
                     page?: number;
@@ -19362,6 +21307,28 @@ export interface components {
                     next_cursor?: string | null;
                     previous_cursor?: string | null;
                     page_size?: number;
+                };
+            };
+        };
+        PaginatedMyCertificateList: {
+            data?: components["schemas"]["MyCertificate"][];
+            meta?: {
+                pagination?: {
+                    page?: number;
+                    page_size?: number;
+                    total_count?: number;
+                    total_pages?: number;
+                };
+            };
+        };
+        PaginatedMyCertificateOptionList: {
+            data?: components["schemas"]["MyCertificateOption"][];
+            meta?: {
+                pagination?: {
+                    page?: number;
+                    page_size?: number;
+                    total_count?: number;
+                    total_pages?: number;
                 };
             };
         };
@@ -20124,6 +22091,16 @@ export interface components {
             /** Format: date-time */
             readonly updated_at?: string;
         };
+        /**
+         * @description `PATCH /certificate-settings`: any subset of the keys.
+         *
+         *     A null chain returns to the default, one step that any approver may decide. The default
+         *     chain never has a `reports_to` step, because it also covers students.
+         */
+        PatchedCertificateSettingsUpdate: {
+            default_approval_chain?: components["schemas"]["ChainStep"][] | null;
+            tc_requires_clear_dues?: boolean;
+        };
         PatchedClass: {
             /** Format: uuid */
             readonly id?: string;
@@ -20251,6 +22228,44 @@ export interface components {
             reason?: string | null;
             /** Format: uuid */
             readonly approved_by?: string | null;
+            /** Format: date-time */
+            readonly created_at?: string;
+            /** Format: date-time */
+            readonly updated_at?: string;
+        };
+        /**
+         * @description `PATCH`: any subset of the keys, each key complete.
+         *
+         *     Not DRF's `partial`, which would also drop the required keys and the defaults inside
+         *     `merge_fields`, `header_config` and `signatory_config`.
+         */
+        PatchedDocumentTemplateUpdate: {
+            /** Format: uuid */
+            readonly id?: string;
+            name?: string;
+            code?: string;
+            category?: components["schemas"]["CertificateCategoryEnum"];
+            subject_type?: components["schemas"]["CertificateSubjectTypeEnum"];
+            body_html?: string;
+            merge_fields?: components["schemas"]["TemplateMergeField"][];
+            paper_size?: components["schemas"]["CertificatePaperSizeEnum"];
+            orientation?: components["schemas"]["CertificateOrientationEnum"];
+            header_config?: components["schemas"]["TemplateHeader"];
+            signatory_config?: components["schemas"]["TemplateSignatory"][];
+            /** @description Blank: the school's default language. */
+            locale?: string;
+            readonly version?: number;
+            readonly status?: components["schemas"]["CertificateTemplateStatusEnum"];
+            /** @description False is allowed for bonafide certificates only. */
+            requires_approval?: boolean;
+            /** @description Null: the school's default chain. */
+            approval_chain?: components["schemas"]["ChainStep"][] | null;
+            /** @description Student templates: one active certificate per student and session. */
+            one_per_session?: boolean;
+            /** @description Students and guardians may ask for it. */
+            requestable_in_portal?: boolean;
+            /** @description Blank: the default serial format. */
+            serial_format?: string;
             /** Format: date-time */
             readonly created_at?: string;
             /** Format: date-time */
@@ -20643,6 +22658,14 @@ export interface components {
             embed_url?: string;
             caption?: string;
             alt_text?: string;
+        };
+        /** @description `manual` changes only the fields it names; a blank value clears one. */
+        PatchedGeneratedDocumentUpdate: {
+            purpose?: string;
+            /** @description Values of the template's manual fields, by key, such as manual.conduct. */
+            manual?: {
+                [key: string]: string;
+            };
         };
         /**
          * @description `grade_bands` — one band of a grading scale (§5.5).
@@ -21786,6 +23809,16 @@ export interface components {
          * @enum {string}
          */
         PaymentStatusEnum: "pending" | "confirmed" | "failed" | "reversed";
+        PendingAgeingReportRow: {
+            template_name: string;
+            certificate_type: components["schemas"]["CertificateCategoryEnum"];
+            holder_name: string;
+            current_level: number | null;
+            level_count: number;
+            /** Format: date */
+            submitted_on: string;
+            days_waiting: number;
+        };
         /**
          * @description `periods` — one slot of the bell schedule (§5.1).
          *
@@ -22258,6 +24291,26 @@ export interface components {
             id: string;
             name: string;
         };
+        /** @description No serial, reason, duplicate mark or id: each would tell more than the check needs. */
+        PublicCertificate: {
+            certificate_type: components["schemas"]["CertificateCategoryEnum"];
+            /** @description Blank for a certificate about nobody. */
+            holder_name: string;
+            /**
+             * Format: date
+             * @description The issue date in the school's time zone.
+             */
+            issued_on: string;
+            status: components["schemas"]["PublicCertificateStatusEnum"];
+            school_name: string;
+        };
+        /**
+         * @description * `valid` - Valid
+         *     * `expired` - Expired
+         *     * `revoked` - Revoked
+         * @enum {string}
+         */
+        PublicCertificateStatusEnum: "valid" | "expired" | "revoked";
         PublicClass: {
             /** Format: uuid */
             id: string;
@@ -22751,6 +24804,21 @@ export interface components {
          * @enum {string}
          */
         QuestionTypeEnum: "mcq" | "true_false" | "short_answer" | "long_answer" | "fill_blank" | "numerical";
+        /** @description A report with no filters. */
+        RangeExport: {
+            /**
+             * Format: date
+             * @description First day, in the school's time zone.
+             */
+            start_date: string;
+            /**
+             * Format: date
+             * @description Last day, included.
+             */
+            end_date: string;
+            /** @default csv */
+            format: components["schemas"]["FormatEnum"];
+        };
         /** @description `:suspend` and `:restore`: a reason is required (§11), and audited. */
         Reason: {
             reason: string;
@@ -22935,6 +25003,11 @@ export interface components {
             published: number;
             published_ids: string[];
         };
+        /** @description A report with no filters. */
+        ReportExport: {
+            /** @default csv */
+            format: components["schemas"]["FormatEnum"];
+        };
         /** @description ⚿ `POST /refunds` — §7.3 step one. */
         RequestRefund: {
             /** Format: uuid */
@@ -22942,6 +25015,11 @@ export interface components {
             /** Format: decimal */
             amount: string;
             reason: string;
+        };
+        RequesterField: {
+            key: string;
+            label: string;
+            required: boolean;
         };
         /** @description `POST /interviews/{id}:reschedule`: a new time; anything left out is carried over. */
         RescheduleInterview: {
@@ -23110,6 +25188,17 @@ export interface components {
         };
         ReviewApplication: {
             review_notes?: string;
+        };
+        RevocationReportRow: {
+            serial_number: string;
+            certificate_type: components["schemas"]["CertificateCategoryEnum"];
+            holder_name: string;
+            /** Format: date */
+            issued_on: string;
+            /** Format: date */
+            revoked_on: string;
+            revoked_by: string | null;
+            reason: string;
         };
         /** @description `rooms` — physical rooms, labs and halls (§5.4). */
         Room: {
@@ -23727,7 +25816,7 @@ export interface components {
             readonly id: string;
             /** @description 1-based step order. */
             readonly level: number;
-            readonly step_kind: components["schemas"]["LeaveApprovalStepKindEnum"] | null;
+            readonly step_kind: components["schemas"]["ApprovalStepKindEnum"] | null;
             /**
              * Format: uuid
              * @description roles(id) for a `role` step; copied from the chain.
@@ -24800,6 +26889,93 @@ export interface components {
          * @enum {string}
          */
         TeacherSubstitutionStatusEnum: "proposed" | "confirmed" | "declined" | "completed" | "cancelled";
+        /** @description AI-drafted wording for the editor. `ai_generated` is always true, and nothing is saved. */
+        TemplateDraft: {
+            body_html: string;
+            /** @description The fields the wording uses, as a save must declare them. */
+            merge_fields: components["schemas"]["TemplateMergeField"][];
+            model: string;
+            prompt_version: string;
+            /** Format: uuid */
+            ai_request_id: string;
+            ai_generated: boolean;
+        };
+        TemplateDraftMeta: {
+            budget_warning: boolean;
+        };
+        TemplateDraftRequest: {
+            category: components["schemas"]["CertificateCategoryEnum"];
+            subject_type: components["schemas"]["CertificateSubjectTypeEnum"];
+            /** @description Blank: the school's default language. */
+            locale?: string;
+            /** @description What the wording should say. Sent to the AI provider, so leave out names. */
+            instructions: string;
+        };
+        TemplateDraftResponse: {
+            data: components["schemas"]["TemplateDraft"];
+            meta: components["schemas"]["TemplateDraftMeta"];
+        };
+        TemplateHeader: {
+            /** @default true */
+            show_logo: boolean;
+            /** @default true */
+            show_school_name: boolean;
+            /** @default  */
+            title: string;
+            /** @default  */
+            subtitle: string;
+            /** @default center */
+            align: components["schemas"]["CertificateHeaderAlignEnum"];
+        };
+        TemplateMergeField: {
+            key: string;
+            /**
+             * @description Needed for a manual field; a record field's label comes from the catalogue.
+             * @default
+             */
+            label: string;
+            readonly source: components["schemas"]["CertificateMergeFieldSourceEnum"];
+            /** @default true */
+            required: boolean;
+            /**
+             * @description Manual fields: the student or guardian may enter it.
+             * @default false
+             */
+            requester_may_fill: boolean;
+        };
+        TemplateSignatory: {
+            title: string;
+            name_source: components["schemas"]["CertificateNameSourceEnum"];
+            /** @default  */
+            name: string;
+            /**
+             * Format: uuid
+             * @description A certificates.signature upload; for a fixed name only.
+             */
+            signature_file_id?: string | null;
+        };
+        TemplateStarter: {
+            readonly code: string;
+            readonly name: string;
+            readonly category: components["schemas"]["CertificateCategoryEnum"];
+            readonly subject_type: components["schemas"]["CertificateSubjectTypeEnum"];
+            readonly body_html: string;
+            readonly merge_fields: components["schemas"]["TemplateMergeField"][];
+            readonly header_config: components["schemas"]["TemplateHeader"];
+            readonly signatory_config: components["schemas"]["TemplateSignatory"][];
+        };
+        TemplateUsageReportRow: {
+            template_name: string;
+            template_code: string;
+            certificate_type: components["schemas"]["CertificateCategoryEnum"];
+            /** @description Blank: the school's default language. */
+            locale: string;
+            version: number;
+            /** @description Documents made, duplicates included. */
+            generated_count: number;
+            /** @description Those of them that were issued. */
+            issued_count: number;
+        };
         /** @description A school as the console shows it: identity, contact and lifecycle columns. */
         Tenant: {
             /** Format: uuid */
@@ -28422,6 +30598,474 @@ export interface operations {
             };
         };
     };
+    certificate_approvals_list: {
+        parameters: {
+            query?: {
+                /**
+                 * @description * `bonafide` - Bonafide certificate
+                 *     * `transfer_certificate` - Transfer certificate
+                 *     * `character_certificate` - Character certificate
+                 *     * `staff_experience_letter` - Experience letter
+                 *     * `staff_appointment_letter` - Appointment letter
+                 *     * `staff_noc` - No objection certificate
+                 *     * `custom` - Custom
+                 */
+                category?: "bonafide" | "character_certificate" | "custom" | "staff_appointment_letter" | "staff_experience_letter" | "staff_noc" | "transfer_certificate";
+                document_template_id?: string;
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                requested_in_portal?: boolean;
+                /** @description A search term. */
+                search?: string;
+                staff_id?: string;
+                /**
+                 * @description * `draft` - Draft
+                 *     * `pending_approval` - Pending approval
+                 *     * `approved` - Approved
+                 *     * `rejected` - Rejected
+                 *     * `cancelled` - Cancelled
+                 *     * `issued` - Issued
+                 */
+                status?: "approved" | "cancelled" | "draft" | "issued" | "pending_approval" | "rejected";
+                student_id?: string;
+                /**
+                 * @description * `student` - Student
+                 *     * `staff` - Staff
+                 *     * `other` - Other
+                 */
+                subject_type?: "other" | "staff" | "student";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedCertificateApprovalQueueList"];
+                };
+            };
+        };
+    };
+    certificate_approvals_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this generated document. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GeneratedDocument"];
+                };
+            };
+        };
+    };
+    "certificate_approvals_:preview_retrieve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+        };
+    };
+    certificate_merge_fields_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertificateMergeField"][];
+                };
+            };
+        };
+    };
+    certificate_reports_issuance_list: {
+        parameters: {
+            query: {
+                /**
+                 * @description * `bonafide` - Bonafide certificate
+                 *     * `transfer_certificate` - Transfer certificate
+                 *     * `character_certificate` - Character certificate
+                 *     * `staff_experience_letter` - Experience letter
+                 *     * `staff_appointment_letter` - Appointment letter
+                 *     * `staff_noc` - No objection certificate
+                 *     * `custom` - Custom
+                 */
+                certificate_type?: "bonafide" | "transfer_certificate" | "character_certificate" | "staff_experience_letter" | "staff_appointment_letter" | "staff_noc" | "custom";
+                /** @description Holders in this class in the certificate's session. */
+                class_id?: string;
+                /** @description Last day, included. */
+                end_date: string;
+                /** @description The user who issued the certificate. */
+                issued_by?: string;
+                /** @description Holders in this section in the certificate's session. */
+                section_id?: string;
+                /** @description First day, in the school's time zone. */
+                start_date: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IssuanceReportRow"][];
+                };
+            };
+            /** @description A job resource; poll GET /jobs/{id}. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "certificate_reports_issuance_exports_:download_retrieve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertificateDownload"];
+                };
+            };
+        };
+    };
+    "certificate_reports_issuance:export_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IssuanceExport"];
+            };
+        };
+        responses: {
+            /** @description A job resource; poll GET /jobs/{id}. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    certificate_reports_pending_ageing_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PendingAgeingReportRow"][];
+                };
+            };
+            /** @description A job resource; poll GET /jobs/{id}. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "certificate_reports_pending_ageing_exports_:download_retrieve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertificateDownload"];
+                };
+            };
+        };
+    };
+    "certificate_reports_pending_ageing:export_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ReportExport"];
+            };
+        };
+        responses: {
+            /** @description A job resource; poll GET /jobs/{id}. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    certificate_reports_revocations_list: {
+        parameters: {
+            query: {
+                /** @description Last day, included. */
+                end_date: string;
+                /** @description First day, in the school's time zone. */
+                start_date: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RevocationReportRow"][];
+                };
+            };
+            /** @description A job resource; poll GET /jobs/{id}. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "certificate_reports_revocations_exports_:download_retrieve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertificateDownload"];
+                };
+            };
+        };
+    };
+    "certificate_reports_revocations:export_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RangeExport"];
+            };
+        };
+        responses: {
+            /** @description A job resource; poll GET /jobs/{id}. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    certificate_reports_template_usage_list: {
+        parameters: {
+            query: {
+                /** @description Last day, included. */
+                end_date: string;
+                /** @description First day, in the school's time zone. */
+                start_date: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateUsageReportRow"][];
+                };
+            };
+            /** @description A job resource; poll GET /jobs/{id}. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "certificate_reports_template_usage_exports_:download_retrieve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertificateDownload"];
+                };
+            };
+        };
+    };
+    "certificate_reports_template_usage:export_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RangeExport"];
+            };
+        };
+        responses: {
+            /** @description A job resource; poll GET /jobs/{id}. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    certificate_settings_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertificateSettings"];
+                };
+            };
+        };
+    };
+    certificate_settings_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedCertificateSettingsUpdate"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertificateSettings"];
+                };
+            };
+        };
+    };
     class_subjects_list: {
         parameters: {
             query?: {
@@ -29429,6 +32073,281 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Discount"];
+                };
+            };
+        };
+    };
+    document_template_starters_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateStarter"][];
+                };
+            };
+        };
+    };
+    document_templates_list: {
+        parameters: {
+            query?: {
+                /**
+                 * @description * `bonafide` - Bonafide certificate
+                 *     * `transfer_certificate` - Transfer certificate
+                 *     * `character_certificate` - Character certificate
+                 *     * `staff_experience_letter` - Experience letter
+                 *     * `staff_appointment_letter` - Appointment letter
+                 *     * `staff_noc` - No objection certificate
+                 *     * `custom` - Custom
+                 */
+                category?: "bonafide" | "character_certificate" | "custom" | "staff_appointment_letter" | "staff_experience_letter" | "staff_noc" | "transfer_certificate";
+                code?: string;
+                locale?: string;
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                requestable_in_portal?: boolean;
+                /** @description A search term. */
+                search?: string;
+                /**
+                 * @description * `draft` - Draft
+                 *     * `active` - Active
+                 *     * `superseded` - Superseded
+                 *     * `deactivated` - Deactivated
+                 */
+                status?: "active" | "deactivated" | "draft" | "superseded";
+                /**
+                 * @description * `student` - Student
+                 *     * `staff` - Staff
+                 *     * `other` - Other
+                 */
+                subject_type?: "other" | "staff" | "student";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedDocumentTemplateListList"];
+                };
+            };
+        };
+    };
+    document_templates_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DocumentTemplate"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentTemplate"];
+                };
+            };
+        };
+    };
+    document_templates_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this document template. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentTemplate"];
+                };
+            };
+        };
+    };
+    document_templates_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this document template. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    document_templates_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this document template. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedDocumentTemplateUpdate"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentTemplate"];
+                };
+            };
+        };
+    };
+    "document_templates_:activate_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentTemplate"];
+                };
+            };
+        };
+    };
+    "document_templates_:new_version_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentTemplate"];
+                };
+            };
+        };
+    };
+    "document_templates_:preview_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+        };
+    };
+    document_templates_approver_roles_list: {
+        parameters: {
+            query?: {
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedCertificateApproverRoleList"];
+                };
+            };
+        };
+    };
+    "document_templates:draft_with_ai_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TemplateDraftRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateDraftResponse"];
                 };
             };
         };
@@ -32080,6 +34999,423 @@ export interface operations {
             };
         };
     };
+    generated_documents_list: {
+        parameters: {
+            query?: {
+                /**
+                 * @description * `bonafide` - Bonafide certificate
+                 *     * `transfer_certificate` - Transfer certificate
+                 *     * `character_certificate` - Character certificate
+                 *     * `staff_experience_letter` - Experience letter
+                 *     * `staff_appointment_letter` - Appointment letter
+                 *     * `staff_noc` - No objection certificate
+                 *     * `custom` - Custom
+                 */
+                category?: "bonafide" | "character_certificate" | "custom" | "staff_appointment_letter" | "staff_experience_letter" | "staff_noc" | "transfer_certificate";
+                document_template_id?: string;
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                requested_in_portal?: boolean;
+                /** @description A search term. */
+                search?: string;
+                staff_id?: string;
+                /**
+                 * @description * `draft` - Draft
+                 *     * `pending_approval` - Pending approval
+                 *     * `approved` - Approved
+                 *     * `rejected` - Rejected
+                 *     * `cancelled` - Cancelled
+                 *     * `issued` - Issued
+                 */
+                status?: "approved" | "cancelled" | "draft" | "issued" | "pending_approval" | "rejected";
+                student_id?: string;
+                /**
+                 * @description * `student` - Student
+                 *     * `staff` - Staff
+                 *     * `other` - Other
+                 */
+                subject_type?: "other" | "staff" | "student";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedGeneratedDocumentListList"];
+                };
+            };
+        };
+    };
+    generated_documents_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GeneratedDocumentCreate"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GeneratedDocument"];
+                };
+            };
+        };
+    };
+    generated_documents_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this generated document. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GeneratedDocument"];
+                };
+            };
+        };
+    };
+    generated_documents_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this generated document. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedGeneratedDocumentUpdate"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GeneratedDocument"];
+                };
+            };
+        };
+    };
+    generated_documents_eligible_approvers_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EligibleApprover"][];
+                };
+            };
+        };
+    };
+    "generated_documents_:approve_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DocumentApprove"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GeneratedDocument"];
+                };
+            };
+        };
+    };
+    "generated_documents_:cancel_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["GeneratedDocumentCancel"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GeneratedDocument"];
+                };
+            };
+        };
+    };
+    "generated_documents_:issue_create": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A repeat with the same key within 24 hours gets the first answer again. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CertificateIssue"];
+            };
+        };
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertificateRenderAccepted"];
+                };
+            };
+        };
+    };
+    "generated_documents_:preview_retrieve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+        };
+    };
+    "generated_documents_:reassign_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DocumentReassign"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GeneratedDocument"];
+                };
+            };
+        };
+    };
+    "generated_documents_:reject_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DocumentReject"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GeneratedDocument"];
+                };
+            };
+        };
+    };
+    "generated_documents_:submit_for_approval_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GeneratedDocument"];
+                };
+            };
+        };
+    };
+    "generated_documents:bulk_approve_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DocumentBulkApprove"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertificateBulkApproveResult"];
+                };
+            };
+        };
+    };
+    "generated_documents:bulk_generate_create": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A repeat with the same key within 24 hours gets the first answer again. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DocumentBulkGenerate"];
+            };
+        };
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentBulkGenerateAccepted"];
+                };
+            };
+        };
+    };
+    "generated_documents:bulk_issue_create": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A repeat with the same key within 24 hours gets the first answer again. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DocumentBulkIds"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentBulkIssueResult"];
+                };
+            };
+        };
+    };
+    "generated_documents:bulk_submit_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DocumentBulkIds"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertificateBulkSubmitResult"];
+                };
+            };
+        };
+    };
     grading_scales_list: {
         parameters: {
             query?: {
@@ -33059,6 +36395,179 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Interview"];
+                };
+            };
+        };
+    };
+    issued_certificates_list: {
+        parameters: {
+            query?: {
+                academic_session_id?: string;
+                /**
+                 * @description The template's category, copied at issue.
+                 *
+                 *     * `bonafide` - Bonafide certificate
+                 *     * `transfer_certificate` - Transfer certificate
+                 *     * `character_certificate` - Character certificate
+                 *     * `staff_experience_letter` - Experience letter
+                 *     * `staff_appointment_letter` - Appointment letter
+                 *     * `staff_noc` - No objection certificate
+                 *     * `custom` - Custom
+                 */
+                certificate_type?: "bonafide" | "character_certificate" | "custom" | "staff_appointment_letter" | "staff_experience_letter" | "staff_noc" | "transfer_certificate";
+                issued_at__gte?: string;
+                issued_at__lte?: string;
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                /** @description A search term. */
+                search?: string;
+                staff_id?: string;
+                /**
+                 * @description * `issued` - Issued
+                 *     * `revoked` - Revoked
+                 */
+                status?: "issued" | "revoked";
+                student_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedIssuedCertificateList"];
+                };
+            };
+        };
+    };
+    issued_certificates_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this issued certificate. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IssuedCertificate"];
+                };
+            };
+        };
+    };
+    "issued_certificates_:download_retrieve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertificateDownload"];
+                };
+            };
+            /** @description The PDF is not made yet. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "issued_certificates_:issue_duplicate_create": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A repeat with the same key within 24 hours gets the first answer again. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertificateRenderAccepted"];
+                };
+            };
+        };
+    };
+    "issued_certificates_:render_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertificateRenderAccepted"];
+                };
+            };
+        };
+    };
+    "issued_certificates_:revoke_create": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A repeat with the same key within 24 hours gets the first answer again. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CertificateRevoke"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IssuedCertificate"];
                 };
             };
         };
@@ -35175,6 +38684,155 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ThreadRecipientListResponse"];
+                };
+            };
+        };
+    };
+    my_certificates_list: {
+        parameters: {
+            query?: {
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                /** @description A search term. */
+                search?: string;
+                student?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedMyCertificateList"];
+                };
+            };
+        };
+    };
+    my_certificates_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MyCertificateCreate"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyCertificate"];
+                };
+            };
+        };
+    };
+    my_certificates_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this generated document. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyCertificate"];
+                };
+            };
+        };
+    };
+    "my_certificates_:cancel_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyCertificate"];
+                };
+            };
+        };
+    };
+    "my_certificates_:download_retrieve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertificateDownload"];
+                };
+            };
+            /** @description No PDF yet, or the certificate was revoked. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "my_certificates:options_list": {
+        parameters: {
+            query: {
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                /** @description The caller's own record, or their child's. */
+                student: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedMyCertificateOptionList"];
                 };
             };
         };
@@ -38000,6 +41658,34 @@ export interface operations {
             };
             /** @description Too many submissions. */
             429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "public_certificates:verify_retrieve": {
+        parameters: {
+            query: {
+                code: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicCertificate"];
+                };
+            };
+            /** @description No certificate has this code, or it is malformed. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -3907,23 +3907,6 @@
         "emptyDescription": "Add a policy to give staff a leave balance."
       }
     },
-    "chain": {
-      "label": "Approval steps, in order",
-      "kindLabel": "Step {position} approver",
-      "roleLabel": "Step {position} role",
-      "rolePlaceholder": "Choose a role",
-      "kinds": {
-        "reports_to": "Their manager",
-        "role": "A role",
-        "any": "Any approver"
-      },
-      "moveUp": "Move step {position} up",
-      "moveDown": "Move step {position} down",
-      "remove": "Remove step {position}",
-      "rolesUnavailable": "The roles couldn't be loaded, so a role step can't be chosen.",
-      "add": "Add step",
-      "invalid": "Give the chain 1 to 5 steps, with a role on every role step. Their manager can only be the first step."
-    },
     "stepChain": {
       "title": "Approval chain",
       "step": "Step {level}",
@@ -7443,6 +7426,245 @@
       }
     }
   },
+  "certificates": {
+    "nav": {
+      "label": "Certificates sections",
+      "templates": "Templates",
+      "settings": "Settings"
+    },
+    "templates": {
+      "title": "Certificate templates",
+      "summary": "The wording, layout and approval rules each certificate is made from.",
+      "newTitle": "New certificate template",
+      "newSummary": "It is saved as a draft. Nobody can use it until it is activated.",
+      "identityFixed": "The code, category, subject and language can't change once a template is created.",
+      "unsavedNote": "Save your changes before you preview, activate or deactivate this draft.",
+      "readOnlyNote": "Only a draft can be edited, so a change needs a new version.",
+      "changedElsewhere": {
+        "notice": "This draft was changed somewhere else after you opened it. Saving replaces those changes. Loading them drops yours.",
+        "load": "Load the changes"
+      },
+      "created": "Draft created.",
+      "saved": "Draft saved.",
+      "versionStarted": "Version {version} is ready to edit.",
+      "loadError": "The template couldn't be loaded.",
+      "notFound": {
+        "title": "Template not found",
+        "description": "It may have been removed, or the link is wrong."
+      },
+      "createDenied": {
+        "title": "You can't create templates",
+        "description": "Ask a school admin to give you that permission."
+      },
+      "actions": {
+        "create": "New template",
+        "edit": "Edit",
+        "view": "View",
+        "back": "All templates",
+        "save": "Save draft",
+        "createDraft": "Create draft",
+        "activate": "Activate",
+        "deactivate": "Deactivate",
+        "newVersion": "Create new version",
+        "replace": "Replace"
+      },
+      "list": {
+        "caption": "Certificate templates",
+        "loadError": "The templates couldn't be loaded.",
+        "search": "Search templates",
+        "searchPlaceholder": "Name or code",
+        "clearSearch": "Clear search",
+        "allStatuses": "All statuses",
+        "allCategories": "All categories",
+        "allSubjects": "All subjects",
+        "noMatches": "Nothing matches these filters",
+        "noMatchesDescription": "Change or clear the filters to see more.",
+        "emptyTitle": "No templates yet",
+        "emptyDescription": "Create one from a built-in starter or write your own.",
+        "nameMeta": "{code} · version {version} · {locale}",
+        "editRow": "Edit {name}, version {version}",
+        "viewRow": "View {name}, version {version}"
+      },
+      "status": {
+        "draft": "Draft",
+        "active": "Active",
+        "superseded": "Replaced",
+        "deactivated": "Deactivated"
+      },
+      "category": {
+        "bonafide": "Bonafide certificate",
+        "transfer_certificate": "Transfer certificate",
+        "character_certificate": "Character certificate",
+        "staff_experience_letter": "Experience letter",
+        "staff_appointment_letter": "Appointment letter",
+        "staff_noc": "No-objection certificate",
+        "custom": "Other"
+      },
+      "subject": {
+        "student": "Student",
+        "staff": "Staff",
+        "other": "Someone else"
+      },
+      "locale": {
+        "default": "School's default language",
+        "en": "English",
+        "ur": "Urdu"
+      },
+      "paperSize": {
+        "A4": "A4",
+        "Letter": "Letter"
+      },
+      "orientation": {
+        "portrait": "Portrait",
+        "landscape": "Landscape"
+      },
+      "align": {
+        "start": "Start",
+        "center": "Centre",
+        "end": "End"
+      },
+      "nameSource": {
+        "approver": "Whoever approves the certificate",
+        "fixed": "The same person every time"
+      },
+      "sections": {
+        "identity": "Template",
+        "mergeFields": "Merge fields",
+        "layout": "Page and header",
+        "signatories": "Signatories",
+        "rules": "Approval and issue"
+      },
+      "fields": {
+        "name": "Name",
+        "code": "Code",
+        "codeHint": "Short and unique, in lowercase, such as bonafide-2026.",
+        "category": "Category",
+        "subject": "About",
+        "locale": "Language",
+        "status": "Status",
+        "updatedAt": "Last changed",
+        "body": "Wording",
+        "bodyHint": "Written in HTML. Preview shows how it prints.",
+        "paperSize": "Paper size",
+        "orientation": "Orientation",
+        "showLogo": "Show the school's logo",
+        "showSchoolName": "Show the school's name",
+        "headerTitle": "Header title",
+        "headerSubtitle": "Header subtitle",
+        "headerAlign": "Header alignment"
+      },
+      "picker": {
+        "insert": "Insert a merge field",
+        "recordFields": "From the school's records",
+        "manualFields": "Filled in by hand",
+        "loadFailed": "The record fields couldn't be loaded, so they can't be inserted."
+      },
+      "mergeFields": {
+        "hint": "Each field is replaced with its value when a certificate is made. Removing one here doesn't take it out of the wording.",
+        "empty": "No merge fields yet.",
+        "label": "Label",
+        "required": "Required",
+        "requesterMayFill": "The family can fill this in",
+        "requesterMayFillHint": "Asked for when they request the certificate in the portal.",
+        "remove": "Remove {label}",
+        "newLabel": "New field to fill in by hand",
+        "add": "Add field",
+        "full": "A template can have up to {max} fields."
+      },
+      "signatories": {
+        "hint": "Printed at the foot of the certificate, in this order.",
+        "empty": "No signatories yet.",
+        "add": "Add signatory",
+        "row": "Signatory {position}",
+        "remove": "Remove signatory {position}",
+        "title": "Title, such as Principal",
+        "nameSource": "Who signs",
+        "name": "Name",
+        "signature": "Signature image",
+        "removeSignature": "Remove signature"
+      },
+      "rules": {
+        "requiresApproval": "Needs approval",
+        "requiresApprovalHint": "When off, a certificate can be issued without anyone approving it.",
+        "useDefaultChain": "Use the school's approval chain",
+        "useDefaultChainHint": "Turn this off to give this template its own chain.",
+        "chain": "Approval chain",
+        "reportsToNote": "A manager who can't approve certificates is skipped. If nobody in the chain can approve, the certificate can't be submitted.",
+        "requestable": "Families can request it in the portal",
+        "requestableHint": "Parents and students see it in their list of certificates to request.",
+        "onePerSession": "One per student each session",
+        "onePerSessionHint": "A second one in the same session is refused.",
+        "onePerSessionFixed": "Always on for a transfer certificate.",
+        "serialFormat": "Serial number format",
+        "serialFormatHint": "It must include '{seq}', and can include '{session}' or '{year}'. Leave blank for the standard format."
+      },
+      "starters": {
+        "title": "Start from a built-in template",
+        "hint": "This replaces the name, code, category, wording, fields, header and signatories below.",
+        "loadFailed": "The built-in templates couldn't be loaded. You can still write your own.",
+        "replaceTitle": "Replace what you have written?",
+        "replaceDescription": "The built-in template takes the place of the name, code, category, wording, fields, header and signatories below."
+      },
+      "preview": {
+        "open": "Preview",
+        "saveFirst": "Save to preview",
+        "opening": "Opening preview…",
+        "failed": "The preview couldn't be opened.",
+        "popupBlocked": "Your browser blocked the preview tab. Allow pop-ups for this site, then try again."
+      },
+      "activate": {
+        "title": "Activate {name}, version {version}?",
+        "checking": "Checking which version is in use…",
+        "checkFailed": "The version in use couldn't be checked. If there is one, activating this draft replaces it.",
+        "replaces": "It replaces {name}, version {version}, for all new certificates. Certificates already issued don't change.",
+        "replacesNothing": "No version is in use, so nothing is replaced. New certificates can then be made from it.",
+        "confirm": "Activate",
+        "done": "{name}, version {version}, is active."
+      },
+      "deactivate": {
+        "title": "Deactivate {name}, version {version}?",
+        "descriptionActive": "No new certificates can be made from it. Certificates already issued don't change.",
+        "descriptionDraft": "This draft can no longer be edited or activated.",
+        "confirm": "Deactivate",
+        "done": "{name}, version {version}, is deactivated."
+      },
+      "validation": {
+        "code": "Use lowercase letters and numbers, joined by single hyphens or underscores.",
+        "signatoryName": "Enter the name to print.",
+        "tooLong": "Keep this to {max} characters or fewer.",
+        "chain": "Give the chain 1 to 5 steps, with a role on every role step."
+      },
+      "ai": {
+        "title": "Draft with AI",
+        "instructions": "What should the certificate say?",
+        "instructionsHint": "A short description is enough. It goes to the AI provider, so leave out people's names and details.",
+        "drafting": "Drafting",
+        "label": "AI draft",
+        "check": "Check the wording and fields before you save them.",
+        "failed": "The draft couldn't be written. Try again.",
+        "off": "Drafting with AI isn't switched on for your school. You can still write the wording yourself.",
+        "budgetWarning": "The school is close to its AI usage limit for this month.",
+        "replaceTitle": "Replace the wording?",
+        "replaceDescription": "The AI draft takes the place of the wording you have now and the record fields it uses. Your own manual fields stay."
+      }
+    },
+    "settings": {
+      "title": "Certificate settings",
+      "summary": "The approval chain and dues rule certificates follow.",
+      "loadError": "The certificate settings couldn't be loaded.",
+      "loading": "Loading the certificate settings",
+      "saved": "Certificate settings saved.",
+      "readOnly": "You can see these settings but not change them.",
+      "changedElsewhere": {
+        "notice": "The approval chain was changed somewhere else after you opened this page. Saving replaces that change. Loading it drops yours.",
+        "load": "Load the change"
+      },
+      "chain": "Default approval chain",
+      "chainHint": "Used by every template that doesn't have its own chain.",
+      "clearDues": "Transfer certificates need clear dues",
+      "clearDuesHint": "A transfer certificate can't be issued while the student owes fees."
+    }
+  },
   "website": {
     "nav": {
       "label": "Website sections",
@@ -8315,6 +8537,25 @@
       "xlsx": "XLSX",
       "pdf": "PDF"
     }
+  },
+  "approvalChain": {
+    "label": "Approval steps, in order",
+    "kindLabel": "Step {position} approver",
+    "roleLabel": "Step {position} role",
+    "rolePlaceholder": "Choose a role",
+    "roleHidden": "You can't see this role's name",
+    "kinds": {
+      "reports_to": "Their manager",
+      "role": "A role",
+      "any": "Any approver"
+    },
+    "moveUp": "Move step {position} up",
+    "moveDown": "Move step {position} down",
+    "remove": "Remove step {position}",
+    "reportsToNotAllowed": "“Their manager” can't approve in this chain. Choose another approver for this step, or remove it.",
+    "rolesUnavailable": "The roles couldn't be loaded, so a role step can't be chosen.",
+    "add": "Add step",
+    "invalid": "Give the chain 1 to 5 steps, with a role on every role step. Their manager can only be the first step."
   },
   "bulkImport": {
     "templateTitle": "Required columns",

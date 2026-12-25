@@ -133,6 +133,8 @@ DJANGO_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
+    # ArrayField needs it (certificates' `preparer_ids`).
+    "django.contrib.postgres",
 ]
 
 THIRD_PARTY_APPS = [
@@ -173,6 +175,7 @@ MODULE_APPS = [
     "apps.parent_portal",
     "apps.website_cms",
     "apps.library",
+    "apps.certificates_documents",
     "apps.platform_admin",
     "apps.admissions",
     "apps.transport",
@@ -314,6 +317,10 @@ THROTTLE_RATES: dict[str, str] = {
     "public_application_upload": "40/hour",
     # Endpoints that call the AI provider (core.api.throttling.AIRequestThrottle).
     "ai": "10/min",
+    # Portal certificate requests, each of which can notify the whole school office.
+    "certificate_request": "20/hour",
+    # The public certificate check, per address: a person or an office checking a few papers.
+    "certificate_verify": "30/min",
     # The public payment callback: per (school, callback token), and failed signatures per IP.
     "payment_callback": "600/min",
     "payment_callback_failure": "30/min",
@@ -405,7 +412,7 @@ SPECTACULAR_SETTINGS = {
         "OnboardingStepKeyEnum": "apps.platform_admin.onboarding.services.OnboardingStepKey",
         "PromotionDecisionEnum": "apps.academics.models.PromotionDecision",
         # An approval step's `kind`: report and import bodies elsewhere also have a `kind`.
-        "LeaveApprovalStepKindEnum": "apps.hr_leave.settings.services.StepKind",
+        "ApprovalStepKindEnum": "core.approvals.chain.StepKind",
         # An hr anomaly rule (AI-HRL-01): `rule` is too generic a field name to own `RuleEnum`.
         "HrAnomalyRuleEnum": "apps.hr_leave.analytics.anomalies.AnomalyRule",
         # A leave policy's `accrual_frequency` has the same choices (annual, monthly) as a
@@ -578,6 +585,22 @@ SPECTACULAR_SETTINGS = {
         "SubscriptionStatusEnum": "apps.platform_admin.models.SubscriptionStatus",
         "WebsiteStatusEnum": "apps.website_cms.constants.WebsiteStatus",
         "TextDirectionEnum": "apps.website_cms.constants.TextDirection",
+        # certificates_documents: `status`, `category` and `source` are names other modules use.
+        "CertificateTemplateStatusEnum": "apps.certificates_documents.models.TemplateStatus",
+        "CertificateCategoryEnum": "apps.certificates_documents.models.TemplateCategory",
+        "CertificateSubjectTypeEnum": "apps.certificates_documents.models.SubjectType",
+        "CertificatePaperSizeEnum": "apps.certificates_documents.models.PaperSize",
+        "CertificateOrientationEnum": "apps.certificates_documents.models.Orientation",
+        "CertificateMergeFieldSourceEnum": (
+            "apps.certificates_documents.merge.catalog.FieldSource"
+        ),
+        "CertificateHeaderAlignEnum": "apps.certificates_documents.rendering.layout.HeaderAlign",
+        "CertificateNameSourceEnum": "apps.certificates_documents.rendering.layout.NameSource",
+        "IssuedCertificateStatusEnum": "apps.certificates_documents.models.CertificateStatus",
+        "GeneratedDocumentStatusEnum": "apps.certificates_documents.models.DocumentStatus",
+        "CertificateBulkOutcomeEnum": (
+            "apps.certificates_documents.approvals.serializers.BULK_OUTCOMES"
+        ),
         # An application's `status`, on `/applications` and on the draft a lead `:convert` returns.
         "ApplicationStatusEnum": "apps.admissions.models.ApplicationStatus",
         # An interview's `status`, on `/interviews` and in the `:record-result` body.
@@ -689,6 +712,15 @@ CELERY_TASK_ROUTES = {
     "apps.examinations.tasks.notify_report_cards_ready": {"queue": "transactional"},
     "apps.examinations.tasks.assemble_paper_task": {"queue": "bulk"},
     "apps.examinations.tasks.export_exam_report_task": {"queue": "bulk"},
+    # One notice to the office about a family's request.
+    "apps.certificates_documents.tasks.notify_certificate_requested": {"queue": "transactional"},
+    "apps.certificates_documents.tasks.notify_certificate_approvers": {"queue": "transactional"},
+    "apps.certificates_documents.tasks.notify_certificate_rejected": {"queue": "transactional"},
+    "apps.certificates_documents.tasks.notify_certificate_issued": {"queue": "transactional"},
+    "apps.certificates_documents.tasks.notify_certificate_revoked": {"queue": "transactional"},
+    "apps.certificates_documents.tasks.render_certificates_task": {"queue": "bulk"},
+    "apps.certificates_documents.tasks.bulk_generate_task": {"queue": "bulk"},
+    "apps.certificates_documents.tasks.export_certificate_report_task": {"queue": "bulk"},
     # Opening and recomputing every staff member's leave balances: nobody is waiting on it.
     "apps.hr_leave.tasks.*": {"queue": "bulk"},
     "core.idempotency.tasks.*": {"queue": "bulk"},
@@ -958,6 +990,9 @@ PLATFORM_HANDOFF_CODE_TTL_SECONDS = env.int("PLATFORM_HANDOFF_CODE_TTL_SECONDS",
 # Hard time limit of a tenant export (`export_tenant`); its soft limit is a minute earlier. A
 # job in flight longer than this is treated as lost, failed, and replaced by the next `:export`.
 PLATFORM_EXPORT_TIME_LIMIT_SECONDS = env.int("PLATFORM_EXPORT_TIME_LIMIT_SECONDS", default=14400)
+# Hard time limit of one job making certificate PDFs; its soft limit is a minute earlier. Sized
+# for the 100 certificates of one bulk issue.
+CERTIFICATE_RENDER_TIME_LIMIT_SECONDS = 1800
 # Shared secret of the billing provider's webhook. Empty = the webhook answers 503.
 PLATFORM_BILLING_WEBHOOK_SECRET = env("PLATFORM_BILLING_WEBHOOK_SECRET", default="")
 # Billing providers whose webhook is accepted (apps/platform_admin/billing). Empty by default,

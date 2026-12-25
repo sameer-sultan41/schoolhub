@@ -8,7 +8,8 @@ ARG PYTHON_IMAGE=python:3.14-slim
 # WeasyPrint's runtime system libraries (core.documents.render_pdf), declared once for
 # both runtime stages. The same list api.yml's test job installs; without it every PDF
 # job (ID cards, admit cards, report cards, exports) fails on `libgobject-2.0-0`.
-ARG WEASYPRINT_LIBS="libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz0b libharfbuzz-subset0"
+# fonts-noto-core has the Arabic and Urdu fonts: with none installed, that text prints as boxes.
+ARG WEASYPRINT_LIBS="libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz0b libharfbuzz-subset0 fonts-noto-core"
 
 FROM ${PYTHON_IMAGE} AS base
 
@@ -98,4 +99,5 @@ EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
     CMD curl -fsS http://localhost:8000/healthz || exit 1
 
-CMD ["gunicorn", "config.wsgi:application", "--bind", "0.0.0.0:8000", "--workers", "3", "--access-logfile", "-"]
+# The access log leaves out the query string and referrer: they can hold a certificate's code.
+CMD ["gunicorn", "config.wsgi:application", "--bind", "0.0.0.0:8000", "--workers", "3", "--access-logfile", "-", "--access-logformat", "%(h)s %(l)s %(u)s %(t)s \"%(m)s %(U)s %(H)s\" %(s)s %(b)s \"%(a)s\""]
