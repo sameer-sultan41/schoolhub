@@ -1,5 +1,6 @@
 import { uuid } from "@/data/factories";
 import { fail, ok, type MockResponse } from "../envelope";
+import { idempotentWrites } from "../idempotency";
 import { ordered, pageOf } from "../list";
 import type { MockModule } from "../router";
 
@@ -207,8 +208,8 @@ export function inventoryPurchasingModule(options: InventoryPurchasingOptions = 
   const orders = [...(options.orders ?? [])];
   const invoices = [...(options.invoices ?? [])];
   const receipts: { purchase_order_id: string; lines: unknown[] }[] = [];
-  /** The answer to each delivery by its idempotency key: a repeat records nothing. */
-  const replays = new Map<string, MockResponse>();
+  const once = idempotentWrites();
+  let isReceiptToLose = options.losesFirstReceipt === true;
   const received = options.received ?? emptyPurchasingRequests();
   const writerId = options.writerId ?? null;
   const nameOf = (rows: { id: string; name: string }[] | undefined, id: string) =>
@@ -341,15 +342,11 @@ export function inventoryPurchasingModule(options: InventoryPurchasingOptions = 
       if (!order) return fail(404, "Not found.");
       if (action === "receive") {
         const body = request.json() as ReceiveBody;
-        const key = request.headers["idempotency-key"] ?? "";
-        received.receipts.push({ body, idempotencyKey: key });
-        const replay = replays.get(key);
-        if (replay) return replay;
-        const answer = receive(order, body);
-        if (answer.status !== 200) return answer;
-        replays.set(key, answer);
-        const isLost = options.losesFirstReceipt === true && replays.size === 1;
-        return isLost ? fail(500, "Something went wrong.") : answer;
+        received.receipts.push({ body, idempotencyKey: request.headers["idempotency-key"] });
+        const answer = once(request, () => receive(order, body));
+        if (answer.status !== 200 || !isReceiptToLose) return answer;
+        isReceiptToLose = false;
+        return fail(500, "Something went wrong.");
       }
       const step = steps[action];
       if (!step) return fail(404, "Not found.");

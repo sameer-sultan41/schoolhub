@@ -75,6 +75,8 @@ describe("Services", () => {
       "hrReports",
       "hrSettings",
       "interviews",
+      "inventoryInsights",
+      "inventoryReports",
       "inventorySettings",
       "jobs",
       "leads",
