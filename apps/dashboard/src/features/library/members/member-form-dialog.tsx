@@ -10,9 +10,9 @@ import { FormDialogLayout } from "@/components/form-dialog-layout";
 import { FormSelectField } from "@/components/form-select-field";
 import { FormTextField } from "@/components/form-text-field";
 import { MEMBER_TYPE_LABEL_KEY } from "@/features/library/shared/circulation-labels";
-import { conflictMessage } from "@/features/library/shared/conflict-message";
 import { useFormDialogSubmit } from "@/hooks/use-form-dialog-submit";
 import { useInvalidateModule } from "@/hooks/use-invalidate-module";
+import { conflictMessage } from "@/lib/conflict-message";
 import { Services } from "@/services";
 import {
   MEMBER_CREATE_ERROR_FIELDS,

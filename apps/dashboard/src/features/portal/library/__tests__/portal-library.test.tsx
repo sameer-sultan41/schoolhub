@@ -8,6 +8,7 @@ import {
   AYESHA_ID,
   BILAL_ID,
   portalCatalogueTitle,
+  portalChild,
   portalDashboard,
   portalLibraryFine,
   portalLoan,
@@ -216,15 +217,77 @@ describe("PortalLibrary", () => {
 
     const rows = await within(await region("Library fines")).findAllByRole("listitem");
     expect(rows.map((row) => row.textContent)).toEqual([
-      "Pending bookReturned late60.00Pending",
-      "Posted bookReturned lateView fees60.00Added to fees",
-      "Paid bookReturned late60.00Paid",
-      "Waived bookReturned late60.00Waived",
+      "Pending bookOverdue book60.00Pending",
+      "Posted bookOverdue bookView fees60.00Added to fees",
+      "Paid bookOverdue book60.00Paid",
+      "Waived bookOverdue book60.00Waived",
     ]);
     expect(screen.getByRole("link", { name: "View fees" })).toHaveAttribute(
       "href",
       `/portal/${AYESHA_ID}/fees`,
     );
+  });
+
+  it("shows the running fine of a book that is still out as overdue, not as returned", async () => {
+    serve(
+      [lateLoan],
+      [portalLibraryFine({ book_issue_id: lateLoan.id, book_title: "Kim", amount: "30.00" })],
+    );
+
+    renderWithClient(<PortalLibrary />);
+
+    const loan = await within(await region("Books on loan")).findByRole("listitem");
+    expect(loan).toHaveTextContent(/^Kim.*Overdue$/);
+    const fine = await within(await region("Library fines")).findByRole("listitem");
+    expect(fine).toHaveTextContent(/^KimOverdue book30\.00Pending$/);
+    expect(await screen.findByText("No past loans")).toBeInTheDocument();
+  });
+
+  it("says each list is loading until its rows arrive, and never that it is empty", async () => {
+    let answer: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    mockLoans.mockImplementation(async ({ status }) => {
+      await held;
+      return onePage(status === "issued" ? [portalLoan()] : []);
+    });
+    mockFines.mockImplementation(async () => {
+      await held;
+      return onePage([]);
+    });
+
+    renderWithClient(<PortalLibrary />);
+
+    for (const name of ["Books on loan", "Library fines", "Past loans"]) {
+      expect(within(await region(name)).getByRole("status")).toHaveTextContent("Loading");
+    }
+    expect(screen.queryByText(/^No /)).not.toBeInTheDocument();
+
+    answer();
+    expect(await screen.findByText("The Secret Garden")).toBeInTheDocument();
+    expect(await screen.findByText("No library fines")).toBeInTheDocument();
+    expect(await screen.findByText("No past loans")).toBeInTheDocument();
+    expect(screen.queryByText("Loading")).not.toBeInTheDocument();
+  });
+
+  it("shows a student their own library under their own login", async () => {
+    mockUser.mockResolvedValue({
+      ...buildUser(LIBRARY_KEYS),
+      roles: [{ id: "role-1", slug: "student", name: "Student", is_custom: false, scope: "own" }],
+      is_restricted_principal: true,
+    });
+    mockDashboard.mockResolvedValue(
+      portalDashboard({ children: [portalChild(AYESHA_ID, "Ayesha", "Khan")] }),
+    );
+    serve([portalLoan(), bilalLoan], [portalLibraryFine({ book_title: "My fined book" })]);
+
+    renderWithClient(<PortalLibrary />);
+
+    expect(await screen.findByText("The Secret Garden")).toBeInTheDocument();
+    expect(await screen.findByText("My fined book")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Search the library" })).toBeInTheDocument();
+    expect(screen.queryByText("Bilal's Atlas")).not.toBeInTheDocument();
   });
 
   it("offers no fees link when the viewer has no fees page", async () => {
@@ -375,7 +438,44 @@ describe("the catalogue search", () => {
 
     renderWithClient(<PortalLibrary />);
 
-    expect(await screen.findByText("No books found")).toBeInTheDocument();
+    expect(await screen.findByText("Check the spelling, or try fewer words.")).toBeInTheDocument();
+  });
+
+  it("announces how many books were found, that none were, and a failure", async () => {
+    setUrl(`/portal/${AYESHA_ID}/library?search=atlas`);
+    mockCatalogue.mockImplementation(({ search }) => {
+      if (search === "broken") return Promise.reject(new Error("network down"));
+      return Promise.resolve(
+        onePage(
+          search === "atlas"
+            ? [portalCatalogueTitle(), portalCatalogueTitle({ id: "two", title: "Star Atlas" })]
+            : [],
+        ),
+      );
+    });
+    const user = userEvent.setup();
+
+    renderWithClient(<PortalLibrary />);
+    const search = await region("Search the library");
+    // The first status is the announcement; a loading one comes after it.
+    const announcement = within(search).getAllByRole("status")[0];
+
+    await waitFor(() => {
+      expect(announcement).toHaveTextContent("2 books found, page 1 of 1");
+    });
+
+    const box = within(search).getByRole("textbox", { name: "Search library books" });
+    await user.clear(box);
+    await user.type(box, "zzz");
+    await waitFor(() => {
+      expect(announcement).toHaveTextContent("No books found");
+    });
+
+    await user.clear(box);
+    await user.type(box, "broken");
+    await waitFor(() => {
+      expect(announcement).toHaveTextContent(/couldn't search the library/);
+    });
   });
 
   it("offers a retry when the search fails", async () => {

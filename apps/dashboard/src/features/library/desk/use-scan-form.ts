@@ -4,8 +4,8 @@ import { useEffect, type SyntheticEvent } from "react";
 import { useTranslations } from "next-intl";
 import type { FieldValues, Path, UseFormReturn } from "react-hook-form";
 
-import { conflictMessage } from "@/features/library/shared/conflict-message";
 import { useFormDialogSubmit } from "@/hooks/use-form-dialog-submit";
+import { conflictMessage } from "@/lib/conflict-message";
 import { ScanError } from "./scan-error";
 
 export interface ScanFormOptions<TValues extends FieldValues, TResult> {

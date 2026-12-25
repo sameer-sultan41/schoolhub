@@ -4,10 +4,10 @@ import { useLocale, useTranslations } from "next-intl";
 import { toast } from "sonner";
 
 import { ResponsiveAlertDialog } from "@/components/responsive-alert-dialog";
-import { conflictMessage } from "@/features/library/shared/conflict-message";
 import { useAttemptKey } from "@/features/library/shared/use-attempt-key";
 import { useConfirmAction } from "@/hooks/use-confirm-action";
 import { useInvalidateModule } from "@/hooks/use-invalidate-module";
+import { conflictMessage } from "@/lib/conflict-message";
 import { formatDate } from "@/lib/helpers";
 import { Services, type BookIssueRecord } from "@/services";
 import { LIBRARY_QUERY_MODULE } from "@/services/shared/library";

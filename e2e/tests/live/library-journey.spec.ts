@@ -82,9 +82,10 @@ test.describe("library journey (real API)", () => {
     await expect(portalLibraryPage.rows("Past loans", E2E_LATE_BOOK_TITLE).first()).toContainText(
       "Returned",
     );
+    const shownAmount = Number(posted.amount).toLocaleString("en-US", { minimumFractionDigits: 2 });
     const fine = portalLibraryPage
       .rows("Library fines", E2E_LATE_BOOK_TITLE)
-      .filter({ hasText: posted.amount })
+      .filter({ hasText: shownAmount })
       .first();
     await expect(fine).toContainText("Added to fees");
     await expect(portalLibraryPage.feesLink(fine)).toHaveAttribute(

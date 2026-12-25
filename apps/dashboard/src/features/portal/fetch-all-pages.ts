@@ -28,7 +28,8 @@ export async function fetchAllPages<T>(
   throw tooManyPages();
 }
 
-/** The same for a page-numbered list, read until the last page the server reports. */
+/** The same for a page-numbered list, read until the last page the server reports.
+ * Throws at the cap, unlike `collectNumberedPages`: a family must not take a cut list as whole. */
 export async function fetchAllNumberedPages<T>(
   fetchPage: (page: number) => Promise<Page<T>>,
 ): Promise<T[]> {

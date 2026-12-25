@@ -1,14 +1,14 @@
 "use client";
 
-import { Badge, EmptyState, Skeleton } from "@schoolhub/ui";
+import { Badge, EmptyState } from "@schoolhub/ui";
 import { BookOpen } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 
-import { LoadErrorCard } from "@/components/load-error-card";
 import { enumBadge, enumLabel } from "@/lib/enum-label";
 import { formatDate } from "@/lib/helpers";
 import type { BookIssueRecord } from "@/services";
 import { LOAN_STATUS_BADGE, LOAN_STATUS_LABEL_KEY } from "./library-labels";
+import { LibraryQuery } from "./library-query";
 import { LibrarySection } from "./library-section";
 import { useChildLoans, type LoanListKind } from "./use-child-library";
 
@@ -17,37 +17,30 @@ export function LoanList({ studentId, kind }: { studentId: string; kind: LoanLis
   const t = useTranslations("portal.library");
   const query = useChildLoans(studentId, kind);
 
-  let content;
-  if (query.isPending) {
-    content = <Skeleton className="h-24 w-full" />;
-  } else if (query.isError) {
-    content = (
-      <LoadErrorCard
-        message={t("loans.loadError")}
-        onRetry={() => {
-          void query.refetch();
-        }}
-      />
-    );
-  } else if (query.data.length === 0) {
-    content = (
-      <EmptyState
-        icon={BookOpen}
-        title={t(`loans.${kind}.emptyTitle`)}
-        description={t(`loans.${kind}.emptyDescription`)}
-      />
-    );
-  } else {
-    content = (
-      <ul className="divide-y divide-border">
-        {query.data.map((loan) => (
-          <LoanRow key={loan.id} loan={loan} />
-        ))}
-      </ul>
-    );
-  }
-
-  return <LibrarySection title={t(`loans.${kind}.title`)}>{content}</LibrarySection>;
+  return (
+    <LibrarySection title={t(`loans.${kind}.title`)}>
+      <LibraryQuery
+        query={query}
+        loadError={t("loans.loadError")}
+        isEmpty={(loans) => loans.length === 0}
+        empty={
+          <EmptyState
+            icon={BookOpen}
+            title={t(`loans.${kind}.emptyTitle`)}
+            description={t(`loans.${kind}.emptyDescription`)}
+          />
+        }
+      >
+        {(loans) => (
+          <ul className="divide-y divide-border">
+            {loans.map((loan) => (
+              <LoanRow key={loan.id} loan={loan} />
+            ))}
+          </ul>
+        )}
+      </LibraryQuery>
+    </LibrarySection>
+  );
 }
 
 function LoanRow({ loan }: { loan: BookIssueRecord }) {

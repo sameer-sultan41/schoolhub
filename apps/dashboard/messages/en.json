@@ -8398,7 +8398,7 @@
         "emptyDescription": "A fine for a late, lost or damaged book will appear here.",
         "viewFees": "View fees",
         "type": {
-          "overdue": "Returned late",
+          "overdue": "Overdue book",
           "lost": "Lost book",
           "damage": "Damaged book"
         },
@@ -8421,6 +8421,7 @@
         "loadError": "We couldn't search the library. Please try again.",
         "pagination": "Search result pages",
         "results": "Search results",
+        "found": "{count, plural, =0 {No books found} one {# book found} other {# books found, page {page} of {pages}}}",
         "available": "{count, plural, one {# copy available} other {# copies available}}",
         "unavailable": "Not available now"
       }

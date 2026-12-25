@@ -8,9 +8,9 @@ import { toast } from "sonner";
 
 import { FormDialogLayout } from "@/components/form-dialog-layout";
 import { FormTextField } from "@/components/form-text-field";
-import { conflictMessage } from "@/features/library/shared/conflict-message";
 import { useFormDialogSubmit } from "@/hooks/use-form-dialog-submit";
 import { useInvalidateModule } from "@/hooks/use-invalidate-module";
+import { conflictMessage } from "@/lib/conflict-message";
 import { Services, type LibraryMemberRecord } from "@/services";
 import { MEMBER_LIMIT_FIELDS } from "@/services/modules/library/members/members-constant";
 import {

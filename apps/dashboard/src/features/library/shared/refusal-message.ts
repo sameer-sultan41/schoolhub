@@ -1,5 +1,5 @@
+import { conflictMessage } from "@/lib/conflict-message";
 import { ApiError } from "@/services";
-import { conflictMessage } from "./conflict-message";
 
 /** The server's own sentence for a 409 or a 403, for a hook's `describeError`. A fine action's 403
  * says why ("You set this fine's amount…"), which the generic `errors.*` text would replace. */

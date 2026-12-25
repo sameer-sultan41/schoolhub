@@ -1,10 +1,11 @@
 // cspell:ignore لائبریری مقررہ تاریخ
 import { LOCALE_COOKIE_NAME } from "@/constants";
-import { buildGuardianUser } from "@/data/factories";
+import { buildGuardianUser, buildRole } from "@/data/factories";
 import { env } from "@/env";
 import { expect, test } from "@/fixtures";
 import {
   ALL_PORTAL_MODULES_ON,
+  AYESHA,
   PORTAL_IDS,
   PortalStore,
   buildPortalCatalogueTitle,
@@ -26,8 +27,11 @@ import {
 const PHONE = { width: 390, height: 844 };
 const LONG_TITLE = "Encyclopedia".repeat(12);
 
-function stubFamily(mockApi: MockApi, currentTitle = "The Secret Garden"): void {
-  mockApi.use(portalModule(new PortalStore()));
+function stubFamily(
+  mockApi: MockApi,
+  { currentTitle = "The Secret Garden", store = new PortalStore() } = {},
+): void {
+  mockApi.use(portalModule(store));
   mockApi.use(
     portalLibraryModule({
       loans: [
@@ -145,6 +149,34 @@ test.describe("a child's library", () => {
   });
 });
 
+test.describe("a student's own library", () => {
+  test.use({
+    authUser: buildGuardianUser({
+      email: "student@cityschool.test",
+      full_name: "Ayesha Khan",
+      roles: [buildRole({ slug: "student", name: "Student", scope: "own" })],
+    }),
+  });
+
+  test("shows a student their own loans and fines, with no child to choose", async ({
+    page,
+    mockApi,
+    portalPage,
+    portalLibraryPage,
+    signedIn: _signedIn,
+  }) => {
+    stubFamily(mockApi, { store: new PortalStore({ children: [AYESHA] }) });
+    await portalPage.goto();
+    await portalPage.tab("Library").click();
+
+    await expect(page).toHaveURL(new RegExp(`/portal/${PORTAL_IDS.ayesha}/library$`));
+    await expect(portalLibraryPage.rows("Books on loan", "Kim")).toContainText("Overdue");
+    await expect(portalLibraryPage.rows("Library fines", "Oliver Twist")).toContainText("60.00");
+    await expect(page.getByText("Bilal's Atlas")).toHaveCount(0);
+    await expect(portalPage.switcher).toHaveCount(0);
+  });
+});
+
 test.describe("in Urdu", () => {
   test.use({ authUser: buildGuardianUser() });
 
@@ -180,7 +212,7 @@ test.describe("phone-width layout", () => {
     portalLibraryPage,
     signedIn: _signedIn,
   }) => {
-    stubFamily(mockApi, LONG_TITLE);
+    stubFamily(mockApi, { currentTitle: LONG_TITLE });
     await portalPage.goto();
     await portalPage.tab("Library").click();
 

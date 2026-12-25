@@ -21,13 +21,13 @@ import {
   LOAN_STATUS_LABEL_KEY,
   LOAN_STATUS_VARIANT,
 } from "@/features/library/shared/circulation-labels";
-import { conflictMessage } from "@/features/library/shared/conflict-message";
 import { COPY_CONDITION_LABEL_KEY } from "@/features/library/shared/copy-labels";
 import { EnumBadge } from "@/features/library/shared/enum-badge";
 import { NameWithNumber } from "@/features/library/shared/name-with-number";
 import { useAttemptKey } from "@/features/library/shared/use-attempt-key";
 import { useFormDialogSubmit } from "@/hooks/use-form-dialog-submit";
 import { useInvalidateModule } from "@/hooks/use-invalidate-module";
+import { conflictMessage } from "@/lib/conflict-message";
 import { formatDate } from "@/lib/helpers";
 import { Services, type BookIssueRecord } from "@/services";
 import {
