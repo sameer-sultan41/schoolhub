@@ -2937,7 +2937,9 @@ Decided in the plan (`docs/superpowers/plans/2026-12-25-transport.md`), none of 
 - **Assignment `suspended` status, bulk assign by area, sibling grouping, printable route sheet and km-based service schedules.**
 - **Ending a ride automatically on an inter-campus transfer.**
 - **Webhooks for the §10 events.** There is no event bus yet; notices carry them.
-- **A stale transport fee head in `/transport-settings`.** The head is checked when it is chosen. If finance deactivates or deletes it later, the settings still return its id. PR D must treat a stale head as unset when billing and refuse deleting a head that transport uses.
+- **A stale transport fee head in `/transport-settings`.** The head is checked when it is chosen. If finance deactivates or deletes it later, the settings still return its id. Finance now refuses to delete a head that has a charge. The transport charge source must still treat a stale head as unset, and a head chosen in the settings but never charged can still be deleted.
+- **Student charges have no dashboard screen.** The list, Waive and Bill now are API-only until PR G (task G2).
+- **`:invoice-charges` leaves pending fines out.** It bills charges only, so a leaver's fine is still never billed (see the library entry on invoicing a single fine).
 - **`/transport-settings` checks the key, not its scope.** A manager whose role covers one campus can change the school-wide settings, as `/hr-settings` allows today. Revisit both together.
 
 ## Inventory & assets

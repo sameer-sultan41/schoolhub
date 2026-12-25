@@ -53,6 +53,7 @@ Permissions follow the RBAC model in [`auth-and-rbac.md`](../02-architecture/aut
 | `fees.ledger.view`                                  | View general ledger and student ledgers                                               | `accountant`, `school_owner`                                                                                     |
 | `fees.ledger.create` †                              | Create ledger accounts and post a manual journal entry                                | `accountant`                                                                                                     |
 | `fees.discount.view` † / `fees.fine.view` †         | View discounts, scholarships and fines                                                | `accountant`, `finance_staff`, `school_admin`, `school_owner`, `guardian`, `student` (scoped `own`)              |
+| `fees.charge.view` † / `fees.charge.waive` †        | View / waive charges other modules raise for a student                                | `accountant`, `school_owner`                                                                                     |
 | `fees.payment.view` †                               | View payments, receipts and vouchers                                                  | `accountant`, `finance_staff`, `school_admin`, `school_owner`, `principal`, `guardian`, `student` (scoped `own`) |
 | `fees.expense.view` †                               | View expenses, categories and budgets                                                 | `school_admin`, `accountant`, `finance_staff`, `principal`, `school_owner`                                       |
 | `fees.expense.create` / `.update`                   | Record expenses                                                                       | `accountant`, `finance_staff`                                                                                    |
@@ -82,6 +83,8 @@ deliberately excludes `finance_staff`: §3 makes them a data-entry role, and a
 manual journal is the one operation that moves money between accounts with no
 invoice or payment behind it. `fees.report.summarize` was added with AI-FEE-02 (§14): a POST
 needs a key of its own rather than the read key, and a school can grant reports without AI.
+`fees.charge.view` and `fees.charge.waive` came with ADR-0052. The module that raises a charge
+cannot waive it: a transport manager holds neither key.
 
 ## 5. Main Features
 
@@ -116,7 +119,7 @@ needs a key of its own rather than the read key, and a school can grant reports 
 ```mermaid
 flowchart TD
     A[Fee structure + schedule active] --> B[Scheduled job or accountant triggers invoice generation]
-    B --> C[Draft invoices: lines from schedule + fines - discounts/scholarships]
+    B --> C[Draft invoices: lines from schedule + fines + other modules' charges - discounts/scholarships]
     C --> D{Review required?}
     D -- yes --> E[Accountant reviews & issues]
     D -- no --> F[Auto-issue]
@@ -135,6 +138,8 @@ flowchart TD
 ```
 
 Steps: (1) generation runs as a background job (`202 Accepted` + job resource); (2) each invoice is atomic — lines, discount application, totals; (3) every confirmed payment posts balanced debit/credit `ledger_entries`; (4) overdue invoices feed the reminder schedule and aging report.
+
+**Charges from other modules** ([ADR-0052](../decisions/0052-student-charges.md)). A run first asks each registered charge source, such as transport, what its students owe for the period. Each answer is a pending row in `student_charges`, and the run bills it as its own line, reduced by the student's grants. Cancelling the invoice returns the charge to pending. `POST /students/{id}:invoice-charges` bills one student at once, for a leaver or a charge that starts after the session's last run.
 
 **Online payment** ([ADR-0034](../decisions/0034-online-fee-payments.md)). The school is the merchant of record, through its own account with the aggregator, saved by an owner or accountant at `PUT /payment-gateway-accounts/current` (credentials write-only and encrypted). With `fees.online-payments` on:
 
@@ -215,6 +220,7 @@ flowchart TD
 - No duplicate invoice for the same student + fee schedule + period; invoice totals must equal the sum of lines minus discounts plus fines.
 - A payment *taken* (at the counter, or a new online checkout) ≤ the invoice's **available balance**, i.e. the balance due less any online checkout still pending (unless advance-payment feature enabled); money already received (a gateway confirmation, a settled voucher, a booked gateway issue) posts and raises an `overpaid` issue when it overpays ([ADR-0034](../decisions/0034-online-fee-payments.md)). Refund amount ≤ refundable paid amount of the referenced payment.
 - A settlement-file row can post at most once, keyed on `(provider, consumer_number, transaction_reference)`; a voucher past its due date is void and must be re-issued, never edited (mirrors BR-03's append-only money rule).
+- One live charge per source record and month; an invoiced charge is never edited, and only a pending one can be waived, with a reason. A fee head with a charge cannot be deleted ([ADR-0052](../decisions/0052-student-charges.md)).
 - Discounts/scholarships cannot reduce a line below zero; percent values 0–100.
 - Ledger postings must balance (Σ debit = Σ credit per transaction); posting to archived accounts rejected; entries are append-only.
 - Payroll: one payslip per staff per run; run periods cannot overlap for the same campus scope; structures must have exactly one active version per staff member at a time.
@@ -273,10 +279,11 @@ All tables tenant-scoped with the implicit audit/soft-delete columns; full colum
 | `fee_structures`                | Named fee set per session/class/campus                                                                                                          |
 | `fee_schedules`                 | Structure lines: fee head, amount, frequency, due rule                                                                                          |
 | `fee_invoices`                  | Student invoice header with status and totals                                                                                                   |
-| `fee_invoice_lines`             | Invoice line items (schedule, fine, adjustment origins)                                                                                         |
+| `fee_invoice_lines`             | Invoice line items (schedule, fine, charge, adjustment origins)                                                                                 |
 | `discounts`                     | Student-level discount grants                                                                                                                   |
 | `scholarships`                  | Scholarship awards and lifecycle                                                                                                                |
 | `fines`                         | Fines raised manually or by other modules                                                                                                       |
+| `student_charges`               | One month's charge another module raises for one student (ADR-0052)                                                                             |
 | `payments`                      | Payments received against invoices                                                                                                              |
 | `receipts`                      | Numbered receipts (1:1 with confirmed payments)                                                                                                 |
 | `refunds`                       | Refund requests and approval state                                                                                                              |
@@ -304,6 +311,8 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md):
 - `POST /api/v1/fee-invoices/{id}/vouchers` — generate a voucher; `GET /api/v1/vouchers/{id}/download?format=pdf|thermal`; ⚿ `POST /api/v1/voucher-collection-imports` — upload a provider settlement file (`multipart/form-data`: `file` + `provider`; 202 + job; matched/exception counts on completion)
 - ⚿ `POST /api/v1/refunds` · `POST /api/v1/refunds/{id}:approve` · `POST /api/v1/refunds/{id}:reject` · ⚿ `POST /api/v1/refunds/{id}:process`
 - `GET/POST /api/v1/discounts` · `GET/POST /api/v1/scholarships` · `GET/POST /api/v1/fines` · `POST /api/v1/fines/{id}:waive`
+- `GET /api/v1/student-charges?student_id=&status=&source_module=` (`fees.charge.view`) · `POST /api/v1/student-charges/{id}:waive {reason}` (`fees.charge.waive`)
+- ⚿ `POST /api/v1/students/{id}:invoice-charges {academic_session, through}` (`fees.invoice.create`) — bills the student's charges for the month of `through`, plus any month its source still catches up, on an invoice with no fee structure: 201 with the invoice, or 200 with `data: null` when nothing is owed
 - `GET /api/v1/students/{id}/ledger` — student ledger statement: the lines (`date`, `kind` invoice, payment or refund, `reference`, `description`, `debit`, `credit` and the running `balance`) and `meta.closing_balance`, the server's last balance; a student in another school or outside the caller's record scope is a 404, never an empty statement
 - `GET /api/v1/reports/finance-summary?kind=&date_from=&date_to=&student=&group_by=&campus_id=&academic_session_id=&class_id=` — §13's eight reports as typed rows (one serializer per `kind`, a `oneOf` discriminated by `kind` in the contract, ADR-0022); `POST` the same parameters with `format=csv|xlsx|pdf` for a `202` + job (`fees.report.export`)
 - `GET/POST /api/v1/ledger-accounts` · `GET /api/v1/ledger-entries?account=&date__gte=`
@@ -644,6 +653,16 @@ tables, staff leave _policy_ and accrual do not exist yet.
 | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Vouchers in the portal | `GET /vouchers` and `GET /vouchers/{id}/download?format=pdf` were already portal-readable (`fees.payment.view`, `PORTAL_READABLE_ACTIONS`, record-scoped). The guardian's fees page asks for `student=` and `status=issued` and offers each outstanding invoice its slips as a PDF through `ApiClient.downloadBlob` (bearer header); an invoice with none says "Ask the school office for a voucher." A guardian never issues or voids a slip (`fees.payment.collect`, staff-only) |
 | Tests                  | Jest `features/portal/fees/__tests__/portal-fees.test.tsx`; mocked `e2e/tests/dashboard/portal-leave-vouchers.spec.ts`; live `e2e/tests/live/api/portal-leave.spec.ts` (the school issues a slip, the guardian lists and downloads it)                                                                                                                                                                                                                                             |
+
+### Built (student charges)
+
+[ADR-0052](../decisions/0052-student-charges.md). The finance half, built with transport PR D. No module registers a source yet.
+
+- **Sources** (`charge_sources.py`). `generate_invoices` calls every registered source with a `ChargeRun`: the school, session, students about to be billed, period and actor. It bills only the pending charges a source returns, and only for those students and that session.
+- **Services for a source.** `raise_student_charge`, `cancel_pending_charge`, `charges_for_source` (waived ones included) and `invoiced_months`, which says when each earlier month was last invoiced for a student.
+- **Billing one student now** issues the invoice today and makes it due at the end of the month billed, or today if that has passed. Its label is `Charges <invoice number>`. The student may have no active enrolment. Pending fines are left for a normal run. The family gets the usual invoice notice.
+- **Period on old invoices.** Migration `0016` fills `period_start` and `period_end` from the label of invoices a run created. An invoice entered by hand, or one named after a term that has since been renamed, has none.
+- **Route order.** `config/api_v1.py` includes this module before student-management, whose `students/{pk}` route would otherwise take `students/{id}:invoice-charges`.
 
 ### Built (AI gateway: AI-FEE-02)
 

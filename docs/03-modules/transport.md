@@ -234,3 +234,10 @@ Plan: [`2026-12-25-transport.md`](../superpowers/plans/2026-12-25-transport.md).
   - One vehicle or driver may serve several routes, for consecutive runs.
   - Vehicle and crew ids resolve within what the caller may read.
 - **`uncovered_reasons`** on every route says why it cannot run today, such as `no_vehicle` or `driver_on_leave`. An inactive route has none.
+
+### Built (PR D: billing, first part)
+
+- **`transport/billing.py`** works out what a month of riding costs. It makes no queries.
+  - `month_amounts` prices each of a student's rides in one month. `daily` charges the days ridden out of the days in the month, both ends included, with the month cut to the session's dates. `full_month` charges the earliest ride in full and the others nothing.
+  - `new_charge` limits a new charge to what the month's rides owe minus what was already charged.
+- **Finance's side** is built: `student_charges`, the hook in the invoice run, waiving and billing one student now ([`fees-finance.md`](fees-finance.md) §20 "Built (student charges)", [ADR-0052](../decisions/0052-student-charges.md)). Riders are not billed until transport registers its charge source, which needs the assignments table.
