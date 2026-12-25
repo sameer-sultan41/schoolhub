@@ -120,7 +120,7 @@ class OverdueFineTests(CirculationTestCase):
     def test_waived_or_posted_fine_is_neither_changed_nor_raised_again(self) -> None:
         for status in (LibraryFineStatus.WAIVED, LibraryFineStatus.POSTED):
             with self.subTest(status=status):
-                loan = self.late_loan(days=4)
+                loan = self.late_loan(days=4, status=LoanStatus.RETURNED, returned_on=self.today)
                 fine = make_fine(
                     loan,
                     fine_type=LibraryFineType.OVERDUE,

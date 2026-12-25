@@ -12,12 +12,11 @@ from django.test.utils import CaptureQueriesContext
 from apps.library import tasks
 from apps.library.circulation.services import renew_issue
 from apps.library.circulation.tests.test_endpoints import CirculationTestCase
-from apps.library.fines.services import sync_overdue_fines
+from apps.library.fines.services import sync_overdue_fines, waive_fine
 from apps.library.models import (
     BookIssue,
     LibraryFine,
     LibraryFineStatus,
-    LibraryFineType,
     LibraryMember,
     LoanStatus,
 )
@@ -34,7 +33,6 @@ from apps.library.tests.factories import (
     disable_feature,
     enable_feature,
     make_copy,
-    make_fine,
     make_loan,
     make_member,
     make_staff,
@@ -42,6 +40,7 @@ from apps.library.tests.factories import (
     make_title,
 )
 from apps.student_management.tests.factories import GuardianFactory, StudentGuardianFactory
+from core.api.exceptions import Conflict
 from core.notifications.models import Notification
 from core.tenancy.context import require_current_tenant_id, tenant_context
 from core.tenancy.models import TenantStatus
@@ -159,21 +158,18 @@ class OverdueRunTests(NightlyJobTestCase):
 
         self.assertEqual(self.fines(loan), [])
 
-    def test_waived_and_posted_fines_are_left_alone(self) -> None:
-        for status in (LibraryFineStatus.WAIVED, LibraryFineStatus.POSTED):
-            with self.subTest(status=status):
-                loan = self.student_loan(due_on=self.days(-5))
-                make_fine(
-                    loan,
-                    fine_type=LibraryFineType.OVERDUE,
-                    amount=Decimal("7.00"),
-                    status=status,
-                )
+    def test_fine_keeps_growing_after_a_refused_waiver(self) -> None:
+        loan = self.student_loan(due_on=self.days(-5))
+        self.run_job()
+        (fine,) = self.fines(loan)
+        self.assertEqual(fine.amount, Decimal("30.00"))
+        with tenant_context(self.tenant.id), self.assertRaises(Conflict):
+            waive_fine(fine_id=fine.pk, reason="Goodwill", actor_id=self.user.pk)
 
-                self.run_job()
+        self.run_job(on=self.days(1))
 
-                (fine,) = self.fines(loan)
-                self.assertEqual((fine.amount, fine.status), (Decimal("7.00"), status))
+        (fine,) = self.fines(loan)
+        self.assertEqual((fine.amount, fine.status), (Decimal("40.00"), LibraryFineStatus.PENDING))
 
     def test_uses_school_timezone(self) -> None:
         loan = self.student_loan(
