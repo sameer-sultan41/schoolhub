@@ -12,6 +12,7 @@ from apps.certificates_documents.features import CERTIFICATES_FEATURE
 from apps.certificates_documents.models import TemplateCategory
 from apps.certificates_documents.reports import builders
 from core.reports.registry import registry
+from core.reports.tiles import TileContext, TileDefinition, TileValue, tiles
 from core.reports.types import Column, FilterSpec, ReportContext, ReportDefinition, ReportRows
 
 FEATURES = (CERTIFICATES_FEATURE,)
@@ -136,5 +137,23 @@ registry.register(
             Column("issued_count", "integer"),
         ),
         build=_builder(builders.TEMPLATE_USAGE),
+    )
+)
+
+
+def _pending(context: TileContext) -> TileValue:
+    documents = builders.pending_documents(context.user, context.tenant)
+    return {"pending_documents": documents.count()}
+
+
+tiles.register(
+    TileDefinition(
+        key="certificates.pending",
+        title="Certificates waiting for approval",
+        features=FEATURES,
+        view_key=builders.REPORTS[builders.PENDING_AGEING].permission,
+        report_key="certificates.pending-ageing",
+        figures=(Column("pending_documents", "integer"),),
+        value=_pending,
     )
 )

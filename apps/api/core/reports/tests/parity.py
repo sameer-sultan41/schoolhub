@@ -18,6 +18,7 @@ from rest_framework.renderers import JSONRenderer
 from rest_framework.response import Response
 from rest_framework.test import APIClient
 
+from apps.reporting_analytics.catalog.periods import resolve_period
 from apps.school_organization.models import Campus
 from apps.school_organization.tests.factories import UserFactory, authenticate, grant
 from core.exports import tabular
@@ -25,6 +26,7 @@ from core.files.storage import NullPresigner
 from core.jobs.tests.base import run_on_commit
 from core.rbac.models import RecordScope, User
 from core.reports.registry import registry
+from core.reports.tiles import TileContext, TileDefinition, TileValue, tiles
 from core.reports.types import ColumnKind, Mode, ReportContext, ReportDefinition
 from core.tenancy.context import tenant_context
 
@@ -79,6 +81,19 @@ class ParityCase:
     left_out: frozenset[str] = frozenset()
 
 
+@dataclass(frozen=True)
+class TileCase:
+    """One home-page tile. ``total`` works out its figures from the report's rows and totals.
+
+    ``instead`` names another report to compare with, for a tile whose own report does not show
+    the figure. A figure ``total`` leaves out is not compared.
+    """
+
+    key: str
+    total: Callable[[Rows, Totals], Mapping[str, Any]]
+    instead: ParityCase | None = None
+
+
 class CatalogParityTests:
     """Mix in before the module's `APITestCase`, which sets ``tenant`` and turns the module on.
 
@@ -109,6 +124,10 @@ class CatalogParityTests:
     def as_wire_rows(self, case: ParityCase, rows: Rows) -> Rows:
         """The rows of the module's export file, named and formatted as its endpoint does."""
         return rows
+
+    def tile_cases(self) -> list[TileCase]:
+        """One for each tile the module registers. Its figures must differ between campuses."""
+        return []
 
     # -- helpers -----------------------------------------------------------------------------
 
@@ -260,6 +279,43 @@ class CatalogParityTests:
                 user, _ = self._reader(case, registry.get(case.key).view_key)
 
                 self.assertEqual(self._build(user, case, limit=1), self._build(user, case)[:1])
+
+    def _figures(self, user: User, tile: TileDefinition) -> TileValue:
+        with tenant_context(self.tenant.pk):
+            return tile.value(TileContext(user=user, tenant=self.tenant, view_key=tile.view_key))
+
+    def _report_of(self, tile: TileDefinition) -> ParityCase:
+        """The tile's report over the period the tile opens it with."""
+        kind = registry.get(tile.report_key).period
+        if kind == "none":
+            return ParityCase(tile.report_key)
+        start, end = resolve_period(
+            {"name": tile.report_period}, on=self.tenant.local_date(), tenant=self.tenant
+        )
+        dates = {"as_of": end} if kind == "as_of" else {"start_date": start, "end_date": end}
+        return ParityCase(tile.report_key, dates)
+
+    def test_tile_value_equals_its_report_total(self) -> None:
+        cases = self.tile_cases()
+        modules = {case.key.split(".")[0] for case in self.parity_cases()}
+        self.assertEqual(
+            {case.key for case in cases},
+            {tile.key for tile in tiles.all() if tile.key.split(".")[0] in modules},
+        )
+        for case in cases:
+            with self.subTest(case.key):
+                tile = tiles.get(case.key)
+                report = case.instead or self._report_of(tile)
+                everyone, _ = self._reader(report, tile.view_key)
+                campus_only, _ = self._reader(report, here=tile.view_key)
+                seen = []
+                for user in (everyone, campus_only):
+                    expected = case.total(*self._build_with_totals(user, report))
+                    figures = self._figures(user, tile)
+                    self.assertEqual({key: figures[key] for key in expected}, expected)
+                    seen.append(expected)
+                # Otherwise a tile that ignores the scope would pass.
+                self.assertNotEqual(*seen)
 
     def test_constant_number_of_queries(self) -> None:
         # One of every kind of row first, so the second call only adds more of the same.

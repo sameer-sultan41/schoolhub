@@ -6,7 +6,7 @@ import datetime
 from decimal import Decimal
 
 from apps.fees_finance import services
-from apps.fees_finance.models import BudgetStatus, PaymentMethod
+from apps.fees_finance.models import BudgetStatus, Payment, PaymentMethod
 from apps.fees_finance.report_serializers import serialize_report_rows
 from apps.fees_finance.tests.factories import (
     BudgetFactory,
@@ -20,8 +20,12 @@ from apps.fees_finance.tests.factories import (
     grant,
 )
 from apps.fees_finance.tests.test_report_filters import URL, ReportFilterTestCase
-from core.reports.tests.parity import CatalogParityTests, ParityCase
+from apps.school_organization.tests.factories import UserFactory, authenticate
+from core.rbac.models import RecordScope
+from core.reports.tests.parity import CatalogParityTests, ParityCase, TileCase
+from core.reports.tiles import TileContext, tiles
 from core.tenancy.context import tenant_context
+from core.tenancy.tests.clock import KARACHI, school_clock
 
 PERIOD = {"start_date": datetime.date(2026, 1, 1), "end_date": datetime.date(2030, 1, 1)}
 # The invoices fell due on 10 September, so this puts them in the 31-60 bucket.
@@ -106,6 +110,15 @@ class FeesCatalogParityTests(CatalogParityTests, ReportFilterTestCase):
             ParityCase("fees.trial-balance", PERIOD, {}, kind | {"ledger_account_id"}),
         ]
 
+    def tile_cases(self) -> list[TileCase]:
+        def sum_of(column: str):
+            return lambda rows, totals: {column: sum(Decimal(row[column]) for row in rows)}
+
+        return [
+            TileCase("fees.collected-this-month", sum_of("total")),
+            TileCase("fees.outstanding", sum_of("total_outstanding")),
+        ]
+
     def _query(self, case: ParityCase) -> dict[str, str]:
         chosen = dict(case.filters)
         as_of = chosen.pop("as_of", None)
@@ -147,3 +160,45 @@ class FeesCatalogRunTests(ReportFilterTestCase):
             response.json()["data"]["rows"],
             [{"received_by": "Ayesha Khan", "count": 3, "total": "700.00"}],
         )
+
+
+class FeesTileTests(ReportFilterTestCase):
+    def setUp(self) -> None:
+        super().setUp()
+        enable_feature(self.tenant, "module.reports")
+
+    def collected(self, user) -> str:
+        authenticate(self.client, user)
+        response = self.client.get("/api/v1/dashboards/home/tiles/fees.collected-this-month")
+        self.assertEqual(response.status_code, 200, response.content)
+        (figure,) = response.json()["data"]["figures"]
+        return figure["value"]
+
+    def principal(self, campus):
+        user = UserFactory(tenant=self.tenant)
+        keys = ("reports.dashboard.view", services.REPORT_VIEW_KEY)
+        grant(user, *keys, scope=RecordScope.CAMPUS, scope_ref=campus.pk)
+        return user
+
+    def test_campus_principal_sees_own_campus_figure(self) -> None:
+        self.assertEqual(self.collected(self.principal(self.campus)), "500.00")
+        self.assertEqual(self.collected(self.principal(self.campus_b)), "200.00")
+
+    def test_the_month_is_the_schools(self) -> None:
+        # 02:00 on 1 October in Karachi is still September in UTC.
+        with tenant_context(self.tenant.id):
+            for amount, month, day in ((100, 9, 30), (200, 10, 1), (400, 10, 1)):
+                paid_at = datetime.datetime(2026, month, day, 1, tzinfo=KARACHI)
+                Payment.objects.filter(amount=amount).update(paid_at=paid_at)
+        reader = UserFactory(tenant=self.tenant)
+        grant(reader, services.REPORT_VIEW_KEY)
+        tile = tiles.get("fees.collected-this-month")
+
+        with (
+            school_clock(self.tenant, datetime.datetime(2026, 10, 1, 2)),
+            tenant_context(self.tenant.id),
+        ):
+            context = TileContext(user=reader, tenant=self.tenant, view_key=tile.view_key)
+            figures = tile.value(context)
+
+        self.assertEqual(figures, {"total": Decimal("600.00")})

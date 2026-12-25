@@ -7224,6 +7224,48 @@ paths:
               schema:
                 $ref: '#/components/schemas/CustomDomain'
           description: ''
+  /api/v1/dashboards/home:
+    get:
+      operationId: dashboards_home_list
+      description: Every tile whose modules are on and whose source key you hold,
+        in your role's order.
+      summary: List your home-page tiles
+      tags:
+      - dashboards
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Tile'
+          description: ''
+  /api/v1/dashboards/home/tiles/{key}:
+    get:
+      operationId: dashboards_home_tile_retrieve
+      description: The figures now, over the records your own access reaches.
+      summary: Read one home-page tile's figures
+      parameters:
+      - in: path
+        name: key
+        schema:
+          type: string
+          pattern: ^[a-z-]+\.[a-z-]+$
+        required: true
+      tags:
+      - dashboards
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TileReading'
+          description: ''
   /api/v1/delivery-logs:
     get:
       operationId: delivery_logs_list
@@ -63804,6 +63846,7 @@ components:
       - granted_at
       - guardian_name
       - guardian_phone
+      - guardians_with_access
       - highest_marks
       - highest_percentage
       - holder_name
@@ -63852,6 +63895,8 @@ components:
       - net
       - no_show
       - not_yet_due
+      - notices_read
+      - notices_sent
       - offer_expires_at
       - offers_lapsed_in_class
       - outcome
@@ -63872,6 +63917,7 @@ components:
       - questions
       - rank_in_class
       - rank_in_section
+      - read_rate
       - reason
       - received_by
       - recommended
@@ -63888,6 +63934,8 @@ components:
       - seats_target
       - section_name
       - serial_number
+      - signed_in_last_30_days
+      - signed_in_since_recorded
       - staff_name
       - stage
       - start_date
@@ -64216,6 +64264,7 @@ components:
       - certificates.pending-ageing
       - certificates.revocations
       - certificates.template-usage
+      - engagement.parent-engagement
       - exams.grade-distribution
       - exams.marks-entry-status
       - exams.pass-fail-analysis
@@ -70864,6 +70913,102 @@ components:
         * `guardian_school` - Guardian-school
         * `internal` - Internal
         * `group` - Group
+    Tile:
+      type: object
+      properties:
+        key:
+          $ref: '#/components/schemas/TileKeyEnum'
+        title:
+          type: string
+        report_key:
+          allOf:
+          - $ref: '#/components/schemas/ReportKeyEnum'
+          description: The report the tile opens.
+        report_period:
+          allOf:
+          - $ref: '#/components/schemas/ReportPeriodNameEnum'
+          nullable: true
+          description: |-
+            The period to open it with; null when no period matches the figure.
+
+            * `today` - today
+            * `yesterday` - yesterday
+            * `last_7_days` - last_7_days
+            * `last_30_days` - last_30_days
+            * `this_month` - this_month
+            * `last_month` - last_month
+            * `this_term` - this_term
+            * `last_term` - last_term
+            * `this_session` - this_session
+            * `custom` - custom
+      required:
+      - key
+      - report_key
+      - report_period
+      - title
+    TileFigure:
+      type: object
+      properties:
+        key:
+          $ref: '#/components/schemas/TileFigureKeyEnum'
+        kind:
+          $ref: '#/components/schemas/TileFigureKindEnum'
+        value:
+          type: string
+          nullable: true
+          description: A decimal number; null when there is nothing to measure yet.
+      required:
+      - key
+      - kind
+      - value
+    TileFigureKeyEnum:
+      type: string
+      enum:
+      - absence_rate
+      - open_applications
+      - overdue_loans
+      - pending_documents
+      - staff_on_leave
+      - total
+      - total_outstanding
+      - unmarked_registers
+    TileFigureKindEnum:
+      enum:
+      - integer
+      - money
+      - percent
+      type: string
+      description: |-
+        * `integer` - integer
+        * `money` - money
+        * `percent` - percent
+    TileKeyEnum:
+      type: string
+      enum:
+      - admissions.open-applications
+      - attendance.today
+      - certificates.pending
+      - fees.collected-this-month
+      - fees.outstanding
+      - hr.on-leave-today
+      - library.overdue
+    TileReading:
+      type: object
+      properties:
+        key:
+          $ref: '#/components/schemas/TileKeyEnum'
+        as_of:
+          type: string
+          format: date
+          description: The school's date when the figures were read.
+        figures:
+          type: array
+          items:
+            $ref: '#/components/schemas/TileFigure'
+      required:
+      - as_of
+      - figures
+      - key
     TimetableConflict:
       type: object
       description: |-

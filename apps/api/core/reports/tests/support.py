@@ -10,6 +10,7 @@ from unittest import mock
 from core.rbac.registry import registry as permission_registry
 from core.reports import options
 from core.reports.registry import registry
+from core.reports.tiles import TileDefinition, tiles
 from core.reports.types import Column, ReportContext, ReportDefinition, ReportRows
 from core.tenancy.features import registry as feature_registry
 
@@ -46,6 +47,29 @@ def only_reports(*definitions: ReportDefinition) -> Iterator[None]:
     with mock.patch.dict(registry._definitions, clear=True):
         for definition in definitions:
             registry.register(definition)
+        yield
+
+
+def fake_tile(**overrides: Any) -> TileDefinition:
+    """A tile over the same keys and flag as `fake_report`, whose one figure is 3."""
+    fields: dict[str, Any] = {
+        "key": "library.fake-tile",
+        "title": "Fake tile",
+        "features": (SOURCE_FEATURE,),
+        "view_key": VIEW_KEY,
+        "report_key": "library.overdue",
+        "figures": (Column("overdue_loans", "integer"),),
+        "value": lambda context: {"overdue_loans": 3},
+    }
+    return TileDefinition(**(fields | overrides))
+
+
+@contextmanager
+def only_tiles(*definitions: TileDefinition) -> Iterator[None]:
+    """`only_reports`, for tiles."""
+    with mock.patch.dict(tiles._definitions, clear=True):
+        for definition in definitions:
+            tiles.register(definition)
         yield
 
 

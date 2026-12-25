@@ -7,6 +7,7 @@ where every screen errors. Both entry points apply `core.tenancy.access`'s rule.
 
 from __future__ import annotations
 
+from django.core.cache import cache
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APITestCase
@@ -70,6 +71,36 @@ class SignInTenantStatusTests(APITestCase):
         response = self.client.post(REFRESH)
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+
+class LastLoginTests(APITestCase):
+    def setUp(self) -> None:
+        super().setUp()
+        cache.clear()  # the sign-in throttle is counted across tests
+        self.user = UserFactory(tenant=TenantFactory())
+        self.assertIsNone(self.user.last_login)
+
+    def sign_in(self, password: str = TEST_PASSWORD):
+        body = {"identifier": self.user.email, "password": password}
+        response = self.client.post(LOGIN, body, format="json")
+        self.user.refresh_from_db()
+        return response
+
+    def test_password_login_updates_last_login(self) -> None:
+        self.assertEqual(self.sign_in("wrong").status_code, status.HTTP_401_UNAUTHORIZED)
+        self.assertIsNone(self.user.last_login)
+
+        self.assertEqual(self.sign_in().status_code, status.HTTP_200_OK)
+        self.assertIsNotNone(self.user.last_login)
+
+    def test_refresh_does_not_update_last_login(self) -> None:
+        self.sign_in()
+        signed_in_at = self.user.last_login
+
+        self.assertEqual(self.client.post(REFRESH).status_code, status.HTTP_200_OK)
+
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.last_login, signed_in_at)
 
 
 class UserAuthenticationRuleTests(APITestCase):

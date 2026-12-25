@@ -530,6 +530,7 @@ SPECTACULAR_SETTINGS = {
         "ReportFilterKindEnum": "core.reports.types.FILTER_KINDS",
         "ReportPeriodKindEnum": "core.reports.types.PERIOD_KINDS",
         "ReportChartKindEnum": "core.reports.types.CHART_KINDS",
+        "TileFigureKindEnum": "core.reports.tiles.FIGURE_KINDS",
         "ReportPeriodNameEnum": "apps.reporting_analytics.catalog.periods.PERIOD_NAMES",
         "ReportComparisonEnum": "apps.reporting_analytics.catalog.periods.COMPARISONS",
         # Pinned beside it: both are a field named `visibility`.

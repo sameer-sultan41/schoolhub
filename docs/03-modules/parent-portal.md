@@ -136,7 +136,10 @@ Channels and delivery behavior follow [`notifications.md`](../02-architecture/no
 
 ## 13. Reports
 
-- **Parent engagement** (staff-facing, `reporting-analytics`): portal adoption %, active guardians, notice read rates, message response times — filters: campus, class, date range; export CSV/XLSX.
+- **Parent engagement** (staff-facing, `engagement.parent-engagement` in the [report catalog](reporting-analytics.md)): one row per class with the guardians who may use the portal, those who have signed in, those who signed in within the last 30 days, the notices sent to them, the notices read and the read rate. Filters: campus, class, date range; export CSV/XLSX/PDF. Built in `apps/parent_portal/engagement.py`.
+  - A guardian counts once in each class they have a child in, however many children are there. A guardian who may use the portal but was never invited counts too.
+  - The date range applies to the notices only. Only the last sign-in is stored, so the sign-in figures are as of today, and they count from the release that began to record sign-ins (`users.last_login`). A token refresh and a platform admin acting as a guardian are not sign-ins.
+  - Message response times are not in it.
 - **Guardian-facing summaries:** per-child attendance summary, fee statement (period-filtered), result history — export PDF.
 - Role visibility per RBAC: staff reports require `reports.parent-engagement.view` (defined in reporting-analytics).
 

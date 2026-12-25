@@ -30,11 +30,21 @@ from apps.admissions.tests.factories import (
 )
 from core.rbac.models import RecordScope
 from core.reports import options
-from core.reports.tests.parity import CatalogParityTests, ParityCase
+from core.reports.tests.parity import CatalogParityTests, ParityCase, TileCase
+from core.reports.tiles import tiles
 from core.tenancy.context import tenant_context
 from core.tenancy.tests.clock import school_clock
 
 CATALOG_URL = "/api/v1/reports"
+OPEN_STATUSES = {
+    "submitted",
+    "under_review",
+    "documents_pending",
+    "interview_scheduled",
+    "decision_pending",
+    "waitlisted",
+    "accepted",
+}
 RUN = "reports.report.run"
 #: The endpoint's name for each filter that has another one there.
 QUERY_NAMES = {
@@ -111,13 +121,36 @@ class AdmissionsCatalogParityTests(CatalogParityTests, AdmissionsCatalogTestCase
     def add_rows(self) -> None:
         self._family(self.campaign_here, self.school_class, EnquirySource.PHONE, LeadStage.NEW)
 
-    def parity_cases(self) -> list[ParityCase]:
-        today = timezone.localdate()
+    def _week(self) -> dict[str, datetime.date]:
         # The interviews were yesterday, everything else today.
-        week = {
+        today = timezone.localdate()
+        return {
             "start_date": today - datetime.timedelta(days=3),
             "end_date": today + datetime.timedelta(days=3),
         }
+
+    def tile_cases(self) -> list[TileCase]:
+        def still_open(rows, totals) -> dict[str, int]:
+            return {"open_applications": sum(row["status"] in OPEN_STATUSES for row in rows)}
+
+        # The funnel counts a period's applications by stage, never the open ones.
+        register = ParityCase("admissions.application-register", self._week())
+        return [TileCase("admissions.open-applications", still_open, instead=register)]
+
+    def test_open_applications_are_submitted_and_undecided_or_not_enrolled(self) -> None:
+        tile = tiles.get("admissions.open-applications")
+        reader, _ = self._reader(ParityCase("admissions.funnel"), VIEW)
+        before = self._figures(reader, tile)["open_applications"]
+
+        for status in ApplicationStatus.values:
+            submitted_at = None if status == ApplicationStatus.DRAFT else timezone.now()
+            self.make_application(status=status, submitted_at=submitted_at)
+
+        after = self._figures(reader, tile)["open_applications"]
+        self.assertEqual(after - before, len(OPEN_STATUSES))
+
+    def parity_cases(self) -> list[ParityCase]:
+        week = self._week()
         placement = {
             "campaign": self.campaign_here.pk,
             "session": self.session.pk,

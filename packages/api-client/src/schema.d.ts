@@ -4015,6 +4015,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/dashboards/home": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List your home-page tiles
+         * @description Every tile whose modules are on and whose source key you hold, in your role's order.
+         */
+        get: operations["dashboards_home_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/dashboards/home/tiles/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read one home-page tile's figures
+         * @description The figures now, over the records your own access reaches.
+         */
+        get: operations["dashboards_home_tile_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/delivery-logs": {
         parameters: {
             query?: never;
@@ -30974,7 +31014,7 @@ export interface components {
             kind: components["schemas"]["ReportColumnKindEnum"];
         };
         /** @enum {string} */
-        ReportColumnKeyEnum: "absent" | "absent_days" | "academic_session" | "accepted" | "accession_no" | "account_type" | "actual" | "adjustment_days" | "admission_number" | "ageing_bucket" | "amount" | "applicant_name" | "application_no" | "applications" | "approvals" | "approved" | "approved_by" | "attendance_rate" | "authors" | "available_days" | "average_late_minutes" | "average_marks" | "average_percentage" | "average_score" | "average_uses" | "balance" | "bank_name" | "book_category_name" | "book_title" | "bucket_0_30" | "bucket_31_60" | "bucket_61_90" | "bucket_90_plus" | "budgeted" | "campaign_name" | "campus" | "campus_name" | "canceled" | "carried_forward_days" | "category_code" | "category_name" | "certificate_type" | "check_in_time" | "check_out_time" | "class_name" | "closed_on" | "code" | "completed" | "conversion_rate" | "copies_held" | "count" | "counted_days" | "current_level" | "date" | "date_from" | "date_to" | "day" | "day_part" | "days_count" | "days_late" | "days_out" | "days_waiting" | "decided_at" | "decision" | "decision_status" | "department_name" | "description" | "designation_name" | "difficulty" | "documents_pending" | "documents_rejected" | "documents_verified" | "draft" | "due_on" | "employee_number" | "end_date" | "enquiries" | "enrolled" | "entered" | "entitled_days" | "exception" | "exempt" | "expected" | "expense_date" | "expense_no" | "failed" | "first_name" | "full_name" | "generated_count" | "gpa" | "grade" | "grant_type" | "granted_at" | "guardian_name" | "guardian_phone" | "highest_marks" | "highest_percentage" | "holder_name" | "interview_score" | "interview_status" | "interviewed" | "interviewer_name" | "invoice_count" | "is_duplicate" | "is_paid" | "is_passing" | "issued_by" | "issued_count" | "issued_on" | "issues" | "last_lapsed_offer_expired_at" | "last_name" | "late_count" | "late_days" | "late_minutes" | "leads" | "leave_days" | "leave_type_name" | "leave_types" | "level_count" | "locale" | "locked" | "locked_at" | "loss_rate" | "lost" | "lowest_marks" | "lowest_percentage" | "marked_lost" | "marked_withdrawn" | "max_marks" | "max_percent" | "member_name" | "member_no" | "member_type" | "method" | "min_percent" | "minutes" | "missing" | "month" | "name" | "net" | "no_show" | "not_yet_due" | "offer_expires_at" | "offers_lapsed_in_class" | "outcome" | "overall_rate" | "overdrawn" | "overdue_follow_ups" | "owner_name" | "pass_marks" | "pass_rate" | "passed" | "pending_days" | "pending_fines" | "percentage" | "period_end" | "period_name" | "period_start" | "present_days" | "questions" | "rank_in_class" | "rank_in_section" | "reason" | "received_by" | "recommended" | "remarks" | "renewals_of_issued_loans" | "returns" | "revoked_by" | "revoked_on" | "sat" | "scanned" | "scheduled" | "seat_fill_rate" | "seats_filled" | "seats_target" | "section_name" | "serial_number" | "staff_name" | "stage" | "start_date" | "status" | "students" | "subject_name" | "submitted" | "submitted_at" | "submitted_on" | "tax_amount" | "template_code" | "template_name" | "title" | "total" | "total_credit" | "total_debit" | "total_early_departure_minutes" | "total_late_minutes" | "total_max_marks" | "total_obtained_marks" | "total_outstanding" | "total_uses" | "unpaid_days" | "used_days" | "utilisation_percent" | "value" | "value_type" | "variance" | "vendor_name" | "version" | "waitlist_position" | "waitlisted_at" | "withheld" | "working_days";
+        ReportColumnKeyEnum: "absent" | "absent_days" | "academic_session" | "accepted" | "accession_no" | "account_type" | "actual" | "adjustment_days" | "admission_number" | "ageing_bucket" | "amount" | "applicant_name" | "application_no" | "applications" | "approvals" | "approved" | "approved_by" | "attendance_rate" | "authors" | "available_days" | "average_late_minutes" | "average_marks" | "average_percentage" | "average_score" | "average_uses" | "balance" | "bank_name" | "book_category_name" | "book_title" | "bucket_0_30" | "bucket_31_60" | "bucket_61_90" | "bucket_90_plus" | "budgeted" | "campaign_name" | "campus" | "campus_name" | "canceled" | "carried_forward_days" | "category_code" | "category_name" | "certificate_type" | "check_in_time" | "check_out_time" | "class_name" | "closed_on" | "code" | "completed" | "conversion_rate" | "copies_held" | "count" | "counted_days" | "current_level" | "date" | "date_from" | "date_to" | "day" | "day_part" | "days_count" | "days_late" | "days_out" | "days_waiting" | "decided_at" | "decision" | "decision_status" | "department_name" | "description" | "designation_name" | "difficulty" | "documents_pending" | "documents_rejected" | "documents_verified" | "draft" | "due_on" | "employee_number" | "end_date" | "enquiries" | "enrolled" | "entered" | "entitled_days" | "exception" | "exempt" | "expected" | "expense_date" | "expense_no" | "failed" | "first_name" | "full_name" | "generated_count" | "gpa" | "grade" | "grant_type" | "granted_at" | "guardian_name" | "guardian_phone" | "guardians_with_access" | "highest_marks" | "highest_percentage" | "holder_name" | "interview_score" | "interview_status" | "interviewed" | "interviewer_name" | "invoice_count" | "is_duplicate" | "is_paid" | "is_passing" | "issued_by" | "issued_count" | "issued_on" | "issues" | "last_lapsed_offer_expired_at" | "last_name" | "late_count" | "late_days" | "late_minutes" | "leads" | "leave_days" | "leave_type_name" | "leave_types" | "level_count" | "locale" | "locked" | "locked_at" | "loss_rate" | "lost" | "lowest_marks" | "lowest_percentage" | "marked_lost" | "marked_withdrawn" | "max_marks" | "max_percent" | "member_name" | "member_no" | "member_type" | "method" | "min_percent" | "minutes" | "missing" | "month" | "name" | "net" | "no_show" | "not_yet_due" | "notices_read" | "notices_sent" | "offer_expires_at" | "offers_lapsed_in_class" | "outcome" | "overall_rate" | "overdrawn" | "overdue_follow_ups" | "owner_name" | "pass_marks" | "pass_rate" | "passed" | "pending_days" | "pending_fines" | "percentage" | "period_end" | "period_name" | "period_start" | "present_days" | "questions" | "rank_in_class" | "rank_in_section" | "read_rate" | "reason" | "received_by" | "recommended" | "remarks" | "renewals_of_issued_loans" | "returns" | "revoked_by" | "revoked_on" | "sat" | "scanned" | "scheduled" | "seat_fill_rate" | "seats_filled" | "seats_target" | "section_name" | "serial_number" | "signed_in_last_30_days" | "signed_in_since_recorded" | "staff_name" | "stage" | "start_date" | "status" | "students" | "subject_name" | "submitted" | "submitted_at" | "submitted_on" | "tax_amount" | "template_code" | "template_name" | "title" | "total" | "total_credit" | "total_debit" | "total_early_departure_minutes" | "total_late_minutes" | "total_max_marks" | "total_obtained_marks" | "total_outstanding" | "total_uses" | "unpaid_days" | "used_days" | "utilisation_percent" | "value" | "value_type" | "variance" | "vendor_name" | "version" | "waitlist_position" | "waitlisted_at" | "withheld" | "working_days";
         /**
          * @description * `text` - text
          *     * `date` - date
@@ -31097,7 +31137,7 @@ export interface components {
          */
         ReportFilterKindEnum: "reference" | "enum" | "date" | "decimal";
         /** @enum {string} */
-        ReportKeyEnum: "admissions.application-register" | "admissions.campaign-performance" | "admissions.funnel" | "admissions.interview-outcomes" | "admissions.lead-pipeline" | "admissions.waitlist" | "attendance.class-summary" | "attendance.daily-register" | "attendance.defaulters" | "attendance.leave" | "attendance.staff-punctuality" | "attendance.student-late-arrivals" | "attendance.student-summary" | "certificates.issuance" | "certificates.pending-ageing" | "certificates.revocations" | "certificates.template-usage" | "exams.grade-distribution" | "exams.marks-entry-status" | "exams.pass-fail-analysis" | "exams.question-bank-usage" | "exams.result-register" | "exams.subject-performance" | "fees.budget-variance" | "fees.collection-by-cashier" | "fees.collection-by-day" | "fees.collection-by-method" | "fees.expense-register" | "fees.grant-register" | "fees.income-vs-expense" | "fees.outstanding-aging" | "fees.trial-balance" | "hr.absence-by-week" | "hr.absence-calendar" | "hr.attendance-exceptions" | "hr.leave-balance" | "hr.leave-register" | "hr.lop" | "library.circulation" | "library.overdue" | "library.stock-audit" | "library.utilization";
+        ReportKeyEnum: "admissions.application-register" | "admissions.campaign-performance" | "admissions.funnel" | "admissions.interview-outcomes" | "admissions.lead-pipeline" | "admissions.waitlist" | "attendance.class-summary" | "attendance.daily-register" | "attendance.defaulters" | "attendance.leave" | "attendance.staff-punctuality" | "attendance.student-late-arrivals" | "attendance.student-summary" | "certificates.issuance" | "certificates.pending-ageing" | "certificates.revocations" | "certificates.template-usage" | "engagement.parent-engagement" | "exams.grade-distribution" | "exams.marks-entry-status" | "exams.pass-fail-analysis" | "exams.question-bank-usage" | "exams.result-register" | "exams.subject-performance" | "fees.budget-variance" | "fees.collection-by-cashier" | "fees.collection-by-day" | "fees.collection-by-method" | "fees.expense-register" | "fees.grant-register" | "fees.income-vs-expense" | "fees.outstanding-aging" | "fees.trial-balance" | "hr.absence-by-week" | "hr.absence-calendar" | "hr.attendance-exceptions" | "hr.leave-balance" | "hr.leave-register" | "hr.lop" | "library.circulation" | "library.overdue" | "library.stock-audit" | "library.utilization";
         ReportOption: {
             id: string;
             label: string;
@@ -34105,6 +34145,53 @@ export interface components {
          * @enum {string}
          */
         ThreadTypeEnum: "guardian_school" | "internal" | "group";
+        Tile: {
+            key: components["schemas"]["TileKeyEnum"];
+            title: string;
+            /** @description The report the tile opens. */
+            report_key: components["schemas"]["ReportKeyEnum"];
+            /**
+             * @description The period to open it with; null when no period matches the figure.
+             *
+             *     * `today` - today
+             *     * `yesterday` - yesterday
+             *     * `last_7_days` - last_7_days
+             *     * `last_30_days` - last_30_days
+             *     * `this_month` - this_month
+             *     * `last_month` - last_month
+             *     * `this_term` - this_term
+             *     * `last_term` - last_term
+             *     * `this_session` - this_session
+             *     * `custom` - custom
+             */
+            report_period: components["schemas"]["ReportPeriodNameEnum"] | null;
+        };
+        TileFigure: {
+            key: components["schemas"]["TileFigureKeyEnum"];
+            kind: components["schemas"]["TileFigureKindEnum"];
+            /** @description A decimal number; null when there is nothing to measure yet. */
+            value: string | null;
+        };
+        /** @enum {string} */
+        TileFigureKeyEnum: "absence_rate" | "open_applications" | "overdue_loans" | "pending_documents" | "staff_on_leave" | "total" | "total_outstanding" | "unmarked_registers";
+        /**
+         * @description * `integer` - integer
+         *     * `money` - money
+         *     * `percent` - percent
+         * @enum {string}
+         */
+        TileFigureKindEnum: "integer" | "money" | "percent";
+        /** @enum {string} */
+        TileKeyEnum: "admissions.open-applications" | "attendance.today" | "certificates.pending" | "fees.collected-this-month" | "fees.outstanding" | "hr.on-leave-today" | "library.overdue";
+        TileReading: {
+            key: components["schemas"]["TileKeyEnum"];
+            /**
+             * Format: date
+             * @description The school's date when the figures were read.
+             */
+            as_of: string;
+            figures: components["schemas"]["TileFigure"][];
+        };
         /**
          * @description One finding of the conflict engine (§6): what `slots.conflicts.detect_conflicts`
          *     returns, typed so the client reads `:validate`, `:publish` and every slot write's
@@ -39643,6 +39730,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CustomDomain"];
+                };
+            };
+        };
+    };
+    dashboards_home_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Tile"][];
+                };
+            };
+        };
+    };
+    dashboards_home_tile_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TileReading"];
                 };
             };
         };

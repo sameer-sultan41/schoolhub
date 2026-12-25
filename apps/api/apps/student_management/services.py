@@ -46,6 +46,7 @@ from core.api.exceptions import Conflict, DomainRuleViolation
 from core.exports.tabular import spreadsheet_safe_row
 from core.files.services import assert_file_usable
 from core.imports.tabular import ROW_NUMBER_KEY
+from core.rbac.models import User
 from core.rbac.permissions import ScopeKwargs
 from core.tenancy import number_patterns
 from core.tenancy.context import tenant_atomic
@@ -582,6 +583,23 @@ def active_students() -> QuerySet[Any]:
     """
     students = Student.objects.alive().filter(status=StudentStatus.ACTIVE)
     return with_active_class(students, student_ref="pk").filter(active_class_id__isnull=False)
+
+
+def portal_guardian_links(students: QuerySet[Any]) -> QuerySet[Any]:
+    """The links that let a guardian of these students use the portal, invited yet or not.
+
+    Each has `active_class_id`, the student's class now, and `last_login`, when the guardian
+    last signed in: null without an account, or before sign-ins were recorded.
+    """
+    links = StudentGuardian.objects.alive().filter(
+        student__in=students.values("pk"),
+        has_portal_access=True,
+        guardian__deleted_at__isnull=True,
+    )
+    accounts = User.objects.filter(pk=OuterRef("guardian__user_id"))
+    return with_active_class(links, student_ref="student_id").annotate(
+        last_login=Subquery(accounts.values("last_login")[:1])
+    )
 
 
 def _assert_capacity(

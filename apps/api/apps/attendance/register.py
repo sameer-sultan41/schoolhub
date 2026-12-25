@@ -16,9 +16,10 @@ from __future__ import annotations
 
 import datetime
 import uuid
+from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from django.db.models import Q
+from django.db.models import Count, Exists, OuterRef, Q
 
 from apps.attendance import services
 from apps.attendance.models import (
@@ -30,16 +31,20 @@ from apps.attendance.models import (
     StaffAttendanceStatus,
     StudentAttendance,
 )
+from apps.school_organization import calendar
 from apps.school_organization.models import Section
-from apps.school_organization.services import LOCKED_SESSION_STATES
+from apps.school_organization.services import LOCKED_SESSION_STATES, SECTION_SCOPE
 from apps.staff_management.models import EmploymentStatus, Staff
 from apps.staff_management.services import STAFF_SCOPE
 from apps.student_management.models import EnrollmentStatus, StudentEnrollment
 from apps.timetable.slots.services import teacher_slots_for
 from core.rbac.models import RecordScope
 from core.rbac.permissions import AnyOf, scope_queryset, scopes_for
+from core.tenancy.features import is_feature_enabled
 
 if TYPE_CHECKING:
+    from django.db.models import QuerySet
+
     from apps.school_organization.models import AcademicSession, Department
     from apps.timetable.models import Period
 
@@ -279,6 +284,110 @@ def my_registers(*, user, session: AcademicSession, on_date: datetime.date) -> l
         )
     )
     return entries
+
+
+@dataclass(frozen=True)
+class RegisterProgress:
+    """How many of the registers due on a day are complete."""
+
+    marked: int
+    expected: int
+
+    @property
+    def unmarked(self) -> int:
+        return self.expected - self.marked
+
+
+NO_REGISTERS = RegisterProgress(marked=0, expected=0)
+
+
+def register_progress(*, user, permission: str | AnyOf, on_date: datetime.date) -> RegisterProgress:
+    """The registers due on `on_date` in the sections `user` reaches under `permission`.
+
+    Daily mode expects one register per section, period mode one per lesson. A register is
+    marked once every student on its roster has a row, as the `my-registers` screen shows it.
+    Students on approved leave are not waited for, and a register with nobody left to mark is
+    not expected. Neither is one `:bulk-mark` would refuse: on a holiday or non-working day of
+    the section's campus, outside an open session, or per period without the timetable module.
+
+    `assigned` scope means class-taught sections, as in the attendance reports. A fixed number
+    of queries whatever the number of sections.
+    """
+    session = services.session_for_date(on_date)
+    if (
+        session is None
+        or not session.start_date <= on_date <= session.end_date
+        or session.status in LOCKED_SESSION_STATES
+    ):
+        return NO_REGISTERS
+    by_period = services.attendance_mode() == services.ATTENDANCE_MODE_PERIOD
+    if by_period and not is_feature_enabled(
+        services.TIMETABLE_FEATURE, tenant_id=session.tenant_id
+    ):
+        return NO_REGISTERS
+
+    campus_of = dict(
+        scope_queryset(
+            Section.objects.alive().filter(is_active=True),
+            user,
+            permission=permission,
+            assigned_filter=_class_taught,
+            **SECTION_SCOPE,
+        ).values_list("pk", "campus_id")
+    )
+    days = calendar.working_day_map((on_date, campus_id) for campus_id in set(campus_of.values()))
+    open_sections = [pk for pk, campus_id in campus_of.items() if days[(on_date, campus_id)][0]]
+    if not open_sections:
+        return NO_REGISTERS
+
+    on_leave = StudentAttendance.objects.alive().filter(
+        student_id=OuterRef("student_id"),
+        attendance_date=on_date,
+        period__isnull=True,
+        status=AttendanceStatus.ON_LEAVE,
+    )
+    roster = (
+        StudentEnrollment.objects.alive()
+        .filter(
+            ~Exists(on_leave),
+            section__in=open_sections,
+            academic_session=session,
+            status=EnrollmentStatus.ACTIVE,
+            student__deleted_at__isnull=True,
+        )
+        .order_by()
+    )
+    to_mark = dict(
+        roster.values("section_id")
+        .annotate(students=Count("student_id", distinct=True))
+        .values_list("section_id", "students")
+    )
+    registers: set[tuple[uuid.UUID, uuid.UUID | None]]
+    if by_period:
+        registers = set(
+            services.effective_lessons(session=session, section_ids=list(to_mark), on_date=on_date)
+        )
+    else:
+        registers = {(section_id, None) for section_id in to_mark}
+
+    # By the student's section today, not the row's: a moved student keeps their mark.
+    done = {
+        (section_id, period_id): students
+        for section_id, period_id, students in roster.filter(
+            student__attendance__deleted_at__isnull=True,
+            student__attendance__attendance_date=on_date,
+            student__attendance__period__isnull=not by_period,
+        )
+        .values("section_id", "student__attendance__period_id")
+        .annotate(students=Count("student_id", distinct=True))
+        .values_list("section_id", "student__attendance__period_id", "students")
+    }
+    marked = sum(done.get(key, 0) >= to_mark[key[0]] for key in registers)
+    return RegisterProgress(marked=marked, expected=len(registers))
+
+
+def _class_taught(sections: QuerySet[Section], user) -> QuerySet[Section]:
+    return sections.filter(class_teacher_staff_id__in=caller_staff_ids(user))
 
 
 def staff_register(

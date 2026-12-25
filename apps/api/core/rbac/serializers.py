@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 
 from django.contrib.auth import authenticate
+from django.contrib.auth.models import update_last_login
 from django.utils.translation import gettext_lazy as _
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
@@ -133,7 +134,10 @@ def issue_token_pair(user: User, *, amr: Sequence[str]) -> RefreshToken:
     ``["pwd", "otp"]`` after the second factor. SimpleJWT copies every claim of the refresh
     token into each access token it derives, on refresh and rotation too, so the claim lasts
     the whole session. The platform console requires ``"otp"`` (``IsPlatformPrincipal``).
+
+    Records the sign-in. A refresh and an impersonation session do not come through here.
     """
+    update_last_login(User, user)
     refresh = LoginSerializer.get_token(user)
     refresh["amr"] = list(amr)
     return refresh

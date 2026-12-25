@@ -353,6 +353,17 @@ ORDER BY class_level, class_name, class_id
 LIMIT %s"""
 )
 
+# `_RATED`'s absent and counted days, over every student at once.
+_ABSENCE_RATE_TAIL = sql.SQL(
+    """SELECT
+    ROUND(
+        100.0 * COUNT(*) FILTER (WHERE status = %s)
+            / NULLIF(COUNT(*) FILTER (WHERE NOT status = ANY(%s)), 0),
+        1
+    ) AS absence_rate
+FROM days"""
+)
+
 _LATE_ARRIVALS_TAIL = sql.SQL(
     """SELECT
     student_id,
@@ -461,6 +472,22 @@ def class_summary(
     in_range = _in_range(queryset, start_date=start_date, end_date=end_date)
     params = [*_RATED_PARAMS, campus_id, class_id, limit]
     return _over_days(in_range, _CLASS_SUMMARY_TAIL, params, by_class=True)
+
+
+def absence_rate(
+    queryset: QuerySet[StudentAttendance], *, on_date: datetime.date
+) -> Decimal | None:
+    """The percentage of the day's counted students who are absent; None when none is counted.
+
+    ``class_summary``'s days and denominator, over all the classes together. One query.
+    """
+    params = [
+        AttendanceStatus.ABSENT.value,
+        sorted(status.value for status in EXCLUDED_FROM_RATE),
+    ]
+    rows = _over_days(queryset.filter(attendance_date=on_date), _ABSENCE_RATE_TAIL, params)
+    rate: Decimal | None = rows[0]["absence_rate"] if rows else None
+    return rate
 
 
 def defaulters(
