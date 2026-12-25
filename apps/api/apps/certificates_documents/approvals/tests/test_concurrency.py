@@ -34,7 +34,7 @@ from apps.certificates_documents.tests.factories import (
     UserFactory,
     grant,
 )
-from core.api.exceptions import DomainRuleViolation
+from core.api.exceptions import Conflict, DomainRuleViolation
 from core.tenancy.context import tenant_atomic
 
 PENDING, APPROVED = ApprovalStepDecision.PENDING, ApprovalStepDecision.APPROVED
@@ -86,12 +86,16 @@ class TwoDecisionsTests(TwoCallersTestCase):
         self.assertIsInstance(error, DomainRuleViolation)
         self.assertEqual({key: str(text) for key, text in error.detail.items()}, {field: reason})
 
+    def assert_moved_on(self, error: Exception | None) -> None:
+        self.assertIsInstance(error, Conflict)
+        self.assertEqual(str(error.detail), MOVED_ON)
+
     def test_concurrent_approve_and_reject_decides_once(self) -> None:
         document = self.pending(ANY)
 
         error = self.race(
-            lambda: decide(document, actor_id=self.first.pk, approve=True),
-            lambda: decide(document, actor_id=self.second.pk, approve=False, note="No"),
+            lambda: decide(document, actor_id=self.first.pk, level=1, approve=True),
+            lambda: decide(document, actor_id=self.second.pk, level=1, approve=False, note="No"),
         )
 
         self.assert_refusal(error, "status", NOT_PENDING)
@@ -105,11 +109,11 @@ class TwoDecisionsTests(TwoCallersTestCase):
         document = self.pending(ANY, ANY)
 
         error = self.race(
-            lambda: decide(document, actor_id=self.first.pk, approve=True),
-            lambda: decide(document, actor_id=self.second.pk, approve=True),
+            lambda: decide(document, actor_id=self.first.pk, level=1, approve=True),
+            lambda: decide(document, actor_id=self.second.pk, level=1, approve=True),
         )
 
-        self.assert_refusal(error, "status", MOVED_ON)
+        self.assert_moved_on(error)
         self.assertEqual(self.stored(document).status, DocumentStatus.PENDING_APPROVAL)
         self.assertEqual(self.decisions(document), [APPROVED, PENDING])
 
@@ -118,7 +122,7 @@ class TwoDecisionsTests(TwoCallersTestCase):
 
         error = self.race(
             lambda: cancel(document, actor_id=self.user.pk, reason="Not needed."),
-            lambda: decide(document, actor_id=self.second.pk, approve=True),
+            lambda: decide(document, actor_id=self.second.pk, level=1, approve=True),
         )
 
         self.assert_refusal(error, "status", NOT_PENDING)
@@ -129,11 +133,13 @@ class TwoDecisionsTests(TwoCallersTestCase):
         document = self.pending(ANY, ANY)
 
         error = self.race(
-            lambda: decide(document, actor_id=self.first.pk, approve=True),
-            lambda: reassign(document, assignee_user_id=self.second.pk, actor_id=self.user.pk),
+            lambda: decide(document, actor_id=self.first.pk, level=1, approve=True),
+            lambda: reassign(
+                document, assignee_user_id=self.second.pk, actor_id=self.user.pk, level=1
+            ),
         )
 
-        self.assert_refusal(error, "status", MOVED_ON)
+        self.assert_moved_on(error)
         with tenant_atomic(self.tenant.id):
             steps = CertificateApproval.objects.filter(generated_document=document)
             self.assertFalse(steps.filter(assignee_user_id__isnull=False).exists())

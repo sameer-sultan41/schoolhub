@@ -110,6 +110,29 @@ class ApproveTests(ApprovalAPITestCase):
                 self.assert_refused(self.reject(document, approver), "status")
                 self.assertEqual(self.stored(document.pk).status, state)
 
+    def test_a_decision_on_a_step_the_document_has_left_is_409(self) -> None:
+        first, second = self.approver(), self.approver()
+        document = self.pending(ANY, ANY)
+        self.assert_ok(self.approve(document, first))
+
+        # `second` may decide step 2, but still sees step 1.
+        self.assert_moved_on(self.approve(document, second, level=1))
+        self.assert_moved_on(self.reject(document, second, level=1))
+
+        self.assertEqual(self.stored(document.pk).status, DocumentStatus.PENDING_APPROVAL)
+        self.assertEqual(self.decisions(document), [APPROVED, PENDING])
+        self.assert_ok(self.approve(document, second, level=2))
+
+    def test_a_decision_without_its_step_is_refused(self) -> None:
+        approver = self.approver()
+        document = self.pending()
+
+        for action, body in (("approve", {}), ("reject", {"reason": "Wrong name."})):
+            with self.subTest(action):
+                response = self.act(action, document, user=approver, **body)
+                self.assertEqual(response.status_code, 400, response.json())
+        self.assertEqual(self.decisions(document), [PENDING])
+
     def test_deciding_needs_the_approve_key(self) -> None:
         self.approver()
         reader = UserFactory(tenant=self.tenant)
@@ -140,7 +163,7 @@ class ApproveTests(ApprovalAPITestCase):
         approver = self.approver()
         self.allow(APPROVE_KEY)
         document = self.pending()
-        ids = {"ids": [str(document.pk)]}
+        items = {"items": [{"id": str(document.pk), "level": 1}]}
         disable_feature(self.tenant, "module.certificates")
 
         for name, response in (
@@ -148,7 +171,7 @@ class ApproveTests(ApprovalAPITestCase):
             ("approve", self.approve(document, approver)),
             ("reject", self.reject(document, approver)),
             ("reassign", self.reassign(document, approver)),
-            ("bulk", self.client.post(f"{DOCUMENTS}:bulk-approve", ids, format="json")),
+            ("bulk", self.client.post(f"{DOCUMENTS}:bulk-approve", items, format="json")),
             ("approvers", self.client.get(f"{DOCUMENTS}/{document.pk}/eligible-approvers")),
             ("queue", self.client.get(APPROVALS)),
             ("queue item", self.client.get(f"{APPROVALS}/{document.pk}")),
@@ -181,9 +204,9 @@ class RejectTests(ApprovalAPITestCase):
         document = self.pending()
 
         for name, body in (
-            ("missing", {}),
-            ("blank", {"reason": "  "}),
-            ("too long", {"reason": "x" * (MAX_NOTE_LENGTH + 1)}),
+            ("missing", {"level": 1}),
+            ("blank", {"level": 1, "reason": "  "}),
+            ("too long", {"level": 1, "reason": "x" * (MAX_NOTE_LENGTH + 1)}),
         ):
             with self.subTest(name):
                 response = self.act("reject", document, user=approver, **body)

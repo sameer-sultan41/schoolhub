@@ -16,9 +16,11 @@ type BulkOutcome = ApiSchemas["CertificateBulkApproveResult"]["results"][number]
 
 /** What the document actions send. */
 interface ActionBody {
+  level?: number;
   note?: string;
   reason?: string;
   assignee_user_id?: string;
+  items?: ApiSchemas["DocumentBulkApproveItem"][];
   ids?: string[];
 }
 
@@ -26,6 +28,7 @@ interface ActionBody {
  * word for word. */
 export const CERTIFICATE_MESSAGES = {
   notPending: "This document is not waiting for approval.",
+  movedOn: "This document changed since you opened it. Load it again.",
   subjectNeeded: "Choose the person this document is about.",
   preparedIt: "Someone who prepared this document cannot decide it.",
   alreadyDecided: "One person cannot decide two steps of a document.",
@@ -242,6 +245,9 @@ export function certificateDocumentsModule(store: CertificateDocumentsStore): Mo
   function act(document: CertificateDocumentRecord, action: string | undefined, body: ActionBody) {
     const step = store.currentStep(document);
     if (!step) return refuseCertificate("status", CERTIFICATE_MESSAGES.notPending);
+    if (body.level !== step.level) {
+      return fail(409, CERTIFICATE_MESSAGES.movedOn, { code: "conflict" });
+    }
     if (action === "reassign") {
       const assignee = options.eligibleApprovers?.find(
         (person) => person.id === body.assignee_user_id,
@@ -268,9 +274,13 @@ export function certificateDocumentsModule(store: CertificateDocumentsStore): Mo
     return ok(document);
   }
 
-  function approveOne(id: string, note: string): BulkOutcome {
+  function approveOne(id: string, level: number, note: string): BulkOutcome {
     const document = visible(id);
     if (!document) return { id, outcome: "not_found", code: null, message: null };
+    const step = store.currentStep(document);
+    if (step && step.level !== level) {
+      return { id, outcome: "refused", code: "conflict", message: CERTIFICATE_MESSAGES.movedOn };
+    }
     const refusal = store.decisionRefusal(document);
     if (refusal) {
       return { id, outcome: "refused", code: "domain_rule_violation", message: refusal };
@@ -351,8 +361,8 @@ export function certificateDocumentsModule(store: CertificateDocumentsStore): Mo
     });
 
     api.post("/generated-documents:bulk-approve", (request) => {
-      const { ids = [], note = "" } = (request.json() as ActionBody | null) ?? {};
-      return ok({ results: ids.map((id) => approveOne(id, note)) });
+      const { items = [], note = "" } = (request.json() as ActionBody | null) ?? {};
+      return ok({ results: items.map(({ id, level }) => approveOne(id, level, note)) });
     });
 
     api.post("/generated-documents:bulk-issue", (request) => {

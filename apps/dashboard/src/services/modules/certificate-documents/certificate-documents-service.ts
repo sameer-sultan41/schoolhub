@@ -9,6 +9,7 @@ import type { JobAccepted } from "@/services/modules/jobs/jobs-service";
 import { toDocumentQueryParams } from "./certificate-documents-helper";
 import type {
   CertificateApprovalRow,
+  CertificateBulkApproveItem,
   CertificateBulkGenerateInput,
   CertificateBulkOutcome,
   CertificateDocument,
@@ -116,34 +117,45 @@ export async function previewWaitingDocument(id: string): Promise<Blob> {
   return apiClient.downloadBlob(queuePaths.preview(id));
 }
 
-/** Approves the current step; the last one approves the document. */
-export async function approveDocument(id: string, note: string): Promise<CertificateDocument> {
+/** Approves the step at `level`, the one the user saw: a document that has moved to another step is
+ * a 409. The last step approves the document. */
+export async function approveDocument(
+  id: string,
+  level: number,
+  note: string,
+): Promise<CertificateDocument> {
   const { data } = await postApprovalDecision<CertificateDocument>(
     paths.action(id, "approve"),
     "note",
     note,
+    { level },
   );
   return data;
 }
 
-/** Rejects the document for good. */
-export async function rejectDocument(id: string, reason: string): Promise<CertificateDocument> {
+/** Rejects the document for good, at the step the user saw. */
+export async function rejectDocument(
+  id: string,
+  level: number,
+  reason: string,
+): Promise<CertificateDocument> {
   const { data } = await postApprovalDecision<CertificateDocument>(
     paths.action(id, "reject"),
     "reason",
     reason,
+    { level },
   );
   return data;
 }
 
-/** Approves the current step of up to `CERTIFICATE_BULK_MAX` documents, under one note. */
+/** Approves the step seen on each of up to `CERTIFICATE_BULK_MAX` documents, under one note. */
 export async function bulkApproveDocuments(
-  ids: readonly string[],
+  items: readonly CertificateBulkApproveItem[],
   note: string,
 ): Promise<CertificateBulkOutcome[]> {
   const { data } = await apiClient.post<ApiSchemas["CertificateBulkApproveResult"]>(
     paths.bulkApprove,
-    { ids, ...toDecisionBody("note", note) },
+    { items, ...toDecisionBody("note", note) },
   );
   return data.results;
 }
@@ -154,7 +166,7 @@ export async function fetchEligibleApprovers(id: string): Promise<CertificateEli
   return data;
 }
 
-/** Gives the current step to one person. */
+/** Gives the step at `input.level`, the one the user saw, to one person. */
 export async function reassignDocument(
   id: string,
   input: CertificateReassignInput,

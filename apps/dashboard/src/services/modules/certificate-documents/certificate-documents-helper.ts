@@ -12,6 +12,7 @@ import {
   CERTIFICATE_PURPOSE_FIELD,
 } from "./certificate-documents-constant";
 import type {
+  CertificateApprovalRow,
   CertificateApprovalStep,
   CertificateBulkFailure,
   CertificateBulkGenerateInput,
@@ -172,6 +173,14 @@ export function submissionResult({
 }): CertificateSubmissionResult {
   if (status === "approved") return "approved";
   return approvals.some((step) => step.decision === "skipped") ? "sentSkipping" : "sent";
+}
+
+/** The step a document showed as waiting, which a decision sends (ADR-0051). 0 when it showed none:
+ * the server refuses that. */
+export function waitingLevel(document: CertificateApprovalRow | CertificateDocument): number {
+  if ("current_level" in document) return document.current_level ?? 0;
+  const waiting = document.approvals.filter((step) => step.decision === "pending");
+  return waiting.length === 0 ? 0 : Math.min(...waiting.map((step) => step.level));
 }
 
 /** What an approval did: the document waits for its next step, is approved, or is issued too. */

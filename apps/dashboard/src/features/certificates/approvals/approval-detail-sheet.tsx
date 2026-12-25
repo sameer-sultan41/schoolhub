@@ -6,13 +6,13 @@ import { Button } from "@schoolhub/ui";
 import type { DecisionAction } from "@/components/decision-actions-column";
 import { DocumentSheet } from "@/features/certificates/documents/document-sheet";
 import { useWaitingDocument } from "@/features/certificates/documents/use-document-queries";
-import { Services, type CertificateDocumentRow } from "@/services";
+import { Services, type CertificateDocument } from "@/services";
 
 export interface ApprovalDetailSheetProps {
   /** The document to show; `null` closes the sheet. */
   documentId: string | null;
   onClose: () => void;
-  onDecide: (document: CertificateDocumentRow, action: DecisionAction) => void;
+  onDecide: (document: CertificateDocument, action: DecisionAction) => void;
 }
 
 /** One waiting document in full, read and previewed through the queue, and its decision. */

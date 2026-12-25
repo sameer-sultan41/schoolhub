@@ -163,14 +163,14 @@ describe("certificate-documents-service", () => {
   });
 
   it.each([
-    ["  Checked  ", { note: "Checked" }],
-    ["", {}],
+    ["  Checked  ", { level: 2, note: "Checked" }],
+    ["", { level: 2 }],
   ])("approves with the note %j", async (note, body) => {
     const { approveDocument } = await import("../certificate-documents-service");
     const approved = certificateDocument({ status: "approved" });
     mockPost.mockResolvedValue({ data: approved });
 
-    await expect(approveDocument(DOCUMENT_ID, note)).resolves.toEqual(approved);
+    await expect(approveDocument(DOCUMENT_ID, 2, note)).resolves.toEqual(approved);
     expect(mockPost).toHaveBeenCalledWith(`${DETAIL}:approve`, body);
   });
 
@@ -178,26 +178,30 @@ describe("certificate-documents-service", () => {
     const { rejectDocument } = await import("../certificate-documents-service");
     mockPost.mockResolvedValue({ data: certificateDocument({ status: "rejected" }) });
 
-    await rejectDocument(DOCUMENT_ID, "Wrong date of birth");
+    await rejectDocument(DOCUMENT_ID, 2, "Wrong date of birth");
 
-    expect(mockPost).toHaveBeenCalledWith(`${DETAIL}:reject`, { reason: "Wrong date of birth" });
+    expect(mockPost).toHaveBeenCalledWith(`${DETAIL}:reject`, {
+      level: 2,
+      reason: "Wrong date of birth",
+    });
   });
 
   it.each([
-    ["Checked", { ids: [DOCUMENT_ID], note: "Checked" }],
-    ["", { ids: [DOCUMENT_ID] }],
+    ["Checked", { items: [{ id: DOCUMENT_ID, level: 2 }], note: "Checked" }],
+    ["", { items: [{ id: DOCUMENT_ID, level: 2 }] }],
   ])("approves several under the note %j", async (note, body) => {
     const { bulkApproveDocuments } = await import("../certificate-documents-service");
     mockPost.mockResolvedValue({ data: { results: [bulkOutcome()] } });
 
-    await expect(bulkApproveDocuments([DOCUMENT_ID], note)).resolves.toEqual([bulkOutcome()]);
+    const items = [{ id: DOCUMENT_ID, level: 2 }];
+    await expect(bulkApproveDocuments(items, note)).resolves.toEqual([bulkOutcome()]);
     expect(mockPost).toHaveBeenCalledWith("/generated-documents:bulk-approve", body);
   });
 
   it("reads who a step may be given to, and gives it", async () => {
     const { fetchEligibleApprovers, reassignDocument } =
       await import("../certificate-documents-service");
-    const input = { assignee_user_id: "user-2", reason: "On leave" };
+    const input = { level: 1, assignee_user_id: "user-2", reason: "On leave" };
     mockGet.mockResolvedValue({ data: [{ id: "user-2", name: "Omar Farooq" }] });
     mockPost.mockResolvedValue({ data: certificateDocument({ status: "pending_approval" }) });
 

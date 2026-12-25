@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from apps.certificates_documents.approvals.eligibility import APPROVE_KEY
+from apps.certificates_documents.approvals.services import MOVED_ON
 from apps.certificates_documents.documents.tests.base import (
     DOCUMENTS,
     PREPARER_KEYS,
@@ -11,6 +12,7 @@ from apps.certificates_documents.documents.tests.base import (
 )
 from apps.certificates_documents.documents.viewset import REASSIGN_KEY
 from apps.certificates_documents.models import (
+    ApprovalStepDecision,
     CertificateApproval,
     DocumentStatus,
     DocumentTemplate,
@@ -22,6 +24,7 @@ from core.tenancy.context import tenant_context
 APPROVALS = "/api/v1/certificate-approvals"
 ANY = {"kind": "any"}
 MANAGER = {"kind": "reports_to"}
+PENDING = ApprovalStepDecision.PENDING
 
 
 def role_step(role) -> dict:
@@ -70,15 +73,35 @@ class ApprovalAPITestCase(DocumentAPITestCase):
     def submit(self, document: GeneratedDocument, *, user=None):
         return self.act("submit-for-approval", document, user=user)
 
-    def approve(self, document: GeneratedDocument, user, **body):
-        return self.act("approve", document, user=user, **body)
+    def level_of(self, document: GeneratedDocument) -> int:
+        """The step a fresh screen would show, or 1 when no step is waiting."""
+        waiting = [s.level for s in self.steps(document) if s.decision == PENDING]
+        return min(waiting, default=1)
 
-    def reject(self, document: GeneratedDocument, user, reason: str = "Wrong name."):
-        return self.act("reject", document, user=user, reason=reason)
+    def approve(self, document: GeneratedDocument, user, *, level: int | None = None, **body):
+        level = level or self.level_of(document)
+        return self.act("approve", document, user=user, level=level, **body)
 
-    def reassign(self, document: GeneratedDocument, to, *, user=None, **body):
-        user = user or self.registrar
-        return self.act("reassign", document, user=user, assignee_user_id=str(to.pk), **body)
+    def reject(
+        self,
+        document: GeneratedDocument,
+        user,
+        reason: str = "Wrong name.",
+        *,
+        level: int | None = None,
+    ):
+        level = level or self.level_of(document)
+        return self.act("reject", document, user=user, level=level, reason=reason)
+
+    def reassign(
+        self, document: GeneratedDocument, to, *, user=None, level: int | None = None, **body
+    ):
+        body |= {"level": level or self.level_of(document), "assignee_user_id": str(to.pk)}
+        return self.act("reassign", document, user=user or self.registrar, **body)
+
+    def assert_moved_on(self, response) -> None:
+        self.assertEqual(response.status_code, 409, response.json())
+        self.assertEqual(response.json()["error"]["message"], MOVED_ON)
 
     def assert_ok(self, response) -> dict:
         self.assertEqual(response.status_code, 200, response.json())
