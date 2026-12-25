@@ -200,6 +200,7 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md).
 - `GET/POST /api/v1/student-transfers` — filters: `student_id`. `POST /api/v1/student-transfers/{id}:approve` · `:reject` · `:complete`.
 - `GET /api/v1/students/{id}/history` — assembled timeline; documented response shape (`StudentHistoryEvent`, a discriminated union — see [ADR-0022](../decisions/0022-polymorphic-history-response-via-dict-dispatch.md)).
 - `POST /api/v1/student-imports` → `202` + job; `POST /api/v1/id-cards:generate` → `202` + job (batch PDF).
+- `POST /api/v1/student-exports/{job_id}:download` (`students.student.export`) · `POST /api/v1/id-card-batches/{job_id}:download` (`students.id-card.generate`) — a signed link to the finished file, for the person who started the job ([ADR-0060](../decisions/0060-file-purposes-closed-by-default.md)). No student file is served by `/files`.
 - `POST /api/v1/guardians/{id}:invite` (no body; the guardian's email on file, a 400 on `email` when there is none) · `POST /api/v1/students/{id}:invite` (`{email}` required: a student has no email column) — under `students.portal-account.invite`, `Idempotency-Key` supported, `{data: {portal_status}}` back. 409 `portal_disabled` (`module.parent_portal` off), `email_in_use`, `already_active` or `not_eligible`. Students and guardians carry a read-only `portal_status` (`none`, `invited`, `expired`, `send_failed`, `active`, `inactive`) and a read-only `user_id` ([ADR-0033](../decisions/0033-account-invitations-and-auth-email.md)).
 
 ## 17. Integration Requirements

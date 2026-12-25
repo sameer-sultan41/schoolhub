@@ -1032,15 +1032,6 @@ either this file or `project-status.md`.
     gives the same paper, with every question's `usage_count` raised a second time). A
     `question_papers` table
     (title, blueprint, file, who assembled it) with a list and its own `:download` is the fix.
-  - **The paper downloads through the generic job-file flow, so it carries audit C1.** The dialog
-    reads the job's `result_file_id` and fetches `POST /files/{id}:download` through
-    `useJobFileDownload`, keyed `platform.file.view` (every staff role) with no record scope
-    (`core/files` above; C1 in `07-quality/2026-09-module-audit-findings.md`): any staff member
-    who learns the id can fetch a paper before it is sat. The id reaches the dashboard only through
-    the assembling user's own job, which bounds it in the UI but not at the API. The examinations
-    plan's user ruling (2026-11-01) kept this flow for the paper, since papers have no row to hang
-    a `:download` on; the fix arrives with the table above (a `:download` on the paper, scoped by
-    its bank) or with C1's per-purpose check on `core/files`.
   - **`:generate-questions` is not built; it waits on `core/ai`.** §16 lists
     `POST /question-banks/{id}:generate-questions` (AI, job), but the AI gateway does not exist and
     AGENTS.md hard rule 6 forbids a provider SDK in an app, so neither the endpoint nor a Generate
@@ -2184,36 +2175,22 @@ first_name, id) > (<previous chunk's last row>) ORDER BY last_name, first_name, 
   guard students' own version now has: add `populatedStaffId !== staffDetailQuery.data.id`
   to the `if`, and add `populatedStaffId` to the effect's dependency array.
 
-- **`core/files`' generic `GET /files` and `POST /files/{id}:download` remain open to
-  any `platform.file.view` holder, including for student documents.** `platform.file.view`
-  is granted to every staff role (`apps/api/core/files/permissions.py`), so a staff member
-  without `students.document.view` can still list a tenant's files (seeing each one's
-  `purpose`/`original_name`) and download one directly through the generic endpoint,
-  bypassing the students-phase-2 `:download` action's own gate entirely. This predates the
-  students-phase-2 work (`docs/superpowers/plans/2026-10-03-students-phase2-relations.md`),
-  which adds a properly `students.document.view`-gated `:download` action on
-  `StudentDocumentViewSet` for the dashboard's own path, but deliberately does not also
-  restrict the generic `core/files` routes — those are cross-cutting infrastructure shared
-  by every module (e.g. `/staff`'s own export download), and narrowing them is a separate,
-  `core/files`-wide authorization decision (SEC-17.3, `docs/06-security/security.md`, calls
-  for every document-bearing endpoint to carry its own permission key — `core/files`'
-  generic routes do not yet). Closing this means adding an owning-permission check to
-  `FileViewSet`'s list and download, keyed by each file's `purpose` — not something to
-  improvise inside one module's PR. The mechanism now exists: a purpose registered with
-  `module_gated=True` (`core/files/purposes.py`) is left out of `FileViewSet`'s list and is a
-  404 on its retrieve and `:download`, and its module serves its own gated download.
-  `communication.thread-attachment` is the first such purpose (communication PR C), and
-  `attendance.leave-attachment` the second (`/leave-requests/{id}/attachment:download`);
-  `student.document` and the roster exports below can opt in once each has its module-owned
-  download for every caller that needs one. The same gap covers whole-roster files: any staff role
-  holding `platform.file.view` can also list and download the `student.export`,
-  `student.id-card-batch` and `staff.export` purposes, which are whole-roster PII (every
-  student's or staff member's record in one file). Students Phase 4 adds the first dashboard
-  buttons that generate the two student ones but changes nothing in `core/files`; these
-  purposes need the same per-purpose permission check (`students.student.export`,
-  `students.id-card.generate`, `staff.staff.export`). The fees and attendance
-  `report-export` purposes are not gated either. `admissions.report-export` is, with its own
-  download at `/reports/admissions-exports/{job_id}:download`.
+- **File access: what [ADR-0060](decisions/0060-file-purposes-closed-by-default.md) left open.**
+  - **The `fees.*` files are still open to every staff member through `/files`:** receipts,
+    vouchers, report exports and settlement files. Finance needs a `:download` for each, and
+    then `module_gated=True`. The transport work was changing that module at the time.
+  - **An expense receipt has no upload purpose of its own.** The API takes any openly servable
+    file. Register one (`fees.expense-receipt`) before the dashboard's expense form gets an upload.
+  - **Attaching a student document or photo does not check who uploaded the file.** Staff
+    documents do (L142).
+  - **The library, admissions, certificates and inventory job downloads are separate copies.**
+    Move them onto `core/jobs/downloads.py`.
+  - **The student and staff exports ignore campus scope:** a campus-scoped holder of the export
+    key gets the whole school. This is older than ADR-0060, and the download only hands back
+    the file the caller's own job wrote.
+  - **`/staff`'s export gets its download route from the started job** (`triggerStaffExport`),
+    because another branch was changing `features/staff`. Pass `fetchDownloadUrl` in
+    `staff-toolbar.tsx` like the other screens, then drop it from `StartedFileJob`.
 
 - **The students Phase 2 branch's final pre-PR review (`change-reviewer`, round 8) found
   eleven gaps** — two Medium-severity bugs (`guardian-picker-dialog.tsx`'s retry-safety
