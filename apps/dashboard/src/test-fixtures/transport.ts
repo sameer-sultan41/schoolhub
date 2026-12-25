@@ -1,4 +1,5 @@
 import type {
+  AssignmentRecord,
   DriverRecord,
   RouteRecord,
   RouteStopRecord,
@@ -17,6 +18,9 @@ export const DRIVER_ID = "cccccccc-0000-4000-8000-000000000001";
 export const ATTENDANT_ID = "cccccccc-0000-4000-8000-000000000002";
 export const STAFF_ID = "dddddddd-0000-4000-8000-000000000001";
 export const ROUTE_ID = "eeeeeeee-0000-4000-8000-000000000001";
+export const SESSION_ID = "12121212-0000-4000-8000-000000000001";
+export const STUDENT_ID = "34343434-0000-4000-8000-000000000001";
+export const ASSIGNMENT_ID = "56565656-0000-4000-8000-000000000001";
 export const FEE_HEAD_ID = "ffffffff-0000-4000-8000-000000000001";
 
 const STAMPS = { created_at: "2026-12-01T08:00:00Z", updated_at: "2026-12-01T08:00:00Z" };
@@ -100,6 +104,36 @@ export function routeStop(
     longitude: null,
     fee_amount: null,
     warnings: [],
+    ...STAMPS,
+    ...overrides,
+  };
+}
+
+/** An open-ended ride on the "Gulberg" route, from its first stop and back. */
+export function assignmentRecord(overrides: Partial<AssignmentRecord> = {}): AssignmentRecord {
+  return {
+    id: ASSIGNMENT_ID,
+    student_id: STUDENT_ID,
+    student_name: "Ayesha Khan",
+    admission_number: "ADM-1042",
+    route_id: ROUTE_ID,
+    route_name: "Gulberg",
+    route_shift: "both",
+    pickup_stop_id: routeStop(1, "").id,
+    pickup_stop_name: "Main Market",
+    pickup_time: "07:30:00",
+    drop_stop_id: null,
+    drop_stop_name: "Main Market",
+    drop_time: "14:10:00",
+    academic_session_id: SESSION_ID,
+    start_date: "2026-04-01",
+    end_date: null,
+    status: "active",
+    replaces_id: null,
+    activated_at: "2026-04-01T08:00:00Z",
+    decided_at: null,
+    decision_note: "",
+    created_by: STAFF_ID,
     ...STAMPS,
     ...overrides,
   };
