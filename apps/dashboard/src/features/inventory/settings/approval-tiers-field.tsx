@@ -19,6 +19,7 @@ import {
 import { Plus, Trash2 } from "lucide-react";
 
 import { LoadErrorCard } from "@/components/load-error-card";
+import { OutdatedListNotice } from "@/features/inventory/shared/outdated-list-notice";
 import { resolveErrorMessage } from "@/lib/error-message";
 import { queryKeys } from "@/lib/query-client";
 import { Services, type ApproverRole } from "@/services";
@@ -144,16 +145,7 @@ export function ApprovalTiersField({
         <h3 className="text-sm font-medium">{t("title")}</h3>
         <p className="text-sm text-muted-foreground">{t("hint", { max: APPROVAL_TIERS_MAX })}</p>
       </div>
-      {onLoadSaved && (
-        <>
-          <Alert variant="warning" appearance="light">
-            {t("outdated")}
-          </Alert>
-          <Button type="button" variant="outline" onClick={onLoadSaved}>
-            {t("loadSaved")}
-          </Button>
-        </>
-      )}
+      <OutdatedListNotice message={t("outdated")} loadLabel={t("loadSaved")} onLoad={onLoadSaved} />
       {isMalformed && (
         <Alert variant="warning" appearance="light">
           {t("malformed")}

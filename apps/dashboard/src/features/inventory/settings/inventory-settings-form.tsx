@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
@@ -12,7 +12,7 @@ import { Toolbar, ToolbarHeading } from "@/app/(app)/shell/toolbar";
 import { FormSwitchField } from "@/components/form-switch-field";
 import { FormTextField } from "@/components/form-text-field";
 import { LoadErrorCard } from "@/components/load-error-card";
-import { useFreshForm } from "@/features/inventory/shared/use-fresh-form";
+import { useGuardedList } from "@/features/inventory/shared/use-guarded-list";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { useFormDialogSubmit } from "@/hooks/use-form-dialog-submit";
 import { useInvalidateModule } from "@/hooks/use-invalidate-module";
@@ -29,6 +29,7 @@ import {
   settingsErrorFields,
   settingsToFormValues,
   withReadableRoleErrors,
+  withSavedTiers,
 } from "@/services/modules/inventory/inventory-settings/inventory-settings-helper";
 import {
   createInventorySettingsFormSchema,
@@ -105,9 +106,6 @@ function SettingsFormBody({
   const invalidateInventory = useInvalidateModule(INVENTORY_QUERY_MODULE);
   // Read here too, so a save's answer arrives in the same render as the reset that follows it.
   const settings = useInventorySettings().data ?? loadedSettings;
-  // What the form started from. It follows a refetch only while the form is untouched: past that,
-  // another user's change would look like an edit made here, and saving would undo it.
-  const [baseline, setBaseline] = useState(settings);
 
   const schema = useMemo(
     () =>
@@ -125,28 +123,17 @@ function SettingsFormBody({
   );
   const form = useForm<InventorySettingsFormValues>({
     resolver: zodResolver(schema),
-    defaultValues: settingsToFormValues(baseline),
+    defaultValues: settingsToFormValues(settings),
   });
-  useFreshForm({ form, record: settings, toValues: settingsToFormValues });
+  const { baseline = settings, loadSavedList } = useGuardedList({
+    form,
+    record: settings,
+    toValues: settingsToFormValues,
+    listFields: ["po_approval_tiers", "drop_malformed_tiers"],
+    hasSameList: hasSameTiers,
+    withSavedList: withSavedTiers,
+  });
   const { isDirty } = form.formState;
-  if (!isDirty && baseline !== settings) setBaseline(settings);
-  // The tiers are saved as one list, so an edit of the old one would undo the new one.
-  const areTiersOutdated = isDirty && !hasSameTiers(baseline, settings);
-
-  /** Takes the tiers saved since the form was opened, and keeps every other edit made here. */
-  function loadSavedTiers() {
-    const { po_approval_tiers, po_approval_tiers_malformed } = settings;
-    const next = { ...baseline, po_approval_tiers, po_approval_tiers_malformed };
-    const started = settingsToFormValues(next);
-    const edited = {
-      ...form.getValues(),
-      po_approval_tiers: started.po_approval_tiers,
-      drop_malformed_tiers: false,
-    };
-    setBaseline(next);
-    form.reset(started);
-    form.reset(edited, { keepDefaultValues: true });
-  }
 
   const { handleSubmit, formError, isPending } = useFormDialogSubmit({
     form,
@@ -224,7 +211,7 @@ function SettingsFormBody({
                 form={form}
                 canUpdate={canUpdate}
                 isMalformed={baseline.po_approval_tiers_malformed}
-                onLoadSaved={areTiersOutdated ? loadSavedTiers : undefined}
+                onLoadSaved={loadSavedList}
               />
             </section>
             <section className="space-y-4">
@@ -245,7 +232,7 @@ function SettingsFormBody({
             {canUpdate && (
               <Button
                 type="submit"
-                disabled={!isDirty || areTiersOutdated}
+                disabled={!isDirty || loadSavedList !== undefined}
                 isLoading={isPending}
                 loadingLabel={tCommon("saving")}
               >

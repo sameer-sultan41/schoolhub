@@ -64,6 +64,15 @@ export function hasSameTiers(before: InventorySettings, now: InventorySettings):
   return Object.keys(changedFields(tiersOf(now), tiersOf(before))).length === 0;
 }
 
+/** `started` with the approval tiers of `saved`. */
+export function withSavedTiers(
+  started: InventorySettings,
+  saved: InventorySettings,
+): InventorySettings {
+  const { po_approval_tiers, po_approval_tiers_malformed } = saved;
+  return { ...started, po_approval_tiers, po_approval_tiers_malformed };
+}
+
 /**
  * The form -> only the settings that differ from `current`: the API checks again every key it is
  * sent, so an untouched value it would now refuse must not block another change. Malformed
