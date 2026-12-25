@@ -141,7 +141,13 @@ export function lopRow(overrides: Partial<LopRow> = {}): LopRow {
 export function hrSummary(overrides: Partial<HrReportSummary> = {}): HrReportSummary {
   return {
     summary: "Leave rose in December, mostly annual leave in Science.",
-    facts: { rows: "12" },
+    // Keys as `ai.summary_facts` emits them.
+    facts: {
+      period_start: "2026-11-01",
+      period_end: "2026-11-30",
+      request_count: "12",
+      rows_shown: "12",
+    },
     model: "test-model",
     prompt_version: "hr-report-summary@1",
     ai_request_id: HR_AI_REQUEST_ID,

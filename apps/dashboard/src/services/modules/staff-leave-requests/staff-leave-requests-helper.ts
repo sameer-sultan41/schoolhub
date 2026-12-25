@@ -11,6 +11,7 @@ import {
 } from "./staff-leave-requests-constant";
 import type {
   StaffLeaveApprovalRecord,
+  StaffLeaveBulkItem,
   StaffLeaveBulkOutcomeRecord,
   StaffLeaveCreateInput,
   StaffLeavePageQuery,
@@ -66,6 +67,13 @@ export function canOverrideStaffLeave(
 /** Whether a bulk item's current step was approved (`approved`, or `pending` at its next step). */
 export function isBulkItemDecided(result: StaffLeaveBulkOutcomeRecord): boolean {
   return BULK_OUTCOMES_DECIDED.includes(result.outcome);
+}
+
+/** The `:bulk-approve` items: each selected request with the step level its row showed. */
+export function toStaffLeaveBulkItems(
+  requests: readonly Pick<StaffLeaveRequestRecord, "id" | "current_approval_level">[],
+): StaffLeaveBulkItem[] {
+  return requests.map((request) => ({ id: request.id, level: request.current_approval_level }));
 }
 
 /** The submit body for oneself: no `staff_id`, and no attachment key when there is none. */

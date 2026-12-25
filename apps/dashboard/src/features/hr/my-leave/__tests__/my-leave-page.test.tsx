@@ -218,6 +218,45 @@ describe("MyLeavePage", () => {
     expect(Services.staffLeaveRequests.cancelStaffLeave).toHaveBeenCalledWith(upcoming.id);
   });
 
+  it("reloads the lists after a 409 on cancel and keeps the dialog open with the message", async () => {
+    mocked(Services.staffLeaveRequests.cancelStaffLeave).mockRejectedValueOnce(
+      new ApiError({
+        code: "conflict",
+        message: "This request was already approved.",
+        status: 409,
+        url: "/staff-leave-requests",
+      }),
+    );
+    const { queryClient } = renderWithClient(
+      <>
+        <UserLoaded />
+        <MyLeavePage />
+      </>,
+    );
+    const invalidate = jest.spyOn(queryClient, "invalidateQueries");
+    await screen.findByText(USER_LOADED);
+    const user = userEvent.setup();
+
+    await user.click(
+      await screen.findByRole("button", { name: cancelName("Annual leave", "March 10th, 2099") }),
+    );
+    const dialog = await screen.findByRole("alertdialog");
+    await user.click(within(dialog).getByRole("button", { name: "Cancel request" }));
+
+    expect(
+      await within(dialog).findByText(
+        "That change conflicts with the current data. Reload and try again.",
+      ),
+    ).toBeVisible();
+    expect(invalidate).toHaveBeenCalledWith({
+      queryKey: queryKeys.module(STAFF_LEAVE_QUERY_MODULE),
+    });
+    expect(invalidate).toHaveBeenCalledWith({
+      queryKey: queryKeys.module(LEAVE_BALANCES_QUERY_MODULE),
+    });
+    expect(screen.getByRole("alertdialog")).toBeInTheDocument();
+  });
+
   it("hides Cancel from a viewer without the update key", async () => {
     asUser(["hr.leave-request.create"]);
     await renderPage();

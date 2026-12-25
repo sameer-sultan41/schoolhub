@@ -44,20 +44,21 @@ describe("hr-settings", () => {
     });
   });
 
-  it("patches the whole object, clearing the chain for Any approver and keeping the anomaly rules", () => {
-    expect(buildHrSettingsUpdate(hrSettingsToFormValues(SETTINGS), SETTINGS)).toEqual({
+  it("patches the fields it edits, clearing the chain for Any approver and leaving out the anomaly rules", () => {
+    const body = buildHrSettingsUpdate(hrSettingsToFormValues(SETTINGS));
+    expect(body).toEqual({
       leave_year: { basis: "fiscal", start_month: 7 },
       default_leave_approval_chain: null,
       escalation_days: 3,
       coverage_min_ratio: 0.5,
-      anomaly_rules: { sick_leave_type_ids: ["t1"] },
     });
+    expect(body).not.toHaveProperty("anomaly_rules");
     const ownChain = {
       ...hrSettingsToFormValues(SETTINGS),
       use_any_approver: false,
       default_leave_approval_chain: [{ kind: "reports_to" as const, role_id: "" }],
     };
-    expect(buildHrSettingsUpdate(ownChain, SETTINGS).default_leave_approval_chain).toEqual([
+    expect(buildHrSettingsUpdate(ownChain).default_leave_approval_chain).toEqual([
       { kind: "reports_to" },
     ]);
   });
