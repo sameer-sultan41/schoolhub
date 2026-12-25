@@ -16,7 +16,7 @@ import { getRuntimeConfig } from "./runtime-config";
  *   readable cookie — so an XSS bug cannot exfiltrate a long-lived credential.
  * - The **refresh token** (30 days, rotating) is an HttpOnly SameSite cookie set by the API.
  *   JavaScript never touches it; `credentials: "include"` is what sends it. Login, refresh,
- *   and logout go through this app's own `/api/auth/*` proxy (see AUTH_PROXY_BASE_URL below)
+ *   logout and change-password go through this app's own `/api/auth/*` proxy (see AUTH_PROXY_BASE_URL below)
  *   rather than calling the API directly, so the cookie is always same-origin.
  * - A 401 triggers exactly one refresh, shared across concurrent requests, then the original
  *   request replays. A refresh that comes back 401/403 means the session is over: clear
@@ -174,7 +174,7 @@ export function setUnauthorizedHandler(handler: UnauthorizedHandler): void {
 
 /**
  * Same-origin path this app's `proxy.ts` relays to the real API's `/auth/*`. Login, refresh,
- * and logout all read or write the refresh cookie, and must go through this proxy rather
+ * logout and change-password all read or write the refresh cookie, and must go through this proxy rather
  * than a direct cross-origin call to the API — see lib/auth-proxy.ts's header for why a
  * direct call would silently drop the cookie on a tenant subdomain.
  */

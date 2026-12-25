@@ -3698,8 +3698,8 @@ paths:
 
         Returns ten single-use recovery codes, shown this once, and a fresh token pair whose
         ``amr`` carries ``"otp"``, so the console opens without signing in again. Its refresh token
-        only ever goes in the cookie: a script holding an access token can enrol and confirm by
-        itself, so a body answer would let it take a 30-day token (ADR-0065).
+        only ever goes in the cookie: a page script holding an access token can enrol and confirm
+        by itself, and must not be able to read the 30-day token (ADR-0065).
       tags:
       - auth
       requestBody:

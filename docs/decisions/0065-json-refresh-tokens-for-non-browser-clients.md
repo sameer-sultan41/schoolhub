@@ -25,8 +25,8 @@ token, and that must stay true. Separately, changing a password left every other
    change-password the presence of `refresh_token` alone picks the JSON path, which neither reads,
    sets nor clears the cookie. A blank or malformed value is 400, never a fall back to the cookie.
 3. **`/auth/mfa:confirm` stays cookie-only.** An access token is enough to enrol and confirm, so a
-   page script could do both by itself and would otherwise leave with a 30-day token. A JSON
-   client signs in again after enrolling.
+   page script could do both by itself and would then read a 30-day token. A JSON client signs in
+   again after enrolling. This protects the page only; see the last consequence.
 4. **One rotation.** Both paths call `core.rbac.sessions.rotate_refresh_token`, so rotation, the
    blacklist, `USER_AUTHENTICATION_RULE` (inactive user, suspended school), the throttle and the
    security events are the same. Impersonation still has no refresh token (ADR-0037), and its
@@ -66,5 +66,10 @@ token, and that must stay true. Separately, changing a password left every other
   That is not built for either path: two browser tabs that refresh at the same moment would be
   signed out. Build it before the first mobile app ships.
 - **A race remains.** Another session's refresh that runs at the same moment as a password change
-  or reset can finish after it and stay live. Closing it needs a lock that refresh also takes.
+  or reset can finish after it and stay live. Closing it needs a lock that refresh also takes. If
+  it is another tab of the caller's own browser, the caller may have to sign in again.
 - Access tokens of the ended sessions still work until they expire, at most 15 minutes (ADR-0033).
+- **Known gap, older than this record:** in that time, a stolen access token of a platform operator
+  who has no second factor yet can enrol one from outside a browser. `/auth/mfa:confirm` then
+  answers with a new 30-day session, which a password change made earlier does not end. Asking for
+  the current password on `/auth/mfa:enroll` would close it.

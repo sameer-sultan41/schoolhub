@@ -46,6 +46,12 @@ class RefreshTokenInputSerializer(serializers.Serializer):
         "and any new refresh token is returned in the body.",
     )
 
+    def validate(self, attrs: dict) -> dict:
+        # DRF drops a blank form value as if it were not sent; the key alone picks the body path.
+        if "refresh_token" in self.initial_data and "refresh_token" not in attrs:
+            raise serializers.ValidationError({"refresh_token": "This field may not be blank."})
+        return attrs
+
 
 class LoginSerializer(TokenDeliverySerializer, TokenObtainPairSerializer):
     """Email/username + password login.

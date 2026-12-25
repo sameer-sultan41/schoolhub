@@ -9,8 +9,8 @@ Cookie contract (matches apps/dashboard/src/lib/auth.ts and packages/api-client)
     for the SPA to hold in memory.
   - ``REFRESH_COOKIE_NAME`` carries the rotating refresh token. HttpOnly, scoped to
     ``REFRESH_COOKIE_PATH``. The dashboard never calls these endpoints directly —
-    it proxies login/refresh/logout through its own ``/api/auth/*`` (see its
-    next.config.ts) — so from the browser's perspective this cookie is always
+    it proxies login/refresh/logout/change-password through its own ``/api/auth/*``
+    (see its lib/auth-proxy.ts) — so from the browser's perspective this cookie is always
     same-origin with whatever dashboard host it's currently on, host-only, no
     SameSite/cross-site concern at all. That proxy exists because a direct
     cross-origin call would put a tenant subdomain (``<slug>.PLATFORM_DOMAIN``) and
@@ -298,8 +298,8 @@ class MfaConfirmView(APIView):
 
     Returns ten single-use recovery codes, shown this once, and a fresh token pair whose
     ``amr`` carries ``"otp"``, so the console opens without signing in again. Its refresh token
-    only ever goes in the cookie: a script holding an access token can enrol and confirm by
-    itself, so a body answer would let it take a 30-day token (ADR-0065).
+    only ever goes in the cookie: a page script holding an access token can enrol and confirm
+    by itself, and must not be able to read the 30-day token (ADR-0065).
     """
 
     permission_classes = [IsAuthenticated, RefuseImpersonation, IsPlatformUser]

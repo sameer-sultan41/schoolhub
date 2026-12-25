@@ -203,6 +203,10 @@ class RefreshTests(JsonTokenTestCase):
                     response.status_code, status.HTTP_400_BAD_REQUEST, response.content
                 )
                 self.assertNotIn(REFRESH_COOKIE_NAME, response.cookies)
+        form = APIClient()
+        form.cookies[REFRESH_COOKIE_NAME] = cookie
+        response = form.post(REFRESH, {"refresh_token": ""}, format="multipart")
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST, response.content)
         self.assert_live(cookie)
 
     def test_a_body_token_leaves_the_cookies_session_alone(self) -> None:
