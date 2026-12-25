@@ -23,6 +23,7 @@ import {
   decide,
   fetchPage,
   MY_USER_ID,
+  noorAtLevelTwo,
   renderLeave,
   renderLeaveWithClient,
   stubLeaveServices,
@@ -163,7 +164,7 @@ describe("LeaveTable decisions", () => {
     await user.click(within(dialog).getByRole("button", { name: "Approve" }));
 
     await waitFor(() => {
-      expect(decide).toHaveBeenCalledWith(LEAVE_ID, "approve", "Seen the medical note");
+      expect(decide).toHaveBeenCalledWith(LEAVE_ID, "approve", 1, "Seen the medical note");
     });
     await waitFor(() => {
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
@@ -223,9 +224,24 @@ describe("LeaveTable decisions", () => {
     await user.click(within(dialog).getByRole("button", { name: "Reject" }));
 
     await waitFor(() => {
-      expect(decide).toHaveBeenCalledWith(LEAVE_ID, "reject", "");
+      expect(decide).toHaveBeenCalledWith(LEAVE_ID, "reject", 1, "");
     });
     expect(toast.success).toHaveBeenCalledWith("Leave request rejected.");
+  });
+
+  it("sends the level of the row the user opened", async () => {
+    decide.mockResolvedValue({ request: leaveRecord({ status: "approved" }), autoMarkedDays: 0 });
+    const user = await renderLeave();
+    await user.click(
+      await screen.findByRole("button", { name: "Approve the leave request for Noor Qureshi" }),
+    );
+
+    const dialog = await screen.findByRole("dialog", { name: "Approve leave request" });
+    await user.click(within(dialog).getByRole("button", { name: "Approve" }));
+
+    await waitFor(() => {
+      expect(decide).toHaveBeenCalledWith(noorAtLevelTwo.id, "approve", 2, "");
+    });
   });
 
   it("decides nothing when the dialog is cancelled", async () => {

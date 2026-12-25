@@ -177,19 +177,22 @@ export function LeavePolicyFormDialog({ open, onOpenChange, record }: LeavePolic
           form={form}
           name="campus_ids"
           label={t("leavePolicies.applicability.campuses")}
-          options={campuses.data ?? []}
+          options={campuses.data}
+          loadFailed={campuses.isError}
         />
         <ApplicabilityField
           form={form}
           name="department_ids"
           label={t("leavePolicies.applicability.departments")}
-          options={departments.data ?? []}
+          options={departments.data}
+          loadFailed={departments.isError}
         />
         <ApplicabilityField
           form={form}
           name="designation_ids"
           label={t("leavePolicies.applicability.designations")}
-          options={designations.data ?? []}
+          options={designations.data}
+          loadFailed={designations.isError}
         />
         <ApplicabilityField
           form={form}

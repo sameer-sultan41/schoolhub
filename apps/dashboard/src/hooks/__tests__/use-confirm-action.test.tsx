@@ -14,12 +14,14 @@ const noop = () => undefined;
 interface HarnessProps {
   mutationFn: () => Promise<string>;
   onSuccess?: (result: string) => void;
+  onError?: (error: unknown) => void;
 }
 
-function Harness({ mutationFn, onSuccess = noop }: HarnessProps) {
+function Harness({ mutationFn, onSuccess = noop, onError }: HarnessProps) {
   const { error, failure, isPending, confirm } = useConfirmAction({
     mutationFn,
     onSuccess,
+    onError,
     fallbackMessage: FALLBACK,
   });
 
@@ -99,6 +101,17 @@ describe("useConfirmAction", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent(issue);
     expect(onSuccess).not.toHaveBeenCalled();
+  });
+
+  it("hands a refusal to onError as well as showing it", async () => {
+    const failure = refusal("non_field", "The session is closed.");
+    const onError = jest.fn();
+    renderWithProviders(<Harness mutationFn={() => Promise.reject(failure)} onError={onError} />);
+
+    await confirmNow();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("The session is closed.");
+    expect(onError).toHaveBeenCalledWith(failure);
   });
 
   it("folds a refusal that names a field into the message, as there are no inputs", async () => {
