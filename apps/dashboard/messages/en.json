@@ -6781,7 +6781,8 @@
       "dropTime": "Drop time",
       "latitude": "Latitude",
       "longitude": "Longitude",
-      "stopFee": "Monthly fee for this stop"
+      "stopFee": "Monthly fee for this stop",
+      "seatsTaken": "Seats taken"
     },
     "actions": {
       "editRow": "Edit {name}",
@@ -6871,7 +6872,8 @@
       "editTitle": "Edit route",
       "saved": "Route saved.",
       "covered": "Covered",
-      "seats": "{count, plural, one {# seat} other {# seats}}",
+      "seatsTaken": "{taken, number} of {capacity, number}",
+      "ridersOnly": "{taken, number}",
       "defaultFeeHint": "Charged per month. A stop with its own fee uses that instead.",
       "emptyTitle": "No routes yet",
       "emptyDescription": "Routes appear here with their vehicle, driver and stops.",

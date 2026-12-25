@@ -76,7 +76,7 @@ describe("routes section", () => {
     expect(await screen.findByText(message)).toBeInTheDocument();
   });
 
-  it("shows each route's cover, every reason it is uncovered, and its vehicle's seats", async () => {
+  it("shows each route's cover, every reason it is uncovered, and the seats taken", async () => {
     fetchPage.mockResolvedValue(
       numberedPage([
         routeRecord(),
@@ -86,6 +86,7 @@ describe("routes section", () => {
           vehicle_id: null,
           vehicle_registration_no: null,
           vehicle_capacity: null,
+          rider_count: 7,
           uncovered_reasons: ["no_vehicle", "driver_wrong_role"],
         }),
         routeRecord({
@@ -100,7 +101,8 @@ describe("routes section", () => {
     await screen.findByText("Gulberg");
 
     expect(rowOf("Gulberg").getByText("Covered")).toBeInTheDocument();
-    expect(rowOf("Gulberg").getByText("40 seats")).toBeInTheDocument();
+    expect(rowOf("Gulberg").getByText("12 of 40")).toBeInTheDocument();
+    expect(rowOf("Johar Town").getByText("7")).toBeInTheDocument();
     expect(rowOf("Gulberg").getByRole("link", { name: "Gulberg" })).toHaveAttribute(
       "href",
       transportRoutePath(ROUTE_ID),

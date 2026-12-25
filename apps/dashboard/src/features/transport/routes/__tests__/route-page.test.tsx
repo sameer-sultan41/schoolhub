@@ -112,6 +112,7 @@ describe("route page", () => {
 
     expect(screen.getByRole("heading", { level: 1, name: "Gulberg" })).toBeInTheDocument();
     expect(screen.getByText("Driver on leave")).toBeInTheDocument();
+    expect(screen.getByText("12 of 40")).toBeInTheDocument();
     expect(shownOrder()).toEqual(["Main Market", "Liberty"]);
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });

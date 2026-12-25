@@ -18,6 +18,7 @@ import { DEFAULT_ROUTE_SHIFT } from "@/services/modules/transport/routes/routes-
 import { AllocateRouteDialog } from "./allocate-route-dialog";
 import { CoverStatus } from "./cover-status";
 import { RouteFormDialog } from "./route-form-dialog";
+import { SeatsTaken } from "./seats-taken";
 
 function Detail({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -78,7 +79,9 @@ export function RouteOverview({ route, canUpdate }: { route: RouteRecord; canUpd
             <Detail label={t("fields.vehicle")}>
               {route.vehicle_registration_no ?? EMPTY_VALUE}
             </Detail>
-            <Detail label={t("fields.capacity")}>{route.vehicle_capacity ?? EMPTY_VALUE}</Detail>
+            <Detail label={t("fields.seatsTaken")}>
+              <SeatsTaken route={route} />
+            </Detail>
             <Detail label={t("fields.driver")}>{route.driver_name ?? EMPTY_VALUE}</Detail>
             <Detail label={t("fields.attendant")}>{route.attendant_name ?? EMPTY_VALUE}</Detail>
             <Detail label={t("fields.shift")}>

@@ -17,6 +17,7 @@ import { TRANSPORT_STATUS_ACTIVE } from "@/services/modules/transport/drivers/dr
 import { DEFAULT_ROUTE_SHIFT } from "@/services/modules/transport/routes/routes-constant";
 import { TRANSPORT_ACTIONS_COLUMN_ID } from "@/services/shared/transport";
 import { CoverStatus } from "./cover-status";
+import { SeatsTaken } from "./seats-taken";
 
 export interface RouteColumnsOptions {
   canEdit: boolean;
@@ -78,22 +79,15 @@ export function useRouteColumns({
         id: "vehicle",
         enableSorting: false,
         header: () => t("fields.vehicle"),
-        cell: ({ row }) => {
-          const { vehicle_registration_no: registration, vehicle_capacity: capacity } =
-            row.original;
-          if (registration === null) return EMPTY_VALUE;
-          return (
-            <div className="flex flex-col">
-              <span>{registration}</span>
-              {capacity !== null && (
-                <span className="text-xs text-muted-foreground">
-                  {t("routes.seats", { count: capacity })}
-                </span>
-              )}
-            </div>
-          );
-        },
+        cell: ({ row }) => row.original.vehicle_registration_no ?? EMPTY_VALUE,
         meta: { headerTitle: t("fields.vehicle"), skeleton: <Skeleton className="h-4 w-24" /> },
+      },
+      {
+        id: "seatsTaken",
+        enableSorting: false,
+        header: () => t("fields.seatsTaken"),
+        cell: ({ row }) => <SeatsTaken route={row.original} />,
+        meta: { headerTitle: t("fields.seatsTaken"), skeleton: <Skeleton className="h-4 w-16" /> },
       },
       {
         id: "driver",

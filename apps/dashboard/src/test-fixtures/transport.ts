@@ -72,6 +72,7 @@ export function routeRecord(overrides: Partial<RouteRecord> = {}): RouteRecord {
     vehicle_id: VEHICLE_ID,
     vehicle_registration_no: "LEB-1234",
     vehicle_capacity: 40,
+    rider_count: 12,
     driver_id: DRIVER_ID,
     driver_name: "Aslam Khan",
     attendant_id: null,

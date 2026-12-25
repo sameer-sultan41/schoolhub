@@ -6781,7 +6781,8 @@
       "dropTime": "ڈراپ کا وقت",
       "latitude": "عرض بلد",
       "longitude": "طول بلد",
-      "stopFee": "اس اسٹاپ کی ماہانہ فیس"
+      "stopFee": "اس اسٹاپ کی ماہانہ فیس",
+      "seatsTaken": "بھری ہوئی نشستیں"
     },
     "actions": {
       "editRow": "{name} میں ترمیم کریں",
@@ -6871,7 +6872,8 @@
       "editTitle": "روٹ میں ترمیم",
       "saved": "روٹ محفوظ ہو گیا۔",
       "covered": "مکمل",
-      "seats": "{count, plural, one {# نشست} other {# نشستیں}}",
+      "seatsTaken": "{capacity, number} میں سے {taken, number}",
+      "ridersOnly": "{taken, number}",
       "defaultFeeHint": "ہر ماہ وصول کی جاتی ہے۔ جس اسٹاپ کی اپنی فیس ہو وہاں وہی لاگو ہوگی۔",
       "emptyTitle": "ابھی کوئی روٹ نہیں",
       "emptyDescription": "روٹس اپنی گاڑی، ڈرائیور اور اسٹاپس کے ساتھ یہاں نظر آئیں گے۔",
