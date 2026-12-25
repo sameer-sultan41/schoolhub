@@ -67,6 +67,7 @@ function renderScreen(permissions: PermissionKey[] = MANAGER, stub?: () => void)
   return userEvent.setup();
 }
 
+type User = ReturnType<typeof userEvent.setup>;
 const box = (name: string) => screen.findByRole("checkbox", { name });
 
 beforeEach(() => {
@@ -187,6 +188,25 @@ describe("asset register filters", () => {
     await user.click(screen.getByRole("button", { name: "Try again" }));
 
     expect(await screen.findByText(TAG)).toBeInTheDocument();
+  });
+
+  // One screen stands for every list on `PagedGridCard`, which keeps the last rows while it loads.
+  it.each([
+    ["filter", (user: User) => pick(user, "Status", "Lost")],
+    ["page", (user: User) => user.click(screen.getByRole("button", { name: "Next page" }))],
+  ])("leaves no old row on screen when another %s fails to load", async (_name, change) => {
+    const user = renderScreen(MANAGER, () => {
+      assets.fetchAssetPage.mockResolvedValue({
+        items: [assetRecord()],
+        pagination: { page: 1, page_size: 10, total_count: 30, total_pages: 3 },
+      });
+    });
+    await screen.findByText(TAG);
+    assets.fetchAssetPage.mockRejectedValue(new Error("offline"));
+    await change(user);
+
+    expect(await screen.findByText("The assets could not be loaded.")).toBeInTheDocument();
+    expect(screen.queryByText(TAG)).not.toBeInTheDocument();
   });
 
   it("tells an empty register from a filter with no match", async () => {
