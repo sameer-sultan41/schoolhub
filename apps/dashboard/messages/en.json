@@ -8133,7 +8133,9 @@
         "percentage": "{value}%"
       },
       "transport": {
-        "title": "Transport"
+        "title": "Transport",
+        "notRunning": "This route is not running. Ask the school office.",
+        "notConfirmed": "Vehicle or driver not confirmed"
       }
     },
     "attendance": {
@@ -8372,8 +8374,9 @@
       "stopAt": "{stop}, {time}",
       "timeNotSet": "{stop}, time not set",
       "vehicle": "Vehicle",
-      "driver": "Driver",
+      "driver": "Usual driver",
       "notConfirmed": "Not confirmed. Ask the school office.",
+      "notRunning": "This route is not running. Ask the school office.",
       "fee": "Monthly fee",
       "feeNotSet": "Not set. Ask the school office.",
       "feeFree": "No charge",
@@ -8382,7 +8385,7 @@
       "lastDay": "Last day",
       "sessionEnd": "End of the academic session",
       "requestNote": "The school hasn't approved this request yet. The ride can't start before it does.",
-      "changeNote": "The school hasn't approved this change yet. The current ride continues until it does."
+      "changeNote": "The school hasn't approved this change yet. Until it is approved, the current ride stays as it is."
     }
   },
   "onboarding": {

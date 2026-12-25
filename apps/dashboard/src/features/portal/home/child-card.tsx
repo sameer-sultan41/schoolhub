@@ -6,11 +6,18 @@ import { useLocale, useTranslations } from "next-intl";
 
 import { Paths } from "@/config/paths";
 import { formatDate } from "@/lib/helpers";
-import type { PortalChild } from "@/services";
+import type { PortalChild, PortalRide } from "@/services";
 import { ATTENDANCE_STATUS_LABEL_KEY } from "@/features/portal/attendance/attendance-status";
 import { RideStateBadge } from "@/features/transport/shared/transport-status-badge";
 import { formatDecimal } from "@/lib/format-decimal";
 import { enumLabel } from "@/lib/enum-label";
+
+/** What the family should ask the school about, if anything. A request has nothing to confirm. */
+function rideNoteKey(ride: PortalRide) {
+  if (!ride.route_running) return "transport.notRunning";
+  const isConfirmed = ride.vehicle_registration_no !== null && ride.driver_name !== null;
+  return isConfirmed || ride.state === "pending" ? null : "transport.notConfirmed";
+}
 
 /** One child's summary: the cards the server sent, and none it left `null` (a module that is
  * off or a key the viewer lacks leaves its card out, not blank). */
@@ -21,6 +28,7 @@ export function ChildCard({ child, linked = true }: { child: PortalChild; linked
   const { student, attendance, fees, latest_result: result, transport } = child;
   // The rides come before the requests, so this is the one to know about.
   const ride = transport?.rides[0];
+  const rideNote = ride ? rideNoteKey(ride) : null;
   const name = `${student.first_name} ${student.last_name}`;
   const classLine = [student.class_name, student.section_name].filter(Boolean).join(" · ");
 
@@ -104,7 +112,10 @@ export function ChildCard({ child, linked = true }: { child: PortalChild; linked
             >
               <p className="text-xs text-muted-foreground">{t("transport.title")}</p>
               <p className="font-medium break-words">{ride.route_name}</p>
-              <p className="text-xs break-words text-muted-foreground">{ride.pickup_stop_name}</p>
+              <p className="text-xs break-words text-muted-foreground">
+                {ride.route_shift === "afternoon" ? ride.drop_stop_name : ride.pickup_stop_name}
+              </p>
+              {rideNote ? <p className="text-xs">{t(rideNote)}</p> : null}
               {ride.state === "active" ? null : <RideStateBadge state={ride.state} />}
             </Link>
           ) : null}
