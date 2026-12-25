@@ -7044,7 +7044,7 @@
       "capped": "Showing the first {shown, number} of {total, number}. Choose a section to see the rest.",
       "classesLoadError": "The classes or sections couldn't be loaded.",
       "replace": "Replace current rides",
-      "replaceHint": "Without this, a student who already rides is refused.",
+      "replaceNow": "Current rides end the day before the new ones start.",
       "replaceWaits": "A current ride continues until its replacement is approved.",
       "submit": "Assign students",
       "results": "Results",

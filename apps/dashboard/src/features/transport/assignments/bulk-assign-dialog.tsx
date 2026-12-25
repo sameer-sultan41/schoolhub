@@ -86,9 +86,9 @@ export function BulkAssignDialog({ open, onOpenChange }: BulkAssignDialogProps) 
     onError: invalidate,
   });
 
-  let replaceDescription = t("replaceHint");
-  if (needsApproval) replaceDescription = t("replaceWaits");
-  else if (needsApproval === undefined) replaceDescription = tRide("changeUnknown");
+  let replacedRides = t("replaceNow");
+  if (needsApproval) replacedRides = t("replaceWaits");
+  else if (needsApproval === undefined) replacedRides = tRide("changeUnknown");
 
   // Only students on show can be sent.
   const clearStudents = () => {
@@ -165,7 +165,7 @@ export function BulkAssignDialog({ open, onOpenChange }: BulkAssignDialogProps) 
         form={form}
         name="replace"
         label={t("replace")}
-        description={replaceDescription}
+        description={`${replacedRides} ${tRide("changeAnyRequest")}`}
       />
     </FormDialogLayout>
   );
