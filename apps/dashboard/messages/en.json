@@ -7077,6 +7077,7 @@
       },
       "page": {
         "loadError": "The stock item could not be loaded.",
+        "notRefreshed": "The stock item could not be read again, so the balance shown may be out of date.",
         "notFound": "Stock item not found",
         "notFoundDescription": "It may be on a campus you cannot see, or the link may be wrong."
       },

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
-import { Button, EmptyState, Skeleton } from "@schoolhub/ui";
+import { Alert, AlertContent, Button, EmptyState, Skeleton } from "@schoolhub/ui";
 import { ArrowLeft, PackageX } from "lucide-react";
 
 import { Toolbar, ToolbarActions, ToolbarHeading } from "@/app/(app)/shell/toolbar";
@@ -95,6 +95,22 @@ export function StockItemPage({ itemId }: { itemId: string }) {
         </ToolbarActions>
       </Toolbar>
       <div className="space-y-4">
+        {query.isError && (
+          <Alert variant="warning" appearance="light">
+            <AlertContent>
+              <p>{t("page.notRefreshed")}</p>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  void query.refetch();
+                }}
+              >
+                {tCommon("retry")}
+              </Button>
+            </AlertContent>
+          </Alert>
+        )}
         <StockItemFacts item={item} />
         {hasPermission(user, "inventory.stock-movement.view") && (
           <StockLedgerCard itemId={item.id} />

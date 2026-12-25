@@ -37,6 +37,8 @@ export function StockItemStatusDialog({ item, onOpenChange }: StockItemStatusDia
       toast.success(t(`${verb}.done`));
       onOpenChange(false);
     },
+    // The item may have changed since it was read, so what is offered for it is read again.
+    onError: invalidateInventory,
     fallbackMessage: tCommon("submitFailed"),
   });
 

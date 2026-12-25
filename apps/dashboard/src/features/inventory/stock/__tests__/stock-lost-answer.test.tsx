@@ -1,6 +1,7 @@
 import { ApiError } from "@schoolhub/api-client";
 import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { toast } from "sonner";
 
 import { refusal } from "@/features/inventory/assets/__tests__/assets-support";
 import { Services, type StockMovementRecord } from "@/services";
@@ -10,6 +11,7 @@ import {
   stockItemRecord,
 } from "@/services/modules/inventory/stock-items/__tests__/stock-items-fixtures";
 import { movementRecord } from "@/services/modules/inventory/stock-movements/__tests__/stock-movements-fixtures";
+import { deferred } from "@/services/modules/promotions/__tests__/promotions-fixtures";
 import { pick } from "@/test-fixtures/list-screen";
 import { renderWithClient, setUrl } from "@/test-utils";
 
@@ -37,6 +39,8 @@ const stockItems = jest.mocked(Services.stockItems);
 const movements = jest.mocked(Services.stockMovements);
 
 const LOST = "We could not reach the server. Check your connection.";
+const NOT_REFRESHED =
+  "The stock item could not be read again, so the balance shown may be out of date.";
 const button = (name: string) => screen.getByRole("button", { name });
 const quantity = () => screen.getByRole("textbox", { name: "Quantity" });
 
@@ -115,6 +119,26 @@ describe("a stock movement whose answer was lost", () => {
     lose(lostAnswer());
 
     expect(await screen.findByText("10.5 ream")).toBeInTheDocument();
+  });
+
+  it("says that the old balance is on screen when the re-read fails too", async () => {
+    const { user } = await openPage();
+    movements.recordStockMovement.mockRejectedValue(lostAnswer());
+    await user.click(button("Issue"));
+    await user.type(quantity(), "30");
+    await user.click(button("Issue"));
+    await screen.findByText(LOST);
+    stockItems.fetchStockItem.mockRejectedValue(lostAnswer());
+    await user.click(button("Cancel"));
+
+    expect(await screen.findByText(NOT_REFRESHED)).toBeInTheDocument();
+    expect(screen.getByText("40.5 ream")).toBeInTheDocument();
+
+    stockHasMoved();
+    await user.click(button("Try again"));
+
+    expect(await screen.findByText("10.5 ream")).toBeInTheDocument();
+    expect(screen.queryByText(NOT_REFRESHED)).not.toBeInTheDocument();
   });
 
   it("re-reads when the form was edited before the answer was lost", async () => {
@@ -215,5 +239,30 @@ describe("a stock movement whose answer was lost", () => {
     });
 
     expect(stockItems.fetchStockItem).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("a stock movement answered after its dialog was closed", () => {
+  it.each(["Return", "Issue"])("leaves a %s dialog opened since on screen", async (next) => {
+    const answer = deferred<StockMovementRecord>();
+    const { user } = await openPage();
+    movements.recordStockMovement.mockReturnValue(answer.promise);
+    await user.click(button("Issue"));
+    await user.type(quantity(), "30");
+    await user.click(button("Issue"));
+    await waitFor(() => {
+      expect(movements.recordStockMovement).toHaveBeenCalled();
+    });
+    await user.click(button("Cancel"));
+    await user.click(await screen.findByRole("button", { name: next }));
+    await user.type(quantity(), "2");
+    stockHasMoved();
+    answer.resolve(movementRecord());
+
+    // The balance in the open dialog, re-read after the answer.
+    expect(await screen.findByText("10.5 ream in stock.")).toBeInTheDocument();
+    expect(toast.success).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("dialog", { name: `${next} A4 paper` })).toBeInTheDocument();
+    expect(quantity()).toHaveValue("2");
   });
 });

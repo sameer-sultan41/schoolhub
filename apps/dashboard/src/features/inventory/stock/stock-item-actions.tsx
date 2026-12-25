@@ -14,14 +14,16 @@ import { StockItemStatusDialog } from "./stock-item-status-dialog";
 import { StockMovementDialog } from "./stock-movement-dialog";
 import { StockTransferDialog } from "./stock-transfer-dialog";
 
-type OpenDialog = "edit" | "status" | "issue" | "return" | "transfer" | null;
+type DialogKind = "edit" | "status" | "issue" | "return" | "transfer";
 
 /** The item page's actions, each shown only to its key; stock leaves only while there is some. */
 export function StockItemActions({ item }: { item: StockItemRecord }) {
   const t = useTranslations("inventory.stock");
   const tCommon = useTranslations("common");
   const { data: user } = useCurrentUser();
-  const [dialog, setDialog] = useState<OpenDialog>(null);
+  // A new object per opening: an answer that arrives after its dialog was closed must not close the
+  // one opened since.
+  const [dialog, setDialog] = useState<{ kind: DialogKind } | null>(null);
 
   const canUpdate = hasPermission(user, "inventory.stock-item.update");
   // The API checks both keys on the item before it moves its stock.
@@ -32,10 +34,10 @@ export function StockItemActions({ item }: { item: StockItemRecord }) {
   const isInactive = item.status === "inactive";
 
   const onOpenChange = (open: boolean) => {
-    if (!open) setDialog(null);
+    if (!open) setDialog((current) => (current === dialog ? null : current));
   };
-  const open = (next: OpenDialog) => () => {
-    setDialog(next);
+  const open = (kind: DialogKind) => () => {
+    setDialog({ kind });
   };
 
   return (
@@ -70,15 +72,19 @@ export function StockItemActions({ item }: { item: StockItemRecord }) {
           {t("actions.issue")}
         </Button>
       )}
-      {dialog === "edit" && <StockItemFormDialog record={item} onOpenChange={onOpenChange} />}
-      {dialog === "status" && <StockItemStatusDialog item={item} onOpenChange={onOpenChange} />}
-      {dialog === "issue" && (
+      {dialog?.kind === "edit" && <StockItemFormDialog record={item} onOpenChange={onOpenChange} />}
+      {dialog?.kind === "status" && (
+        <StockItemStatusDialog item={item} onOpenChange={onOpenChange} />
+      )}
+      {dialog?.kind === "issue" && (
         <StockMovementDialog type="issue_out" item={item} onOpenChange={onOpenChange} />
       )}
-      {dialog === "return" && (
+      {dialog?.kind === "return" && (
         <StockMovementDialog type="return_in" item={item} onOpenChange={onOpenChange} />
       )}
-      {dialog === "transfer" && <StockTransferDialog item={item} onOpenChange={onOpenChange} />}
+      {dialog?.kind === "transfer" && (
+        <StockTransferDialog item={item} onOpenChange={onOpenChange} />
+      )}
     </>
   );
 }

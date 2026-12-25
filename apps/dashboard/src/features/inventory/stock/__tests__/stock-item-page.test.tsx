@@ -143,7 +143,7 @@ describe("stock item actions", () => {
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
   });
 
-  it("keeps a refused status change open with the reason", async () => {
+  it("keeps a refused status change open with the reason, and reads the item again", async () => {
     const user = renderPage();
     stockItems.setStockItemStatus.mockRejectedValue(refusal("status", "Refused for now."));
     await user.click(await screen.findByRole("button", { name: "Deactivate" }));
@@ -151,6 +151,7 @@ describe("stock item actions", () => {
     await user.click(within(dialog).getByRole("button", { name: "Deactivate" }));
 
     expect(await within(dialog).findByText("Refused for now.")).toBeInTheDocument();
+    expect(stockItems.fetchStockItem).toHaveBeenCalledTimes(2);
     expect(toast.success).not.toHaveBeenCalled();
   });
 
