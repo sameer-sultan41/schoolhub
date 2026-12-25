@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { PermissionKey } from "@schoolhub/types";
 
@@ -7,6 +7,7 @@ import { CAMPUS_ID, onePage } from "@/services/modules/inventory/assets/__tests_
 import {
   ORDER_ID,
   orderListRecord,
+  orderRecord,
 } from "@/services/modules/inventory/purchase-orders/__tests__/purchase-orders-fixtures";
 import { SUPPLIER_ID } from "@/services/modules/inventory/suppliers/__tests__/suppliers-fixtures";
 import { lastArg, pick, urlParam } from "@/test-fixtures/list-screen";
@@ -35,6 +36,12 @@ jest.mock("@/services", () =>
 );
 
 const orders = jest.mocked(Services.purchaseOrders);
+
+/** The mocked router: one object for the whole file. */
+function router() {
+  const navigation = jest.requireMock<{ useRouter: () => { push: jest.Mock } }>("next/navigation");
+  return navigation.useRouter();
+}
 
 /** `stub` changes the reads before the first request goes out. */
 function renderList(permissions: PermissionKey[] = PURCHASER, stub?: () => void) {
@@ -160,6 +167,22 @@ describe("the purchase orders list", () => {
     await user.click(await screen.findByRole("button", { name: "New order" }));
 
     expect(await screen.findByRole("dialog", { name: "New purchase order" })).toBeInTheDocument();
+  });
+
+  it("opens a saved draft on its own page", async () => {
+    orders.createPurchaseOrder.mockResolvedValue(orderRecord());
+    const user = renderList();
+    await user.click(await screen.findByRole("button", { name: "New order" }));
+    const form = within(await screen.findByRole("dialog", { name: "New purchase order" }));
+    await user.click(await form.findByRole("combobox", { name: "Supplier" }));
+    await user.click(await screen.findByRole("option", { name: "Paper World" }));
+    await user.click(await form.findByRole("combobox", { name: "Campus" }));
+    await user.click(await screen.findByRole("option", { name: "Main Campus" }));
+    await user.click(form.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => {
+      expect(router().push).toHaveBeenCalledWith(`/inventory/purchase-orders/${ORDER_ID}`);
+    });
   });
 });
 

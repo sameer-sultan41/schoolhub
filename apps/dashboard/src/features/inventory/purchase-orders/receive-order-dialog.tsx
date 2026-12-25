@@ -24,6 +24,7 @@ import {
   orderLineName,
   orderToReceiveValues,
   receiveErrorFields,
+  remainingQuantity,
   withReceiveLineErrors,
 } from "@/services/modules/inventory/purchase-orders/purchase-orders-helper";
 import {
@@ -149,7 +150,8 @@ export function ReceiveOrderDialog({ order, onOpenChange }: ReceiveOrderDialogPr
       <h3 className="text-sm font-medium">{t("purchaseOrders.receive.lines")}</h3>
       {rows.map((row, index) => {
         const line = order.lines.find((item) => item.id === row.line_id);
-        const quantity = formatDecimal(locale, row.remaining);
+        // The live figure, so a retry after a lost answer shows whether the delivery was recorded.
+        const quantity = formatDecimal(locale, line ? remainingQuantity(line) : row.remaining);
         return (
           <FormTextField
             key={row.line_id}

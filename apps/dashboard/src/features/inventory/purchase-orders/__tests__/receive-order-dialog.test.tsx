@@ -198,6 +198,7 @@ describe("receiving goods", () => {
 
     refetch({ ...PARTLY, lines: [stockLine({ received_quantity: "9.50" }), assetLine()] });
     expect(field("A4 paper")).toHaveValue("1.00");
+    expect(field("A4 paper")).toHaveAccessibleDescription(/0\.5 ream still to come\./);
     await waitFor(() => {
       expect(receive()).toBeEnabled();
     });
