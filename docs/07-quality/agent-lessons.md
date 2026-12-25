@@ -630,6 +630,7 @@
 
 - **Mistake.** Platform-admin PR D's export panel (`tenant-export-panel.tsx`) kept one key for the dialog's life. `:export` runs under `run_idempotent`, which replays a key's first 202, so after the job failed, "Export first" got the failed job back and the operator was stuck until they reopened Delete (review, Important 1).
 - **Check.** For any `Idempotency-Key` held across clicks, ask what the server replays for it. Mint a new key once the attempt it covered has ended, in success or in a failed job, and pin it with a test that the retry's key differs.
+- **Mistake (the reverse, certificates PR H).** The duplicate dialog kept its key in its own state, so closing it after a lost answer and opening it again sent a new key, and a second numbered duplicate could be issued. A test had pinned that. A lost answer (`ApiError.isTransient`, or no `ApiError`) has not ended the attempt: keep the key above the dialog until a success or a real refusal (`use-duplicate-keys.ts`).
 
 ### L82. A redirect target is safe only if the value you return resolves to your own origin
 

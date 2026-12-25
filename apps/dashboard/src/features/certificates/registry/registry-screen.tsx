@@ -10,6 +10,7 @@ import { DuplicateDialog } from "./duplicate-dialog";
 import type { CertificateAction, OnCertificateAction } from "./registry-permissions";
 import { RegistryTable } from "./registry-table";
 import { RevokeDialog } from "./revoke-dialog";
+import { useDuplicateKeys } from "./use-duplicate-keys";
 
 /** The certificate registry: the list, one certificate's sheet, and the dialogs both open. */
 export function RegistryScreen() {
@@ -19,6 +20,7 @@ export function RegistryScreen() {
     action: CertificateAction;
     certificate: IssuedCertificate;
   } | null>(null);
+  const duplicateKeys = useDuplicateKeys();
   const closeDialog = () => {
     setDialog(null);
   };
@@ -41,7 +43,11 @@ export function RegistryScreen() {
         onAction={openAction}
       />
       {dialog?.action === "duplicate" && (
-        <DuplicateDialog certificate={dialog.certificate} onClose={closeDialog} />
+        <DuplicateDialog
+          certificate={dialog.certificate}
+          keys={duplicateKeys}
+          onClose={closeDialog}
+        />
       )}
       {dialog?.action === "revoke" && (
         <RevokeDialog certificate={dialog.certificate} onClose={closeDialog} />
