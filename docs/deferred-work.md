@@ -2944,7 +2944,6 @@ Decided in the plan (`docs/superpowers/plans/2026-12-25-transport.md`), none of 
 - **A stale transport fee head in `/transport-settings`.** The head is checked when it is chosen. If finance deactivates or deletes it later, the settings still return its id. PR D must treat a stale head as unset when billing and refuse deleting a head that transport uses.
 - **`/transport-settings` checks the key, not its scope.** A manager whose role covers one campus can change the school-wide settings, as `/hr-settings` allows today. Revisit both together.
 - **One monthly-fee rule.** `assignments/riders.py` `monthly_fee` and PR D's `_price` in `charges.py` state the same rule. Point `_price` at `monthly_fee` when the two branches meet.
-- **A ride on a route that is switched off.** Families still see it as "Riding", because the ride itself has not ended.
 - **A vehicle document's file name.** `/vehicles` returns the file ids only, so the form shows "Document on file" and not the name. Needs a field on the serializer.
 - **Sorting `/drivers` by name.** The API has no such ordering, so the list opens in the server's order and the name column does not sort.
 - **Retired vehicles in the "due or expired" filters.** `/vehicles` has no "not retired" filter, so the insurance and fitness filters also list retired vehicles, whose dates carry no badge. Needs a filter on `/vehicles`. `/drivers` has no such gap: its filter sends `status=active`.

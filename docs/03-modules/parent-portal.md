@@ -273,7 +273,7 @@ Guardian uploads, leave, vouchers and change password, on PR 2's shell (the dash
 | Area | State |
 | ---- | ----- |
 | Card | `children[].transport` in the summary is `{rides: […]}`, or `null` unless the caller holds `transport.assignment.view` and the school has `module.transport` on. An empty list means no ride and no request |
-| Source | `transport.services.family_rides`, over the same rows `/student-transport-assignments` gives the caller. One query, whatever the number of children |
+| Source | `transport.services.family_rides`, over the same rows `/student-transport-assignments` gives the caller. A fixed number of queries, whatever the number of children |
 | Access | Another family's ride, another school's, and a child whose portal access was revoked are absent from the summary and `404` on `/student-transport-assignments/{id}` |
 | Screen | `/portal/{studentId}/transport` and a "Transport" tab behind `summary.modules.transport` (`features/portal/transport/`). The home shows a tile only for a child with a ride or a request |
 | What a family sees | The rules are in [`transport.md`](transport.md) §20, "Built (PR H: family portal)" |

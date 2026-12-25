@@ -989,6 +989,11 @@
 - **Mistake.** The ride form set the current session at the moment the session list arrived. Radix's hidden native select did not hold that option yet, so it reported `""`, and the default was wiped. Separately, three "sent once" tests used a reply that resolved at once, so the first request had finished before the second click (PR G, first CI run).
 - **Check.** `FormSelectField` drops `""`, which no option can hold; give a raw `Select` inside a form the same guard. In a double-click test, keep the request pending until both clicks have landed (`heldReply`).
 
+### L176. A screen that states a fact checks every record the fact rests on
+
+- **Mistake.** The portal told families that a child was "Riding", with a bus and driver, on a route the school had switched off. It named someone who was no longer a driver or whose licence had expired, and said that "the current ride continues" about a ride with an early last day (transport PR H, caught in review). The code read the ride's own status and little else.
+- **Check.** For each sentence on the screen, list the records that can make it false (route, vehicle, driver, the replaced ride). Give each one a test in the state that does.
+
 ## 4. Adding a lesson
 
 1. Number it next (`L14`) and give it a short title that states the rule.
