@@ -1436,7 +1436,8 @@ class BatchRecordScopeTests(PromotionTestCase):
             self.mixed_section = SectionFactory(
                 tenant=self.tenant, school_class=self.school_class, campus=self.campus_b
             )
-            self.b_class = ClassFactory(tenant=self.tenant, level=4)
+            # One level below the base class: a gap would leave its students undecided.
+            self.b_class = ClassFactory(tenant=self.tenant, level=5)
             self.b_section = SectionFactory(
                 tenant=self.tenant, school_class=self.b_class, campus=self.campus_b
             )
