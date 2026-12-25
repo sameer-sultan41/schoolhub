@@ -41,6 +41,7 @@ from apps.fees_finance.models import (
     Refund,
     Scholarship,
     ScholarshipStatus,
+    StudentCharge,
     VoucherCollectionImport,
     VoucherProvider,
 )
@@ -554,6 +555,44 @@ class FineSerializer(StudentNameMixin, serializers.ModelSerializer):
                 f"{value.code} {value.name} is '{value.category}'."
             )
         return value
+
+
+class StudentChargeSerializer(StudentNameMixin, serializers.ModelSerializer):
+    """A month's charge another module raised; it changes only through `:waive` and invoicing."""
+
+    student_name = serializers.SerializerMethodField()
+    fee_head_code = serializers.CharField(source="fee_head.code", read_only=True)
+
+    class Meta:
+        model = StudentCharge
+        fields = [
+            "id",
+            "student",
+            "student_name",
+            "academic_session",
+            "fee_head",
+            "fee_head_code",
+            "description",
+            "unit_amount",
+            "amount",
+            "period_start",
+            "period_end",
+            "source_module",
+            "source_reference",
+            "status",
+            "waived_by",
+            "waived_reason",
+            "created_at",
+            "updated_at",
+        ]
+        read_only_fields = fields
+
+
+class InvoiceStudentChargesSerializer(serializers.Serializer):
+    """`POST /students/{id}:invoice-charges`."""
+
+    academic_session = serializers.UUIDField()
+    through = serializers.DateField(help_text="Any day in the last month to bill.")
 
 
 class WaiveSerializer(serializers.Serializer):

@@ -5409,6 +5409,7 @@
           "label": "Source",
           "schedule": "Fee schedule",
           "fine": "Fine",
+          "charge": "Charge",
           "adjustment": "Adjustment"
         }
       },

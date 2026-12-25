@@ -531,6 +531,12 @@ def notify_refund_status(*, tenant_id: str, refund_id: str) -> dict[str, int]:
     return {"notified": len(recipients)}
 
 
+@shared_task(base=TenantAwareTask)
+def notify_invoice_issued(*, tenant_id: str, invoice_id: str) -> dict[str, int]:
+    """§12's `fees.invoice-issued` for one invoice raised outside a bulk run."""
+    return {"notified": _notify_issued(tenant_id=uuid.UUID(tenant_id), invoice_ids=[invoice_id])}
+
+
 @shared_task(base=TenantAwareTask, bind=True)
 def export_finance_report_task(self, *, tenant_id: str, job_id: str, actor_id: str) -> None:
     """§13's export lane — the same rows the synchronous endpoint returns.
