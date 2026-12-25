@@ -13,7 +13,8 @@ export type ReceiveNote =
   | "recorded"
   | "recordedLate"
   | "unsure"
-  | "changed";
+  | "changed"
+  | "over";
 
 export interface ReceiveFormState {
   /** The form still holds the very delivery it sent, so sending it again records it once. */
@@ -26,17 +27,19 @@ export interface ReceiveFormState {
   isOutdated: boolean;
   /** The last send was refused because the order had changed since the form took its quantities. */
   isChanged: boolean;
+  /** The order takes a delivery at the step it is at now. */
+  isReceivable: boolean;
 }
 
 /** What the form has to say about an earlier delivery, if anything. */
 export function receiveNote(
   { attempt, orderRead }: Pick<ReceiveOutcome, "attempt" | "orderRead">,
-  { isRetry, isPending, hasMoved, isOutdated, isChanged }: ReceiveFormState,
+  { isRetry, isPending, hasMoved, isOutdated, isChanged, isReceivable }: ReceiveFormState,
 ): ReceiveNote | null {
   if (attempt === "pending") return isPending ? null : "unanswered";
   if (attempt === "unknown" && isRetry) return "retry";
   if (orderRead !== "current") return orderRead === "failed" ? "checkFailed" : "checking";
-  if (isChanged) return "changed";
+  if (isChanged) return isReceivable ? "changed" : "over";
   if (attempt === "unknown") return hasMoved ? "recorded" : "unsure";
   return isOutdated ? "recordedLate" : null;
 }
@@ -48,14 +51,14 @@ export function canSendDelivery(note: ReceiveNote | null): boolean {
 }
 
 export function ReceiveOutcomeNote({ note, onCheck }: { note: ReceiveNote; onCheck: () => void }) {
-  const t = useTranslations("inventory.purchaseOrders.receive.outcome");
+  const t = useTranslations("inventory.purchaseOrders");
   return (
     <Alert variant="warning" appearance="light">
       <AlertDescription className="space-y-2">
-        <p>{t(note)}</p>
+        <p>{t(note === "over" ? "changed.over" : `receive.outcome.${note}`)}</p>
         {note === "checkFailed" && (
           <Button type="button" variant="outline" size="sm" onClick={onCheck}>
-            {t("checkAgain")}
+            {t("receive.outcome.checkAgain")}
           </Button>
         )}
       </AlertDescription>

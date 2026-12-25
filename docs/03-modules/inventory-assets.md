@@ -667,7 +667,8 @@ shows the API's refusal.
   `Idempotency-Key`. An edited or reopened form can be sent only once the order was read again. A
   delivery sent while offline counts as a lost answer at once. The form also sends the version of the
   order its quantities come from. When someone else received on the order since, the delivery is
-  refused: the quantities stay as typed, and Receive returns once the order was read again. So a
+  refused: the quantities stay as typed, and Receive returns once the order was read again, unless the order
+  takes no more deliveries by then. So a
   delivery sent before cannot be recorded a second time by one typed over the older order. When the
   form says that an own earlier delivery is now recorded, it takes the version of that one read; a
   later change by someone else is refused again.

@@ -342,6 +342,23 @@ it("keeps the quantities typed over an order that somebody else received on sinc
   expect(keys()[1]).not.toBe(keys()[0]);
 });
 
+it.each(["closed_short", "canceled"] as const)(
+  "cannot be sent any more once the order is %s",
+  async (status) => {
+    orders.receivePurchaseOrder.mockImplementation(() => {
+      orders.fetchPurchaseOrder.mockResolvedValue({ ...withReceived("2.00"), status });
+      return Promise.reject(staleVersion());
+    });
+    await sendFour();
+
+    expect(await screen.findByText(/^The order is at another step now/)).toBeInTheDocument();
+    expect(screen.queryByText(/^The order changed since you opened/)).not.toBeInTheDocument();
+    expect(field("A4 paper")).toHaveValue("4");
+    expect(button("Receive")).toBeDisabled();
+    expect(button("Cancel")).toBeEnabled();
+  },
+);
+
 it("says when the order could not be read again", async () => {
   orders.receivePurchaseOrder.mockImplementation(() => {
     orders.fetchPurchaseOrder.mockRejectedValue(new Error("offline"));

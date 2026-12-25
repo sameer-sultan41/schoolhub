@@ -21,6 +21,7 @@ import {
 } from "@/services/modules/inventory/purchase-orders/purchase-orders-constant";
 import {
   buildReceiveInput,
+  isOrderActionAllowed,
   orderLineName,
   orderToReceiveValues,
   receiveErrorFields,
@@ -169,6 +170,7 @@ export function ReceiveOrderDialog({ order, outcome, onOpenChange }: ReceiveOrde
     hasMoved,
     isOutdated,
     isChanged: refused !== null,
+    isReceivable: isOrderActionAllowed("receive", order.status),
   });
 
   return (
