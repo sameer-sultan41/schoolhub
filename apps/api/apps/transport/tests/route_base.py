@@ -31,7 +31,7 @@ def locked_tables(captured) -> list[str]:
     return [
         re.search(r'FROM "(\w+)"', query["sql"])[1]
         for query in captured.captured_queries
-        if "FOR UPDATE" in query["sql"]
+        if re.search(r"FOR (NO KEY )?UPDATE", query["sql"])
     ]
 
 
