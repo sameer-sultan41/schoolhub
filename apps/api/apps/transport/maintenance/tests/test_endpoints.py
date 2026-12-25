@@ -15,6 +15,7 @@ from rest_framework import status
 from apps.fees_finance.models import Expense, ExpenseStatus
 from apps.inventory_assets.models import SupplierStatus
 from apps.inventory_assets.tests.factories import expense_category, supplier
+from apps.transport.maintenance import services
 from apps.transport.maintenance.services import add_months
 from apps.transport.maintenance.viewset import VehicleMaintenanceViewSet
 from apps.transport.models import (
@@ -482,6 +483,22 @@ class CompletionTests(MaintenanceTestCase):
         with tenant_context(self.tenant.id):
             entry = AuditLog.objects.get(action="correct_odometer", resource_id=wrong.pk)
         self.assertEqual((entry.before["odometer_km"], entry.after["odometer_km"]), (60_000, 6000))
+
+    def test_a_correction_audits_the_reading_it_replaced(self) -> None:
+        """Another correction landed between reading the job and locking its vehicle."""
+        job = self.done(self.vehicle(), self.today, 60_000)
+        lock = services._lock_vehicle
+
+        def after_another(*args):
+            VehicleMaintenance.objects.filter(pk=job.pk).update(odometer_km=6100)
+            return lock(*args)
+
+        with mock.patch.object(services, "_lock_vehicle", side_effect=after_another):
+            self.assert_ok(self.correct(job, 6000))
+
+        with tenant_context(self.tenant.id):
+            entry = AuditLog.objects.get(action="correct_odometer", resource_id=job.pk)
+        self.assertEqual((entry.before["odometer_km"], entry.after["odometer_km"]), (6100, 6000))
 
     def test_a_correction_must_fit_the_days_around_it(self) -> None:
         vehicle = self.vehicle()

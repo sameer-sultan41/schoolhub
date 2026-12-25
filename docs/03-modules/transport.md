@@ -312,6 +312,7 @@ Plan: [`2026-12-25-transport.md`](../superpowers/plans/2026-12-25-transport.md).
   - `performed_on` defaults to today. For started work `down_until` defaults to the day of the work.
   - An odometer reading must fit the vehicle's other readings by date, so a late entry fits between its neighbours.
   - **`:correct-odometer`** changes the reading of completed work and nothing else, because a mistyped one would refuse every true reading after it. The new reading must fit those of the days before and after; readings of the same day are not compared. It is audited with the old and new values, and the expense stays as it was.
+    - When several readings are wrong, correct the earliest first if they are too high, and the latest first if they are too low. In the other order each correction clashes with a reading that is still wrong.
   - With `repeat_months`, `next_due_on` is that many months after `performed_on`, or the last day of a shorter month. No new job is created.
 - **The expense** ([ADR-0046](../decisions/0046-module-expenses.md)). A cost above zero is submitted to finance, never approved, with the job as its source. The category, payment method and tax are then required; the category defaults to `default_expense_category_id` in `/transport-settings`. `cost` is net of tax. A finance refusal is reported on this form's fields and leaves the job open.
   - While fees-finance is off the job keeps its cost, `expense_id` stays null and the response says the cost was not sent.
@@ -353,7 +354,7 @@ The first state that applies is shown:
 
 | State | Meaning |
 | ----- | ------- |
-| `no_fee_set` (a price is missing) | Shown before any other state. Neither the stop nor the route of a ride has a price today. The amounts leave a ride with no price out, so do not bill or refund by them until it is set |
+| `no_fee_set` (a price is missing) | Shown before any other state. Neither the stop nor the route of a ride has a price today. `expected_amount` and `unbilled_amount` leave that ride out, and `over_billed_amount` is null (blank in a file), because the missing price could account for the difference. Set the price before billing or refunding |
 | `over_billed` | More was invoiced than the riding comes to; `over_billed_amount` has the difference |
 | `no_fee_set` (no fee head) | An amount is unbilled and the school has no usable transport fee head |
 | `needs_bill_now` | An amount is unbilled and no later month's run will pick it up: the student left the session, the session is over, its last month is already invoiced for them, the month is invoiced and `billing_starts_on` is empty, or the month is not invoiced and a later one is (a run goes back only to months already invoiced) |
