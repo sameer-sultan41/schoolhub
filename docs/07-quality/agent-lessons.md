@@ -983,7 +983,7 @@
 ### L172. After a lost answer, neither a new key nor an old row
 
 - **Mistake.** The dialogs that move stock could be closed or edited while a request was out or after its answer was lost, and the next attempt went out under a new `Idempotency-Key` from an old balance, so the same stock could move twice. The request issue was fixed first and alone; issue, return and transfer had the same fault (inventory PR H, caught twice in review).
-- **Check.** For each write that cannot be undone, try: slow answer then close, lost answer then edit, lost answer then close and reopen. Hold the dialog while it is under way, lock what was sent until an answer comes, and start the next attempt from a fresh read. Use `useLedgerSubmit` (`features/inventory/shared/`), and look for the same fault in every dialog that writes to the same ledger.
+- **Check.** For each write that cannot be undone, try: slow answer then close, lost answer then edit, lost answer then close and reopen. Hold the dialog while it is under way, lock what was sent until an answer comes, and start the next attempt from a fresh read. Use `useLedgerSubmit` (`features/inventory/shared/`), and look for the same fault in every dialog that writes to the same ledger. Try it offline too: TanStack Query holds a mutation back until the connection returns, so a held dialog needs `networkMode: "always"`.
 
 ### L173. What is known of a lost write outlives the dialog that sent it
 

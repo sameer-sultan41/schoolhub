@@ -127,6 +127,7 @@ export function ReceiveOrderDialog({ order, outcome, onOpenChange }: ReceiveOrde
     },
     onError: outcome.markFailed,
     fallbackMessage: tCommon("submitFailed"),
+    networkMode: "always",
   });
 
   function handleOpenChange(open: boolean) {

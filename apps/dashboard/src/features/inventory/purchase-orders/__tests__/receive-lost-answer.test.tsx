@@ -1,3 +1,4 @@
+import { onlineManager } from "@tanstack/react-query";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
@@ -83,6 +84,10 @@ beforeEach(() => {
   setUrl(`/inventory/purchase-orders/${ORDER_ID}`);
 });
 
+afterEach(() => {
+  onlineManager.setOnline(true);
+});
+
 describe("a delivery whose answer was lost", () => {
   it("is not sent again once edited, when the order shows it was recorded", async () => {
     orders.receivePurchaseOrder.mockImplementation(() => {
@@ -145,6 +150,27 @@ describe("a delivery whose answer was lost", () => {
     });
     expect(button("Receive")).toBeEnabled();
     expect(keys()).toHaveLength(1);
+  });
+
+  it("ends unanswered again when it is retried while offline, and can be closed", async () => {
+    orders.receivePurchaseOrder.mockRejectedValue(lostAnswer());
+    const user = await sendFour();
+    await screen.findByText(/this delivery may already be recorded/);
+    onlineManager.setOnline(false);
+    await user.click(button("Receive"));
+
+    await waitFor(() => {
+      expect(keys()).toHaveLength(2);
+    });
+    expect(keys()[1]).toBe(keys()[0]);
+    expect(await screen.findByText(/this delivery may already be recorded/)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(button("Receive")).toBeEnabled();
+    });
+    await user.click(button("Cancel"));
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
   });
 
   it("is settled by a refusal of the same delivery", async () => {

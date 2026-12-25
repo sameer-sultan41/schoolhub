@@ -596,7 +596,8 @@ shows the API's refusal.
 - **A stock move under way** (issue, return, transfer, or the issue of a request) cannot be edited or
   closed. One `Idempotency-Key` covers one attempt. After a lost answer (network error or 5xx) the
   form stays locked as it was sent, says that the stock may already have moved, and offers "Try
-  again", which sends the same request with the same key: the stock moves once. The user can also
+  again", which sends the same request with the same key: the stock moves once. While the browser is
+  offline a send ends the same way at once; it never waits to go out later. The user can also
   close it. That re-reads the balance and the ledger, and the next open waits for its own read. If the
   read fails, the page and the dialog say so.
 - **A new item whose answer was lost** may already exist. The form says so and the list is read again,
@@ -634,7 +635,8 @@ shows the API's refusal.
   hidden from whoever wrote or submitted the order. When nobody can approve, the refusal is shown in
   full with a pointer to the approval settings.
 - **Receiving** starts each line at what is still owed. A retry after a lost answer reuses the
-  `Idempotency-Key`. An edited or reopened form can be sent only once the order was read again.
+  `Idempotency-Key`. An edited or reopened form can be sent only once the order was read again. A
+  delivery sent while offline counts as a lost answer at once.
 - **Supplier invoices** can change only their note while finance holds a live expense. After a
   rejection or a reversal the invoice is corrected, saved, then sent to finance as its own step.
 - **An invoice whose answer was lost** is looked for among the order's invoices before it is sent
