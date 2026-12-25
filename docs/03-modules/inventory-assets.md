@@ -313,7 +313,7 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md).
 - `POST /api/v1/assets/{id}:assign` · `POST /api/v1/assets:bulk-assign` — one staff member or one room; up to 100 assets, all or none
 - `GET /api/v1/asset-assignments` — filters: `asset_id`, `staff_id`, `room_id`, `assignee_type`, `status`, `overdue`, `search`
 - `POST /api/v1/asset-assignments/{id}:return` — date and condition
-- `POST /api/v1/assets:import` — 202 with a job; multipart `file` (CSV or XLSX), up to 1,000 rows and 5 MB
+- `POST /api/v1/assets:import` — 202 with a job; multipart `file` (UTF-8 CSV with any line ending, or XLSX), up to 1,000 rows and 5 MB
 - `POST /api/v1/assets:print-labels` — `asset_ids`, 1 to 500; 202 with a job whose result is `{result_file_id, count, skipped}`
 - `GET /api/v1/assets/label-jobs/{job_id}/file` — a short-lived link to the finished sheet, for the user who printed it; 404 for anyone else
 - `POST /api/v1/assets/{id}:dispose` (outcome `disposed` or `lost`, with a reason) · `POST /api/v1/assets/{id}:recover` (with a reason)

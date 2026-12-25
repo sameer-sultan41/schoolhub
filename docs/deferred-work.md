@@ -2978,6 +2978,17 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
   The others across the dashboard still close from `onSuccess`, so a late answer can close a dialog
   opened since. `SectionToolbar` guards its own; screens that hold their own open state (for
   example curriculum, campaigns, enquiries, website pages, exams) do not.
+- **Focus after a dialog closes.** The desktop `Dialog` in `packages/ui` gives focus back to its trigger,
+  and dialogs opened by state have none, so focus falls to the page. This follows from the code of
+  `@radix-ui/react-dialog`; it was not tried in a browser. It concerns every such dialog in the
+  dashboard: fix it once in `packages/ui/src/components/dialog.tsx`, through `onCloseAutoFocus`.
+- **Names made only of zero-width characters.** Python's `strip()` keeps U+200B, so a supplier, an asset
+  or a stock item can be saved with a name nobody can see, and "Pens" with one added counts as another
+  name. Refuse or remove such characters in one shared serializer field.
+- **Fonts for Urdu, Arabic and emoji in PDFs (not verified).** `apps/api/Dockerfile` installs the
+  WeasyPrint libraries and no font package, and the PDFs ask for `sans-serif`. Such text may print as
+  empty boxes in order PDFs, asset labels, report exports and other modules' PDFs (ID cards). To check:
+  render one PDF with an Urdu name inside the built production image. If it fails, add a font package.
 - **A version check on stock counts.** `PATCH /stock-audits/{id}/items` replaces a count whatever it
   was. The dashboard reads the sheet just before it saves and asks when a count has changed, so only
   two saves within the same moment can still replace each other. The API would need the count that

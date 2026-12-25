@@ -988,7 +988,7 @@
 ### L173. What is known of a lost write outlives the dialog that sent it
 
 - **Mistake.** The receive-goods dialog kept its `Idempotency-Key` and the "may already be recorded" state inside itself. After a lost answer, an edit or a reopen dropped both, and a partial delivery of 4 of 10 could be recorded twice, because the server accepts another 4 of the 6 still owed. An unanswered success also closed whichever dialog was open by then (inventory PR I, caught in review).
-- **Check.** For each write that can be lost, test the cases of L172 and one more, the answer arriving while another dialog is open. Without an idempotency key on the route, look the record up before sending again. Close a dialog through the `close` of `useFormDialogSubmit` or `useConfirmAction`, not from `onSuccess`.
+- **Check.** For each write that can be lost, test the cases of L172 and one more, the answer arriving while another dialog is open. Without an idempotency key on the route, look the record up before sending again, or warn through `useMayExist` in every form that creates one: the asset and maintenance forms were missed. Close a dialog through the `close` of `useFormDialogSubmit` or `useConfirmAction`, not from `onSuccess`.
 
 ## 4. Adding a lesson
 
