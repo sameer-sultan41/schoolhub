@@ -46,6 +46,11 @@ export class PortalPage extends BasePage {
     return this.page.getByRole("heading", { level: 2, name, exact: true });
   }
 
+  /** Opens a child from their card on the home page, however many children there are. */
+  async openChild(name: string): Promise<void> {
+    await this.childCard(name).getByRole("link").click();
+  }
+
   /** The shell's badge, "2 unread notifications". */
   get unreadBadge(): Locator {
     return this.page.getByText(/^\d+ unread notifications?$/);

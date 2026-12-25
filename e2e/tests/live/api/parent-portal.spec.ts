@@ -113,10 +113,10 @@ test.describe("parent portal (live API)", () => {
       examinations: true,
       communication: true,
       timetable: true,
-      // The seed leaves transport off, as a new school has it.
-      transport: false,
+      transport: true,
     });
-    expect(child.transport).toBeNull();
+    // On, and this child rides nothing: an empty list, not null.
+    expect(child.transport).toEqual({ rides: [] });
 
     // Fees: the one seeded invoice, and the same set `/fee-invoices?outstanding=true` gives
     // the guardian, so the card and the list cannot disagree.

@@ -286,3 +286,23 @@ export const E2E_PLATFORM_TOTP_KEY = "12345678901234567890";
  * (E2E_FRESH_TENANT_SLUG), a school seeded with nothing set up, for the onboarding journey. The
  * email is used by no other school, so signing in by it lands in that school. */
 export const E2E_FRESH_OWNER_EMAIL = "e2e-fresh-owner@schoolhub.test";
+
+/**
+ * Mirror seed_e2e_data.py's transport logins, each holding exactly its default role's registry
+ * keys: a driver (`transport_staff`), who sees only the route they drive, and the manager.
+ */
+export const E2E_DRIVER_EMAIL = "e2e-driver@schoolhub.test";
+export const E2E_DRIVER_NAME = "E2E Driver";
+export const E2E_TRANSPORT_MANAGER_EMAIL = "e2e-transport-manager@schoolhub.test";
+
+/**
+ * Mirror `apps/api/apps/transport/management/commands/seed_e2e_transport.py`: a vehicle on the
+ * route the driver login drives, a second route nobody drives, and the other tenant's own
+ * vehicle. Every route has one stop, priced per month. No ride is seeded.
+ */
+export const E2E_TRANSPORT_VEHICLE = "E2E 1234";
+export const E2E_TRANSPORT_ROUTE = "E2E Gulberg Route";
+export const E2E_TRANSPORT_SECOND_ROUTE = "E2E Model Town Route";
+export const E2E_TRANSPORT_STOP = "Main Market";
+export const E2E_TRANSPORT_FEE = "3500.00";
+export const E2E_TRANSPORT_OTHER_VEHICLE = "E2E 9876";

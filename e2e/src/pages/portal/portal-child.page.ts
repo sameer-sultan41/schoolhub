@@ -40,6 +40,14 @@ export class PortalChildPage extends BasePage {
     return this.page.getByRole("link", { name: invoiceNo, exact: true });
   }
 
+  /** A line of the open invoice, by its description. */
+  invoiceLine(description: string): Locator {
+    return this.page
+      .getByRole("table", { name: "Invoice lines", exact: true })
+      .getByRole("row")
+      .filter({ hasText: description });
+  }
+
   receiptButton(receiptNo: string): Locator {
     return this.page.getByRole("button", { name: `Receipt ${receiptNo}`, exact: true });
   }

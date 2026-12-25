@@ -118,6 +118,9 @@ export interface SecondIdentity {
    * The sheet has no URL, so the approver reaches it through its own directory. */
   studentsPage: StudentsPage;
   studentDetailPage: StudentDetailPage;
+  /** The family's half of a journey staff start: a child's invoices and ride. */
+  portalPage: PortalPage;
+  portalChildPage: PortalChildPage;
 }
 
 export interface E2EFixtures {
@@ -613,6 +616,8 @@ export const test = base.extend<E2EOptions & E2EFixtures, E2EWorkerFixtures>({
         promotionBatchPage: new PromotionBatchPage(page),
         studentsPage: new StudentsPage(page),
         studentDetailPage: new StudentDetailPage(page),
+        portalPage: new PortalPage(page),
+        portalChildPage: new PortalChildPage(page),
       };
     });
 
