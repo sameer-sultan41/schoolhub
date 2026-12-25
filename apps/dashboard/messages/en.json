@@ -6751,7 +6751,8 @@
       "amountInvalid": "Enter an amount of 0 or more, with up to 2 decimals.",
       "dateInvalid": "Enter a date.",
       "future": "This date is in the future.",
-      "moreMatches": "There may be more matches. Type more to find them."
+      "moreMatches": "There may be more matches. Type more to find them.",
+      "allPicked": "Every item found is already chosen."
     },
     "assets": {
       "title": "Assets",

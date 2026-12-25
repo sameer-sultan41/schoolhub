@@ -30,6 +30,8 @@ export interface PickerPopoverProps {
   closeOnPick: boolean;
   /** Shown under the matches, e.g. that there are more than these. */
   note?: string;
+  /** Said when there is nothing to pick; "no results" unless the caller knows better. */
+  emptyLabel?: string;
   /** Shown above the trigger: what is already chosen. */
   children?: ReactNode;
 }
@@ -52,6 +54,7 @@ export function PickerPopover({
   onPick,
   closeOnPick,
   note,
+  emptyLabel,
   children,
 }: PickerPopoverProps) {
   const t = useTranslations("communication.messages.picker");
@@ -77,7 +80,7 @@ export function PickerPopover({
           {error && <p className="px-1 text-sm text-destructive">{error}</p>}
           {isLoading && <p className="px-1 text-sm text-muted-foreground">{t("loading")}</p>}
           {!isLoading && !error && options.length === 0 && (
-            <p className="px-1 text-sm text-muted-foreground">{t("noResults")}</p>
+            <p className="px-1 text-sm text-muted-foreground">{emptyLabel ?? t("noResults")}</p>
           )}
           <ul className="flex max-h-60 flex-col overflow-y-auto">
             {options.map((option) => (

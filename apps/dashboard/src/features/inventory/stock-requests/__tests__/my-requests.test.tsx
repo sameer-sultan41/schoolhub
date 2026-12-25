@@ -11,12 +11,13 @@ import {
   OTHER_CAMPUS_ID,
 } from "@/services/modules/inventory/assets/__tests__/assets-fixtures";
 import {
+  CATALOG,
   CHALK_ID,
   REQUEST_CAMPUS_ID,
   REQUEST_ID,
   requestRecord,
 } from "@/services/modules/inventory/stock-requests/__tests__/stock-requests-fixtures";
-import { lastArg, pick, urlParam } from "@/test-fixtures/list-screen";
+import { lastArg, numberedPage, pick, urlParam } from "@/test-fixtures/list-screen";
 import { USER_LOADED, UserLoaded } from "@/test-fixtures/user-loaded";
 import { renderWithProviders, setUrl } from "@/test-utils";
 
@@ -189,6 +190,24 @@ describe("request form", () => {
       expect.objectContaining({ campusId: REQUEST_CAMPUS_ID }),
     );
     expect(Services.stockItems.fetchStockItemPage).not.toHaveBeenCalled();
+  });
+
+  it("says when the catalog holds more, and when all that was found is chosen", async () => {
+    const user = renderScreen(TEACHER, requestRecord(), () => {
+      requests.fetchCatalogPage.mockResolvedValue(
+        numberedPage(CATALOG.slice(0, 1), { totalPages: 2 }),
+      );
+    });
+    await openForm(user);
+    await pick(user, "Campus", "Main Campus");
+    await press(user, "Add an item");
+    const more = "There may be more matches. Type more to find them.";
+    expect(await screen.findByText(more)).toBeInTheDocument();
+    await press(user, /^Chalk/);
+    await press(user, "Add an item");
+
+    expect(await screen.findByText("Every item found is already chosen.")).toBeInTheDocument();
+    expect(screen.getByText(more)).toBeInTheDocument();
   });
 
   it("sends each picked item once, with the date and the purpose", async () => {

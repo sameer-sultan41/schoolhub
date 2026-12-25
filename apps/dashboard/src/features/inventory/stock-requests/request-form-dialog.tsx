@@ -166,16 +166,15 @@ export function RequestFormDialog({ onOpenChange }: RequestFormDialogProps) {
             loadError={t("form.itemsLoadError")}
             resource={STOCK_CATALOG_RESOURCE}
             params={{ campusId }}
-            fetchItems={async (search) => {
-              const { items } = await Services.stockRequests.fetchCatalogPage({
+            fetchItems={(search) =>
+              Services.stockRequests.fetchCatalogPage({
                 campusId,
                 search,
                 page: 1,
                 pageSize: STOCK_CATALOG_PAGE_SIZE,
                 ordering: "name",
-              });
-              return items;
-            }}
+              })
+            }
             hintOf={(item) => item.unit}
             excludeIds={fields.map((line) => line.item_id)}
             onPick={({ id, name, unit }) => {
