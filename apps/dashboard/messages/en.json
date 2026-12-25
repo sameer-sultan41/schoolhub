@@ -5057,7 +5057,8 @@
         "approved": "Approved",
         "totalUses": "Used in a paper",
         "averageUses": "Average uses"
-      }
+      },
+      "exportTitle": "{report}: {exam}"
     },
     "questionBanks": {
       "title": "Question banks",
@@ -8173,12 +8174,17 @@
       "exporting": "Exporting {format}…",
       "checkStatus": "Check {format} export",
       "permissionTitle": "You don't have permission to export reports.",
-      "success": "Exported {filename}.",
+      "success": "Exported {label}.",
       "startFailed": "The export could not be started.",
-      "downloadFailed": "{filename} could not be downloaded.",
-      "timedOut": "The export of {filename} is taking longer than expected. Check it again in a moment.",
-      "failed": "The export of {filename} failed.",
-      "pdfTooLarge": "A PDF holds at most {rowLimit, number} rows. Export CSV or XLSX."
+      "downloadFailed": "The export of {label} could not be downloaded.",
+      "failed": "The export of {label} failed.",
+      "pdfTooLarge": "A PDF holds at most {rowLimit, number} rows. Export CSV or XLSX.",
+      "stalled": "The export of {label} couldn't be checked. It may still be running.",
+      "what": {
+        "report": "{title} ({format})",
+        "day": "{title}, {day} ({format})",
+        "range": "{title}, {from} to {to} ({format})"
+      }
     },
     "formats": {
       "csv": "CSV",

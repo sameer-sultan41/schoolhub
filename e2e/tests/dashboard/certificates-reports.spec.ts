@@ -88,7 +88,7 @@ test.describe("for the office", () => {
     signedIn: _signedIn,
   }) => {
     const state = stubReports(mockApi, REPORTER_PERMISSIONS);
-    await serveExportFile(page, "certificates-issuance.xlsx");
+    await serveExportFile(page, "issued-by-the-server.xlsx");
     await certificateReportsPage.goto({ path: ISSUANCE_LINK });
     await expect(certificateReportsPage.table("Issued certificates")).toBeVisible();
 
@@ -97,7 +97,8 @@ test.describe("for the office", () => {
     await certificateReportsPage.kindTabs.filter({ hasText: "Template usage" }).click();
     await expect(page).toHaveURL(/\/certificates\/reports\/template-usage/);
 
-    await download;
+    // The server names the file, not the dashboard.
+    expect((await download).suggestedFilename()).toBe("issued-by-the-server.xlsx");
     expect(state.downloads).toEqual(["issuance"]);
   });
 });

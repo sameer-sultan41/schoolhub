@@ -23,6 +23,9 @@ export interface ReportExportRequest {
   /** Namespaces the job's polling query key. */
   module: string;
   start: () => Promise<{ jobId: string }>;
+  /** The report, its range and the format, for the toasts. Never a person's name. */
+  label: string;
+  /** Only a hint: storage names the saved file. */
   filename: string;
   fetchDownloadUrl?: (job: FinishedFileJob) => Promise<string>;
 }
@@ -48,7 +51,7 @@ export function useReportExports(): ReportExports | null {
 
 /**
  * Holds every running report export above the screens that start them, so running another report
- * or leaving the page neither drops an export nor gives its file another report's name.
+ * or leaving the page neither drops an export nor saves its file as another report's.
  */
 export function ReportExportsProvider({ children }: { children: ReactNode }) {
   const t = useTranslations("reports");
@@ -124,29 +127,46 @@ interface RunningExportProps {
   onFinished: () => void;
 }
 
-/** Follows one export to its file. The toasts name the file: another report may be on screen. */
+/** Follows one export to its file. The toasts say which report: another may be on screen. */
 function RunningExport({ request, jobId, onStalled, onFinished }: RunningExportProps) {
   const t = useTranslations("reports");
-  const { module, filename, fetchDownloadUrl } = request;
+  const { module, label, filename, fetchDownloadUrl } = request;
   const { isStalled, resume } = useJobFileWatch({
     module,
     jobId,
     filename,
     messages: {
-      downloadFailed: t("export.downloadFailed", { filename }),
-      timedOut: t("export.timedOut", { filename }),
-      failed: t("export.failed", { filename }),
-      success: () => t("export.success", { filename }),
+      downloadFailed: t("export.downloadFailed", { label }),
+      failed: t("export.failed", { label }),
+      success: () => t("export.success", { label }),
     },
     fetchDownloadUrl,
+    onStalled: () => {
+      onStalled(resume);
+    },
     onFinished,
   });
 
-  const reportStalled = useEffectEvent((stalled: boolean) => {
-    onStalled(stalled ? resume : null);
+  const showStall = useEffectEvent(() =>
+    toast.warning(t("export.stalled", { label }), {
+      // It stays: away from the report, this is the only way back to the export.
+      duration: Infinity,
+      closeButton: true,
+      action: { label: t("queued.checkAgain"), onClick: resume },
+    }),
+  );
+  const clearStall = useEffectEvent(() => {
+    onStalled(null);
   });
   useEffect(() => {
-    reportStalled(isStalled);
+    if (!isStalled) return undefined;
+    const toastId = showStall();
+    return () => {
+      toast.dismiss(toastId);
+    };
+  }, [isStalled]);
+  useEffect(() => {
+    if (!isStalled) clearStall();
   }, [isStalled]);
 
   return null;

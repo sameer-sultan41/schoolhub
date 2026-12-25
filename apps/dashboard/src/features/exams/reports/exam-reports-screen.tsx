@@ -135,10 +135,16 @@ function ExamReports({ canPickExam, canExport }: { canPickExam: boolean; canExpo
         </div>
       );
     }
+    const reportName = t(`reports.kinds.${applied.kind}`);
+    const exam = examsQuery.data?.find(({ id }) => id === applied.examId);
+    const exportTitle = exam
+      ? t("reports.exportTitle", { report: reportName, exam: exam.name })
+      : reportName;
     const exportButtons = canExport && (
       <ReportExportButtons
         module={EXAM_REPORTS_QUERY_MODULE}
         report={applied}
+        label={{ title: exportTitle }}
         start={(format) => Services.examReports.exportReport(applied, format)}
         filenameFor={(format) => examReportFilename(applied, format)}
       />

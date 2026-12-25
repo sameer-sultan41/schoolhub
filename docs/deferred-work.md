@@ -3015,3 +3015,7 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
   when the report is too large to show, and React Query repeats a stale read. The certificate
   reports keep a job's answer until "Run report" (`staleTime` in `certificate-report.tsx`). Do the
   same on the other three screens.
+- **Attendance, exam, fee and admission reports still offer a PDF that can't be made.** A PDF holds
+  2,000 rows, but these reports become a file, or are refused, from 1,000 rows, and the answer
+  doesn't say how many rows there are. So the dashboard can't tell when Export PDF will fail. Send
+  the row count (or an "over the PDF limit" flag) with that answer, then pass `exceedsPdfLimit`.

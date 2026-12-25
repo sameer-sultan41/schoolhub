@@ -57,7 +57,7 @@ export function CertificateReport({ kind, today }: CertificateReportProps) {
   const report = useQuery({
     queryKey: reportQueryKey(applied ?? { kind }),
     queryFn: applied ? () => Services.certificateReports.runCertificateReport(applied) : skipToken,
-    // Reading a large report again starts another job, so only Run does that.
+    // Reading a large report again starts another job, so a reconnect must not.
     staleTime: ({ state }) =>
       state.data && "jobId" in state.data ? Infinity : DEFAULT_QUERY_STALE_TIME_MS,
   });
@@ -115,6 +115,7 @@ export function CertificateReport({ kind, today }: CertificateReportProps) {
       <ReportExportButtons
         module={CERTIFICATE_JOBS_MODULE}
         report={applied}
+        label={{ title: t(`kinds.${kind}`), from: applied.startDate, to: applied.endDate }}
         exceedsPdfLimit={"jobId" in report.data}
         start={(format) => Services.certificateReports.exportCertificateReport(applied, format)}
         filenameFor={(format) => certificateReportFilename(applied, format)}

@@ -5057,7 +5057,8 @@
         "approved": "منظور شدہ",
         "totalUses": "کسی پرچے میں استعمال",
         "averageUses": "اوسط استعمال"
-      }
+      },
+      "exportTitle": "{report}: {exam}"
     },
     "questionBanks": {
       "title": "سوالیہ بینک",
@@ -8173,12 +8174,17 @@
       "exporting": "{format} برآمد ہو رہی ہے…",
       "checkStatus": "{format} برآمد کی صورتحال دیکھیں",
       "permissionTitle": "آپ کو رپورٹیں برآمد کرنے کی اجازت نہیں۔",
-      "success": "{filename} برآمد ہو گئی۔",
+      "success": "{label} برآمد ہو گئی۔",
       "startFailed": "برآمد شروع نہیں ہو سکی۔",
-      "downloadFailed": "{filename} ڈاؤن لوڈ نہیں ہو سکی۔",
-      "timedOut": "{filename} کی برآمد میں توقع سے زیادہ وقت لگ رہا ہے۔ تھوڑی دیر میں دوبارہ دیکھیں۔",
-      "failed": "{filename} کی برآمد ناکام ہو گئی۔",
-      "pdfTooLarge": "PDF میں زیادہ سے زیادہ {rowLimit, number} قطاریں آ سکتی ہیں۔ CSV یا XLSX برآمد کریں۔"
+      "downloadFailed": "{label} کی برآمد ڈاؤن لوڈ نہیں ہو سکی۔",
+      "failed": "{label} کی برآمد ناکام ہو گئی۔",
+      "pdfTooLarge": "PDF میں زیادہ سے زیادہ {rowLimit, number} قطاریں آ سکتی ہیں۔ CSV یا XLSX برآمد کریں۔",
+      "stalled": "{label} کی برآمد کی صورتحال معلوم نہیں ہو سکی۔ ہو سکتا ہے یہ ابھی جاری ہو۔",
+      "what": {
+        "report": "{title} ({format})",
+        "day": "{title}، {day} ({format})",
+        "range": "{title}، {from} تا {to} ({format})"
+      }
     },
     "formats": {
       "csv": "CSV",

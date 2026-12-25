@@ -29,9 +29,10 @@ export function IssuanceFilters({ values, onChange }: IssuanceFiltersProps) {
   const canReadStaff = hasPermission(user, "staff.staff.view");
   const classes = useClasses({ enabled: canReadClasses });
   const sections = useSections(canReadSections ? values.class : "");
+  // The section list is off until a class is chosen, so a section alone needs its chip too.
   const withoutControl = [
     { key: "class", isShown: canReadClasses, cleared: { class: "", section: "" } },
-    { key: "section", isShown: canReadSections, cleared: { section: "" } },
+    { key: "section", isShown: canReadSections && values.class !== "", cleared: { section: "" } },
     { key: "issued_by", isShown: canReadStaff, cleared: { issued_by: "" } },
   ] as const;
 
