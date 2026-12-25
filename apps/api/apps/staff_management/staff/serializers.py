@@ -127,6 +127,8 @@ class StaffSerializer(serializers.ModelSerializer):
         )
 
     def get_login_email(self, staff: Staff) -> str | None:
+        if staff.user_id is None:  # an exit can unlink the account after the row was annotated
+            return None
         # Annotated by the viewset's queryset; a row a service has just re-read is looked up.
         if hasattr(staff, "login_email"):
             return staff.login_email

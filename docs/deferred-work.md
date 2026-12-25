@@ -641,7 +641,8 @@ either this file or `project-status.md`.
     - **Someone may verify their own qualification or document.** `:verify` does not check whose
       record it is. A role at `assigned` now reaches its holder's own rows, so it applies there too.
     - **A staff edit, exit or delete still writes personal values to its audit row.** `PATCH`,
-      `:exit` and `DELETE /staff/{id}` store the birth date, address and exit reason (lesson L166);
+      `:exit` and `DELETE /staff/{id}` store the birth date, address, exit reason and login address
+      (lesson L166);
       create and `:invite` no longer do.
   - **A student invite to a once-active account asks for an email the server ignores.**
     `StudentInviteRequest.email` is required on every call. A resend to an account nobody has
