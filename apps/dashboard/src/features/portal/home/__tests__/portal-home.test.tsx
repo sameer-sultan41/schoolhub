@@ -1,7 +1,13 @@
 import { screen } from "@testing-library/react";
 
 import { Services } from "@/services";
-import { AYESHA_ID, BILAL_ID, portalChild, portalDashboard } from "@/test-fixtures/portal";
+import {
+  AYESHA_ID,
+  BILAL_ID,
+  portalChild,
+  portalDashboard,
+  portalRide,
+} from "@/test-fixtures/portal";
 import { renderWithProviders } from "@/test-utils";
 
 import { ChildOverview } from "../child-overview";
@@ -45,6 +51,34 @@ describe("PortalHome", () => {
     expect(screen.getAllByText("Attendance today")).toHaveLength(1);
     expect(screen.getAllByText("Fees outstanding")).toHaveLength(1);
     expect(screen.getAllByText("Latest result")).toHaveLength(1);
+  });
+
+  it("shows a ride only for a child who has one, with its state unless it is under way", async () => {
+    mockFetchDashboard.mockResolvedValue(
+      portalDashboard({
+        children: [
+          portalChild(AYESHA_ID, "Ayesha", "Khan"),
+          portalChild(BILAL_ID, "Bilal", "Khan", { transport: { rides: [] } }),
+          portalChild("carol", "Carol", "Khan", { transport: null }),
+          portalChild("dania", "Dania", "Khan", {
+            transport: { rides: [portalRide({ state: "pending", route_name: "Model Town" })] },
+          }),
+        ],
+      }),
+    );
+
+    renderWithProviders(<PortalHome />);
+
+    const tiles = await screen.findAllByRole("link", { name: /^Transport/ });
+    expect(tiles.map((tile) => tile.getAttribute("href"))).toEqual([
+      `/portal/${AYESHA_ID}/transport`,
+      "/portal/dania/transport",
+    ]);
+    expect(tiles[0]).toHaveTextContent("Gulberg");
+    expect(tiles[0]).toHaveTextContent("Main Market");
+    expect(tiles[0]).not.toHaveTextContent("Riding");
+    expect(tiles[1]).toHaveTextContent("Model Town");
+    expect(tiles[1]).toHaveTextContent("Waiting for approval");
   });
 
   it("says so when no child is linked", async () => {
