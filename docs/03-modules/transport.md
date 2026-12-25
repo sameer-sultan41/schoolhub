@@ -243,14 +243,16 @@ Plan: [`2026-12-25-transport.md`](../superpowers/plans/2026-12-25-transport.md).
   - An insurance or fitness date is marked "Expired" after it passes and "Due soon" in the 30 days before. A retired vehicle's dates are not marked.
   - The form uploads the registration and insurance documents. Each downloads from the row through its own route, for a viewer too.
   - The campus select in the vehicle and route forms offers the active campuses, plus the record's own when that one is inactive.
+  - Editing a vehicle, driver, route or stop sends only the fields that changed, so it cannot undo someone else's change to another field. Save stays off until something changes.
   - Retire asks for a confirm. A retired vehicle has no Edit or Retire button.
 - **`/transport/drivers`** registers a staff member as a driver, conductor or attendant, and edits the record. The staff member cannot be changed afterwards; a record is made inactive, never deleted.
   - "Licence due or expired" lists active records unless a status is also chosen, as an inactive record's date is not marked.
 - **`/transport/routes`** shows each route's vehicle, seats, driver and cover: "Covered", or one badge for each of its `uncovered_reasons`. An inactive route shows no cover.
 - **`/transport/routes/{id}`** shows one route with its stops.
   - Stops are reordered by dragging (pointer or keyboard) or with the up and down buttons. Each move sends the whole order; a refused move puts the previous order back and says why. A move button that cannot be used is `aria-disabled`, so it keeps the keyboard focus after a move.
+  - When reading the stops again fails, the ones already on screen stay.
   - A stop's `warnings` show on its row after a save and never block one.
   - "Allocate vehicle and crew" sends only the slots that changed, null for a cleared one. A refusal shows under the slot it names.
   - Without `transport.route.update` there is no write control, and the list holds only the viewer's own routes.
-- **`/transport/settings`** sends only what changed. The approval rule is locked without `school.settings.update`.
+- **`/transport/settings`** sends only what changed. When the settings are read again, fields not being edited take the new values. The approval rule is locked without `school.settings.update`.
 - **Refusals.** A 403 on a record shared by every campus, and a 409 for a duplicate, show the server's own sentence. The client cannot tell in advance: `/auth/me` does not say which campuses a role covers.

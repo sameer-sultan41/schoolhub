@@ -5,6 +5,7 @@ import { Paths } from "@/config/paths";
 import { Services, type RouteStopRecord } from "@/services";
 import { mocked } from "@/test-fixtures/list-screen";
 import { ROUTE_ID, routeRecord, routeStop } from "@/test-fixtures/transport";
+import { refetchAll } from "@/test-utils";
 
 import {
   forbidden,
@@ -15,6 +16,7 @@ import {
   notFound,
   refusal,
   renderTransport,
+  renderTransportWithClient,
   SHARED_RECORD_REFUSAL,
   stubTransport,
 } from "../../__tests__/transport-test-support";
@@ -127,6 +129,35 @@ describe("route page", () => {
     ).toBeInTheDocument();
   });
 
+  it("keeps the stops on screen when reading them again fails", async () => {
+    const { queryClient } = await renderTransportWithClient(<RoutePage routeId={ROUTE_ID} />);
+    await screen.findByRole("list", { name: "Route stops" });
+    fetchStops.mockClear();
+    fetchStops.mockRejectedValue(new Error("down"));
+
+    await refetchAll(queryClient);
+
+    expect(fetchStops).toHaveBeenCalled();
+    expect(shownOrder()).toEqual(["Main Market", "Liberty", "Firdous Market"]);
+    expect(screen.queryByText("The stops couldn't be loaded.")).not.toBeInTheDocument();
+  });
+
+  it("sends only the stop's field that was edited, and nothing until one is", async () => {
+    updateStop.mockResolvedValue(second);
+    const user = await renderStops();
+    await user.click(screen.getByRole("button", { name: "Edit Liberty" }));
+    const dialog = await screen.findByRole("dialog", { name: "Edit stop" });
+    const save = within(dialog).getByRole("button", { name: "Save" });
+    expect(save).toBeDisabled();
+
+    await user.type(within(dialog).getByLabelText("Stop name"), " Gate");
+    await user.click(save);
+
+    await waitFor(() => {
+      expect(updateStop).toHaveBeenCalledWith(ROUTE_ID, second.id, { name: "Liberty Gate" });
+    });
+  });
+
   it("moves a stop from the keyboard, sending every stop in the new order", async () => {
     reorderStops.mockResolvedValue([second, first, third]);
     const user = await renderStops();
@@ -212,11 +243,7 @@ describe("route page", () => {
     expect(
       await screen.findByText("Pickup time is earlier than the stop before"),
     ).toBeInTheDocument();
-    expect(updateStop).toHaveBeenCalledWith(
-      ROUTE_ID,
-      second.id,
-      expect.objectContaining({ pickup_time: "07:00" }),
-    );
+    expect(updateStop).toHaveBeenCalledWith(ROUTE_ID, second.id, { pickup_time: "07:00" });
     expect(toast.success).toHaveBeenCalledWith("Stop saved.");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });

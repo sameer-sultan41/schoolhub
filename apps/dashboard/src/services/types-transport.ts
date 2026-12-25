@@ -14,6 +14,7 @@ export type {
 export type {
   RouteStopInput,
   RouteStopRecord,
+  RouteStopUpdateInput,
   RouteStopWarning,
 } from "./modules/transport/route-stops";
 export type {
@@ -23,6 +24,7 @@ export type {
   RouteShift,
   RoutesQuery,
   RouteUncoveredReason,
+  RouteUpdateInput,
 } from "./modules/transport/routes";
 export type {
   TransportFeeHead,
@@ -38,4 +40,5 @@ export type {
   VehiclesQuery,
   VehicleStatus,
   VehicleType,
+  VehicleUpdateInput,
 } from "./modules/transport/vehicles";

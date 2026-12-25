@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
@@ -82,16 +82,13 @@ export function TransportSettingsForm() {
   );
 }
 
-/** Mounted once the settings are known, so the form always starts from them. */
+/** Mounted once the settings are known. A refetch fills in the fields the user hasn't changed. */
 function SettingsFormBody({ settings }: { settings: TransportSettings }) {
   const t = useTranslations("transport");
   const tCommon = useTranslations("common");
   const tErrors = useTranslations("errors");
   const queryClient = useQueryClient();
   const { data: currentUser } = useCurrentUser();
-  // What the form was filled from: a background refetch must not make an untouched field look
-  // changed and overwrite what another manager just saved.
-  const [baseline, setBaseline] = useState(settings);
   // Read-only, with no notice, until the viewer's permissions are known.
   const permissionsKnown = currentUser !== undefined;
   const canUpdate = hasPermission(currentUser, TRANSPORT_SETTINGS_KEYS.update);
@@ -102,31 +99,40 @@ function SettingsFormBody({ settings }: { settings: TransportSettings }) {
     queryKey: queryKeys.list(TRANSPORT_QUERY_MODULE, TRANSPORT_FEE_HEADS_RESOURCE),
     queryFn: () => Services.transportSettings.fetchTransportFeeHeads(),
   });
+  const filledWith = useMemo(() => transportSettingsToFormValues(settings), [settings]);
   const form = useForm<TransportSettingsFormValues>({
     resolver: zodResolver(transportSettingsSchema),
-    defaultValues: transportSettingsToFormValues(baseline),
+    defaultValues: filledWith,
   });
+  const { reset } = form;
+  useEffect(() => {
+    reset(filledWith, { keepDirtyValues: true });
+  }, [reset, filledWith]);
 
   const { handleSubmit, formError, isPending } = useFormDialogSubmit({
     form,
-    mutationFn: (values: TransportSettingsFormValues) =>
-      Services.transportSettings.updateTransportSettings(
-        buildTransportSettingsUpdate(values, baseline),
-      ),
+    mutationFn: async (values: TransportSettingsFormValues) => {
+      // A read that began before this save would put the old values back when it arrives.
+      await queryClient.cancelQueries({ queryKey: settingsQueryKey() });
+      return Services.transportSettings.updateTransportSettings(
+        buildTransportSettingsUpdate(values, settings),
+      );
+    },
     knownFields: TRANSPORT_SETTINGS_ERROR_FIELDS,
     onSuccess: (saved) => {
       queryClient.setQueryData(settingsQueryKey(), saved);
-      setBaseline(saved);
-      form.reset(transportSettingsToFormValues(saved));
+      reset(transportSettingsToFormValues(saved));
       toast.success(t("settings.saved"));
     },
     fallbackMessage: tCommon("submitFailed"),
     describeError: transportRefusal,
   });
 
+  const isLocked = !canUpdate || isPending;
+
   const heads = (feeHeads.data ?? []).map((head) => ({ id: head.id, name: head.name }));
   // Finance can switch off the chosen head later; the settings still name it.
-  const savedHead = baseline.fee_head_id;
+  const savedHead = settings.fee_head_id;
   const isSavedHeadGone =
     savedHead !== null &&
     feeHeads.data !== undefined &&
@@ -153,7 +159,7 @@ function SettingsFormBody({ settings }: { settings: TransportSettings }) {
               placeholder={t("settings.partMonth")}
               options={TRANSPORT_PART_MONTHS.map((id) => ({ id, name: t(PART_MONTH_KEYS[id]) }))}
               description={t("settings.partMonthHint")}
-              disabled={!canUpdate}
+              disabled={isLocked}
             />
             <FormSelectField
               form={form}
@@ -163,7 +169,7 @@ function SettingsFormBody({ settings }: { settings: TransportSettings }) {
               options={feeHeadOptions}
               emptyOption={{ value: NO_PICK, label: t("settings.noFeeHead") }}
               description={t("settings.feeHeadHint")}
-              disabled={!canUpdate || !feeHeads.data}
+              disabled={isLocked || !feeHeads.data}
             />
             {feeHeads.isError && (
               <Alert variant="destructive" appearance="light">
@@ -179,7 +185,7 @@ function SettingsFormBody({ settings }: { settings: TransportSettings }) {
                   ? t("settings.approvalNeedsSchoolKey")
                   : t("settings.requireApprovalHint")
               }
-              disabled={!canUpdateApproval}
+              disabled={!canUpdateApproval || isPending}
             />
             {canUpdate && (
               <Button

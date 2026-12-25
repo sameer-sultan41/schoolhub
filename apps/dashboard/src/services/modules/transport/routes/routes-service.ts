@@ -4,7 +4,13 @@ import type { Page } from "@schoolhub/types";
 import { apiClient } from "@/lib/auth";
 import { endpoints } from "@/services/endpoints";
 import { toRoutesQueryParams } from "./routes-helper";
-import type { AllocateRouteInput, RouteInput, RouteRecord, RoutesQuery } from "./routes-type";
+import type {
+  AllocateRouteInput,
+  RouteInput,
+  RouteRecord,
+  RoutesQuery,
+  RouteUpdateInput,
+} from "./routes-type";
 
 /** The routes' API calls (`/routes`), reached through `Services.transportRoutes.*`. Without
  * `transport.route.update` the API returns only the routes the caller runs. */
@@ -25,7 +31,7 @@ export async function createRoute(input: RouteInput): Promise<RouteRecord> {
   return data;
 }
 
-export async function updateRoute(id: string, input: RouteInput): Promise<RouteRecord> {
+export async function updateRoute(id: string, input: RouteUpdateInput): Promise<RouteRecord> {
   const { data } = await apiClient.patch<RouteRecord>(endpoints.transportRoutes.detail(id), input);
   return data;
 }

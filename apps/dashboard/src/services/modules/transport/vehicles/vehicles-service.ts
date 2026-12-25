@@ -7,7 +7,13 @@ import { endpoints } from "@/services/endpoints";
 import { TRANSPORT_OPTIONS_MAX_PAGES } from "@/services/shared/transport";
 import { VEHICLE_STATUS_ACTIVE } from "./vehicles-constant";
 import { toVehiclesQueryParams } from "./vehicles-helper";
-import type { VehicleDocument, VehicleInput, VehicleRecord, VehiclesQuery } from "./vehicles-type";
+import type {
+  VehicleDocument,
+  VehicleInput,
+  VehicleRecord,
+  VehiclesQuery,
+  VehicleUpdateInput,
+} from "./vehicles-type";
 
 /** The fleet's API calls (`/vehicles`), reached through `Services.vehicles.*`. A campus-scoped
  * manager's write to a vehicle shared by every campus is a 403. */
@@ -31,7 +37,7 @@ export async function createVehicle(input: VehicleInput): Promise<VehicleRecord>
   return data;
 }
 
-export async function updateVehicle(id: string, input: VehicleInput): Promise<VehicleRecord> {
+export async function updateVehicle(id: string, input: VehicleUpdateInput): Promise<VehicleRecord> {
   const { data } = await apiClient.patch<VehicleRecord>(endpoints.vehicles.detail(id), input);
   return data;
 }

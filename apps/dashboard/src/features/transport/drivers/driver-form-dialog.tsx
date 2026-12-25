@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useMemo } from "react";
+import { useId, useMemo, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useTranslations } from "next-intl";
 import { useForm } from "react-hook-form";
@@ -27,6 +27,7 @@ import {
 } from "@/services/modules/transport/drivers/drivers-constant";
 import {
   buildDriverInput,
+  buildDriverUpdate,
   driverToFormValues,
 } from "@/services/modules/transport/drivers/drivers-helper";
 import {
@@ -59,16 +60,18 @@ export function DriverFormDialog({ open, onOpenChange, record }: DriverFormDialo
       }),
     [t],
   );
+  // What the form was filled from: an edit sends only what differs from it.
+  const [initial] = useState(() => driverToFormValues(record));
   const form = useForm<DriverFormValues>({
     resolver: zodResolver(schema),
-    defaultValues: driverToFormValues(record),
+    defaultValues: initial,
   });
 
   const { handleSubmit, formError, isPending } = useFormDialogSubmit({
     form,
     mutationFn: (values: DriverFormValues) =>
       record
-        ? Services.drivers.updateDriver(record.id, buildDriverInput(values))
+        ? Services.drivers.updateDriver(record.id, buildDriverUpdate(values, initial))
         : Services.drivers.createDriver({
             staff_id: values.staff_id,
             ...buildDriverInput(values),
@@ -94,6 +97,7 @@ export function DriverFormDialog({ open, onOpenChange, record }: DriverFormDialo
       formError={formError}
       isPending={isPending}
       submittingLabel={tCommon("saving")}
+      submitDisabled={record !== undefined && !form.formState.isDirty}
     >
       {!record && (
         <FormField

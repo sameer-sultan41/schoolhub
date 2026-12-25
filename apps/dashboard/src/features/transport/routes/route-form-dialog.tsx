@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useTranslations } from "next-intl";
 import { useForm } from "react-hook-form";
@@ -24,6 +24,7 @@ import {
 } from "@/services/modules/transport/routes/routes-constant";
 import {
   buildRouteInput,
+  buildRouteUpdate,
   routeToFormValues,
 } from "@/services/modules/transport/routes/routes-helper";
 import {
@@ -54,16 +55,18 @@ export function RouteFormDialog({ open, onOpenChange, record }: RouteFormDialogP
       }),
     [t, tCommon],
   );
+  // What the form was filled from: an edit sends only what differs from it.
+  const [initial] = useState(() => routeToFormValues(record));
   const form = useForm<RouteFormValues>({
     resolver: zodResolver(schema),
-    defaultValues: routeToFormValues(record),
+    defaultValues: initial,
   });
 
   const { handleSubmit, formError, isPending } = useFormDialogSubmit({
     form,
     mutationFn: (values: RouteFormValues) =>
       record
-        ? Services.transportRoutes.updateRoute(record.id, buildRouteInput(values))
+        ? Services.transportRoutes.updateRoute(record.id, buildRouteUpdate(values, initial))
         : Services.transportRoutes.createRoute(buildRouteInput(values)),
     knownFields: ROUTE_ERROR_FIELDS,
     onSuccess: () => {
@@ -85,6 +88,7 @@ export function RouteFormDialog({ open, onOpenChange, record }: RouteFormDialogP
       formError={formError}
       isPending={isPending}
       submittingLabel={tCommon("saving")}
+      submitDisabled={record !== undefined && !form.formState.isDirty}
     >
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <FormTextField

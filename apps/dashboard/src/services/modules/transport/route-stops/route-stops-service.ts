@@ -1,6 +1,6 @@
 import { apiClient } from "@/lib/auth";
 import { endpoints } from "@/services/endpoints";
-import type { RouteStopInput, RouteStopRecord } from "./route-stops-type";
+import type { RouteStopInput, RouteStopRecord, RouteStopUpdateInput } from "./route-stops-type";
 
 /** A route's stops (`/routes/{id}/route-stops`), reached through `Services.routeStops.*`. Every
  * write needs `transport.route.update` on the route. */
@@ -23,7 +23,7 @@ export async function createRouteStop(
 export async function updateRouteStop(
   routeId: string,
   stopId: string,
-  input: RouteStopInput,
+  input: RouteStopUpdateInput,
 ): Promise<RouteStopRecord> {
   const { data } = await apiClient.patch<RouteStopRecord>(
     endpoints.routeStops.detail(routeId, stopId),

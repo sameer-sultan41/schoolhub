@@ -13,13 +13,23 @@ import {
   vehicleRecord,
 } from "@/test-fixtures/transport";
 
-import { buildDriverInput, driverToFormValues, toDriverFilters } from "../drivers/drivers-helper";
+import {
+  buildDriverInput,
+  buildDriverUpdate,
+  driverToFormValues,
+  toDriverFilters,
+} from "../drivers/drivers-helper";
 import { createDriverFormSchema } from "../drivers/drivers.schema";
-import { buildRouteStopInput, routeStopToFormValues } from "../route-stops/route-stops-helper";
+import {
+  buildRouteStopInput,
+  buildRouteStopUpdate,
+  routeStopToFormValues,
+} from "../route-stops/route-stops-helper";
 import { createRouteStopFormSchema } from "../route-stops/route-stops.schema";
 import {
   buildAllocateInput,
   buildRouteInput,
+  buildRouteUpdate,
   routeToAllocateValues,
   routeToFormValues,
 } from "../routes/routes-helper";
@@ -27,7 +37,11 @@ import {
   buildTransportSettingsUpdate,
   transportSettingsToFormValues,
 } from "../transport-settings/transport-settings-helper";
-import { buildVehicleInput, vehicleToFormValues } from "../vehicles/vehicles-helper";
+import {
+  buildVehicleInput,
+  buildVehicleUpdate,
+  vehicleToFormValues,
+} from "../vehicles/vehicles-helper";
 import { createVehicleFormSchema } from "../vehicles/vehicles.schema";
 
 const mockGet = jest.fn();
@@ -189,10 +203,12 @@ describe("the transport request bodies", () => {
   it("clears a text field as an empty string and a date or campus as null", () => {
     const vehicle = vehicleRecord({ insurance_expiry: "2027-01-01" });
     expect(
-      buildVehicleInput(
-        { ...vehicleToFormValues(vehicle), make_model: "", campus_id: "", insurance_expiry: "" },
-        vehicle,
-      ),
+      buildVehicleInput({
+        ...vehicleToFormValues(vehicle),
+        make_model: "",
+        campus_id: "",
+        insurance_expiry: "",
+      }),
     ).toMatchObject({ make_model: "", campus_id: null, insurance_expiry: null });
 
     const driver = driverRecord({ transport_role: "attendant" });
@@ -216,14 +232,28 @@ describe("the transport request bodies", () => {
     expect(toDriverFilters({ ...due, due: "" }, "2026-12-25").status).toBeUndefined();
   });
 
-  it("sends a vehicle's document only when it changed", () => {
-    const record = vehicleRecord({ registration_file_id: "f1", insurance_file_id: "f2" });
-    const values = vehicleToFormValues(record);
-
-    expect(buildVehicleInput(values, record)).not.toHaveProperty("registration_file_id");
+  it("edits with only the fields that differ from what the form was filled from", () => {
+    const vehicle = vehicleToFormValues(
+      vehicleRecord({ registration_file_id: "f1", insurance_file_id: "f2" }),
+    );
+    expect(buildVehicleUpdate(vehicle, vehicle)).toEqual({});
     expect(
-      buildVehicleInput({ ...values, registration_file_id: "", insurance_file_id: "f3" }, record),
-    ).toMatchObject({ registration_file_id: null, insurance_file_id: "f3" });
+      buildVehicleUpdate({ ...vehicle, capacity: "12", registration_file_id: "" }, vehicle),
+    ).toEqual({ capacity: 12, registration_file_id: null });
+
+    const driver = driverToFormValues(driverRecord());
+    expect(buildDriverUpdate(driver, driver)).toEqual({});
+    expect(buildDriverUpdate({ ...driver, license_expiry: "" }, driver)).toEqual({
+      license_expiry: null,
+    });
+
+    const route = routeToFormValues(routeRecord());
+    expect(buildRouteUpdate(route, route)).toEqual({});
+    expect(buildRouteUpdate({ ...route, campus_id: "" }, route)).toEqual({ campus_id: null });
+
+    const stop = routeStopToFormValues(routeStop(1, "Main Market"));
+    expect(buildRouteStopUpdate(stop, stop)).toEqual({});
+    expect(buildRouteStopUpdate({ ...stop, drop_time: "" }, stop)).toEqual({ drop_time: null });
   });
 
   it("allocates only the slots that changed, null for a cleared one", () => {

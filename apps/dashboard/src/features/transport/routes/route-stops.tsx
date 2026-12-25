@@ -76,7 +76,8 @@ export function RouteStops({ routeId, canUpdate }: { routeId: string; canUpdate:
   };
 
   function list() {
-    if (query.isError) {
+    // A failed background refetch keeps the stops already on screen.
+    if (query.isError && !query.data) {
       return (
         <LoadErrorCard
           message={resolveErrorMessage(query.error, tErrors, t("loadError"))}

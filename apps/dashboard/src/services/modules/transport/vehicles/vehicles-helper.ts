@@ -1,6 +1,6 @@
 import type { QueryParams } from "@schoolhub/api-client";
 
-import { copyMappedFields } from "@/lib/helpers";
+import { changedFields, copyMappedFields } from "@/lib/helpers";
 import { blankToNull, enumFilter, expiryWarningLimit } from "@/services/shared/transport";
 import {
   DEFAULT_VEHICLE_OWNERSHIP,
@@ -9,7 +9,12 @@ import {
   VEHICLE_TYPES,
   VEHICLES_QUERY_FIELDS,
 } from "./vehicles-constant";
-import type { VehicleInput, VehicleRecord, VehiclesQuery } from "./vehicles-type";
+import type {
+  VehicleInput,
+  VehicleRecord,
+  VehiclesQuery,
+  VehicleUpdateInput,
+} from "./vehicles-type";
 import type { VehicleFormValues } from "./vehicles.schema";
 
 /** The vehicles module's pure helpers. */
@@ -57,10 +62,8 @@ export function vehicleToFormValues(record?: VehicleRecord): VehicleFormValues {
   };
 }
 
-/** The body for create and edit. A document is sent only when it changed. */
-export function buildVehicleInput(values: VehicleFormValues, record?: VehicleRecord): VehicleInput {
-  const registrationFile = blankToNull(values.registration_file_id);
-  const insuranceFile = blankToNull(values.insurance_file_id);
+/** A create's body. */
+export function buildVehicleInput(values: VehicleFormValues): VehicleInput {
   return {
     registration_no: values.registration_no,
     vehicle_type: values.vehicle_type,
@@ -70,11 +73,15 @@ export function buildVehicleInput(values: VehicleFormValues, record?: VehicleRec
     ownership: values.ownership,
     insurance_expiry: blankToNull(values.insurance_expiry),
     fitness_expiry: blankToNull(values.fitness_expiry),
-    ...(registrationFile === (record?.registration_file_id ?? null)
-      ? {}
-      : { registration_file_id: registrationFile }),
-    ...(insuranceFile === (record?.insurance_file_id ?? null)
-      ? {}
-      : { insurance_file_id: insuranceFile }),
+    registration_file_id: blankToNull(values.registration_file_id),
+    insurance_file_id: blankToNull(values.insurance_file_id),
   };
+}
+
+/** An edit's body: only what differs from `initial`, the values the form was filled from. */
+export function buildVehicleUpdate(
+  values: VehicleFormValues,
+  initial: VehicleFormValues,
+): VehicleUpdateInput {
+  return changedFields(buildVehicleInput(values), buildVehicleInput(initial));
 }

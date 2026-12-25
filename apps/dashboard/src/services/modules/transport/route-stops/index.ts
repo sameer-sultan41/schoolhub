@@ -13,4 +13,9 @@ export const RouteStopsService = {
   deleteRouteStop,
   reorderRouteStops,
 };
-export type { RouteStopInput, RouteStopRecord, RouteStopWarning } from "./route-stops-type";
+export type {
+  RouteStopInput,
+  RouteStopRecord,
+  RouteStopUpdateInput,
+  RouteStopWarning,
+} from "./route-stops-type";

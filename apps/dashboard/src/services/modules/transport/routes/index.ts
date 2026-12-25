@@ -22,4 +22,5 @@ export type {
   RouteShift,
   RoutesQuery,
   RouteUncoveredReason,
+  RouteUpdateInput,
 } from "./routes-type";
