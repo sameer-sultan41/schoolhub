@@ -292,7 +292,7 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md) 
 ### Approvals
 
 - **Code:** `approvals/`: `eligibility.py` (who may decide), `steps.py` (entering and skipping steps), `services.py` (submit, decide, reassign, bulk approve) and the queue endpoints. The write routes are in `documents/viewset.py`. The chain format and the approver's scopes come from `core/approvals` ([ADR-0047](../decisions/0047-shared-approval-chains-and-number-patterns.md)).
-- **The current step** is the lowest `pending` step of a document waiting for approval. Rejecting or cancelling marks the steps left as `skipped`, so none still looks open.
+- **The current step** is the lowest `pending` step of a document waiting for approval. Rejecting or cancelling marks the steps left as `skipped`, so none still looks open. `is_closed` is true on those steps, and false on one skipped because nobody could decide it.
 - **Each write locks the document** and checks that its current step is still the `level` the user saw, which approve, reject, reassign and each bulk item must send. If the document has moved to another step, the answer is a 409 and nothing changes ([ADR-0051](../decisions/0051-stale-action-version-conflict.md)). A document no longer waiting for approval is a 422.
 - **A manager without the approve key** cannot use the approve route, so a `reports_to` step for them is skipped instead of leaving the document stuck. HR leave differs: its route also admits staff without that key.
 - **Bulk approve** decides each document in its own savepoint, in id order, so two overlapping batches cannot deadlock. The row locks last until the request ends. The approvers' roles and scopes are read once per request.

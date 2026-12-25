@@ -8,7 +8,7 @@ from apps.certificates_documents.approvals.eligibility import (
     NEEDS_SCOPE,
 )
 from apps.certificates_documents.approvals.services import NOBODY_CAN_APPROVE
-from apps.certificates_documents.approvals.steps import SKIPPED_NOTE
+from apps.certificates_documents.approvals.steps import SKIPPED_NOTE, was_closed
 from apps.certificates_documents.approvals.tests.base import (
     ANY,
     MANAGER,
@@ -85,6 +85,7 @@ class ManagerStepTests(StepTestCase):
 
                 skipped, waiting = self.steps(document)
                 self.assertEqual((skipped.decision, skipped.note), (SKIPPED, SKIPPED_NOTE))
+                self.assertFalse(was_closed(skipped))
                 self.assertIsNone(skipped.assignee_user_id)
                 self.assertIsNone(skipped.approver_id)
                 self.assertEqual(waiting.decision, PENDING)
