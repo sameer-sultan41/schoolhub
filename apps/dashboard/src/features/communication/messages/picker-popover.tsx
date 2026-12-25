@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { Button, Input, Popover, PopoverContent, PopoverTrigger } from "@schoolhub/ui";
 
@@ -62,6 +62,7 @@ export function PickerPopover({
   "aria-invalid": ariaInvalid,
 }: PickerPopoverProps) {
   const t = useTranslations("communication.messages.picker");
+  const triggerTextId = useId();
 
   return (
     <div className="flex flex-col gap-2">
@@ -70,14 +71,14 @@ export function PickerPopover({
         <PopoverTrigger asChild>
           <Button
             id={id}
-            aria-labelledby={labelId && id ? `${labelId} ${id}` : undefined}
+            aria-labelledby={labelId ? `${labelId} ${triggerTextId}` : undefined}
             aria-describedby={ariaDescribedBy}
             aria-invalid={ariaInvalid}
             type="button"
             variant="outline"
             className="w-full justify-start"
           >
-            {triggerLabel}
+            <span id={triggerTextId}>{triggerLabel}</span>
           </Button>
         </PopoverTrigger>
         <PopoverContent className="flex w-80 flex-col gap-2 p-2" align="start" label={triggerLabel}>
