@@ -73,7 +73,9 @@ class ChildrenTests(ParentPortalTestCase):
                 "section_name": "A",
             },
         )
-        self.assertEqual(set(first), {"student", "attendance", "fees", "latest_result"})
+        self.assertEqual(
+            set(first), {"student", "attendance", "fees", "latest_result", "transport"}
+        )
         # The school's local date, not the server's UTC date.
         self.assertEqual(data["as_of"], TODAY.isoformat())
         self.assertIsNotNone(first["attendance"])
@@ -156,6 +158,7 @@ class CardVisibilityTests(ParentPortalTestCase):
                 "examinations": True,
                 "communication": False,  # key held, module off
                 "timetable": False,  # module on, key missing
+                "transport": True,
                 "library": True,
             },
         )

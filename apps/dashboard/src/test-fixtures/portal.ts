@@ -9,6 +9,7 @@ import type {
   PortalChild,
   PortalDashboard,
   PortalModules,
+  PortalRide,
   ReceiptRecord,
   ResultRecord,
   VoucherRecord,
@@ -25,8 +26,31 @@ export const ALL_MODULES_ON: PortalModules = {
   examinations: true,
   communication: true,
   timetable: true,
+  transport: true,
   library: true,
 };
+
+/** A ride under way that runs until the session ends; override what a test needs. */
+export function portalRide(overrides: Partial<PortalRide> = {}): PortalRide {
+  return {
+    id: "12121212-1212-4212-8212-121212121212",
+    state: "active",
+    replaces_current: false,
+    route_name: "Gulberg",
+    route_shift: "both",
+    route_running: true,
+    pickup_stop_name: "Main Market",
+    pickup_time: "07:10:00",
+    drop_stop_name: "Main Market",
+    drop_time: "14:20:00",
+    vehicle_registration_no: "LEA 1234",
+    driver_name: "Imran Butt",
+    monthly_fee: "3500.00",
+    start_date: "2026-08-01",
+    end_date: null,
+    ...overrides,
+  };
+}
 
 export function portalChild(
   id: string,
@@ -56,6 +80,7 @@ export function portalChild(
       grade: "A",
       published_at: "2026-10-20T09:00:00Z",
     },
+    transport: { rides: [portalRide()] },
     ...overrides,
   };
 }

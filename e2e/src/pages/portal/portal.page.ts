@@ -8,6 +8,7 @@ export type PortalTab =
   | "Fees"
   | "Results"
   | "Timetable"
+  | "Transport"
   | "Library"
   | "Messages"
   | "Notices"
@@ -44,6 +45,11 @@ export class PortalPage extends BasePage {
   /** A child's card on the home page, or the one card of the overview, found by the child's name. */
   childCard(name: string): Locator {
     return this.page.getByRole("heading", { level: 2, name, exact: true });
+  }
+
+  /** Opens a child from their card on the home page, however many children there are. */
+  async openChild(name: string): Promise<void> {
+    await this.childCard(name).getByRole("link").click();
   }
 
   /** The shell's badge, "2 unread notifications". */

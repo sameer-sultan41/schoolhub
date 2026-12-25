@@ -36294,6 +36294,18 @@ components:
       required:
       - download_url
       - expires_in
+    FamilyRideStateEnum:
+      enum:
+      - active
+      - ending
+      - upcoming
+      - pending
+      type: string
+      description: |-
+        * `active` - Riding
+        * `ending` - Riding until a set last day
+        * `upcoming` - Starts later
+        * `pending` - Waiting for the school's approval
     FeatureFlag:
       type: object
       properties:
@@ -49241,11 +49253,16 @@ components:
           allOf:
           - $ref: '#/components/schemas/LatestResultCard'
           nullable: true
+        transport:
+          allOf:
+          - $ref: '#/components/schemas/TransportCard'
+          nullable: true
       required:
       - attendance
       - fees
       - latest_result
       - student
+      - transport
     PortalDashboard:
       type: object
       properties:
@@ -49373,6 +49390,8 @@ components:
           type: boolean
         timetable:
           type: boolean
+        transport:
+          type: boolean
         library:
           type: boolean
       required:
@@ -49382,6 +49401,7 @@ components:
       - fees
       - library
       - timetable
+      - transport
     PortalNotice:
       type: object
       description: |-
@@ -49433,6 +49453,81 @@ components:
       - published_at
       - requires_acknowledgment
       - title
+    PortalRide:
+      type: object
+      description: One ride or request. No phone number, decision note or requester
+        reaches a family.
+      properties:
+        id:
+          type: string
+          format: uuid
+        state:
+          $ref: '#/components/schemas/FamilyRideStateEnum'
+        replaces_current:
+          type: boolean
+          description: A request to replace a ride under way that runs on until the
+            decision.
+        route_name:
+          type: string
+        route_shift:
+          $ref: '#/components/schemas/RouteShiftEnum'
+        route_running:
+          type: boolean
+          description: 'False: the school has switched the route off, so no vehicle
+            or driver is named.'
+        pickup_stop_name:
+          type: string
+        pickup_time:
+          type: string
+          format: time
+          nullable: true
+        drop_stop_name:
+          type: string
+        drop_time:
+          type: string
+          format: time
+          nullable: true
+        vehicle_registration_no:
+          type: string
+          nullable: true
+          description: 'Null: no vehicle in service, the route is off, or it is only
+            a request.'
+        driver_name:
+          type: string
+          nullable: true
+          description: 'Null: no licensed driver, the route is off, or it is only
+            a request.'
+        monthly_fee:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          nullable: true
+          description: 'Null: no fee is set.'
+        start_date:
+          type: string
+          format: date
+          description: For a request, the first day asked for.
+        end_date:
+          type: string
+          format: date
+          nullable: true
+          description: 'The last day. Null: until the session ends.'
+      required:
+      - driver_name
+      - drop_stop_name
+      - drop_time
+      - end_date
+      - id
+      - monthly_fee
+      - pickup_stop_name
+      - pickup_time
+      - replaces_current
+      - route_name
+      - route_running
+      - route_shift
+      - start_date
+      - state
+      - vehicle_registration_no
     PortalStatusEnum:
       enum:
       - none
@@ -57038,6 +57133,15 @@ components:
         * `assigned` - Assigned
         * `refused` - Refused
         * `not_found` - Not found
+    TransportCard:
+      type: object
+      properties:
+        rides:
+          type: array
+          items:
+            $ref: '#/components/schemas/PortalRide'
+      required:
+      - rides
     TransportExpenseCategory:
       type: object
       properties:

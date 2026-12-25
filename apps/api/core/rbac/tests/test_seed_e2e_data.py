@@ -70,6 +70,7 @@ from apps.school_organization.models import (
 )
 from apps.staff_management.models import EmploymentStatus, Staff, StaffType
 from apps.student_management.models import Guardian, Student, StudentGuardian
+from apps.transport.models import Route
 from apps.website_cms.constants import WebsiteStatus
 from apps.website_cms.hosts import website_status
 from core.notifications.models import Notification
@@ -86,6 +87,7 @@ from core.rbac.management.commands.seed_e2e_data import (
     E2E_COMMS_GUARDIAN_EMAIL,
     E2E_COMMS_NOTICE_AUTHOR_APPROVER_EMAIL,
     E2E_COMMS_STUDENT_ADMISSION_NUMBER,
+    E2E_DRIVER_EMAIL,
     E2E_EXAM_STAFF_EMAIL,
     E2E_FINANCE_OWNER_EMAIL,
     E2E_FINANCE_STAFF_EMAIL,
@@ -104,6 +106,7 @@ from core.rbac.management.commands.seed_e2e_data import (
     E2E_SCHOOL_ADMIN_PERMISSIONS,
     E2E_TEACHER_EMAIL,
     E2E_TENANT_SLUG,
+    E2E_TRANSPORT_MANAGER_EMAIL,
     e2e_exam_staff_permissions,
     e2e_teacher_permissions,
 )
@@ -595,6 +598,42 @@ class SeedE2ENoticeGateTests(SeededTenantMixin, TestCase):
             {"communication.notice.update", "communication.notice.publish"},
             self.role_keys(E2E_NOTICE_AUTHOR_APPROVER_ROLE_SLUG),
         )
+
+
+class SeedE2ETransportLaneTests(SeededTenantMixin, TestCase):
+    """The transport lane: the flag, a driver and a manager, and the module's own fixtures."""
+
+    def test_transport_is_enabled_on_both_tenants(self) -> None:
+        for slug in (E2E_TENANT_SLUG, E2E_OTHER_TENANT_SLUG):
+            tenant = Tenant.objects.get(slug=slug)
+            with self.subTest(tenant=slug), tenant_context(tenant.id):
+                self.assertTrue(
+                    TenantFeatureOverride.objects.get(
+                        tenant=tenant, feature_flag__key="module.transport"
+                    ).enabled
+                )
+
+    def test_transport_logins_hold_exactly_their_default_role_s_keys(self) -> None:
+        for slug, email in (
+            ("transport_staff", E2E_DRIVER_EMAIL),
+            ("transport_manager", E2E_TRANSPORT_MANAGER_EMAIL),
+        ):
+            with self.subTest(role=slug):
+                user = User.objects.get(tenant=self.tenant, email=email)
+                self.assertTrue(user.check_password(E2E_ADMIN_PASSWORD))
+                self.assertEqual(self.role_keys(slug), set(registry.keys_for_role(slug)))
+                # `all`, as in production: the module narrows a driver to their own routes.
+                self.assertEqual(
+                    list(UserRole.objects.filter(user=user).values_list("scope", flat=True)),
+                    [RecordScope.ALL],
+                )
+        self.assertNotIn("transport.route.update", self.role_keys("transport_staff"))
+
+    def test_the_driver_login_has_a_route_to_drive(self) -> None:
+        driver = User.objects.get(tenant=self.tenant, email=E2E_DRIVER_EMAIL)
+
+        with tenant_context(self.tenant.id):
+            self.assertEqual(Route.objects.filter(driver__staff__user_id=driver.pk).count(), 1)
 
 
 class SeedE2EExaminationsTests(SeededTenantMixin, TestCase):

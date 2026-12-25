@@ -119,6 +119,14 @@ describe("PortalFees", () => {
     expect(mockDownload).toHaveBeenCalledWith(RECEIPT_ID);
   });
 
+  it("shows what is owed and what was paid with two decimals", async () => {
+    renderWithProviders(<PortalFees />);
+
+    const owed = (await screen.findByText("INV-0001")).closest("li");
+    expect(owed).toHaveTextContent("12,000.00");
+    expect((await screen.findByText("INV-0002")).closest("li")).toHaveTextContent("9,000.00");
+  });
+
   it("offers each open invoice its issued voucher and downloads it as a blob", async () => {
     mockListVouchers.mockResolvedValue({ items: [portalVoucher()] });
     const blob = new Blob(["%PDF"], { type: "application/pdf" });
@@ -206,6 +214,37 @@ describe("PortalFees", () => {
     expect(lines.getByText("Tuition")).toBeInTheDocument();
     expect(mockFetchInvoice).toHaveBeenCalledWith(INVOICE_ID);
     expect(await screen.findByRole("button", { name: /Receipt RCP-0001/ })).toBeInTheDocument();
+  });
+
+  it("shows every amount on an invoice with two decimals", async () => {
+    mockFetchInvoice.mockResolvedValue(
+      portalInvoice({
+        discount_total: "500.00",
+        fine_total: "50.50",
+        paid_total: "9000.00",
+        balance_due: "2550.50",
+      }),
+    );
+
+    renderWithProviders(<PortalInvoiceDetail />);
+
+    const line = await screen.findByRole("row", { name: /^Tuition/ });
+    expect(
+      within(line)
+        .getAllByRole("cell")
+        .map((cell) => cell.textContent),
+    ).toEqual(["Tuition", "12,000.00", "12,000.00"]);
+    for (const [label, amount] of [
+      ["Subtotal", "12,000.00"],
+      ["Discount", "500.00"],
+      ["Fine", "50.50"],
+      ["Paid", "9,000.00"],
+      ["Balance due", "2,550.50"],
+    ] as const) {
+      expect(screen.getByText(label, { selector: "dt" }).nextElementSibling).toHaveTextContent(
+        amount,
+      );
+    }
   });
 
   it("does not say there are no receipts while the receipts are still loading", async () => {

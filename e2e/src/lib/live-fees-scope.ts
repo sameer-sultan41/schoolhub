@@ -18,12 +18,22 @@ interface Identified {
   id: string;
 }
 
-/** A run-unique session, class, section and one enrolled student: the only scope a structure
- * built here covers, so a run bills exactly that student. */
-export async function enrolledStudentScope(admin: ApiClient) {
+/** A session a student can be enrolled in from its first day. */
+interface SessionWindow extends Identified {
+  start_date: string;
+}
+
+async function newSession(admin: ApiClient): Promise<SessionWindow> {
+  const payload = buildLiveAcademicSession();
+  const created = (await admin.post("/academic-sessions", payload)).data as Identified;
+  return { id: created.id, start_date: payload.start_date };
+}
+
+/** A run-unique class, section and one enrolled student: the only scope a structure built here
+ * covers, so a run bills exactly that student. The session is run-unique too, unless given. */
+export async function enrolledStudentScope(admin: ApiClient, inSession?: SessionWindow) {
   const campus = (await admin.post("/campuses", buildLiveCampus())).data as Identified;
-  const sessionPayload = buildLiveAcademicSession();
-  const session = (await admin.post("/academic-sessions", sessionPayload)).data as Identified;
+  const session = inSession ?? (await newSession(admin));
   const schoolClass = (await admin.post("/classes", buildLiveClass())).data as Identified;
   const section = (
     await admin.post("/sections", {
@@ -38,7 +48,7 @@ export async function enrolledStudentScope(admin: ApiClient) {
     academic_session_id: session.id,
     class_id: schoolClass.id,
     section_id: section.id,
-    enrollment_date: sessionPayload.start_date,
+    enrollment_date: session.start_date,
   });
   return {
     campusId: campus.id,
@@ -47,8 +57,9 @@ export async function enrolledStudentScope(admin: ApiClient) {
     studentId: student.id,
     // What the counter's picker is searched by and shows.
     studentName: `${student.first_name} ${student.last_name}`,
+    sessionStart: session.start_date,
     // The first of the month the session starts in: the period a run bills.
-    periodStart: `${sessionPayload.start_date.slice(0, 7)}-01`,
+    periodStart: `${session.start_date.slice(0, 7)}-01`,
   };
 }
 

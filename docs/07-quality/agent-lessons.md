@@ -987,6 +987,16 @@
 - **Mistake.** The ride form set the current session at the moment the session list arrived. Radix's hidden native select did not hold that option yet, so it reported `""`, and the default was wiped. Separately, three "sent once" tests used a reply that resolved at once, so the first request had finished before the second click (PR G, first CI run).
 - **Check.** `FormSelectField` drops `""`, which no option can hold; give a raw `Select` inside a form the same guard. In a double-click test, keep the request pending until both clicks have landed (`heldReply`).
 
+### L176. A screen that states a fact checks every record the fact rests on
+
+- **Mistake.** The portal told families that a child was "Riding", with a bus and driver, on a route the school had switched off. It named someone who was no longer a driver or whose licence had expired, and said that "the current ride continues" about a ride with an early last day (transport PR H, caught in review). The code read the ride's own status and little else.
+- **Check.** For each sentence on the screen, list the records that can make it false (route, vehicle, driver, the replaced ride). Give each one a test in the state that does.
+
+### L177. A money amount goes through `formatMoney`, and a spec reads the format from the screen
+
+- **Mistake.** The portal's fee pages used `formatDecimal` ("3,500") while its ride card and the staff screens used `formatMoney` ("3,500.00"). A live spec expected one text on both, and no test read a fee amount (transport PR H, caught in review).
+- **Check.** Search the area you touch for `formatDecimal` on an amount. Before a spec expects a formatted value, open the component that prints it.
+
 ### L178. A detail route's query parameter must not share a list filter's name
 
 - **Mistake.** `GET /routes/{id}/manifest?shift=morning` answered 404 for every route that runs both shifts. `get_object()` applies the viewset's list filters, and the routes list also filters by `shift` (transport PR E, caught by CI).
@@ -1020,7 +1030,7 @@
 ### L194. A colon action on another package's resource goes in that resource's `urls.py`
 
 - **Mistake.** `book-copies/<uuid:pk>:issue` was declared in `apps/library/circulation/urls.py`, which `apps/library/urls.py` includes after `copies/urls.py`. The `book-copies` router's detail pattern `[^/.]+` accepts a colon, so it matched first and every issue request would have returned 405. The path still appeared in `openapi.yaml` (library PR B review).
-- **Check.** Declare the path in the `urls.py` that registers the resource's router, before `*router.urls`, importing the other package's viewset (`apps/library/copies/urls.py`). Never rely on include order. Have one test send the request to the URL: a service test or the generated contract does not show the clash.
+- **Check.** Declare the path in the `urls.py` that registers the resource's router, before `*router.urls`, importing the other package's viewset (`apps/library/copies/urls.py`). Never rely on include order. Have one test send the request to the URL: a service test or the generated contract does not show the clash. An app that student-management may not import (ADR-0013) goes before it in `config/api_v1.py`, with a comment. `RouteReachabilityTests` fails for any hidden plain path (router-generated routes are skipped).
 
 ### L195. A queue of writes keeps every failure on screen until it is resolved
 

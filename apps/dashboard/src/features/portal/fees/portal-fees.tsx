@@ -9,7 +9,7 @@ import { LoadErrorCard } from "@/components/load-error-card";
 import { Paths } from "@/config/paths";
 import { formatDate } from "@/lib/helpers";
 import type { FeeInvoiceRecord, ReceiptRecord, VoucherRecord } from "@/services";
-import { formatDecimal } from "@/lib/format-decimal";
+import { formatMoney } from "@/lib/format-decimal";
 import { ChildGate } from "@/features/portal/shell/child-gate";
 import { FEE_STATUS_BADGE, FEE_STATUS_LABEL_KEY } from "@/features/fees/shared/fee-status";
 import { ReceiptDownloadButton } from "./receipt-download-button";
@@ -77,7 +77,7 @@ function InvoiceList({ kind, studentId, receipts, vouchers }: InvoiceListProps) 
             </div>
             <div className="flex flex-col items-end gap-2">
               <span className="text-sm font-medium tabular-nums">
-                {formatDecimal(
+                {formatMoney(
                   locale,
                   kind === "outstanding" ? invoice.balance_due : invoice.paid_total,
                 )}

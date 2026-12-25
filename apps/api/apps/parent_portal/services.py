@@ -27,6 +27,8 @@ from apps.examinations import services as examinations_services
 from apps.fees_finance import services as fees_services
 from apps.library.features import FEATURE as LIBRARY_FEATURE
 from apps.student_management.models import EnrollmentStatus, Student, StudentEnrollment
+from apps.transport import services as transport_services
+from apps.transport.features import TRANSPORT_FEATURE
 from core.notifications.services import unread_notification_count
 from core.rbac.permissions import (
     effective_permission_keys,
@@ -53,6 +55,7 @@ MODULE_CARDS: dict[str, ModuleCard] = {
     "examinations": ModuleCard(examinations_services.RESULT_VIEW_KEY, "module.examinations"),
     "communication": ModuleCard("communication.thread.view", COMMUNICATION_FEATURE),
     "timetable": ModuleCard("timetable.timetable.view", "module.timetable"),
+    "transport": ModuleCard(transport_services.RIDE_VIEW_KEY, TRANSPORT_FEATURE),
     "library": ModuleCard("library.issue.view", LIBRARY_FEATURE),
 }
 
@@ -108,6 +111,7 @@ def build_dashboard(*, user, today: datetime.date | None = None) -> dict:
     attendance = _attendance_cards(user, ids, today=today) if modules["attendance"] else None
     fees = _fees_cards(user, ids) if modules["fees"] else None
     results = _latest_results(user, ids) if modules["examinations"] else None
+    transport = _transport_cards(user, ids, today=today) if modules["transport"] else None
 
     unread_threads = None
     if modules["communication"]:
@@ -121,6 +125,7 @@ def build_dashboard(*, user, today: datetime.date | None = None) -> dict:
                 "attendance": None if attendance is None else attendance[child.pk],
                 "fees": None if fees is None else fees[child.pk],
                 "latest_result": None if results is None else results.get(child.pk),
+                "transport": None if transport is None else transport[child.pk],
             }
             for child in children
         ],
@@ -214,3 +219,13 @@ def _latest_results(user, ids: list[uuid.UUID]) -> dict[uuid.UUID, dict]:
         }
         for result in latest
     }
+
+
+def _transport_cards(user, ids: list[uuid.UUID], *, today: datetime.date) -> dict[uuid.UUID, dict]:
+    """Each child's rides and requests that are not over, as transport shows them.
+
+    A fixed number of queries. No ride is an empty list; `None` is kept for a module the
+    school has off.
+    """
+    rides = transport_services.family_rides(user, student_ids=ids, on=today)
+    return {student_id: {"rides": rides[student_id]} for student_id in ids}

@@ -8522,7 +8522,8 @@
       "messages": "Messages",
       "notices": "Notices",
       "notifications": "Notifications",
-      "settings": "Settings"
+      "settings": "Settings",
+      "transport": "Transport"
     },
     "home": {
       "title": "Your children",
@@ -8544,6 +8545,11 @@
       "result": {
         "title": "Latest result",
         "percentage": "{value}%"
+      },
+      "transport": {
+        "title": "Transport",
+        "notRunning": "This route is not running. Ask the school office.",
+        "notConfirmed": "Vehicle or driver not confirmed"
       }
     },
     "attendance": {
@@ -8830,6 +8836,31 @@
         "available": "{count, plural, one {# copy available} other {# copies available}}",
         "unavailable": "Not available now"
       }
+    },
+    "transport": {
+      "title": "Transport",
+      "rides": "Rides and requests",
+      "emptyTitle": "No school transport",
+      "emptyDescription": "This child doesn't ride a school route. Ask the school office to arrange one.",
+      "offTitle": "Transport isn't available",
+      "offDescription": "The school hasn't turned transport on for your account.",
+      "pickup": "Pickup",
+      "drop": "Drop",
+      "stopAt": "{stop}, {time}",
+      "timeNotSet": "{stop}, time not set",
+      "vehicle": "Vehicle",
+      "driver": "Usual driver",
+      "notConfirmed": "Not confirmed. Ask the school office.",
+      "notRunning": "This route is not running. Ask the school office.",
+      "fee": "Monthly fee",
+      "feeNotSet": "Not set. Ask the school office.",
+      "feeFree": "No charge",
+      "firstDay": "First day",
+      "firstDayAsked": "First day asked for",
+      "lastDay": "Last day",
+      "sessionEnd": "End of the academic session",
+      "requestNote": "The school hasn't approved this request yet. The ride can't start before it does.",
+      "changeNote": "The school hasn't approved this change yet. Until it is approved, the current ride stays as it is."
     }
   },
   "onboarding": {

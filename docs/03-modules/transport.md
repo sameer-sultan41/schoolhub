@@ -83,6 +83,8 @@ flowchart TD
 
 Actors: `transport_manager` (assign), fees-finance (billing, proration policy). No approval gate by default; tenants may add one (configurable workflow, recommendation).
 
+**As built:** a full route is refused, with no waitlist. A family asks the office for a ride; there is no request form in the portal. Billing adds a line to the student's normal monthly invoice, priced from the pickup stop, else the route, and split by day in a part month unless the school chooses whole months. A change after invoicing gives no automatic credit. The details are in §20.
+
 **Maintenance cycle:** system flags due service (date/km) → `transport_manager` schedules with workshop supplier → vehicle set `in_maintenance` (routes show uncovered → substitute vehicle allocated) → work done, cost + odometer logged → expense posted to finance `expenses` → vehicle `active`, next-due computed.
 
 **Driver absence:** staff leave approval (hr-leave) emits event → route flagged uncovered → manager allocates substitute driver → manifest and guardians notified of any timing change.
@@ -421,3 +423,35 @@ The first state that applies is shown:
 - **`/transport/settings`** also takes the first month transport is billed and the default expense category for maintenance.
 - **Student charges** are under Fees: [`fees-finance.md`](fees-finance.md) §20 "Built (staff dashboard: student charges)".
 - **Tests.** Jest beside each feature; mocked `e2e/tests/dashboard/transport-operations.spec.ts`, with My route at 360 px.
+
+### Built (PR H: family portal)
+
+A guardian or student reads the child's transport at `/portal/{studentId}/transport`, from the parent portal's summary (`transport/services.py`, `family_rides`). The access rule is `narrow_assignments`, as for `/student-transport-assignments`.
+
+Each ride shows the route, stops and times, vehicle registration, usual driver's name, monthly fee, and first and last day. It carries no phone number, `decision_note` or `created_by`.
+
+| Case | What the family sees |
+| ---- | -------------------- |
+| Under way | "Riding" |
+| A last day before the session ends | "Ending", with the date, through that day |
+| Approved, first day still to come | "Starts later", with the date |
+| Pending request | "Waiting for approval", the first day asked for, and that the ride cannot start before the school approves. No vehicle or driver is named yet |
+| Pending replacement | The current ride stays first. The request follows it and says that until it is approved, the current ride stays as it is. When that ride has an early last day, has not started or is on a switched-off route, the request reads as any other |
+| Route switched off (`route_running` false) | "This route is not running. Ask the school office.", on the page and the home tile. No vehicle, driver or "Riding" |
+| Rejected, or over | Nothing. With no other ride, "No school transport" |
+| No vehicle or driver on the route | "Not confirmed. Ask the school office." The same when the vehicle is in maintenance or retired, or the driver's record is inactive or no longer a driver's, their licence has expired, or they have left. The home tile says "Vehicle or driver not confirmed" |
+| Driver on leave | Still named, as "Usual driver": that is true every day, and leave is private |
+| No fee on the stop or the route | "Not set. Ask the school office." A fee of zero is "No charge" |
+| A stop with no time | "time not set" |
+| A morning or afternoon route | Only the pickup or only the drop, on the home tile too |
+| Module off, or no key | No tab and no tile. A kept link says that transport is not available |
+
+### Built (PR H: live lane seed and specs)
+
+The live specs run in the nightly `e2e-live` workflow, not on a pull request. Their first run, dispatched on the branch, passed.
+
+| Part | What it holds |
+| ---- | ------------- |
+| Seed | `transport/management/commands/seed_e2e_transport.py`, called by `seed_e2e_data`: a vehicle, two routes, a driver who can sign in, a transport manager login, and a fee head with billing on. The second school has its own vehicle and route. No ride is seeded, so the seeded students' invoices stay as they were |
+| `e2e/tests/live/api/transport.spec.ts` | Another school's vehicle, route, ride, maintenance job and manifest are 404. A driver lists one route, reads its manifest and gets 404 for another's. A guardian is refused the manifest and reads only their own child's ride. A finished export downloads through its own route, and is 404 through `/files` and for another school |
+| `e2e/tests/live/transport-billing-journey.spec.ts` | The transport manager assigns a student in the dashboard, next month's invoices are generated, and the guardian finds the transport line on the invoice and the ride on the Transport page |

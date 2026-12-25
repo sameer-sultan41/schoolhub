@@ -51,6 +51,7 @@ PORTAL_FEATURES = (
     "module.examinations",
     "module.communication",
     "module.timetable",
+    "module.transport",
     "module.library",
 )
 
@@ -63,6 +64,7 @@ GUARDIAN_KEYS = (
     "exams.result.view",
     "communication.thread.view",
     "timetable.timetable.view",
+    "transport.assignment.view",
     "library.issue.view",
 )
 

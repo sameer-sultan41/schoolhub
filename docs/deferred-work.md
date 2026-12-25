@@ -1622,7 +1622,8 @@ period_id)` — a cell in a weekly grid whose times come from the period it
   or record id in the fingerprint, or in the `endpoint` string.
 - **Withdrawal is a single audited action**, not initiate/approve — no
   `student_withdrawals` entity exists. The library registers a clearance
-  check (unreturned books); fees and transport have none yet, so neither blocks a withdrawal.
+  check (unreturned books and unsettled fines); fees have none yet, so unpaid dues do not block a withdrawal.
+  Transport needs none: leaving ends the ride (student-management.md §7.2).
   `student-transfers`' `:cancel` action and the `incoming` transfer type's
   execution workflow are both undefined — documented gaps, not oversights.
 - **`core.jobs` and `core.tenancy.tasks.TenantAwareTask` now exist** (PR 4):
@@ -1922,7 +1923,6 @@ period_id)` — a cell in a weekly grid whose times come from the period it
     on the inbox until someone grants it. Role management has to grant it by default.
   - **Portal users can create unlimited pending upload slots.** Only the per-user throttle
     caps `POST /files` for a guardian or student; nothing expires or counts unconfirmed slots.
-  - **Transport panel** (§5.8). The module is not built.
   - **Renewing a loan online, and a library card on the portal home.** The Library page is
     read-only; `:renew` needs a staff key, and `/parent-portal/dashboard` carries only the
     `modules.library` flag, no loan count.
@@ -2955,7 +2955,7 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
 
 ## transport
 
-Decided in the plan (`docs/superpowers/plans/2026-12-25-transport.md`):
+What the module leaves out. The first items were decided in the plan (`docs/superpowers/plans/2026-12-25-transport.md`); the rest came up while building:
 
 - **AI-TRN-01, 02 and 03.** Route optimisation, predictive maintenance and delay notices need months of route and service history first.
 - **GPS and RFID tracking.** `vehicles.gps_device_id` reserves the slot. Revisit when a school names a device.

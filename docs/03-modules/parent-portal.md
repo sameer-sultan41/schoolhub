@@ -44,6 +44,7 @@ Permissions follow the RBAC model in [`auth-and-rbac.md`](../02-architecture/aut
 | `communication.notification-preference.update` *(scope `own`)* | Manage own channel preferences | `guardian`, `student` |
 | `communication.notice.view` / `communication.notice.acknowledge` | Read and acknowledge published notices sent to the caller | `guardian`, `student` (and staff) |
 | `platform.notification.view` | Read and mark read the caller's own in-app notifications | every tenant role |
+| `transport.assignment.view` *(scope `own`)* | View own or linked children's rides and requests | `guardian`, `student` (and staff) |
 | `timetable.timetable.view` *(scope `own`)* | A child's (or own) published week via `/timetables/my` | `guardian`, `student` (and staff) |
 | `library.issue.view` *(scope `own`)* | A child's (or own) library loans; opens the Library tab | every tenant role |
 | `library.fine.view` *(scope `own`)* | A child's (or own) library fines, without drafts nobody has confirmed ([`library.md`](library.md) §11) | `guardian`, `student` (and some staff) |
@@ -162,7 +163,7 @@ Human-approval: none required for read-only Q&A; digest templates are tenant-app
 
 Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md). The portal consumes owning modules' endpoints under `own` scope, plus one aggregate. Filter names below are the ones the code accepts. A student id the caller does not own is `404` on every route (Invariant 2).
 
-- `GET /api/v1/parent-portal/dashboard` — `parent-portal.dashboard.view`, behind `module.parent_portal`. Returns `{as_of, children, unread_notifications, unread_threads, modules}`: `as_of` is the school's local date the summary was built for (a client's "this month" derives from it, never from the viewer's clock); one entry per child the caller owns (`student` plus the `attendance`, `fees` and `latest_result` cards), the caller's unread notification and thread counts, and `modules: {attendance, fees, examinations, communication, timetable, library}`. See §20 for each card's rule.
+- `GET /api/v1/parent-portal/dashboard` — `parent-portal.dashboard.view`, behind `module.parent_portal`. Returns `{as_of, children, unread_notifications, unread_threads, modules}`: `as_of` is the school's local date the summary was built for (a client's "this month" derives from it, never from the viewer's clock); one entry per child the caller owns (`student` plus the `attendance`, `fees`, `latest_result` and `transport` cards), the caller's unread notification and thread counts, and `modules: {attendance, fees, examinations, communication, timetable, transport, library}`. See §20 for each card's rule.
 - `GET /api/v1/auth/me` — `is_restricted_principal` tells a client to route the user to the portal ([ADR-0032](../decisions/0032-parent-portal-in-dashboard-route-group.md)).
 - `GET /api/v1/students` · `GET /api/v1/students/{id}` — the caller's own children (or self).
 - `GET /api/v1/student-attendance` — filters `student_id`, `section_id`, `class_id`, `academic_session_id`, `period_id`, `date`, `date__gte`, `date__lte`, `status`, `is_locked`.
@@ -237,7 +238,7 @@ The `(portal)` route group in `apps/dashboard` ([ADR-0032](../decisions/0032-par
 | Tabs | Only from `summary.modules` (`portal-nav-items.ts`): Attendance, Fees, Results, Timetable and Library per child; Messages and Notices with `communication`. Notifications and Settings are always shown (the inbox has no module flag). A card the server sent as `null` is left out of the home, not blanked |
 | Child switcher | The child is the `[studentId]` URL segment, so a refresh keeps it. The switcher (`child-switcher.tsx`) is shown for two or more children and keeps the section when it moves between children (`switchChildPath`). A segment that is not one of the viewer's children says "Child not found" and its pages' own requests answer 404 |
 | Attendance | A month on the `packages/ui` `Calendar` plus a day-by-day table (colour is never the only signal). "This month" is the month of `summary.as_of`, the school's local date from the server; the viewer's clock is never read. The percentage is the summary card's `month_percentage`, shown for the current month only; no percentage is computed in the client |
-| Fees | Read-only: outstanding and paid invoices, an invoice page with lines and server-computed totals, and no Pay button. A receipt downloads through `Services.receipts.downloadReceipt`, which is `ApiClient.downloadBlob` (bearer header, the usual 401 refresh) and `saveBlob`, because a bare anchor would send no `Authorization` header. Receipts are fetched tenant-wide (capped) and matched to invoices by `invoice_no` |
+| Fees | Read-only: outstanding and paid invoices, an invoice page with lines and server-computed totals, and no Pay button. Every amount, on the home card too, is shown with two decimals (`formatMoney`), as on the staff screens. A receipt downloads through `Services.receipts.downloadReceipt`, which is `ApiClient.downloadBlob` (bearer header, the usual 401 refresh) and `saveBlob`, because a bare anchor would send no `Authorization` header. Receipts are fetched tenant-wide (capped) and matched to invoices by `invoice_no` |
 | Results | The API's published results, newest first, grouped under `term_name`. This PR added `exam_name` and `term_name` to `ResultSerializer` and `as_of` to the summary for it |
 | Messages | The staff inbox's `ThreadPanes` reused with `canTransition={false}` (no close or reopen); the new-conversation form has no type or recipient picker, and its Student field lists only the summary's children |
 | Notices | The `PortalNotice` list and detail, with Acknowledge only while `requires_acknowledgment` and not yet acknowledged; the body renders as text, never HTML |
@@ -270,6 +271,17 @@ Guardian uploads, leave, vouchers and change password, on PR 2's shell (the dash
 | API | `GET /admit-cards?student_id=…&status=issued&current=true` (`current`: the exam is undated or ends on or after the school's today) and `POST /admit-cards/{id}:download`, which returns a short-lived signed link saved with `downloadFile`. The card now carries `exam_name`, `exam_starts_on` and `exam_ends_on` ([`examinations.md`](examinations.md) §16, §20) |
 | Access | Already in place: `exams.admit-card.view` names `student` and `guardian`, `download` is portal-readable, and the record scope keeps a guardian to their own children (another child's card is a 404). `test_guardian_admit_card_download_own_only` proves it with the guardian role's real keys |
 | Tests | `examinations/tests/test_admit_cards.py`; Jest `features/portal/results/__tests__/portal-admit-cards.test.tsx` and the admit-cards service test; mocked `e2e/tests/dashboard/portal-child-pages.spec.ts` (download and the empty state) |
+
+### Built (transport, transport PR H)
+
+| Area | State |
+| ---- | ----- |
+| Card | `children[].transport` in the summary is `{rides: […]}`, or `null` unless the caller holds `transport.assignment.view` and the school has `module.transport` on. An empty list means no ride and no request |
+| Source | `transport.services.family_rides`, over the same rows `/student-transport-assignments` gives the caller. A fixed number of queries, whatever the number of children |
+| Access | Another family's ride, another school's, and a child whose portal access was revoked are absent from the summary and `404` on `/student-transport-assignments/{id}` |
+| Screen | `/portal/{studentId}/transport` and a "Transport" tab behind `summary.modules.transport` (`features/portal/transport/`). The home shows a tile only for a child with a ride or a request |
+| What a family sees | The rules are in [`transport.md`](transport.md) §20, "Built (PR H: family portal)" |
+| Tests | `parent_portal/tests/test_transport.py`; Jest `features/portal/transport/__tests__` and the home and tab tests; mocked `e2e/tests/dashboard/portal-transport.spec.ts`, also at 360 px; live, nightly only: `e2e/tests/live/transport-billing-journey.spec.ts` |
 
 ### Built (library page)
 
