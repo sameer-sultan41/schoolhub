@@ -17,6 +17,8 @@ import {
  */
 
 const PHONE = { width: 360, height: 740 };
+/** No space to wrap at, and wider than the phone. */
+const UNBROKEN_ROUTE = "ModelTownExtensionViaMainBoulevardGulbergAndLibertyMarket";
 
 const ayeshaRides = buildPortalChild(AYESHA.student, {
   transport: {
@@ -125,25 +127,28 @@ test.describe("a guardian's transport page", () => {
   test.describe("on a phone", () => {
     test.use({ viewport: PHONE });
 
-    test("fits the home card and the page at 360 px", async ({
+    test("fits a long unbroken route name on the home card and the page at 360 px", async ({
       page,
       mockApi,
       portalPage,
       portalChildPage,
       signedIn: _signedIn,
     }) => {
-      mockApi.use(portalModule(new PortalStore({ children: [ayeshaRides] })));
+      const child = buildPortalChild(AYESHA.student, {
+        transport: { rides: [buildPortalRide({ route_name: UNBROKEN_ROUTE })] },
+      });
+      mockApi.use(portalModule(new PortalStore({ children: [child] })));
       await portalPage.goto();
       const tile = page.getByRole("main").getByRole("link", { name: /^Transport/ });
-      await expect(tile).toContainText("Gulberg");
+      await expect(tile).toContainText(UNBROKEN_ROUTE);
       expect(await portalPage.sidewaysOverflow()).toBeLessThanOrEqual(0);
 
       await tile.click();
 
-      const request = portalChildPage.ride("Model Town Extension via Main Boulevard");
-      await expect(request).toBeVisible();
+      const ride = portalChildPage.ride(UNBROKEN_ROUTE);
+      await expect(ride).toBeVisible();
       expect(await portalPage.sidewaysOverflow()).toBeLessThanOrEqual(0);
-      const box = await request.boundingBox();
+      const box = await ride.boundingBox();
       expect(box?.width ?? Number.POSITIVE_INFINITY).toBeLessThanOrEqual(PHONE.width);
     });
   });
