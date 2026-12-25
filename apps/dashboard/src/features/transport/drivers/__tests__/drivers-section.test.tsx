@@ -2,7 +2,8 @@ import { screen, waitFor, within } from "@testing-library/react";
 import { toast } from "sonner";
 
 import { todayIsoDate } from "@/lib/helpers";
-import { Services, type StaffRecord } from "@/services";
+import { Services } from "@/services";
+import type { StaffDirectoryRecord } from "@/services/modules/staff/staff-type";
 import { addIsoDays, EXPIRY_WARNING_DAYS } from "@/services/shared/transport";
 import { lastArg, mocked, numberedPage, pick, rowOf, urlParam } from "@/test-fixtures/list-screen";
 import {
@@ -70,7 +71,7 @@ describe("drivers section", () => {
           first_name: "Aslam",
           last_name: "Khan",
           designation_name: "Driver",
-        } as StaffRecord,
+        } as StaffDirectoryRecord,
       ]),
     );
   });
