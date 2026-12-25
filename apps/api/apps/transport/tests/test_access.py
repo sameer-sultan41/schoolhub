@@ -10,6 +10,7 @@ from apps.transport.tests.base import TransportAPITestCase
 from apps.transport.tests.factories import (
     CampusFactory,
     DriverFactory,
+    RouteFactory,
     StaffFactory,
     TenantFactory,
     VehicleFactory,
@@ -24,6 +25,7 @@ READS = (
     "/api/v1/transport-settings/fee-heads",
     "/api/v1/vehicles",
     "/api/v1/drivers",
+    "/api/v1/routes",
 )
 
 
@@ -41,6 +43,13 @@ class TransportAccessTests(TransportAPITestCase):
             self.client.post(f"/api/v1/vehicles/{row}:retire"),
             self.client.post("/api/v1/drivers", {}, format="json"),
             self.client.patch(f"/api/v1/drivers/{row}", {}, format="json"),
+            self.client.post("/api/v1/routes", {}, format="json"),
+            self.client.patch(f"/api/v1/routes/{row}", {}, format="json"),
+            self.client.delete(f"/api/v1/routes/{row}"),
+            self.client.post(f"/api/v1/routes/{row}:allocate", {}, format="json"),
+            self.client.post(f"/api/v1/routes/{row}:reorder-stops", {}, format="json"),
+            self.client.get(f"/api/v1/routes/{row}/route-stops"),
+            self.client.post(f"/api/v1/routes/{row}/route-stops", {}, format="json"),
         )
 
         for response in (*(self.client.get(path) for path in READS), *writes):
@@ -56,11 +65,17 @@ class TransportAccessTests(TransportAPITestCase):
                 tenant=other,
                 staff=StaffFactory(tenant=other, campus=CampusFactory(tenant=other)),
             )
+            route = RouteFactory(tenant=other)
         client = jwt_only_client(self.user)
 
         for path in READS:
             with self.subTest(path=path):
                 self.assertEqual(client.get(path).status_code, status.HTTP_200_OK)
-        for path in (f"/api/v1/vehicles/{vehicle.pk}", f"/api/v1/drivers/{driver.pk}"):
+        for path in (
+            f"/api/v1/vehicles/{vehicle.pk}",
+            f"/api/v1/drivers/{driver.pk}",
+            f"/api/v1/routes/{route.pk}",
+            f"/api/v1/routes/{route.pk}/route-stops",
+        ):
             with self.subTest(path=path):
                 self.assertEqual(client.get(path).status_code, status.HTTP_404_NOT_FOUND)
