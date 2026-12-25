@@ -199,6 +199,27 @@ describe("BulkImportDialog", () => {
     expect(screen.getByText("1 failed")).toBeInTheDocument();
   });
 
+  it("says a reason about the whole row is about the whole row", async () => {
+    mockStart.mockResolvedValue({ jobId: "job-import-row" });
+    mockFetchJob.mockResolvedValue(
+      importJob("job-import-row", "succeeded", {
+        result: {
+          total: 1,
+          succeeded: 0,
+          failed: 1,
+          errors: [{ row: "2", field: "non_field", issue: "This row can't be saved." }],
+        },
+      }),
+    );
+
+    renderWithProviders(importDialog());
+    await uploadCsv(userEvent.setup());
+
+    const table = within(await screen.findByRole("table"));
+    expect(table.getByText("Whole row")).toBeInTheDocument();
+    expect(table.queryByText("non_field")).not.toBeInTheDocument();
+  });
+
   it("lists skipped rows apart from the failed ones, and only when there are any", async () => {
     mockStart.mockResolvedValue({ jobId: "job-import-skipped" });
     mockFetchJob.mockResolvedValue(

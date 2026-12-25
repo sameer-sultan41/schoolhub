@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -10,8 +11,12 @@ import { FormDialogLayout } from "@/components/form-dialog-layout";
 import { useFormDialogSubmit } from "@/hooks/use-form-dialog-submit";
 import { useInvalidateModule } from "@/hooks/use-invalidate-module";
 import { conflictMessage } from "@/lib/conflict-message";
+import { queryKeys } from "@/lib/query-client";
 import { Services, type BookTitleRecord } from "@/services";
-import { TITLE_ERROR_FIELDS } from "@/services/modules/library/titles/titles-constant";
+import {
+  TITLE_ERROR_FIELDS,
+  TITLES_RESOURCE,
+} from "@/services/modules/library/titles/titles-constant";
 import {
   buildTitleInput,
   buildTitleUpdate,
@@ -36,6 +41,7 @@ export interface TitleFormDialogProps {
 export function TitleFormDialog({ onOpenChange, record }: TitleFormDialogProps) {
   const t = useTranslations("library");
   const tCommon = useTranslations("common");
+  const queryClient = useQueryClient();
   const invalidate = useInvalidateModule(LIBRARY_QUERY_MODULE);
   const [isCoverUploading, setIsCoverUploading] = useState(false);
 
@@ -59,7 +65,12 @@ export function TitleFormDialog({ onOpenChange, record }: TitleFormDialogProps) 
         ? Services.bookTitles.updateTitle(record.id, buildTitleUpdate(values, record))
         : Services.bookTitles.createTitle(buildTitleInput(values)),
     knownFields: TITLE_ERROR_FIELDS,
-    onSuccess: () => {
+    onSuccess: (saved) => {
+      // An AI search result shows this entry and never requests it.
+      queryClient.setQueryData(
+        queryKeys.detail(LIBRARY_QUERY_MODULE, TITLES_RESOURCE, saved.id),
+        saved,
+      );
       invalidate();
       toast.success(t("catalogue.saved"));
       onOpenChange(false);

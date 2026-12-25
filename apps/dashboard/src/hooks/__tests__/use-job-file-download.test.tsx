@@ -172,6 +172,37 @@ describe("useJobFileDownload", () => {
     expect(clickSpy).toHaveBeenCalledTimes(1);
   });
 
+  it("names the file as it was when the job started", async () => {
+    let finish: (job: BackgroundJobRecord) => void = () => {};
+    mockFetchJob.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    mockFetchFileDownloadUrl.mockResolvedValue("https://storage.test/f15");
+    const start = startReturning("job-15");
+    const { result, rerender } = renderHook(
+      ({ filename }: { filename: string }) =>
+        useJobFileDownload({ module: "library", start, filename, messages: MESSAGES }),
+      { wrapper: makeWrapper(), initialProps: { filename: "november.csv" } },
+    );
+    act(() => {
+      result.current.run();
+    });
+    await waitFor(() => {
+      expect(mockFetchJob).toHaveBeenCalled();
+    });
+
+    rerender({ filename: "december.csv" });
+    finish(succeededJob("job-15", "f15"));
+
+    await waitFor(() => {
+      expect(clickSpy).toHaveBeenCalledTimes(1);
+    });
+    expect((clickSpy.mock.contexts[0] as HTMLAnchorElement).download).toBe("november.csv");
+  });
+
   it("run() resumes a stalled job instead of starting another", async () => {
     mockFetchJob.mockResolvedValue(jobRecord("job-3", "running"));
     mockFetchFileDownloadUrl.mockResolvedValue("https://storage.test/f3");

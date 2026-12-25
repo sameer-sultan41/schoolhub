@@ -110,6 +110,23 @@ describe("merging titles", () => {
     });
   });
 
+  it("says when more titles match than are listed, and only then", async () => {
+    mocked(titles.fetchTitlePage).mockImplementation(({ search }) =>
+      Promise.resolve(numberedPage([titleRecord(), kept()], { totalPages: search ? 1 : 2 })),
+    );
+    const { user, dialog } = await openMerge();
+    await user.click(within(dialog).getByRole("button", { name: "Choose the title to keep" }));
+
+    expect(await screen.findByText(/Only the first match is shown/)).toBeInTheDocument();
+    await user.type(screen.getByLabelText("Search title, author or ISBN"), "austen");
+
+    await waitFor(() => {
+      expect(screen.queryByText(/Only the first/)).not.toBeInTheDocument();
+    });
+    expect(await screen.findByRole("button", { name: /Pride & Prejudice/ })).toBeInTheDocument();
+    expect(screen.queryByText(/Only the first/)).not.toBeInTheDocument();
+  });
+
   it("a refused merge shows the server's sentence and keeps the choice", async () => {
     mocked(titles.mergeTitle).mockRejectedValue(conflictError(MERGE_CONFLICT));
     const { user, dialog } = await pickKept();

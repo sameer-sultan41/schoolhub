@@ -5203,7 +5203,6 @@
         "emptyDescription": "Add questions to this bank, so a paper can be assembled from them.",
         "noMatches": "No questions match these filters",
         "noMatchesDescription": "Try a different topic, or clear a filter.",
-        "aiGenerated": "AI-generated",
         "approved": "Approved",
         "awaitingApproval": "Awaiting approval",
         "approvedBy": "Approved by {name}",
@@ -7113,6 +7112,7 @@
       "changeKept": "Choose another title",
       "searchKept": "Search title, author or ISBN",
       "searchFailed": "The titles couldn't be searched.",
+      "moreMatches": "Only the first {shown, plural, one {match is} other {# matches are}} shown. Type more to narrow the search.",
       "consequence": "Every copy of \"{source}\" moves to \"{kept}\" with its loans and fines ({count, plural, =0 {it holds no copies now} one {it holds # copy now} other {it holds # copies now}}, not counting lost and withdrawn ones, which move too). \"{source}\" is then deleted, and the details of \"{kept}\" don't change. This can't be undone.",
       "confirm": "Merge titles",
       "merging": "Merging",
@@ -7330,6 +7330,7 @@
         "anyMember": "Any borrower",
         "class": "Class",
         "anyClass": "Any class",
+        "classesLoadError": "The classes couldn't be loaded.",
         "defaultPeriod": "With no dates, the report covers the last {days, number} days, today included."
       },
       "views": {
@@ -8329,11 +8330,13 @@
     "runInBackground": "Run in background",
     "errorTable": {
       "row": "Row",
+      "wholeRow": "Whole row",
       "field": "Field",
       "issue": "Issue"
     }
   },
   "common": {
+    "aiGenerated": "AI-generated",
     "loading": "Loading",
     "retry": "Try again",
     "permissionsLoading": "Checking your permissions…",

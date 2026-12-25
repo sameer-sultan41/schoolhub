@@ -66,7 +66,8 @@ export function useLibraryReportForm() {
     fields: kind && LIBRARY_REPORT_KIND_FIELDS[kind],
     /** `null` while the dates can't be sent. */
     query: kind ? toLibraryReportQuery(kind, filters) : null,
-    canExport: kind !== undefined && hasPermission(currentUser, keysOf(kind).export),
+    /** The offered reports the viewer may also export. */
+    exportKinds: kinds.filter((item) => hasPermission(currentUser, keysOf(item).export)),
     pagination,
     onPaginationChange,
     setPageIndex,

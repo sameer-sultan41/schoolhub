@@ -55,7 +55,9 @@ export function MergeTitleDialog({ source, onOpenChange, onMerged }: MergeTitleD
     queryFn: () => Services.bookTitles.fetchTitlePage(pageQuery),
     enabled: pickerOpen,
   });
-  const choices = (matches.data?.items ?? []).filter((title) => title.id !== source.id);
+  const found = matches.data?.items ?? [];
+  const choices = found.filter((title) => title.id !== source.id);
+  const hasMore = (matches.data?.pagination.total_count ?? 0) > found.length;
 
   const form = useForm({ defaultValues: { kept_id: "" } });
   const { handleSubmit, formError, isPending } = useFormDialogSubmit({
@@ -106,6 +108,7 @@ export function MergeTitleDialog({ source, onOpenChange, onMerged }: MergeTitleD
         error={
           matches.isError ? resolveErrorMessage(matches.error, tErrors, t("searchFailed")) : null
         }
+        note={hasMore ? t("moreMatches", { shown: choices.length }) : undefined}
         onPick={(id) => {
           form.setValue("kept_id", id);
           setKept(choices.find((title) => title.id === id) ?? null);

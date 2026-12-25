@@ -15,6 +15,7 @@ import {
 } from "@schoolhub/ui";
 import { SearchX, Sparkles } from "lucide-react";
 
+import { AiGeneratedBadge } from "@/components/ai-generated-badge";
 import { useSubmitGuard } from "@/hooks/use-submit-guard";
 import { MODULE_DISABLED_CODE } from "@/lib/constants";
 import { foldUnknownFieldErrors, NON_FIELD, resolveErrorMessage } from "@/lib/error-message";
@@ -30,14 +31,14 @@ import { AskResultItem } from "./ask-result-item";
 
 export interface AskPanelProps {
   categoryPaths: ReadonlyMap<string, string>;
-  /** Titles merged into another since the answer came: they no longer exist. */
-  mergedIds: ReadonlySet<string>;
+  /** Titles deleted, or merged into another, since the answer came. */
+  removedIds: ReadonlySet<string>;
   onOpen: (titleId: string) => void;
 }
 
 /** The AI catalogue search: a question in everyday words, the filters it was read as, and the
  * first matching titles. The question stays out of the URL, since it may hold a name. */
-export function AskPanel({ categoryPaths, mergedIds, onOpen }: AskPanelProps) {
+export function AskPanel({ categoryPaths, removedIds, onOpen }: AskPanelProps) {
   const t = useTranslations("library.ask");
   const tErrors = useTranslations("errors");
   const inputId = useId();
@@ -49,7 +50,7 @@ export function AskPanel({ categoryPaths, mergedIds, onOpen }: AskPanelProps) {
   const ask = useMutation({
     mutationFn: Services.bookTitles.askTitles,
     onSuccess: (answer) => {
-      // Each row reads its title from here, so a change made in the sheet shows in the list too.
+      // Each row reads its title from here, so a change saved elsewhere on the page shows too.
       for (const title of answer.results) {
         queryClient.setQueryData(
           queryKeys.detail(LIBRARY_QUERY_MODULE, TITLES_RESOURCE, title.id),
@@ -61,7 +62,7 @@ export function AskPanel({ categoryPaths, mergedIds, onOpen }: AskPanelProps) {
   const asked = question.trim();
   const isDisabled = ask.error instanceof ApiError && ask.error.code === MODULE_DISABLED_CODE;
   const answer = ask.data;
-  const results = (answer?.results ?? []).filter((title) => !mergedIds.has(title.id));
+  const results = (answer?.results ?? []).filter((title) => !removedIds.has(title.id));
   const total = answer ? answer.totalCount - (answer.results.length - results.length) : 0;
 
   function submit() {
@@ -134,7 +135,12 @@ export function AskPanel({ categoryPaths, mergedIds, onOpen }: AskPanelProps) {
           </Alert>
         )}
         {answer && <AskNotices answer={answer} />}
-        {answer && <AskFilters filters={answer.filters} categoryPaths={categoryPaths} />}
+        {answer && (
+          <div className="flex flex-wrap items-center gap-2.5">
+            {!answer.usedFallback && <AiGeneratedBadge />}
+            <AskFilters filters={answer.filters} categoryPaths={categoryPaths} />
+          </div>
+        )}
         <p role="status" className="text-sm text-muted-foreground">
           {status()}
         </p>

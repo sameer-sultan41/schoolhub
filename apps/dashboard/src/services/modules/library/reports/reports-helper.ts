@@ -22,15 +22,14 @@ export function isReportPeriodValid(from: string, to: string): boolean {
   return from <= to;
 }
 
-/** The report the form describes, or `null` while its dates can't be sent. Only the filters the
+/** The report the form describes, whether or not its dates can be sent. Only the filters the
  * kind takes are kept: the server refuses a filter it does not know. */
-export function toLibraryReportQuery(
+export function describeLibraryReport(
   kind: LibraryReportKind,
   values: LibraryReportFormValues,
-): LibraryReportQuery | null {
+): LibraryReportQuery {
   const fields = LIBRARY_REPORT_KIND_FIELDS[kind];
   const hasDates = fields.defaultDays !== null;
-  if (hasDates && !isReportPeriodValid(values.from, values.to)) return null;
   const pick = (enabled: boolean, value: string) => (enabled && value !== "" ? value : undefined);
   return {
     kind,
@@ -44,6 +43,16 @@ export function toLibraryReportQuery(
       : undefined,
     view: fields.view ? LIBRARY_UTILIZATION_VIEWS.find((view) => view === values.view) : undefined,
   };
+}
+
+/** `describeLibraryReport`, or `null` while its dates can't be sent. */
+export function toLibraryReportQuery(
+  kind: LibraryReportKind,
+  values: LibraryReportFormValues,
+): LibraryReportQuery | null {
+  const hasDates = LIBRARY_REPORT_KIND_FIELDS[kind].defaultDays !== null;
+  if (hasDates && !isReportPeriodValid(values.from, values.to)) return null;
+  return describeLibraryReport(kind, values);
 }
 
 /** The blanks a change of kind writes, so the URL never keeps a filter the report ignores. */

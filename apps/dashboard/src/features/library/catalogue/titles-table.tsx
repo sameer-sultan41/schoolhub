@@ -69,7 +69,7 @@ export function TitlesTable() {
   const [deleteTarget, setDeleteTarget] = useState<BookTitleRecord | null>(null);
 
   const [mode, setMode] = useState<CatalogueMode>("browse");
-  const [mergedIds, setMergedIds] = useState(NO_IDS);
+  const [removedIds, setRemovedIds] = useState(NO_IDS);
 
   const { canUpdate, canDelete, canExport, canAsk } = useBookPermissions();
   const isAsking = canAsk && mode === "ask";
@@ -78,6 +78,10 @@ export function TitlesTable() {
   const categories = useBookCategories().data ?? NO_CATEGORIES;
   const paths = useMemo(() => categoryPaths(categories), [categories]);
   const options = useMemo(() => categoryOptions(categories), [categories]);
+
+  function markRemoved(id: string) {
+    setRemovedIds((current) => new Set(current).add(id));
+  }
 
   /** Opens a title's sheet, or closes it (`null`); either way its copies start from page 1. */
   const showDetail = useCallback(
@@ -159,7 +163,7 @@ export function TitlesTable() {
       {canAsk && (
         // Hidden, not unmounted: going back to the list and returning keeps the answer.
         <div hidden={!isAsking}>
-          <AskPanel categoryPaths={paths} mergedIds={mergedIds} onOpen={showDetail} />
+          <AskPanel categoryPaths={paths} removedIds={removedIds} onOpen={showDetail} />
         </div>
       )}
       {!isAsking && (
@@ -206,7 +210,7 @@ export function TitlesTable() {
             if (!open) showDetail(null);
           }}
           onMerged={(kept) => {
-            setMergedIds((current) => new Set(current).add(openId));
+            markRemoved(openId);
             showDetail(kept.id);
           }}
         />
@@ -223,7 +227,10 @@ export function TitlesTable() {
         <DeleteLibraryRecordDialog
           name={deleteTarget.title}
           description={t("catalogue.deleteDescription")}
-          remove={() => Services.bookTitles.deleteTitle(deleteTarget.id)}
+          remove={async () => {
+            await Services.bookTitles.deleteTitle(deleteTarget.id);
+            markRemoved(deleteTarget.id);
+          }}
           onOpenChange={(open) => {
             if (!open) setDeleteTarget(null);
           }}

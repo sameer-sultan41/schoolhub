@@ -16,8 +16,8 @@ export interface AskResultItemProps {
   onOpen: (titleId: string) => void;
 }
 
-/** One title of an AI search's answer. It reads the cache the title's sheet refreshes, and never
- * requests the title itself. */
+/** One title of an AI search's answer. It reads the cache the title's sheet and form
+ * write to, and never requests the title itself. */
 export function AskResultItem({ title, categoryPaths, onOpen }: AskResultItemProps) {
   const { data: record } = useQuery({
     queryKey: queryKeys.detail(LIBRARY_QUERY_MODULE, TITLES_RESOURCE, title.id),

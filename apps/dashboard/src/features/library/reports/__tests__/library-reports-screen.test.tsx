@@ -162,6 +162,42 @@ describe("library reports", () => {
       expect(await screen.findByText(/covers the last 365 days/)).toBeInTheDocument();
     });
 
+    it("a filter's list that fails to load is named, and is read again on Try again", async () => {
+      mocked(Services.dashboard.fetchCampuses).mockRejectedValueOnce(serverError());
+      mocked(Services.schoolOrganization.fetchClasses).mockRejectedValueOnce(serverError());
+      const user = await renderReports();
+
+      const alert = await screen.findByRole("alert");
+      await waitFor(() => {
+        expect(alert).toHaveTextContent("The classes couldn't be loaded.");
+      });
+      expect(alert).toHaveTextContent("The campuses couldn't be loaded.");
+      expect(alert).not.toHaveTextContent("The categories");
+      await user.click(within(alert).getByRole("button", { name: "Try again" }));
+
+      await waitFor(() => {
+        expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+      });
+      await pick(user, "Campus", "Main Campus");
+      await waitFor(() => {
+        expect(lastQuery()).toMatchObject({ campusId: MAIN_CAMPUS_ID });
+      });
+      await pick(user, "Class", "Grade 5");
+      expect(urlParam("class")).toBe(CLASS_ID);
+    });
+
+    it("a report without a class filter doesn't report the class list's failure", async () => {
+      mocked(Services.schoolOrganization.fetchClasses).mockRejectedValue(serverError());
+      const user = await renderReports();
+      expect(await screen.findByRole("alert")).toHaveTextContent("The classes couldn't be loaded.");
+
+      await user.click(screen.getByRole("tab", { name: "Stock audits" }));
+
+      await waitFor(() => {
+        expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+      });
+    });
+
     it("one date alone isn't sent, and asks for the other", async () => {
       await renderReports();
       await screen.findByRole("table");

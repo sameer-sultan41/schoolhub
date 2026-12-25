@@ -24,6 +24,7 @@ import { queryKeys } from "@/lib/query-client";
 import { Services } from "@/services";
 import { LIBRARY_REPORTS_RESOURCE } from "@/services/modules/library/reports/reports-constant";
 import {
+  describeLibraryReport,
   libraryReportFilename,
   toLibraryReportParams,
 } from "@/services/modules/library/reports/reports-helper";
@@ -32,6 +33,7 @@ import { LibraryReportForm } from "./library-report-form";
 import { REPORT_KIND_LABEL_KEY } from "./library-report-labels";
 import { LibraryReportTable } from "./library-report-table";
 import { LibraryReportTotals } from "./library-report-totals";
+import { ReportReferencesAlert } from "./report-references-alert";
 import { useLibraryReportForm } from "./use-library-report-form";
 import { useLibraryReportReferences } from "./use-library-report-references";
 
@@ -120,21 +122,29 @@ export function LibraryReportsScreen() {
             pageCount,
             isFetching: report.isFetching,
           }}
-          actions={
-            form.canExport ? (
-              <ReportExportButtons
-                key={query.kind}
-                module={LIBRARY_QUERY_MODULE}
-                formats={LIBRARY_EXPORT_FORMATS}
-                start={(format) => Services.libraryReports.exportReport(query, format)}
-                filenameFor={(format) => libraryReportFilename(query, format)}
-                fetchDownloadUrl={({ jobId }) => Services.libraryReports.fetchExportUrl(jobId)}
-              />
-            ) : undefined
-          }
         />
       </>
     );
+  }
+
+  /** One set of buttons per report the viewer may export, only this report's shown. */
+  function exportButtons() {
+    return form.exportKinds.map((item) => {
+      const exported = describeLibraryReport(item, form.values);
+      return (
+        // Hidden, not unmounted: an export that is running still downloads.
+        <div key={item} hidden={item !== kind}>
+          <ReportExportButtons
+            module={LIBRARY_QUERY_MODULE}
+            formats={LIBRARY_EXPORT_FORMATS}
+            start={(format) => Services.libraryReports.exportReport(exported, format)}
+            filenameFor={(format) => libraryReportFilename(exported, format)}
+            disabledReason={query === null ? t("reports.invalid.description") : undefined}
+            fetchDownloadUrl={({ jobId }) => Services.libraryReports.fetchExportUrl(jobId)}
+          />
+        </div>
+      );
+    });
   }
 
   function content() {
@@ -154,6 +164,7 @@ export function LibraryReportsScreen() {
         />
       );
     }
+    const { borrower } = form.fields;
     return (
       <>
         <Tabs value={kind} onValueChange={form.openKind}>
@@ -173,6 +184,10 @@ export function LibraryReportsScreen() {
           classes={references.classes}
           onChange={form.setFilters}
         />
+        <ReportReferencesAlert
+          failed={references.failed.filter(({ list }) => list !== "classes" || borrower)}
+        />
+        {exportButtons()}
         {results()}
       </>
     );

@@ -32,7 +32,7 @@ import { useCurrentUser } from "@/hooks/use-current-user";
 import { useJobPolling } from "@/hooks/use-job-polling";
 import { useSessionStorageState } from "@/hooks/use-session-storage-state";
 import { IMPORT_FILE_EXTENSIONS } from "@/lib/constants";
-import { resolveErrorMessage } from "@/lib/error-message";
+import { NON_FIELD, resolveErrorMessage } from "@/lib/error-message";
 import { queryKeys } from "@/lib/query-client";
 import { ApiError } from "@/services";
 import type { ImportJobResult, ImportRowError } from "@/services/modules/jobs/jobs-service";
@@ -342,7 +342,9 @@ function ImportRowsTable({ rows }: { rows: readonly ImportRowError[] }) {
           {rows.map((row, index) => (
             <TableRow key={`${row.row}-${index}`}>
               <TableCell className="tabular-nums">{row.row}</TableCell>
-              <TableCell>{row.field}</TableCell>
+              <TableCell>
+                {row.field === NON_FIELD ? t("errorTable.wholeRow") : row.field}
+              </TableCell>
               <TableCell>{row.issue}</TableCell>
             </TableRow>
           ))}

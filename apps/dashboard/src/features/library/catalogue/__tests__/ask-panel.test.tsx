@@ -1,7 +1,13 @@
+import type { PermissionKey } from "@schoolhub/types";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { asUser, stubLibraryReads } from "@/features/library/__tests__/library-test-support";
+import {
+  asUser,
+  fill,
+  save,
+  stubLibraryReads,
+} from "@/features/library/__tests__/library-test-support";
 import { ApiError, Services, type BookTitleAskResult } from "@/services";
 import {
   FICTION_ID,
@@ -34,6 +40,10 @@ const askTitles = mocked(Services.bookTitles.askTitles);
 const QUESTION = "novels on the shelf";
 const FALLBACK = /AI couldn't read this question/;
 const BUDGET = /close to its AI usage limit/;
+const AI_LABEL = "AI-generated";
+const PRIDE = "Pride and Prejudice";
+const ASK_KEYS: PermissionKey[] = ["library.book.view", "library.catalogue.query"];
+const EMMA_ID = "33333333-3333-4333-8333-333333333335";
 
 function answer(overrides: Partial<BookTitleAskResult> = {}): BookTitleAskResult {
   return {
@@ -62,7 +72,7 @@ async function ask() {
 describe("AI catalogue search", () => {
   beforeEach(() => {
     setUrl("/library/catalogue");
-    asUser("library.book.view", "library.catalogue.query");
+    asUser(...ASK_KEYS);
     stubLibraryReads();
     askTitles.mockReset();
   });
@@ -73,6 +83,7 @@ describe("AI catalogue search", () => {
 
     const filters = within(await screen.findByRole("list", { name: "Read as" }));
     expect(filters.getByText("Category: Fiction")).toBeInTheDocument();
+    expect(screen.getByText(AI_LABEL)).toBeInTheDocument();
     expect(filters.getByText("Has an available copy")).toBeInTheDocument();
     const found = within(screen.getByRole("list", { name: "Titles found" }));
     expect(found.getByRole("button", { name: "Emma" })).toBeInTheDocument();
@@ -82,7 +93,7 @@ describe("AI catalogue search", () => {
     expect(askTitles.mock.calls[0]?.[0]).toBe(QUESTION);
   });
 
-  it("AI fallback notice shown, and the budget warning with it", async () => {
+  it("AI fallback notice shown without the AI label, and the budget warning with it", async () => {
     askTitles.mockResolvedValue(
       answer({
         filters: { search: QUESTION, category_id: null, language: null, available: null },
@@ -93,6 +104,7 @@ describe("AI catalogue search", () => {
     await ask();
 
     expect(await screen.findByText(FALLBACK)).toBeInTheDocument();
+    expect(screen.queryByText(AI_LABEL)).not.toBeInTheDocument();
     expect(screen.getByText(BUDGET)).toBeInTheDocument();
     expect(screen.getByText(`Words: ${QUESTION}`)).toBeInTheDocument();
   });
@@ -184,6 +196,59 @@ describe("AI catalogue search", () => {
     await user.click(screen.getByRole("tab", { name: "Ask a question" }));
 
     expect(screen.getByRole("button", { name: "Emma" })).toBeInTheDocument();
+  });
+
+  describe("a change made from the list", () => {
+    async function askThenBrowse(...keys: PermissionKey[]) {
+      asUser(...ASK_KEYS, ...keys);
+      askTitles.mockResolvedValue(
+        answer({
+          results: [titleRecord(), titleRecord({ id: EMMA_ID, title: "Emma" })],
+          totalCount: 2,
+        }),
+      );
+      const user = await ask();
+      expect(await screen.findByRole("button", { name: PRIDE })).toBeInTheDocument();
+      expect(screen.getByText("2 titles found")).toBeInTheDocument();
+      await user.click(screen.getByRole("tab", { name: "Search and filters" }));
+      return user;
+    }
+
+    it("takes a deleted title out of the answer", async () => {
+      mocked(Services.bookTitles.deleteTitle).mockResolvedValue(undefined);
+      const user = await askThenBrowse("library.book.delete");
+      await user.click(await screen.findByRole("button", { name: `Delete ${PRIDE}` }));
+      const dialog = await screen.findByRole("alertdialog");
+      await user.click(within(dialog).getByRole("button", { name: "Delete" }));
+      await waitFor(() => {
+        expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+      });
+
+      await user.click(screen.getByRole("tab", { name: "Ask a question" }));
+
+      expect(await screen.findByText("1 title found")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Emma" })).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: PRIDE })).not.toBeInTheDocument();
+    });
+
+    it("shows an edited title under its new name", async () => {
+      mocked(Services.bookTitles.updateTitle).mockResolvedValue(
+        titleRecord({ title: "First Impressions" }),
+      );
+      const user = await askThenBrowse("library.book.update");
+      await user.click(await screen.findByRole("button", { name: `Edit ${PRIDE}` }));
+      const dialog = await screen.findByRole("dialog");
+      await fill(user, dialog, "Title", "First Impressions");
+      await save(user, dialog);
+      await waitFor(() => {
+        expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      });
+
+      await user.click(screen.getByRole("tab", { name: "Ask a question" }));
+
+      expect(await screen.findByRole("button", { name: "First Impressions" })).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: PRIDE })).not.toBeInTheDocument();
+    });
   });
 
   it("isn't offered without its key", async () => {

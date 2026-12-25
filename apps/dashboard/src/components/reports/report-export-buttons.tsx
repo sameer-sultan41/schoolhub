@@ -11,7 +11,7 @@ export interface ReportExportButtonsProps {
   module: string;
   /** Queues the report on screen in `format`: a `POST` answered `202` + a job. */
   start: (format: ReportFormat) => Promise<{ jobId: string }>;
-  /** The downloaded file's name hint for `format`. */
+  /** The downloaded file's name hint for `format`, taken when its export starts. */
   filenameFor: (format: ReportFormat) => string;
   /** Why the buttons are disabled (no export key, or permissions not yet known), shown as their
    * title; left out, they are enabled. A screen that hides them without the key omits it. */

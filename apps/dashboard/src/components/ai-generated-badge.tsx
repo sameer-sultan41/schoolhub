@@ -7,11 +7,11 @@ import { Sparkles } from "lucide-react";
 /** The "AI-generated" label ai-governance.md §8 makes mandatory wherever AI output is consumed:
  * the info token, an icon and the words, so the colour never carries it alone. */
 export function AiGeneratedBadge() {
-  const t = useTranslations("exams");
+  const t = useTranslations("common");
   return (
     <Badge variant="info" appearance="light">
       <Sparkles aria-hidden="true" />
-      {t("questionBanks.questions.aiGenerated")}
+      {t("aiGenerated")}
     </Badge>
   );
 }
