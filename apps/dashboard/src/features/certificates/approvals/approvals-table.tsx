@@ -78,11 +78,15 @@ export function ApprovalsTable({ onOpen, onDecide, onApproveSelected }: Approval
         list.selectedRows.length > 0 && (
           <SelectionBar
             count={list.selectedRows.length}
-            icon={<CheckCheck aria-hidden="true" />}
-            actionLabel={t("bulk.open")}
-            onAction={() => {
-              onApproveSelected(list.selectedRows, list.selectRows);
-            }}
+            actions={[
+              {
+                label: t("bulk.open"),
+                icon: <CheckCheck aria-hidden="true" />,
+                onAction: () => {
+                  onApproveSelected(list.selectedRows, list.selectRows);
+                },
+              },
+            ]}
           />
         )
       }

@@ -4,11 +4,12 @@ import { useCallback, useState } from "react";
 
 import { Container } from "@/app/(app)/shell/partials/common/container";
 import type { CertificateDocumentRow } from "@/services";
+import { BulkIssueDialog } from "./bulk-issue-dialog";
 import { BulkPrepareDialog } from "./bulk-prepare-dialog";
 import { BulkPrepareRun, type StartedBulkPrepare } from "./bulk-prepare-run";
 import { BulkSubmitDialog } from "./bulk-submit-dialog";
 import { DocumentActionDialog } from "./document-action-dialog";
-import type { DocumentAction, OnDocumentAction } from "./document-actions";
+import type { BulkDocumentAction, DocumentAction, OnDocumentAction } from "./document-actions";
 import { DocumentDetailSheet } from "./document-detail-sheet";
 import { DocumentsTable } from "./documents-table";
 import { DocumentsToolbar } from "./documents-toolbar";
@@ -19,7 +20,8 @@ type OpenDialog =
   | { kind: "prepareMany" }
   | { kind: "action"; action: DocumentAction; document: CertificateDocumentRow }
   | {
-      kind: "submitSelected";
+      kind: "bulk";
+      action: BulkDocumentAction;
       documents: CertificateDocumentRow[];
       selectRows: (ids: readonly string[]) => void;
     };
@@ -66,8 +68,8 @@ export function DocumentsScreen() {
         <DocumentsTable
           onOpen={setOpenedId}
           onAction={openAction}
-          onSubmitSelected={(documents, selectRows) => {
-            setDialog({ kind: "submitSelected", documents, selectRows });
+          onBulkAction={(action, documents, selectRows) => {
+            setDialog({ kind: "bulk", action, documents, selectRows });
           }}
         />
       </Container>
@@ -103,8 +105,15 @@ export function DocumentsScreen() {
           onClose={closeDialog}
         />
       )}
-      {dialog?.kind === "submitSelected" && (
+      {dialog?.kind === "bulk" && dialog.action === "submit" && (
         <BulkSubmitDialog
+          documents={dialog.documents}
+          onSettled={dialog.selectRows}
+          onClose={closeDialog}
+        />
+      )}
+      {dialog?.kind === "bulk" && dialog.action === "issue" && (
+        <BulkIssueDialog
           documents={dialog.documents}
           onSettled={dialog.selectRows}
           onClose={closeDialog}

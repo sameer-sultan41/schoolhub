@@ -37,6 +37,8 @@ function job(overrides: Partial<BackgroundJobRecord> = {}): BackgroundJobRecord 
   return {
     id: "job-1",
     job_type: "fees.generate-invoices",
+    created_at: "2026-12-20T09:00:00Z",
+    started_at: "2026-12-20T09:00:01Z",
     status: "succeeded",
     progress: 100,
     result: { issued: 3, skipped: 2, rows: [] },

@@ -33,7 +33,7 @@ export function DocumentDetailSheet({ documentId, onClose, onAction }: DocumentD
         allowedDocumentActions(currentUser, document).map((action) => (
           <Button
             key={action}
-            variant={action === "submit" ? "primary" : "outline"}
+            variant={action === "submit" || action === "issue" ? "primary" : "outline"}
             onClick={() => {
               onAction(action, document);
             }}

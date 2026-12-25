@@ -71,7 +71,7 @@ test.describe("with the approve key alone", () => {
   }) => {
     const { hamza } = stubQueue(mockApi);
     await certificateApprovalsPage.goto();
-    await expect(certificateApprovalsPage.sectionLinks).toHaveText(["Approvals"]);
+    await expect(certificateApprovalsPage.sectionLinks).toHaveText(["Approvals", "Reports"]);
 
     await certificateApprovalsPage.open(HAMZA).click();
     const sheet = certificateApprovalsPage.dialog("Good character");

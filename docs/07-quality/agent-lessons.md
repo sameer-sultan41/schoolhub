@@ -634,6 +634,7 @@
 - **Mistake.** Platform-admin PR D's export panel (`tenant-export-panel.tsx`) kept one key for the dialog's life. `:export` runs under `run_idempotent`, which replays a key's first 202, so after the job failed, "Export first" got the failed job back and the operator was stuck until they reopened Delete (review, Important 1).
 - **Check.** For any `Idempotency-Key` held across clicks, ask what the server replays for it. Mint a new key once the attempt it covered has ended, in success or in a failed job, and pin it with a test that the retry's key differs.
 - **Again.** The library desk kept an unanswered issue's key through the return of that same copy, so issuing it again replayed the first "Issued" with no open loan (PR #262, review). Another action on the page can end the attempt too: drop the key there as well.
+- **Mistake (the reverse, certificates PR H).** The duplicate dialog kept its key in its own state, so closing it after a lost answer and opening it again sent a new key, and a second numbered duplicate could be issued. A test had pinned that. A lost answer (`ApiError.isTransient`, or no `ApiError`) has not ended the attempt, nor has a 401 or 403, which comes before the key is read: keep the key above the dialog until a success or a real refusal (`use-duplicate-keys.ts`).
 
 ### L82. A redirect target is safe only if the value you return resolves to your own origin
 
@@ -1031,6 +1032,8 @@
 
 - **Mistake.** The group preparation dialog said "You can close this", but it held the job's polling. Closing it stopped the watch, so the list never reloaded and the people left out could not be seen again (certificates PR G review).
 - **Check.** When a dialog may close before its job ends, the screen that opened it holds the watch and offers the result again (`bulk-prepare-run.tsx`). Test it: close the dialog, end the job, then assert the reload and the reopened result.
+- **Mistake (again, certificates PR H).** The issue, duplicate and revoke dialogs could be closed while their request was out. The late answer closed whichever dialog was open by then, with a toast that named no certificate. Reopening made a new `Idempotency-Key`, so a second numbered duplicate could be issued.
+- **Check.** A dialog whose answer matters can't be closed while pending: ignore Escape, disable Cancel, hide the X (`holdOpenWhilePending` on `FormDialogLayout`; `DecisionDialog`, `ReasonDialog` and `ResponsiveAlertDialog` already do it). Its toast names the record. Test each way out with the request held.
 
 ### L179. Check a job's shared input before it starts
 
@@ -1041,6 +1044,31 @@
 
 - **Mistake.** The catalogue import looked for a title by name, authors and edition and created it when absent. No unique index covers those columns, so two imports running at once each found nothing and created the title twice (library PR D, review of the import task).
 - **Check.** For every "look it up, else create it", name the unique index that refuses the second insert. If there is none, lock a row both callers share before the lookup, as `import_title_row` does with the school's `tenants` row, and add a two-connection test in the module's `test_concurrency.py`.
+
+### L181. A submit waits for the read that decides which fields it has
+
+- **Mistake.** The issue dialog left the expiry date out while the template loaded, with Issue already enabled. A quick click issued a certificate that never expires, and the user never saw that a date was possible (certificates PR H review).
+- **Check.** When a read decides whether a field shows, hold the submit and show the field's place as loading until the read ends. A failed read counts as ended: offer the field and let the server refuse it. Test with that read held pending, and with it failed.
+
+### L182. A job that never ends is judged by its own times
+
+- **Mistake.** The PDF status followed its render job and called it "preparing" for as long as it was `running`. A killed worker leaves a job `running` for good, so Retry never came back in that tab. A 403 on the poll had the same effect, because only a 404 was handled (certificates PR H review).
+- **Check.** Compare a non-final job's `started_at` (or `created_at` while queued) with the job's time limit, never with a date on the record it works on. Treat every poll error that is not `isTransient` as "unknown". Test an old `running` job on a new record, and a 403.
+
+### L183. A table's columns don't depend on data that loads later
+
+- **Mistake.** The registry's columns printed a date with `useSchoolDate()`, whose function changes when the school settings load. The `useMemo` then built new `cell` functions. `flexRender` renders each as a component, so React replaced every cell, and a click or keyboard focus on the old button was lost. Fourteen tests failed on it (certificates PR H, CI).
+- **Check.** For each dependency of a columns `useMemo`, ask what changes it after the first row shows. Read late data inside a component the cell renders (`<SchoolDate>`), not in the hook that builds the columns. Test it: hold that read, focus a row's button, answer, then assert the same button still has focus. Don't fix the lost click with a wait in the test.
+
+### L186. A job keeps what it was started with, and its watcher outlives the view
+
+- **Mistake.** The report export buttons read the download route from the report on screen when the job finished. Run another report meanwhile, and its table got the first one's file. A change of tab unmounted the buttons and dropped the export (certificates PR H review; attendance, exams, fees, admissions and HR had the same buttons).
+- **Check.** Copy the report's label, download route and query when the job starts, key its state by that query, and hold the watcher above everything that can switch (`ReportExportsProvider`). Test it: start the job, switch the view, end the job, then assert whose file and label it was. A link's `download` name is only a hint: the server's `Content-Disposition` wins, so don't tell the user a file name. When the watch stops early, the way to resume must not live in the view either.
+
+### L187. A test of "nothing happens" needs its opposite in the same setup
+
+- **Mistake.** "Ignores Escape while pending" passed, but `AlertDialogContent` blocks Escape always, by design. The test beside it expected an idle confirm to close, and failed in CI (certificates PR H).
+- **Check.** Before you write that a state blocks an action, read what the primitive does without that state. If both cases do the same, test them together and don't credit the state.
 
 ### L190. Offer a row action only in the states where the server can accept it
 

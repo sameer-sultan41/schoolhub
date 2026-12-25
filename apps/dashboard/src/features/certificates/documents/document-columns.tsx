@@ -13,12 +13,11 @@ import {
 
 import { useDocumentName } from "@/features/certificates/shared/use-document-name";
 import { formatDate } from "@/lib/helpers";
-import { hasPermission } from "@/lib/permissions";
 import type { CertificateDocumentRow } from "@/services";
 import { CERTIFICATE_DOCUMENTS_ACTIONS_COLUMN_ID } from "@/services/modules/certificate-documents/certificate-documents-constant";
 import {
   allowedDocumentActions,
-  DOCUMENT_GENERATE,
+  canTickDocuments,
   type OnDocumentAction,
 } from "./document-actions";
 import { DocumentCell, PersonCell } from "./document-cells";
@@ -33,7 +32,7 @@ export interface DocumentColumnsOptions {
 }
 
 /** The documents table's columns; sortable ids are the keys of `CERTIFICATE_DOCUMENTS_SORT_FIELD`.
- * A tick box shows only on a row that can be submitted. */
+ * A tick box shows only on a row that a bulk action takes. */
 export function useDocumentColumns({
   user,
   onOpen,
@@ -60,7 +59,7 @@ export function useDocumentColumns({
     };
 
     return [
-      ...(hasPermission(user, DOCUMENT_GENERATE) ? [selectColumn] : []),
+      ...(canTickDocuments(user) ? [selectColumn] : []),
       {
         id: "document",
         enableSorting: false,

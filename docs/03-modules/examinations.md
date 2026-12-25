@@ -794,7 +794,7 @@ columns follow the kind (the typed `ExamReportRow` union, narrowed on `row.kind`
 a null one a dash, the ungraded band named "Ungraded"); a larger report is a `202` whose CSV job the screen polls
 to a download, offering to run it again if the poll is refused. **Export CSV / XLSX / PDF** (`POST`, a polled
 job each) shows only to a holder of `exams.result.export`. A hint says when the form no longer matches the report
-on screen. The job panel, export buttons and grid are the shared `components/reports/` pieces attendance's
+on screen. An export goes on when the user changes page. The job panel, export buttons and grid are the shared `components/reports/` pieces attendance's
 Reports screen uses too. The five per-exam kinds are offered only to a viewer who also holds `exams.exam.view`,
 since the exam picker reads `GET /exams`; without it (the accountant, the school owner and the other staff roles
 that hold only `exams.result.view`) the kind picker offers question-bank usage alone, no `/exams` read is made,

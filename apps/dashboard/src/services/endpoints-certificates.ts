@@ -10,6 +10,9 @@ export type CertificateTemplateAction = "activate" | "new-version" | "preview";
 export type CertificateDocumentAction =
   "preview" | "cancel" | "submit-for-approval" | "approve" | "reject" | "reassign";
 
+/** The colon-actions on one issued certificate. */
+export type IssuedCertificateAction = "download" | "render" | "issue-duplicate" | "revoke";
+
 export const certificatesEndpoints = {
   /** `/generated-documents`: a document prepared from a template, before it is issued. */
   certificateDocuments: {
@@ -27,6 +30,21 @@ export const certificatesEndpoints = {
     list: "/certificate-approvals",
     detail: (id: string) => `/certificate-approvals/${id}`,
     preview: (id: string) => `/certificate-approvals/${id}:preview`,
+  },
+  /** `/issued-certificates`, and the two calls on a document that put it there. */
+  certificateRegistry: {
+    list: "/issued-certificates",
+    detail: (id: string) => `/issued-certificates/${id}`,
+    action: (id: string, action: IssuedCertificateAction) => `/issued-certificates/${id}:${action}`,
+    issue: (documentId: string) => `/generated-documents/${documentId}:issue`,
+    bulkIssue: "/generated-documents:bulk-issue",
+  },
+  /** `/certificate-reports/{kind}`: run it, build it as a file, and fetch that file's link. */
+  certificateReports: {
+    run: (kind: string) => `/certificate-reports/${kind}`,
+    export: (kind: string) => `/certificate-reports/${kind}:export`,
+    download: (kind: string, jobId: string) =>
+      `/certificate-reports/${kind}/exports/${jobId}:download`,
   },
   /** `/document-templates`: DELETE on the detail path deactivates, it never removes the row. */
   certificateTemplates: {

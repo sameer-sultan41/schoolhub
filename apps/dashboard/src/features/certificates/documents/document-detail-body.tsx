@@ -1,26 +1,15 @@
 "use client";
 
-import type { ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Alert, AlertDescription } from "@schoolhub/ui";
 
+import { Fact } from "@/features/certificates/shared/fact";
 import { useCategoryLabel } from "@/features/certificates/templates/template-labels";
 import { EMPTY_VALUE } from "@/lib/constants";
 import { formatDate } from "@/lib/helpers";
 import type { CertificateDocument, CertificateTemplateRow } from "@/services";
 import { mergeFieldLabel } from "@/services/modules/certificate-documents/certificate-documents-helper";
 import { DocumentChain } from "./document-chain";
-
-function Fact({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="flex min-w-0 flex-col gap-0.5">
-      <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className="text-sm font-medium break-words whitespace-pre-wrap text-foreground">
-        {children}
-      </dd>
-    </div>
-  );
-}
 
 export interface DocumentDetailBodyProps {
   document: CertificateDocument;

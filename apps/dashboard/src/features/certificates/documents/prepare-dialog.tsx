@@ -98,6 +98,7 @@ export function PrepareDialog({ onClose, onPrepared }: PrepareDialogProps) {
       onSubmit={handleSubmit}
       formError={formError}
       isPending={isPending}
+      holdOpenWhilePending
       submittingLabel={t("submitting")}
       submitLabel={t("submit")}
     >

@@ -34,7 +34,8 @@ export interface BulkActionDialogProps {
 
 /**
  * One action on the ticked documents. When all are done it closes with a toast. Otherwise it
- * stays open, naming each document left out and the server's reason. Mounted only while open.
+ * stays open, naming each document left out and the server's reason. It can't be
+ * closed before the answer, which would be lost with it. Mounted only while open.
  */
 export function BulkActionDialog({
   documents,
@@ -99,6 +100,7 @@ export function BulkActionDialog({
       title={title}
       onClose={onClose}
       closeLabel={tCommon("cancel")}
+      isPending={isPending}
       action={
         <Button
           type="button"

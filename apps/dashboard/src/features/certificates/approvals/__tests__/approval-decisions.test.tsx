@@ -1,8 +1,12 @@
 import { ApiError } from "@schoolhub/api-client";
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { toast } from "sonner";
 
-import { refusal } from "@/features/certificates/templates/__tests__/certificates-test-support";
+import {
+  expectHeldOpen,
+  refusal,
+} from "@/features/certificates/templates/__tests__/certificates-test-support";
+import type { CertificateDocument } from "@/services";
 import {
   approvalStep,
   bulkOutcome,
@@ -11,6 +15,7 @@ import {
   DOCUMENT_ID,
   OTHER_DOCUMENT_ID,
 } from "@/services/modules/certificate-documents/__tests__/certificate-documents-fixtures";
+import { deferred } from "@/services/modules/promotions/__tests__/promotions-fixtures";
 
 import {
   approveDocument,
@@ -170,6 +175,36 @@ describe("rejecting one document", () => {
 
     expect(dialog.getByText(hint)).toBeInTheDocument();
   });
+});
+
+describe("while the server is deciding", () => {
+  it.each([
+    ["Approve", "Approve this document?", approveDocument, "approved", "Document approved."],
+    ["Reject", "Reject this document?", rejectDocument, "rejected", "Document rejected."],
+  ] as const)(
+    "%s can't be closed, and says what happened on the answer",
+    async (action, title, request, status, message) => {
+      const answer = deferred<CertificateDocument>();
+      request.mockReturnValue(answer.promise);
+      const user = await openApprovals();
+      await user.click(screen.getByRole("button", { name: `${action} ${FIRST}` }));
+      const dialog = within(await screen.findByRole("dialog", { name: title }));
+      await user.type(dialog.getByRole("textbox"), "Checked");
+      await user.click(dialog.getByRole("button", { name: action }));
+
+      await expectHeldOpen(user);
+      expect(toast.success).not.toHaveBeenCalled();
+
+      await act(async () => {
+        answer.resolve(certificateDocument({ status }));
+        await answer.promise;
+      });
+      await waitFor(() => {
+        expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      });
+      expect(toast.success).toHaveBeenCalledWith(message);
+    },
+  );
 });
 
 describe("deciding from the sheet", () => {

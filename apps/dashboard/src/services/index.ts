@@ -39,6 +39,8 @@ import { AuthService } from "./modules/auth";
 import { BookIssuesService } from "./modules/library/issues";
 import { BroadcastsService } from "./modules/broadcasts";
 import { CertificateDocumentsService } from "./modules/certificate-documents";
+import { CertificateRegistryService } from "./modules/certificate-registry";
+import { CertificateReportsService } from "./modules/certificate-reports";
 import { CertificatesService } from "./modules/certificates";
 import { CurriculumService } from "./modules/curriculum";
 import { DashboardService } from "./modules/dashboard";
@@ -219,6 +221,8 @@ export const Services = {
   customDomains: CustomDomainsService,
   certificates: CertificatesService,
   certificateDocuments: CertificateDocumentsService,
+  certificateRegistry: CertificateRegistryService,
+  certificateReports: CertificateReportsService,
   admissionCampaigns: AdmissionCampaignsService,
   enquiries: EnquiriesService,
   leads: LeadsService,

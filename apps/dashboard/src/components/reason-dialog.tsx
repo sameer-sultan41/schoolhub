@@ -10,6 +10,7 @@ import { FormControl, FormField, FormItem, FormLabel, FormMessage, Textarea } fr
 
 import { FormDialogLayout } from "@/components/form-dialog-layout";
 import { useFormDialogSubmit } from "@/hooks/use-form-dialog-submit";
+import { useIdempotencyKey } from "@/hooks/use-idempotency-key";
 import { useInvalidateModule } from "@/hooks/use-invalidate-module";
 
 const reasonSchema = (min: number, required: string, max: number) =>
@@ -30,8 +31,9 @@ export interface ReasonDialogProps {
   doneMessage: string;
   /** The query module the write stales (the tab's own list). */
   queryModule: string;
-  /** The colon-action: Revoke discount, Waive fine, Void voucher. Resolves once the server accepted it. */
-  action: (reason: string) => Promise<unknown>;
+  /** The colon-action: Revoke discount, Waive fine, Void voucher. Resolves once the server accepted it.
+   * The key stays the same until the reason changes, for an endpoint that takes one. */
+  action: (reason: string, idempotencyKey: string) => Promise<unknown>;
   /** Called after the module's own refresh, for a write that also stales other modules' reads. */
   onDone?: () => void;
   /** True reloads the module after a refusal too, when somebody else may have acted first. */
@@ -45,7 +47,8 @@ export interface ReasonDialogProps {
 /**
  * A confirm dialog that asks for the reason a lifecycle action needs (Revoke a discount, Waive a
  * fine, Void a voucher). The server's refusal (422) shows inline and the dialog stays open; the tab's list
- * reloads on success, and on a refusal with `refreshOnRefusal`.
+ * reloads on success, and on a refusal with `refreshOnRefusal`. It can't be closed while the server
+ * is deciding: `onOpenChange` from a late answer would close whatever the caller had opened since.
  *
  * Mounting contract: the caller mounts this only while it is open, so every open is a fresh form.
  */
@@ -78,9 +81,11 @@ export function ReasonDialog({
     defaultValues: { reason: "" },
   });
 
+  const idempotencyKey = useIdempotencyKey(form);
+
   const { handleSubmit, formError, isPending } = useFormDialogSubmit({
     form,
-    mutationFn: (values: ReasonValues) => action(values.reason.trim()),
+    mutationFn: (values: ReasonValues) => action(values.reason.trim(), idempotencyKey.current()),
     knownFields,
     onSuccess: () => {
       invalidate();
@@ -105,6 +110,7 @@ export function ReasonDialog({
       onSubmit={handleSubmit}
       formError={formError}
       isPending={isPending}
+      holdOpenWhilePending
       submittingLabel={tCommon("saving")}
       submitLabel={submitLabel}
     >

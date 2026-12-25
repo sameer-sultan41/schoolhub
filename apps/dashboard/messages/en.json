@@ -5088,7 +5088,8 @@
         "approved": "Approved",
         "totalUses": "Used in a paper",
         "averageUses": "Average uses"
-      }
+      },
+      "exportTitle": "{report}: {exam}"
     },
     "questionBanks": {
       "title": "Question banks",
@@ -7436,7 +7437,9 @@
       "documents": "Documents",
       "approvals": "Approvals",
       "templates": "Templates",
-      "settings": "Settings"
+      "settings": "Settings",
+      "registry": "Registry",
+      "reports": "Reports"
     },
     "documents": {
       "title": "Documents",
@@ -7450,7 +7453,8 @@
         "edit": "Edit",
         "submit": "Submit for approval",
         "reassign": "Reassign step",
-        "cancel": "Cancel document"
+        "cancel": "Cancel document",
+        "issue": "Issue certificate"
       },
       "status": {
         "draft": "Draft",
@@ -7489,7 +7493,7 @@
         "emptyDescription": "Prepare one from an active template.",
         "rowActions": "Actions for {document}",
         "openRow": "Open {document}",
-        "selectAll": "Select every draft on this page",
+        "selectAll": "Select every document on this page that can be submitted or issued",
         "selectRow": "Select {document}",
         "selected": "{count} selected, at most {max} at a time"
       },
@@ -7627,6 +7631,24 @@
         "showMore": "Show more ({count} left)",
         "unnamedStudent": "A student whose name couldn't be loaded",
         "unnamedStaff": "A staff member whose name couldn't be loaded"
+      },
+      "issue": {
+        "title": "Issue this certificate?",
+        "description": "{document} gets its number now and can't be edited after this.",
+        "expiresAt": "Valid until (optional)",
+        "expiresAtHint": "The last day it is valid. Leave it blank for a certificate that doesn't expire.",
+        "noTimeZone": "An expiry date can't be set: the school's time zone couldn't be read.",
+        "invalidDate": "Enter a valid date.",
+        "confirm": "Issue",
+        "submitting": "Issuing"
+      },
+      "bulkIssue": {
+        "open": "Issue selected",
+        "title": "{count, plural, one {Issue # certificate?} other {Issue # certificates?}}",
+        "documentsLabel": "Documents to issue",
+        "description": "Each gets its number now and has no expiry date. To set one, issue that document by itself. A document that can't be issued stays as it is, with the reason.",
+        "confirm": "Issue",
+        "done": "{count, plural, one {# certificate issued. Its PDF will be in the registry.} other {# certificates issued. Their PDFs will be in the registry.}}"
       }
     },
     "approvals": {
@@ -7906,6 +7928,176 @@
       "chainHint": "Used by every template that doesn't have its own chain.",
       "clearDues": "Transfer certificates need clear dues",
       "clearDuesHint": "A transfer certificate can't be issued while the student owes fees."
+    },
+    "registry": {
+      "title": "Certificate registry",
+      "summary": "Every certificate the school has issued, with its PDF and verification link.",
+      "fields": {
+        "serial": "Certificate number",
+        "holder": "Issued to",
+        "status": "Status",
+        "category": "Category",
+        "session": "Academic session",
+        "issuedAt": "Issued on",
+        "expiresAt": "Valid until",
+        "approvedBy": "Approved by",
+        "pdf": "PDF",
+        "verification": "Verification link"
+      },
+      "status": {
+        "issued": "Issued",
+        "expired": "Expired",
+        "revoked": "Revoked"
+      },
+      "duplicateBadge": "Duplicate",
+      "copyLink": "Copy the verification link",
+      "copyLinkNamed": "Copy the verification link of {serial}",
+      "actions": {
+        "duplicate": "Issue duplicate",
+        "revoke": "Revoke"
+      },
+      "list": {
+        "caption": "Issued certificates",
+        "loadError": "The certificates couldn't be loaded.",
+        "search": "Search certificates",
+        "searchPlaceholder": "Certificate number, name, admission or employee number",
+        "clearSearch": "Clear search",
+        "allStatuses": "All statuses",
+        "allCategories": "All categories",
+        "allSessions": "All sessions",
+        "noMatches": "Nothing matches these filters",
+        "noMatchesDescription": "Change or clear the filters to see more.",
+        "emptyTitle": "No certificates yet",
+        "emptyDescription": "A certificate appears here once an approved document is issued.",
+        "rowActions": "Actions for {serial}",
+        "openRow": "Open {serial}"
+      },
+      "pdf": {
+        "preparing": "Preparing PDF",
+        "failed": "PDF not made",
+        "imageUnavailable": "An image in its template, such as the signature, can't be read. If Retry gives the same result, revoke this certificate and issue a new one from a corrected template.",
+        "download": "Download",
+        "downloadNamed": "Download {serial}",
+        "downloading": "Getting the PDF",
+        "downloadFailed": "The PDF couldn't be downloaded.",
+        "retry": "Retry",
+        "retryNamed": "Retry the PDF of {serial}",
+        "retrying": "Starting",
+        "retryFailed": "The PDF couldn't be started again.",
+        "checkAgain": "Check again",
+        "checkAgainNamed": "Check the PDF of {serial} again"
+      },
+      "issued": {
+        "title": "Certificate issued",
+        "duplicateTitle": "Duplicate issued",
+        "description": "The PDF is made in the background. You can close this and download it later from the registry."
+      },
+      "detail": {
+        "title": "Certificate",
+        "loadError": "The certificate couldn't be loaded.",
+        "notFound": "This certificate is gone, or you can no longer see it.",
+        "revoked": "Revoked on {date}. The verification page says it is no longer valid.",
+        "isDuplicate": "This is a duplicate of another certificate.",
+        "openOriginal": "Open the original",
+        "noExpiry": "Doesn't expire",
+        "noApprovalNeeded": "No approval needed"
+      },
+      "duplicate": {
+        "title": "Issue a duplicate?",
+        "description": "The duplicate of {serial} gets its own number and PDF, and is marked as a duplicate. The original stays valid.",
+        "descriptionExpired": "{serial} has expired, so its duplicate is expired too. It gets its own number and PDF, and is marked as a duplicate.",
+        "confirm": "Issue duplicate"
+      },
+      "revoke": {
+        "title": "Revoke {serial}?",
+        "introOriginal": "This can't be undone. Its duplicates are revoked too. Say why.",
+        "introDuplicate": "This can't be undone. Only this duplicate is revoked, not the original. Say why.",
+        "reason": "Reason",
+        "confirm": "Revoke",
+        "done": "Certificate {serial} revoked."
+      }
+    },
+    "profile": {
+      "tab": "Certificates",
+      "listLabel": "Issued certificates",
+      "loading": "Loading the certificates",
+      "loadError": "The certificates couldn't be loaded.",
+      "moduleOff": "Certificates are switched off for this school.",
+      "emptyTitle": "No certificates yet",
+      "emptyDescription": "Nothing has been issued to this person.",
+      "issuedOn": "Issued on {date}.",
+      "validUntil": "Valid until {date}.",
+      "limited": "Only the newest {max} are shown. Find the others in the registry."
+    },
+    "reports": {
+      "title": "Certificate reports",
+      "summary": "What was issued, what is waiting for approval, what was revoked, and how templates are used.",
+      "tabsLabel": "Report",
+      "kinds": {
+        "issuance": "Issued certificates",
+        "pending-ageing": "Waiting for approval",
+        "revocations": "Revoked certificates",
+        "template-usage": "Template usage"
+      },
+      "notRunTitle": "Run a report",
+      "notRunDescription": "Choose the dates and filters, then select Run report.",
+      "loadError": "The report couldn't be run.",
+      "stale": "The filters have changed. Run the report again to update the results.",
+      "empty": {
+        "issuance": "No certificate was issued that matches these filters.",
+        "pending-ageing": "No document that you can see or decide is waiting for approval.",
+        "revocations": "No certificate was revoked in this period.",
+        "template-usage": "No template was used in this period."
+      },
+      "form": {
+        "label": "Report options",
+        "from": "From",
+        "to": "To",
+        "category": "Category",
+        "allCategories": "All categories",
+        "class": "Class",
+        "allClasses": "All classes",
+        "section": "Section",
+        "allSections": "All sections",
+        "issuer": "Issued by",
+        "issuerPicked": "Selected person",
+        "searchIssuer": "Search staff by name or employee number",
+        "issuerSearchFailed": "The staff search failed.",
+        "run": "Run report",
+        "running": "Running the report",
+        "rangeHint": "Choose up to {days} days.",
+        "noRangeHint": "Shows the documents waiting now that you can see or decide.",
+        "problems": {
+          "rangeOrder": "The start date must be on or before the end date.",
+          "rangeTooLong": "Choose a period of {days} days or fewer."
+        },
+        "applied": {
+          "class": "Class filter applied",
+          "section": "Section filter applied",
+          "issued_by": "Issuer filter applied"
+        }
+      },
+      "columns": {
+        "serial": "Certificate number",
+        "category": "Category",
+        "holder": "Issued to",
+        "issuedOn": "Issued on",
+        "issuedBy": "Issued by",
+        "status": "Status",
+        "template": "Template",
+        "step": "Current step",
+        "stepOf": "{level} of {count}",
+        "submittedOn": "Submitted on",
+        "daysWaiting": "Days waiting",
+        "revokedOn": "Revoked on",
+        "revokedBy": "Revoked by",
+        "reason": "Reason",
+        "language": "Language",
+        "version": "Version",
+        "generated": "Documents prepared",
+        "issued": "Certificates issued",
+        "holderPending": "Prepared for"
+      }
     }
   },
   "website": {
@@ -8599,10 +8791,6 @@
         "confirm": "Remove"
       }
     },
-    "copy": {
-      "done": "Copied.",
-      "failed": "Couldn't copy. Select the text and copy it instead."
-    },
     "domains": {
       "title": "Custom domains",
       "summary": "Serve the website at the school's own address, such as www.yourschool.edu.pk. Its subdomain keeps working.",
@@ -8769,11 +8957,17 @@
       "exporting": "Exporting {format}…",
       "checkStatus": "Check {format} export",
       "permissionTitle": "You don't have permission to export reports.",
-      "success": "Report exported.",
+      "success": "Exported {label}.",
       "startFailed": "The export could not be started.",
-      "downloadFailed": "The export file could not be downloaded.",
-      "timedOut": "The export is taking longer than expected. Try again in a moment.",
-      "failed": "The export failed."
+      "downloadFailed": "The export of {label} could not be downloaded.",
+      "failed": "The export of {label} failed.",
+      "pdfTooLarge": "A PDF holds at most {rowLimit, number} rows. Export CSV or XLSX.",
+      "stalled": "The export of {label} couldn't be checked. It may still be running.",
+      "what": {
+        "report": "{title} ({format})",
+        "day": "{title}, {day} ({format})",
+        "range": "{title}, {from} to {to} ({format})"
+      }
     },
     "formats": {
       "csv": "CSV",
@@ -8880,6 +9074,10 @@
       "tooLarge": "{name} is larger than {max} MB.",
       "uploadFailed": "The file could not be uploaded.",
       "limitReached": "You can attach at most {max} files."
+    },
+    "copy": {
+      "done": "Copied.",
+      "failed": "Couldn't copy. Select the text and copy it instead."
     }
   },
   "errors": {

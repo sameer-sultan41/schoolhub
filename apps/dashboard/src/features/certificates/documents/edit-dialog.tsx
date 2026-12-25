@@ -136,6 +136,7 @@ function EditForm({
       onSubmit={handleSubmit}
       formError={formError}
       isPending={isPending}
+      holdOpenWhilePending
       submittingLabel={tCommon("saving")}
     >
       {isChangedElsewhere && !isPending && (
