@@ -4310,8 +4310,9 @@ export interface paths {
         put?: never;
         /**
          * Approve the current step of up to 100 documents
-         * @description Each id is decided on its own and reports its own outcome, in the order sent. An id the
-         *     caller cannot see is `not_found`, as an unknown one is.
+         * @description Each item is decided on its own and reports its own outcome, in the order sent. An id the
+         *     caller cannot see is `not_found`, as an unknown one is; a stale level is `refused` with the
+         *     code `conflict`. A repeated id keeps its first level.
          */
         post: operations["generated_documents:bulk_approve_create"];
         delete?: never;
@@ -14064,13 +14065,22 @@ export interface components {
             keep_after_verification: boolean;
         };
         DocumentApprove: {
+            /** @description The step the user saw. A document that has moved to another step is a 409. */
+            level: number;
             /** @default  */
             note: string;
         };
         DocumentBulkApprove: {
+            items: components["schemas"]["DocumentBulkApproveItem"][];
             /** @default  */
             note: string;
-            ids: string[];
+        };
+        /** @description One document to approve, with the step the user saw. */
+        DocumentBulkApproveItem: {
+            /** Format: uuid */
+            id: string;
+            /** @description The step the user saw. A document that has moved to another step is a 409. */
+            level: number;
         };
         DocumentBulkOutcome: {
             /** Format: uuid */
@@ -14088,12 +14098,16 @@ export interface components {
             expires_at: string | null;
         };
         DocumentReassign: {
+            /** @description The step the user saw. A document that has moved to another step is a 409. */
+            level: number;
             /** Format: uuid */
             assignee_user_id: string;
             /** @default  */
             reason: string;
         };
         DocumentReject: {
+            /** @description The step the user saw. A document that has moved to another step is a 409. */
+            level: number;
             /** @description Shown to whoever asked for the document. A rejection is final. */
             reason: string;
         };
@@ -30034,7 +30048,7 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": components["schemas"]["DocumentApprove"];
             };

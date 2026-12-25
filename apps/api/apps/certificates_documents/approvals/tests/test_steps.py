@@ -167,7 +167,9 @@ class ScopeTests(StepTestCase):
                 # Nothing is left for them to decide, so only the view key can show it.
                 self.assertEqual(self.approve(document, approver).status_code, status)
                 response = self.bearer_client(approver).post(
-                    f"{DOCUMENTS}:bulk-approve", {"ids": [str(document.pk)]}, format="json"
+                    f"{DOCUMENTS}:bulk-approve",
+                    {"items": [{"id": str(document.pk), "level": 2}]},
+                    format="json",
                 )
                 (row,) = self.assert_ok(response)["results"]
                 self.assertEqual(row["outcome"], outcome)
