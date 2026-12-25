@@ -9,7 +9,6 @@ from itertools import accumulate
 from typing import TYPE_CHECKING
 
 from django.db.models import Q
-from django.db.models.functions import Least
 
 from apps.transport.models import AssignmentStatus, StudentTransportAssignment
 
@@ -19,25 +18,26 @@ if TYPE_CHECKING:
 DAY = datetime.timedelta(days=1)
 
 
+def _runs_until(on: datetime.date) -> Q:
+    """Not over before ``on``: a ride's last day is its own or the session's, if sooner."""
+    return (Q(end_date__isnull=True) | Q(end_date__gte=on)) & Q(academic_session__end_date__gte=on)
+
+
 def riding_on(
     queryset: QuerySet[StudentTransportAssignment], *, on: datetime.date
 ) -> QuerySet[StudentTransportAssignment]:
     """The rides under way on a day, by their dates: one ended for a later day still counts."""
-    return queryset.filter(
-        Q(end_date__isnull=True) | Q(end_date__gte=on),
-        deleted_at__isnull=True,
-        start_date__lte=on,
-        academic_session__end_date__gte=on,
-    ).exclude(status__in=[AssignmentStatus.PENDING, AssignmentStatus.REJECTED])
+    return queryset.filter(_runs_until(on), deleted_at__isnull=True, start_date__lte=on).exclude(
+        status__in=[AssignmentStatus.PENDING, AssignmentStatus.REJECTED]
+    )
 
 
-def seat_rides() -> QuerySet[StudentTransportAssignment]:
-    """Every ride that takes a seat, requests included, with the `last_day` it does."""
+def rides_from(on: datetime.date) -> QuerySet[StudentTransportAssignment]:
+    """Every ride that takes a seat on ``on`` or later, requests included."""
     return (
         StudentTransportAssignment.objects.alive()
+        .filter(_runs_until(on))
         .exclude(status=AssignmentStatus.REJECTED)
-        # PostgreSQL's LEAST skips a null end date.
-        .annotate(last_day=Least("end_date", "academic_session__end_date"))
     )
 
 
@@ -59,17 +59,14 @@ def route_rider_counts(
     The busiest day, not the number of rides: this session's riders and those already
     assigned for the next one never share the bus. One query.
     """
-    rides = seat_rides().filter(route_id__in=route_ids, last_day__gte=from_date)
+    rides = rides_from(from_date).filter(route_id__in=route_ids)
     if to_date is not None:
         rides = rides.filter(start_date__lte=to_date)
     spans: dict[uuid.UUID, list[tuple[datetime.date, datetime.date]]] = {
         route_id: [] for route_id in route_ids
     }
-    for route_id, start, last in rides.values_list("route_id", "start_date", "last_day"):
+    rows = rides.values_list("route_id", "start_date", "end_date", "academic_session__end_date")
+    for route_id, start, end, session_end in rows:
+        last = min(end, session_end) if end else session_end
         spans[route_id].append((max(start, from_date), last))
     return {route_id: _most_at_once(taken) for route_id, taken in spans.items()}
-
-
-def rides_from(on: datetime.date) -> QuerySet[StudentTransportAssignment]:
-    """Rides and requests that are not over before ``on``: what keeps a route or stop in use."""
-    return seat_rides().filter(last_day__gte=on)

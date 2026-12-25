@@ -27,7 +27,7 @@ from apps.student_management.models import (
 )
 from apps.student_management.services import lock_student
 from apps.transport import notifications
-from apps.transport.assignments.riders import DAY, route_rider_counts, seat_rides
+from apps.transport.assignments.riders import DAY, rides_from, route_rider_counts
 from apps.transport.models import (
     AssignmentStatus,
     Route,
@@ -286,8 +286,8 @@ def _assign(student: Student, placement: _Placement) -> StudentTransportAssignme
         if not placement.replace:
             raise RideConflict(Refusal.ALREADY_RIDING)
         _leave_current(current, placement)
-    in_the_way = seat_rides().filter(
-        student=student, start_date__lte=session.end_date, last_day__gte=placement.start_date
+    in_the_way = rides_from(placement.start_date).filter(
+        student=student, start_date__lte=session.end_date
     )
     if in_the_way.exists():
         raise RideRefused(Refusal.OVERLAPS, field="start_date")
