@@ -4,6 +4,7 @@ import type { createNavigationMock } from "@/test-utils";
 import type { HrReportKind, InlineHrReport } from "@/services";
 import {
   absenceCalendarRow,
+  HR_CAMPUS_ID,
   HR_LEAVE_TYPE_ID,
   attendanceExceptionRow,
   leaveBalanceRow,
@@ -77,6 +78,19 @@ describe("HR report kinds", () => {
     await user.click(screen.getByRole("tab", { name: "Leave balances" }));
 
     expect(mockedRouter().push).toHaveBeenCalledWith(`/hr/reports/leave-balance?${RANGE}`);
+  });
+
+  it("keeps the organisation filters but not the range when the staff history opens", async () => {
+    stubHrReportServices(`/hr/reports/leave-register?${RANGE}&campus=${HR_CAMPUS_ID}`);
+    asUser("hr.staff-history.view", "staff.staff.view");
+    runHrReport.mockResolvedValue({ kind: "leave-register", rows: [leaveRegisterRow()] });
+    const user = await renderHrReports();
+
+    await user.click(screen.getByRole("tab", { name: "Staff history" }));
+
+    expect(mockedRouter().push).toHaveBeenCalledWith(
+      `/hr/reports/staff-history?campus=${HR_CAMPUS_ID}`,
+    );
   });
 
   it.each([

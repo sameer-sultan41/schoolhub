@@ -1515,6 +1515,7 @@ def decide_leave_step(
     note: str | None = None,
     eligibility: Callable[[LeaveApproval, LeaveRequest, uuid.UUID], None] | None = None,
     on_step_current: Callable[[LeaveApproval, LeaveRequest], None] | None = None,
+    expected_level: int | None = None,
 ) -> LeaveRequest:
     """One step of §7.2's chain. Approving the last step approves the request.
 
@@ -1535,10 +1536,13 @@ def decide_leave_step(
     `eligibility` replaces the student escalation-scope rule with the caller's own
     check (it raises to refuse). `on_step_current` runs each time the pointer moves
     onto a step, and may mark it `skipped`; the pointer then moves on past it.
+    `expected_level` is the step the caller saw; a request that has moved on is a 409.
     """
     request = LeaveRequest.objects.select_for_update().get(pk=request.pk)
     if request.status != LeaveStatus.PENDING:
         raise Conflict(f"This request was already {request.status}.")
+    if expected_level is not None:
+        assert_step_level(request=request, expected_level=expected_level)
     if request.submitted_by == approver_id:
         raise DomainRuleViolation(
             {"approver_id": "An approver cannot decide a request they submitted (§11)."}
@@ -1598,6 +1602,14 @@ def decide_leave_step(
         _notify_leave_decision(request=request)
 
     return request
+
+
+def assert_step_level(*, request: LeaveRequest, expected_level: int) -> None:
+    """Refuse a decision made on a step the request has already moved past (409)."""
+    if request.current_approval_level != expected_level:
+        raise Conflict(
+            f"This request has moved to step {request.current_approval_level}; reload it."
+        )
 
 
 def move_to_next_pending_step(

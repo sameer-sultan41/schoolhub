@@ -24,6 +24,7 @@ export const StaffLeaveRequestsService = {
 export type {
   StaffLeaveAdminDecisionInput,
   StaffLeaveApprovalRecord,
+  StaffLeaveBulkItem,
   StaffLeaveBulkOutcome,
   StaffLeaveBulkOutcomeRecord,
   StaffLeaveCoverageRisk,

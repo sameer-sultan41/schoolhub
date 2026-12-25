@@ -31,7 +31,10 @@ import {
   STAFF_LEAVE_NOTE_MAX_LENGTH,
   STAFF_LEAVE_QUERY_MODULE,
 } from "@/services/modules/staff-leave-requests/staff-leave-requests-constant";
-import { isBulkItemDecided } from "@/services/modules/staff-leave-requests/staff-leave-requests-helper";
+import {
+  isBulkItemDecided,
+  toStaffLeaveBulkItems,
+} from "@/services/modules/staff-leave-requests/staff-leave-requests-helper";
 import {
   createStaffLeaveNoteSchema,
   type StaffLeaveNoteFormValues,
@@ -92,7 +95,7 @@ export function BulkApproveDialog({ requests, open, onOpenChange }: BulkApproveD
     form,
     mutationFn: (values: StaffLeaveNoteFormValues) =>
       Services.staffLeaveRequests.bulkApproveStaffLeave(
-        requests.map((request) => request.id),
+        toStaffLeaveBulkItems(requests),
         values.note,
       ),
     knownFields: STAFF_LEAVE_DECISION_ERROR_FIELDS,
