@@ -9,15 +9,18 @@ from django.db.models import Value
 from django.db.models.functions import Replace, Upper
 from django.http import Http404
 
+from apps.transport.assignments.riders import route_rider_counts
 from apps.transport.maintenance.services import cancel_for_retirement
-from apps.transport.models import Vehicle, VehicleStatus
+from apps.transport.models import Route, Vehicle, VehicleStatus
 from apps.transport.scope import CampusCheck
 from apps.transport.uploads import VEHICLE_DOCUMENT
 from core.api.exceptions import Conflict, DomainRuleViolation
 from core.files.models import File
 from core.files.services import assert_file_usable, get_download_url, servable_file
+from core.tenancy.dates import local_date_for
 
 DUPLICATE_REGISTRATION = "Another vehicle in the fleet already has this registration number."
+TOO_FEW_SEATS = "{route} has {riders} riders. Move some of them, or change its vehicle, first."
 RETIRED_IS_FINAL = "A retired vehicle cannot be changed."
 
 DOCUMENT_FIELDS = ("registration_file", "insurance_file")
@@ -58,6 +61,19 @@ def _assert_documents_usable(
         )
 
 
+def _assert_seats_enough(vehicle: Vehicle, capacity: int) -> None:
+    """Every route a locked vehicle runs still fits. Assigning locks the vehicle too."""
+    names = dict(
+        Route.objects.alive().filter(vehicle=vehicle).order_by("name").values_list("pk", "name")
+    )
+    riders = route_rider_counts(list(names), from_date=local_date_for(vehicle.tenant_id))
+    for route_id, name in names.items():
+        if riders[route_id] > capacity:
+            raise DomainRuleViolation(
+                {"capacity": TOO_FEW_SEATS.format(route=name, riders=riders[route_id])}
+            )
+
+
 def _lock(vehicle: Vehicle, assert_reach: CampusCheck) -> Vehicle:
     """The live row under a lock, checked on the campus it is on now."""
     locked = Vehicle.objects.select_for_update().alive().filter(pk=vehicle.pk).first()
@@ -85,6 +101,8 @@ def update_vehicle(
     if "registration_no" in data:
         _assert_registration_free(data["registration_no"], exclude=locked.pk)
     _assert_documents_usable(data, actor_id=actor_id, vehicle=locked)
+    if data.get("capacity", locked.capacity) < locked.capacity:
+        _assert_seats_enough(locked, data["capacity"])
 
     changed = dict(data)
     for date_field, stage_field in ALERT_STAGE_OF.items():

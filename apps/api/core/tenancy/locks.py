@@ -34,6 +34,8 @@ class AdvisoryLockNamespace(IntEnum):
     # Everything that touches one staff member's leave: submit, decide, cancel, adjust, accrue,
     # year close (hr_leave). The key is the staff member's id.
     HR_LEAVE = 6
+    # A school's student charges: every invoice run raises and bills them in turn (fees_finance).
+    STUDENT_CHARGES = 7
 
 
 def advisory_lock_key(key: uuid.UUID) -> int:

@@ -8,6 +8,7 @@ from core.rbac.registry import registry
 SETTINGS_MANAGERS = ("transport_manager", "school_admin")
 FLEET_MANAGERS = ("transport_manager",)
 FLEET_VIEWERS = ("transport_manager", "school_admin")
+ASSIGNMENT_APPROVERS = ("school_admin", "school_owner")
 
 registry.register(
     "transport.settings.view",
@@ -43,6 +44,22 @@ registry.register(
     "transport.route.update", "Edit routes and stops; allocate vehicle and crew.", FLEET_MANAGERS
 )
 registry.register("transport.route.delete", "Delete routes.", FLEET_MANAGERS)
+
+registry.register(
+    "transport.assignment.view",
+    "View student rides: a family its own, a driver their route's, a manager or approver all.",
+    ("transport_manager", "transport_staff", *ASSIGNMENT_APPROVERS, "guardian", "student"),
+)
+registry.register(
+    "transport.assignment.assign",
+    "Assign students to routes, end their rides and delete mistakes.",
+    FLEET_MANAGERS,
+)
+registry.register(
+    "transport.assignment.approve",
+    "Approve or reject a requested ride; never one's own request.",
+    ASSIGNMENT_APPROVERS,
+)
 
 registry.register(
     "transport.maintenance.view", "View vehicle maintenance and its costs.", FLEET_MANAGERS

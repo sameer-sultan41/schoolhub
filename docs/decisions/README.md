@@ -76,6 +76,7 @@ fails when the decision is violated. If nothing does, write `review only` — an
 | [0051](0051-stale-action-version-conflict.md) | An action on a record that moves through steps sends the version the user saw, and a stale one gets 409 | Accepted | `hr_leave/leave_requests/tests/test_endpoints.py`, `attendance/tests/test_leave_api.py` (stale `level` → 409) |
 | [0045](0045-library-fines-and-clearance.md) | The library's boundary with finance, students and staff: `paid` is read from finance, never stored; fines go through finance services; clearance checks and exit handlers go through registries; open loans block withdrawal and staff exit but not transfer or graduation | Accepted | Planned: tests in the circulation and fines PRs of the library plan |
 | [0046](0046-module-expenses.md) | Modules hand finance a submitted expense, once per source record | Accepted | `expenses_source_unique` and `expenses_source_is_complete` on `expenses`; `fees_finance/tests/test_module_expenses.py`, `test_cross_tenant.py` (receipt route) |
+| [0052](0052-student-charges.md) | Other modules charge a student through a pending charge that the normal invoice run bills | Accepted | `student_charges_source_month_unique` on `student_charges`; `fees_finance/tests/test_student_charges.py`, `test_student_charge_api.py`, `test_cross_tenant.py` |
 
 "Planned" items land in the stacked PRs described in
 [`../superpowers/specs/2026-09-26-engineering-standards-and-agent-workflow-design.md`](../superpowers/specs/2026-09-26-engineering-standards-and-agent-workflow-design.md);

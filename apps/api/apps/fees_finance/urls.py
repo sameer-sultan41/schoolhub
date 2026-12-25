@@ -35,6 +35,8 @@ from apps.fees_finance.views import (
     ReceiptViewSet,
     RefundViewSet,
     ScholarshipViewSet,
+    StudentChargeInvoiceViewSet,
+    StudentChargeViewSet,
     StudentLedgerView,
     VoucherCollectionImportViewSet,
 )
@@ -49,6 +51,7 @@ router.register("fee-invoices", FeeInvoiceViewSet, basename="fee-invoices")
 router.register("discounts", DiscountViewSet, basename="discounts")
 router.register("scholarships", ScholarshipViewSet, basename="scholarships")
 router.register("fines", FineViewSet, basename="fines")
+router.register("student-charges", StudentChargeViewSet, basename="student-charges")
 router.register("payments", PaymentViewSet, basename="payments")
 router.register("receipts", ReceiptViewSet, basename="receipts")
 router.register("refunds", RefundViewSet, basename="refunds")
@@ -102,6 +105,16 @@ urlpatterns = [
         "fines/<uuid:pk>:waive",
         FineViewSet.as_view({"post": "waive"}),
         name="fines-waive",
+    ),
+    path(
+        "student-charges/<uuid:pk>:waive",
+        StudentChargeViewSet.as_view({"post": "waive"}),
+        name="student-charges-waive",
+    ),
+    path(
+        "students/<uuid:pk>:invoice-charges",
+        StudentChargeInvoiceViewSet.as_view({"post": "invoice_charges"}),
+        name="students-invoice-charges",
     ),
     # Online payments (ADR-0034). The two `non_atomic_requests` routes call the
     # provider, which must hold no transaction: each opens its own steps.

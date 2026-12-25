@@ -471,6 +471,9 @@ SPECTACULAR_SETTINGS = {
         "RouteShiftEnum": "apps.transport.models.RouteShift",
         "RouteUncoveredReasonEnum": "apps.transport.routes.allocation.UncoveredReason",
         "RouteStopWarningEnum": "apps.transport.route_stops.services.StopWarning",
+        "TransportAssignmentStatusEnum": "apps.transport.models.AssignmentStatus",
+        "TransportBulkOutcomeEnum": "apps.transport.assignments.services.BulkResult",
+        "TransportRefusalEnum": "apps.transport.assignments.services.Refusal",
         "ExamStatusEnum": "apps.examinations.models.ExamStatus",
         "ExamTypeEnum": "apps.examinations.models.ExamType",
         "GradingScaleTypeEnum": "apps.examinations.models.ScaleType",
@@ -515,6 +518,7 @@ SPECTACULAR_SETTINGS = {
         "ScholarshipStatusEnum": "apps.fees_finance.models.ScholarshipStatus",
         "FineTypeEnum": "apps.fees_finance.models.FineType",
         "FineStatusEnum": "apps.fees_finance.models.FineStatus",
+        "StudentChargeStatusEnum": "apps.fees_finance.models.StudentChargeStatus",
         "PaymentMethodEnum": "apps.fees_finance.models.PaymentMethod",
         "PaymentStatusEnum": "apps.fees_finance.models.PaymentStatus",
         "RefundStatusEnum": "apps.fees_finance.models.RefundStatus",
@@ -679,6 +683,7 @@ CELERY_TASK_ROUTES = {
     # lane for the reason attendance's absence alert does.
     "apps.fees_finance.tasks.notify_payment_received": {"queue": "transactional"},
     "apps.fees_finance.tasks.notify_refund_status": {"queue": "transactional"},
+    "apps.fees_finance.tasks.notify_invoice_issued": {"queue": "transactional"},
     # The three result announcements are the opposite: a student waiting on a
     # result, and an approver blocking every downstream step.
     "apps.examinations.tasks.notify_results_pending_approval": {"queue": "transactional"},
@@ -730,6 +735,7 @@ CELERY_TASK_ROUTES = {
     "apps.admissions.tasks.notify_decision_pending": {"queue": "transactional"},
     "apps.admissions.tasks.notify_decision_outcome": {"queue": "transactional"},
     "apps.admissions.tasks.send_tracking_link": {"queue": "transactional"},
+    "apps.transport.tasks.send_ride_confirmations": {"queue": "transactional"},
 }
 # An unrouted task goes to a queue the workers consume. Celery's own default, "celery",
 # is consumed by nothing here, so an unrouted task would wait on it forever.

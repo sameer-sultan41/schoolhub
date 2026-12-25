@@ -20,6 +20,7 @@ from __future__ import annotations
 import calendar
 import datetime
 import uuid
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass, field
 from decimal import Decimal
 
@@ -29,6 +30,7 @@ from apps.fees_finance.models import (
     GrantValueType,
     InvoiceLineSource,
     ScholarshipStatus,
+    StudentCharge,
 )
 from core.money import ZERO, quantize_money
 
@@ -48,6 +50,8 @@ class DraftLine:
     source_type: str
     source_id: uuid.UUID | None = None
     discount_amount: Decimal = ZERO
+    # An earlier invoice already gave this month the head's own fixed discounts.
+    fixed_discount_given: bool = False
 
 
 @dataclass
@@ -154,6 +158,21 @@ def proration_factor(
     return Decimal(charged_days) / Decimal(total_days)
 
 
+def month_end(month: datetime.date) -> datetime.date:
+    """The last day of ``month``'s calendar month."""
+    return month.replace(day=calendar.monthrange(month.year, month.month)[1])
+
+
+def month_starts(start: datetime.date, end: datetime.date) -> list[datetime.date]:
+    """The first day of every calendar month ``start`` to ``end`` touches, both inclusive."""
+    months: list[datetime.date] = []
+    month = start.replace(day=1)
+    while month <= end:
+        months.append(month)
+        month = month_end(month) + datetime.timedelta(days=1)
+    return months
+
+
 def _grant_amount(*, value_type: str, value: Decimal, base: Decimal) -> Decimal:
     if value_type == GrantValueType.PERCENT:
         return quantize_money(base * value / Decimal("100"))
@@ -248,6 +267,9 @@ def apply_grants(
                 discount=discount, on_date=on_date, fee_head_id=line.fee_head_id
             ):
                 continue
+            own_head = discount.fee_head_id is not None
+            if budget is not None and own_head and line.fixed_discount_given:
+                continue
             remaining = line.amount - line.discount_amount
             if remaining <= ZERO:
                 continue
@@ -263,6 +285,22 @@ def apply_grants(
     return quantize_money(total)
 
 
+def _without_fixed_all_heads(*, discounts: list, scholarships: list) -> tuple[list, list]:
+    """The grants an invoice holding only charges may use (ADR-0052).
+
+    A fixed grant on every head is spent on the month's fee invoice; applying it to a second
+    invoice would give it twice.
+    """
+    return (
+        [
+            discount
+            for discount in discounts
+            if discount.discount_type != GrantValueType.FIXED or discount.fee_head_id is not None
+        ],
+        [award for award in scholarships if award.coverage_type != GrantValueType.FIXED],
+    )
+
+
 def build_draft(
     *,
     schedules: list,
@@ -275,12 +313,18 @@ def build_draft(
     term_end: datetime.date | None = None,
     enrolled_from: datetime.date | None = None,
     head_names: dict[uuid.UUID, str] | None = None,
+    charges: Sequence[StudentCharge] = (),
+    charged_months: Collection[tuple[uuid.UUID, datetime.date]] = (),
 ) -> DraftInvoice:
     """Compute one student's invoice for one period. No queries.
 
     Fines are folded in at full value and are never prorated or discounted: a
     late-payment or library charge is a fixed penalty, and reducing it with a
     sibling discount would be a policy nobody wrote down.
+
+    Charges raised by other modules are already priced for their month, so they are not
+    prorated, but grants reduce them like any other fee. `charged_months` holds the (fee head,
+    month) pairs an earlier invoice charged: a head's own fixed discount is not given again there.
     """
     names = head_names or {}
     draft = DraftInvoice()
@@ -319,6 +363,22 @@ def build_draft(
         due_dates.append(
             due_date_for(schedule=schedule, period_start=period_start, term_end=term_end)
         )
+
+    if charges and not draft.lines:
+        discounts, scholarships = _without_fixed_all_heads(
+            discounts=discounts, scholarships=scholarships
+        )
+    draft.lines.extend(
+        DraftLine(
+            fee_head_id=charge.fee_head_id,
+            description=charge.description,
+            amount=charge.amount,
+            source_type=InvoiceLineSource.CHARGE,
+            source_id=charge.pk,
+            fixed_discount_given=(charge.fee_head_id, charge.period_start) in charged_months,
+        )
+        for charge in charges
+    )
 
     draft.discount_total = apply_grants(
         lines=draft.lines,

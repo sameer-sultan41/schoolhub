@@ -21,12 +21,14 @@ from apps.transport.tests.factories import (
 from core.rbac.registry import registry
 from core.tenancy.context import tenant_context
 
+RIDES = "/api/v1/student-transport-assignments"
 READS = (
     "/api/v1/transport-settings",
     "/api/v1/transport-settings/fee-heads",
     "/api/v1/vehicles",
     "/api/v1/drivers",
     "/api/v1/routes",
+    RIDES,
     "/api/v1/transport-settings/expense-categories",
     "/api/v1/vehicle-maintenance",
     "/api/v1/vehicle-maintenance/expense-categories",
@@ -36,7 +38,9 @@ READS = (
 class TransportAccessTests(TransportAPITestCase):
     def setUp(self) -> None:
         super().setUp()
-        self.allow(*(spec.key for spec in registry.for_module("transport")))
+        self.allow(
+            "students.student.view", *(spec.key for spec in registry.for_module("transport"))
+        )
 
     def test_every_route_is_refused_while_the_module_is_off(self) -> None:
         disable_feature(self.tenant, "module.transport")
@@ -54,6 +58,12 @@ class TransportAccessTests(TransportAPITestCase):
             self.client.post(f"/api/v1/routes/{row}:reorder-stops", {}, format="json"),
             self.client.get(f"/api/v1/routes/{row}/route-stops"),
             self.client.post(f"/api/v1/routes/{row}/route-stops", {}, format="json"),
+            self.client.post(f"/api/v1/students/{row}:assign-transport", {}, format="json"),
+            self.client.post(f"{RIDES}:bulk-assign", {}, format="json"),
+            self.client.post(f"{RIDES}/{row}:end", {}, format="json"),
+            self.client.post(f"{RIDES}/{row}:approve", {}, format="json"),
+            self.client.post(f"{RIDES}/{row}:reject", {}, format="json"),
+            self.client.delete(f"{RIDES}/{row}"),
             self.client.post("/api/v1/vehicle-maintenance", {}, format="json"),
             self.client.patch(f"/api/v1/vehicle-maintenance/{row}", {}, format="json"),
             self.client.post(f"/api/v1/vehicle-maintenance/{row}:start", {}, format="json"),

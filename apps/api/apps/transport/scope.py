@@ -14,8 +14,22 @@ from django.db.models import Q
 from django.http import Http404
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
-from apps.transport.models import Driver, DriverStatus, Route, Vehicle
-from core.rbac.permissions import RbacUser, ScopeKwargs, assert_campus_in_reach, scope_queryset
+from apps.student_management.models import Student
+from apps.student_management.services import STUDENT_SCOPE
+from apps.transport.models import (
+    Driver,
+    DriverStatus,
+    Route,
+    StudentTransportAssignment,
+    Vehicle,
+)
+from core.rbac.permissions import (
+    RbacUser,
+    ScopeKwargs,
+    assert_campus_in_reach,
+    is_restricted_principal,
+    scope_queryset,
+)
 
 if TYPE_CHECKING:
     from django.db.models import QuerySet
@@ -24,11 +38,20 @@ VEHICLE_VIEW = "transport.vehicle.view"
 DRIVER_VIEW = "transport.driver.view"
 ROUTE_VIEW = "transport.route.view"
 ROUTE_UPDATE = "transport.route.update"
+ASSIGNMENT_VIEW = "transport.assignment.view"
+ASSIGNMENT_ASSIGN = "transport.assignment.assign"
+ASSIGNMENT_APPROVE = "transport.assignment.approve"
+STUDENT_VIEW = "students.student.view"
 
 # A vehicle or route with no campus is shared, so a campus-scoped reader still sees it.
 SHARED_CAMPUS_SCOPE: ScopeKwargs = {
     "own_field": None,
     "campus_field": "campus_id",
+    "campus_allows_null": True,
+}
+ASSIGNMENT_SCOPE: ScopeKwargs = {
+    "own_field": None,
+    "campus_field": "route__campus_id",
     "campus_allows_null": True,
 }
 DRIVER_SCOPE: ScopeKwargs = {
@@ -59,6 +82,33 @@ def narrow_routes(queryset: QuerySet[Route], user: RbacUser) -> QuerySet[Route]:
         | Q(driver__status=DriverStatus.ACTIVE, driver__staff__user_id=user.pk)
         | Q(attendant__status=DriverStatus.ACTIVE, attendant__staff__user_id=user.pk)
     )
+
+
+def narrow_assignments(
+    queryset: QuerySet[StudentTransportAssignment], user: RbacUser
+) -> QuerySet[StudentTransportAssignment]:
+    """A family's own rides; for staff, the rides they manage or decide, and their own route's."""
+    if user is None or user.pk is None:
+        return queryset.none()
+    if is_restricted_principal(user):
+        return StudentTransportAssignment.filter_owned_by_user(queryset, user)
+    visible = Q(
+        route__driver__status=DriverStatus.ACTIVE, route__driver__staff__user_id=user.pk
+    ) | Q(route__attendant__status=DriverStatus.ACTIVE, route__attendant__staff__user_id=user.pk)
+    for key in (ROUTE_UPDATE, ASSIGNMENT_ASSIGN, ASSIGNMENT_APPROVE):
+        managed = scope_queryset(
+            StudentTransportAssignment.objects.alive(), user, permission=key, **ASSIGNMENT_SCOPE
+        )
+        visible |= Q(pk__in=managed.values("pk"))
+    return queryset.filter(visible)
+
+
+def assignable_students(user: RbacUser) -> QuerySet[Student]:
+    """The students the caller may both read and put on a route."""
+    students = scope_queryset(
+        Student.objects.alive(), user, permission=STUDENT_VIEW, **STUDENT_SCOPE
+    )
+    return scope_queryset(students, user, permission=ASSIGNMENT_ASSIGN, **STUDENT_SCOPE)
 
 
 def reachable_routes(user: RbacUser, permission: str | None = None) -> QuerySet[Route]:

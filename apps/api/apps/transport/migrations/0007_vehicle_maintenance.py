@@ -11,7 +11,7 @@ class Migration(migrations.Migration):
         ('fees_finance', '0014_expense_source'),
         ('inventory_assets', '0002_rls_policies'),
         ('tenancy', '0013_merge_module_settings'),
-        ('transport', '0004_routes_rls'),
+        ('transport', '0006_student_transport_assignments_rls'),
     ]
 
     operations = [

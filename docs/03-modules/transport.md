@@ -37,8 +37,9 @@ Permissions follow the RBAC model in [`auth-and-rbac.md`](../02-architecture/aut
 | `transport.vehicle.view/create/update/delete` | Fleet management; `:retire` needs `delete` | `transport_manager` (view also `school_admin`) |
 | `transport.driver.view/create/update` | Driver records (license, verification) | `transport_manager`, `hr_staff` (view) |
 | `transport.route.view/create/update/delete` | Routes, stops and allocation (`update`) | `transport_manager`; view: `transport_staff` (own routes only, §20) |
-| `transport.assignment.assign` | Assign/withdraw students to routes/stops | `transport_manager` |
-| `transport.assignment.view` | View assignments/manifests | `transport_manager`, `transport_staff` (scope `own`), `guardian` (scope `own`) |
+| `transport.assignment.assign` | Assign students to routes, end their rides, delete mistakes. Also needs `students.student.view` | `transport_manager` |
+| `transport.assignment.approve` | Approve or reject a requested ride, never one's own request | `school_admin`, `school_owner` |
+| `transport.assignment.view` | View rides, narrowed by who is asking (§20) | `transport_manager`, `transport_staff` (own routes), `school_admin`, `school_owner`, `guardian` (own children), `student` (own) |
 | `transport.maintenance.view/create/update` | Maintenance scheduling and logging; `:start`, `:complete` and `:cancel` need `update` | `transport_manager` |
 | `transport.report.view/export` | Transport reports | `transport_manager`, `school_admin`, `school_owner` |
 | `transport.settings.view/update` | Transport settings (part-month rule, assignment approval, fee head). Changing the approval switch also needs `school.settings.update` | `transport_manager`, `school_admin` |
@@ -110,17 +111,18 @@ Actors: `transport_manager` (assign), fees-finance (billing, proration policy). 
 
 - `registration_no` unique per tenant; `drivers.staff_id` unique per tenant (one driver record per staff member); license expiry must be future-dated on activation.
 - Route stop `sequence` unique within a route; pickup/drop times must be ordered along the sequence (warning, not hard block — recommendation).
-- One **active** assignment per student at a time; assignment stop must belong to the assigned route; active assignments ≤ vehicle capacity (hard block, waitlist otherwise).
+- One active assignment, and one pending request, per student and session; an assignment's stops must belong to the assigned route; riders on any one day ≤ vehicle capacity (hard block; no waitlist).
 - A vehicle `in_maintenance`/`retired` cannot be a route's current vehicle; a driver on approved leave cannot be the route's driver for those dates.
-- Assignments are session-bound (`academic_sessions`); ending an assignment requires an end date ≥ start date; billing proration delegated to fees-finance rules.
+- Assignments are session-bound (`academic_sessions`); ending an assignment requires an end date ≥ start date; part months are priced by `transport/billing.py` (§20). An invoiced ride cannot be deleted (422).
 - Maintenance cost posting is idempotent (one finance expense per maintenance row).
 
 ## 12. Notifications
 
 | Event | Recipients | Channels | Template ref |
 | ----- | ---------- | -------- | ------------ |
-| Assignment confirmed / changed / ended | Guardian, student | email, push, in-app | `transport.assignment-confirmed` |
-| Route/stop timing change | Affected guardians, `transport_staff` | push, SMS | `transport.route-changed` |
+| Ride confirmed (assigned, or approved when the school approves rides) | Guardian, student | in-app, email | `transport.assignment-confirmed` |
+| Ride ended | Guardian, student | in-app, email | `transport.assignment-ended` |
+| A stop time, the stop list or the shift changed | That route's riders, today's and those starting later: guardian, student | in-app, email | `transport.route-changed` |
 | Insurance/fitness/license expiring (T-30/T-7) | `transport_manager`, `school_admin` | in-app, email | `transport.compliance-expiry` |
 | Maintenance due / vehicle down | `transport_manager` | in-app, email | `transport.vehicle-maintenance-due` |
 | Trip delay/incident report | Affected guardians | push, SMS | `transport.trip-alert` |
@@ -163,7 +165,7 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md).
 - `GET/POST /api/v1/vehicles` · `PATCH /api/v1/vehicles/{id}` · `POST /api/v1/vehicles/{id}:retire` · `GET /api/v1/vehicles/{id}/registration-file:download` · `GET /api/v1/vehicles/{id}/insurance-file:download` — filters: `status`, `vehicle_type`, `campus_id`, `insurance_expiry__lte`, `fitness_expiry__lte`
 - `GET/POST/PATCH /api/v1/drivers` — filters: `status`, `transport_role`, `campus_id`, `license_expiry__lte`
 - `GET/POST/PATCH/DELETE /api/v1/routes` · `GET/POST /api/v1/routes/{id}/route-stops` · `GET/PATCH/DELETE /api/v1/routes/{id}/route-stops/{stop_id}` · `POST /api/v1/routes/{id}:reorder-stops` · `POST /api/v1/routes/{id}:allocate` (vehicle, driver and attendant; audited) — route filters: `status`, `shift`, `campus_id`, `vehicle_id`
-- `GET /api/v1/student-transport-assignments?route_id=…&status=active` · `POST /api/v1/students/{id}:assign-transport` · `POST /api/v1/student-transport-assignments/{id}:end`
+- `POST /api/v1/students/{id}:assign-transport` · `POST /api/v1/student-transport-assignments:bulk-assign` · `GET /api/v1/student-transport-assignments` · `GET/DELETE /api/v1/student-transport-assignments/{id}` · `POST /api/v1/student-transport-assignments/{id}:end` · `:approve` · `:reject` — filters: `riding_on` (a date), `route_id`, `stop_id`, `student_id`, `academic_session_id`, `status`
 - `GET/POST/PATCH /api/v1/vehicle-maintenance` · `POST /api/v1/vehicle-maintenance/{id}:start` · `POST /api/v1/vehicle-maintenance/{id}:complete` (submits the expense; `Idempotency-Key` required) · `POST /api/v1/vehicle-maintenance/{id}:cancel` · `GET /api/v1/vehicle-maintenance/expense-categories` — filters: `status`, `maintenance_type`, `vehicle_id`, `campus_id`, `next_due_on__lte`, `performed_on__gte`, `performed_on__lte`
 - `GET/PATCH /api/v1/transport-settings` · `GET /api/v1/transport-settings/fee-heads` and `/expense-categories` (the active transport heads and expense categories the settings form offers)
 - `GET /api/v1/routes/{id}/manifest` — PDF/JSON manifest (drivers: own route only)
@@ -206,6 +208,7 @@ Plan: [`2026-12-25-transport.md`](../superpowers/plans/2026-12-25-transport.md).
   - `part_month`: `daily` (default) charges a part month by days ridden; `full_month` charges all of it.
   - `require_approval`: off by default. Changing it also needs `school.settings.update`, because it is a check on the transport manager.
   - `fee_head_id`: the active transport-category fee head riders are billed under. While it is null, nobody is billed.
+  - `billing_starts_on`: the first of the first month riders are billed for. It becomes the current month (school's timezone) when a fee head is first set, and changing or clearing the head later leaves it. Any date sent is stored as the first of its month. It can be moved, not removed (422).
 - **`/transport-settings/fee-heads`** lists the heads to choose from, because a transport manager cannot read `/fee-heads`. It is empty while fees-finance is off.
 - **`/vehicles`** is the fleet register.
   - Registration numbers are unique per school among vehicles that are not retired, ignoring case and spaces (409).
@@ -234,6 +237,63 @@ Plan: [`2026-12-25-transport.md`](../superpowers/plans/2026-12-25-transport.md).
   - One vehicle or driver may serve several routes, for consecutive runs.
   - Vehicle and crew ids resolve within what the caller may read.
 - **`uncovered_reasons`** on every route says why it cannot run today, such as `no_vehicle` or `driver_on_leave`. An inactive route has none.
+
+### Built (PR C: assignments)
+
+- **Who rides is decided by dates, not `status`** (`assignments/riders.py`). A ride runs from `start_date` to the earlier of `end_date` and the session's last day. `:end` sets `ended` at once, but the student rides, and holds the seat, until `end_date`. Use `?riding_on=<date>` for a day's riders.
+- **Assigning** needs an active student, enrolled in that session, and an active route. A route with a campus takes only that campus's students; one without takes anyone.
+  - A new ride is refused (409) while the student has an active ride or a pending request in that session. `replace: true` ends the current ride the day before the new one starts, so the new start must be later than the old one. A replaced request is rejected.
+  - A replacement is refused (409) when the current ride is on a route the caller may not change.
+- **Seats** are a hard block. Pending requests hold one. The count is the route's busiest day over the new ride's dates, shown as `rider_count` on the route from today on. A route with no vehicle has no cap.
+  - A start date in the past is checked for seats only from today: nobody can take back the seats of days already ridden.
+  - A ride and its pending replacement each hold a seat. On the same route the student counts once.
+  - A vehicle's `capacity` cannot drop below the riders of any route it runs, and `:allocate` refuses a vehicle too small for the route.
+- **`:bulk-assign`** takes up to 100 students for one route and stop, in id order, each on its own. Every student gets `assigned`, `refused` with a `code`, or `not_found`. A fault they all share, such as an inactive route, refuses the request.
+- **Approval** applies while `require_approval` is on: a new ride is `pending` until someone else holding `transport.assignment.approve` decides it. The person who asked gets 403. Switching the setting off leaves pending requests to be decided.
+  - **A late approval starts the ride that day**, so a family is never billed for days before it.
+  - **A replacement waits.** The running ride stays `active` until its replacement (`replaces_id`) is approved, so a late or rejected request never leaves a child without transport. Approving ends the old ride the day before the new one starts. Rejecting leaves the old ride untouched, and approving still works if it was ended or deleted meanwhile.
+  - **Approving checks again** that the route is active and serves the student's campus, and that the student is still enrolled (422). Rejecting is always possible.
+  - An approver who may not change the old ride's route cannot approve the replacement (409).
+- **`:end`** sets the last day. An ended ride can only be cut shorter. **`DELETE`** removes a ride entered by mistake and tells nobody.
+- **In use.** A stop or route with a ride or request that is not over cannot be deleted (409).
+- **Who sees which ride** (`narrow_assignments`). Families see their own, by the portal-access rules of student-management, without `decision_note` or `created_by`. A driver or attendant sees their own routes' riders. Holders of `transport.route.update`, `transport.assignment.assign` or `transport.assignment.approve` see every ride within that key's scope.
+- **Leaving the school** (withdrawal, outgoing transfer, graduation or deletion) makes today the last day, even of a ride already ended for a later date. A ride that has not started is removed and a pending request is rejected. Transport never blocks a withdrawal, and an inter-campus transfer keeps the ride.
+- **Notices** go out after the change commits, so a failed one never undoes it. Guardians need portal access and `receives_communications`. Renaming a route or stop, or changing a fee, sends nothing.
+  - Ride confirmations are sent by a worker (`transport/tasks.py`); a retry skips the rides already announced.
+  - A route change is told to today's riders and to those whose active ride starts later.
+- **Lock order** for every write: student, routes by id, vehicle, assignment. "Built (PR D: billing)" below adds the invoice run.
+
+### Built (PR D: billing)
+
+- **`transport/billing.py`** works out what a month of riding costs. It makes no queries.
+  - `month_amounts` prices each of a student's rides in one month. `daily` charges the days ridden out of the days in the month, both ends included, with the month cut to the session's dates. `full_month` charges the earliest ride in full and the others nothing.
+  - `new_charges` limits new charges to what the month's rides owe minus what was already charged. The last uncharged ride of the month takes all that is left.
+- **Finance's side**: `student_charges`, the hook in the invoice run, waiving and billing one student now ([`fees-finance.md`](fees-finance.md) §20 "Built (student charges)", [ADR-0052](../decisions/0052-student-charges.md)).
+- **`transport/charges.py`** is transport's charge source, called by every invoice run and by `:invoice-charges`. It raises one charge per ride and month, billed as the line `Transport: <route>, <month>`.
+  - Nothing is billed while `module.transport` is off, or while the fee head is unset, inactive or deleted. A charge left pending by a cancelled invoice then stays pending.
+  - No month before `billing_starts_on` is charged: not in a run, not caught up, not by `:invoice-charges`. Moving it back lets the next run catch up the months between; moving it forward cancels pending charges from before it. While it is null (a head chosen before the setting existed), only the run's own months are billed.
+  - The price is the pickup stop's fee, else the route's, read during the run and stored on the charge. No price means no charge.
+  - A run bills its own months. It also bills an earlier month the student was invoiced for before the ride became active (`activated_at`). So a ride assigned or approved after the invoice is caught up. A fee set late is not back-billed, and a month the school never invoiced is not billed. A charge released by a cancelled invoice is still due, even if another invoice for its month came later.
+  - A month is never billed above what its rides add up to. A ride already charged counts at its stored price, and a waived charge counts as charged. A route change after the invoice bills only the difference. If the first invoice is then cancelled and run again, it bills the rest of the month.
+  - Only rides that are not `pending` or `rejected` are billed, by their dates. An active ride is billed while a request to replace it waits. A pending charge of a removed ride is canceled by the next run or `:invoice-charges` for that student.
+  - A fixed discount on the transport head is given once a month, not again on a later charge for the same month.
+- **A ride ended after its invoice** gets no credit. The charge keeps its amount and the difference will show in the reconciliation report (PR E).
+- **Sessions.** A ride belongs to one session and is billed only for that session's days. When one session ends and the next starts in the same calendar month, each bills its own part at the full month's price, as tuition does.
+- **Deleting a ride** is refused (422) once a charge for it is invoiced: end it, or cancel the invoice first. A pending charge is canceled with the ride. A waived one stays as the record of what was forgiven, and still counts as charged for that month. An exit removes a ride that has not started even if a term run has billed it; that charge also still counts.
+- **Lock order.** Every path takes a subset of this, in this order:
+
+  | # | Lock | Invoice run | Assign, replace, `:bulk-assign` | `:approve` | `:end`, `:reject`, delete, exit |
+  | - | ---- | ----------- | ------------------------------- | ---------- | ------------------------------- |
+  | 1 | The school's `STUDENT_CHARGES` advisory lock | yes | yes | yes | no |
+  | 2 | Student rows, by id | every student billed | yes | yes | yes |
+  | 3 | Route rows, by id, then the vehicle | no | yes | the new ride's route and the replaced one's, no vehicle | route only |
+  | 4 | Ride rows | by id | yes | the request and the ride it replaces, by id | yes |
+  | 5 | Pending charges | yes | no | no | when a ride is removed |
+
+  - The advisory lock makes a new ride wait for a run in progress. `activated_at` is set after the lock is held, so the ride is newer than that run's invoices and the next run catches it up.
+  - An exit already holds the student's row when transport is called, so it must not take the advisory lock. The student row is what makes it and a run take turns.
+  - A run never locks a route or a vehicle. While transport is off or has no usable fee head it locks no student either.
+  - A run reads the enrollments again once it holds the students. A student withdrawn while it waited gets no invoice; `:invoice-charges` bills their last days.
 
 ### Built (PR E: maintenance)
 

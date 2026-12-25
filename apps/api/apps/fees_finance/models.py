@@ -118,6 +118,7 @@ class InvoiceStatus(models.TextChoices):
 class InvoiceLineSource(models.TextChoices):
     SCHEDULE = "schedule", "Fee schedule"
     FINE = "fine", "Fine"
+    CHARGE = "charge", "Student charge"
     ADJUSTMENT = "adjustment", "Adjustment"
 
 
@@ -176,6 +177,13 @@ class FineStatus(models.TextChoices):
     PENDING = "pending", "Pending"
     INVOICED = "invoiced", "Invoiced"
     PAID = "paid", "Paid"
+    WAIVED = "waived", "Waived"
+
+
+class StudentChargeStatus(models.TextChoices):
+    PENDING = "pending", "Pending"
+    INVOICED = "invoiced", "Invoiced"
+    CANCELED = "canceled", "Canceled"
     WAIVED = "waived", "Waived"
 
 
@@ -883,6 +891,79 @@ class Fine(TenantOwnedModel):
         return queryset.filter(student__in=visible)
 
 
+class StudentCharge(TenantOwnedModel):
+    """One month's charge another module raises for one student (ADR-0052).
+
+    Billed as a line on the student's next invoice. Once invoiced its amounts are never
+    edited; cancelling that invoice returns it to `pending`. A waived charge keeps its place
+    under the unique constraint, so the source cannot raise it again.
+    """
+
+    student = models.ForeignKey(
+        "student_management.Student", on_delete=models.PROTECT, related_name="student_charges"
+    )
+    academic_session = models.ForeignKey(
+        "school_organization.AcademicSession",
+        on_delete=models.PROTECT,
+        related_name="student_charges",
+    )
+    fee_head = models.ForeignKey(FeeHead, on_delete=models.PROTECT, related_name="student_charges")
+    description = models.CharField(max_length=255, help_text="The invoice line's text.")
+    unit_amount = models.DecimalField(
+        max_digits=12, decimal_places=2, help_text="The full-month price when it was raised."
+    )
+    amount = models.DecimalField(max_digits=12, decimal_places=2, help_text="What is billed.")
+    period_start = models.DateField(help_text="First day of the month charged.")
+    period_end = models.DateField(help_text="Last day charged, in the same month.")
+    source_module = models.CharField(
+        max_length=30, help_text="Module that raised this, e.g. `transport`."
+    )
+    source_reference = models.UUIDField(help_text="Id of the originating record in that module.")
+    status = models.CharField(
+        max_length=15, choices=StudentChargeStatus.choices, default=StudentChargeStatus.PENDING
+    )
+    waived_by = models.UUIDField(null=True, blank=True)
+    waived_reason = models.TextField(null=True, blank=True)
+
+    class Meta:
+        db_table = "student_charges"
+        ordering = ["-period_start", "-created_at"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(amount__gt=0) & models.Q(unit_amount__gt=0),
+                name="student_charges_amounts_positive",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(period_end__gte=models.F("period_start")),
+                name="student_charges_period_in_order",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    ~models.Q(status=StudentChargeStatus.WAIVED)
+                    | (
+                        models.Q(waived_by__isnull=False, waived_reason__isnull=False)
+                        & ~models.Q(waived_reason="")
+                    )
+                ),
+                name="student_charges_waiver_is_attributable",
+            ),
+            models.UniqueConstraint(
+                fields=["tenant", "source_module", "source_reference", "period_start"],
+                name="student_charges_source_month_unique",
+                condition=(
+                    models.Q(deleted_at__isnull=True)
+                    & ~models.Q(status=StudentChargeStatus.CANCELED)
+                ),
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["tenant", "student", "status"]),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.description} {self.amount} for {self.student_id}"
+
+
 class FeeInvoice(TenantOwnedModel):
     """What one student owes for one period, with its totals denormalized.
 
@@ -937,6 +1018,12 @@ class FeeInvoice(TenantOwnedModel):
         blank=True,
         help_text='e.g. "2026-09" or "Term 1". Part of the duplicate guard.',
     )
+    period_start = models.DateField(
+        null=True,
+        blank=True,
+        help_text="First day billed. Null on an invoice raised by hand.",
+    )
+    period_end = models.DateField(null=True, blank=True, help_text="Last day billed.")
     issue_date = models.DateField()
     due_date = models.DateField()
     status = models.CharField(
@@ -964,6 +1051,17 @@ class FeeInvoice(TenantOwnedModel):
                 condition=models.Q(deleted_at__isnull=True)
                 & ~models.Q(status=InvoiceStatus.CANCELED),
                 nulls_distinct=False,
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(period_start__isnull=True, period_end__isnull=True)
+                    | models.Q(
+                        period_start__isnull=False,
+                        period_end__isnull=False,
+                        period_end__gte=models.F("period_start"),
+                    )
+                ),
+                name="fee_invoices_period_is_complete",
             ),
             models.CheckConstraint(
                 condition=models.Q(due_date__gte=models.F("issue_date")),
@@ -1061,7 +1159,8 @@ class FeeInvoiceLine(TenantOwnedModel):
     source_id = models.UUIDField(
         null=True,
         blank=True,
-        help_text="The fee_schedules or fines row per source_type. Null for an adjustment.",
+        help_text="The fee_schedules, fines or student_charges row per source_type. "
+        "Null for an adjustment.",
     )
 
     class Meta:

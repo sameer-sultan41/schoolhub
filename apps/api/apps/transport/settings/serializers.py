@@ -22,6 +22,13 @@ class TransportSettingsSerializer(serializers.Serializer):
         allow_null=True,
         help_text="The expense category a maintenance cost is filed under when none is chosen.",
     )
+    billing_starts_on = serializers.DateField(
+        read_only=True,
+        allow_null=True,
+        help_text=(
+            "First of the first month riders are billed for. Null until a fee head is first set."
+        ),
+    )
 
 
 class TransportSettingsUpdateSerializer(serializers.Serializer):
@@ -31,6 +38,14 @@ class TransportSettingsUpdateSerializer(serializers.Serializer):
     require_approval = serializers.BooleanField(required=False)
     fee_head_id = serializers.UUIDField(required=False, allow_null=True)
     default_expense_category_id = serializers.UUIDField(required=False, allow_null=True)
+    billing_starts_on = serializers.DateField(
+        required=False,
+        allow_null=True,
+        help_text=(
+            "Any day of the first month to bill. Set to the current month when a fee head is "
+            "first set; it can be moved but not removed."
+        ),
+    )
 
 
 class TransportFeeHeadSerializer(serializers.Serializer):

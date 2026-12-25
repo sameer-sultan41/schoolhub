@@ -8,6 +8,7 @@ from collections.abc import Collection
 
 from django.db import models, transaction
 
+from apps.transport.assignments.riders import route_rider_counts
 from apps.transport.drivers.services import Unavailable, unavailable_reasons
 from apps.transport.models import (
     Driver,
@@ -20,6 +21,7 @@ from apps.transport.models import (
 from core.api.exceptions import DomainRuleViolation
 
 VEHICLE_NOT_ACTIVE = "Only an active vehicle can run a route."
+TOO_FEW_SEATS = "This vehicle has {seats} seats and the route has {riders} riders."
 NEEDS_DRIVER_ROLE = "Only someone registered as a driver can drive a route."
 SAME_PERSON = "The attendant and the driver must be two people."
 UNAVAILABLE = {
@@ -75,6 +77,11 @@ def allocate_route(
         current = Vehicle.objects.select_for_update().get(pk=vehicle.pk)
         if current.status != VehicleStatus.ACTIVE:
             raise DomainRuleViolation({"vehicle_id": VEHICLE_NOT_ACTIVE})
+        riders = route_rider_counts([route.pk], from_date=today)[route.pk]
+        if riders > current.capacity:
+            raise DomainRuleViolation(
+                {"vehicle_id": TOO_FEW_SEATS.format(seats=current.capacity, riders=riders)}
+            )
 
     chosen = {
         slot: row.pk for slot in ("driver", "attendant") if (row := changed.get(slot)) is not None

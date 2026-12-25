@@ -84,6 +84,8 @@ ALL_KEYS = (
     "fees.fine.view",
     "fees.fine.create",
     "fees.fine.waive",
+    "fees.charge.view",
+    "fees.charge.waive",
     "fees.payment.view",
     "fees.payment.collect",
     "fees.payment.refund",
