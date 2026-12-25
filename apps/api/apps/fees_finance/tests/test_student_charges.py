@@ -769,6 +769,106 @@ class ChargeQueryCountTests(ChargeTestCase):
         ]
         self.assertEqual(len(touching), 2, touching)
 
+    def test_a_run_locks_its_students_by_id_before_it_writes(self) -> None:
+        """The order every change to a student takes, so an exit cannot deadlock with a run."""
+        structure, _, _ = self.active_structure()
+
+        with CaptureQueriesContext(connection) as queries:
+            self.generate(structure)
+
+        statements = [query["sql"] for query in queries]
+        locks = [
+            index
+            for index, sql in enumerate(statements)
+            if 'FROM "students"' in sql and "FOR NO KEY UPDATE" in sql
+        ]
+        writes = [i for i, sql in enumerate(statements) if sql.startswith(("INSERT", "UPDATE"))]
+        self.assertEqual(len(locks), 1)
+        self.assertLess(locks[0], writes[0])
+        self.assertIn('ORDER BY "students"."id"', statements[locks[0]])
+
+
+class RaiseManyChargesTests(ChargeTestCase):
+    """What a source uses to charge a whole cohort."""
+
+    def draft(self, student, **overrides) -> services.ChargeDraft:
+        values = {
+            "student_id": student.pk,
+            "academic_session_id": self.session.pk,
+            "fee_head_id": self.transport_head.pk,
+            "description": "Bus, September 2026",
+            "unit_amount": RIDE_PRICE,
+            "amount": RIDE_PRICE,
+            "period_start": SEP,
+            "period_end": datetime.date(2026, 9, 30),
+            "source_module": SOURCE_MODULE,
+            "source_reference": student.pk,
+            **overrides,
+        }
+        return services.ChargeDraft(**values)
+
+    def raise_all(self, *drafts: services.ChargeDraft) -> list[StudentCharge]:
+        with tenant_context(self.tenant.id):
+            return services.raise_student_charges(
+                tenant_id=self.tenant.pk, drafts=drafts, actor_id=self.user.pk
+            )
+
+    def test_new_pending_and_settled_charges_are_told_apart(self) -> None:
+        new, pending, waived = self.students
+        first = self.raise_all(self.draft(pending), self.draft(waived))
+        with tenant_context(self.tenant.id):
+            services.waive_student_charge(charge=first[1], reason="x", actor_id=self.user.pk)
+        half = Decimal("1500.00")
+
+        raised = self.raise_all(
+            *(self.draft(student, amount=half) for student in (waived, new, pending))
+        )
+
+        self.assertEqual(
+            [(charge.student_id, charge.amount, charge.status) for charge in raised],
+            [
+                (waived.pk, RIDE_PRICE, StudentChargeStatus.WAIVED),
+                (new.pk, half, StudentChargeStatus.PENDING),
+                (pending.pk, half, StudentChargeStatus.PENDING),
+            ],
+        )
+        self.assertEqual(
+            {charge.pk: charge.amount for charge in self.charges()},
+            {charge.pk: charge.amount for charge in raised},
+        )
+
+    def test_the_query_count_does_not_grow_with_the_charges(self) -> None:
+        with CaptureQueriesContext(connection) as one:
+            self.raise_all(self.draft(self.student))
+        with CaptureQueriesContext(connection) as three:
+            self.raise_all(
+                *(
+                    self.draft(student, period_start=OCT, period_end=OCT)
+                    for student in self.students
+                )
+            )
+
+        self.assertEqual(len(three), len(one))
+
+    def test_canceling_many_leaves_settled_charges_alone(self) -> None:
+        raised = self.raise_all(*(self.draft(student) for student in self.students))
+        with tenant_context(self.tenant.id):
+            services.waive_student_charge(charge=raised[0], reason="x", actor_id=self.user.pk)
+
+            services.cancel_pending_charges(
+                charge_ids=[charge.pk for charge in raised[:2]], actor_id=self.user.pk
+            )
+
+        statuses = {charge.student_id: charge.status for charge in self.charges()}
+        self.assertEqual(
+            [statuses[student.pk] for student in self.students],
+            [
+                StudentChargeStatus.WAIVED,
+                StudentChargeStatus.CANCELED,
+                StudentChargeStatus.PENDING,
+            ],
+        )
+
 
 class SimultaneousRunTests(BlockingMixin, TransactionTestCase):
     """Two runs at once, each on its own connection (L30)."""

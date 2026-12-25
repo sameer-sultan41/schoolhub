@@ -100,22 +100,8 @@ def raise_charge(test, *, student, fee_head, reference=None, **overrides) -> Stu
     return services.raise_student_charge(**values)
 
 
-class ChargeTestCase(FeesFinanceAPITestCase):
-    """A school whose first student rides, with the fake source registered."""
-
-    def setUp(self) -> None:
-        super().setUp()
-        with tenant_context(self.tenant.id):
-            self.transport_income = LedgerAccountFactory(tenant=self.tenant, code="4200")
-            self.transport_head = FeeHeadFactory(
-                tenant=self.tenant,
-                ledger_account=self.transport_income,
-                category=FeeHeadCategory.TRANSPORT,
-            )
-        self.rides = FakeRides(fee_head_id=self.transport_head.pk)
-        self.rides.add(self.student)
-        isolate_charge_sources(self)
-        register_charge_source(self.rides)
+class InvoiceRunTestCase(FeesFinanceAPITestCase):
+    """Runs invoices and reads back their charges; transport's billing tests share it."""
 
     def generate(self, structure, month: datetime.date | None = SEP, *, term=None) -> dict:
         with tenant_context(self.tenant.id):
@@ -151,3 +137,21 @@ class ChargeTestCase(FeesFinanceAPITestCase):
                     source_type=InvoiceLineSource.CHARGE, **filters
                 ).order_by("description")
             )
+
+
+class ChargeTestCase(InvoiceRunTestCase):
+    """A school whose first student rides, with the fake source registered."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        with tenant_context(self.tenant.id):
+            self.transport_income = LedgerAccountFactory(tenant=self.tenant, code="4200")
+            self.transport_head = FeeHeadFactory(
+                tenant=self.tenant,
+                ledger_account=self.transport_income,
+                category=FeeHeadCategory.TRANSPORT,
+            )
+        self.rides = FakeRides(fee_head_id=self.transport_head.pk)
+        self.rides.add(self.student)
+        isolate_charge_sources(self)
+        register_charge_source(self.rides)
