@@ -639,6 +639,7 @@ shows the API's refusal.
   delivery sent while offline counts as a lost answer at once.
 - **Supplier invoices** can change only their note while finance holds a live expense. After a
   rejection or a reversal the invoice is corrected, saved, then sent to finance as its own step.
+  A correction can be saved without an expense category; only recording and sending need one.
 - **An invoice whose answer was lost** is looked for among the order's invoices before it is sent
   again, because its route takes no `Idempotency-Key`. A new order draft takes none either: the form
   points to the list instead.

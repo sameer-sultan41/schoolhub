@@ -41,7 +41,8 @@ export interface InvoiceFormFieldsProps {
   record?: PurchaseInvoiceRecord;
   /** Finance holds a live expense, so everything but the note is fixed. */
   isLocked: boolean;
-  isCategoryRequired: boolean;
+  /** Neither the order nor the settings names one, so finance needs the invoice's own. */
+  isCategoryMissing: boolean;
   /** The server refused the invoice for want of a note. */
   isNoteAsked: boolean;
   billed: BilledSoFar | undefined;
@@ -53,7 +54,7 @@ export function InvoiceFormFields({
   form,
   record,
   isLocked,
-  isCategoryRequired,
+  isCategoryMissing,
   isNoteAsked,
   billed,
   onUploadingChange,
@@ -123,7 +124,7 @@ export function InvoiceFormFields({
         form={form}
         name="expense_category_id"
         savedId={record?.expense_category_id ?? null}
-        hint={tCategory(isCategoryRequired ? "requiredHint" : "invoiceHint")}
+        hint={tCategory(isCategoryMissing ? "requiredHint" : "invoiceHint")}
         disabled={isLocked}
       />
       <FormField

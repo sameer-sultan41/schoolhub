@@ -47,7 +47,7 @@ import { useOrderMatch } from "./use-order-match";
 
 /** Whether nothing but the invoice itself can name the finance category: finance is on, and
  * neither the order nor the settings has one. Unknown reads as no, and the server decides. */
-function useIsCategoryRequired(order: PurchaseOrderRecord): boolean {
+function useIsCategoryMissing(order: PurchaseOrderRecord): boolean {
   const { data: user } = useCurrentUser();
   const { query: categories } = useExpenseCategories();
   const { data: settings } = useQuery({
@@ -92,7 +92,9 @@ export function InvoiceFormDialog({ order, record, onOpenChange }: InvoiceFormDi
   const [isNoteAsked, setIsNoteAsked] = useState(false);
   const { create, hasLostAnswer } = useCreateInvoice(order.id);
   const isLocked = record !== undefined && hasLiveExpense(record);
-  const isCategoryRequired = useIsCategoryRequired(order) && !isLocked;
+  const isCategoryMissing = useIsCategoryMissing(order) && !isLocked;
+  // A correction sends nothing to finance, so the API takes it without one.
+  const isCategoryRequired = isCategoryMissing && !record;
   // After a lost answer the match may count this very invoice, so the server alone asks for the note.
   const billed = useMemo(
     () => (hasLostAnswer ? undefined : billedWithout(match.data, record)),
@@ -196,7 +198,7 @@ export function InvoiceFormDialog({ order, record, onOpenChange }: InvoiceFormDi
         form={form}
         record={record}
         isLocked={isLocked}
-        isCategoryRequired={isCategoryRequired}
+        isCategoryMissing={isCategoryMissing}
         isNoteAsked={isNoteAsked}
         billed={billed}
         onUploadingChange={setIsUploading}

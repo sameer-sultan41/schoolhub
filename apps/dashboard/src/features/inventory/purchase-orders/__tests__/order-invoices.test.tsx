@@ -431,6 +431,23 @@ describe("correcting an invoice", () => {
     },
   );
 
+  it("saves a correction without an expense category, although sending needs one", async () => {
+    invoices.updateInvoice.mockResolvedValue(invoiceRecord({ expense_status: null }));
+    const user = renderCard({
+      saved: [invoiceRecord({ expense_status: null })],
+      permissions: WITH_FINANCE,
+    });
+    await openEdit(user);
+    expect(await screen.findByText(/Finance needs one/)).toBeInTheDocument();
+    await user.clear(box("Invoice number"));
+    await user.type(box("Invoice number"), "INV-90");
+    await user.click(save());
+
+    await waitFor(() => {
+      expect(invoices.updateInvoice).toHaveBeenCalledWith(INVOICE_ID, { invoice_no: "INV-90" });
+    });
+  });
+
   it("removes the stored bill", async () => {
     invoices.updateInvoice.mockResolvedValue(invoiceRecord({ expense_status: null }));
     const user = renderCard({
