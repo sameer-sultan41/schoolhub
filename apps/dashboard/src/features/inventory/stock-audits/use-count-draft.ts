@@ -32,6 +32,8 @@ export function useCountDraft(
     setLoadedKey(key);
     setEdits(draft);
     setIsRestored(Object.keys(draft).length > 0);
+  } else if (isRestored && Object.keys(edits).length === 0) {
+    setIsRestored(false);
   }
 
   const isKept = audit.status === "counting" && Object.keys(edits).length > 0;

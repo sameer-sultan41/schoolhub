@@ -111,4 +111,31 @@ test.describe("stock counts", () => {
     await expect(stockAdjustmentsPage.row("Chalk")).toContainText("Approved");
     await expect(stockAdjustmentsPage.open("Review", "Chalk")).toHaveCount(0);
   });
+
+  test("a count typed and not saved is still there after Back", async ({
+    page,
+    mockApi,
+    signedIn: _signedIn,
+    stockCountsPage,
+  }) => {
+    mockApi.use(
+      schoolOrganizationModule({ campuses: [CAMPUS] }),
+      inventorySetupModule(),
+      stockAuditsModule({
+        stock: [CHALK],
+        campuses: [CAMPUS],
+        session: { userId: KEEPER.id },
+        received: emptyStockAuditCalls(),
+      }),
+    );
+    await stockCountsPage.goto();
+    await stockCountsPage.start("Main Campus");
+    await stockCountsPage.count("Chalk").fill("18");
+    await page.goBack();
+    await expect(stockCountsPage.count("Chalk")).toHaveCount(0);
+    await page.goForward();
+
+    await expect(stockCountsPage.count("Chalk")).toHaveValue("18");
+    await expect(page.getByText("The counts you had not saved are back.")).toBeVisible();
+  });
 });

@@ -168,6 +168,10 @@ describe("the draft of unsaved counts", () => {
     await screen.findByText("All counts are saved");
     expect(screen.queryByText(RESTORED)).not.toBeInTheDocument();
     expect(window.sessionStorage).toHaveLength(0);
+
+    // A count typed after that is new, not one put back.
+    await user.type(count(/^Marker/), "5");
+    expect(screen.queryByText(RESTORED)).not.toBeInTheDocument();
   });
 
   it("still asks about a count stored by someone else while the sheet was closed", async () => {
