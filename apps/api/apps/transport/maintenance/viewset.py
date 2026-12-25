@@ -184,12 +184,13 @@ class VehicleMaintenanceViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet)
         body = CorrectOdometerSerializer(data=request.data)
         body.is_valid(raise_exception=True)
         before = self.get_serializer(job).data
-        corrected = services.correct_odometer(
+        corrected, replaced = services.correct_odometer(
             job=job,
             odometer_km=body.validated_data["odometer_km"],
             actor_id=request.user.pk,
             assert_reach=self._assert_row_in_reach,
         )
+        before["odometer_km"] = replaced
         return self._changed(before, corrected, "Odometer reading corrected.")
 
 

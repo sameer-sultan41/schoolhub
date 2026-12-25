@@ -241,21 +241,23 @@ def complete_maintenance(
 @transaction.atomic
 def correct_odometer(
     *, job: VehicleMaintenance, odometer_km: int, actor_id: uuid.UUID, assert_reach: CampusCheck
-) -> VehicleMaintenance:
+) -> tuple[VehicleMaintenance, int | None]:
     """Fix the reading of completed work, the one thing on it that can change.
 
-    A mistyped one would otherwise refuse every true reading after it.
+    A mistyped one would otherwise refuse every true reading after it. Also returns the reading
+    replaced, as it was under the lock.
     """
     vehicle = _lock_vehicle(job.vehicle_id, assert_reach)
     current = VehicleMaintenance.objects.alive().select_related("supplier").get(pk=job.pk)
     if current.status != MaintenanceStatus.COMPLETED:
         raise DomainRuleViolation({"status": ONLY_COMPLETED_CORRECTED})
     current.vehicle = vehicle
+    replaced = current.odometer_km
     current.odometer_km = odometer_km
     _assert_odometer(current, is_correction=True)
     current.updated_by = actor_id
     current.save(update_fields=["odometer_km", "updated_by", "updated_at"])
-    return current
+    return current, replaced
 
 
 def _cancel(
