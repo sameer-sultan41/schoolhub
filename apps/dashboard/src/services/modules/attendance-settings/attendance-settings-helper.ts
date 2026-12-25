@@ -1,11 +1,9 @@
-import { copyMappedFields, isWholeNumberInRange } from "@/lib/helpers";
+import { copyMappedFields } from "@/lib/helpers";
 import { ATTENDANCE_SETTINGS_BODY_FIELDS } from "./attendance-settings-constant";
 import type { AttendanceSettingsFormValues } from "./attendance-settings.schema";
 import type { AttendanceSettings, AttendanceSettingsInput } from "./attendance-settings-type";
 
 /** The attendance settings' pure helpers: plain data in, plain data out. */
-
-export { isWholeNumberInRange };
 
 export function toSettingsBody(input: AttendanceSettingsInput): Record<string, unknown> {
   const body: Record<string, unknown> = {};

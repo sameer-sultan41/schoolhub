@@ -172,7 +172,7 @@ export function librarySettings(
     reminder_days_before: [2, 0],
     fine_fee_head_id: null,
     accession_pattern: "ACC-{seq:06d}",
-    member_no_pattern: "MEM-{seq:06d}",
+    member_no_pattern: "LIB-{seq:05d}",
     fine_fee_head_options: [{ id: FINE_HEAD_ID, code: "LIBFINE", name: "Library fines" }],
     ...overrides,
   };

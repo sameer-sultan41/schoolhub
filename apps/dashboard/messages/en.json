@@ -7100,8 +7100,8 @@
         "wholeNumber": "Enter a whole number from {min, number} to {max, number}.",
         "rate": "Enter 0 or an amount with up to two decimal places.",
         "limit": "Leave blank, or enter an amount above 0 with up to two decimal places.",
-        "reminders": "Enter up to five whole numbers from 0 to 30, separated by commas.",
-        "pattern": "Use one {token} and no other braces, in up to 40 characters, such as {example}."
+        "reminders": "Enter up to {count, number} whole numbers from {min, number} to {max, number}, separated by commas.",
+        "pattern": "Use one {token} and no other braces, in up to {limit, number} characters, such as {example}."
       }
     }
   },

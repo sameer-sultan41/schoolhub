@@ -241,6 +241,38 @@ class WaiveTests(FineTestCase):
     def test_waived_fine_cannot_be_waived_again(self) -> None:
         self.assert_refused(self.waive(self.fine(status=LibraryFineStatus.WAIVED)), 409)
 
+    def test_overdue_fine_cannot_be_waived_while_the_book_is_out(self) -> None:
+        for status in (LoanStatus.ISSUED, LoanStatus.OVERDUE):
+            with self.subTest(status=status):
+                loan = self.open_loan(due_on=self.days(-3), status=status)
+                fine = self.fine(loan, fine_type=LibraryFineType.OVERDUE)
+
+                response = self.waive(fine)
+
+                self.assert_refused(response, 409)
+                self.assertIn("returned or marked lost", response.content.decode())
+                self.assert_unchanged(fine)
+                self.assertEqual(self.audits(fine, "waive"), [])
+
+    def test_overdue_fine_can_be_waived_once_the_loan_ends(self) -> None:
+        self.allow("library.issue.view", "library.member.view", "library.book.return")
+        configure_library(self.tenant, overdue_rate_per_day="10.00", grace_days=0)
+        for action, body in (("return", {"condition": "good"}), ("mark-lost", {})):
+            with self.subTest(action=action):
+                loan = self.open_loan(due_on=self.days(-3))
+                self.assertEqual(self.act(loan, action, **body).status_code, 200)
+                with tenant_context(self.tenant.id):
+                    fine = LibraryFine.objects.get(
+                        book_issue=loan, fine_type=LibraryFineType.OVERDUE
+                    )
+
+                self.assertEqual(self.waive(fine).status_code, 200)
+
+                stored = self.stored(fine)
+                self.assertEqual(
+                    (stored.status, stored.amount), (LibraryFineStatus.WAIVED, Decimal("30.00"))
+                )
+
     def test_school_admin_and_principal_can_waive_with_default_keys(self) -> None:
         for role in ("school_admin", "principal"):
             with self.subTest(role=role):

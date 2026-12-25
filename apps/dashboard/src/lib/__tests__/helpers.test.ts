@@ -6,6 +6,7 @@ import {
   isoToLocalDate,
   isoToLocalInput,
   isUuid,
+  isWholeNumberInRange,
   localDateToIso,
   localInputToIso,
   localMidnight,
@@ -263,6 +264,17 @@ describe("saveBlob", () => {
     expect(revokeObjectURL).not.toHaveBeenCalled();
     jest.runAllTimers();
     expect(revokeObjectURL).toHaveBeenCalledWith("blob:receipt");
+  });
+});
+
+describe("isWholeNumberInRange", () => {
+  it("takes whole numbers in range only", () => {
+    expect(isWholeNumberInRange("0", 0, 7)).toBe(true);
+    expect(isWholeNumberInRange("7", 0, 7)).toBe(true);
+    expect(isWholeNumberInRange("8", 0, 7)).toBe(false);
+    expect(isWholeNumberInRange("", 0, 7)).toBe(false);
+    expect(isWholeNumberInRange("2.5", 0, 7)).toBe(false);
+    expect(isWholeNumberInRange("-1", 0, 7)).toBe(false);
   });
 });
 

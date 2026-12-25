@@ -2,7 +2,8 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { asUser, LIBRARIAN_KEYS } from "@/features/library/__tests__/library-test-support";
-import { Services } from "@/services";
+import { queryKeys } from "@/lib/query-client";
+import { Services, type LibrarySettingsRecord } from "@/services";
 import {
   FINE_HEAD_ID,
   fieldError,
@@ -10,8 +11,13 @@ import {
   OLD_HEAD_ID,
   serverError,
 } from "@/services/modules/library/__tests__/library-fixtures";
+import {
+  LIBRARY_SETTINGS_ID,
+  LIBRARY_SETTINGS_RESOURCE,
+} from "@/services/modules/library/settings/library-settings-constant";
+import { LIBRARY_QUERY_MODULE } from "@/services/shared/library";
 import { mocked, pick } from "@/test-fixtures/list-screen";
-import { renderWithProviders, setUrl } from "@/test-utils";
+import { renderWithClient, renderWithProviders, setUrl } from "@/test-utils";
 
 import { LibrarySettingsForm } from "../library-settings-form";
 
@@ -34,8 +40,11 @@ jest.mock("@/services", () => {
 const settings = Services.librarySettings;
 const NO_HEAD_WARNING = /can't be sent to Fees & Finance until you choose a fee head/;
 const UNAVAILABLE_WARNING = /The saved fee head is no longer available/;
+const NO_HEADS_HINT = "No active fee head in the fine category is available.";
+const LATE_HEAD = { id: OLD_HEAD_ID, code: "LATE", name: "Late returns" };
 const rate = () => screen.getByLabelText("Fine per day");
 const feeHead = () => screen.getByRole("combobox", { name: "Fee head for fines" });
+const graceDays = () => screen.getByLabelText("Grace period (days)");
 const saveButton = () => screen.getByRole("button", { name: "Save" });
 
 /** Renders the form once the settings and the viewer's permissions have both loaded. */
@@ -43,6 +52,24 @@ async function renderForm() {
   renderWithProviders(<LibrarySettingsForm />);
   await screen.findByRole("button", { name: "Save" });
   return userEvent.setup();
+}
+
+/** Opens the form on a cached copy of the settings; `answerRefetch` then settles its refetch. */
+async function renderCachedForm(cached: LibrarySettingsRecord) {
+  let answerRefetch: (fresh: LibrarySettingsRecord) => void = () => undefined;
+  mocked(settings.fetchSettings).mockReturnValueOnce(
+    new Promise((resolve) => {
+      answerRefetch = resolve;
+    }),
+  );
+  const { queryClient, rerender } = renderWithClient(<p>Another screen</p>);
+  queryClient.setQueryData(
+    queryKeys.detail(LIBRARY_QUERY_MODULE, LIBRARY_SETTINGS_RESOURCE, LIBRARY_SETTINGS_ID),
+    cached,
+  );
+  rerender(<LibrarySettingsForm />);
+  await screen.findByRole("button", { name: "Save" });
+  return { user: userEvent.setup(), answerRefetch };
 }
 
 describe("library settings form", () => {
@@ -71,6 +98,9 @@ describe("library settings form", () => {
 
   it("test librarian can choose a fine fee head", async () => {
     const saved = librarySettings({ fine_fee_head_id: FINE_HEAD_ID });
+    mocked(settings.fetchSettings)
+      .mockResolvedValueOnce(librarySettings())
+      .mockResolvedValue(saved);
     mocked(settings.updateSettings).mockResolvedValue(saved);
     const user = await renderForm();
 
@@ -96,12 +126,63 @@ describe("library settings form", () => {
     expect(screen.getByText(UNAVAILABLE_WARNING)).toBeInTheDocument();
     expect(screen.queryByText(NO_HEAD_WARNING)).not.toBeInTheDocument();
 
-    const grace = screen.getByLabelText("Grace period (days)");
-    await user.clear(grace);
-    await user.type(grace, "2");
+    await user.clear(graceDays());
+    await user.type(graceDays(), "2");
     await user.click(saveButton());
     await waitFor(() => {
       expect(settings.updateSettings).toHaveBeenCalledWith({ grace_days: 2 });
+    });
+  });
+
+  it("shows a refetch's new fee head and rate in place of the cached copy", async () => {
+    mocked(settings.updateSettings).mockResolvedValue(
+      librarySettings({ fine_fee_head_id: OLD_HEAD_ID, fine_fee_head_options: [LATE_HEAD] }),
+    );
+    const { user, answerRefetch } = await renderCachedForm(
+      librarySettings({ fine_fee_head_options: [] }),
+    );
+    expect(rate()).toHaveValue("0.00");
+
+    answerRefetch(
+      librarySettings({ overdue_rate_per_day: "7.50", fine_fee_head_options: [LATE_HEAD] }),
+    );
+    await waitFor(() => {
+      expect(rate()).toHaveValue("7.50");
+    });
+    expect(saveButton()).toBeDisabled();
+
+    await pick(user, "Fee head for fines", "Late returns (LATE)");
+    await user.click(saveButton());
+    await waitFor(() => {
+      expect(settings.updateSettings).toHaveBeenCalledWith({ fine_fee_head_id: LATE_HEAD.id });
+    });
+  });
+
+  it("keeps an unsaved edit through a refetch, and saves only that edit", async () => {
+    mocked(settings.updateSettings).mockResolvedValue(librarySettings({ grace_days: 3 }));
+    const { user, answerRefetch } = await renderCachedForm(
+      librarySettings({ fine_fee_head_options: [] }),
+    );
+    expect(screen.getByText(NO_HEADS_HINT)).toBeInTheDocument();
+    await user.clear(graceDays());
+    await user.type(graceDays(), "3");
+
+    answerRefetch(
+      librarySettings({
+        overdue_rate_per_day: "7.50",
+        grace_days: 1,
+        fine_fee_head_options: [LATE_HEAD],
+      }),
+    );
+    // The choices are live, so the hint goes once the refetch has reached the form.
+    await waitFor(() => {
+      expect(screen.queryByText(NO_HEADS_HINT)).not.toBeInTheDocument();
+    });
+    expect(graceDays()).toHaveValue("3");
+
+    await user.click(saveButton());
+    await waitFor(() => {
+      expect(settings.updateSettings).toHaveBeenCalledWith({ grace_days: 3 });
     });
   });
 
