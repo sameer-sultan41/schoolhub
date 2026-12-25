@@ -292,7 +292,6 @@ test.describe("a transport manager", () => {
     test.use({ viewport: PHONE });
 
     test("fits the list and the assign form at 360 px", async ({
-      page,
       mockApi,
       transportRidersPage,
       signedIn: _signedIn,
@@ -305,10 +304,7 @@ test.describe("a transport manager", () => {
 
       await transportRidersPage.goto();
       await expect(transportRidersPage.row("Ayesha Khan")).toBeVisible();
-      const overflow = await page.evaluate(
-        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-      );
-      expect(overflow).toBeLessThanOrEqual(0);
+      expect(await transportRidersPage.sidewaysOverflow()).toBeLessThanOrEqual(0);
 
       await transportRidersPage.button("Assign student").click();
       const dialog = transportRidersPage.dialog("Assign student");
