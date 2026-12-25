@@ -1,4 +1,4 @@
-import { onlineManager } from "@tanstack/react-query";
+import { onlineManager, type QueryClient } from "@tanstack/react-query";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
@@ -16,7 +16,7 @@ import {
   receiptRecord,
   stockLine,
 } from "@/services/modules/inventory/purchase-orders/__tests__/purchase-orders-fixtures";
-import { renderWithProviders, setUrl } from "@/test-utils";
+import { refetchAll, renderWithClient, setUrl } from "@/test-utils";
 
 import { PurchaseOrderPage } from "../purchase-order-page";
 import { lostAnswer, PURCHASER, stubOrderReads } from "./purchase-orders-support";
@@ -55,6 +55,9 @@ const button = (name: string) => dialog().getByRole("button", { name });
 const keys = () => orders.receivePurchaseOrder.mock.calls.map((call) => call[2]);
 const bodies = () => orders.receivePurchaseOrder.mock.calls.map((call) => call[1]);
 
+/** The client of the last render. */
+let queryClient: QueryClient;
+
 type User = ReturnType<typeof userEvent.setup>;
 
 async function openForm(user: User) {
@@ -69,7 +72,7 @@ async function openForm(user: User) {
 async function sendFour() {
   stubOrderReads(PURCHASER);
   orders.fetchPurchaseOrder.mockResolvedValue(withReceived("0.00"));
-  renderWithProviders(<PurchaseOrderPage orderId={ORDER_ID} />);
+  ({ queryClient } = renderWithClient(<PurchaseOrderPage orderId={ORDER_ID} />));
   const user = userEvent.setup();
   await openForm(user);
   await user.clear(field("A4 paper"));
@@ -241,6 +244,35 @@ describe("a delivery whose answer was lost", () => {
     expect(keys()[2]).not.toBe(keys()[0]);
     expect(bodies()[2]).toMatchObject({ updated_at: LATER_ORDER_VERSION });
   });
+
+  it("is settled with every other unanswered one once the order has changed", async () => {
+    orders.receivePurchaseOrder
+      .mockRejectedValueOnce(lostAnswer())
+      .mockRejectedValueOnce(lostAnswer())
+      .mockRejectedValueOnce(staleVersion())
+      .mockRejectedValue(refusal("received_on", "The school was closed."));
+    const user = await sendFour();
+    await screen.findByText(/this delivery may already be recorded/);
+    await user.type(field("Delivery note number"), "DN-78");
+    await screen.findByText(/its answer did not arrive/);
+    await user.click(button("Receive"));
+    await screen.findByText(/this delivery may already be recorded/);
+    nowReceived("2.00");
+    await user.click(button("Receive"));
+    await screen.findByText(/^The order changed since you opened/);
+    await waitFor(() => {
+      expect(button("Receive")).toBeEnabled();
+    });
+    await user.click(button("Receive"));
+
+    expect(await screen.findByText("The school was closed.")).toBeInTheDocument();
+    await waitFor(() => {
+      expect(button("Receive")).toBeEnabled();
+    });
+    expect(new Set(keys()).size).toBe(3);
+    // Neither lost delivery is spoken of any more.
+    expect(screen.queryByText(/its answer did not arrive/)).not.toBeInTheDocument();
+  });
 });
 
 it("leaves a form opened since on screen when the earlier delivery is recorded late", async () => {
@@ -275,6 +307,41 @@ it("leaves a form opened since on screen when the earlier delivery is recorded l
   expect(bodies()[1]).toMatchObject({ updated_at: LATER_ORDER_VERSION });
 });
 
+it("keeps the version the user was told of when others receive on the order after that", async () => {
+  let record: () => void = () => undefined;
+  orders.receivePurchaseOrder.mockReturnValue(
+    new Promise((resolve) => {
+      record = () => {
+        resolve(receiptRecord());
+      };
+    }),
+  );
+  const user = await sendFour();
+  await user.click(button("Cancel"));
+  await openForm(user);
+  await user.clear(field("A4 paper"));
+  await user.type(field("A4 paper"), "3");
+  nowReceived("4.00");
+  record();
+  await screen.findByText(/The delivery sent before is now recorded/);
+  await waitFor(() => {
+    expect(field("A4 paper")).toHaveAccessibleDescription(/6 ream still to come/);
+  });
+
+  // Another keeper records the same 3, and a reconnect reads the order again.
+  orders.fetchPurchaseOrder.mockResolvedValue({
+    ...withReceived("7.00"),
+    updated_at: "2026-12-03T09:00:00.000001Z",
+  });
+  await refetchAll(queryClient);
+  expect(field("A4 paper")).toHaveAccessibleDescription(/3 ream still to come/);
+  orders.receivePurchaseOrder.mockRejectedValue(staleVersion());
+  await user.click(button("Receive"));
+
+  expect(await screen.findByText(/^The order changed since you opened/)).toBeInTheDocument();
+  expect(bodies()[1]).toMatchObject({ updated_at: LATER_ORDER_VERSION });
+});
+
 it("keeps the quantities typed over an order that somebody else received on since", async () => {
   orders.receivePurchaseOrder
     .mockImplementationOnce(() => {
@@ -303,6 +370,23 @@ it("keeps the quantities typed over an order that somebody else received on sinc
   expect(bodies()[1]).toMatchObject({ updated_at: LATER_ORDER_VERSION });
   expect(keys()[1]).not.toBe(keys()[0]);
 });
+
+it.each(["closed_short", "canceled"] as const)(
+  "cannot be sent any more once the order is %s",
+  async (status) => {
+    orders.receivePurchaseOrder.mockImplementation(() => {
+      orders.fetchPurchaseOrder.mockResolvedValue({ ...withReceived("2.00"), status });
+      return Promise.reject(staleVersion());
+    });
+    await sendFour();
+
+    expect(await screen.findByText(/^The order is at another step now/)).toBeInTheDocument();
+    expect(screen.queryByText(/^The order changed since you opened/)).not.toBeInTheDocument();
+    expect(field("A4 paper")).toHaveValue("4");
+    expect(button("Receive")).toBeDisabled();
+    expect(button("Cancel")).toBeEnabled();
+  },
+);
 
 it("says when the order could not be read again", async () => {
   orders.receivePurchaseOrder.mockImplementation(() => {

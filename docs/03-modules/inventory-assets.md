@@ -620,7 +620,7 @@ shows the API's refusal.
 - **Issuing a request** sends the version (`updated_at`) of the request that the dialog showed. When
   someone else changed the request since, nothing is issued. The dialog stays open with the
   quantities as typed, reads the request again, and offers Issue once what is still owed is up to
-  date. "Try again" after a lost answer sends the version of the first send.
+  date. If the request can no longer be issued, it says so and offers only Cancel. "Try again" after a lost answer sends the version of the first send.
 - **A new stock item, asset or maintenance record whose answer was lost** may already exist. The form
   says so and the lists are read again, as adding one has no `Idempotency-Key`.
 - **A transfer** goes to an active item with the same SKU and unit on another active campus. The dialog
@@ -668,8 +668,11 @@ shows the API's refusal.
   `Idempotency-Key`. An edited or reopened form can be sent only once the order was read again. A
   delivery sent while offline counts as a lost answer at once. The form also sends the version of the
   order its quantities come from. When someone else received on the order since, the delivery is
-  refused: the quantities stay as typed, and Receive returns once the order was read again. So a
-  delivery sent before cannot be recorded a second time by one typed over the older order.
+  refused: the quantities stay as typed, and Receive returns once the order was read again, unless the order
+  takes no more deliveries by then. So a
+  delivery sent before cannot be recorded a second time by one typed over the older order. When the
+  form says that an own earlier delivery is now recorded, it takes the version of that one read; a
+  later change by someone else is refused again.
 - **Supplier invoices** cannot change while finance holds a live expense; Edit then only shows the
   invoice. A raised amount is sent together with the variance note, even when the note is unchanged.
   The note field shows once the bills pass the received value or the server asks for it. After a

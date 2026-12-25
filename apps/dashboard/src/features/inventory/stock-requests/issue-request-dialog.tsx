@@ -29,6 +29,7 @@ import { Services, type StockRequestRecord } from "@/services";
 import { STOCK_REQUESTS_RESOURCE } from "@/services/modules/inventory/stock-requests/stock-requests-constant";
 import {
   buildIssueInput,
+  isRequestActionAllowed,
   issueFormValues,
   lineQuantityField,
   mapRequestLineErrors,
@@ -40,6 +41,7 @@ import {
 } from "@/services/modules/inventory/stock-requests/stock-requests.schema";
 import { INVENTORY_QUERY_MODULE } from "@/services/shared/inventory";
 import { ItemsGroup } from "./items-group";
+import { useNeedsApproval } from "./use-request-rules";
 
 export interface IssueRequestDialogProps {
   request: StockRequestRecord;
@@ -136,6 +138,10 @@ function IssueForm({ request, query, onSendingChange, onOpenChange }: IssueFormP
   );
   const { refused, noteFailure } = useRefusedVersion();
   const isReading = isAwaitingRead(refused, request.updated_at, query);
+  const needsApproval = useNeedsApproval();
+  // The other change can have been the end of the request: canceled, for one.
+  const isOver =
+    refused !== null && !isReading && !isRequestActionAllowed(request, "issue", { needsApproval });
 
   const { getValues, setValue, trigger } = form;
   // Only a refused version is replaced: any other change must be refused by the server first.
@@ -182,10 +188,14 @@ function IssueForm({ request, query, onSendingChange, onOpenChange }: IssueFormP
       description={t("issue.intro")}
       submitLabel={t("issue.submit")}
       submittingLabel={t("issue.submitting")}
-      submitDisabled={isReading}
+      submitDisabled={isReading || isOver}
     >
       {refused !== null && (
-        <ChangedRecordNote isReading={isReading} query={query} message={t("issue.changed")} />
+        <ChangedRecordNote
+          isReading={isReading}
+          query={query}
+          message={t(isOver ? "issue.over" : "issue.changed")}
+        />
       )}
       <ItemsGroup form={form} label={t("lines.title")}>
         {startValues.items.map((line, index) => (

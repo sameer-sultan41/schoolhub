@@ -8,7 +8,7 @@ export interface ChangedRecordNoteProps {
   /** The latest version is not in yet. */
   isReading: boolean;
   /** The read of the record. */
-  query: Pick<UseQueryResult, "isError" | "isFetching" | "refetch">;
+  query: Pick<UseQueryResult, "fetchStatus" | "isError" | "isFetching" | "refetch">;
   /** What to check, once the latest version shows. */
   message: string;
 }
