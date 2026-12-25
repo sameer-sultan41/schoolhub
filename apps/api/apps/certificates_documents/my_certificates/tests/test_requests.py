@@ -15,6 +15,7 @@ from apps.certificates_documents.my_certificates.services import (
     NOT_YOURS_TO_FILL,
 )
 from apps.certificates_documents.my_certificates.tests.base import (
+    MY_CERTIFICATES,
     OPTIONS,
     PortalAPITestCase,
     fillable,
@@ -34,6 +35,7 @@ class RequestTests(PortalAPITestCase):
         self.assertEqual(response.status_code, 201, response.json())
         body = response.json()["data"]
         self.assertEqual(body["status"], DocumentStatus.DRAFT)
+        self.assertEqual(body["purpose"], "Bank account")
         self.assertEqual(self.listed(), {body["id"]})
         document = self.stored(body["id"])
         self.assertTrue(document.requested_in_portal)
@@ -54,6 +56,16 @@ class RequestTests(PortalAPITestCase):
         self.assertEqual(response.status_code, 201, response.json())
         self.assertEqual(self.listed(client=client), {response.json()["data"]["id"]})
         self.assertEqual(self.listed(), set())
+
+    def test_the_requester_reads_the_purpose_as_the_office_last_saved_it(self) -> None:
+        self.allow(*PREPARER_KEYS)
+        document_id = self.ask(self.requestable(), purpose="Bank").json()["data"]["id"]
+
+        edited = self.edit(self.stored(document_id), {"purpose": "Bank account opening"})
+
+        self.assertEqual(edited.status_code, 200, edited.json())
+        shown = self.portal.get(f"{MY_CERTIFICATES}/{document_id}").json()["data"]
+        self.assertEqual(shown["purpose"], "Bank account opening")
 
     def test_no_audit_row_holds_a_value_someone_typed(self) -> None:
         self.allow(*PREPARER_KEYS)
@@ -261,11 +273,12 @@ class OnePerSessionTests(PortalAPITestCase):
 class CancelTests(PortalAPITestCase):
     def test_a_requester_cancels_their_own_draft(self) -> None:
         template = self.requestable()
-        document_id = self.ask(template).json()["data"]["id"]
+        document_id = self.ask(template, purpose="Visa").json()["data"]["id"]
 
         response = self.drop(document_id)
 
         self.assertEqual(response.status_code, 200, response.json())
+        self.assertEqual(response.json()["data"]["purpose"], "Visa")
         self.assertEqual(response.json()["data"]["status"], DocumentStatus.CANCELLED)
         self.assertEqual(self.stored(document_id).status, DocumentStatus.CANCELLED)
 

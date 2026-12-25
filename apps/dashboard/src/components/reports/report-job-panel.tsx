@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { Alert, AlertDescription, Button, Card, Progress } from "@schoolhub/ui";
 import { toast } from "sonner";
 
+import type { FinishedFileJob } from "@/hooks/use-job-file-download";
 import { useJobPolling } from "@/hooks/use-job-polling";
 import { resolveErrorMessage } from "@/lib/error-message";
 import { downloadFile } from "@/lib/helpers";
@@ -24,6 +25,9 @@ export interface ReportJobPanelProps {
   /** Told the finished job's `result`, once: for a module that reads more than the file from it
    * (attendance's `attendance_mode`). */
   onSucceeded?: (result: Record<string, unknown> | null) => void;
+  /** Fetches the finished file's link from the report's own route; left out, the generic file
+   * link is used. */
+  fetchDownloadUrl?: (job: FinishedFileJob) => Promise<string>;
   /** Runs the report again: for a job the server no longer answers for. */
   onRestart: () => void;
 }
@@ -42,6 +46,7 @@ export function ReportJobPanel({
   filename,
   rowLimit,
   onSucceeded,
+  fetchDownloadUrl,
   onRestart,
 }: ReportJobPanelProps) {
   const t = useTranslations("reports");
@@ -59,7 +64,10 @@ export function ReportJobPanel({
   }, [result]);
 
   const download = useMutation({
-    mutationFn: (id: string) => Services.jobs.fetchFileDownloadUrl(id),
+    mutationFn: (id: string) =>
+      fetchDownloadUrl
+        ? fetchDownloadUrl({ jobId, result: result ?? null })
+        : Services.jobs.fetchFileDownloadUrl(id),
     onSuccess: (url) => {
       downloadFile(url, filename);
     },

@@ -3,13 +3,14 @@
 import type { ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import type { AuthenticatedUser } from "@schoolhub/types";
-import { Alert, AlertDescription, Button, Card, CardContent, Form } from "@schoolhub/ui";
+import { Alert, Button, Card, CardContent, Form } from "@schoolhub/ui";
 
+import { ChangedElsewhereNotice } from "@/features/certificates/shared/changed-elsewhere-notice";
+import { useChangedElsewhere } from "@/features/certificates/shared/use-changed-elsewhere";
 import type { CertificateTemplate } from "@/services";
 import { StarterPicker } from "./starter-picker";
 import { TemplateFields } from "./template-fields";
 import { useAiDraft } from "./use-ai-draft";
-import { useChangedElsewhere } from "./use-changed-elsewhere";
 import { useTemplateForm } from "./use-template-form";
 import { useMergeFieldCatalogue } from "./use-template-options";
 import { useUploadingRows } from "./use-uploading-rows";
@@ -45,7 +46,12 @@ export function TemplateEditor({
   const { isDrafting } = aiDraft;
   const { isDirty } = form.formState;
   const hasUnsavedChanges = isDirty || isUploading || isDrafting;
-  const isChangedElsewhere = useChangedElsewhere({ template, filledAt, hasUnsavedChanges, fill });
+  const isChangedElsewhere = useChangedElsewhere({
+    source: template,
+    filledAt,
+    hasUnsavedChanges,
+    fill,
+  });
 
   return (
     <div className="space-y-6">
@@ -56,23 +62,13 @@ export function TemplateEditor({
             <form noValidate onSubmit={handleSubmit} className="space-y-6">
               {formError && <Alert variant="destructive">{formError}</Alert>}
               {template && isChangedElsewhere && !isPending && (
-                <Alert variant="warning" appearance="light">
-                  <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
-                    {t("changedElsewhere.notice")}
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      disabled={isUploading || isDrafting}
-                      onClick={() => {
-                        fill(template);
-                        clearFormError();
-                      }}
-                    >
-                      {t("changedElsewhere.load")}
-                    </Button>
-                  </AlertDescription>
-                </Alert>
+                <ChangedElsewhereNotice
+                  disabled={isUploading || isDrafting}
+                  onLoad={() => {
+                    fill(template);
+                    clearFormError();
+                  }}
+                />
               )}
               {/* Also locked while saving or drafting: the reply replaces what the form holds. */}
               <fieldset

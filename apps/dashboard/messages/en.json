@@ -2747,7 +2747,10 @@
         "searchStudents": "Search students",
         "addRecipients": "Add recipients",
         "chooseRecipient": "Choose a colleague",
-        "searchRecipients": "Search colleagues"
+        "searchRecipients": "Search colleagues",
+        "chooseStaff": "Choose staff member",
+        "searchStaff": "Search staff",
+        "staffSearchFailed": "We couldn't search staff."
       },
       "newThread": {
         "open": "New conversation",
@@ -4222,9 +4225,6 @@
           "rangeIncomplete": "Enter both dates, or neither.",
           "staffMissing": "Choose a staff member."
         },
-        "chooseStaff": "Choose staff member",
-        "searchStaff": "Search staff",
-        "staffSearchFailed": "We couldn't search staff.",
         "staffPicked": "Selected staff member"
       }
     },
@@ -5088,7 +5088,8 @@
         "approved": "Approved",
         "totalUses": "Used in a paper",
         "averageUses": "Average uses"
-      }
+      },
+      "exportTitle": "{report}: {exam}"
     },
     "questionBanks": {
       "title": "Question banks",
@@ -7427,10 +7428,279 @@
     }
   },
   "certificates": {
+    "changedElsewhere": {
+      "notice": "This draft was changed somewhere else after you opened it. Saving replaces those changes. Loading them drops yours.",
+      "load": "Load the changes"
+    },
     "nav": {
       "label": "Certificates sections",
+      "documents": "Documents",
+      "approvals": "Approvals",
       "templates": "Templates",
-      "settings": "Settings"
+      "settings": "Settings",
+      "registry": "Registry",
+      "reports": "Reports"
+    },
+    "documents": {
+      "title": "Documents",
+      "summary": "Certificates and letters being prepared, from draft to issue.",
+      "nameWithPerson": "{template} for {person}",
+      "requestedInPortal": "Requested from portal",
+      "preparedByOffice": "Prepared by the office",
+      "actions": {
+        "prepare": "Prepare document",
+        "prepareMany": "Prepare for a group",
+        "edit": "Edit",
+        "submit": "Submit for approval",
+        "reassign": "Reassign step",
+        "cancel": "Cancel document",
+        "issue": "Issue certificate"
+      },
+      "status": {
+        "draft": "Draft",
+        "pending_approval": "Waiting for approval",
+        "approved": "Approved",
+        "issued": "Issued",
+        "rejected": "Rejected",
+        "cancelled": "Cancelled"
+      },
+      "fields": {
+        "document": "Document",
+        "person": "Person",
+        "status": "Status",
+        "createdAt": "Prepared on",
+        "updatedAt": "Last changed",
+        "category": "Category",
+        "subject": "About",
+        "source": "Source",
+        "purpose": "Purpose",
+        "approvedAt": "Approved on"
+      },
+      "list": {
+        "caption": "Prepared documents",
+        "loadError": "The documents couldn't be loaded.",
+        "allStatuses": "All",
+        "moreStatuses": "More statuses",
+        "search": "Search documents",
+        "searchPlaceholder": "Name, admission or employee number",
+        "clearSearch": "Clear search",
+        "allCategories": "All categories",
+        "allSubjects": "All subjects",
+        "allSources": "All sources",
+        "noMatches": "Nothing matches these filters",
+        "noMatchesDescription": "Change or clear the filters to see more.",
+        "emptyTitle": "No documents yet",
+        "emptyDescription": "Prepare one from an active template.",
+        "rowActions": "Actions for {document}",
+        "openRow": "Open {document}",
+        "selectAll": "Select every document on this page that can be submitted or issued",
+        "selectRow": "Select {document}",
+        "selected": "{count} selected, at most {max} at a time"
+      },
+      "missing": {
+        "badge": "{count, plural, one {# field to fill} other {# fields to fill}}",
+        "notice": "{count, plural, one {A required field is blank: {fields}.} other {Required fields are blank: {fields}.}} The document can't be submitted until they are filled.",
+        "inRecord": "Blank in the person's record: {fields}. Correct the record, then save this draft to read it again."
+      },
+      "form": {
+        "template": "Template",
+        "chooseTemplate": "Choose a template",
+        "templateInLanguage": "{name} ({language})",
+        "noTemplates": "No active template can be used here. Activate one under Templates first.",
+        "templatesFailed": "The templates couldn't be loaded.",
+        "purpose": "Purpose",
+        "purposePrinted": "Printed on the document.",
+        "purposeKept": "Kept with the document. This template doesn't print it.",
+        "purposeSeenByFamily": "The family that asked for it will see this.",
+        "stillBlank": "Still blank. The document needs this before it can be submitted."
+      },
+      "prepare": {
+        "title": "Prepare a document",
+        "description": "This saves a draft. You can preview it before you submit it.",
+        "student": "Student",
+        "staff": "Staff member",
+        "aboutNobody": "This template isn't about a student or staff member.",
+        "submit": "Save draft",
+        "submitting": "Saving the draft",
+        "done": "Draft saved.",
+        "personNotFound": "You can't prepare a document for this person, or their record is gone."
+      },
+      "edit": {
+        "title": "Edit draft",
+        "description": "Saving also reads the person's record again, so the draft has their latest details.",
+        "done": "Draft updated."
+      },
+      "submit": {
+        "title": "Submit for approval?",
+        "description": "{document} can't be edited after this.",
+        "confirm": "Submit",
+        "result": {
+          "approved": "Approved. This template needs no approval.",
+          "sent": "Sent for approval.",
+          "sentSkipping": "Sent for approval. Steps nobody could take were skipped."
+        }
+      },
+      "cancel": {
+        "title": "Cancel this document?",
+        "introDraft": "The draft can't be used after this. A reason is optional.",
+        "introSubmitted": "It can't be approved or issued after this. Say why.",
+        "introPortal": "The family that asked for it will see your reason.",
+        "reason": "Reason",
+        "confirm": "Cancel document",
+        "done": "Document cancelled."
+      },
+      "reassign": {
+        "title": "Reassign this step",
+        "description": "{document}. Only the person you choose can then decide the current step.",
+        "descriptionStep": "{document}. Only the person you choose can then decide step {level} of {total}.",
+        "assignee": "New approver",
+        "choose": "Choose a person",
+        "assigneeRequired": "Choose who will decide this step.",
+        "unnamed": "A person with no name on record",
+        "approversFailed": "The people who can decide this step couldn't be loaded.",
+        "reason": "Reason (optional)",
+        "reasonHint": "Shown with the step until it is decided.",
+        "preparer": "You prepared this document, so you can reassign it only when nobody else can decide this step.",
+        "nobody": "Nobody can be given this step. Someone else must be allowed to approve certificates first.",
+        "notWaiting": "This document is no longer waiting for approval.",
+        "submit": "Reassign",
+        "submitting": "Reassigning",
+        "done": "Step reassigned."
+      },
+      "detail": {
+        "title": "Document",
+        "loadError": "The document couldn't be loaded.",
+        "rejected": "Rejected: {reason}",
+        "cancelled": "Cancelled: {reason}",
+        "cancelledNoReason": "Cancelled. No reason was given.",
+        "printed": "What it prints",
+        "noApprovalNeeded": "Approved when it was submitted: this template needs no approval."
+      },
+      "bulkResult": {
+        "notDone": "{count, plural, one {# document was left as it was.} other {# documents were left as they were.}}",
+        "notDoneLabel": "Documents left as they were",
+        "notFound": "This document is gone, or you can no longer see it."
+      },
+      "bulkSubmit": {
+        "open": "Submit selected",
+        "title": "{count, plural, one {Submit # draft for approval?} other {Submit # drafts for approval?}}",
+        "description": "They can't be edited after this. A draft that can't be submitted stays as it is, with the reason.",
+        "confirm": "Submit",
+        "sent": "{count, plural, one {# document sent for approval.} other {# documents sent for approval.}}",
+        "approved": "{count, plural, one {# document approved: its template needs no approval.} other {# documents approved: their templates need no approval.}}",
+        "mixed": "{sent} sent for approval and {approved} approved at once, as their templates need no approval."
+      },
+      "bulkPrepare": {
+        "title": "Prepare for a group",
+        "description": "This saves one draft for each person. It runs in the background.",
+        "target": "Prepare for",
+        "targets": {
+          "section_id": "A section",
+          "class_id": "A whole class",
+          "student_ids": "Chosen students",
+          "department_id": "A department",
+          "staff_ids": "Chosen staff"
+        },
+        "class": "Class",
+        "chooseClass": "Choose a class",
+        "section": "Section",
+        "chooseSection": "Choose a section",
+        "department": "Department",
+        "chooseDepartment": "Choose a department",
+        "students": "Students",
+        "staff": "Staff",
+        "optionsFailed": "This list couldn't be loaded. Close this and try again.",
+        "submit": "Prepare drafts",
+        "starting": "Starting",
+        "nobody": "There is nobody here you can prepare a document for.",
+        "running": "Preparing drafts: {progress}% done.",
+        "progressLabel": "Drafts prepared",
+        "canClose": "You can close this. The drafts will still be prepared.",
+        "background": "Drafts are being prepared for a group.",
+        "showProgress": "Show progress",
+        "showResult": "Show result",
+        "dismiss": "Dismiss",
+        "stalled": "This is taking longer than usual. It may still be running.",
+        "checkAgain": "Check again",
+        "pollRefused": "The progress can't be shown. Check the list for the new drafts.",
+        "failed": "The drafts couldn't all be prepared. Check the list before you try again.",
+        "madeBeforeFailing": "{count, plural, one {# draft was prepared before it stopped.} other {# drafts were prepared before it stopped.}}",
+        "made": "{count, plural, =0 {No drafts were prepared.} one {# draft prepared.} other {# drafts prepared.}}",
+        "leftOut": "{count, plural, one {# person was left out.} other {# people were left out.}}",
+        "leftOutLabel": "People left out",
+        "noReason": "No reason was given.",
+        "showMore": "Show more ({count} left)",
+        "unnamedStudent": "A student whose name couldn't be loaded",
+        "unnamedStaff": "A staff member whose name couldn't be loaded"
+      },
+      "issue": {
+        "title": "Issue this certificate?",
+        "description": "{document} gets its number now and can't be edited after this.",
+        "expiresAt": "Valid until (optional)",
+        "expiresAtHint": "The last day it is valid. Leave it blank for a certificate that doesn't expire.",
+        "noTimeZone": "An expiry date can't be set: the school's time zone couldn't be read.",
+        "invalidDate": "Enter a valid date.",
+        "confirm": "Issue",
+        "submitting": "Issuing"
+      },
+      "bulkIssue": {
+        "open": "Issue selected",
+        "title": "{count, plural, one {Issue # certificate?} other {Issue # certificates?}}",
+        "documentsLabel": "Documents to issue",
+        "description": "Each gets its number now and has no expiry date. To set one, issue that document by itself. A document that can't be issued stays as it is, with the reason.",
+        "confirm": "Issue",
+        "done": "{count, plural, one {# certificate issued. Its PDF will be in the registry.} other {# certificates issued. Their PDFs will be in the registry.}}"
+      }
+    },
+    "approvals": {
+      "title": "Approvals",
+      "summary": "Certificates and letters waiting for your decision, the oldest first.",
+      "noLongerYours": "This document no longer waits for your decision. It may already have been decided.",
+      "noteTooLong": "Keep this to 500 characters or fewer.",
+      "list": {
+        "caption": "Documents waiting for your decision",
+        "emptyTitle": "Nothing is waiting for you",
+        "emptyDescription": "A document appears here when you can decide its current step.",
+        "step": "Step",
+        "stepOf": "{level} of {total}",
+        "decision": "Decision",
+        "selectAll": "Select every document on this page"
+      },
+      "approve": {
+        "row": "Approve {document}",
+        "title": "Approve this document?",
+        "description": "{document}. This approves the current step. Any later step still needs its own approval.",
+        "note": "Note (optional)",
+        "noteHint": "Shown with this step to anyone who can open the document.",
+        "submit": "Approve",
+        "submitting": "Approving",
+        "done": {
+          "nextStep": "Step approved. The document now waits for the next one.",
+          "approved": "Document approved.",
+          "issued": "Document approved and issued."
+        }
+      },
+      "reject": {
+        "row": "Reject {document}",
+        "title": "Reject this document?",
+        "description": "{document}. This is final: a rejected document can't be submitted again.",
+        "reason": "Reason",
+        "reasonHint": "Shown to anyone who can open the document.",
+        "reasonHintPortal": "The family that asked for it will see your reason.",
+        "reasonRequired": "Say why you are rejecting it.",
+        "submit": "Reject",
+        "submitting": "Rejecting",
+        "done": "Document rejected."
+      },
+      "bulk": {
+        "open": "Approve selected",
+        "title": "{count, plural, one {Approve # document?} other {Approve # documents?}}",
+        "description": "This approves the current step of each. One that can't be approved stays as it is, with the reason.",
+        "noteHint": "The same note is kept with each document.",
+        "approved": "{count, plural, one {# document approved.} other {# documents approved.}}",
+        "nextStep": "{count, plural, one {# step approved. Its document now waits for the next step.} other {# steps approved. Their documents now wait for the next step.}}",
+        "mixed": "{finished} approved, and {waiting} now waiting for the next step."
+      }
     },
     "templates": {
       "title": "Certificate templates",
@@ -7440,10 +7710,6 @@
       "identityFixed": "The code, category, subject and language can't change once a template is created.",
       "unsavedNote": "Save your changes before you preview, activate or deactivate this draft.",
       "readOnlyNote": "Only a draft can be edited, so a change needs a new version.",
-      "changedElsewhere": {
-        "notice": "This draft was changed somewhere else after you opened it. Saving replaces those changes. Loading them drops yours.",
-        "load": "Load the changes"
-      },
       "created": "Draft created.",
       "saved": "Draft saved.",
       "versionStarted": "Version {version} is ready to edit.",
@@ -7663,6 +7929,176 @@
       "chainHint": "Used by every template that doesn't have its own chain.",
       "clearDues": "Transfer certificates need clear dues",
       "clearDuesHint": "A transfer certificate can't be issued while the student owes fees."
+    },
+    "registry": {
+      "title": "Certificate registry",
+      "summary": "Every certificate the school has issued, with its PDF and verification link.",
+      "fields": {
+        "serial": "Certificate number",
+        "holder": "Issued to",
+        "status": "Status",
+        "category": "Category",
+        "session": "Academic session",
+        "issuedAt": "Issued on",
+        "expiresAt": "Valid until",
+        "approvedBy": "Approved by",
+        "pdf": "PDF",
+        "verification": "Verification link"
+      },
+      "status": {
+        "issued": "Issued",
+        "expired": "Expired",
+        "revoked": "Revoked"
+      },
+      "duplicateBadge": "Duplicate",
+      "copyLink": "Copy the verification link",
+      "copyLinkNamed": "Copy the verification link of {serial}",
+      "actions": {
+        "duplicate": "Issue duplicate",
+        "revoke": "Revoke"
+      },
+      "list": {
+        "caption": "Issued certificates",
+        "loadError": "The certificates couldn't be loaded.",
+        "search": "Search certificates",
+        "searchPlaceholder": "Certificate number, name, admission or employee number",
+        "clearSearch": "Clear search",
+        "allStatuses": "All statuses",
+        "allCategories": "All categories",
+        "allSessions": "All sessions",
+        "noMatches": "Nothing matches these filters",
+        "noMatchesDescription": "Change or clear the filters to see more.",
+        "emptyTitle": "No certificates yet",
+        "emptyDescription": "A certificate appears here once an approved document is issued.",
+        "rowActions": "Actions for {serial}",
+        "openRow": "Open {serial}"
+      },
+      "pdf": {
+        "preparing": "Preparing PDF",
+        "failed": "PDF not made",
+        "imageUnavailable": "An image in its template, such as the signature, can't be read. If Retry gives the same result, revoke this certificate and issue a new one from a corrected template.",
+        "download": "Download",
+        "downloadNamed": "Download {serial}",
+        "downloading": "Getting the PDF",
+        "downloadFailed": "The PDF couldn't be downloaded.",
+        "retry": "Retry",
+        "retryNamed": "Retry the PDF of {serial}",
+        "retrying": "Starting",
+        "retryFailed": "The PDF couldn't be started again.",
+        "checkAgain": "Check again",
+        "checkAgainNamed": "Check the PDF of {serial} again"
+      },
+      "issued": {
+        "title": "Certificate issued",
+        "duplicateTitle": "Duplicate issued",
+        "description": "The PDF is made in the background. You can close this and download it later from the registry."
+      },
+      "detail": {
+        "title": "Certificate",
+        "loadError": "The certificate couldn't be loaded.",
+        "notFound": "This certificate is gone, or you can no longer see it.",
+        "revoked": "Revoked on {date}. The verification page says it is no longer valid.",
+        "isDuplicate": "This is a duplicate of another certificate.",
+        "openOriginal": "Open the original",
+        "noExpiry": "Doesn't expire",
+        "noApprovalNeeded": "No approval needed"
+      },
+      "duplicate": {
+        "title": "Issue a duplicate?",
+        "description": "The duplicate of {serial} gets its own number and PDF, and is marked as a duplicate. The original stays valid.",
+        "descriptionExpired": "{serial} has expired, so its duplicate is expired too. It gets its own number and PDF, and is marked as a duplicate.",
+        "confirm": "Issue duplicate"
+      },
+      "revoke": {
+        "title": "Revoke {serial}?",
+        "introOriginal": "This can't be undone. Its duplicates are revoked too. Say why.",
+        "introDuplicate": "This can't be undone. Only this duplicate is revoked, not the original. Say why.",
+        "reason": "Reason",
+        "confirm": "Revoke",
+        "done": "Certificate {serial} revoked."
+      }
+    },
+    "profile": {
+      "tab": "Certificates",
+      "listLabel": "Issued certificates",
+      "loading": "Loading the certificates",
+      "loadError": "The certificates couldn't be loaded.",
+      "moduleOff": "Certificates are switched off for this school.",
+      "emptyTitle": "No certificates yet",
+      "emptyDescription": "Nothing has been issued to this person.",
+      "issuedOn": "Issued on {date}.",
+      "validUntil": "Valid until {date}.",
+      "limited": "Only the newest {max} are shown. Find the others in the registry."
+    },
+    "reports": {
+      "title": "Certificate reports",
+      "summary": "What was issued, what is waiting for approval, what was revoked, and how templates are used.",
+      "tabsLabel": "Report",
+      "kinds": {
+        "issuance": "Issued certificates",
+        "pending-ageing": "Waiting for approval",
+        "revocations": "Revoked certificates",
+        "template-usage": "Template usage"
+      },
+      "notRunTitle": "Run a report",
+      "notRunDescription": "Choose the dates and filters, then select Run report.",
+      "loadError": "The report couldn't be run.",
+      "stale": "The filters have changed. Run the report again to update the results.",
+      "empty": {
+        "issuance": "No certificate was issued that matches these filters.",
+        "pending-ageing": "No document that you can see or decide is waiting for approval.",
+        "revocations": "No certificate was revoked in this period.",
+        "template-usage": "No template was used in this period."
+      },
+      "form": {
+        "label": "Report options",
+        "from": "From",
+        "to": "To",
+        "category": "Category",
+        "allCategories": "All categories",
+        "class": "Class",
+        "allClasses": "All classes",
+        "section": "Section",
+        "allSections": "All sections",
+        "issuer": "Issued by",
+        "issuerPicked": "Selected person",
+        "searchIssuer": "Search staff by name or employee number",
+        "issuerSearchFailed": "The staff search failed.",
+        "run": "Run report",
+        "running": "Running the report",
+        "rangeHint": "Choose up to {days} days.",
+        "noRangeHint": "Shows the documents waiting now that you can see or decide.",
+        "problems": {
+          "rangeOrder": "The start date must be on or before the end date.",
+          "rangeTooLong": "Choose a period of {days} days or fewer."
+        },
+        "applied": {
+          "class": "Class filter applied",
+          "section": "Section filter applied",
+          "issued_by": "Issuer filter applied"
+        }
+      },
+      "columns": {
+        "serial": "Certificate number",
+        "category": "Category",
+        "holder": "Issued to",
+        "issuedOn": "Issued on",
+        "issuedBy": "Issued by",
+        "status": "Status",
+        "template": "Template",
+        "step": "Current step",
+        "stepOf": "{level} of {count}",
+        "submittedOn": "Submitted on",
+        "daysWaiting": "Days waiting",
+        "revokedOn": "Revoked on",
+        "revokedBy": "Revoked by",
+        "reason": "Reason",
+        "language": "Language",
+        "version": "Version",
+        "generated": "Documents prepared",
+        "issued": "Certificates issued",
+        "holderPending": "Prepared for"
+      }
     }
   },
   "website": {
@@ -8356,10 +8792,6 @@
         "confirm": "Remove"
       }
     },
-    "copy": {
-      "done": "Copied.",
-      "failed": "Couldn't copy. Select the text and copy it instead."
-    },
     "domains": {
       "title": "Custom domains",
       "summary": "Serve the website at the school's own address, such as www.yourschool.edu.pk. Its subdomain keeps working.",
@@ -8526,11 +8958,17 @@
       "exporting": "Exporting {format}…",
       "checkStatus": "Check {format} export",
       "permissionTitle": "You don't have permission to export reports.",
-      "success": "Report exported.",
+      "success": "Exported {label}.",
       "startFailed": "The export could not be started.",
-      "downloadFailed": "The export file could not be downloaded.",
-      "timedOut": "The export is taking longer than expected. Try again in a moment.",
-      "failed": "The export failed."
+      "downloadFailed": "The export of {label} could not be downloaded.",
+      "failed": "The export of {label} failed.",
+      "pdfTooLarge": "A PDF holds at most {rowLimit, number} rows. Export CSV or XLSX.",
+      "stalled": "The export of {label} couldn't be checked. It may still be running.",
+      "what": {
+        "report": "{title} ({format})",
+        "day": "{title}, {day} ({format})",
+        "range": "{title}, {from} to {to} ({format})"
+      }
     },
     "formats": {
       "csv": "CSV",
@@ -8637,6 +9075,10 @@
       "tooLarge": "{name} is larger than {max} MB.",
       "uploadFailed": "The file could not be uploaded.",
       "limitReached": "You can attach at most {max} files."
+    },
+    "copy": {
+      "done": "Copied.",
+      "failed": "Couldn't copy. Select the text and copy it instead."
     }
   },
   "errors": {
@@ -8698,6 +9140,7 @@
       "results": "Results",
       "timetable": "Timetable",
       "library": "Library",
+      "certificates": "Certificates",
       "messages": "Messages",
       "notices": "Notices",
       "notifications": "Notifications",
@@ -9007,6 +9450,56 @@
         "found": "{count, plural, =0 {No books found} one {# book found} other {# books found, page {page} of {pages}}}",
         "available": "{count, plural, one {# copy available} other {# copies available}}",
         "unavailable": "Not available now"
+      }
+    },
+    "certificates": {
+      "title": "Certificates",
+      "loadError": "We couldn't load the certificates. Please try again.",
+      "emptyTitle": "No certificates yet",
+      "emptyDescription": "Certificates you request and those the school issues appear here.",
+      "requestedOn": "Requested on {date}",
+      "issuedOn": "Issued on {date}",
+      "purposeLine": "Purpose: {purpose}",
+      "rejectedBecause": "The school rejected this request: {reason}",
+      "cancelledBecause": "The school cancelled this request: {reason}",
+      "revokedNote": "The school has revoked this certificate, so it can't be downloaded.",
+      "preparing": "The certificate is issued and its PDF is being prepared. Check again in a few minutes. If it is still missing, contact the school office.",
+      "download": "Download",
+      "downloadNamed": "Download the {name} ({date})",
+      "downloadFailed": "The certificate couldn't be downloaded. Please try again.",
+      "state": {
+        "draft": "With the school office",
+        "pending_approval": "Waiting for approval",
+        "approved": "Approved",
+        "issued": "Issued",
+        "rejected": "Rejected",
+        "cancelled": "Cancelled",
+        "revoked": "Revoked"
+      },
+      "cancel": {
+        "open": "Cancel request",
+        "openNamed": "Cancel request for {name}",
+        "title": "Cancel this certificate request?",
+        "description": "The {name} request will be withdrawn. You can ask for it again later.",
+        "confirm": "Cancel request",
+        "done": "Certificate request cancelled.",
+        "failed": "We couldn't cancel the request. Please try again."
+      },
+      "request": {
+        "open": "Request certificate",
+        "title": "Request a certificate",
+        "description": "The school office prepares the certificate and tells you when it is ready.",
+        "certificate": "Certificate",
+        "certificatePlaceholder": "Choose a certificate",
+        "inLanguage": "{name} ({language})",
+        "noOptions": "The school offers no certificates to request here. Contact the school office.",
+        "optionsFailed": "We couldn't load the certificates you can request.",
+        "purpose": "Purpose",
+        "purposeHint": "What you need the certificate for.",
+        "submit": "Send request",
+        "submitting": "Sending the request",
+        "done": "Certificate request sent.",
+        "failed": "We couldn't send the request. Please try again."
       }
     }
   },
@@ -9530,6 +10023,53 @@
         "body": "The link works once, shortly after it is created. The session ends at {time}.",
         "open": "Open {school}'s dashboard"
       }
+    }
+  },
+  "verify": {
+    "metaTitle": "Check a certificate",
+    "title": "Check a certificate",
+    "intro": "Find out whether a certificate issued through {platform} is genuine and still valid.",
+    "form": {
+      "code": "Code or link printed on the certificate",
+      "hint": "Scan the QR code, or type the code at the end of the printed link. Capital and small letters are different.",
+      "required": "Enter the code printed on the certificate.",
+      "submit": "Check certificate",
+      "submitting": "Checking"
+    },
+    "checking": "Checking the certificate…",
+    "retry": "Try again",
+    "outcome": {
+      "valid": {
+        "title": "This certificate is valid",
+        "text": "Compare the details below with the paper. If any of them is different, do not accept the paper."
+      },
+      "expired": {
+        "title": "Not valid: this certificate has expired",
+        "text": "The school issued it, but the time it was valid for has ended."
+      },
+      "revoked": {
+        "title": "Not valid: this certificate has been revoked",
+        "text": "The school issued it and later cancelled it. Ask the school if you need to know more."
+      },
+      "not_found": {
+        "title": "Not found: no certificate has this code",
+        "text": "Compare the code with the paper, letter by letter, and check again. If it is the same, ask the school before you accept the paper."
+      },
+      "too_many": {
+        "title": "Not checked: too many checks from your connection",
+        "text": "This says nothing about the certificate. Wait a minute, then try again."
+      },
+      "unavailable": {
+        "title": "Not checked: the check is not available right now",
+        "text": "This says nothing about the certificate. Check your internet connection, then try again."
+      }
+    },
+    "facts": {
+      "type": "Certificate",
+      "holder": "Made out to",
+      "noHolder": "Not made out to a person",
+      "issuedOn": "Issued on",
+      "school": "Issued by"
     }
   }
 }

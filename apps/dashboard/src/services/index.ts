@@ -38,6 +38,10 @@ import { AttendanceSettingsService } from "./modules/attendance-settings";
 import { AuthService } from "./modules/auth";
 import { BookIssuesService } from "./modules/library/issues";
 import { BroadcastsService } from "./modules/broadcasts";
+import { CertificateDocumentsService } from "./modules/certificate-documents";
+import { CertificateRegistryService } from "./modules/certificate-registry";
+import { CertificateReportsService } from "./modules/certificate-reports";
+import { CertificateVerificationService } from "./modules/certificate-verification";
 import { CertificatesService } from "./modules/certificates";
 import { CurriculumService } from "./modules/curriculum";
 import { DashboardService } from "./modules/dashboard";
@@ -68,6 +72,7 @@ import { LibraryFinesService } from "./modules/library/fines";
 import { LibraryMembersService } from "./modules/library/members";
 import { StaffLeaveRequestsService } from "./modules/staff-leave-requests";
 import { MarksService } from "./modules/marks";
+import { MyCertificatesService } from "./modules/my-certificates";
 import { PeriodsService } from "./modules/periods";
 import { PromotionsService } from "./modules/promotions";
 import { QuestionBanksService } from "./modules/question-banks";
@@ -217,6 +222,11 @@ export const Services = {
   contactSubmissions: ContactSubmissionsService,
   customDomains: CustomDomainsService,
   certificates: CertificatesService,
+  certificateDocuments: CertificateDocumentsService,
+  certificateRegistry: CertificateRegistryService,
+  certificateReports: CertificateReportsService,
+  myCertificates: MyCertificatesService,
+  certificateVerification: CertificateVerificationService,
   admissionCampaigns: AdmissionCampaignsService,
   enquiries: EnquiriesService,
   leads: LeadsService,

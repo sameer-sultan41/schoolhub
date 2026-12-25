@@ -84,6 +84,7 @@
 - **Mistake (again, attendance dashboard PR A).** The register's on-leave test paired the generic banner "Some rows could not be marked; the register was not saved." with the on-leave issue, but the server sends that issue only in a later, separate refusal with its own sentence ("Some students are on approved leave; the register was not saved."). Other fixtures mixed a not-enrolled row and an on-leave row in one error, which the server cannot send. Each sentence was real; the pairing was not.
 - **Mistake (again, attendance dashboard PR C).** The attendance import job returned `{rows, succeeded, errors}` while the shared import dialog reads every importer's `{total, succeeded, failed, errors}`, so its "N failed" badge never showed. No fixture carried the attendance job's result, so nothing compared the consumer's shape with the producer's; the e2e stub written from `tasks.py` exposed it.
 - **Mistake (again, attendance dashboard PR C).** The e2e `it_admin` fixture (`ATTENDANCE_IMPORT_PERMISSIONS`) also granted `.view`, which the real role lacks, so the mocked import spec passed on a screen the real `it_admin` could not open.
+- **Mistake (again, certificates PR G).** A fixture and the e2e mock left the later steps of a rejected document `pending`. The server closes them as `skipped`, so the test of "Not reached" passed on a state no user can meet, and the sheet said "Skipped".
 - **Check.** Copy messages, field names and status codes from the server source or its tests. A fixture named for a role holds that role's keys from the module's `permissions.py`, no more. A mocked-lane stub enforces the same rules as the endpoint it stands for. A refusal fixture pairs each issue with the sentence the server sends for that kind of issue, in the order the server checks them, and never combines issues one response cannot carry. A stubbed API proves nothing about the server.
 
 ### L6. Size waits from the real path
@@ -633,6 +634,7 @@
 - **Mistake.** Platform-admin PR D's export panel (`tenant-export-panel.tsx`) kept one key for the dialog's life. `:export` runs under `run_idempotent`, which replays a key's first 202, so after the job failed, "Export first" got the failed job back and the operator was stuck until they reopened Delete (review, Important 1).
 - **Check.** For any `Idempotency-Key` held across clicks, ask what the server replays for it. Mint a new key once the attempt it covered has ended, in success or in a failed job, and pin it with a test that the retry's key differs.
 - **Again.** The library desk kept an unanswered issue's key through the return of that same copy, so issuing it again replayed the first "Issued" with no open loan (PR #262, review). Another action on the page can end the attempt too: drop the key there as well.
+- **Mistake (the reverse, certificates PR H).** The duplicate dialog kept its key in its own state, so closing it after a lost answer and opening it again sent a new key, and a second numbered duplicate could be issued. A test had pinned that. A lost answer (`ApiError.isTransient`, or no `ApiError`) has not ended the attempt, nor has a 401 or 403, which comes before the key is read: keep the key above the dialog until a success or a real refusal (`use-duplicate-keys.ts`).
 
 ### L82. A redirect target is safe only if the value you return resolves to your own origin
 
@@ -690,11 +692,13 @@
 - **Mistake.** The announcement and notice forms prefilled a saved class audience and sent `audience_filter` on every `PATCH`. A class deactivated since then is not in the picker's active list, and the server answers an id it cannot find with `404` (G5), so a title fix failed with an error the author could not clear (PR #210 review).
 - **Check.** When an edit form prefills ids that point at other records (classes, sections, campuses), compare them with the list the picker loads: show how many no longer resolve, drop them on any change, and send the field only when the user changed it (L72). Test it with a saved id missing from the mocked list: an unrelated edit's body omits the field, and a changed one carries only live ids.
 - **Again.** The admissions campaign form (PR #221) sent its whole body on every edit, so a campaign holding a deactivated target class refused even a seats-only change (422). For a form with many such fields, build the PATCH from `formState.dirtyFields` (read it during render: it is a proxy) and keep each saved id that no longer resolves visible, ticked, so it can be unticked (`buildCampaignUpdateInput`, `campaign-target-fields.tsx`).
+- **Again.** The draft certificate form sent every value back, so saving one field put back the old text of another that a colleague had changed (certificates PR G). A test had pinned it.
 
-### L93. A page test mocks the shell's `Container`
+### L93. The shared test wrapper mounts every context the shell does
 
 - **Mistake.** The My notifications page test rendered `app/(app)/communication/preferences/page.tsx` through `renderWithProviders`, assuming the shell `Container`'s `usePreference` worked without a provider. It throws outside `<PreferencesProvider>`, which only the app shell mounts; CI's Jest job caught it (PR #211).
-- **Check.** A Jest test that renders a route's `page.tsx` mocks `@/app/(app)/shell/partials/common/container` to a plain wrapper, as `exams/[examId]/__tests__/page.test.tsx` does, or renders the feature component instead of the page.
+- **Mistake (again, certificates PR G).** `DocumentsScreen` renders `Container` itself, so rendering the feature component did not help: 90 tests in 6 suites failed on the missing provider, and one CI run told us nothing else.
+- **Check.** The render helpers in `apps/dashboard/src/test-utils.tsx` now mount `PreferencesProvider` with the defaults, so a new test needs no mock of `Container`. When a screen first uses a context the shell mounts, read what its hook does without a provider, and add the provider to `TestProviders` there, never per test file.
 
 ### L94. A provider's error text carries PII: mask it before storing
 
@@ -1006,10 +1010,12 @@
 
 - **Mistake.** The template editor filled its form once. A refetch brought a colleague's edit into the cache but not into the form, so the next save erased it and nothing told the user (certificates PR F review).
 - **Check.** Keep the `updated_at` the form was filled from. When a later one arrives, refill a form with nothing unsaved, and otherwise show a notice and let the user choose. Set the stored value from the user's own save, and compare with "later than", because an older read can arrive after the save. Test a clean form, a changed one and an own save.
+- **Mistake (again, certificates PR G).** The draft edit dialog filled its form once too. It also waited for `isFetchedAfterMount`, which is true after a refetch that failed, so it could open on an old cached copy.
+- **Check.** Reuse `useChangedElsewhere` (`features/certificates/shared/`). A form that must start from a fresh read waits for `isFetchedAfterMount && isSuccess`, then stays open when a later read fails (L173). Test the opening read failing over a cached copy.
 
 ### L175. A limit on each part does not limit the whole
 
-- **Mistake.** Each table cell could span 50 columns at most, but a row could hold any number of cells, so one saved template could take gigabytes at preview (certificates PR A review).
+- **Mistake.** Each table cell could span 50 columns at most, but a row could hold any number of cells, so one saved template could take gigabytes at preview (certificates PR A review). The limit then counted cells only, and thousands of `<col>` elements got round it, because the renderer sizes a table from them too.
 - **Check.** For untrusted input, name the resource the consumer allocates (rows times columns, pages, depth) and limit that. Test many small parts as well as one large one.
 
 ### L176. A test helper sets only what the real flow sets
@@ -1022,10 +1028,67 @@
 - **Mistake.** Reassigning a step refused a preparer as the new approver but let a preparer choose the approver (certificates PR C review).
 - **Check.** For each separation-of-duties rule, list every action that changes the outcome (decide, reassign, cancel, edit the chain) and test the barred person as the actor and as the target.
 
+### L178. Work that outlives a dialog is followed from outside it
+
+- **Mistake.** The group preparation dialog said "You can close this", but it held the job's polling. Closing it stopped the watch, so the list never reloaded and the people left out could not be seen again (certificates PR G review).
+- **Check.** When a dialog may close before its job ends, the screen that opened it holds the watch and offers the result again (`bulk-prepare-run.tsx`). Test it: close the dialog, end the job, then assert the reload and the reopened result.
+- **Mistake (again, certificates PR H).** The issue, duplicate and revoke dialogs could be closed while their request was out. The late answer closed whichever dialog was open by then, with a toast that named no certificate. Reopening made a new `Idempotency-Key`, so a second numbered duplicate could be issued.
+- **Check.** A dialog whose answer matters can't be closed while pending: ignore Escape, disable Cancel, hide the X (`holdOpenWhilePending` on `FormDialogLayout`; `DecisionDialog`, `ReasonDialog` and `ResponsiveAlertDialog` already do it). Its toast names the record. Test each way out with the request held.
+
+### L179. Check a job's shared input before it starts
+
+- **Mistake.** `:bulk-generate` accepts blank required fields and answers 202, and the dialog left the check to the server, as the single form does. The job then failed once per person, each time for the same reason (certificates PR G review).
+- **Check.** For each async endpoint a form calls, read what the view checks before it answers 202. Whatever only the job checks, and is the same for every item, the form checks first. Test that nothing is sent.
+
 ### L180. A skip-if-exists check with no unique index behind it needs a lock taken before the check
 
 - **Mistake.** The catalogue import looked for a title by name, authors and edition and created it when absent. No unique index covers those columns, so two imports running at once each found nothing and created the title twice (library PR D, review of the import task).
 - **Check.** For every "look it up, else create it", name the unique index that refuses the second insert. If there is none, lock a row both callers share before the lookup, as `import_title_row` does with the school's `tenants` row, and add a two-connection test in the module's `test_concurrency.py`.
+
+### L181. A submit waits for the read that decides which fields it has
+
+- **Mistake.** The issue dialog left the expiry date out while the template loaded, with Issue already enabled. A quick click issued a certificate that never expires, and the user never saw that a date was possible (certificates PR H review).
+- **Check.** When a read decides whether a field shows, hold the submit and show the field's place as loading until the read ends. A failed read counts as ended: offer the field and let the server refuse it. Test with that read held pending, and with it failed.
+
+### L182. A job that never ends is judged by its own times
+
+- **Mistake.** The PDF status followed its render job and called it "preparing" for as long as it was `running`. A killed worker leaves a job `running` for good, so Retry never came back in that tab. A 403 on the poll had the same effect, because only a 404 was handled (certificates PR H review).
+- **Check.** Compare a non-final job's `started_at` (or `created_at` while queued) with the job's time limit, never with a date on the record it works on. Treat every poll error that is not `isTransient` as "unknown". Test an old `running` job on a new record, and a 403.
+
+### L183. A table's columns don't depend on data that loads later
+
+- **Mistake.** The registry's columns printed a date with `useSchoolDate()`, whose function changes when the school settings load. The `useMemo` then built new `cell` functions. `flexRender` renders each as a component, so React replaced every cell, and a click or keyboard focus on the old button was lost. Fourteen tests failed on it (certificates PR H, CI).
+- **Check.** For each dependency of a columns `useMemo`, ask what changes it after the first row shows. Read late data inside a component the cell renders (`<SchoolDate>`), not in the hook that builds the columns. Test it: hold that read, focus a row's button, answer, then assert the same button still has focus. Don't fix the lost click with a wait in the test.
+
+### L184. A row more people may read hides what one person typed
+
+- **Mistake.** `/my-certificates` lists a guardian's own requests and every certificate issued to the child. Its serializer returned `purpose` on both, so one guardian could read the other's reason ("Custody hearing"), and a family read notes of the office. The tests compared field names only (certificates PR I review).
+- **Check.** When a queryset joins "mine" with "shared", list every free-text field and who wrote it. Return it to its writer only, and test the value as a second reader. If somebody else can edit that field, the writer reads their text: say so on their form (`purposeSeenByFamily`), and test the edited value too. A serializer that depends on the reader gets its context at every call, `create` and custom actions included.
+
+### L185. An answer leaves the screen when its question changes
+
+- **Mistake.** `/verify` kept "This certificate is valid" on screen while a second code was typed and after a blank submit was refused, so the verdict for one paper could be read as another's (certificates verify page review).
+- **Check.** For a screen that asks and answers, list what changes the question: typing, a refused submit, the address. Each clears the answer and keeps the address in step. Test each from a shown answer, and an answer that arrives after the question changed.
+
+### L186. A job keeps what it was started with, and its watcher outlives the view
+
+- **Mistake.** The report export buttons read the download route from the report on screen when the job finished. Run another report meanwhile, and its table got the first one's file. A change of tab unmounted the buttons and dropped the export (certificates PR H review; attendance, exams, fees, admissions and HR had the same buttons).
+- **Check.** Copy the report's label, download route and query when the job starts, key its state by that query, and hold the watcher above everything that can switch (`ReportExportsProvider`). Test it: start the job, switch the view, end the job, then assert whose file and label it was. A link's `download` name is only a hint: the server's `Content-Disposition` wins, so don't tell the user a file name. When the watch stops early, the way to resume must not live in the view either.
+
+### L187. A test of "nothing happens" needs its opposite in the same setup
+
+- **Mistake.** "Ignores Escape while pending" passed, but `AlertDialogContent` blocks Escape always, by design. The test beside it expected an idle confirm to close, and failed in CI (certificates PR H).
+- **Check.** Before you write that a state blocks an action, read what the primitive does without that state. If both cases do the same, test them together and don't credit the state.
+
+### L188. A control that removes itself hands its focus on first
+
+- **Mistake.** "Try again" on `/verify` disappeared while the check ran, so keyboard focus fell back to the top of the page (certificates verify page review).
+- **Check.** When a click unmounts or disables the control that was clicked, move focus first to something that stays, such as the result region with `tabIndex={-1}`. Assert it with `toHaveFocus` or `toBeFocused`.
+
+### L189. A header or cookie is checked through the CDN's Terraform, not only the app
+
+- **Mistake.** The docs said `/verify` sends `no-referrer` and remembers the language. In production CloudFront overrides that header and forwards no cookies to the dashboard (certificates verify page review).
+- **Check.** Before writing that a page sends a header or reads a cookie, read `infra/terraform/modules/cdn/main.tf`: which behaviour serves the path, what it forwards, and which response headers have `override = true`.
 
 ### L190. Offer a row action only in the states where the server can accept it
 
@@ -1071,6 +1134,11 @@
 
 - **Mistake.** The library reports screen drew its export buttons only after the report had loaded, so changing a date or a tab unmounted them and the export in progress never downloaded. Fixing the file name at the job's start then gave exam papers the previous paper's title, because their caller set the title in the same click (PR #264, second review).
 - **Check.** Start the job, change each input on the page, then finish it, and assert the download and its file name. A value the job needs is passed to `run`, not read from state set in the same handler.
+
+### L199. An invisible element still widens the page
+
+- **Mistake.** `ResponsiveTabsList` lays out every tab at full width in an `invisible absolute` row to measure them. In a sheet the parent clips that row. On the documents page nothing did, so a phone scrolled 258px sideways (certificates PR G, Playwright).
+- **Check.** An off-screen or `invisible` measuring element clips its own overflow. Before using a shared component in a new kind of container, check what its earlier parents did for it, and give the screen a 390px overflow test.
 
 ## 4. Adding a lesson
 

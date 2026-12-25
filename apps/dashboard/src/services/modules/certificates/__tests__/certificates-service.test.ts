@@ -190,6 +190,21 @@ describe("certificates-service", () => {
     ]);
   });
 
+  it("collects every active template, by name", async () => {
+    const { fetchActiveTemplates } = await import("../certificates-service");
+    const first = certificateTemplateRow({ status: "active" });
+    const second = certificateTemplateRow({ id: OTHER_TEMPLATE_ID, status: "active" });
+    mockGet.mockResolvedValueOnce(page([first], 1, 2)).mockResolvedValueOnce(page([second], 2, 2));
+
+    await expect(fetchActiveTemplates()).resolves.toEqual([first, second]);
+    expect(mockGet).toHaveBeenCalledWith(
+      "/document-templates",
+      expect.objectContaining({
+        query: expect.objectContaining({ status: "active", ordering: "name" }) as unknown,
+      }),
+    );
+  });
+
   it("asks for an AI draft and says when the school is near its limit", async () => {
     const { draftTemplateWithAi } = await import("../certificates-service");
     const draft = certificateDraft();

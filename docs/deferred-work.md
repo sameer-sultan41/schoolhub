@@ -2946,7 +2946,7 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
 - **No flag read for the AI panels.** The API does not tell the dashboard whether `ai.hr-report-summary` or the anomaly detector is on, so each panel hides when its endpoint answers 403 `module_disabled`. The anomaly panel learns this on load. The summary panel offers "Summarize report" once and hides after the first refusal. Revisit when `/auth/me` or `/hr-settings` exposes the school's AI flags: then hide both before any request.
 - **Other job screens still show a raw `job.error` (L153).** PR G fixed the shared `ReportJobPanel` and `useJobFileDownload`. `bulk-import-dialog.tsx`, `broadcast-job-panel.tsx`, the fees settlement and invoice-generation results, `tenant-export-panel.tsx`, and the exams admit-card, report-card and process-results buttons still render `job.error ?? <fixed>`. Some producers write a sentence on purpose (`examinations/tasks._job_error` for an API error), but each falls back to `str(exc)` for any other exception. Revisit with a typed error code on the job that the dashboard maps to a translated message.
 - **The paper dialog lost its shortfall sentence.** `useJobFileDownload` now toasts `questionBanks.paper.failed` for every failed paper job, so the rare "the bank changed after the blueprint was accepted" case reads as a generic failure. The typed error code above would bring the specific message back.
-- **Hoist `PickerPopover` and `RemovableChip` into `components/`.** Both live in `features/communication/messages/`, and `components/student-picker.tsx`, `features/hr/approvals/assignee-picker.tsx` and now `features/hr/reports/report-staff-picker.tsx` import them across features. Move them to `components/` and update the four importers.
+- **Hoist `PickerPopover` and `RemovableChip` into `components/`.** Both live in `features/communication/messages/`, and `student-picker.tsx`, `staff-picker.tsx` and `staff-account-picker.tsx` in `components/` import them from there. Move them to `components/` and update the importers.
 
 ### Review follow-ups (PR #224, ADR-0051)
 
@@ -2954,6 +2954,28 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
 
 ## certificates-documents
 
+- **LAUNCH BLOCKER: the CDN forwards no cookies to the dashboard.** Every path of the `app.` hosts
+  except `/api/*` and `/media/*` falls to the distribution's default behaviour
+  (`infra/terraform/modules/cdn/main.tf`), whose cache policy and origin request policy both have
+  `cookie_behavior = "none"`. The dashboard reads two cookies on the server. Without the session
+  cookie `src/proxy.ts` sends every signed-in user back to the sign-in page, and without the
+  language cookie every page renders in the default language, so the switch on `/verify` does
+  nothing. This affects the whole dashboard. Fix: serve the `app.` hosts uncached, with viewer
+  headers and cookies forwarded (`Managed-CachingDisabled` and `Managed-AllViewer`, as `/api/*`
+  has). A behaviour matches a path, not a host, so this needs a distribution of its own for those
+  hosts. Then sign in and switch the language through CloudFront before launch.
+- **LAUNCH BLOCKER: the CDN replaces the check page's referrer policy.** The app sends
+  `Referrer-Policy: no-referrer` for `/verify`, but the CDN's response headers policy sets
+  `strict-origin-when-cross-origin` with `override = true`, so CloudFront replaces it. Other sites
+  still get the origin only, but a request to our own host can carry the full address, code
+  included. The page's `<meta name="referrer">` asks for `no-referrer` too, but does not cover a
+  request the browser starts before reading it. Fix: `override = false` on `referrer_policy`, which
+  keeps a policy the app sent and adds the default where there is none. Every page that sets its own
+  policy needs this, the admissions tracking page included.
+- **Certificate codes in WAF request samples.** The web ACL has `sampled_requests_enabled = true` on
+  every rule, and the WAF is on in production. A sample shows a request's address, query string
+  included, for about three hours to anyone who can read samples in the AWS account. Before the
+  first school issues certificates, limit who has `wafv2:GetSampledRequests`, or turn samples off.
 - **Certificate codes in the CDN's access log.** CloudFront's standard log records query strings, so
   it would hold the codes of checked certificates
   ([ADR-0050](decisions/0050-public-certificate-check.md)). It is off until
@@ -2971,7 +2993,8 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
   a suspended school's user gets 403 `tenant_suspended` on every code, because `TenantMiddleware`
   runs first. Its `EXEMPT_PREFIXES` lists `/api/v1/public/` but nothing reads it. The list also
   names `/api/v1/auth/`, so using it as it stands would change sign-in for suspended schools. Decide
-  what sign-in should do, then use the list or delete it.
+  what sign-in should do, then use the list or delete it. The `/verify` page sends no cookies, so its
+  readers are not affected; only someone who opens the API address itself is.
 - **A signature lost after issue.** The template's signature file is read when the template is saved
   and activated, and again at issue. If it is lost between the issue and the render, the PDF cannot
   be made, `:render` fails each time, and a duplicate is refused. An issued certificate keeps its
@@ -3039,3 +3062,49 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
 - **Two saves of one draft at the same moment.** The editor notices a colleague's change only when it
   reads the draft again, so a save made before that still replaces it. Send the `updated_at` the form
   was filled from with the `PATCH`, and refuse it when the stored one is later.
+- **Reading documents with AI (AI-CRT-01 and AI-CRT-03).** Summarising an uploaded document and
+  extracting the fields of a scanned certificate both need a file in the prompt, and the AI gateway
+  accepts text only. Build them once it accepts files.
+- **A fee for a certificate request.** Whether a school may charge one is still an open question (§19
+  of the module doc). It would be an invoice through fees-finance.
+- **Cryptographic signing of the PDF.** A certificate is proved by its public check, not by a
+  signature inside the file. Add signing when an authority asks for a signed PDF.
+- **Webhooks for `certificate.*` events.** The spec names `certificate.requested`,
+  `certificate.issued` and `certificate.revoked`, but the platform has nothing that sends webhooks.
+  Add them with the first emitter.
+- **One print file for a bulk issue.** `:bulk-issue` makes a PDF per certificate, and each is
+  downloaded alone. Add a merged file when an office prints a whole class at a time.
+- **Staff downloading their own letters.** HR hands a staff letter over. The portal serves students
+  and guardians only, and notices carry no attachments.
+- **Certificates for a leaver whose portal account is closed.** They cannot sign in to download, so
+  the office hands the PDF over.
+- **Exam results on a certificate.** Grades and conduct are typed as manual fields. If a school wants
+  them filled in, read examinations' `visible_results` (published and not withheld).
+- **A rich-text template editor.** The wording is edited as HTML, because `packages/ui` has no
+  rich-text editor. Starter templates cover the common certificates.
+- **Certificate PDFs in a school's storage quota.** `create_ready_file` skips `check_quota` for every
+  module, so files the platform makes are not counted before they are stored. Fix it in
+  `core/files`, not here.
+- **A live test of a portal certificate request.** `e2e/tests/live/certificates.spec.ts` starts from
+  the office. A request made by a guardian or student is covered by the backend tests and the mocked
+  browser tests only. Add a live journey: request in the portal, complete in the office, issue, then
+  download in the portal.
+- **An expiry date when issuing several certificates.** `:bulk-issue` takes `ids` only, so each
+  certificate it issues never expires. The dialog says so and points to issuing one document by
+  itself. Add an optional `expires_at` to the endpoint, refused per document where the template is
+  `one_per_session`, then offer the date in the dialog.
+- **An "Expired" filter in the certificate registry.** The API stores `issued` and `revoked` only, so
+  the status filter offers those two and an expired certificate is listed under "Issued" with an
+  "Expired" badge. Add a filter on `expires_at` to `/issued-certificates`, then the option.
+- **An expired certificate in the issuance report.** The report sends the stored status only, so an
+  expired certificate says "Issued" there, on screen and in the exported file. The dashboard shows
+  that badge in grey, not green. Send `expires_at` (or the status in effect) from
+  `reports/builders.py`, then show "Expired" as the registry does.
+- **Large attendance, exam and HR reports are built again by a reconnect.** Their `GET` starts a job
+  when the report is too large to show, and React Query repeats a stale read. The certificate
+  reports keep a job's answer until "Run report" (`staleTime` in `certificate-report.tsx`). Do the
+  same on the other three screens.
+- **Attendance, exam, fee and admission reports still offer a PDF that can't be made.** A PDF holds
+  2,000 rows, but these reports become a file, or are refused, from 1,000 rows, and the answer
+  doesn't say how many rows there are. So the dashboard can't tell when Export PDF will fail. Send
+  the row count (or an "over the PDF limit" flag) with that answer, then pass `exceedsPdfLimit`.

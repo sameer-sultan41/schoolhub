@@ -445,6 +445,10 @@ ihdr
 جاتی
 اسکول
 طالب
+سرٹیفکیٹ
+کارآمد
+نہیں
+کالعدم
 logformat
 kiritimati
 unpriced

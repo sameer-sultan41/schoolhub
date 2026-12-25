@@ -98,6 +98,8 @@ function exportJob(
   return {
     id,
     job_type: "export.staff",
+    created_at: "2026-12-20T09:00:00Z",
+    started_at: "2026-12-20T09:00:01Z",
     status,
     progress: status === "succeeded" ? 100 : 0,
     result: resultFileId ? { result_file_id: resultFileId } : null,
@@ -195,6 +197,8 @@ describe("StaffToolbar", () => {
     mockFetchJob.mockResolvedValue({
       id: "job-export-1",
       job_type: "export.staff",
+      created_at: "2026-12-20T09:00:00Z",
+      started_at: "2026-12-20T09:00:01Z",
       status: "succeeded",
       progress: 100,
       result: { result_file_id: "file-1" },
@@ -227,6 +231,8 @@ describe("StaffToolbar", () => {
     mockFetchJob.mockResolvedValue({
       id: "job-export-2",
       job_type: "export.staff",
+      created_at: "2026-12-20T09:00:00Z",
+      started_at: "2026-12-20T09:00:01Z",
       status: "succeeded",
       progress: 100,
       result: { result_file_id: "file-2" },
@@ -379,6 +385,8 @@ describe("StaffToolbar", () => {
     mockFetchJob.mockResolvedValue({
       id: "job-export-3",
       job_type: "export.staff",
+      created_at: "2026-12-20T09:00:00Z",
+      started_at: "2026-12-20T09:00:01Z",
       status: "running",
       progress: 0,
       result: null,
@@ -409,6 +417,8 @@ describe("StaffToolbar", () => {
     mockFetchJob.mockResolvedValue({
       id: "job-export-4",
       job_type: "export.staff",
+      created_at: "2026-12-20T09:00:00Z",
+      started_at: "2026-12-20T09:00:01Z",
       status: "failed",
       progress: 0,
       result: null,
