@@ -10,26 +10,28 @@ import { EXPENSE_METHOD_LABEL_KEY } from "@/features/fees/shared/expense-labels"
 import { resolveErrorMessage } from "@/lib/error-message";
 import type { TransportExpenseCategory } from "@/services";
 import { EXPENSE_PAYMENT_METHODS } from "@/services/modules/expenses/expenses-constant";
-import { hasCost } from "@/services/modules/transport/maintenance/maintenance-helper";
 import type { CompleteMaintenanceFormValues } from "@/services/modules/transport/maintenance/maintenance.schema";
 import { NO_PICK } from "@/services/shared/transport";
+
+export type MaintenanceCostNotice = "financeOff" | "noCategory";
 
 export interface MaintenanceCostFieldsProps {
   form: UseFormReturn<CompleteMaintenanceFormValues>;
   categories: readonly TransportExpenseCategory[];
   categoriesError: unknown;
-  isFinanceOff: boolean;
-  /** There is a cost and finance is not known to be off. */
+  /** Why finance can't take the cost typed; `null` when it can, or there is none. */
+  notice: MaintenanceCostNotice | null;
+  /** There is a cost, and nothing known stops finance from taking it. */
   asksFinance: boolean;
 }
 
-/** What the work cost, and what finance needs to record it. With finance off the cost is only kept
- * here, and the form says so. */
+/** What the work cost, and what finance needs to record it. When finance can't take the cost, the
+ * form says why. */
 export function MaintenanceCostFields({
   form,
   categories,
   categoriesError,
-  isFinanceOff,
+  notice,
   asksFinance,
 }: MaintenanceCostFieldsProps) {
   const t = useTranslations("transport.maintenance");
@@ -45,9 +47,9 @@ export function MaintenanceCostFields({
         label={t("cost")}
         description={t("costHint")}
       />
-      {isFinanceOff && hasCost(form.watch("cost")) && (
-        <Alert variant="info" appearance="light">
-          {t("financeOff")}
+      {notice && (
+        <Alert variant={notice === "noCategory" ? "warning" : "info"} appearance="light">
+          {t(notice)}
         </Alert>
       )}
       {asksFinance && (

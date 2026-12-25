@@ -3,7 +3,11 @@ import type { Page } from "@schoolhub/types";
 
 import { apiClient } from "@/lib/auth";
 import { endpoints } from "@/services/endpoints";
-import type { TransportExpenseCategory } from "@/services/modules/transport/transport-settings/transport-settings-type";
+import { toExpenseCategories } from "@/services/modules/transport/transport-settings/transport-settings-helper";
+import type {
+  TransportExpenseCategories,
+  TransportExpenseCategory,
+} from "@/services/modules/transport/transport-settings/transport-settings-type";
 import { toMaintenanceQueryParams } from "./maintenance-helper";
 import type {
   CompleteMaintenanceInput,
@@ -80,10 +84,9 @@ export async function correctOdometer(id: string, odometerKm: number): Promise<M
   return data;
 }
 
-/** The active expense categories, unpaginated; empty while finance is off. */
-export async function fetchMaintenanceExpenseCategories(): Promise<TransportExpenseCategory[]> {
-  const { data } = await apiClient.get<TransportExpenseCategory[]>(
-    endpoints.vehicleMaintenance.expenseCategories,
+/** The active expense categories, unpaginated, and whether finance is on. */
+export async function fetchMaintenanceExpenseCategories(): Promise<TransportExpenseCategories> {
+  return toExpenseCategories(
+    await apiClient.get<TransportExpenseCategory[]>(endpoints.vehicleMaintenance.expenseCategories),
   );
-  return data;
 }

@@ -64,6 +64,7 @@ export type {
   TripShift,
 } from "./modules/transport/routes";
 export type {
+  TransportExpenseCategories,
   TransportExpenseCategory,
   TransportFeeHead,
   TransportPartMonth,

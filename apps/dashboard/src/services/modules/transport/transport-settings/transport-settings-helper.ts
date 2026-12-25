@@ -1,6 +1,11 @@
 import { changedFields } from "@/lib/helpers";
 import { blankToNull, isoToMonth, monthToIso } from "@/services/shared/transport";
-import type { TransportSettings, TransportSettingsUpdate } from "./transport-settings-type";
+import type {
+  TransportExpenseCategories,
+  TransportExpenseCategory,
+  TransportSettings,
+  TransportSettingsUpdate,
+} from "./transport-settings-type";
 import type { TransportSettingsFormValues } from "./transport-settings.schema";
 
 /** The transport-settings module's pure helpers. */
@@ -32,4 +37,20 @@ export function buildTransportSettingsUpdate(
   saved: TransportSettings,
 ): TransportSettingsUpdate {
   return changedFields(toInput(values), toInput(transportSettingsToFormValues(saved)));
+}
+
+/** An expense category list as the forms read it. The server always sends `finance_enabled`, so a
+ * response without it throws rather than be read as finance off. */
+export function toExpenseCategories({
+  data,
+  meta,
+}: {
+  data: TransportExpenseCategory[];
+  meta?: { [key: string]: unknown };
+}): TransportExpenseCategories {
+  const financeEnabled = meta?.finance_enabled;
+  if (typeof financeEnabled !== "boolean") {
+    throw new Error("The expense categories response carried no finance_enabled.");
+  }
+  return { financeEnabled, categories: data };
 }

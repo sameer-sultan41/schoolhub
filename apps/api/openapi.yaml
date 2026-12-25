@@ -28916,7 +28916,7 @@ paths:
           description: ''
   /api/v1/transport-settings/expense-categories:
     get:
-      operationId: transport_settings_expense_categories_list
+      operationId: transport_settings_expense_categories_retrieve
       description: The same options as the maintenance form's; whoever edits the settings
         may lack its key.
       summary: List the expense categories maintenance costs can default to
@@ -28929,9 +28929,7 @@ paths:
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/TransportExpenseCategory'
+                $ref: '#/components/schemas/TransportExpenseCategoryList'
           description: ''
   /api/v1/transport-settings/fee-heads:
     get:
@@ -29534,7 +29532,7 @@ paths:
           description: ''
   /api/v1/vehicle-maintenance/expense-categories:
     get:
-      operationId: vehicle_maintenance_expense_categories_list
+      operationId: vehicle_maintenance_expense_categories_retrieve
       description: 'The completion form''s options: a transport manager cannot read
         `/expense-categories`.'
       summary: List the expense categories a maintenance cost can be filed under
@@ -29547,9 +29545,7 @@ paths:
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/TransportExpenseCategory'
+                $ref: '#/components/schemas/TransportExpenseCategoryList'
           description: ''
   /api/v1/vehicles:
     get:
@@ -57059,6 +57055,29 @@ components:
       - code
       - id
       - name
+    TransportExpenseCategoryList:
+      type: object
+      description: The documented envelope of both expense category lists; the view
+        builds it itself.
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/TransportExpenseCategory'
+        meta:
+          $ref: '#/components/schemas/TransportExpenseCategoryMeta'
+      required:
+      - data
+      - meta
+    TransportExpenseCategoryMeta:
+      type: object
+      properties:
+        finance_enabled:
+          type: boolean
+          description: 'False: finance is off. True with an empty list: it has no
+            active category.'
+      required:
+      - finance_enabled
     TransportFeeHead:
       type: object
       properties:

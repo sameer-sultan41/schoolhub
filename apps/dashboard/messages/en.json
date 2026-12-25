@@ -9765,8 +9765,9 @@
       "expenseCategoryHint": "A maintenance cost is filed here when no other category is chosen.",
       "noExpenseCategory": "None: choose one each time",
       "expenseCategoryGone": "A category that isn't available now",
-      "expenseCategoriesEmpty": "There is nothing to choose: finance is off, or it has no active expense category.",
-      "expenseCategoriesLoadError": "The expense categories couldn't be loaded."
+      "expenseCategoriesEmpty": "There is nothing to choose: add an active expense category in finance first.",
+      "expenseCategoriesLoadError": "The expense categories couldn't be loaded.",
+      "expenseCategoriesFinanceOff": "There is nothing to choose: finance is off."
     },
     "maintenanceType": {
       "service": "Service",
@@ -9826,7 +9827,7 @@
       "category": "Expense category",
       "defaultCategory": "The default in the transport settings",
       "categoriesLoadError": "The expense categories couldn't be loaded.",
-      "financeOff": "Finance is off, or it has no active expense category, so it can't be given this cost. It is kept on this record.",
+      "financeOff": "Finance is off, so it can't be given this cost. It is kept on this record.",
       "notSent": "Not sent to finance",
       "actions": {
         "edit": "Edit {name}'s maintenance",
@@ -9855,7 +9856,8 @@
       "canceled": "{name}'s maintenance is cancelled.",
       "correctTitle": "Correct {name}'s odometer reading",
       "correctDescription": "A wrong reading makes every true reading after it look wrong.",
-      "odometerCorrected": "{name}'s odometer reading is corrected."
+      "odometerCorrected": "{name}'s odometer reading is corrected.",
+      "noCategory": "Finance has no active expense category, so this cost can't be recorded. Add one in finance first, or complete the work without a cost."
     },
     "reports": {
       "title": "Transport reports",

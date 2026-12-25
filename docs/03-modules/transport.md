@@ -316,7 +316,7 @@ Plan: [`2026-12-25-transport.md`](../superpowers/plans/2026-12-25-transport.md).
   - With `repeat_months`, `next_due_on` is that many months after `performed_on`, or the last day of a shorter month. No new job is created.
 - **The expense** ([ADR-0046](../decisions/0046-module-expenses.md)). A cost above zero is submitted to finance, never approved, with the job as its source. The category, payment method and tax are then required; the category defaults to `default_expense_category_id` in `/transport-settings`. `cost` is net of tax. A finance refusal is reported on this form's fields and leaves the job open.
   - While fees-finance is off the job keeps its cost, `expense_id` stays null and the response says the cost was not sent.
-- **`/vehicle-maintenance/expense-categories`** and **`/transport-settings/expense-categories`** list the same active categories under `transport.maintenance.view` and `transport.settings.view`, because `school_admin` edits the settings without the maintenance keys.
+- **`/vehicle-maintenance/expense-categories`** and **`/transport-settings/expense-categories`** list the same active categories under `transport.maintenance.view` and `transport.settings.view`, because `school_admin` edits the settings without the maintenance keys. `meta.finance_enabled` says whether finance is on, because the list is empty both when it is off and when it has no active category.
 - **The workshop** is a supplier from the inventory register. A new one needs `module.inventory` and must be active; the one already named survives an edit. While the module is off, `supplier_id` and `supplier_name` read as null, and an edit leaves the stored workshop as it was.
 
 ### Built (PR E: notices)
@@ -414,7 +414,7 @@ The first state that applies is shown:
 - **`/transport/maintenance`** (`transport.maintenance.view`) lists the work on every vehicle, by vehicle, campus, type, status, due date and the dates it was done.
   - An open job can be edited, started, completed or cancelled. Completed work allows one change: its odometer reading.
   - Complete asks for the tax, payment method and expense category only when there is a cost and finance is on. It then says whether the cost went to finance.
-  - The API lists no expense category while finance is off, and also when finance has no active one, so the message names both cases.
+  - With finance off, the cost is kept on the job and the form says so. With finance on but no active expense category, finance would refuse any cost, so the form asks for a category to be added there first and takes no cost until then. Completing without a cost still works.
   - The workshop field shows to a holder of `inventory.supplier.view` while inventory is on.
 - **`/transport/reports/{kind}`** (`transport.report.view`) has the four reports of §13. The fleet register and route use run at once; the two with dates wait for Run report. Exports need `transport.report.export` and download through their own route.
   - Billing reconciliation explains each state on the page, including the three causes of "No fee set".

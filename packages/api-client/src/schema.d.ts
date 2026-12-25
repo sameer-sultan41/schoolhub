@@ -14182,7 +14182,7 @@ export interface paths {
          * List the expense categories maintenance costs can default to
          * @description The same options as the maintenance form's; whoever edits the settings may lack its key.
          */
-        get: operations["transport_settings_expense_categories_list"];
+        get: operations["transport_settings_expense_categories_retrieve"];
         put?: never;
         post?: never;
         delete?: never;
@@ -14610,7 +14610,7 @@ export interface paths {
          * List the expense categories a maintenance cost can be filed under
          * @description The completion form's options: a transport manager cannot read `/expense-categories`.
          */
-        get: operations["vehicle_maintenance_expense_categories_list"];
+        get: operations["vehicle_maintenance_expense_categories_retrieve"];
         put?: never;
         post?: never;
         delete?: never;
@@ -27574,6 +27574,15 @@ export interface components {
             readonly id: string;
             readonly code: string;
             readonly name: string;
+        };
+        /** @description The documented envelope of both expense category lists; the view builds it itself. */
+        TransportExpenseCategoryList: {
+            data: components["schemas"]["TransportExpenseCategory"][];
+            meta: components["schemas"]["TransportExpenseCategoryMeta"];
+        };
+        TransportExpenseCategoryMeta: {
+            /** @description False: finance is off. True with an empty list: it has no active category. */
+            finance_enabled: boolean;
         };
         TransportFeeHead: {
             /** Format: uuid */
@@ -47772,7 +47781,7 @@ export interface operations {
             };
         };
     };
-    transport_settings_expense_categories_list: {
+    transport_settings_expense_categories_retrieve: {
         parameters: {
             query?: never;
             header?: never;
@@ -47786,7 +47795,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TransportExpenseCategory"][];
+                    "application/json": components["schemas"]["TransportExpenseCategoryList"];
                 };
             };
         };
@@ -48037,7 +48046,7 @@ export interface operations {
             };
         };
     };
-    vehicle_maintenance_expense_categories_list: {
+    vehicle_maintenance_expense_categories_retrieve: {
         parameters: {
             query?: never;
             header?: never;
@@ -48051,7 +48060,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TransportExpenseCategory"][];
+                    "application/json": components["schemas"]["TransportExpenseCategoryList"];
                 };
             };
         };
