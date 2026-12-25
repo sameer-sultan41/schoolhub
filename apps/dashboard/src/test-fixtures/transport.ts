@@ -1,8 +1,11 @@
 import type {
   AssignmentRecord,
   DriverRecord,
+  MaintenanceRecord,
+  RouteManifest,
   RouteRecord,
   RouteStopRecord,
+  TransportReportRowOf,
   TransportSettings,
   VehicleRecord,
 } from "@/services";
@@ -22,6 +25,7 @@ export const SESSION_ID = "12121212-0000-4000-8000-000000000001";
 export const STUDENT_ID = "34343434-0000-4000-8000-000000000001";
 export const ASSIGNMENT_ID = "56565656-0000-4000-8000-000000000001";
 export const FEE_HEAD_ID = "ffffffff-0000-4000-8000-000000000001";
+export const MAINTENANCE_ID = "78787878-0000-4000-8000-000000000001";
 export const EXPENSE_CATEGORY_ID = "ffffffff-0000-4000-8000-000000000002";
 
 const STAMPS = { created_at: "2026-12-01T08:00:00Z", updated_at: "2026-12-01T08:00:00Z" };
@@ -147,6 +151,77 @@ export function transportSettings(overrides: Partial<TransportSettings> = {}): T
     fee_head_id: null,
     default_expense_category_id: null,
     billing_starts_on: null,
+    ...overrides,
+  };
+}
+
+/** An oil change planned for the "LEB-1234" bus, not started. */
+export function maintenanceRecord(overrides: Partial<MaintenanceRecord> = {}): MaintenanceRecord {
+  return {
+    id: MAINTENANCE_ID,
+    vehicle_id: VEHICLE_ID,
+    vehicle_registration_no: "LEB-1234",
+    maintenance_type: "service",
+    description: "Oil change",
+    supplier_id: null,
+    supplier_name: null,
+    scheduled_on: "2026-12-20",
+    performed_on: null,
+    down_from: null,
+    down_until: null,
+    odometer_km: null,
+    cost: null,
+    tax_amount: null,
+    expense_category_id: null,
+    payment_method: null,
+    expense_id: null,
+    repeat_months: null,
+    next_due_on: null,
+    status: "scheduled",
+    ...STAMPS,
+    ...overrides,
+  };
+}
+
+/** One student's September, invoiced in full. */
+export function reconciliationRow(
+  overrides: Partial<TransportReportRowOf<"billing-reconciliation">> = {},
+): TransportReportRowOf<"billing-reconciliation"> {
+  return {
+    kind: "billing-reconciliation",
+    student_id: STUDENT_ID,
+    admission_number: "ADM-1042",
+    student_name: "Ayesha Khan",
+    session_name: "2026-27",
+    month: "2026-09-01",
+    routes: "Gulberg",
+    state: "billed",
+    expected_amount: "3500.00",
+    invoiced_amount: "3500.00",
+    waived_amount: "0.00",
+    unbilled_amount: "0.00",
+    over_billed_amount: "0.00",
+    ...overrides,
+  };
+}
+
+/** Today's morning run of "Gulberg", with one rider. */
+export function routeManifest(overrides: Partial<RouteManifest> = {}): RouteManifest {
+  return {
+    route_id: ROUTE_ID,
+    route_name: "Gulberg",
+    date: "2026-12-25",
+    shift: "morning",
+    riders: [
+      {
+        student_name: "Ayesha Khan",
+        class_name: "Grade 4",
+        section_name: "B",
+        stop_name: "Main Market",
+        time: "07:30:00",
+        emergency_phone: "+92 300 1112223",
+      },
+    ],
     ...overrides,
   };
 }

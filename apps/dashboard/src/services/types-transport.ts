@@ -3,6 +3,7 @@
  * from `./types` so both stay under the 400-line cap.
  */
 
+export type { SupplierRecord } from "./modules/suppliers";
 export type {
   AssignmentRecord,
   AssignmentsQuery,
@@ -24,6 +25,28 @@ export type {
   TransportRole,
 } from "./modules/transport/drivers";
 export type {
+  CompleteMaintenanceInput,
+  MaintenanceCreateInput,
+  MaintenanceQuery,
+  MaintenanceRecord,
+  MaintenanceStatus,
+  MaintenanceType,
+  MaintenanceUpdateInput,
+} from "./modules/transport/maintenance";
+export type {
+  InlineTransportReport,
+  NoFeeReason,
+  ReconciliationState,
+  TransportReportFields,
+  TransportReportFormValues,
+  TransportReportKind,
+  TransportReportProblem,
+  TransportReportQuery,
+  TransportReportRow,
+  TransportReportRowOf,
+  TransportReportRun,
+} from "./modules/transport/reports";
+export type {
   RouteStopInput,
   RouteStopRecord,
   RouteStopWarning,
@@ -35,8 +58,14 @@ export type {
   RouteShift,
   RoutesQuery,
   RouteUncoveredReason,
+  DelayReported,
+  ReportDelayInput,
+  RouteDelayReason,
+  RouteManifest,
+  TripShift,
 } from "./modules/transport/routes";
 export type {
+  TransportExpenseCategories,
   TransportExpenseCategory,
   TransportFeeHead,
   TransportPartMonth,

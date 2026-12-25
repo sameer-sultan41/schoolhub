@@ -7,6 +7,9 @@ export const VEHICLES_LIST_RESOURCE = "vehicles";
 /** The active vehicles the allocate dialog offers. */
 export const VEHICLES_OPTIONS_RESOURCE = "vehicle-options";
 
+/** Every vehicle, retired ones too, for a filter. */
+export const VEHICLES_ALL_RESOURCE = "vehicles-all";
+
 /** Every value, keyed so the compiler checks each set against the generated enum. */
 const VEHICLE_TYPES_SET: Record<VehicleType, true> = {
   bus: true,

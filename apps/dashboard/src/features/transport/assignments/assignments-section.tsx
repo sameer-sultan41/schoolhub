@@ -25,7 +25,7 @@ export function AssignmentsSection() {
         addLabel={t("ride.add")}
         createKey={ASSIGNMENT_KEYS.assign}
         renderAddDialog={(onOpenChange) => <AssignRideDialog open onOpenChange={onOpenChange} />}
-        moreActions={<BulkAssignButton />}
+        extraActions={<BulkAssignButton />}
       />
       {hasPermission(currentUser, ASSIGNMENT_KEYS.approve) && <ApprovalQueue />}
       <Suspense>

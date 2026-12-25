@@ -168,12 +168,6 @@ class TenantSettings(TimestampedModel):
         "keys) and `completed_at`. Every other step's progress is computed from the school's "
         "own rows (platform-admin §5.6), never stored.",
     )
-    transport = models.JSONField(
-        default=dict,
-        db_default={},
-        blank=True,
-        help_text="Transport config: part_month, require_approval, fee_head_id.",
-    )
     library = models.JSONField(
         default=dict,
         db_default={},
@@ -188,6 +182,12 @@ class TenantSettings(TimestampedModel):
         help_text="The inventory module's choices: number patterns, purchase-order approval tiers "
         "and limit, whether stock requests need approval, default expense category. A missing key "
         "means its default (`inventory_assets.settings.services`).",
+    )
+    transport = models.JSONField(
+        default=dict,
+        db_default={},
+        blank=True,
+        help_text="Transport config: part_month, require_approval, fee_head_id.",
     )
     # A real column, as the entity spec defines (tenancy.md), not a `branding` JSON key: the
     # foreign key clears it when the file goes, where a JSON id would dangle.

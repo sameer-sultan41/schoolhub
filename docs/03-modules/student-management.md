@@ -25,7 +25,7 @@ By separating the durable person (`students`) from the per-session placement (`s
 | `school_admin` | Full lifecycle: registration, allocation, transfers, withdrawal, corrections, imports |
 | `admission_staff` | Creates students via admissions handoff; verifies documents |
 | `class_teacher` | Views/updates own section's students (record scope `assigned`); maintains roll order; flags data issues |
-| `principal` / `vice_principal` | Approves transfers and withdrawals; reviews history |
+| `principal` / `vice_principal` | Approves transfers and withdrawals; reviews history. `principal` may also withdraw a student, waiving clearance when needed |
 | `reception` | Looks up students for front-desk queries (read-only subset) |
 | `teacher` | Read-only profile subset for assigned sections |
 | `guardian` / `student` | View own profile data via parent-portal (record scope `own`); request corrections |
@@ -42,7 +42,7 @@ Permissions follow the RBAC model in [`auth-and-rbac.md`](../02-architecture/aut
 | `students.student.import` / `.export` | Bulk CSV/Excel import & export (audited) | `school_admin`, `it_admin` |
 | `students.enrollment.enroll` / `.update` | Enroll into session/class/section; change allocation | `school_admin`, `admission_staff` |
 | `students.transfer.create` / `.approve` | Request / approve transfers (segregation of duties) | create: `school_admin`; approve: `principal` |
-| `students.student.withdraw` | Initiate withdrawal | `school_admin` |
+| `students.student.withdraw` | Initiate withdrawal | `school_admin`, `principal` |
 | `students.withdrawal.approve` | Approve withdrawal after clearance checks | `principal`, `school_owner` |
 | `students.document.view` / `.create` / `.verify` / `.delete` | Manage & verify student documents | `school_admin`, `admission_staff`; view & verify also `principal` (dev/e2e-seeded tenants only — see docs/deferred-work.md) |
 | `students.guardian.view` / `.create` / `.update` | Manage guardians & links | `school_admin`, `admission_staff`; `reception`, `principal` (view) |
@@ -69,7 +69,7 @@ Permissions follow the RBAC model in [`auth-and-rbac.md`](../02-architecture/aut
 
 **Implementation note (as shipped):** the ID-card template carries a QR code only (encoding `{tenant_id}:{admission_number}`), no barcode — there is no verification endpoint yet to resolve either against, and api-architecture.md §17 does not mandate both appear on one card. `POST /student-imports` requires the exact template column headers (`first_name`, `last_name`, `date_of_birth`, `gender`, `campus_code`, `admission_date`, plus the optional fields) — mapping arbitrary legacy headers is not built; `gender` is matched case-insensitively against `male|female|other|unspecified`; each date and over-length column is reported against its own field. `POST /student-exports` is not record-scope-narrowed (it exports every tenant student); `students.student.export` is admin-only in practice, so this has not needed a per-caller filter yet.
 - **Transfers:** inter-campus keeps the student record, moves campus + section; outbound sets status `transferred` and feeds certificate issuance.
-- **Withdrawal:** clearance checklist aggregated cross-module (un-returned library books today; outstanding invoices and asset assignments are not checked yet, and transport ends the ride instead of blocking); refund handling delegated to fees-finance.
+- **Withdrawal:** clearance checklist aggregated cross-module (un-returned library books and unsettled library fines today; outstanding invoices and asset assignments are not checked yet, and transport ends the ride instead of blocking); refund handling delegated to fees-finance.
 - **Guardians:** one guardian may link to multiple children (and vice versa); per-link `relationship`, `is_primary`, `can_pick_up`, `is_fee_responsible`, `receives_communications`; guardian portal account optional; change-request flow via parent-portal.
 - **Documents:** typed uploads (birth certificate, prior transfer certificate, immunization, etc. — tenant-extensible types), verification status, expiry tracking with reminders.
 
@@ -108,7 +108,7 @@ flowchart TD
 
 Transfers follow the same shape (`requested → approved/rejected → completed`), with inter-campus transfers additionally re-allocating section and outbound transfers ending in status `transferred` plus certificate issuance.
 
-**Implementation note (as shipped):** no `student_withdrawals` entity exists — withdrawal is a single audited `POST /api/v1/students/{id}:withdraw` (`students.student.withdraw`), not a separate initiate/approve pair. It is blocked while clearance blockers are non-empty; a caller who both passes `waive_clearance` and holds `students.withdrawal.approve` with a record scope reaching that student may override. The only clearance check today is the library's: a student with an unreturned library book cannot withdraw without the waiver, and the message names the books. Fees have no check yet. Transport never blocks a withdrawal: its exit step ends every ride and rejects a waiting request. A rider holds nothing that has to come back, so a blocker would only force a waiver for every leaving rider; unpaid transport fees are ordinary fees, for finance's check to cover. Other modules add a check through `apps/student_management/exit_hooks.py` (`register_clearance_check`), and a step that runs when a student leaves through `register_exit_handler`; this module never imports them ([ADR-0045](../decisions/0045-library-fines-and-clearance.md)). An outgoing transfer and a graduation run the exit steps but no clearance check, so an open loan does not stop them. An inter-campus transfer runs neither. `DELETE /api/v1/students/{id}` is refused with 409 while a clearance check finds something, has no waiver, and otherwise runs the exit steps. `:cancel` is not implemented for transfers (only `:approve`/`:reject`/`:complete`), and `incoming` transfers have no defined execution workflow — completing one is a status-only change.
+**Implementation note (as shipped):** no `student_withdrawals` entity exists — withdrawal is a single audited `POST /api/v1/students/{id}:withdraw` (`students.student.withdraw`), not a separate initiate/approve pair. It is blocked while clearance blockers are non-empty; a caller who both passes `waive_clearance` and holds `students.withdrawal.approve` with a record scope reaching that student may override. That one refusal carries `meta.reason` = `clearance_blocked`, so a client can tell it from a refusal a waiver would not change. The default `principal` role holds both keys the waiver needs; `school_admin` cannot waive. The only clearance check today is the library's: a student with an unreturned library book or an unsettled library fine cannot withdraw without the waiver, and the message names the books and gives the fines' total. Fees have no check yet. Transport never blocks a withdrawal: its exit step ends every ride and rejects a waiting request. A rider holds nothing that has to come back, so a blocker would only force a waiver for every leaving rider; unpaid transport fees are ordinary fees, for finance's check to cover. Other modules add a check through `apps/student_management/exit_hooks.py` (`register_clearance_check`), and a step that runs when a student leaves through `register_exit_handler`; this module never imports them ([ADR-0045](../decisions/0045-library-fines-and-clearance.md)). An outgoing transfer and a graduation run the exit steps but no clearance check, so an open loan or an unsettled library fine does not stop them. An inter-campus transfer runs neither. `DELETE /api/v1/students/{id}` is refused with 409 while a clearance check finds something, has no waiver, and otherwise runs the exit steps. `:cancel` is not implemented for transfers (only `:approve`/`:reject`/`:complete`), and `incoming` transfers have no defined execution workflow — completing one is a status-only change.
 
 ## 8. User Journeys
 
@@ -235,9 +235,10 @@ read-only profile detail view (`StudentDetailSheet`: Personal, Academic and
 Medical sections, the read-only admission number, and no address section yet), and
 withdrawal (`WithdrawStudentDialog`, single or bulk, offered only for `active` students and
 honoring `Idempotency-Key`). `photo_url` was added to `StudentSerializer`, mirroring
-`staff_management/staff/serializers.py`. `waive_clearance` is not exposed — a
-withdrawal blocked by an unreturned library book shows the server's message, and the waiver
-checkbox ships with the library dashboard (`deferred-work.md`). Wire types
+`staff_management/staff/serializers.py`. A withdrawal blocked by an
+unreturned library book or an unsettled fine shows the server's message. A holder of
+`students.withdrawal.approve` then also gets a "Waive the clearance check" box, never ticked
+beforehand, which applies only to the students refused for clearance. Wire types
 are the generated `ApiSchemas["Student"]`, not a hand-maintained duplicate (ADR-0017). Guardians,
 emergency contacts, documents, enrollment/transfers, and bulk import/export/ID-cards are
 sequenced as later phases — see `docs/project-status.md`.

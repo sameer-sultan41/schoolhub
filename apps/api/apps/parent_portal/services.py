@@ -25,6 +25,7 @@ from apps.communication.features import FEATURE as COMMUNICATION_FEATURE
 from apps.communication.threads.services.access import unread_thread_count
 from apps.examinations import services as examinations_services
 from apps.fees_finance import services as fees_services
+from apps.library.features import FEATURE as LIBRARY_FEATURE
 from apps.student_management.models import EnrollmentStatus, Student, StudentEnrollment
 from apps.transport import services as transport_services
 from apps.transport.features import TRANSPORT_FEATURE
@@ -55,6 +56,7 @@ MODULE_CARDS: dict[str, ModuleCard] = {
     "communication": ModuleCard("communication.thread.view", COMMUNICATION_FEATURE),
     "timetable": ModuleCard("timetable.timetable.view", "module.timetable"),
     "transport": ModuleCard(transport_services.RIDE_VIEW_KEY, TRANSPORT_FEATURE),
+    "library": ModuleCard("library.issue.view", LIBRARY_FEATURE),
 }
 
 

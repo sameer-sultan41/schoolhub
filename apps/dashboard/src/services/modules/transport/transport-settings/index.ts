@@ -12,6 +12,7 @@ export const TransportSettingsService = {
   fetchSettingsExpenseCategories,
 };
 export type {
+  TransportExpenseCategories,
   TransportExpenseCategory,
   TransportFeeHead,
   TransportPartMonth,

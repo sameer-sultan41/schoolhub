@@ -23,7 +23,7 @@ import {
   settlementStatusFilter,
 } from "@/services/modules/settlement-imports/settlement-imports-helper";
 import { VOUCHER_PROVIDERS } from "@/services/modules/vouchers/vouchers-constant";
-import { filterToPick, pickToFilter } from "@/features/fees/shared/filter-values";
+import { filterToPick, pickToFilter } from "@/lib/filter-values";
 import { FeesTabHeader } from "@/features/fees/shared/fees-tab-header";
 import { SETTLEMENT_STATUS_LABEL_KEY } from "@/features/fees/shared/settlement-labels";
 import { useCollectionList } from "@/hooks/use-collection-list";

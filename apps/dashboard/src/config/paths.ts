@@ -83,6 +83,9 @@ export const Paths = {
   TRANSPORT_VEHICLES: "/transport/vehicles",
   TRANSPORT_DRIVERS: "/transport/drivers",
   TRANSPORT_ASSIGNMENTS: "/transport/assignments",
+  TRANSPORT_MY_ROUTE: "/transport/my-route",
+  TRANSPORT_MAINTENANCE: "/transport/maintenance",
+  TRANSPORT_REPORTS: "/transport/reports",
   TRANSPORT_SETTINGS: "/transport/settings",
   COMMUNICATION: "/communication",
   COMMUNICATION_MESSAGES: "/communication/messages",
@@ -104,6 +107,7 @@ export const Paths = {
   PORTAL_RESULTS: (studentId: string) => `/portal/${studentId}/results`,
   PORTAL_TIMETABLE: (studentId: string) => `/portal/${studentId}/timetable`,
   PORTAL_TRANSPORT: (studentId: string) => `/portal/${studentId}/transport`,
+  PORTAL_LIBRARY: (studentId: string) => `/portal/${studentId}/library`,
   PORTAL_MESSAGES: "/portal/messages",
   PORTAL_NOTICES: "/portal/notices",
   PORTAL_NOTICE: (noticeId: string) => `/portal/notices/${noticeId}`,
@@ -114,6 +118,7 @@ export const Paths = {
   FEES_COUNTER: "/fees/counter",
   FEES_PAYMENTS: "/fees/payments",
   FEES_GRANTS: "/fees/grants",
+  FEES_CHARGES: "/fees/charges",
   FEES_STRUCTURES: "/fees/structures",
   FEES_EXPENSES: "/fees/expenses",
   FEES_LEDGER: "/fees/ledger",
@@ -122,6 +127,16 @@ export const Paths = {
   EXAMS_GRADING_SCALES: "/exams/grading-scales",
   EXAMS_REPORTS: "/exams/reports",
   EXAMS_QUESTION_BANKS: "/exams/question-banks",
+  LIBRARY: "/library",
+  LIBRARY_CATALOGUE: "/library/catalogue",
+  LIBRARY_DESK: "/library/desk",
+  LIBRARY_LOANS: "/library/loans",
+  LIBRARY_MEMBERS: "/library/members",
+  LIBRARY_FINES: "/library/fines",
+  LIBRARY_CATEGORIES: "/library/categories",
+  LIBRARY_STOCK_AUDITS: "/library/stock-audits",
+  LIBRARY_REPORTS: "/library/reports",
+  LIBRARY_SETTINGS: "/library/settings",
   WEBSITE: "/website",
   WEBSITE_PAGES: "/website/pages",
   WEBSITE_NEWS: "/website/news",
@@ -175,6 +190,10 @@ export const examPath = (examId: string) => `${Paths.EXAMS}/${examId}`;
 
 /** One question bank's page, under the banks list. */
 export const questionBankPath = (bankId: string) => `${Paths.EXAMS_QUESTION_BANKS}/${bankId}`;
+
+/** One stock audit's page, under the audits list. */
+export const libraryStockAuditPath = (auditId: string) =>
+  `${Paths.LIBRARY_STOCK_AUDITS}/${auditId}`;
 
 /** One website page's editor, under the pages list. */
 export const websitePagePath = (pageId: string) => `${Paths.WEBSITE_PAGES}/${pageId}`;

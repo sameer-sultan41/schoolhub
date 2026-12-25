@@ -14,7 +14,7 @@ class Migration(migrations.Migration):
         ('files', '0002_rls_policies'),
         ('school_organization', '0003_show_on_website'),
         ('staff_management', '0005_show_on_website'),
-        ('tenancy', '0012_tenantsettings_transport'),
+        ('tenancy', '0015_tenantsettings_transport'),
     ]
 
     operations = [

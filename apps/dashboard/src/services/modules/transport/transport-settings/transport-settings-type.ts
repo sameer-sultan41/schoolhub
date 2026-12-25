@@ -12,5 +12,11 @@ export type TransportSettingsUpdate = ApiSchemas["PatchedTransportSettingsUpdate
 /** An expense category a maintenance cost can be filed under. */
 export type TransportExpenseCategory = ApiSchemas["TransportExpenseCategory"];
 
+/** None offered: finance is off, or it is on with no active category. */
+export interface TransportExpenseCategories {
+  financeEnabled: boolean;
+  categories: TransportExpenseCategory[];
+}
+
 /** A fee head transport can be billed under. */
 export type TransportFeeHead = ApiSchemas["TransportFeeHead"];

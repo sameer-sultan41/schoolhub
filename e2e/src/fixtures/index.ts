@@ -30,6 +30,7 @@ import {
   ExamSchedulePage,
   ExamsPage,
   FeeCounterPage,
+  FeeChargesPage,
   FeeGrantsPage,
   FeeInvoicesPage,
   FeeExpensesPage,
@@ -47,6 +48,10 @@ import {
   HrSettingsPage,
   ImpersonationPage,
   LedgerPage,
+  LibraryCirculationPage,
+  LibraryPage,
+  LibraryReportsPage,
+  LibrarySettingsPage,
   LoginPage,
   MessagesPage,
   MyNotificationsPage,
@@ -56,6 +61,7 @@ import {
   PortalChildPage,
   PortalCommunicationPage,
   PortalLeavePage,
+  PortalLibraryPage,
   PortalPage,
   PromotionBatchPage,
   PromotionsPage,
@@ -71,6 +77,7 @@ import {
   SetupWizardPage,
   StaffAttendancePage,
   StaffPage,
+  StockAuditsPage,
   StudentCreateStepperPage,
   StudentDetailPage,
   StudentsPage,
@@ -80,6 +87,9 @@ import {
   TimetableRoomsPage,
   TimetableSubstitutionsPage,
   TransportDriversPage,
+  TransportMaintenancePage,
+  TransportMyRoutePage,
+  TransportReportsPage,
   TransportRidersPage,
   TransportRoutesPage,
   TransportVehiclesPage,
@@ -144,6 +154,11 @@ export interface E2EFixtures {
   promotionBatchPage: PromotionBatchPage;
   promotionsPage: PromotionsPage;
   enquiriesPage: EnquiriesPage;
+  libraryPage: LibraryPage;
+  libraryCirculationPage: LibraryCirculationPage;
+  librarySettingsPage: LibrarySettingsPage;
+  libraryReportsPage: LibraryReportsPage;
+  stockAuditsPage: StockAuditsPage;
   leadsPage: LeadsPage;
   curriculumPage: CurriculumPage;
   allocationsPage: AllocationsPage;
@@ -181,6 +196,7 @@ export interface E2EFixtures {
   portalChildPage: PortalChildPage;
   portalCommunicationPage: PortalCommunicationPage;
   portalLeavePage: PortalLeavePage;
+  portalLibraryPage: PortalLibraryPage;
   hrMyLeavePage: HrMyLeavePage;
   examsPage: ExamsPage;
   examPage: ExamPage;
@@ -192,6 +208,7 @@ export interface E2EFixtures {
   examReportsPage: ExamReportsPage;
   gradingScalesPage: GradingScalesPage;
   feeCounterPage: FeeCounterPage;
+  feeChargesPage: FeeChargesPage;
   feeGrantsPage: FeeGrantsPage;
   feeInvoicesPage: FeeInvoicesPage;
   feeExpensesPage: FeeExpensesPage;
@@ -204,6 +221,9 @@ export interface E2EFixtures {
   websitePagesPage: WebsitePagesPage;
   websiteSitePage: WebsiteSitePage;
   transportDriversPage: TransportDriversPage;
+  transportMaintenancePage: TransportMaintenancePage;
+  transportMyRoutePage: TransportMyRoutePage;
+  transportReportsPage: TransportReportsPage;
   transportRidersPage: TransportRidersPage;
   transportRoutesPage: TransportRoutesPage;
   transportVehiclesPage: TransportVehiclesPage;
@@ -342,6 +362,26 @@ export const test = base.extend<E2EOptions & E2EFixtures, E2EWorkerFixtures>({
 
   promotionsPage: async ({ page }, use) => {
     await use(new PromotionsPage(page));
+  },
+
+  libraryPage: async ({ page }, use) => {
+    await use(new LibraryPage(page));
+  },
+
+  libraryCirculationPage: async ({ page }, use) => {
+    await use(new LibraryCirculationPage(page));
+  },
+
+  librarySettingsPage: async ({ page }, use) => {
+    await use(new LibrarySettingsPage(page));
+  },
+
+  libraryReportsPage: async ({ page }, use) => {
+    await use(new LibraryReportsPage(page));
+  },
+
+  stockAuditsPage: async ({ page }, use) => {
+    await use(new StockAuditsPage(page));
   },
 
   enquiriesPage: async ({ page }, use) => {
@@ -489,6 +529,10 @@ export const test = base.extend<E2EOptions & E2EFixtures, E2EWorkerFixtures>({
     await use(new PortalLeavePage(page));
   },
 
+  portalLibraryPage: async ({ page }, use) => {
+    await use(new PortalLibraryPage(page));
+  },
+
   hrMyLeavePage: async ({ page }, use) => {
     await use(new HrMyLeavePage(page));
   },
@@ -549,6 +593,18 @@ export const test = base.extend<E2EOptions & E2EFixtures, E2EWorkerFixtures>({
     await use(new TransportDriversPage(page));
   },
 
+  transportMaintenancePage: async ({ page }, use) => {
+    await use(new TransportMaintenancePage(page));
+  },
+
+  transportMyRoutePage: async ({ page }, use) => {
+    await use(new TransportMyRoutePage(page));
+  },
+
+  transportReportsPage: async ({ page }, use) => {
+    await use(new TransportReportsPage(page));
+  },
+
   transportRidersPage: async ({ page }, use) => {
     await use(new TransportRidersPage(page));
   },
@@ -559,6 +615,10 @@ export const test = base.extend<E2EOptions & E2EFixtures, E2EWorkerFixtures>({
 
   transportVehiclesPage: async ({ page }, use) => {
     await use(new TransportVehiclesPage(page));
+  },
+
+  feeChargesPage: async ({ page }, use) => {
+    await use(new FeeChargesPage(page));
   },
 
   feeGrantsPage: async ({ page }, use) => {

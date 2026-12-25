@@ -9,6 +9,7 @@ export type PortalTab =
   | "Results"
   | "Timetable"
   | "Transport"
+  | "Library"
   | "Messages"
   | "Notices"
   | "Notifications"

@@ -1,6 +1,7 @@
 import { admissionsEndpoints } from "./endpoints-admissions";
 import { communicationEndpoints } from "./endpoints-communication";
 import { hrEndpoints } from "./endpoints-hr";
+import { libraryEndpoints } from "./endpoints-library";
 import { transportEndpoints } from "./endpoints-transport";
 import { websiteEndpoints } from "./endpoints-website";
 
@@ -413,6 +414,15 @@ export const endpoints = {
     detail: (id: string) => `/fines/${id}`,
     waive: (id: string) => `/fines/${id}:waive`,
   },
+  /** `/student-charges`: read with `fees.charge.view`; `:waive` needs `fees.charge.waive`. */
+  studentCharges: {
+    list: "/student-charges",
+    waive: (id: string) => `/student-charges/${id}:waive`,
+    /** Bills one student's charges now; needs `fees.invoice.create`. */
+    invoice: (studentId: string) => `/students/${studentId}:invoice-charges`,
+  },
+  /** Inventory's suppliers: a transport manager picks a workshop from them. */
+  suppliers: { list: "/suppliers" },
   /** `/payments`: read with `fees.payment.view` (also the key for receipts and vouchers). */
   payments: {
     list: "/payments",
@@ -501,6 +511,8 @@ export const endpoints = {
   },
   /** Admissions (`endpoints-admissions.ts`): campaigns through enrollment. */
   admissions: admissionsEndpoints,
+  /** The library (`endpoints-library.ts`): the catalogue, loans, fines and settings. */
+  library: libraryEndpoints,
   /** The website CMS (`endpoints-website.ts`): pages, news, events, gallery, settings, menus,
    * SEO and the contact inbox. */
   website: websiteEndpoints,

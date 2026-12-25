@@ -26,7 +26,7 @@ import { useInvalidateModule } from "@/hooks/use-invalidate-module";
 import { resolveErrorMessage } from "@/lib/error-message";
 import { hasPermission } from "@/lib/permissions";
 import { queryKeys } from "@/lib/query-client";
-import { Services, type TransportSettings } from "@/services";
+import { Services, type TransportExpenseCategories, type TransportSettings } from "@/services";
 import {
   TRANSPORT_EXPENSE_CATEGORIES_RESOURCE,
   TRANSPORT_FEE_HEADS_RESOURCE,
@@ -97,6 +97,13 @@ const savedOptions = (
   savedId: string | null,
   goneLabel: string,
 ) => (offered ? withCurrentOption(offered, savedId, goneLabel) : []);
+
+/** The category field's description: what it is for, or why there is nothing to choose. */
+function expenseCategoryHintKey(offered: TransportExpenseCategories | undefined) {
+  if (offered?.financeEnabled === false) return "settings.expenseCategoriesFinanceOff";
+  if (offered?.categories.length === 0) return "settings.expenseCategoriesEmpty";
+  return "settings.expenseCategoryHint";
+}
 
 /** Mounted once the settings are known, so the form always starts from them. */
 function SettingsFormBody({ settings }: { settings: TransportSettings }) {
@@ -205,16 +212,12 @@ function SettingsFormBody({ settings }: { settings: TransportSettings }) {
               label={t("settings.expenseCategory")}
               placeholder={t("settings.expenseCategory")}
               options={savedOptions(
-                categories.data,
+                categories.data?.categories,
                 baseline.default_expense_category_id,
                 t("settings.expenseCategoryGone"),
               )}
               emptyOption={{ value: NO_PICK, label: t("settings.noExpenseCategory") }}
-              description={t(
-                categories.data?.length === 0
-                  ? "settings.expenseCategoriesEmpty"
-                  : "settings.expenseCategoryHint",
-              )}
+              description={t(expenseCategoryHintKey(categories.data))}
               disabled={!canUpdate || !categories.data}
             />
             {categories.isError && (

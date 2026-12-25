@@ -7,6 +7,7 @@ import { canAccessModule, hasAnyPermission } from "@/lib/permissions";
 /**
  * `menu` narrowed to what `user` may see, at every level: an item with a `module` needs
  * `canAccessModule`, one with a `permission` needs that key (or one of a list of keys),
+ * one with `hiddenFromHolders` is dropped for a holder of any of those keys,
  * and a parent whose children all drop out goes with them. Items with neither key render as before. UX only;
  * the API enforces.
  */
@@ -22,6 +23,8 @@ export function filterMenuByAccess(
       ) as readonly PermissionKey[];
       if (!hasAnyPermission(user, keys)) return [];
     }
+    const hiddenFrom = (item.hiddenFromHolders ?? []) as readonly PermissionKey[];
+    if (hasAnyPermission(user, hiddenFrom)) return [];
     if (!item.children || item.children.length === 0) return [item];
     const children = filterMenuByAccess(item.children, user);
     return children.length > 0 ? [{ ...item, children }] : [];

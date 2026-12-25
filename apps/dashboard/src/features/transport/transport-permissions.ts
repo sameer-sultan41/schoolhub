@@ -32,6 +32,27 @@ export const ASSIGNMENT_KEYS = {
   approve: "transport.assignment.approve",
 } as const;
 
+export const MAINTENANCE_KEYS = {
+  view: "transport.maintenance.view",
+  create: "transport.maintenance.create",
+  /** Starts, completes, cancels and corrects a reading too. */
+  update: "transport.maintenance.update",
+} as const;
+
+export const TRANSPORT_REPORT_KEYS = {
+  view: "transport.report.view",
+  export: "transport.report.export",
+} as const;
+
+/** Either key shows its holder every route in scope; without both, a viewer sees only the routes
+ * they run (`narrow_routes`). */
+export const ALL_ROUTES_KEYS = [ROUTE_KEYS.update, TRANSPORT_REPORT_KEYS.view] as const;
+
+export const TRIP_ALERT_CREATE_KEY = "transport.trip-alert.create";
+
+/** Inventory's key: a job names its workshop from the suppliers. */
+export const SUPPLIER_VIEW_KEY = "inventory.supplier.view";
+
 export const TRANSPORT_SETTINGS_KEYS = {
   view: "transport.settings.view",
   update: "transport.settings.update",

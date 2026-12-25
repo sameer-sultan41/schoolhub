@@ -106,7 +106,7 @@ export function listPage<T>(rows: readonly T[], params: URLSearchParams, rules: 
 
 /**
  * The fleet and routes: `/vehicles` (with `:retire`), `/drivers`, `/routes` (with `:allocate` and
- * `:reorder-stops`) and a route's stops, over one store. It also serves the two named `/campuses`.
+ * `:reorder-stops`), a route's stops, its manifest and `:report-delay`, over one store. It also serves the two named `/campuses`.
  * Whether the server agrees is the Django suite's job (`apps/transport/`).
  */
 export function transportModule(store: TransportStore): MockModule {
@@ -253,7 +253,38 @@ function routeRoutes(store: TransportStore): MockModule {
     return ok(store.stopsOf(route.id));
   }
 
+  /** The refusal of a run the route does not make. */
+  const otherShift = (route: RouteRecord, shift: unknown) =>
+    route.shift === "both" || route.shift === shift
+      ? undefined
+      : refusal("shift", `This route does not run in the ${String(shift)}.`);
+
+  function reportDelay(route: RouteRecord, request: MockRequest) {
+    if (!request.headers["idempotency-key"]) return fieldError("idempotency_key", REQUIRED);
+    if (route.status !== "active") return refusal("non_field", TRANSPORT_MESSAGES.inactiveRoute);
+    const refused = otherShift(route, bodyOf(request)["shift"]);
+    return refused ?? ok({ riders: store.manifests[route.id]?.length ?? 0 });
+  }
+
   return (api) => {
+    api.get("/routes/:id/manifest", ({ params, searchParams }) => {
+      const route = find(params["id"]);
+      if (!route) return gone();
+      const shift = searchParams.get("shift");
+      const refused = otherShift(route, shift);
+      if (refused) return refused;
+      if (searchParams.get("format") === "pdf") {
+        const body = "%PDF-1.4 e2e manifest";
+        return { status: 200, body, headers: { "content-type": "application/pdf" } };
+      }
+      return ok({
+        route_id: route.id,
+        route_name: route.name,
+        date: new Date().toISOString().slice(0, 10),
+        shift,
+        riders: store.manifests[route.id] ?? [],
+      });
+    });
     api.get("/routes", ({ searchParams }) =>
       listPage(store.readableRoutes(), searchParams, ROUTE_LIST),
     );
@@ -270,6 +301,7 @@ function routeRoutes(store: TransportStore): MockModule {
       const { id, action } = colonAction(request.params["action"]);
       const route = find(id);
       if (!route) return gone();
+      if (action === "report-delay") return reportDelay(route, request);
       if (store.refusesShared(route)) return sharedRefusal();
       if (action === "allocate") return allocate(route, bodyOf(request));
       if (action === "reorder-stops") return reorder(route, bodyOf(request));

@@ -1,10 +1,19 @@
 import { z } from "zod";
 
+import { isWholeNumberInRange } from "@/lib/helpers";
 import { TRANSPORT_ACTIVE_STATUSES } from "@/services/modules/transport/drivers/drivers-constant";
 import type { TransportActiveStatus } from "@/services/modules/transport/drivers/drivers-type";
 import { isBlankOrMoney } from "@/services/shared/transport";
-import { ROUTE_CODE_MAX, ROUTE_NAME_MAX, ROUTE_SHIFTS } from "./routes-constant";
-import type { RouteShift } from "./routes-type";
+import {
+  DELAY_MINUTES_MAX,
+  DELAY_MINUTES_MIN,
+  DELAY_REASONS,
+  ROUTE_CODE_MAX,
+  ROUTE_NAME_MAX,
+  ROUTE_SHIFTS,
+  TRIP_SHIFTS,
+} from "./routes-constant";
+import type { RouteShift, TripShift } from "./routes-type";
 
 /** The messages the route form shows, by the form's own keys. */
 export type RouteFormMessages = Record<"required" | "amountInvalid", string>;
@@ -33,3 +42,22 @@ export const allocateRouteSchema = z.object({
 });
 
 export type AllocateRouteFormValues = z.infer<typeof allocateRouteSchema>;
+
+export type ReportDelayMessages = Record<"minutesInvalid" | "reasonRequired", string>;
+
+export function createReportDelaySchema(messages: ReportDelayMessages) {
+  return z.object({
+    shift: z.enum(TRIP_SHIFTS as [TripShift, ...TripShift[]]),
+    minutes: z
+      .string()
+      .trim()
+      .refine(
+        (value) => isWholeNumberInRange(value, DELAY_MINUTES_MIN, DELAY_MINUTES_MAX),
+        messages.minutesInvalid,
+      ),
+    reason: z
+      .string()
+      .refine((value) => DELAY_REASONS.some((reason) => reason === value), messages.reasonRequired),
+  });
+}
+export type ReportDelayFormValues = z.infer<ReturnType<typeof createReportDelaySchema>>;

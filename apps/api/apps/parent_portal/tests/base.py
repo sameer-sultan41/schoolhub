@@ -52,6 +52,7 @@ PORTAL_FEATURES = (
     "module.communication",
     "module.timetable",
     "module.transport",
+    "module.library",
 )
 
 # The dashboard key, the children's key, and each card's own module key.
@@ -64,6 +65,7 @@ GUARDIAN_KEYS = (
     "communication.thread.view",
     "timetable.timetable.view",
     "transport.assignment.view",
+    "library.issue.view",
 )
 
 

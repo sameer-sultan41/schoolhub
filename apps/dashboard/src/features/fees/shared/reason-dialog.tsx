@@ -34,12 +34,14 @@ export interface ReasonDialogProps {
   onDone?: () => void;
   /** The fields with an input (`reason`): a server error on any other, like a refused `status`, shows as the form's message. */
   knownFields: readonly string[];
+  /** The caller's own wording for a refusal (`useFormDialogSubmit`). */
+  describeError?: (error: unknown) => string | undefined;
 }
 
 /**
  * A confirm dialog that asks for the reason a lifecycle action needs (Revoke a discount, Waive a
  * fine, Void a voucher). The server's refusal (422) shows inline and the dialog stays open; the tab's list
- * reloads on success.
+ * reloads either way.
  *
  * Mounting contract: the caller mounts this only while it is open, so every open is a fresh form.
  */
@@ -56,6 +58,7 @@ export function ReasonDialog({
   action,
   onDone,
   knownFields,
+  describeError,
 }: ReasonDialogProps) {
   const tCommon = useTranslations("common");
   const invalidate = useInvalidateModule(queryModule);
@@ -79,7 +82,10 @@ export function ReasonDialog({
       toast.success(doneMessage);
       onOpenChange(false);
     },
+    // A refusal often means the record moved on (it was invoiced meanwhile).
+    onError: invalidate,
     fallbackMessage: tCommon("submitFailed"),
+    describeError,
   });
 
   return (

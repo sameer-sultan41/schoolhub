@@ -1,6 +1,7 @@
 import { expect, test } from "@/fixtures";
 import { buildGuardianUser } from "@/data/factories";
 import {
+  ALL_PORTAL_MODULES_ON,
   AYESHA,
   BILAL,
   PORTAL_IDS,
@@ -107,14 +108,7 @@ test.describe("a guardian's transport page", () => {
   }) => {
     const store = new PortalStore({
       children: [buildPortalChild(AYESHA.student, { transport: null })],
-      modules: {
-        attendance: true,
-        fees: true,
-        examinations: true,
-        communication: true,
-        timetable: true,
-        transport: false,
-      },
+      modules: { ...ALL_PORTAL_MODULES_ON, transport: false },
     });
     mockApi.use(portalModule(store));
     await page.goto(`/portal/${PORTAL_IDS.ayesha}/transport`);

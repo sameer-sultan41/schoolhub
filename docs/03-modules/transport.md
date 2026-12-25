@@ -318,7 +318,7 @@ Plan: [`2026-12-25-transport.md`](../superpowers/plans/2026-12-25-transport.md).
   - With `repeat_months`, `next_due_on` is that many months after `performed_on`, or the last day of a shorter month. No new job is created.
 - **The expense** ([ADR-0046](../decisions/0046-module-expenses.md)). A cost above zero is submitted to finance, never approved, with the job as its source. The category, payment method and tax are then required; the category defaults to `default_expense_category_id` in `/transport-settings`. `cost` is net of tax. A finance refusal is reported on this form's fields and leaves the job open.
   - While fees-finance is off the job keeps its cost, `expense_id` stays null and the response says the cost was not sent.
-- **`/vehicle-maintenance/expense-categories`** and **`/transport-settings/expense-categories`** list the same active categories under `transport.maintenance.view` and `transport.settings.view`, because `school_admin` edits the settings without the maintenance keys.
+- **`/vehicle-maintenance/expense-categories`** and **`/transport-settings/expense-categories`** list the same active categories under `transport.maintenance.view` and `transport.settings.view`, because `school_admin` edits the settings without the maintenance keys. `meta.finance_enabled` says whether finance is on, because the list is empty both when it is off and when it has no active category.
 - **The workshop** is a supplier from the inventory register. A new one needs `module.inventory` and must be active; the one already named survives an edit. While the module is off, `supplier_id` and `supplier_name` read as null, and an edit leaves the stored workshop as it was.
 
 ### Built (PR E: notices)
@@ -403,7 +403,26 @@ The first state that applies is shown:
   - The viewer's own request has no Approve or Reject button.
   - When the first day asked for has passed, the confirm says that the ride starts today.
   - A school admin holds no route key, so the page never asks the API for routes on their behalf. A school owner holds every key, and gets the queue and the ride controls together.
-- **Added to the plan while building:** the "Seats taken" column on the routes list; `moreActions` on the shared `SectionToolbar`, for a second button beside "Assign student"; label, description and error props on the shared `StudentPicker`, for screen readers; and the queue staying until its last request is decided, after approval is switched off.
+- **Added to the plan while building:** the "Seats taken" column on the routes list; a second button beside "Assign student" (`extraActions` on the shared `SectionToolbar`, as the library's catalogue); label, description and error props on the shared `StudentPicker`, for screen readers; and the queue staying until its last request is decided, after approval is switched off.
+
+### Built (PR G: dashboard operations)
+
+- **`/transport/my-route`** ("My route") is where a driver or attendant lands. It shows to a holder of `transport.route.view` who holds neither `transport.route.update` nor `transport.report.view`, because those see every route.
+  - Each route they run has its cover, its vehicle and today's riders in stop order, with a link that dials the emergency contact. A route with two runs has a Morning/Afternoon choice; it opens on the next one.
+  - The date is left out of the request, so the server uses the school's own today. The run and the phone numbers are never put in the URL.
+  - When a refresh loses the connection, the riders already on screen stay.
+- **Report delay** (`transport.trip-alert.create`) asks the run, the minutes and the reason. One `Idempotency-Key` covers double taps and retries. When nobody rides, it says that no message was sent.
+- **The route page** has a riders PDF for each run, for anyone who may open the route, and Report delay for a holder of its key. A transport manager reports a delay from here.
+- **`/transport/maintenance`** (`transport.maintenance.view`) lists the work on every vehicle, by vehicle, campus, type, status, due date and the dates it was done.
+  - An open job can be edited, started, completed or cancelled. Completed work allows one change: its odometer reading.
+  - Complete asks for the tax, payment method and expense category only when there is a cost and finance is on. It then says whether the cost went to finance.
+  - With finance off, the cost is kept on the job and the form says so. With finance on but no active expense category, finance would refuse any cost, so the form asks for a category to be added there first and takes no cost until then. Completing without a cost still works.
+  - The workshop field shows to a holder of `inventory.supplier.view` while inventory is on.
+- **`/transport/reports/{kind}`** (`transport.report.view`) has the four reports of §13. The fleet register and route use run at once; the two with dates wait for Run report. Exports need `transport.report.export` and download through their own route.
+  - Billing reconciliation explains each state on the page, including the three causes of "No fee set".
+- **`/transport/settings`** also takes the first month transport is billed and the default expense category for maintenance.
+- **Student charges** are under Fees: [`fees-finance.md`](fees-finance.md) §20 "Built (staff dashboard: student charges)".
+- **Tests.** Jest beside each feature; mocked `e2e/tests/dashboard/transport-operations.spec.ts`, with My route at 360 px.
 
 ### Built (PR H: family portal)
 
@@ -429,7 +448,7 @@ Each ride shows the route, stops and times, vehicle registration, usual driver's
 
 ### Built (PR H: live lane seed and specs)
 
-The live specs run in the nightly `e2e-live` workflow, not on a pull request. **They have not run yet**, so nothing here is proven against a real stack until the first run after the merge.
+The live specs run in the nightly `e2e-live` workflow, not on a pull request. Their first run, dispatched on the branch, passed.
 
 | Part | What it holds |
 | ---- | ------------- |

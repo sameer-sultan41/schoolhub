@@ -12,6 +12,11 @@ from django.db.models.functions import Upper
 
 from core.tenancy.models import TenantOwnedModel
 
+#: Also the longest catalogue search and the longest AI search question.
+TITLE_MAX_LENGTH = 255
+#: Also the longest code a stock audit scan accepts.
+BARCODE_MAX_LENGTH = 100
+
 # Named here because apps/library/duplicates.py maps each one to the request field it is about.
 CATEGORY_NAME_UNIQUE = "book_categories_name_unique"
 TITLE_ISBN_UNIQUE = "book_titles_isbn_unique"
@@ -23,6 +28,12 @@ MEMBER_USER_UNIQUE = "library_members_user_unique"
 
 # Not about a request field: circulation/services.py reports it as a conflict.
 LOAN_OPEN_COPY_UNIQUE = "book_issues_open_copy_unique"
+
+# Not about a request field either: fines/services.py reports it as a conflict.
+FINE_LOAN_TYPE_UNIQUE = "library_fines_loan_type_unique"
+
+# stock_audits/services.py reports it as a conflict.
+STOCK_AUDIT_OPEN_UNIQUE = "library_stock_audits_open_unique"
 
 
 class CopyCondition(models.TextChoices):
@@ -67,10 +78,51 @@ class LoanStatus(models.TextChoices):
 OPEN_LOAN_STATUSES = (LoanStatus.ISSUED, LoanStatus.OVERDUE)
 
 
+class LibraryFineType(models.TextChoices):
+    OVERDUE = "overdue", "Overdue"
+    LOST = "lost", "Lost"
+    DAMAGE = "damage", "Damage"
+
+
+#: The fine types staff may charge by hand. An overdue fine is only ever calculated.
+CHARGEABLE_FINE_TYPES = [
+    (fine_type.value, fine_type.label)
+    for fine_type in (LibraryFineType.LOST, LibraryFineType.DAMAGE)
+]
+
+
+class LibraryFineStatus(models.TextChoices):
+    PENDING = "pending", "Pending"
+    POSTED = "posted", "Posted"
+    WAIVED = "waived", "Waived"
+
+
+class ShownFineStatus(models.TextChoices):
+    """A fine's status as the API shows it. `paid` comes from finance and is never stored."""
+
+    PENDING = "pending", "Pending"
+    POSTED = "posted", "Posted"
+    PAID = "paid", "Paid"
+    WAIVED = "waived", "Waived"
+
+
 class ReturnCondition(models.TextChoices):
     GOOD = "good", "Good"
     FAIR = "fair", "Fair"
     DAMAGED = "damaged", "Damaged"
+
+
+class StockAuditStatus(models.TextChoices):
+    OPEN = "open", "In progress"
+    CLOSED = "closed", "Closed"
+
+
+class StockAuditDifference(models.TextChoices):
+    """How the scans of a stock audit disagree with the catalogue."""
+
+    MISSING = "missing", "Missing"
+    UNEXPECTED = "unexpected", "Unexpected"
+    ON_LOAN = "on_loan", "On loan"
 
 
 class BookCategory(TenantOwnedModel):
@@ -103,7 +155,7 @@ class BookTitle(TenantOwnedModel):
     """One catalogue entry. `total_copies` and `available_copies` are written by
     `titles.services.recount_title` only."""
 
-    title = models.CharField(max_length=255)
+    title = models.CharField(max_length=TITLE_MAX_LENGTH)
     subtitle = models.CharField(max_length=255, blank=True, default="")
     authors = models.CharField(max_length=255)
     isbn = models.CharField(max_length=20, blank=True, default="")
@@ -120,6 +172,10 @@ class BookTitle(TenantOwnedModel):
     description = models.TextField(blank=True, default="")
     total_copies = models.PositiveIntegerField(default=0)
     available_copies = models.PositiveIntegerField(default=0)
+    # Set with `deleted_at` by a merge, never to a title that was itself merged away.
+    merged_into = models.ForeignKey(
+        "self", on_delete=models.PROTECT, null=True, blank=True, editable=False, related_name="+"
+    )
 
     class Meta:
         db_table = "book_titles"
@@ -132,7 +188,10 @@ class BookTitle(TenantOwnedModel):
             ),
         ]
         # `book_titles_search_idx`, a GIN index on the expression `titles.services.search_titles`
-        # queries, is created by RunSQL in 0001_catalogue.
+        # queries, is created by RunSQL in 0001_catalogue. So are the generated column
+        # `title_upper` and its index, in 0006_title_upper: a `GeneratedField` would make every
+        # management command connect to a database. Changing the type of `title` means dropping
+        # that column first.
         indexes = [
             models.Index(fields=["tenant", "book_category"], name="book_titles_category_idx"),
         ]
@@ -146,7 +205,7 @@ class BookCopy(TenantOwnedModel):
 
     book_title = models.ForeignKey(BookTitle, on_delete=models.PROTECT, related_name="copies")
     accession_no = models.CharField(max_length=50)
-    barcode = models.CharField(max_length=100, blank=True, default="")
+    barcode = models.CharField(max_length=BARCODE_MAX_LENGTH, blank=True, default="")
     campus = models.ForeignKey(
         "school_organization.Campus",
         on_delete=models.PROTECT,
@@ -292,3 +351,143 @@ class BookIssue(TenantOwnedModel):
 
     def __str__(self) -> str:
         return f"{self.book_copy_id} to {self.library_member_id}"
+
+
+class LibraryFine(TenantOwnedModel):
+    """What a student owes on one loan, until it is waived here or posted to fees.
+
+    Whether a posted fine was paid is read from finance, never stored here.
+    """
+
+    book_issue = models.ForeignKey(BookIssue, on_delete=models.PROTECT, related_name="fines")
+    library_member = models.ForeignKey(
+        LibraryMember, on_delete=models.PROTECT, related_name="fines"
+    )
+    fine_type = models.CharField(max_length=10, choices=LibraryFineType.choices)
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    status = models.CharField(
+        max_length=10, choices=LibraryFineStatus.choices, default=LibraryFineStatus.PENDING
+    )
+    posted_fine = models.ForeignKey(
+        "fees_finance.Fine", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    # The last person who set the amount, or null when the system did. Someone else must waive it.
+    assessed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="+",
+    )
+    waived_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="+",
+    )
+    waived_reason = models.TextField(blank=True, default="")
+
+    class Meta:
+        db_table = "library_fines"
+        ordering = ["-created_at"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(amount__gte=0), name="library_fines_amount_not_negative"
+            ),
+            models.UniqueConstraint(
+                fields=["tenant", "book_issue", "fine_type"],
+                name=FINE_LOAN_TYPE_UNIQUE,
+                condition=models.Q(deleted_at__isnull=True),
+            ),
+            models.UniqueConstraint(
+                fields=["tenant", "posted_fine"],
+                name="library_fines_posted_fine_unique",
+                condition=models.Q(deleted_at__isnull=True, posted_fine__isnull=False),
+            ),
+        ]
+        indexes = [
+            models.Index(
+                fields=["tenant", "library_member", "status"],
+                name="library_fines_member_idx",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.fine_type} {self.amount} on {self.book_issue_id}"
+
+
+class StockAudit(TenantOwnedModel):
+    """One shelf check of a campus, a category, both, or (neither set) the whole school."""
+
+    campus = models.ForeignKey(
+        "school_organization.Campus",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="+",
+    )
+    book_category = models.ForeignKey(
+        BookCategory, on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    status = models.CharField(
+        max_length=10, choices=StockAuditStatus.choices, default=StockAuditStatus.OPEN
+    )
+    started_at = models.DateTimeField()
+    started_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+"
+    )
+    closed_at = models.DateTimeField(null=True, blank=True)
+    closed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="+",
+    )
+    # Counts, written at close.
+    summary = models.JSONField(default=dict, blank=True)
+    # Copy ids per `StockAuditDifference`, written at close because copies change afterwards.
+    findings = models.JSONField(default=dict, blank=True)
+
+    class Meta:
+        db_table = "library_stock_audits"
+        ordering = ["-started_at"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(status=StockAuditStatus.OPEN, closed_at__isnull=True)
+                | models.Q(status=StockAuditStatus.CLOSED, closed_at__isnull=False),
+                name="library_stock_audits_closed_at_matches",
+            ),
+            models.UniqueConstraint(
+                fields=["tenant", "campus", "book_category"],
+                name=STOCK_AUDIT_OPEN_UNIQUE,
+                condition=models.Q(status=StockAuditStatus.OPEN, deleted_at__isnull=True),
+                # A NULL campus or category means "all", which is one scope.
+                nulls_distinct=False,
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"Stock audit {self.started_at:%Y-%m-%d}"
+
+
+class StockAuditScan(TenantOwnedModel):
+    """A copy found on the shelf during a stock audit."""
+
+    stock_audit = models.ForeignKey(StockAudit, on_delete=models.PROTECT, related_name="scans")
+    book_copy = models.ForeignKey(BookCopy, on_delete=models.PROTECT, related_name="+")
+    scanned_at = models.DateTimeField()
+
+    class Meta:
+        db_table = "library_stock_audit_scans"
+        ordering = ["-scanned_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["tenant", "stock_audit", "book_copy"],
+                name="library_stock_audit_scans_copy_unique",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.book_copy_id} in {self.stock_audit_id}"

@@ -1,7 +1,12 @@
 import type {
+  MaintenanceStatus,
+  MaintenanceType,
   BulkAssignOutcome,
   BulkAssignRefusal,
+  NoFeeReason,
+  ReconciliationState,
   RideState,
+  RouteDelayReason,
   RouteShift,
   RouteStopWarning,
   RouteUncoveredReason,
@@ -40,6 +45,55 @@ export const VEHICLE_STATUS_BADGE: Record<VehicleStatus, "success" | "warning" |
   retired: "secondary",
 };
 
+export const MAINTENANCE_TYPE_KEYS: Record<MaintenanceType, string> = {
+  service: "maintenanceType.service",
+  repair: "maintenanceType.repair",
+  inspection: "maintenanceType.inspection",
+  tires: "maintenanceType.tires",
+  other: "maintenanceType.other",
+};
+
+export const MAINTENANCE_STATUS_KEYS: Record<MaintenanceStatus, string> = {
+  scheduled: "maintenanceStatus.scheduled",
+  in_progress: "maintenanceStatus.in_progress",
+  completed: "maintenanceStatus.completed",
+  canceled: "maintenanceStatus.canceled",
+};
+export const MAINTENANCE_STATUS_BADGE: Record<
+  MaintenanceStatus,
+  "info" | "warning" | "success" | "secondary"
+> = {
+  scheduled: "info",
+  in_progress: "warning",
+  completed: "success",
+  canceled: "secondary",
+};
+
+export const RECONCILIATION_STATE_KEYS: Record<ReconciliationState, string> = {
+  no_fee_set: "reports.states.no_fee_set.label",
+  over_billed: "reports.states.over_billed.label",
+  needs_bill_now: "reports.states.needs_bill_now.label",
+  not_yet_invoiced: "reports.states.not_yet_invoiced.label",
+  waived: "reports.states.waived.label",
+  billed: "reports.states.billed.label",
+};
+export const RECONCILIATION_STATE_BADGE: Record<
+  ReconciliationState,
+  "destructive" | "warning" | "info" | "secondary" | "success"
+> = {
+  no_fee_set: "destructive",
+  over_billed: "destructive",
+  needs_bill_now: "warning",
+  not_yet_invoiced: "info",
+  waived: "secondary",
+  billed: "success",
+};
+export const NO_FEE_REASON_KEYS: Record<NoFeeReason, string> = {
+  noPrice: "reports.noFee.noPrice",
+  noFeeHead: "reports.noFee.noFeeHead",
+  passedOver: "reports.noFee.passedOver",
+};
+
 export const TRANSPORT_ROLE_KEYS: Record<TransportRole, string> = {
   driver: "role.driver",
   conductor: "role.conductor",
@@ -59,6 +113,15 @@ export const ROUTE_SHIFT_KEYS: Record<RouteShift, string> = {
   morning: "shift.morning",
   afternoon: "shift.afternoon",
   both: "shift.both",
+};
+
+export const DELAY_REASON_KEYS: Record<RouteDelayReason, string> = {
+  traffic: "delay.reasons.traffic",
+  vehicle_problem: "delay.reasons.vehicle_problem",
+  weather: "delay.reasons.weather",
+  road_closed: "delay.reasons.road_closed",
+  late_start: "delay.reasons.late_start",
+  other: "delay.reasons.other",
 };
 
 export const UNCOVERED_REASON_KEYS: Record<RouteUncoveredReason, string> = {

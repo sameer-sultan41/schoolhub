@@ -26,7 +26,7 @@ import {
   paymentMethodFilter,
   paymentStatusFilter,
 } from "@/services/modules/payments/payments-helper";
-import { filterToPick, pickToFilter } from "@/features/fees/shared/filter-values";
+import { filterToPick, pickToFilter } from "@/lib/filter-values";
 import {
   PAYMENT_METHOD_LABEL_KEY,
   PAYMENT_STATUS_LABEL_KEY,

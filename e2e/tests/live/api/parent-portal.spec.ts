@@ -114,6 +114,7 @@ test.describe("parent portal (live API)", () => {
       communication: true,
       timetable: true,
       transport: true,
+      library: true,
     });
     // On, and this child rides nothing: an empty list, not null.
     expect(child.transport).toEqual({ rides: [] });
