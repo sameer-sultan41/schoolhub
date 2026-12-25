@@ -41,13 +41,22 @@ class CertificateApprovalQueueSerializer(GeneratedDocumentListSerializer):
         return len(document.approvals.all())
 
 
+def _level_field() -> serializers.IntegerField:
+    return serializers.IntegerField(
+        min_value=1,
+        help_text="The step the user saw. A document that has moved to another step is a 409.",
+    )
+
+
 class DocumentApproveSerializer(serializers.Serializer):
+    level = _level_field()
     note = serializers.CharField(
         max_length=MAX_NOTE_LENGTH, required=False, allow_blank=True, default=""
     )
 
 
 class DocumentRejectSerializer(serializers.Serializer):
+    level = _level_field()
     reason = serializers.CharField(
         max_length=MAX_NOTE_LENGTH,
         help_text="Shown to whoever asked for the document. A rejection is final.",
@@ -55,6 +64,7 @@ class DocumentRejectSerializer(serializers.Serializer):
 
 
 class DocumentReassignSerializer(serializers.Serializer):
+    level = _level_field()
     assignee_user_id = serializers.UUIDField()
     reason = serializers.CharField(
         max_length=MAX_NOTE_LENGTH, required=False, allow_blank=True, default=""
@@ -73,8 +83,21 @@ class DocumentBulkIdsSerializer(serializers.Serializer):
         return list(dict.fromkeys(ids))
 
 
-class DocumentBulkApproveSerializer(DocumentBulkIdsSerializer, DocumentApproveSerializer):
-    pass
+class DocumentBulkApproveItemSerializer(serializers.Serializer):
+    """One document to approve, with the step the user saw."""
+
+    id = serializers.UUIDField()
+    level = _level_field()
+
+
+class DocumentBulkApproveSerializer(serializers.Serializer):
+    # A `ListField`, so the schema keeps `minItems` and `maxItems`.
+    items = serializers.ListField(
+        child=DocumentBulkApproveItemSerializer(), min_length=1, max_length=BULK_MAX
+    )
+    note = serializers.CharField(
+        max_length=MAX_NOTE_LENGTH, required=False, allow_blank=True, default=""
+    )
 
 
 class DocumentBulkOutcomeSerializer(serializers.Serializer):

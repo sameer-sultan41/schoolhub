@@ -6,14 +6,15 @@ import { useTranslations } from "next-intl";
 import { Container } from "@/app/(app)/shell/partials/common/container";
 import { Toolbar, ToolbarHeading } from "@/app/(app)/shell/toolbar";
 import type { DecisionAction } from "@/components/decision-actions-column";
-import type { CertificateApprovalRow, CertificateDocumentRow } from "@/services";
+import type { CertificateApprovalRow, CertificateDocument } from "@/services";
 import { ApprovalDecisionDialog } from "./approval-decision-dialog";
 import { ApprovalDetailSheet } from "./approval-detail-sheet";
 import { ApprovalsTable } from "./approvals-table";
 import { BulkApproveDialog } from "./bulk-approve-dialog";
 
+type DecidableDocument = CertificateApprovalRow | CertificateDocument;
 type OpenDialog =
-  | { kind: "decide"; action: DecisionAction; document: CertificateDocumentRow }
+  | { kind: "decide"; action: DecisionAction; document: DecidableDocument }
   | {
       kind: "approveSelected";
       documents: CertificateApprovalRow[];
@@ -32,7 +33,7 @@ export function ApprovalsScreen() {
   const closeSheet = () => {
     setOpenedId(null);
   };
-  const openDecision = useCallback((document: CertificateDocumentRow, action: DecisionAction) => {
+  const openDecision = useCallback((document: DecidableDocument, action: DecisionAction) => {
     setDialog({ kind: "decide", action, document });
   }, []);
 

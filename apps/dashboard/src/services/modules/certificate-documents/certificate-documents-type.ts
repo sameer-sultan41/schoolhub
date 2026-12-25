@@ -15,6 +15,8 @@ export type CertificateApprovalStep = ApiSchemas["CertificateApproval"];
 /** Someone a document's current step may be given to. */
 export type CertificateEligibleApprover = ApiSchemas["EligibleApprover"];
 export type CertificateReassignInput = ApiSchemas["DocumentReassign"];
+/** One document of a bulk approval, with the step the user saw. */
+export type CertificateBulkApproveItem = ApiSchemas["DocumentBulkApproveItem"];
 
 /** One document's result in a bulk action; `code` and `message` say why it was not done. */
 export type CertificateBulkOutcome = ApiSchemas["DocumentBulkOutcome"];
