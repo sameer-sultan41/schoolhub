@@ -659,15 +659,24 @@ class ExpenseCategoryOptionTests(MaintenanceTestCase):
         self.assertEqual(self.client.get(CATEGORIES).status_code, status.HTTP_403_FORBIDDEN)
         self.allow(VIEW)
 
-        data = self.assert_ok(self.client.get(CATEGORIES))
+        response = self.client.get(CATEGORIES)
 
         self.assertEqual(
-            data, [{"id": str(category.pk), "code": category.code, "name": "Vehicle repairs"}]
+            self.assert_ok(response),
+            [{"id": str(category.pk), "code": category.code, "name": "Vehicle repairs"}],
         )
+        self.assertEqual(response.json()["meta"], {"finance_enabled": True})
 
-    def test_it_is_empty_while_finance_is_off(self) -> None:
+    def test_an_empty_list_says_whether_finance_is_off(self) -> None:
         self.allow(VIEW)
+        expense_category(self.tenant, is_active=False)
+
+        response = self.client.get(CATEGORIES)
+        self.assertEqual(self.assert_ok(response), [])
+        self.assertEqual(response.json()["meta"], {"finance_enabled": True})
+
         expense_category(self.tenant)
         disable_feature(self.tenant, "module.fees_finance")
-
-        self.assertEqual(self.assert_ok(self.client.get(CATEGORIES)), [])
+        response = self.client.get(CATEGORIES)
+        self.assertEqual(self.assert_ok(response), [])
+        self.assertEqual(response.json()["meta"], {"finance_enabled": False})

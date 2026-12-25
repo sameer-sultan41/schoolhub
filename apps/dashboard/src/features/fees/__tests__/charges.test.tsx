@@ -1,10 +1,14 @@
 import type * as ReactModule from "react";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 
 import { ChargesHome } from "@/features/fees/charges/charges-home";
+import { todayIsoDate } from "@/lib/helpers";
+import { queryKeys } from "@/lib/query-client";
 import { Services, type StudentChargeRecord } from "@/services";
+import { TRANSPORT_REPORTS_QUERY_MODULE } from "@/services/modules/transport/reports/transport-reports-constant";
 import { cursorPages, heldReply, lastArg } from "@/test-fixtures/list-screen";
 import { USER_LOADED, UserLoaded } from "@/test-fixtures/user-loaded";
 import { renderWithProviders } from "@/test-utils";
@@ -96,10 +100,22 @@ function chargeRecord(overrides: Partial<StudentChargeRecord> = {}): StudentChar
   };
 }
 
+const readReport = jest.fn(() => Promise.resolve("report"));
+
+/** A transport report read before, as the reports screen leaves it in the cache. */
+function CachedReport() {
+  useQuery({
+    queryKey: queryKeys.list(TRANSPORT_REPORTS_QUERY_MODULE, "report"),
+    queryFn: readReport,
+  });
+  return null;
+}
+
 async function openCharges() {
   renderWithProviders(
     <>
       <UserLoaded />
+      <CachedReport />
       <ChargesHome />
     </>,
   );
@@ -129,6 +145,7 @@ describe("student charges", () => {
     stubFeesServices("/fees/charges");
     asUser(...ACCOUNTANT_KEYS);
     listStudentCharges.mockResolvedValue(cursorPage([chargeRecord()]));
+    readReport.mockClear();
   });
 
   it("opens on the pending charges, each with its month and two-decimal amount", async () => {
@@ -249,6 +266,9 @@ describe("student charges", () => {
         expect(listStudentCharges.mock.calls.length).toBeGreaterThan(reads);
       });
       expect(toast.success).toHaveBeenCalledWith("Charge waived");
+      await waitFor(() => {
+        expect(readReport).toHaveBeenCalledTimes(2);
+      });
     });
 
     it("shows a refusal, stays open and reads again, as the charge was billed meanwhile", async () => {
@@ -284,11 +304,14 @@ describe("student charges", () => {
         [STUDENT_ID, { academic_session: SESSION_ID, through: "2026-10-01" }, expect.any(String)],
       ]);
       await waitFor(() => {
+        expect(readReport).toHaveBeenCalledTimes(2);
+      });
+      await waitFor(() => {
         expect(listStudentCharges.mock.calls.length).toBeGreaterThan(reads);
       });
     });
 
-    it("says when the student owes nothing", async () => {
+    it("names the month when it has nothing to bill", async () => {
       invoiceStudentCharges.mockResolvedValue(null);
       const { user, submit } = await openBill();
 
@@ -296,10 +319,21 @@ describe("student charges", () => {
 
       await waitFor(() => {
         expect(toast.warning).toHaveBeenCalledWith(
-          "This student owes no charges, so no invoice was issued.",
+          "There is nothing to bill for October 2026, so no invoice was issued. Bill any other month separately.",
         );
       });
       expect(toast.success).not.toHaveBeenCalled();
+    });
+
+    it("says that it bills one month and the earlier invoiced ones that missed a charge", async () => {
+      const { dialog } = await openBill();
+
+      expect(
+        within(dialog).getByText(/the month you choose, plus earlier invoiced months that missed/),
+      ).toBeInTheDocument();
+      expect(within(dialog).getByLabelText("Month to bill")).toHaveAccessibleDescription(
+        "Bill any other month separately.",
+      );
     });
 
     it("retries with the same key", async () => {
@@ -329,7 +363,7 @@ describe("student charges", () => {
       await user.click(submit);
 
       expect(await within(dialog).findByText(issue)).toBeInTheDocument();
-      expect(within(dialog).getByLabelText("Up to month")).toHaveAccessibleDescription(
+      expect(within(dialog).getByLabelText("Month to bill")).toHaveAccessibleDescription(
         expect.stringContaining(issue),
       );
       await waitFor(() => {
@@ -355,7 +389,7 @@ describe("student charges", () => {
       await waitFor(() => {
         expect(invoiceStudentCharges).toHaveBeenCalledWith(
           STUDENT_ID,
-          { academic_session: SESSION_ID, through: expect.stringMatching(/^\d{4}-\d{2}-01$/) },
+          { academic_session: SESSION_ID, through: `${todayIsoDate().slice(0, 7)}-01` },
           expect.any(String),
         );
       });

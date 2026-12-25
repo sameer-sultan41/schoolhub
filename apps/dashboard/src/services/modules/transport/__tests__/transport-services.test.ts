@@ -177,7 +177,12 @@ describe("the transport services", () => {
 
     await service.fetchTransportSettings();
     await service.fetchTransportFeeHeads();
-    await service.fetchSettingsExpenseCategories();
+    mockGet.mockResolvedValueOnce({ data: [], meta: { finance_enabled: false } });
+    await expect(service.fetchSettingsExpenseCategories()).resolves.toEqual({
+      financeEnabled: false,
+      categories: [],
+    });
+    await expect(service.fetchSettingsExpenseCategories()).rejects.toThrow("finance_enabled");
     await service.updateTransportSettings({ part_month: "full_month" });
 
     expect(mockGet).toHaveBeenCalledWith("/transport-settings");

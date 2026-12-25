@@ -42,8 +42,8 @@ export function buildStudentCharge(overrides: Partial<StudentCharge> = {}): Stud
 const notPending = (status: string) =>
   `This charge is ${status}. Only a pending charge can be waived or canceled; cancel its invoice first if it was billed.`;
 
-/** `/student-charges` with `:waive`, and `/students/{id}:invoice-charges`, which bills every
- * pending charge of the student up to the month sent. */
+/** `/student-charges` with `:waive`, and `/students/{id}:invoice-charges`, which bills the
+ * student's pending charges of the month sent, and of earlier months already invoiced. */
 export function studentChargesModule(charges: StudentCharge[]): MockModule {
   return (api) => {
     api.get("/student-charges", ({ searchParams }) => {
@@ -77,8 +77,14 @@ export function studentChargesModule(charges: StudentCharge[]): MockModule {
       if (action !== "invoice-charges") return harnessError(`No mock for student :${action ?? ""}`);
       if (!request.headers["idempotency-key"]) return fieldError("idempotency_key", REQUIRED);
       const { through = "" } = (request.json() as { through?: string } | null) ?? {};
-      const owed = charges.filter(
-        (row) => row.student === id && row.status === "pending" && row.period_start <= through,
+      const month = `${through.slice(0, 7)}-01`;
+      const own = charges.filter((row) => row.student === id);
+      const invoiced = new Set(
+        own.filter((row) => row.status === "invoiced").map((row) => row.period_start),
+      );
+      const owed = own.filter(
+        ({ status, period_start: start }) =>
+          status === "pending" && (start === month || (start < month && invoiced.has(start))),
       );
       if (owed.length === 0) return ok(null);
       for (const charge of owed) charge.status = "invoiced";

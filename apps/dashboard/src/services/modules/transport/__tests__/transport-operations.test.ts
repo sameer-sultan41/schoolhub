@@ -60,6 +60,7 @@ describe("the maintenance service", () => {
       performedOnGte: "2026-11-01",
       performedOnLte: "2026-11-30",
     });
+    mockGet.mockResolvedValueOnce({ data: [], meta: { finance_enabled: true } });
     await service.fetchMaintenanceExpenseCategories();
     await service.createMaintenance({ ...input, vehicle_id: "v1" });
     await service.updateMaintenance("m1", input);

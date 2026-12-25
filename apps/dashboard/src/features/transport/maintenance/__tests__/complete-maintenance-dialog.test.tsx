@@ -57,9 +57,10 @@ describe("completing maintenance", () => {
       "transport.maintenance.update",
     );
     fetchPage.mockResolvedValue(numberedPage([maintenanceRecord()]));
-    fetchCategories.mockResolvedValue([
-      { id: EXPENSE_CATEGORY_ID, code: "REPAIRS", name: "Vehicle repairs" },
-    ]);
+    fetchCategories.mockResolvedValue({
+      financeEnabled: true,
+      categories: [{ id: EXPENSE_CATEGORY_ID, code: "REPAIRS", name: "Vehicle repairs" }],
+    });
     completeMaintenance.mockResolvedValue(maintenanceRecord({ status: "completed" }));
   });
 
@@ -112,14 +113,18 @@ describe("completing maintenance", () => {
   });
 
   it("does not ask finance's fields while finance is off, and says the cost was not sent", async () => {
-    fetchCategories.mockResolvedValue([]);
+    fetchCategories.mockResolvedValue({ financeEnabled: false, categories: [] });
     completeMaintenance.mockResolvedValue(
       maintenanceRecord({ status: "completed", cost: "5000.00" }),
     );
     const { user, dialog, submit } = await openCompletion();
     await user.type(within(dialog).getByLabelText("Cost"), "5000");
 
-    expect(await within(dialog).findByText(/It is kept on this record\./)).toBeInTheDocument();
+    expect(
+      await within(dialog).findByText(
+        "Finance is off, so it can't be given this cost. It is kept on this record.",
+      ),
+    ).toBeInTheDocument();
     expect(within(dialog).queryByLabelText("Tax")).not.toBeInTheDocument();
     await user.click(submit);
 
@@ -130,6 +135,31 @@ describe("completing maintenance", () => {
     });
     expect(completeMaintenance.mock.calls[0]?.[1]).toEqual({ performed_on: today, cost: "5000" });
     expect(toast.success).not.toHaveBeenCalled();
+  });
+
+  it("takes no cost while finance has no active category, but completes without one", async () => {
+    fetchCategories.mockResolvedValue({ financeEnabled: true, categories: [] });
+    const { user, dialog, submit } = await openCompletion();
+    await user.type(within(dialog).getByLabelText("Cost"), "5000");
+
+    expect(
+      await within(dialog).findByText(
+        "Finance has no active expense category, so this cost can't be recorded. Add one in finance first, or complete the work without a cost.",
+      ),
+    ).toBeInTheDocument();
+    expect(within(dialog).queryByLabelText("Tax")).not.toBeInTheDocument();
+    expect(submit).toBeDisabled();
+
+    await user.clear(within(dialog).getByLabelText("Cost"));
+    await user.click(submit);
+
+    await waitFor(() => {
+      expect(completeMaintenance).toHaveBeenCalledWith(
+        MAINTENANCE_ID,
+        { performed_on: today },
+        expect.any(String),
+      );
+    });
   });
 
   it("still asks finance's fields when the categories cannot be loaded, and says so", async () => {

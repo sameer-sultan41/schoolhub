@@ -72,7 +72,9 @@ export function maintenanceModule(jobs: MaintenanceRecord[]): MockModule {
       listPage(jobs, searchParams, MAINTENANCE_LIST),
     );
     api.get("/vehicle-maintenance/expense-categories", () =>
-      ok([{ id: uuid(), name: "Vehicle repairs", code: "VEH" }]),
+      ok([{ id: uuid(), name: "Vehicle repairs", code: "VEH" }], {
+        meta: { finance_enabled: true },
+      }),
     );
     api.post("/vehicle-maintenance/:jobAction", (request) => {
       const { id, action } = colonAction(request.params["jobAction"]);
