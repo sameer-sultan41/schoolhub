@@ -47,6 +47,8 @@ from core.api.exceptions import DomainRuleViolation
 from core.jobs.tests.base import assert_sent_on_commit
 from core.money import ZERO
 from core.tenancy.context import tenant_context
+from core.tenancy.models import Tenant
+from core.tenancy.tests.clock import KARACHI
 
 TODAY = datetime.date(2026, 9, 30)
 
@@ -88,6 +90,13 @@ class ReportTestCase(FeesFinanceAPITestCase):
             )
         return invoice
 
+    def _pay_in_karachi(self, invoice, amount, *, at: datetime.datetime) -> None:
+        """A payment received at the wall-clock time ``at``, in a school in Karachi."""
+        payment = self._pay(invoice, amount)
+        with tenant_context(self.tenant.id):
+            Tenant.objects.filter(pk=self.tenant.pk).update(timezone=str(KARACHI))
+            Payment.objects.filter(pk=payment.pk).update(paid_at=at.replace(tzinfo=KARACHI))
+
     def _pay(self, invoice, amount, *, method=PaymentMethod.CASH):
         with tenant_context(self.tenant.id):
             return services.record_payment(
@@ -112,6 +121,7 @@ class CollectionReportTests(ReportTestCase):
                 Payment.objects.alive(),
                 date_from=datetime.date(2026, 1, 1),
                 date_to=datetime.date(2027, 1, 1),
+                tz=datetime.UTC,
             )
 
         self.assertEqual(len(rows), 1)
@@ -130,12 +140,28 @@ class CollectionReportTests(ReportTestCase):
                     Payment.objects.alive(),
                     date_from=datetime.date(2026, 1, 1),
                     date_to=datetime.date(2027, 1, 1),
+                    tz=datetime.UTC,
                     group_by="method",
                 )
             }
 
         self.assertEqual(rows["cash"], Decimal("300.00"))
         self.assertEqual(rows["bank_transfer"], Decimal("200.00"))
+
+    def test_payment_at_0200_karachi_counts_on_that_local_day(self) -> None:
+        """02:00 on the 15th in Karachi is 21:00 on the 14th in UTC."""
+        invoice = self._invoice(due=datetime.date(2026, 9, 10))
+        self._pay_in_karachi(invoice, Decimal("400.00"), at=datetime.datetime(2026, 9, 15, 2))
+
+        def days(day: str) -> list[tuple[str, str]]:
+            response = self.client.get(
+                "/api/v1/reports/finance-summary",
+                {"kind": "collection", "date_from": day, "date_to": day},
+            )
+            return [(row["day"], row["total"]) for row in response.json()["data"]]
+
+        self.assertEqual(days("2026-09-15"), [("2026-09-15", "400.00")])
+        self.assertEqual(days("2026-09-14"), [])
 
     def test_a_pending_payment_is_not_collection(self) -> None:
         """Money the school has not got. An accountant reconciling against a
@@ -156,6 +182,7 @@ class CollectionReportTests(ReportTestCase):
                 Payment.objects.alive(),
                 date_from=datetime.date(2026, 1, 1),
                 date_to=datetime.date(2027, 1, 1),
+                tz=datetime.UTC,
             )
 
         self.assertEqual(rows, [])
@@ -170,6 +197,7 @@ class CollectionReportTests(ReportTestCase):
                 Payment.objects.alive(),
                 date_from=datetime.date(2026, 1, 1),
                 date_to=datetime.date(2027, 1, 1),
+                tz=datetime.UTC,
             )
 
 

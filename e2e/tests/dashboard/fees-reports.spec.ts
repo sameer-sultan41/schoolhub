@@ -13,6 +13,7 @@ import {
   buildAcademicSession,
   buildCampus,
   buildSchoolClass,
+  buildSchoolSettings,
   type CollectionSeed,
   feesReportsModule,
   FinanceReportsState,
@@ -87,6 +88,8 @@ function stubReports(mockApi: MockApi, options: FinanceReportsOptions) {
       campuses: [mainCampus, northCampus],
       classes: [grade1],
       academicSessions: [currentSession],
+      // The screen opens on the school's date, and the payments are dated `todayUtc()`.
+      settings: buildSchoolSettings({ timezone: "UTC" }),
     }),
     feesReportsModule(state),
     jobsModule(state.jobsOptions()),

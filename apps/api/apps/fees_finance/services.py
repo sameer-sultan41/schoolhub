@@ -96,6 +96,7 @@ from core.integrations.payments.base import (
 from core.integrations.payments.registry import adapter_for
 from core.money import MONEY_MAX, ZERO, quantize_money
 from core.tenancy.context import require_current_tenant_id, tenant_atomic
+from core.tenancy.dates import zone_for
 from core.tenancy.features import is_feature_enabled
 from core.tenancy.urls import tenant_app_url
 
@@ -3386,6 +3387,7 @@ def build_report_rows(
             reports.filter_payments(scoped(Payment.objects.alive()), filters),
             date_from=date_from,
             date_to=date_to,
+            tz=zone_for(require_current_tenant_id()),
             group_by=group_by,
             limit=limit,
         )
@@ -3539,12 +3541,13 @@ def report_summary_facts(
 
     if kind == "collection":
         payments = scoped(Payment.objects.alive())
-        totals = reports.collection_totals(payments, date_from=date_from, date_to=date_to)
+        tz = zone_for(require_current_tenant_id())
+        totals = reports.collection_totals(payments, date_from=date_from, date_to=date_to, tz=tz)
         facts["total_collected"] = _money(totals["total"], currency)
         facts["payment_count"] = str(totals["count"])
         empty = not totals["count"]
         rows = reports.collection_report(
-            payments, date_from=date_from, date_to=date_to, group_by=group_by
+            payments, date_from=date_from, date_to=date_to, tz=tz, group_by=group_by
         )
         cashiers = (
             _cashier_names({row["received_by"] for row in rows if row["received_by"]})

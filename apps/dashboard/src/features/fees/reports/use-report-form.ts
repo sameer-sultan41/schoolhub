@@ -1,7 +1,6 @@
 "use client";
 
 import { useDataGridUrlState } from "@/hooks/use-data-grid-url-state";
-import { todayIsoDate } from "@/lib/helpers";
 import {
   FINANCE_REPORT_DEFAULT_SORTING,
   FINANCE_REPORT_HIDEABLE_IDS,
@@ -21,9 +20,9 @@ import type { FinanceReportFormValues } from "@/services";
  * table's page): the values in effect (the dates with their defaults) and the report they
  * describe (`query`, `null` while it can't run: a statement with no student, a range that ends
  * before it starts). The report runs as the form changes, so a link opens on its own report and
- * a bare `/fees/reports` opens on today's collection.
+ * a bare `/fees/reports` opens on the collection of `today`, the school's date.
  */
-export function useReportForm() {
+export function useReportForm(today: string) {
   const { filters, setFilters, pagination, onPaginationChange } = useDataGridUrlState({
     filters: FINANCE_REPORT_URL_FILTERS,
     sortableIds: FINANCE_REPORT_SORTABLE_IDS,
@@ -32,7 +31,6 @@ export function useReportForm() {
     trimSearch: false,
   });
 
-  const today = todayIsoDate();
   const dates = effectiveFinanceReportDates(filters, today);
   const values: FinanceReportFormValues = { ...filters, from: dates.from, to: dates.to };
   const fields = isFinanceReportKind(filters.kind)
