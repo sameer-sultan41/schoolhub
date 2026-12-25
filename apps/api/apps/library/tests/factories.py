@@ -6,6 +6,7 @@ Factories other modules own are re-exported, so a library test imports from one 
 from __future__ import annotations
 
 import datetime
+from decimal import Decimal
 
 import factory
 
@@ -25,8 +26,12 @@ from apps.library.models import (
     BookCopy,
     BookIssue,
     BookTitle,
+    LibraryFine,
+    LibraryFineType,
     LibraryMember,
     MemberType,
+    StockAudit,
+    StockAuditScan,
 )
 from apps.library.titles.services import recount_title
 from apps.school_organization.tests.factories import CampusFactory
@@ -44,7 +49,10 @@ __all__ = [
     "CampusFactory",
     "FeeHeadFactory",
     "FileFactory",
+    "LibraryFineFactory",
     "LibraryMemberFactory",
+    "StockAuditFactory",
+    "StockAuditScanFactory",
     "TenantFactory",
     "UserFactory",
     "authenticate",
@@ -52,12 +60,14 @@ __all__ = [
     "disable_feature",
     "enable_feature",
     "grant",
+    "make_audit",
     "make_campus",
     "make_category",
     "make_copy",
     "make_fee_head",
     "make_loan",
     "make_member",
+    "make_scan",
     "make_staff",
     "make_student",
     "make_title",
@@ -103,6 +113,28 @@ class BookIssueFactory(factory.django.DjangoModelFactory):
 
     issued_on = datetime.date(2026, 4, 1)
     due_on = datetime.date(2026, 4, 15)
+
+
+class LibraryFineFactory(factory.django.DjangoModelFactory):
+    class Meta:
+        model = LibraryFine
+
+    fine_type = LibraryFineType.DAMAGE
+    amount = Decimal("50.00")
+
+
+class StockAuditFactory(factory.django.DjangoModelFactory):
+    class Meta:
+        model = StockAudit
+
+    started_at = datetime.datetime(2026, 4, 1, 9, tzinfo=datetime.UTC)
+
+
+class StockAuditScanFactory(factory.django.DjangoModelFactory):
+    class Meta:
+        model = StockAuditScan
+
+    scanned_at = datetime.datetime(2026, 4, 1, 10, tzinfo=datetime.UTC)
 
 
 def make_campus(tenant, **fields):
@@ -186,3 +218,26 @@ def make_loan(member: LibraryMember, copy: BookCopy, **fields) -> BookIssue:
         return BookIssueFactory(
             tenant=member.tenant, library_member=member, book_copy=copy, **fields
         )
+
+
+def make_fine(loan: BookIssue, **fields) -> LibraryFine:
+    """A fine row only: the loan's own state is not checked."""
+    with tenant_context(loan.tenant_id):
+        return LibraryFineFactory(
+            tenant=loan.tenant,
+            book_issue=loan,
+            library_member=loan.library_member,
+            **fields,
+        )
+
+
+def make_audit(tenant, **fields) -> StockAudit:
+    """An open audit of the whole school, unless `campus` or `book_category` narrows it."""
+    started_by = UserFactory(tenant=tenant)
+    with tenant_context(tenant.id):
+        return StockAuditFactory(tenant=tenant, started_by=started_by, **fields)
+
+
+def make_scan(audit: StockAudit, copy: BookCopy) -> StockAuditScan:
+    with tenant_context(audit.tenant_id):
+        return StockAuditScanFactory(tenant=audit.tenant, stock_audit=audit, book_copy=copy)

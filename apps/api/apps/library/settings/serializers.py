@@ -107,4 +107,5 @@ class LibrarySettingsUpdateSerializer(serializers.Serializer):
     def _valid_pattern(self, value: str) -> str:
         if not is_valid_pattern(value):
             raise serializers.ValidationError(PATTERN_RULE)
-        return value
+        # Typed and scanned numbers have their spaces collapsed; a generated one has to match.
+        return " ".join(value.split())

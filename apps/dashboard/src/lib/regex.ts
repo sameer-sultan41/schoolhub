@@ -49,4 +49,9 @@ export const Regex = {
   SIGNED_HALF_DAYS: /^-?\d+(?:\.[05])?$/,
   /** A latitude or longitude as a `numeric(9,6)` column takes it: signed, up to 6 decimals. */
   COORDINATE: /^-?\d{1,3}(?:\.\d{1,6})?$/,
+  /** What separates numbers typed in one box: Latin or Urdu commas, and spaces. */
+  NUMBER_LIST_SEPARATOR: /[,،\s]+/,
+  /** A library number pattern: one `{seq:0Nd}` token, N from 1 to 9, and no other braces
+   * (mirrors `is_valid_pattern`, `apps/api/apps/library/numbering.py`). */
+  LIBRARY_NUMBER_PATTERN: /^[^{}]*\{seq:0[1-9]d\}[^{}]*$/,
 } as const;

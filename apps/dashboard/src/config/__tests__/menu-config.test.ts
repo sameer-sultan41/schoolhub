@@ -200,3 +200,30 @@ describe("MENU_SIDEBAR's Transport group", () => {
     expect(transportItems("fees.report.view")).toBeUndefined();
   });
 });
+
+describe("MENU_SIDEBAR's Library group", () => {
+  const libraryGroup = (menu: MenuConfig) => menu.find((item) => item.title === "Library");
+
+  it("shows each section only with its own read key", () => {
+    const pathsFor = (...keys: Parameters<typeof buildUser>[0]) =>
+      libraryGroup(filterMenuByAccess(MENU_SIDEBAR, buildUser(keys)))?.children?.map(
+        (child) => child.path,
+      );
+
+    expect(pathsFor("library.book.view")).toEqual([
+      Paths.LIBRARY_CATALOGUE,
+      Paths.LIBRARY_CATEGORIES,
+    ]);
+    expect(pathsFor("library.settings.view")).toEqual([Paths.LIBRARY_SETTINGS]);
+    expect(pathsFor("library.book.issue")).toEqual([Paths.LIBRARY_DESK]);
+    expect(pathsFor("library.book.return")).toEqual([Paths.LIBRARY_DESK]);
+    expect(pathsFor("library.member.view")).toEqual([Paths.LIBRARY_LOANS, Paths.LIBRARY_MEMBERS]);
+    expect(pathsFor("library.fine.view")).toEqual([Paths.LIBRARY_FINES]);
+    // Every role holds this one, for its own loans.
+    expect(pathsFor("library.issue.view")).toBeUndefined();
+    expect(pathsFor("library.stock-audit.view")).toEqual([Paths.LIBRARY_STOCK_AUDITS]);
+    expect(pathsFor("library.report.view")).toEqual([Paths.LIBRARY_REPORTS]);
+    expect(pathsFor("library.fine-report.view")).toEqual([Paths.LIBRARY_REPORTS]);
+    expect(pathsFor("fees.invoice.view")).toBeUndefined();
+  });
+});

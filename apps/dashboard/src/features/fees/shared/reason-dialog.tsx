@@ -34,6 +34,8 @@ export interface ReasonDialogProps {
   onDone?: () => void;
   /** The fields with an input (`reason`): a server error on any other, like a refused `status`, shows as the form's message. */
   knownFields: readonly string[];
+  /** The caller's own wording for a refusal (`useFormDialogSubmit`). */
+  describeError?: (error: unknown) => string | undefined;
 }
 
 /**
@@ -56,6 +58,7 @@ export function ReasonDialog({
   action,
   onDone,
   knownFields,
+  describeError,
 }: ReasonDialogProps) {
   const tCommon = useTranslations("common");
   const invalidate = useInvalidateModule(queryModule);
@@ -82,6 +85,7 @@ export function ReasonDialog({
     // A refusal often means the record moved on (it was invoiced meanwhile).
     onError: invalidate,
     fallbackMessage: tCommon("submitFailed"),
+    describeError,
   });
 
   return (

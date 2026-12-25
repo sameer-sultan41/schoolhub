@@ -2,15 +2,21 @@
 
 from __future__ import annotations
 
+from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import mixins, viewsets
 from rest_framework.exceptions import ValidationError
+from rest_framework.request import Request
+from rest_framework.response import Response
 
 from apps.library.copies.filters import BookCopyFilterSet
-from apps.library.copies.serializers import BookCopySerializer
+from apps.library.copies.serializers import BookCopySerializer, CopyLabelsSerializer
+from apps.library.exports.jobs import LABELS_JOB
 from apps.library.models import BookCopy
 from apps.library.scoping import may_reach_campus
+from apps.library.tasks import print_labels_task
 from apps.library.views import (
     CATALOGUE_CREATE,
+    CATALOGUE_EXPORT,
     CATALOGUE_UPDATE,
     CATALOGUE_VIEW,
     FEATURE,
@@ -18,7 +24,9 @@ from apps.library.views import (
 )
 from apps.school_organization.models import Campus
 from core.api.pagination import PageNumberPagination
-from core.api.viewsets import TenantScopedViewSetMixin
+from core.api.viewsets import ActionResponse, TenantScopedViewSetMixin
+from core.audit.services import record_audit
+from core.jobs.services import create_job, enqueue_job
 
 
 class BookCopyViewSet(
@@ -52,6 +60,7 @@ class BookCopyViewSet(
         "create": CATALOGUE_CREATE,
         "update": CATALOGUE_UPDATE,
         "partial_update": CATALOGUE_UPDATE,
+        "labels": CATALOGUE_EXPORT,
     }
     http_method_names = ["get", "post", "patch", "head", "options"]
 
@@ -71,3 +80,27 @@ class BookCopyViewSet(
         campus_id = None if campus is None else campus.pk
         if not may_reach_campus(self.request.user, permission, campus_id):
             raise ValidationError({"campus_id": ["You cannot put a copy in this campus."]})
+
+    @extend_schema(
+        summary="Print labels for the chosen copies as one PDF",
+        request=CopyLabelsSerializer,
+        responses={202: OpenApiResponse(description="A job resource; poll GET /jobs/{id}.")},
+    )
+    def labels(self, request: Request) -> Response:
+        """`202` + job; its PDF is read at `/library-exports/{job_id}:download`."""
+        serializer = CopyLabelsSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        copy_ids = list(dict.fromkeys(serializer.validated_data["copy_ids"]))
+        readable = self.get_queryset().filter(pk__in=copy_ids)
+        if readable.count() != len(copy_ids):
+            # Never says which, so an id outside the caller's campuses reads as an unknown one.
+            raise ValidationError({"copy_ids": ["Some of these copies were not found."]})
+        job = create_job(
+            tenant_id=request.tenant.pk,
+            job_type=LABELS_JOB,
+            payload={"copy_ids": [str(copy_id) for copy_id in copy_ids]},
+            actor_id=request.user.pk,
+        )
+        enqueue_job(job=job, task=print_labels_task)
+        record_audit(request, "print_labels", job, after={"count": len(copy_ids)})
+        return ActionResponse.accepted(str(job.pk), message="Labels queued.")

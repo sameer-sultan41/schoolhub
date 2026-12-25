@@ -24,6 +24,8 @@ export interface FormTextFieldProps<TFieldValues extends FieldValues> {
   /** The on-screen keyboard, e.g. `numeric` for a whole number kept as text (blank allowed). */
   inputMode?: "text" | "numeric" | "decimal" | "email" | "tel";
   autoComplete?: string;
+  /** `auto` for text that may be Urdu or English, `ltr` for a code (an ISBN, a barcode). */
+  dir?: "auto" | "ltr";
 }
 
 /** A labelled text input with its own `FormMessage`, so a server error mapped onto it shows
@@ -39,6 +41,7 @@ export function FormTextField<TFieldValues extends FieldValues>({
   disabled,
   inputMode,
   autoComplete,
+  dir,
 }: FormTextFieldProps<TFieldValues>) {
   return (
     <FormField
@@ -58,6 +61,7 @@ export function FormTextField<TFieldValues extends FieldValues>({
               disabled={disabled ?? field.disabled}
               inputMode={inputMode}
               autoComplete={autoComplete}
+              dir={dir}
             />
           </FormControl>
           {description ? <FormDescription>{description}</FormDescription> : null}

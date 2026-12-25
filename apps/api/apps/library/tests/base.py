@@ -6,6 +6,10 @@ test is about.
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from unittest import mock
+
+from rest_framework.response import Response
 from rest_framework.test import APIClient, APITestCase
 
 from apps.library.tests.factories import (
@@ -15,8 +19,12 @@ from apps.library.tests.factories import (
     enable_feature,
     grant,
 )
+from core.files.storage import NullPresigner
+from core.jobs.models import BackgroundJob
+from core.jobs.tests.base import run_on_commit
 from core.rbac.registry import registry
 from core.rbac.roles import PORTAL_ROLES
+from core.tenancy.context import tenant_context
 
 
 class LibraryAPITestCase(APITestCase):
@@ -58,3 +66,22 @@ class LibraryAPITestCase(APITestCase):
 
     def field_errors(self, response) -> set[str]:
         return {detail["field"] for detail in response.json()["error"]["details"]}
+
+    def finished_job(self, send: Callable[[], Response]) -> BackgroundJob:
+        """The job `send` queued, once its task has run."""
+        response = run_on_commit(self, send)
+        self.assertEqual(response.status_code, 202, response.content)
+        with tenant_context(self.tenant.id):
+            return BackgroundJob.objects.get(pk=response.json()["data"]["job_id"])
+
+    def job_count(self) -> int:
+        with tenant_context(self.tenant.id):
+            return BackgroundJob.objects.count()
+
+    def capture_storage(self) -> mock.Mock:
+        """The storage client the jobs write files through; read the bytes from its `put`."""
+        presigner = mock.Mock(spec=NullPresigner)
+        patcher = mock.patch("core.files.services.get_presigner", return_value=presigner)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        return presigner

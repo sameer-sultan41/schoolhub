@@ -7,8 +7,8 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 
 import { FormDialogLayout } from "@/components/form-dialog-layout";
+import { FormStudentField } from "@/components/form-student-field";
 import { FormTextField } from "@/components/form-text-field";
-import { FeeStudentField } from "@/features/fees/shared/fee-student-field";
 import { useFormDialogSubmit } from "@/hooks/use-form-dialog-submit";
 import { useIdempotencyKey } from "@/hooks/use-idempotency-key";
 import { useInvalidateModule } from "@/hooks/use-invalidate-module";
@@ -43,6 +43,7 @@ export interface BillChargesDialogProps {
  */
 export function BillChargesDialog({ charge, onOpenChange }: BillChargesDialogProps) {
   const t = useTranslations("fees.charges.bill");
+  const tFees = useTranslations("fees");
   const tCommon = useTranslations("common");
   const invalidateCharges = useInvalidateModule(STUDENT_CHARGES_QUERY_MODULE);
   const invalidateInvoices = useInvalidateModule(FEE_INVOICES_QUERY_MODULE);
@@ -104,7 +105,7 @@ export function BillChargesDialog({ charge, onOpenChange }: BillChargesDialogPro
     >
       {!charge && (
         <>
-          <FeeStudentField form={form} name="student" />
+          <FormStudentField form={form} name="student" label={tFees("charges.columns.student")} />
           <BillSessionField form={form} />
         </>
       )}

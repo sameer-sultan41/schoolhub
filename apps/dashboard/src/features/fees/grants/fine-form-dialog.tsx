@@ -17,6 +17,7 @@ import {
 
 import { FormDialogLayout } from "@/components/form-dialog-layout";
 import { FormSelectField } from "@/components/form-select-field";
+import { FormStudentField } from "@/components/form-student-field";
 import { useFormDialogSubmit } from "@/hooks/use-form-dialog-submit";
 import { useInvalidateModule } from "@/hooks/use-invalidate-module";
 import { enumLabel } from "@/lib/enum-label";
@@ -30,7 +31,6 @@ import {
 import { buildFineInput, defaultFineFormValues } from "@/services/modules/fines/fines-helper";
 import { createFineFormSchema, type FineFormValues } from "@/services/modules/fines/fines.schema";
 import { FINE_TYPE_LABEL_KEY } from "@/features/fees/shared/grant-labels";
-import { FeeStudentField } from "@/features/fees/shared/fee-student-field";
 import { useGrantReferences } from "./use-grant-references";
 
 export interface FineFormDialogProps {
@@ -88,7 +88,7 @@ export function FineFormDialog({ open, onOpenChange }: FineFormDialogProps) {
       isPending={isPending}
       submittingLabel={tCommon("saving")}
     >
-      <FeeStudentField form={form} name="student" />
+      <FormStudentField form={form} name="student" label={t("grants.form.student")} />
       <FormSelectField
         form={form}
         name="fee_head"

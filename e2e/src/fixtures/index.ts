@@ -48,6 +48,10 @@ import {
   HrSettingsPage,
   ImpersonationPage,
   LedgerPage,
+  LibraryCirculationPage,
+  LibraryPage,
+  LibraryReportsPage,
+  LibrarySettingsPage,
   LoginPage,
   MessagesPage,
   MyNotificationsPage,
@@ -57,6 +61,7 @@ import {
   PortalChildPage,
   PortalCommunicationPage,
   PortalLeavePage,
+  PortalLibraryPage,
   PortalPage,
   PromotionBatchPage,
   PromotionsPage,
@@ -72,6 +77,7 @@ import {
   SetupWizardPage,
   StaffAttendancePage,
   StaffPage,
+  StockAuditsPage,
   StudentCreateStepperPage,
   StudentDetailPage,
   StudentsPage,
@@ -145,6 +151,11 @@ export interface E2EFixtures {
   promotionBatchPage: PromotionBatchPage;
   promotionsPage: PromotionsPage;
   enquiriesPage: EnquiriesPage;
+  libraryPage: LibraryPage;
+  libraryCirculationPage: LibraryCirculationPage;
+  librarySettingsPage: LibrarySettingsPage;
+  libraryReportsPage: LibraryReportsPage;
+  stockAuditsPage: StockAuditsPage;
   leadsPage: LeadsPage;
   curriculumPage: CurriculumPage;
   allocationsPage: AllocationsPage;
@@ -182,6 +193,7 @@ export interface E2EFixtures {
   portalChildPage: PortalChildPage;
   portalCommunicationPage: PortalCommunicationPage;
   portalLeavePage: PortalLeavePage;
+  portalLibraryPage: PortalLibraryPage;
   hrMyLeavePage: HrMyLeavePage;
   examsPage: ExamsPage;
   examPage: ExamPage;
@@ -349,6 +361,26 @@ export const test = base.extend<E2EOptions & E2EFixtures, E2EWorkerFixtures>({
     await use(new PromotionsPage(page));
   },
 
+  libraryPage: async ({ page }, use) => {
+    await use(new LibraryPage(page));
+  },
+
+  libraryCirculationPage: async ({ page }, use) => {
+    await use(new LibraryCirculationPage(page));
+  },
+
+  librarySettingsPage: async ({ page }, use) => {
+    await use(new LibrarySettingsPage(page));
+  },
+
+  libraryReportsPage: async ({ page }, use) => {
+    await use(new LibraryReportsPage(page));
+  },
+
+  stockAuditsPage: async ({ page }, use) => {
+    await use(new StockAuditsPage(page));
+  },
+
   enquiriesPage: async ({ page }, use) => {
     await use(new EnquiriesPage(page));
   },
@@ -492,6 +524,10 @@ export const test = base.extend<E2EOptions & E2EFixtures, E2EWorkerFixtures>({
 
   portalLeavePage: async ({ page }, use) => {
     await use(new PortalLeavePage(page));
+  },
+
+  portalLibraryPage: async ({ page }, use) => {
+    await use(new PortalLibraryPage(page));
   },
 
   hrMyLeavePage: async ({ page }, use) => {

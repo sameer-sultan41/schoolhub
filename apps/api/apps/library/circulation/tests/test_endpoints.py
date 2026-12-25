@@ -540,6 +540,7 @@ class LoanListTests(CirculationTestCase):
             ({"member_id": member.pk}, {soon}),
             ({"student_id": member.student_id}, {soon}),
             ({"book_title_id": other_title.pk}, {later}),
+            ({"book_copy_id": later.book_copy_id}, {later}),
             ({"due_before": self.days(9)}, {soon}),
             ({"due_before": self.days(10)}, {soon, later}),
         ):
@@ -568,7 +569,12 @@ class LoanListTests(CirculationTestCase):
                 self.assertEqual({row["status"] for row in rows}, {status})
 
     def test_unknown_filter_values_are_refused(self) -> None:
-        for query in ({"status": "late"}, {"member_id": "x"}, {"due_before": "soon"}):
+        for query in (
+            {"status": "late"},
+            {"member_id": "x"},
+            {"book_copy_id": "x"},
+            {"due_before": "soon"},
+        ):
             with self.subTest(query=query):
                 self.assertEqual(self.client.get(LOANS, query).status_code, 400)
 
