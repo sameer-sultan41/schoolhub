@@ -10,6 +10,9 @@ jest.mock("@/hooks/use-current-user", () => ({
   useCurrentUser: () => mockUseCurrentUser(),
 }));
 
+// The toolbar's heading resolves its title from the page's path, which is null outside the router.
+jest.mock("next/navigation", () => ({ usePathname: () => "/inventory/stock" }));
+
 type OnOpenChange = (open: boolean) => void;
 
 /** The toolbar over a dialog that only hands out the `onOpenChange` of its opening. */
