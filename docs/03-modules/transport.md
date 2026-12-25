@@ -284,7 +284,7 @@ Plan: [`2026-12-25-transport.md`](../superpowers/plans/2026-12-25-transport.md).
   - A ride whose days are already paid for by another ride's charge is stored as a `covered` charge of zero, at that day's price. It is billed later only if that charge is released or removed.
   - Only rides that are not `pending` or `rejected` are billed, by their dates. An active ride is billed while a request to replace it waits. A pending charge of a removed ride is canceled by the next run or `:invoice-charges` for that student.
   - A fixed discount on the transport head is given at most once a month and once an invoice. Cancelling the invoice that gave it makes it available again.
-- **A ride ended after its invoice** gets no credit. The charge keeps its amount and the difference will show in the reconciliation report (PR E).
+- **A ride ended after its invoice** gets no credit. The charge keeps its amount and the reconciliation report shows the difference.
 - **Sessions.** A ride belongs to one session and is billed only for that session's days. When one session ends and the next starts in the same calendar month, each bills its own part at the full month's price, as tuition does.
 - **Deleting a ride** is refused (422) once a charge for it is invoiced: end it, or cancel the invoice first. A pending or covered charge is canceled with the ride. A waived one stays as the record of what was forgiven, and still counts as charged for that month. An exit removes a ride that has not started even if a term run has billed it; that charge also still counts.
 - **Lock order.** Every path takes a subset of this, in this order:
@@ -339,7 +339,8 @@ Plan: [`2026-12-25-transport.md`](../superpowers/plans/2026-12-25-transport.md).
   - Distance is the difference between the period's lowest and highest odometer readings on completed work. With fewer than two readings, distance and cost per km are blank. Cost includes tax.
   - Downtime counts a day once, however many jobs overlap on it, and stops at today for work still open.
 - **`billing-reconciliation`** has a row for each student, session and month the period touches, scoped by the student's campus. It covers all the student's rides in the month, because a route change splits one month's charges across rides.
-  - Amounts come from the same rules as an invoice run (`month_balances` in `transport/charges.py`), before discounts. A month already charged is judged at the price it was charged.
+  - Each month is decided by the code an invoice run uses (`settle_month`), so the unbilled amount is what the next run that reaches the month charges, before discounts. A month already charged is judged at the price it was charged.
+  - A `covered` charge adds nothing to the billed, unbilled or over-billed amounts. Its days count in the expected amount, at the price stored on it, so a month whose rides are all invoiced or covered shows `billed`. If the charge that paid for it is released, the amount shows as unbilled again.
   - It also reads the charges of rides that were removed since, so a ride billed ahead and then removed by an exit shows as over-billed.
   - A month before `billing_starts_on` is never owed. If the date is moved later, months already invoiced before it show as over-billed.
 
@@ -348,6 +349,6 @@ Plan: [`2026-12-25-transport.md`](../superpowers/plans/2026-12-25-transport.md).
 | `over_billed` | More was invoiced than the riding comes to; `over_billed_amount` has the difference. Shown before any other state |
 | `needs_bill_now` | An amount is unbilled and no later run will pick it up: the student left the session, the session is over, its last month is already invoiced for them, or the month is invoiced and `billing_starts_on` is empty |
 | `not_yet_invoiced` | An amount is unbilled and a later run will pick it up |
-| `no_fee_set` | Neither the stop nor the route has a price, it had none when the month was invoiced, or the school has no usable transport fee head |
+| `no_fee_set` | Neither the stop nor the route has a price, a ride was not charged when the month was invoiced (it had no price then, or the school was not billing that month yet), or the school has no usable transport fee head. A later run does not go back for such a ride; `:invoice-charges` with `through` in that month bills it if it has a price now |
 | `waived` | The month was forgiven, in whole or in part, and nothing is left to bill |
 | `billed` | Invoiced in full |
