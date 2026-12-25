@@ -179,7 +179,7 @@ describe("starting a count", () => {
   it("needs a campus, and shows why the server refuses one", async () => {
     const user = await openDialog(undefined, true);
     audits.startAudit.mockRejectedValue(
-      refusal("campus_id", "Another open audit already covers these items."),
+      refusal("campus_id", "This campus and category already have an open stock audit."),
     );
     expect(await screen.findByText("Only the first 1 categories are listed.")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Start counting" }));
@@ -189,7 +189,7 @@ describe("starting a count", () => {
     await pick(user, "Campus", "Main Campus");
     await user.click(screen.getByRole("button", { name: "Start counting" }));
     expect(
-      await screen.findByText("Another open audit already covers these items."),
+      await screen.findByText("This campus and category already have an open stock audit."),
     ).toBeInTheDocument();
     expect(mockPush).not.toHaveBeenCalled();
   });

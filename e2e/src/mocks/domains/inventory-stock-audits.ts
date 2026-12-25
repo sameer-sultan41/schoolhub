@@ -129,7 +129,7 @@ export function stockAuditsModule(options: StockAuditsOptions): MockModule {
         current_quantity: balanceOf(line.stock_item_id),
         kind: "adjustment",
         quantity_delta: line.variance ?? "0.00",
-        reason: "Stock count difference",
+        reason: `Stock audit: expected ${line.expected_quantity}, counted ${line.counted_quantity}.`,
         status: "pending",
         requested_by: session.userId,
         decided_by: null,
@@ -209,7 +209,7 @@ export function stockAuditsModule(options: StockAuditsOptions): MockModule {
       const adjustment = adjustments.find((row) => row.id === adjustmentId);
       if (!adjustment || action !== "approve") return fail(404, "Not found.");
       if (adjustment.requested_by === session.userId) {
-        return ruleBroken("decided_by", "The requester cannot decide their own adjustment.");
+        return ruleBroken("decided_by", "The user who requested an adjustment cannot decide it.");
       }
       const item = stock.find((candidate) => candidate.id === adjustment.stock_item_id);
       if (item) {

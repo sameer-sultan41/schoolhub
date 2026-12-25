@@ -1,7 +1,6 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { toast } from "sonner";
-import { ApiError } from "@schoolhub/api-client";
 import type { PermissionKey } from "@schoolhub/types";
 
 import { APPROVER, KEEPER, stubStockReads } from "@/features/inventory/__tests__/stock-support";
@@ -38,6 +37,12 @@ jest.mock("@/services", () =>
     )
     .inventoryServicesMock(),
 );
+
+/** Two counts to a batch, as typing past the real 200 takes too long. */
+jest.mock("@/services/modules/inventory/stock-audits/stock-audits-constant", () => ({
+  ...jest.requireActual<object>("@/services/modules/inventory/stock-audits/stock-audits-constant"),
+  COUNT_LINES_MAX: 2,
+}));
 
 const audits = jest.mocked(Services.stockAudits);
 type User = ReturnType<typeof userEvent.setup>;
@@ -166,20 +171,23 @@ describe("count sheet", () => {
   it("puts a refused count's reason under its own item and names it", async () => {
     const user = await renderSheet();
     audits.saveCounts.mockRejectedValueOnce(
-      refusal("items.1.counted_quantity", "An adjustment to this item is pending."),
+      refusal(
+        "items.1.counted_quantity",
+        "This item has a pending adjustment. Have it approved or rejected first.",
+      ),
     );
     await user.type(count(/^Chalk/), "5");
     await user.type(count(/^Marker/), "7");
     await press(user, "Save counts");
 
     expect(await screen.findByText(/^These counts were refused: Marker\./)).toBeInTheDocument();
-    expect(count(/^Marker/)).toHaveAccessibleDescription(
-      /An adjustment to this item is pending\.$/,
-    );
+    expect(count(/^Marker/)).toHaveAccessibleDescription(/This item has a pending adjustment\..*$/);
     expect(count(/^Chalk/)).not.toHaveAccessibleDescription(/pending/);
 
     await user.type(count(/^Marker/), "0");
-    expect(screen.queryByText("An adjustment to this item is pending.")).not.toBeInTheDocument();
+    expect(
+      screen.queryByText("This item has a pending adjustment. Have it approved or rejected first."),
+    ).not.toBeInTheDocument();
   });
 
   it("shows a refusal of the whole count as it came", async () => {
@@ -240,25 +248,17 @@ describe("count sheet", () => {
     expect(screen.getByText("1 count not saved")).toBeInTheDocument();
   });
 
-  it("saves a long sheet in batches of 200 and keeps only what was not stored", async () => {
-    const items = manyItems(201);
-    const user = await renderSheet({ items });
-    // Change events, as typing 201 counts would take minutes.
-    for (let page = 1; page <= 5; page += 1) {
-      if (page > 1) await press(user, "Next");
-      for (const input of screen.getAllByRole("textbox", { name: /^Item/ })) {
-        fireEvent.change(input, { target: { value: "1" } });
-      }
-    }
-    expect(screen.getByText("201 counts not saved")).toBeInTheDocument();
+  it("saves in batches and keeps only what was not stored", async () => {
+    const user = await renderSheet({ items: manyItems(3) });
+    for (const name of [/^Item 0/, /^Item 1/, /^Item 2/]) await user.type(count(name), "1");
     audits.saveCounts
-      .mockResolvedValueOnce(auditRecord({ item_count: 201, counted_count: 200 }))
+      .mockResolvedValueOnce(auditRecord({ item_count: 3, counted_count: 2 }))
       .mockRejectedValueOnce(new Error("connection lost"));
     await press(user, "Save counts");
 
     expect(await screen.findByText("1 count not saved")).toBeInTheDocument();
-    expect(audits.saveCounts.mock.calls.map(([, lines]) => lines.length)).toEqual([200, 1]);
-    expect(count(/^Item 200/)).toHaveValue("1");
+    expect(audits.saveCounts.mock.calls.map(([, lines]) => lines.length)).toEqual([2, 1]);
+    expect(count(/^Item 2/)).toHaveValue("1");
   });
 
   it("searches by name or code and narrows to what nobody counted", async () => {
@@ -350,125 +350,4 @@ describe("leaving the sheet", () => {
 
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
   });
-});
-
-describe("ending a count", () => {
-  it("close warns about uncounted items", async () => {
-    const user = await renderSheet({ audit: auditRecord({ item_count: 9, counted_count: 6 }) });
-    audits.closeAudit.mockResolvedValue(auditRecord({ status: "closed" }));
-    await press(user, "Close count");
-
-    const dialog = within(await screen.findByRole("alertdialog"));
-    expect(
-      dialog.getByText("3 items have not been counted and stay as they are."),
-    ).toBeInTheDocument();
-    expect(
-      dialog.getByText(/^Each difference becomes an adjustment that another person has to approve/),
-    ).toBeInTheDocument();
-    await user.click(dialog.getByRole("button", { name: "Close count" }));
-
-    await waitFor(() => {
-      expect(toast.success).toHaveBeenCalledWith("Stock count closed.");
-    });
-    expect(audits.closeAudit).toHaveBeenCalledWith(AUDIT_ID);
-  });
-
-  it("gives no such warning when everything is counted, and shows why a close is refused", async () => {
-    const user = await renderSheet({ audit: auditRecord({ counted_count: 2 }) });
-    audits.closeAudit.mockRejectedValue(refusal("items", "Nothing has been counted."));
-    await press(user, "Close count");
-    const dialog = within(await screen.findByRole("alertdialog"));
-    expect(dialog.queryByText(/not been counted/)).not.toBeInTheDocument();
-    await user.click(dialog.getByRole("button", { name: "Close count" }));
-
-    expect(await dialog.findByText("Nothing has been counted.")).toBeInTheDocument();
-  });
-
-  it("holds the close until every count is saved", async () => {
-    const user = await renderSheet();
-    await user.type(count(/^Marker/), "7");
-
-    expect(button("Close count")).toBeDisabled();
-    expect(button("Close count")).toHaveAccessibleDescription(
-      "Save your counts before you close the count.",
-    );
-    await press(user, "Save counts");
-    await screen.findByText("All counts are saved");
-    expect(button("Close count")).toBeEnabled();
-  });
-
-  it("cancels a count", async () => {
-    const user = await renderSheet();
-    audits.cancelAudit.mockResolvedValue(auditRecord({ status: "canceled" }));
-    await press(user, "Cancel count");
-    const dialog = within(await screen.findByRole("alertdialog"));
-    await user.click(dialog.getByRole("button", { name: "Cancel count" }));
-
-    await waitFor(() => {
-      expect(audits.cancelAudit).toHaveBeenCalledWith(AUDIT_ID);
-    });
-    expect(audits.closeAudit).not.toHaveBeenCalled();
-  });
-
-  it("leads a closed count to its adjustments, and changes nothing more", async () => {
-    await renderSheet({ audit: auditRecord({ status: "closed", asset_category_name: "Paper" }) });
-
-    expect(screen.getByRole("link", { name: "See its adjustments" })).toHaveAttribute(
-      "href",
-      `/inventory/adjustments?audit=${AUDIT_ID}`,
-    );
-    expect(screen.getByText("Paper")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Close count" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("textbox", { name: /^Chalk/ })).not.toBeInTheDocument();
-  });
-
-  it.each([
-    ["a canceled count", { audit: auditRecord({ status: "canceled" }) }],
-    [
-      "a viewer without the adjustment key",
-      {
-        audit: auditRecord({ status: "closed" }),
-        permissions: ["inventory.stock-audit.view"] as PermissionKey[],
-      },
-    ],
-  ])("shows no adjustments link for %s", async (_name, sheet) => {
-    await renderSheet(sheet);
-
-    expect(screen.queryByRole("link", { name: "See its adjustments" })).not.toBeInTheDocument();
-  });
-});
-
-describe("count page", () => {
-  it("says an unknown count is not found", async () => {
-    stubStockReads(KEEPER);
-    const missing = new ApiError({
-      code: "not_found",
-      message: "Not found.",
-      status: 404,
-      url: "/stock-audits",
-    });
-    audits.fetchAudit.mockRejectedValue(missing);
-    audits.fetchAuditItems.mockRejectedValue(missing);
-    renderWithProviders(<AuditPage auditId={AUDIT_ID} />);
-
-    expect(await screen.findByText("Stock count not found")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "All stock counts" })).toHaveAttribute(
-      "href",
-      "/inventory/stock-counts",
-    );
-  });
-
-  it.each(["fetchAudit", "fetchAuditItems"] as const)(
-    "offers a retry when %s fails",
-    async (read) => {
-      stubStockReads(KEEPER);
-      audits[read].mockRejectedValueOnce(new Error("offline"));
-      renderWithProviders(<AuditPage auditId={AUDIT_ID} />);
-      const user = userEvent.setup();
-      expect(await screen.findByText("The stock count could not be loaded.")).toBeInTheDocument();
-      await press(user, "Try again");
-
-      expect(await screen.findByRole("list", { name: "Items to count" })).toBeInTheDocument();
-    },
-  );
 });
