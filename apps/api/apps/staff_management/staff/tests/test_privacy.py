@@ -94,6 +94,18 @@ class SensitiveFieldTests(PrivacyTestCase):
         for row in self.both_reads(there):
             self.assert_shown(row, visible=False)
 
+    def test_the_login_address_is_shown_to_whoever_manages_the_record(self) -> None:
+        """It does not follow `Staff.email`, so a role could go to an inbox nobody expects."""
+        account = UserFactory(tenant=self.tenant, email="signs.in@example.test")
+        staff = self.person(user_id=account.pk, email="on.file@example.test")
+
+        self.allow("staff.staff.view")
+        for row in self.both_reads(staff):
+            self.assertIsNone(row["login_email"])
+        self.allow("staff.staff.update")
+        for row in self.both_reads(staff):
+            self.assertEqual(row["login_email"], "signs.in@example.test")
+
     def test_the_list_asks_once_however_many_rows(self) -> None:
         self.allow("staff.staff.view")
         self.person()
@@ -128,6 +140,7 @@ class SensitiveFieldTests(PrivacyTestCase):
                 "joining_date": "2026-04-01",
                 "phone": "+923001112223",
                 "date_of_birth": PERSONAL["date_of_birth"],
+                "custom_fields": {"blood_group": "AB negative"},
             },
             format="json",
         )
@@ -137,7 +150,9 @@ class SensitiveFieldTests(PrivacyTestCase):
         self.assertIsNone(created["date_of_birth"])
         audit = AuditLog.objects.get(action="create", resource_id=created["id"])
         self.assertEqual(audit.after["sensitive_fields_given"], ["date_of_birth"])
+        self.assertEqual(audit.after["custom_fields"], ["blood_group"])
         self.assertNotIn(PERSONAL["date_of_birth"], str(audit.after))
+        self.assertNotIn("AB negative", str(audit.after))
 
 
 class OwnRecordAtAssignedScopeTests(PrivacyTestCase):

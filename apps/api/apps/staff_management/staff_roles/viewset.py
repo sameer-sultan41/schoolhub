@@ -14,7 +14,7 @@ from rest_framework.response import Response
 
 from apps.school_organization.models import Campus
 from apps.staff_management.models import Staff
-from apps.staff_management.services import lock_staff_row
+from apps.staff_management.services import lock_staff_row, staff_account
 from apps.staff_management.staff_roles.serializers import (
     AssignableRoleSerializer,
     RoleScopeSerializer,
@@ -25,7 +25,6 @@ from apps.staff_management.staff_roles.services import (
     account_for_role_change,
     assignment_state,
     record_role_change,
-    staff_account,
 )
 from apps.staff_management.views import _NestedUnderStaffMixin, _StaffModuleViewSetMixin
 from core.api.pagination import PageNumberPagination
@@ -99,7 +98,11 @@ class StaffRoleViewSet(
         if user is None:
             return UserRole.objects.none()
         campus = Campus.objects.filter(pk=OuterRef("scope_ref"))
-        return live_assignments(user).annotate(campus_name=Subquery(campus.values("name")[:1]))
+        return (
+            live_assignments(user)
+            .prefetch_related("role__permissions")
+            .annotate(campus_name=Subquery(campus.values("name")[:1]))
+        )
 
     def _locked_staff(self) -> Staff:
         """The staff row, locked, then read again in the caller's scope (L203)."""

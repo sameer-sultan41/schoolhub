@@ -95,7 +95,8 @@ def invite_staff(*, staff: Staff, roles: list[RoleGrant], actor: Actor) -> Staff
         if user.has_usable_password():
             _assign_roles(user=user, roles=roles, actor=actor)
         else:
-            if (staff.email or "").strip() != user.email:
+            # A blank address changes nothing: the link goes where the first one went.
+            if (staff.email or "").strip() not in ("", user.email):
                 assert_covers_held_roles(user, actor=actor)
             readdress_pending_account(user=user, email=staff.email)
         create_invitation(user=user, kind=InvitationKind.STAFF, actor_id=actor_id)

@@ -81,6 +81,15 @@ def grantable_scopes(actor: RbacUser, keys: Collection[str]) -> list[AssignableS
     return []
 
 
+def may_manage(assignment: UserRole, *, actor: RbacUser) -> bool:
+    """Whether ``actor`` could give this role at the scope it is held at, so may take it away.
+
+    Reads `role.permissions` from a prefetch when there is one.
+    """
+    keys = [permission.key for permission in assignment.role.permissions.all()]
+    return _covers(scope_grants(actor), keys, assignment.scope, assignment.scope_ref)
+
+
 @transaction.atomic
 def assign_role(
     *,
@@ -158,10 +167,8 @@ def assert_covers_held_roles(user: User, *, actor: RbacUser) -> None:
     For an action that hands the account to whoever the actor chooses, such as sending a pending
     account's invitation to another address: otherwise it would be a way around `assign_role`.
     """
-    grants = scope_grants(actor)
     for held in live_assignments(user).prefetch_related("role__permissions"):
-        keys = [permission.key for permission in held.role.permissions.all()]
-        if not _covers(grants, keys, held.scope, held.scope_ref):
+        if not may_manage(held, actor=actor):
             raise PermissionDenied(
                 "This account holds a role with permissions you don't hold yourself, so you "
                 "can't send its invitation to another address."

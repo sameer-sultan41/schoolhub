@@ -307,6 +307,31 @@ class ReadRolesTests(StaffRolesTestCase):
             [(row["role_id"], row["campus_name"]) for row in rows], [(str(kept.pk), "North")]
         )
 
+    def test_says_which_assignments_the_caller_may_change(self) -> None:
+        """By where each is held: a role they could give at their campus may be held elsewhere."""
+        here = {"scope": RecordScope.CAMPUS, "scope_ref": self.campus.pk}
+        grant(self.user, *MANAGE, **here)
+        grant(self.member, "staff.staff.view", **here)
+        grant(self.member, "staff.staff.view", scope=RecordScope.CAMPUS, scope_ref=self.north.pk)
+        grant(self.member, "staff.staff.view")
+        grant(self.member, OTHER_KEY, **here)
+
+        rows = self.client.get(self.url(self.staff)).json()["data"]
+
+        self.assertEqual([row["can_manage"] for row in rows], [True, False, False, False])
+
+    def test_the_query_count_does_not_grow_with_the_roles_held(self) -> None:
+        self.allow(*MANAGE)
+        grant(self.member, "staff.staff.view")
+        self.client.get(self.url(self.staff))  # fill the caches first
+        with CaptureQueriesContext(connection) as before:
+            self.client.get(self.url(self.staff))
+        for _ in range(3):
+            grant(self.member, "staff.staff.view", OTHER_KEY)
+
+        with self.assertNumQueries(len(before)):
+            self.client.get(self.url(self.staff))
+
     def test_no_account_is_an_empty_list(self) -> None:
         self.allow(*MANAGE)
         with tenant_context(self.tenant.id):

@@ -24,10 +24,8 @@ from apps.staff_management.models import (
     Staff,
 )
 from apps.staff_management.serializers import READ_ONLY_FIELDS, _fk
-from apps.staff_management.staff.privacy import (
-    SENSITIVE_FIELDS,
-    sees_sensitive_fields,
-)
+from apps.staff_management.services import staff_account
+from apps.staff_management.staff.privacy import SENSITIVE_FIELDS, sees_sensitive_fields
 from apps.staff_management.staff.services.create import (
     assert_department_active,
     assert_designation_active,
@@ -70,6 +68,10 @@ class StaffSerializer(serializers.ModelSerializer):
         source="designation.name", read_only=True, allow_null=True
     )
 
+    login_email = serializers.SerializerMethodField(
+        help_text="The address the linked account signs in with, which does not follow `email`. "
+        "Null with no account, or when sensitive_fields_visible is false."
+    )
     sensitive_fields_visible = serializers.SerializerMethodField(
         help_text="Whether national_id, date_of_birth, address and exit_reason are shown. When "
         "false they are null whatever is stored."
@@ -101,6 +103,7 @@ class StaffSerializer(serializers.ModelSerializer):
             "exit_date",
             "exit_reason",
             "email",
+            "login_email",
             "phone",
             "national_id",
             "public_bio",
@@ -123,6 +126,13 @@ class StaffSerializer(serializers.ModelSerializer):
             "user_id",
         )
 
+    def get_login_email(self, staff: Staff) -> str | None:
+        # Annotated by the viewset's queryset; a row a service has just re-read is looked up.
+        if hasattr(staff, "login_email"):
+            return staff.login_email
+        user = staff_account(staff)
+        return user.email if user else None
+
     def get_sensitive_fields_visible(self, staff: Staff) -> bool:
         request = self.context.get("request")
         return sees_sensitive_fields(request.user if request else None, staff)
@@ -130,7 +140,7 @@ class StaffSerializer(serializers.ModelSerializer):
     def to_representation(self, instance: Staff) -> dict[str, Any]:
         data = super().to_representation(instance)
         if not data["sensitive_fields_visible"]:
-            data.update(dict.fromkeys(SENSITIVE_FIELDS))
+            data.update(dict.fromkeys((*SENSITIVE_FIELDS, "login_email")))
         return data
 
     def validate_photo_file_id(self, value: File | None) -> File | None:

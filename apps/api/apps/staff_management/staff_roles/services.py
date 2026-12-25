@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from apps.staff_management.models import EXITED_EMPLOYMENT_STATUSES, Staff
+from apps.staff_management.services import staff_account
 from apps.staff_management.staff.services.invite import is_portal_login
 from core.api.exceptions import Conflict, DomainRuleViolation
 from core.audit.services import record_audit, record_security_event
@@ -18,15 +19,6 @@ _ROLE_EVENTS = {
     "update": "auth.role.scope_changed",
     "delete": "auth.role.removed",
 }
-
-
-def staff_account(staff: Staff) -> User | None:
-    """The staff member's live login in their own school; `users` has no RLS."""
-    if staff.user_id is None:
-        return None
-    return User.objects.filter(
-        pk=staff.user_id, tenant_id=staff.tenant_id, deleted_at__isnull=True
-    ).first()
 
 
 def account_for_role_change(staff: Staff) -> User:

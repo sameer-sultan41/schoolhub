@@ -22,6 +22,10 @@ exit reasons.
    and the new one, so HR staff cannot strip an owner.
    The same rule covers sending a pending account's invitation to a corrected address: the new
    inbox gets whatever the account holds, so the caller must be able to give all of it (403).
+   A role given later goes to whoever signs in to the account, whose address does not follow the
+   staff record's email. So the staff record shows `login_email` to whoever manages it, and the
+   dashboard warns when the two differ. Refusing the role instead would lock out everyone whose
+   contact address changed after they joined, as nothing changes a login address yet.
 3. **There is no exception for ordinary roles such as `teacher`.** `:invite` already refused them
    under this rule, so an exception would widen access. With the default grants, only
    `school_owner` can give `teacher` or `class_teacher`: `school_admin` lacks 8 and 3 of their keys

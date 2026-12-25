@@ -767,8 +767,34 @@ class InviteReaddressTests(StaffManagementAPITestCase):
             pending = Invitation.objects.get(
                 user=self.user, accepted_at__isnull=True, revoked_at__isnull=True
             )
+            audit = AuditLog.objects.filter(action="invite", resource_id=self.staff.pk).latest(
+                "created_at"
+            )
         self.assertIsNotNone(self.first_invitation.revoked_at)
         self.assertNotEqual(pending.pk, self.first_invitation.pk)
+        self.assertEqual(response.json()["data"]["login_email"], "typo.fixed@example.test")
+        self.assertEqual(audit.before["login_email"], "tpyo@example.test")
+        self.assertEqual(audit.after["login_email"], "typo.fixed@example.test")
+
+    def test_a_blank_email_resends_to_the_first_address(self) -> None:
+        grant(self.user, "exams.exam.view")  # so another address would be a 403
+
+        response = self.correct_email("")
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.email, "tpyo@example.test")
+
+    def test_the_invite_audit_row_holds_no_personal_field(self) -> None:
+        with tenant_context(self.tenant.id):
+            Staff.objects.filter(pk=self.staff.pk).update(national_id="42101-1234567-1")
+
+        self.correct_email("tpyo@example.test")
+
+        with tenant_context(self.tenant.id):
+            rows = AuditLog.objects.filter(action="invite", resource_id=self.staff.pk)
+            for row in rows:
+                self.assertEqual(set(row.after), {"user_id", "login_email", "roles"})
 
     def assert_nothing_sent(self) -> None:
         self.user.refresh_from_db()

@@ -10,7 +10,7 @@ from rest_framework import serializers
 from apps.school_organization.models import Campus
 from apps.staff_management.serializers import _fk
 from core.rbac.models import RecordScope, Role, UserRole
-from core.rbac.role_assignments import AssignableScope, grantable_scopes
+from core.rbac.role_assignments import AssignableScope, grantable_scopes, may_manage
 
 
 class RoleScopeSerializer(serializers.Serializer):
@@ -70,6 +70,9 @@ class StaffRoleSerializer(serializers.ModelSerializer):
     campus_id = serializers.UUIDField(source="scope_ref", read_only=True, allow_null=True)
     # An annotation: `scope_ref` is a plain UUID, not a foreign key.
     campus_name = serializers.CharField(read_only=True, allow_null=True)
+    can_manage = serializers.SerializerMethodField(
+        help_text="Whether the caller holds enough to change or remove this role."
+    )
 
     class Meta:
         model = UserRole
@@ -81,6 +84,10 @@ class StaffRoleSerializer(serializers.ModelSerializer):
             "scope",
             "campus_id",
             "campus_name",
+            "can_manage",
             "created_at",
         )
         read_only_fields = fields
+
+    def get_can_manage(self, assignment: UserRole) -> bool:
+        return may_manage(assignment, actor=self.context["request"].user)

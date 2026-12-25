@@ -1236,7 +1236,7 @@
 ### L217. Changing where an account's link goes is giving away what the account holds
 
 - **Mistake.** Role changes were limited to roles the caller could give, but a resent invitation goes to the staff record's current email. Anyone who edits staff records could put their own address on an owner who had not accepted yet, resend, and sign in as owner (staff roles PR A, caught in review).
-- **Check.** For each rule about who may give a role, list every other way to obtain it: re-addressing an invitation, a password reset, linking an existing account. Apply the same check there, and test it with an account that holds more than the caller.
+- **Check.** For each rule about who may give a role, list every other way to obtain it: re-addressing an invitation, a password reset, linking an existing account. Apply the same check there, show who will receive a role given later, and test it with an account that holds more than the caller.
 
 ## 4. Adding a lesson
 

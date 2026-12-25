@@ -25445,6 +25445,8 @@ export interface components {
             readonly exit_date?: string | null;
             readonly exit_reason?: string | null;
             email?: (string) | null;
+            /** @description The address the linked account signs in with, which does not follow `email`. Null with no account, or when sensitive_fields_visible is false. */
+            readonly login_email?: string | null;
             phone?: string;
             national_id?: string | null;
             /** @description Opt-in website-published bio (§10). */
@@ -27996,6 +27998,8 @@ export interface components {
             readonly exit_date: string | null;
             readonly exit_reason: string | null;
             email?: (string) | null;
+            /** @description The address the linked account signs in with, which does not follow `email`. Null with no account, or when sensitive_fields_visible is false. */
+            readonly login_email: string | null;
             phone: string;
             national_id?: string | null;
             /** @description Opt-in website-published bio (§10). */
@@ -28550,6 +28554,8 @@ export interface components {
             /** Format: uuid */
             readonly campus_id: string | null;
             readonly campus_name: string | null;
+            /** @description Whether the caller holds enough to change or remove this role. */
+            readonly can_manage: boolean;
             /** Format: date-time */
             readonly created_at: string;
         };

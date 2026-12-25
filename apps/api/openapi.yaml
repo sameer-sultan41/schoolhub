@@ -53461,6 +53461,13 @@ components:
             maxLength: 254
           - type: string
             maxLength: 0
+        login_email:
+          type: string
+          nullable: true
+          readOnly: true
+          description: The address the linked account signs in with, which does not
+            follow `email`. Null with no account, or when sensitive_fields_visible
+            is false.
         phone:
           type: string
           maxLength: 32
@@ -59170,6 +59177,13 @@ components:
             maxLength: 254
           - type: string
             maxLength: 0
+        login_email:
+          type: string
+          nullable: true
+          readOnly: true
+          description: The address the linked account signs in with, which does not
+            follow `email`. Null with no account, or when sensitive_fields_visible
+            is false.
         phone:
           type: string
           maxLength: 32
@@ -59213,6 +59227,7 @@ components:
       - id
       - joining_date
       - last_name
+      - login_email
       - phone
       - photo_url
       - sensitive_fields_visible
@@ -60338,6 +60353,10 @@ components:
           type: string
           readOnly: true
           nullable: true
+        can_manage:
+          type: boolean
+          readOnly: true
+          description: Whether the caller holds enough to change or remove this role.
         created_at:
           type: string
           format: date-time
@@ -60345,6 +60364,7 @@ components:
       required:
       - campus_id
       - campus_name
+      - can_manage
       - created_at
       - id
       - role_id
