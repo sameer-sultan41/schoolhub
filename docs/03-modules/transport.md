@@ -113,7 +113,7 @@ Actors: `transport_manager` (assign), fees-finance (billing, proration policy). 
 - Route stop `sequence` unique within a route; pickup/drop times must be ordered along the sequence (warning, not hard block — recommendation).
 - One pending or active assignment per student and session; its stops must belong to the assigned route; riders on any one day ≤ vehicle capacity (hard block; no waitlist).
 - A vehicle `in_maintenance`/`retired` cannot be a route's current vehicle; a driver on approved leave cannot be the route's driver for those dates.
-- Assignments are session-bound (`academic_sessions`); ending an assignment requires an end date ≥ start date; billing proration delegated to fees-finance rules.
+- Assignments are session-bound (`academic_sessions`); ending an assignment requires an end date ≥ start date; part months are priced by `transport/billing.py` (§20). An invoiced ride cannot be deleted (422).
 - Maintenance cost posting is idempotent (one finance expense per maintenance row).
 
 ## 12. Notifications
@@ -252,11 +252,33 @@ Plan: [`2026-12-25-transport.md`](../superpowers/plans/2026-12-25-transport.md).
 - **Who sees which ride** (`narrow_assignments`). Families see their own, by the portal-access rules of student-management, without `decision_note` or `created_by`. A driver or attendant sees their own routes' riders. Holders of `transport.route.update`, `transport.assignment.assign` or `transport.assignment.approve` see every ride within that key's scope.
 - **Leaving the school** (withdrawal, outgoing transfer, graduation or deletion) makes today the last day, even of a ride already ended for a later date. A ride that has not started is removed and a pending request is rejected. Transport never blocks a withdrawal, and an inter-campus transfer keeps the ride.
 - **Notices** go out after the change commits, so a failed one never undoes it. Guardians need portal access and `receives_communications`. Renaming a route or stop, or changing a fee, sends nothing.
-- **Lock order** for every write: student, routes by id, vehicle, assignment.
+- **Lock order** for every write: student, routes by id, vehicle, assignment. "Built (PR D: billing)" below adds the invoice run.
 
-### Built (PR D: billing, first part)
+### Built (PR D: billing)
 
 - **`transport/billing.py`** works out what a month of riding costs. It makes no queries.
   - `month_amounts` prices each of a student's rides in one month. `daily` charges the days ridden out of the days in the month, both ends included, with the month cut to the session's dates. `full_month` charges the earliest ride in full and the others nothing.
   - `new_charge` limits a new charge to what the month's rides owe minus what was already charged.
-- **Finance's side** is built: `student_charges`, the hook in the invoice run, waiving and billing one student now ([`fees-finance.md`](fees-finance.md) §20 "Built (student charges)", [ADR-0052](../decisions/0052-student-charges.md)). Riders are not billed until transport registers its charge source, which needs the assignments table.
+- **Finance's side**: `student_charges`, the hook in the invoice run, waiving and billing one student now ([`fees-finance.md`](fees-finance.md) §20 "Built (student charges)", [ADR-0052](../decisions/0052-student-charges.md)).
+- **`transport/charges.py`** is transport's charge source, called by every invoice run and by `:invoice-charges`. It raises one charge per ride and month, billed as the line `Transport: <route>, <month>`.
+  - Nothing is billed while `module.transport` is off, or while the fee head is unset, inactive or deleted. A charge left pending by a cancelled invoice then stays pending.
+  - The price is the pickup stop's fee, else the route's, read during the run and stored on the charge. No price means no charge.
+  - A run bills its own months. It also bills an earlier month the student was invoiced for before the ride became active (`activated_at`). So a ride assigned or approved after the invoice is caught up. A fee set late is not back-billed, and a month the school never invoiced is not billed.
+  - A month is never billed above what its rides add up to. A ride already charged counts at its stored price, and a waived charge counts as charged. A route change after the invoice bills only the difference.
+  - Only rides that are not `pending` or `rejected` are billed, by their dates.
+- **A ride ended after its invoice** gets no credit. The charge keeps its amount and the difference will show in the reconciliation report (PR E).
+- **Sessions.** A ride belongs to one session and is billed only for that session's days. When one session ends and the next starts in the same calendar month, each bills its own part at the full month's price, as tuition does.
+- **Deleting a ride** is refused (422) once a charge for it is invoiced: end it, or cancel the invoice first. A pending charge is canceled with the ride. A waived one stays as the record of what was forgiven, and still counts as charged for that month. An exit removes a ride that has not started even if a term run has billed it; that charge also still counts.
+- **Lock order.** Every path takes a subset of this, in this order:
+
+  | # | Lock | Invoice run | Assign, replace, `:bulk-assign`, `:approve` | `:end`, `:reject`, delete, exit |
+  | - | ---- | ----------- | ------------------------------------------- | ------------------------------- |
+  | 1 | The school's `STUDENT_CHARGES` advisory lock | yes | yes | no |
+  | 2 | Student rows, by id | every student billed | yes | yes |
+  | 3 | Route rows, by id, then the vehicle | no | yes (`:approve`: no vehicle) | route only |
+  | 4 | Ride rows | by id | yes | yes |
+  | 5 | Pending charges | yes | no | when a ride is removed |
+
+  - The advisory lock makes a new ride wait for a run in progress. `activated_at` is set after the lock is held, so the ride is newer than that run's invoices and the next run catches it up.
+  - An exit already holds the student's row when transport is called, so it must not take the advisory lock. The student row is what makes it and a run take turns.
+  - A run never locks a route or a vehicle.

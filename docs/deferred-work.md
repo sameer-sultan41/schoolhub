@@ -2938,7 +2938,8 @@ Decided in the plan (`docs/superpowers/plans/2026-12-25-transport.md`), none of 
 - **Ending a ride automatically on an inter-campus transfer.** Changing a route's campus does not check its riders either; both leave a rider whose campus the route no longer serves.
 - **Telling approvers about a new ride request.** They find it with `?status=pending`. Families hear only of an approval, not of a request or a rejection.
 - **Webhooks for the §10 events.** There is no event bus yet; notices carry them.
-- **A stale transport fee head in `/transport-settings`.** The head is checked when it is chosen. If finance deactivates or deletes it later, the settings still return its id. Finance now refuses to delete a head that has a charge. The transport charge source must still treat a stale head as unset, and a head chosen in the settings but never charged can still be deleted.
+- **Assigning a ride waits for an invoice run.** Assign, bulk assign and approve wait until a run in progress commits. A run longer than the database's 60-second `statement_timeout` would fail the request, and the user has to try again. Revisit when a real run takes that long.
+- **Over-billed rides that no longer exist.** An exit removes a ride that has not started, even one a term run has billed. The reconciliation report (PR E) must read `student_charges`, not only live rides, to show that amount.
 - **Student charges have no dashboard screen.** The list, Waive and Bill now are API-only until PR G (task G2).
 - **`:invoice-charges` leaves pending fines out.** It bills charges only, so a leaver's fine is still never billed (see the library entry on invoicing a single fine).
 - **`/transport-settings` checks the key, not its scope.** A manager whose role covers one campus can change the school-wide settings, as `/hr-settings` allows today. Revisit both together.

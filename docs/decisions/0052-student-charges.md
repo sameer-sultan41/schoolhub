@@ -33,7 +33,8 @@ student in the same month. Whatever adds the charge must bill each month once in
    Raising an invoiced or waived one returns it unchanged. Cancelling the invoice returns its
    charges to `pending`.
 6. **Runs take turns.** Every run, and every bill-now request, holds one advisory lock per school
-   (`STUDENT_CHARGES`) before it reads charges.
+   (`STUDENT_CHARGES`) before it reads charges. It then locks the row of every student it bills,
+   by id, before it calls a source or writes.
 7. **Grants apply.** Charge lines are added before grants, so a discount on every head or on the
    charge's own head reduces them. On an invoice that holds only charges, a fixed grant on every
    head is skipped, because the month's fee invoice already spends it.
@@ -65,7 +66,11 @@ student in the same month. Whatever adds the charge must bill each month once in
 - A source reads and writes inside the run's transaction. It must work for the whole cohort in a
   fixed number of reads, and must not call an outside service.
 - A record that a source charges must not commit unseen while a run is in progress, or a later run
-  will treat its month as already billed. The module takes the same lock when it creates the record.
+  will treat its month as already billed. The module takes the same lock (`lock_student_charges`)
+  when it creates the record, before any row lock.
+- A change that already holds a student's row must not ask for the charges lock: a run holds it
+  while it waits for that row. The student's row is enough to make the two take turns.
+- An edit to a student waits while a run that bills them is in progress.
 - Invoices issued before this change get their period from their label. A label that matches no
   current term stays without a period, and that month is not caught up.
 - Lines cannot be negative, so a ride that ends after its month was invoiced gives no automatic

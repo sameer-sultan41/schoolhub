@@ -656,10 +656,11 @@ tables, staff leave _policy_ and accrual do not exist yet.
 
 ### Built (student charges)
 
-[ADR-0052](../decisions/0052-student-charges.md). The finance half, built with transport PR D. No module registers a source yet.
+[ADR-0052](../decisions/0052-student-charges.md). Transport is the first module to register a source ([`transport.md`](transport.md) §20 "Built (PR D: billing)").
 
 - **Sources** (`charge_sources.py`). `generate_invoices` calls every registered source with a `ChargeRun`: the school, session, students about to be billed, period and actor. It bills only the pending charges a source returns, and only for those students and that session.
-- **Services for a source.** `raise_student_charge`, `cancel_pending_charge`, `charges_for_source` (waived ones included) and `invoiced_months`, which says when each earlier month was last invoiced for a student.
+- **Services for a source.** `raise_student_charges` (and `raise_student_charge` for one), `cancel_pending_charges`, `charges_for_source` (waived ones included) and `invoiced_months`, which says when each earlier month was last invoiced for a student.
+- **Locks.** A run takes the school's charges lock (`lock_student_charges`), then the row of every student it bills, by id, before it calls a source or writes. An edit to one of those students waits for the run. A module takes `lock_student_charges` before any row lock when it starts something its source charges for.
 - **Billing one student now** issues the invoice today and makes it due at the end of the month billed, or today if that has passed. Its label is `Charges <invoice number>`. The student may have no active enrolment. Pending fines are left for a normal run. The family gets the usual invoice notice.
 - **Period on old invoices.** Migration `0016` fills `period_start` and `period_end` from the label of invoices a run created. An invoice entered by hand, or one named after a term that has since been renamed, has none.
 - **Route order.** `config/api_v1.py` includes this module before student-management, whose `students/{pk}` route would otherwise take `students/{id}:invoice-charges`.
