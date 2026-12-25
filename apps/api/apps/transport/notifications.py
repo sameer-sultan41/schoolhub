@@ -316,12 +316,13 @@ def notify_delay(
 ) -> None:
     """Tell everyone riding on ``on`` once; a report already sent is skipped, so a retry is safe."""
     with tenant_atomic(tenant_id):
+        # Before looking, so two workers with one report take turns.
+        route = Route.objects.select_for_update(no_key=True).get(pk=route_id)
         sent = Notification.objects.filter(
             event_key=TRIP_ALERT, source_type=DELAY_SOURCE, source_id=report_id
         )
         if sent.exists():
             return
-        route = Route.objects.get(pk=route_id)
         riders = riding_on(StudentTransportAssignment.objects.filter(route=route), on=on)
         families = rider_recipients(
             student_ids=set(riders.values_list("student_id", flat=True))

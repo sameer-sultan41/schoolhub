@@ -30,8 +30,14 @@ class DelayReason(models.TextChoices):
     OTHER = "other", "Other"
 
 
-def report_delay(*, route: Route, shift: TripShift, minutes: int, reason: DelayReason) -> int:
-    """Tell today's riders from a worker once this commits; returns how many students ride."""
+def report_delay(
+    *, route: Route, shift: TripShift, minutes: int, reason: DelayReason, key: str
+) -> int:
+    """Tell today's riders from a worker once this commits; returns how many students ride.
+
+    Two requests with one ``key`` today are one report, even when both run at once. The school
+    calendar is not checked: whoever reports a delay says the bus is running.
+    """
     if route.status != RouteStatus.ACTIVE:
         raise DomainRuleViolation({"non_field": ROUTE_INACTIVE})
     assert_runs(route, shift)
@@ -43,7 +49,7 @@ def report_delay(*, route: Route, shift: TripShift, minutes: int, reason: DelayR
             send_delay_notices.delay,
             tenant_id=str(route.tenant_id),
             route_id=str(route.pk),
-            report_id=str(uuid.uuid4()),
+            report_id=str(uuid.uuid5(route.pk, f"{today}:{key}")),
             on=today.isoformat(),
             shift=shift.value,
             minutes=minutes,

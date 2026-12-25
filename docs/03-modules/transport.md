@@ -328,6 +328,8 @@ Plan: [`2026-12-25-transport.md`](../superpowers/plans/2026-12-25-transport.md).
   - A notice nobody can receive is not marked as sent, so it goes out once someone holds the key.
 - **Starting work** that takes a vehicle off the road tells the other holders of `transport.maintenance.view`.
 - **`:report-delay`** takes `shift` (`morning` or `afternoon`), `minutes` (5 to 180) and a `reason` from a fixed list, because families read it. A worker tells the families of that day's riders, each person once. It answers with the number of students riding, and is audited.
+  - Requests that share an `Idempotency-Key` on one day are one report, so a retry sent before the first answer does not tell families twice.
+  - It is not refused on a day off. A person is saying the bus is running, for example for a Saturday exam the calendar does not show, and refusing would leave families waiting without notice. The uncovered-route notice does follow the calendar, because nobody asked for it.
 
 ### Built (PR E: manifest and reports)
 

@@ -179,6 +179,7 @@ class RouteViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
                 shift=TripShift(delay["shift"]),
                 minutes=delay["minutes"],
                 reason=DelayReason(delay["reason"]),
+                key=key,
             )
             record_audit(request, "report_delay", route, after={**delay, "riders": riders})
             return ActionResponse.ok({"riders": riders}, message="Delay reported.")
