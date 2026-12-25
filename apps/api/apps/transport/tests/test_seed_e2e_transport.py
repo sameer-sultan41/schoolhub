@@ -27,7 +27,12 @@ from apps.transport.models import (
     Vehicle,
 )
 from apps.transport.settings.services import transport_settings, update_transport_settings
-from apps.transport.tests.factories import CampusFactory, TenantFactory, UserFactory
+from apps.transport.tests.factories import (
+    CampusFactory,
+    TenantFactory,
+    UserFactory,
+    enable_feature,
+)
 from core.rbac.management.commands.seed_e2e_data import (
     E2E_ADMIN_EMAIL,
     E2E_CAMPUS_CODE,
@@ -44,6 +49,9 @@ class SeedE2ETransportTests(TestCase):
         # What `seed_e2e_data` has made by the time it calls the command.
         self.tenant = TenantFactory(slug=E2E_TENANT_SLUG)
         self.other = TenantFactory(slug=E2E_OTHER_TENANT_SLUG)
+        for tenant in (self.tenant, self.other):
+            enable_feature(tenant, "module.transport")
+            enable_feature(tenant, "module.fees_finance")
         self.admin = UserFactory(tenant=self.tenant, email=E2E_ADMIN_EMAIL)
         self.driver_user = UserFactory(tenant=self.tenant, email=E2E_DRIVER_EMAIL)
         with tenant_context(self.tenant.id):
