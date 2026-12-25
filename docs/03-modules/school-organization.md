@@ -321,7 +321,7 @@ API enforces either way.
   still shows that campus, marked inactive, rather than a blank picker; Save then gets the
   server's "Campus 'X' is inactive." under the field until an active one is picked. A viewer with
   `staff.staff.view` also picks the section's class teacher from the active teaching staff; it is
-  sent only when changed, so a teacher who has left does not block other edits. A taken level
+  sent only when changed, so a teacher who has left does not block other edits. The picker is disabled until the staff list is read, and a stored teacher outside that list is named as such. A taken level
   shows under the level input.
 - **Subjects** (`features/school/subjects/`, PR G): a server-paged list with search and the
   department, type and status filters in the URL; a subject's department is shown by name

@@ -266,6 +266,29 @@ describe("classes section", () => {
     const teacher = within(dialog).getByRole("combobox", { name: "Class teacher" });
     expect(teacher).toBeDisabled();
     expect(teacher).toHaveTextContent("Current class teacher (not in your staff list)");
+
+    so.updateSection.mockResolvedValue(sectionRecord());
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      expect(so.updateSection).toHaveBeenCalled();
+    });
+    expect(so.updateSection.mock.calls[0]?.[1]).not.toHaveProperty("class_teacher_staff_id");
+  });
+
+  it("holds the class teacher picker closed while the staff list loads", async () => {
+    mockFetchCurrentUser.mockResolvedValue(buildUser([...STRUCTURE_KEYS, "staff.staff.view"]));
+    (
+      Services.staff.fetchTeachingStaffOptions as jest.MockedFunction<
+        typeof Services.staff.fetchTeachingStaffOptions
+      >
+    ).mockReturnValue(new Promise(() => undefined));
+    so.fetchClassSections.mockResolvedValue([sectionRecord()]);
+    const user = renderSection();
+
+    await user.click(await screen.findByRole("button", { name: "Show sections for Grade 1" }));
+    await user.click(await screen.findByRole("button", { name: "Edit A" }));
+
+    expect(await screen.findByRole("combobox", { name: "Class teacher" })).toBeDisabled();
   });
 
   it("offers no class teacher picker to a viewer who can't see staff", async () => {
