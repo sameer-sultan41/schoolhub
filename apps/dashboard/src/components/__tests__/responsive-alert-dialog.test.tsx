@@ -103,4 +103,12 @@ describe("ResponsiveAlertDialog", () => {
     expect(onOpenChange).toHaveBeenCalledWith(false);
     expect(onConfirm).not.toHaveBeenCalled();
   });
+
+  it.each([false, true])("holds back the confirm alone (on a phone: %s)", (isMobile) => {
+    setMatchesMobile(isMobile);
+    renderWithProviders(<ResponsiveAlertDialog {...baseProps()} confirmDisabled />);
+
+    expect(screen.getByRole("button", { name: "Confirm" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Cancel" })).toBeEnabled();
+  });
 });

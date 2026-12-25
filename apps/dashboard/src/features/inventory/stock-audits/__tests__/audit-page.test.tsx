@@ -217,7 +217,7 @@ describe("count sheet", () => {
       expect(toast.success).toHaveBeenCalledWith("Counts saved.");
     });
     expect(count(/^Marker/)).toHaveValue("75");
-    expect(screen.queryByText(/^Someone else/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/different count/)).not.toBeInTheDocument();
     expect(screen.getByText("1 count not saved")).toBeInTheDocument();
   });
 

@@ -21,7 +21,7 @@ export interface CountSheetProps {
   sheet?: ReturnType<typeof useCountSheet>;
 }
 
-/** Whether the save waits for this line: refused, malformed, or counted by someone else too. */
+/** Whether the save waits for this line: refused, malformed, or stored otherwise since. */
 function needsAttention(item: StockAuditItemRecord, sheet: ReturnType<typeof useCountSheet>) {
   const edit = sheet.edits[item.stock_item_id];
   return (

@@ -47,7 +47,10 @@ export function savedCount(item: StockAuditItemRecord): string {
 }
 
 /** Whether `value` says something else than the saved count ("5" and "5.00" say the same). */
-export function isCountChanged(item: StockAuditItemRecord, value: string): boolean {
+export function isCountChanged(
+  item: Pick<StockAuditItemRecord, "counted_quantity">,
+  value: string,
+): boolean {
   if (value.trim() === "") return item.counted_quantity !== null;
   const typed = toHundredths(value);
   return typed === null || item.counted_quantity === null
@@ -80,16 +83,21 @@ export function isCountConflict(item: StockAuditItemRecord, edit: CountEdit | un
   return toHundredths(item.counted_quantity) !== toHundredths(edit.from);
 }
 
-/** `edits` that still say something else than the counts just read. */
+/** `edits` that still say something else than the counts just read, and than the ones they were
+ * typed over: a count typed back is no edit, whatever is stored since. */
 export function changedEdits(
   items: readonly StockAuditItemRecord[],
   edits: CountEdits,
 ): CountEdits {
   const byId = new Map(items.map((item) => [item.stock_item_id, item]));
   return Object.fromEntries(
-    Object.entries(edits).filter(([itemId, { value }]) => {
+    Object.entries(edits).filter(([itemId, { value, from }]) => {
       const item = byId.get(itemId);
-      return item !== undefined && isCountChanged(item, value);
+      return (
+        item !== undefined &&
+        isCountChanged(item, value) &&
+        isCountChanged({ counted_quantity: from }, value)
+      );
     }),
   );
 }

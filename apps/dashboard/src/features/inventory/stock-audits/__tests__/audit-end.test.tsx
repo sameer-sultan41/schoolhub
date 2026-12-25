@@ -96,6 +96,20 @@ describe("ending a count", () => {
     expect(dialog.getByText("1 item has not been counted and stays as it is.")).toBeInTheDocument();
   });
 
+  it("can be left while it still reads the count again", async () => {
+    const user = await renderSheet();
+    audits.fetchAudit.mockReturnValue(new Promise(() => undefined));
+    await press(user, "Close count");
+    const dialog = within(await screen.findByRole("alertdialog"));
+    expect(dialog.getByText("Checking what has been counted.")).toBeInTheDocument();
+    expect(dialog.getByRole("button", { name: "Close count" })).toBeDisabled();
+    await user.click(dialog.getByRole("button", { name: "Cancel" }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    });
+  });
+
   it("says when what was counted could not be checked again", async () => {
     const user = await renderSheet();
     audits.fetchAudit.mockRejectedValue(new Error("offline"));

@@ -84,6 +84,12 @@ describe("stock count helpers", () => {
     expect(changedEdits(SHEET, edits)).toEqual(marker("7"));
   });
 
+  it("drops an edit typed back to what it was typed over, whatever is stored since", () => {
+    const recounted = [countedItem({ counted_quantity: "20.00" }), auditItem()];
+    expect(changedEdits(recounted, chalk("18"))).toEqual({});
+    expect(changedEdits(recounted, chalk("19"))).toEqual(chalk("19"));
+  });
+
   it("reads a draft back, and takes a broken one as none", () => {
     expect(parseCountDraft(JSON.stringify(marker("7")))).toEqual(marker("7"));
     for (const broken of [null, "{", "[1]", '{"a":"7"}'])

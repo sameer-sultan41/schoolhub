@@ -66,6 +66,8 @@ export function useCountSheet(
   const { edits, setEdits, isRestored } = useCountDraft(audit, items);
   const [lineErrors, setLineErrors] = useState<Readonly<Record<string, string>>>({});
   const [error, setError] = useState<string | null>(null);
+  /** The items the last save left out, as another count was stored meanwhile. */
+  const [heldIds, setHeldIds] = useState<readonly string[]>([]);
   const [isSaving, setIsSaving] = useState(false);
   const [readItems, setReadItems] = useState(items);
   const unsaved = toCountLines(items, edits);
@@ -86,6 +88,14 @@ export function useCountSheet(
       .filter((item) => itemIds.includes(item.stock_item_id))
       .map((item) => item.stock_item_name)
       .join(", ");
+
+  // Only those still undecided: keeping either count answers it.
+  const undecidedIds = items
+    .filter((item) => isCountConflict(item, edits[item.stock_item_id]))
+    .map((item) => item.stock_item_id)
+    .filter((id) => heldIds.includes(id));
+  const conflictError =
+    undecidedIds.length > 0 ? t("conflicts", { names: namesOf(undecidedIds) }) : null;
 
   function setCount(item: StockAuditItemRecord, value: string) {
     const id = item.stock_item_id;
@@ -150,21 +160,23 @@ export function useCountSheet(
       return;
     }
     setError(null);
+    setHeldIds([]);
     setIsSaving(true);
     let batch: StockCountLine[] = [];
     try {
       const sheet = await queryClient.fetchQuery({ ...countSheetQuery(auditId), staleTime: 0 });
+      const typed = changedEdits(sheet.items, edits);
       const conflictIds = sheet.items
-        .filter((item) => isCountConflict(item, edits[item.stock_item_id]))
+        .filter((item) => isCountConflict(item, typed[item.stock_item_id]))
         .map((item) => item.stock_item_id);
-      const lines = toCountLines(sheet.items, edits).filter(
+      const lines = toCountLines(sheet.items, typed).filter(
         (line) => !conflictIds.includes(line.stock_item_id),
       );
       for (let start = 0; start < lines.length; start += COUNT_LINES_MAX) {
         batch = lines.slice(start, start + COUNT_LINES_MAX);
         await storeBatch(batch);
       }
-      if (conflictIds.length > 0) setError(t("conflicts", { names: namesOf(conflictIds) }));
+      if (conflictIds.length > 0) setHeldIds(conflictIds);
       else toast.success(t("saved"));
     } catch (failure) {
       refuse(failure, batch);
@@ -178,7 +190,7 @@ export function useCountSheet(
     edits,
     lineErrors,
     // Nothing is left to save, so what went wrong with it no longer matters.
-    error: unsaved.length > 0 ? error : null,
+    error: unsaved.length > 0 ? (error ?? conflictError) : null,
     isRestored: isRestored && unsaved.length > 0,
     isSaving,
     unsaved,

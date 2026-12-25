@@ -6,6 +6,7 @@ import {
   AUDIT_ID,
   auditItem,
   auditRecord,
+  COUNTED_ITEM_ID,
   countedItem,
   UNCOUNTED_ITEM_ID,
 } from "@/services/modules/inventory/stock-audits/__tests__/stock-audits-fixtures";
@@ -83,7 +84,7 @@ describe("two people on one count", () => {
     await user.type(count(/^Marker/), "7");
     storeCount(UNCOUNTED_ITEM_ID, "5.00");
     await press(user, "Save counts");
-    await screen.findByText("Someone else has counted 5 piece since you typed this.");
+    await screen.findByText("A different count, 5 piece, is stored.");
     return user;
   }
 
@@ -96,12 +97,12 @@ describe("two people on one count", () => {
     await press(user, "Save counts");
 
     expect(
-      await screen.findByText(/^Someone else has counted these too: Marker\./),
+      await screen.findByText(/^A different count is stored for: Marker\./),
     ).toBeInTheDocument();
     expect(audits.saveCounts).toHaveBeenCalledTimes(1);
     expect(lastLines()?.map((line) => line.counted_quantity)).toEqual(["19"]);
     expect(count(/^Marker/)).toHaveValue("7");
-    expect(count(/^Marker/)).toHaveAccessibleDescription(/Someone else has counted 5 piece/);
+    expect(count(/^Marker/)).toHaveAccessibleDescription(/A different count, 5 piece, is stored/);
   });
 
   it("replaces it once the viewer keeps their own", async () => {
@@ -114,9 +115,33 @@ describe("two people on one count", () => {
     expect(lastLines()).toEqual([{ stock_item_id: UNCOUNTED_ITEM_ID, counted_quantity: "7" }]);
   });
 
+  it("stops asking once the viewer has chosen, before the next save", async () => {
+    const user = await conflict();
+    expect(screen.getByText(/^A different count is stored for: Marker\./)).toBeInTheDocument();
+    await press(user, "Keep my count of Marker");
+
+    expect(screen.queryByText(/different count/)).not.toBeInTheDocument();
+    expect(screen.getByText("1 count not saved")).toBeInTheDocument();
+  });
+
+  it("does not hold on to a count typed back, nor put it over a newer one", async () => {
+    const user = await renderSheet();
+    await user.type(count(/^Chalk/), "5");
+    await user.clear(count(/^Chalk/));
+    await user.type(count(/^Chalk/), "18");
+    await user.type(count(/^Marker/), "7");
+    storeCount(COUNTED_ITEM_ID, "20.00");
+    await press(user, "Save counts");
+
+    expect(await screen.findByText("All counts are saved")).toBeInTheDocument();
+    expect(lastLines()).toEqual([{ stock_item_id: UNCOUNTED_ITEM_ID, counted_quantity: "7" }]);
+    expect(count(/^Chalk/)).toHaveValue("20");
+    expect(screen.queryByText(/different count/)).not.toBeInTheDocument();
+  });
+
   it("takes the other count instead", async () => {
     const user = await conflict();
-    await press(user, "Use their count of Marker");
+    await press(user, "Use the stored count of Marker");
 
     expect(count(/^Marker/)).toHaveValue("5");
     expect(screen.getByText("All counts are saved")).toBeInTheDocument();
@@ -131,7 +156,7 @@ describe("two people on one count", () => {
 
     expect(await screen.findByText("All counts are saved")).toBeInTheDocument();
     expect(audits.saveCounts).not.toHaveBeenCalled();
-    expect(screen.queryByText(/^Someone else/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/different count/)).not.toBeInTheDocument();
   });
 
   it("undoes a refused count so that the others can be saved", async () => {
@@ -182,9 +207,7 @@ describe("the draft of unsaved counts", () => {
       items: [countedItem(), auditItem({ counted_quantity: "5.00" })],
     });
 
-    expect(
-      screen.getByText("Someone else has counted 5 piece since you typed this."),
-    ).toBeInTheDocument();
+    expect(screen.getByText("A different count, 5 piece, is stored.")).toBeInTheDocument();
   });
 
   it("shows them once more when the count was closed meanwhile, then forgets them", async () => {

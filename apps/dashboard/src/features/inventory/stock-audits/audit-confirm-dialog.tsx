@@ -72,7 +72,8 @@ export function AuditConfirmDialog({
       description={t(`${action}.description`)}
       confirmLabel={t(`${action}.confirm`)}
       {...(action === "cancel" ? { variant: "destructive" as const } : {})}
-      isPending={isPending || isChecking}
+      isPending={isPending}
+      confirmDisabled={isChecking}
       error={error ?? undefined}
       onConfirm={confirm}
     >
