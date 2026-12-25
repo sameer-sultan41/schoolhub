@@ -11,17 +11,24 @@ import { Alert, Button, Card, CardContent, Form, Skeleton } from "@schoolhub/ui"
 import { Toolbar, ToolbarHeading } from "@/app/(app)/shell/toolbar";
 import { FormSelectField } from "@/components/form-select-field";
 import { FormSwitchField } from "@/components/form-switch-field";
+import { FormTextField } from "@/components/form-text-field";
 import { LoadErrorCard } from "@/components/load-error-card";
 import { transportRefusal } from "@/features/transport/shared/refusal-message";
 import { PART_MONTH_KEYS } from "@/features/transport/shared/transport-labels";
+import {
+  type SelectOption,
+  withCurrentOption,
+} from "@/features/transport/shared/with-current-option";
 import { TRANSPORT_SETTINGS_KEYS } from "@/features/transport/transport-permissions";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { useFormDialogSubmit } from "@/hooks/use-form-dialog-submit";
+import { useInvalidateModule } from "@/hooks/use-invalidate-module";
 import { resolveErrorMessage } from "@/lib/error-message";
 import { hasPermission } from "@/lib/permissions";
 import { queryKeys } from "@/lib/query-client";
 import { Services, type TransportSettings } from "@/services";
 import {
+  TRANSPORT_EXPENSE_CATEGORIES_RESOURCE,
   TRANSPORT_FEE_HEADS_RESOURCE,
   TRANSPORT_PART_MONTHS,
   TRANSPORT_SETTINGS_ERROR_FIELDS,
@@ -36,13 +43,14 @@ import {
   transportSettingsSchema,
   type TransportSettingsFormValues,
 } from "@/services/modules/transport/transport-settings/transport-settings.schema";
-import { NO_PICK, TRANSPORT_QUERY_MODULE } from "@/services/shared/transport";
+import { isoToMonth, NO_PICK, TRANSPORT_QUERY_MODULE } from "@/services/shared/transport";
 
 const settingsQueryKey = () =>
   queryKeys.detail(TRANSPORT_QUERY_MODULE, TRANSPORT_SETTINGS_RESOURCE, TRANSPORT_SETTINGS_ID);
 
-/** `/transport/settings`: how a part month is charged, whether assignments need approval, and the
- * fee head riders are billed under (`GET/PATCH /transport-settings`). */
+/** `/transport/settings`: how a part month is charged, whether assignments need approval, the fee
+ * head and first month riders are billed for, and where maintenance costs are filed
+ * (`GET/PATCH /transport-settings`). */
 export function TransportSettingsForm() {
   const t = useTranslations("transport.settings");
   const tErrors = useTranslations("errors");
@@ -82,12 +90,21 @@ export function TransportSettingsForm() {
   );
 }
 
+/** What finance offers, plus the saved pick once it is switched off; nothing before it is read, so
+ * a pick is never called gone too early. */
+const savedOptions = (
+  offered: readonly SelectOption[] | undefined,
+  savedId: string | null,
+  goneLabel: string,
+) => (offered ? withCurrentOption(offered, savedId, goneLabel) : []);
+
 /** Mounted once the settings are known, so the form always starts from them. */
 function SettingsFormBody({ settings }: { settings: TransportSettings }) {
   const t = useTranslations("transport");
   const tCommon = useTranslations("common");
   const tErrors = useTranslations("errors");
   const queryClient = useQueryClient();
+  const invalidate = useInvalidateModule(TRANSPORT_QUERY_MODULE);
   const { data: currentUser } = useCurrentUser();
   // What the form was filled from: a background refetch must not make an untouched field look
   // changed and overwrite what another manager just saved.
@@ -101,6 +118,10 @@ function SettingsFormBody({ settings }: { settings: TransportSettings }) {
   const feeHeads = useQuery({
     queryKey: queryKeys.list(TRANSPORT_QUERY_MODULE, TRANSPORT_FEE_HEADS_RESOURCE),
     queryFn: () => Services.transportSettings.fetchTransportFeeHeads(),
+  });
+  const categories = useQuery({
+    queryKey: queryKeys.list(TRANSPORT_QUERY_MODULE, TRANSPORT_EXPENSE_CATEGORIES_RESOURCE),
+    queryFn: () => Services.transportSettings.fetchSettingsExpenseCategories(),
   });
   const form = useForm<TransportSettingsFormValues>({
     resolver: zodResolver(transportSettingsSchema),
@@ -118,22 +139,17 @@ function SettingsFormBody({ settings }: { settings: TransportSettings }) {
       queryClient.setQueryData(settingsQueryKey(), saved);
       setBaseline(saved);
       form.reset(transportSettingsToFormValues(saved));
+      invalidate();
       toast.success(t("settings.saved"));
     },
+    onError: invalidate,
     fallbackMessage: tCommon("submitFailed"),
     describeError: transportRefusal,
   });
 
-  const heads = (feeHeads.data ?? []).map((head) => ({ id: head.id, name: head.name }));
-  // Finance can switch off the chosen head later; the settings still name it.
-  const savedHead = baseline.fee_head_id;
-  const isSavedHeadGone =
-    savedHead !== null &&
-    feeHeads.data !== undefined &&
-    !heads.some((head) => head.id === savedHead);
-  const feeHeadOptions = isSavedHeadGone
-    ? [...heads, { id: savedHead, name: t("settings.feeHeadGone") }]
-    : heads;
+  const billingStart = form.watch("billing_starts_on");
+  const isBillingStartMoved =
+    billingStart !== "" && billingStart !== isoToMonth(baseline.billing_starts_on);
 
   return (
     <Card>
@@ -160,7 +176,7 @@ function SettingsFormBody({ settings }: { settings: TransportSettings }) {
               name="fee_head_id"
               label={t("settings.feeHead")}
               placeholder={t("settings.feeHead")}
-              options={feeHeadOptions}
+              options={savedOptions(feeHeads.data, baseline.fee_head_id, t("settings.feeHeadGone"))}
               emptyOption={{ value: NO_PICK, label: t("settings.noFeeHead") }}
               description={t("settings.feeHeadHint")}
               disabled={!canUpdate || !feeHeads.data}
@@ -168,6 +184,46 @@ function SettingsFormBody({ settings }: { settings: TransportSettings }) {
             {feeHeads.isError && (
               <Alert variant="destructive" appearance="light">
                 {resolveErrorMessage(feeHeads.error, tErrors, t("settings.feeHeadsLoadError"))}
+              </Alert>
+            )}
+            <FormTextField
+              form={form}
+              name="billing_starts_on"
+              type="month"
+              label={t("settings.billingStart")}
+              description={t("settings.billingStartHint")}
+              disabled={!canUpdate}
+            />
+            {isBillingStartMoved && (
+              <Alert variant="warning" appearance="light">
+                {t("settings.billingStartMoved")}
+              </Alert>
+            )}
+            <FormSelectField
+              form={form}
+              name="default_expense_category_id"
+              label={t("settings.expenseCategory")}
+              placeholder={t("settings.expenseCategory")}
+              options={savedOptions(
+                categories.data,
+                baseline.default_expense_category_id,
+                t("settings.expenseCategoryGone"),
+              )}
+              emptyOption={{ value: NO_PICK, label: t("settings.noExpenseCategory") }}
+              description={t(
+                categories.data?.length === 0
+                  ? "settings.expenseCategoriesEmpty"
+                  : "settings.expenseCategoryHint",
+              )}
+              disabled={!canUpdate || !categories.data}
+            />
+            {categories.isError && (
+              <Alert variant="destructive" appearance="light">
+                {resolveErrorMessage(
+                  categories.error,
+                  tErrors,
+                  t("settings.expenseCategoriesLoadError"),
+                )}
               </Alert>
             )}
             <FormSwitchField

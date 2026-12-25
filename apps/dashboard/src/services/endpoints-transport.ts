@@ -9,6 +9,8 @@ export const transportEndpoints = {
     detail: "/transport-settings",
     /** The active transport fee heads: a transport manager cannot read `/fee-heads`. */
     feeHeads: "/transport-settings/fee-heads",
+    /** The active expense categories; empty while finance is off. */
+    expenseCategories: "/transport-settings/expense-categories",
   },
   vehicles: {
     list: "/vehicles",

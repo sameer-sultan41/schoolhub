@@ -7069,7 +7069,7 @@
     },
     "settings": {
       "title": "Transport settings",
-      "summary": "How transport is charged, and whether putting a student on a route needs approval.",
+      "summary": "How transport is charged and from when, where maintenance costs are filed, and whether putting a student on a route needs approval.",
       "loadError": "The transport settings couldn't be loaded.",
       "loading": "Loading the transport settings",
       "readOnly": "You can view these settings but not change them.",
@@ -7083,7 +7083,16 @@
       "feeHeadsLoadError": "The fee heads couldn't be loaded.",
       "requireApproval": "Assignments need approval",
       "requireApprovalHint": "A second person approves each student's place on a route.",
-      "approvalNeedsSchoolKey": "Only someone who can edit the school settings can change this."
+      "approvalNeedsSchoolKey": "Only someone who can edit the school settings can change this.",
+      "billingStart": "First month to bill",
+      "billingStartHint": "Riders are billed from this month. It is set to the current month when a fee head is first chosen.",
+      "billingStartMoved": "Months already invoiced are not changed. Moving the start back bills the earlier months; moving it forward cancels the pending charges before it.",
+      "expenseCategory": "Expense category for maintenance",
+      "expenseCategoryHint": "A maintenance cost is filed here when no other category is chosen.",
+      "noExpenseCategory": "None: choose one each time",
+      "expenseCategoryGone": "A category that isn't available now",
+      "expenseCategoriesEmpty": "There is nothing to choose: finance is off, or it has no active expense category.",
+      "expenseCategoriesLoadError": "The expense categories couldn't be loaded."
     }
   },
   "website": {

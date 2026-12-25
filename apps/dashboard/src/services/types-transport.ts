@@ -36,6 +36,7 @@ export type {
   RouteUncoveredReason,
 } from "./modules/transport/routes";
 export type {
+  TransportExpenseCategory,
   TransportFeeHead,
   TransportPartMonth,
   TransportSettings,
