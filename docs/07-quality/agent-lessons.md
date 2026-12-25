@@ -84,6 +84,7 @@
 - **Mistake (again, attendance dashboard PR A).** The register's on-leave test paired the generic banner "Some rows could not be marked; the register was not saved." with the on-leave issue, but the server sends that issue only in a later, separate refusal with its own sentence ("Some students are on approved leave; the register was not saved."). Other fixtures mixed a not-enrolled row and an on-leave row in one error, which the server cannot send. Each sentence was real; the pairing was not.
 - **Mistake (again, attendance dashboard PR C).** The attendance import job returned `{rows, succeeded, errors}` while the shared import dialog reads every importer's `{total, succeeded, failed, errors}`, so its "N failed" badge never showed. No fixture carried the attendance job's result, so nothing compared the consumer's shape with the producer's; the e2e stub written from `tasks.py` exposed it.
 - **Mistake (again, attendance dashboard PR C).** The e2e `it_admin` fixture (`ATTENDANCE_IMPORT_PERMISSIONS`) also granted `.view`, which the real role lacks, so the mocked import spec passed on a screen the real `it_admin` could not open.
+- **Mistake (again, certificates PR G).** A fixture and the e2e mock left the later steps of a rejected document `pending`. The server closes them as `skipped`, so the test of "Not reached" passed on a state no user can meet, and the sheet said "Skipped".
 - **Check.** Copy messages, field names and status codes from the server source or its tests. A fixture named for a role holds that role's keys from the module's `permissions.py`, no more. A mocked-lane stub enforces the same rules as the endpoint it stands for. A refusal fixture pairs each issue with the sentence the server sends for that kind of issue, in the order the server checks them, and never combines issues one response cannot carry. A stubbed API proves nothing about the server.
 
 ### L6. Size waits from the real path
@@ -629,6 +630,7 @@
 
 - **Mistake.** Platform-admin PR D's export panel (`tenant-export-panel.tsx`) kept one key for the dialog's life. `:export` runs under `run_idempotent`, which replays a key's first 202, so after the job failed, "Export first" got the failed job back and the operator was stuck until they reopened Delete (review, Important 1).
 - **Check.** For any `Idempotency-Key` held across clicks, ask what the server replays for it. Mint a new key once the attempt it covered has ended, in success or in a failed job, and pin it with a test that the retry's key differs.
+- **Mistake (the reverse, certificates PR H).** The duplicate dialog kept its key in its own state, so closing it after a lost answer and opening it again sent a new key, and a second numbered duplicate could be issued. A test had pinned that. A lost answer (`ApiError.isTransient`, or no `ApiError`) has not ended the attempt: keep the key above the dialog until a success or a real refusal (`use-duplicate-keys.ts`).
 
 ### L82. A redirect target is safe only if the value you return resolves to your own origin
 
@@ -686,6 +688,7 @@
 - **Mistake.** The announcement and notice forms prefilled a saved class audience and sent `audience_filter` on every `PATCH`. A class deactivated since then is not in the picker's active list, and the server answers an id it cannot find with `404` (G5), so a title fix failed with an error the author could not clear (PR #210 review).
 - **Check.** When an edit form prefills ids that point at other records (classes, sections, campuses), compare them with the list the picker loads: show how many no longer resolve, drop them on any change, and send the field only when the user changed it (L72). Test it with a saved id missing from the mocked list: an unrelated edit's body omits the field, and a changed one carries only live ids.
 - **Again.** The admissions campaign form (PR #221) sent its whole body on every edit, so a campaign holding a deactivated target class refused even a seats-only change (422). For a form with many such fields, build the PATCH from `formState.dirtyFields` (read it during render: it is a proxy) and keep each saved id that no longer resolves visible, ticked, so it can be unticked (`buildCampaignUpdateInput`, `campaign-target-fields.tsx`).
+- **Again.** The draft certificate form sent every value back, so saving one field put back the old text of another that a colleague had changed (certificates PR G). A test had pinned it.
 
 ### L93. The shared test wrapper mounts every context the shell does
 
@@ -1007,7 +1010,7 @@
 
 ### L175. A limit on each part does not limit the whole
 
-- **Mistake.** Each table cell could span 50 columns at most, but a row could hold any number of cells, so one saved template could take gigabytes at preview (certificates PR A review).
+- **Mistake.** Each table cell could span 50 columns at most, but a row could hold any number of cells, so one saved template could take gigabytes at preview (certificates PR A review). The limit then counted cells only, and thousands of `<col>` elements got round it, because the renderer sizes a table from them too.
 - **Check.** For untrusted input, name the resource the consumer allocates (rows times columns, pages, depth) and limit that. Test many small parts as well as one large one.
 
 ### L176. A test helper sets only what the real flow sets

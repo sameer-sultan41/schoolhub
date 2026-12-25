@@ -174,7 +174,11 @@ describe("issuing a duplicate", () => {
     fetchCertificate.mockResolvedValue(DUPLICATE);
     const onClose = jest.fn();
     const user = await renderScreen(
-      <DuplicateDialog certificate={issuedCertificate()} onClose={onClose} />,
+      <DuplicateDialog
+        certificate={issuedCertificate()}
+        keys={{ keyFor: () => "key", forget: jest.fn() }}
+        onClose={onClose}
+      />,
     );
     await user.click(screen.getByRole("button", { name: "Issue duplicate" }));
 
@@ -188,26 +192,59 @@ describe("issuing a duplicate", () => {
     expect(await screen.findByText(DUPLICATE_SERIAL)).toBeInTheDocument();
   });
 
-  it("sends a new key once it is opened again", async () => {
-    issueDuplicate.mockRejectedValue(new Error("offline"));
-    const { user, sheet, dialog } = await openDuplicate();
-    await user.click(dialog.getByRole("button", { name: "Issue duplicate" }));
-    await dialog.findByText("Something went wrong. Please try again.");
-    await user.click(dialog.getByRole("button", { name: "Cancel" }));
+  /** Closes the dialog, opens it again from the sheet and confirms once more. */
+  async function closeAndIssueAgain(
+    { user, sheet, dialog }: Awaited<ReturnType<typeof openDuplicate>>,
+    close: () => Promise<void> = () => user.click(dialog.getByRole("button", { name: "Cancel" })),
+  ) {
+    await close();
     await waitFor(() => {
       expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
     });
-
     await user.click(await sheet.findByRole("button", { name: "Issue duplicate" }));
     const reopened = within(await screen.findByRole("alertdialog"));
     await user.click(reopened.getByRole("button", { name: "Issue duplicate" }));
-
     await waitFor(() => {
       expect(issueDuplicate).toHaveBeenCalledTimes(2);
     });
     const [first, second] = issueDuplicate.mock.calls.map((call) => call[1]);
     expect(first).toBeTruthy();
     expect(second).toBeTruthy();
+    return { first, second };
+  }
+
+  it("sends the same key once it is opened again after a lost answer", async () => {
+    issueDuplicate.mockRejectedValue(new Error("offline"));
+    const opened = await openDuplicate();
+    await opened.user.click(opened.dialog.getByRole("button", { name: "Issue duplicate" }));
+    await opened.dialog.findByText("Something went wrong. Please try again.");
+
+    const { first, second } = await closeAndIssueAgain(opened);
+
+    expect(second).toBe(first);
+  });
+
+  it("sends a new key once it is opened again after a refusal", async () => {
+    issueDuplicate.mockRejectedValue(refusal("status", "This certificate is revoked."));
+    const opened = await openDuplicate();
+    await opened.user.click(opened.dialog.getByRole("button", { name: "Issue duplicate" }));
+    await opened.dialog.findByText("This certificate is revoked.");
+
+    const { first, second } = await closeAndIssueAgain(opened);
+
+    expect(second).not.toBe(first);
+  });
+
+  it("sends a new key for another duplicate after the first was made", async () => {
+    issueDuplicate.mockResolvedValue({ certificate: DUPLICATE, jobId: JOB_ID });
+    const opened = await openDuplicate();
+    await opened.user.click(opened.dialog.getByRole("button", { name: "Issue duplicate" }));
+    await screen.findByRole("dialog", { name: "Duplicate issued" });
+
+    const { first, second } = await closeAndIssueAgain(opened, () =>
+      opened.user.keyboard("{Escape}"),
+    );
+
     expect(second).not.toBe(first);
   });
 

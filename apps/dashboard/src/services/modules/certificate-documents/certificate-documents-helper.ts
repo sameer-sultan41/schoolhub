@@ -121,6 +121,25 @@ export function toTypedValuesBody({
   };
 }
 
+/** The marks react-hook-form keeps of what the user changed (`formState.dirtyFields`). */
+export interface ChangedTypedValues {
+  purpose?: boolean | undefined;
+  manual?: Readonly<Record<string, boolean | undefined>> | undefined;
+}
+
+/** An edit's body: only what the user changed, so a value somebody else saved meanwhile stays. */
+export function toDocumentUpdateBody(
+  values: CertificateTypedValues,
+  changed: ChangedTypedValues,
+): CertificateDocumentUpdateInput {
+  const manual = Object.entries(values.manual).filter(([name]) => changed.manual?.[name]);
+  const body = toTypedValuesBody({ ...values, manual: Object.fromEntries(manual) });
+  return {
+    ...(changed.purpose ? { purpose: body.purpose } : {}),
+    ...(manual.length > 0 ? { manual: body.manual } : {}),
+  };
+}
+
 /** A new document's body; the person is named only for the kind of template that has one. */
 export function toDocumentCreateBody(
   values: CertificateDocumentFormValues,

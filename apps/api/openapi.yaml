@@ -29148,6 +29148,12 @@ components:
         note:
           type: string
           readOnly: true
+        is_closed:
+          type: boolean
+          readOnly: true
+          description: True when a rejection or a cancellation ended the step before
+            anybody decided it. False on a step skipped because nobody could decide
+            it.
       required:
       - approver_id
       - approver_name
@@ -29157,6 +29163,7 @@ components:
       - decided_at
       - decision
       - id
+      - is_closed
       - level
       - note
       - step_kind

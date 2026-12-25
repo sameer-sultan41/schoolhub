@@ -42,6 +42,14 @@ beforeEach(() => {
   stubDocuments();
 });
 
+/** What the server writes on the steps left when a document is rejected. */
+const CLOSED = {
+  decision: "skipped",
+  decided_at: "2026-12-12T08:00:00Z",
+  note: "Closed: the document was rejected.",
+  is_closed: true,
+} as const;
+
 describe("a document's sheet", () => {
   it("shows what the document prints, under the template's labels", async () => {
     const { sheet } = await openSheet();
@@ -90,6 +98,22 @@ describe("a document's sheet", () => {
     expect(sheet.getByText("Waiting for a decision")).toBeInTheDocument();
   });
 
+  it("still shows a step nobody could decide as skipped, with its note", async () => {
+    const note = "Skipped: no one could decide this step.";
+    const { sheet } = await openSheet({
+      status: "cancelled",
+      cancel_reason: "Asked for twice",
+      approvals: [
+        approvalStep({ decision: "skipped", decided_at: "2026-12-12T08:00:00Z", note }),
+        approvalStep({ id: "a1a2b3c4-0000-4000-8000-000000000002", level: 2, ...CLOSED }),
+      ],
+    });
+
+    expect(sheet.getByText("Skipped")).toBeInTheDocument();
+    expect(sheet.getByText(note)).toBeInTheDocument();
+    expect(sheet.getByText("Not reached")).toBeInTheDocument();
+  });
+
   it("shows why it was rejected, and the step nobody reached", async () => {
     const { sheet } = await openSheet({
       status: "rejected",
@@ -101,12 +125,15 @@ describe("a document's sheet", () => {
           level: 2,
           step_kind: "any",
           assignee_name: null,
+          ...CLOSED,
         }),
       ],
     });
 
     expect(sheet.getByText("Rejected: Wrong date of birth")).toBeInTheDocument();
     expect(sheet.getByText("Not reached")).toBeInTheDocument();
+    expect(sheet.queryByText("Skipped")).not.toBeInTheDocument();
+    expect(sheet.queryByText(CLOSED.note)).not.toBeInTheDocument();
     expect(sheet.getByText("Any approver")).toBeInTheDocument();
   });
 

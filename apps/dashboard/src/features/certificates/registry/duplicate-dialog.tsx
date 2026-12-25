@@ -6,35 +6,42 @@ import { useTranslations } from "next-intl";
 import { ResponsiveAlertDialog } from "@/components/responsive-alert-dialog";
 import { useConfirmAction } from "@/hooks/use-confirm-action";
 import { useInvalidateModule } from "@/hooks/use-invalidate-module";
-import { Services, type IssuedCertificate } from "@/services";
+import { ApiError, Services, type IssuedCertificate } from "@/services";
 import { certificateValidity } from "@/services/modules/certificate-registry/certificate-registry-helper";
 import { CERTIFICATES_QUERY_MODULE } from "@/services/modules/certificates/certificates-constant";
 import { IssuedDialog } from "./issued-dialog";
+import type { DuplicateKeys } from "./use-duplicate-keys";
 import { useRenderJobs } from "./use-render-jobs";
 
 /** Issues another copy of a certificate, then shows it. Mounted only while open. */
 export function DuplicateDialog({
   certificate,
+  keys,
   onClose,
 }: {
   certificate: IssuedCertificate;
+  keys: DuplicateKeys;
   onClose: () => void;
 }) {
   const t = useTranslations("certificates.registry.duplicate");
   const tCommon = useTranslations("common");
   const invalidate = useInvalidateModule(CERTIFICATES_QUERY_MODULE);
   const { track } = useRenderJobs();
-  // One key for as long as the dialog is open: a double click or a retry makes one duplicate.
-  const [idempotencyKey] = useState(() => crypto.randomUUID());
   const [duplicate, setDuplicate] = useState<IssuedCertificate | null>(null);
   const { error, isPending, confirm } = useConfirmAction({
-    mutationFn: () => Services.certificateRegistry.issueDuplicate(certificate.id, idempotencyKey),
+    mutationFn: () =>
+      Services.certificateRegistry.issueDuplicate(certificate.id, keys.keyFor(certificate.id)),
     onSuccess: ({ certificate: issued, jobId }) => {
+      keys.forget(certificate.id);
       track([issued.id], jobId);
       invalidate();
       setDuplicate(issued);
     },
-    onError: invalidate,
+    onError: (failure) => {
+      // Only a real refusal says that nothing was made; a lost answer leaves that open.
+      if (failure instanceof ApiError && !failure.isTransient) keys.forget(certificate.id);
+      invalidate();
+    },
     fallbackMessage: tCommon("submitFailed"),
   });
 
