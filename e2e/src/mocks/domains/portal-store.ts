@@ -14,6 +14,7 @@ type Mutable<T> = { -readonly [K in keyof T]: T[K] };
 export type PortalDashboard = ApiSchemas["PortalDashboard"];
 export type PortalChild = ApiSchemas["PortalChild"];
 export type PortalStudent = ApiSchemas["PortalStudent"];
+export type PortalRide = ApiSchemas["PortalRide"];
 export type PortalModules = ApiSchemas["PortalModules"];
 export type PortalAttendanceRow = ApiSchemas["StudentAttendance"];
 export type PortalInvoice = ApiSchemas["FeeInvoice"];
@@ -51,6 +52,8 @@ export const PORTAL_IDS = {
   admitCard: "00000000-0000-4000-b000-000000000045",
   bilalAdmitCard: "00000000-0000-4000-b000-000000000046",
   notice: "00000000-0000-4000-b000-000000000051",
+  ride: "00000000-0000-4000-b000-000000000081",
+  rideRequest: "00000000-0000-4000-b000-000000000082",
   feesNotification: "00000000-0000-4000-b000-000000000061",
   attendanceNotification: "00000000-0000-4000-b000-000000000062",
 } as const;
@@ -63,6 +66,7 @@ export const ALL_PORTAL_MODULES_ON: PortalModules = {
   examinations: true,
   communication: true,
   timetable: true,
+  transport: true,
 };
 
 /** `NotificationCategoryEnum` and `NotificationChannelEnum`, in the matrix's own order. */
@@ -104,7 +108,29 @@ export function buildPortalChild(
       grade: "A",
       published_at: "2026-10-20T09:00:00Z",
     },
+    transport: { rides: [] },
     ...cards,
+  };
+}
+
+/** A ride under way that runs until the session ends. */
+export function buildPortalRide(overrides: Partial<PortalRide> = {}): PortalRide {
+  return {
+    id: PORTAL_IDS.ride,
+    state: "active",
+    replaces_current: false,
+    route_name: "Gulberg",
+    route_shift: "both",
+    pickup_stop_name: "Main Market",
+    pickup_time: "07:10:00",
+    drop_stop_name: "Main Market",
+    drop_time: "14:20:00",
+    vehicle_registration_no: "LEA 1234",
+    driver_name: "Imran Butt",
+    monthly_fee: "3500.00",
+    start_date: "2026-08-01",
+    end_date: null,
+    ...overrides,
   };
 }
 
