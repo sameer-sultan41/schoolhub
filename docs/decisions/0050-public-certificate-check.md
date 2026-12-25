@@ -49,8 +49,8 @@ Four things make this harder than an ordinary read:
    certificates do. The check still answers when the school is suspended or has turned the module
    off, because the paper outlives both. One reader does not get that answer: a browser holding a
    Django session for a suspended school's user is refused with 403 `tenant_suspended`, whatever
-   code it asks about. The `/verify` page sends no cookies, so it
-   is not affected; only a direct call to the API is.
+   code it asks about. The `/verify` page's
+   check sends no cookies, so it is not affected; only a direct call to the API is.
 8. **Answers are not cached** (`Cache-Control: no-store`), so a revocation shows at once.
 9. **30 checks a minute per address**, in a bucket of its own (`certificate_verify`). The code cannot
    be guessed; the limit protects the database, and slows anyone checking a stolen list of codes.
@@ -91,7 +91,11 @@ Four things make this harder than an ordinary read:
   certificates still answer.
 - [SEC-07](../06-security/security.md) allows no sensitive data in a query string. This code is an
   exception: it is printed on the paper, it opens only the five facts, and it changes nothing.
-- Three logs can still hold a code: gunicorn's error log after a worker timeout, CloudFront's access
-  log, when it is switched on, and PostgreSQL's log of slow statements. See
-  [`deferred-work.md`](../deferred-work.md), "certificates-documents".
+- Four places can still hold a code: gunicorn's error log after a worker timeout, CloudFront's access
+  log, when it is switched on, PostgreSQL's log of slow statements, and the WAF's request samples,
+  which are on in production. See [`deferred-work.md`](../deferred-work.md),
+  "certificates-documents".
+- The app sends `Referrer-Policy: no-referrer` for `/verify`, but in production CloudFront replaces it
+  with `strict-origin-when-cross-origin` until the CDN's policy stops overriding it. That is a launch
+  blocker in the same list.
 - A new public field needs this record changed first.
