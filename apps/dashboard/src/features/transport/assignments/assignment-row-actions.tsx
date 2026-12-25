@@ -15,11 +15,18 @@ export type RideAction = "change" | "end" | "delete";
 export interface AssignmentRowActionsProps {
   ride: AssignmentRecord;
   today: string;
+  /** The server assigns nothing in a closed session, but still ends and deletes its rides. */
+  isSessionOpen: boolean;
   onAction: (action: RideAction, ride: AssignmentRecord) => void;
 }
 
 /** What can still be done to a ride. Each button names the student. */
-export function AssignmentRowActions({ ride, today, onAction }: AssignmentRowActionsProps) {
+export function AssignmentRowActions({
+  ride,
+  today,
+  isSessionOpen,
+  onAction,
+}: AssignmentRowActionsProps) {
   const t = useTranslations("transport.assignments");
   const name = ride.student_name;
   const actions: {
@@ -34,7 +41,7 @@ export function AssignmentRowActions({ ride, today, onAction }: AssignmentRowAct
       label: t("changeRow", { name }),
       icon: Pencil,
       variant: "primary",
-      isShown: canChangeRoute(ride),
+      isShown: isSessionOpen && canChangeRoute(ride),
     },
     {
       id: "end",

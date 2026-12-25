@@ -6983,10 +6983,12 @@
       "feeRoute": "Monthly fee: {amount}, the route's fee.",
       "feeNone": "Monthly fee: no fee set.",
       "needsApproval": "This needs approval. The student rides once someone else approves it.",
+      "approvalUnknown": "If your school approves rides, the student rides once someone else approves it.",
       "changeWaits": "The current ride continues until the request is approved.",
       "changeNow": "The current ride ends the day before the new one starts.",
       "changeUnknown": "If your school approves rides, the current ride continues until the request is approved.",
       "changeRequest": "This replaces the earlier request, which is rejected.",
+      "changeAnyRequest": "Any request still waiting for approval is rejected.",
       "studentRequired": "Choose a student.",
       "tooMany": "Choose at most {max, number} students.",
       "assign": "Assign",
@@ -7035,6 +7037,7 @@
       "selectAll": "Select all",
       "selected": "{count, plural, =0 {Nobody selected} one {# student selected} other {# students selected}}",
       "chooseClass": "Choose a class to see its students.",
+      "chooseSession": "Choose a session to see its students.",
       "loading": "Loading the students",
       "loadError": "The students couldn't be loaded.",
       "empty": "No active students are enrolled here.",
@@ -7048,6 +7051,7 @@
       "resultsList": "Result for each student",
       "summary": "{assigned, number} of {total, number} assigned",
       "resultsWait": "These are requests: each student rides once someone else approves it.",
+      "resultsMayWait": "If your school approves rides, these are requests: each student rides once someone else approves it.",
       "unknownStudent": "Unknown student"
     },
     "bulkOutcome": {

@@ -10,6 +10,8 @@ import { ASSIGNMENT_ID, assignmentRecord, ROUTE_ID, SESSION_ID } from "@/test-fi
 import {
   APPROVER_KEYS,
   CLOSED_SESSION_ID,
+  expectRidersReread,
+  heldReply,
   MANAGER_KEYS,
   stubRides,
 } from "../../__tests__/rides-test-support";
@@ -19,6 +21,8 @@ import {
   MODULE_OFF,
   moduleDisabled,
   NO_PERMISSION,
+  NOT_FOUND,
+  notFound,
   refusal,
   renderTransport,
   stubTransport,
@@ -157,19 +161,21 @@ describe("the riders list", () => {
           id: "a4",
           student_name: "Omar Aziz",
           academic_session_id: CLOSED_SESSION_ID,
+          start_date: "2025-04-01",
         }),
       ]),
     );
     await renderRiders();
     await screen.findByText("Ayesha Khan");
-    await waitFor(() => {
-      expect(rowOf("Omar Aziz").queryByRole("button")).not.toBeInTheDocument();
-    });
-
     const actions = (name: string) =>
       rowOf(name)
         .getAllByRole("button")
         .map((button) => button.getAttribute("aria-label"));
+    // The server assigns nothing in a closed session, but still ends and deletes.
+    await waitFor(() => {
+      expect(actions("Omar Aziz")).toEqual(["End Omar Aziz's ride", "Delete Omar Aziz's ride"]);
+    });
+
     expect(actions("Ayesha Khan")).toEqual([
       "Change Ayesha Khan's route",
       "End Ayesha Khan's ride",
@@ -177,6 +183,31 @@ describe("the riders list", () => {
     ]);
     expect(actions("Bilal Khan")).toEqual(["End Bilal Khan's ride", "Delete Bilal Khan's ride"]);
     expect(actions("Sara Ali")).toEqual(["Change Sara Ali's route", "Delete Sara Ali's ride"]);
+  });
+
+  it("marks an open ride of a session that is over as ended", async () => {
+    fetchPage.mockResolvedValue(
+      numberedPage([
+        assignmentRecord({ academic_session_id: CLOSED_SESSION_ID, start_date: "2025-04-01" }),
+      ]),
+    );
+    await renderRiders();
+    await screen.findByText("Ayesha Khan");
+
+    expect(await rowOf("Ayesha Khan").findByText("Ended")).toBeInTheDocument();
+  });
+
+  it("gives an owner, who holds every key, the queue, the routes and the ride controls", async () => {
+    stubTransport(URL, ...MANAGER_KEYS, "transport.assignment.approve");
+    stubRides({ requireApproval: true });
+    await renderRiders();
+    await screen.findByText("Ayesha Khan");
+
+    expect(await screen.findByRole("region", { name: "Requests to approve" })).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Route" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Gulberg" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Assign student" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Bulk assign" })).toBeInTheDocument();
   });
 
   it("gives a crew member no write control, and says whose riders these are", async () => {
@@ -219,11 +250,15 @@ describe("ending a ride", () => {
   }
 
   it("warns that no credit is automatic, and sends the last day once", async () => {
-    endAssignment.mockResolvedValue(assignmentRecord({ status: "ended", end_date: TODAY }));
+    const reply = heldReply(assignmentRecord({ status: "ended", end_date: TODAY }));
+    endAssignment.mockReturnValue(reply.pending);
     const { user, dialog } = await openEnd();
     expect(within(dialog).getByText(/already invoiced aren't credited/)).toBeInTheDocument();
 
-    await user.dblClick(within(dialog).getByRole("button", { name: "End ride" }));
+    await expectRidersReread(async () => {
+      await user.dblClick(within(dialog).getByRole("button", { name: "End ride" }));
+      reply.finish();
+    });
 
     await waitFor(() => {
       expect(toast.success).toHaveBeenCalledWith(expect.stringMatching(/^Ayesha Khan's last day/));
@@ -247,9 +282,26 @@ describe("ending a ride", () => {
     endAssignment.mockRejectedValue(error);
     const { user, dialog } = await openEnd();
 
-    await user.click(within(dialog).getByRole("button", { name: "End ride" }));
+    await expectRidersReread(() =>
+      user.click(within(dialog).getByRole("button", { name: "End ride" })),
+    );
 
     expect(await within(dialog).findByText(message)).toBeInTheDocument();
+  });
+
+  it("offers the session's last day once the session is over", async () => {
+    fetchPage.mockResolvedValue(
+      numberedPage([
+        assignmentRecord({ academic_session_id: CLOSED_SESSION_ID, start_date: "2025-04-01" }),
+      ]),
+    );
+    const user = await renderRiders();
+    // The badge says the sessions are in.
+    await screen.findByText("Ended");
+    await user.click(screen.getByRole("button", { name: "End Ayesha Khan's ride" }));
+    const dialog = await screen.findByRole("dialog", { name: "End Ayesha Khan's ride" });
+
+    expect(within(dialog).getByLabelText("Last day")).toHaveValue("2026-03-31");
   });
 
   it("needs a last day", async () => {
@@ -264,20 +316,39 @@ describe("ending a ride", () => {
 });
 
 describe("deleting a ride", () => {
-  it("says it is for a mistake, and deletes only after the confirm", async () => {
+  beforeEach(() => {
     stubTransport(URL, ...MANAGER_KEYS);
     stubRides();
-    deleteAssignment.mockResolvedValue(undefined);
+  });
+
+  async function openDelete() {
     const user = await renderRiders();
     await user.click(await screen.findByRole("button", { name: "Delete Ayesha Khan's ride" }));
     const confirm = await screen.findByRole("alertdialog", { name: "Delete Ayesha Khan's ride?" });
+    return { user, confirm };
+  }
+
+  it("says it is for a mistake, and deletes only after the confirm", async () => {
+    deleteAssignment.mockResolvedValue(undefined);
+    const { user, confirm } = await openDelete();
 
     expect(within(confirm).getByText(/Only delete a ride entered by mistake/)).toBeInTheDocument();
     expect(deleteAssignment).not.toHaveBeenCalled();
-    await user.click(within(confirm).getByRole("button", { name: "Delete" }));
+    await expectRidersReread(() =>
+      user.click(within(confirm).getByRole("button", { name: "Delete" })),
+    );
 
-    await waitFor(() => {
-      expect(deleteAssignment).toHaveBeenCalledWith(ASSIGNMENT_ID);
-    });
+    expect(deleteAssignment).toHaveBeenCalledWith(ASSIGNMENT_ID);
+  });
+
+  it("reads the riders again when the ride is already gone", async () => {
+    deleteAssignment.mockRejectedValue(notFound());
+    const { user, confirm } = await openDelete();
+
+    await expectRidersReread(() =>
+      user.click(within(confirm).getByRole("button", { name: "Delete" })),
+    );
+
+    expect(await within(confirm).findByText(NOT_FOUND)).toBeInTheDocument();
   });
 });

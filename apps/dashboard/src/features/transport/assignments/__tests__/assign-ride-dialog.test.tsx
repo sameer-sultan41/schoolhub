@@ -14,6 +14,8 @@ import {
 } from "@/test-fixtures/transport";
 
 import {
+  expectRidersReread,
+  heldReply,
   MANAGER_KEYS,
   OTHER_ROUTE_ID,
   pickIn,
@@ -51,6 +53,13 @@ const URL = "/transport/assignments";
 const TODAY = todayIsoDate();
 const GULBERG = "Gulberg (28 seats left)";
 const JOHAR_TOWN = "Johar Town (full)";
+const WITHOUT_SETTINGS = MANAGER_KEYS.filter((key) => key !== "transport.settings.view");
+const ENDS_NOW = "The current ride ends the day before the new one starts.";
+const CONTINUES = "The current ride continues until the request is approved.";
+const MAY_CONTINUE =
+  "If your school approves rides, the current ride continues until the request is approved.";
+const REQUEST_REJECTED = "This replaces the earlier request, which is rejected.";
+const ANY_REQUEST_REJECTED = "Any request still waiting for approval is rejected.";
 const assign = mocked(Services.transportAssignments.assignTransport);
 
 function stub(options?: Parameters<typeof stubRides>[0]) {
@@ -98,11 +107,13 @@ describe("assigning a student", () => {
   });
 
   it("sends the ride once, from today in the current session, back from the same stop", async () => {
-    assign.mockResolvedValue(assignmentRecord());
+    const reply = heldReply(assignmentRecord());
+    assign.mockReturnValue(reply.pending);
     const opened = await openAssign();
     await fill(opened);
 
     await opened.user.dblClick(submit(opened.dialog));
+    reply.finish();
 
     await waitFor(() => {
       expect(toast.success).toHaveBeenCalledWith("Ayesha Khan is assigned to Gulberg.");
@@ -161,7 +172,7 @@ describe("assigning a student", () => {
     const opened = await openAssign();
     await fill(opened, JOHAR_TOWN, "Doctors Hospital");
 
-    await opened.user.click(submit(opened.dialog));
+    await expectRidersReread(() => opened.user.click(submit(opened.dialog)));
 
     await waitFor(() => {
       expect(
@@ -196,6 +207,18 @@ describe("assigning a student", () => {
     });
   });
 
+  it("says a ride may need approval when the setting cannot be read", async () => {
+    stubTransport(URL, ...WITHOUT_SETTINGS);
+    stubRides();
+    const { dialog } = await openAssign();
+
+    expect(
+      within(dialog).getByText(
+        "If your school approves rides, the student rides once someone else approves it.",
+      ),
+    ).toBeInTheDocument();
+  });
+
   it("says why the routes cannot be chosen", async () => {
     mocked(Services.transportRoutes.fetchActiveRoutes).mockRejectedValue(forbidden());
     const { dialog } = await openAssign();
@@ -226,45 +249,43 @@ describe("changing a student's route", () => {
   it("replaces the current ride", async () => {
     assign.mockResolvedValue(assignmentRecord({ route_name: "Johar Town" }));
     const { user, dialog } = await openChange();
-    expect(
-      await within(dialog).findByText("The current ride ends the day before the new one starts."),
-    ).toBeInTheDocument();
+    expect(await within(dialog).findByText(ENDS_NOW)).toBeInTheDocument();
+    expect(within(dialog).getByText(ANY_REQUEST_REJECTED)).toBeInTheDocument();
     await pickIn(user, dialog, "Route", JOHAR_TOWN);
     await waitFor(() => {
       expect(within(dialog).getByRole("combobox", { name: "Pickup stop" })).toBeEnabled();
     });
     await pickIn(user, dialog, "Pickup stop", "Doctors Hospital");
 
-    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    await expectRidersReread(() =>
+      user.click(within(dialog).getByRole("button", { name: "Save" })),
+    );
 
-    await waitFor(() => {
-      expect(assign).toHaveBeenCalledWith(
-        STUDENT_ID,
-        expect.objectContaining({
-          route_id: OTHER_ROUTE_ID,
-          academic_session_id: SESSION_ID,
-          replace: true,
-        }),
-      );
-    });
+    expect(assign).toHaveBeenCalledWith(
+      STUDENT_ID,
+      expect.objectContaining({
+        route_id: OTHER_ROUTE_ID,
+        academic_session_id: SESSION_ID,
+        replace: true,
+      }),
+    );
   });
 
   it("says the current ride continues until the request is approved", async () => {
     stub({ requireApproval: true });
     const { dialog } = await openChange();
 
-    expect(
-      await within(dialog).findByText("The current ride continues until the request is approved."),
-    ).toBeInTheDocument();
-    expect(within(dialog).queryByText(/ends the day before/)).not.toBeInTheDocument();
+    expect(await within(dialog).findByText(CONTINUES)).toBeInTheDocument();
+    expect(within(dialog).getByText(ANY_REQUEST_REJECTED)).toBeInTheDocument();
+    expect(within(dialog).queryByText(ENDS_NOW)).not.toBeInTheDocument();
   });
 
   it("does not promise either when the setting cannot be read", async () => {
-    stubTransport(URL, ...MANAGER_KEYS.filter((key) => key !== "transport.settings.view"));
+    stubTransport(URL, ...WITHOUT_SETTINGS);
     stubRides();
     const { dialog } = await openChange();
 
-    expect(within(dialog).getByText(/^If your school approves rides/)).toBeInTheDocument();
+    expect(within(dialog).getByText(MAY_CONTINUE)).toBeInTheDocument();
     expect(Services.transportSettings.fetchTransportSettings).not.toHaveBeenCalled();
   });
 
@@ -274,10 +295,29 @@ describe("changing a student's route", () => {
     );
     const { dialog } = await openChange();
 
-    expect(
-      within(dialog).getByText("This replaces the earlier request, which is rejected."),
-    ).toBeInTheDocument();
+    expect(within(dialog).getByText(REQUEST_REJECTED)).toBeInTheDocument();
+    // This request replaces no ride, so there is none to speak of.
+    expect(within(dialog).queryByText(/current ride/)).not.toBeInTheDocument();
   });
+
+  it.each([
+    ["ends when rides need no approval", MANAGER_KEYS, false, ENDS_NOW],
+    ["continues while rides are approved", MANAGER_KEYS, true, CONTINUES],
+    ["may continue when the setting cannot be read", WITHOUT_SETTINGS, false, MAY_CONTINUE],
+  ])(
+    "says the ride a waiting request would replace %s",
+    async (_case, keys, requireApproval, message) => {
+      stubTransport(URL, ...keys);
+      stubRides({ requireApproval });
+      mocked(Services.transportAssignments.fetchAssignmentPage).mockResolvedValue(
+        numberedPage([assignmentRecord({ status: "pending", replaces_id: "a0" })]),
+      );
+      const { dialog } = await openChange();
+
+      expect(await within(dialog).findByText(message)).toBeInTheDocument();
+      expect(within(dialog).getByText(REQUEST_REJECTED)).toBeInTheDocument();
+    },
+  );
 
   it("shows a refusal about the fixed session as the form's own message", async () => {
     const message = "This student is not enrolled in the chosen session.";

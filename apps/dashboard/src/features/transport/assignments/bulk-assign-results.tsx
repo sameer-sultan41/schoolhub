@@ -25,7 +25,8 @@ export interface BulkAssignResultsProps {
   results: readonly BulkAssignResult[];
   /** The students the run was made from, for their names. */
   students: readonly StudentRecord[];
-  needsApproval: boolean;
+  /** `undefined` when the viewer cannot read the setting. */
+  needsApproval: boolean | undefined;
 }
 
 /** What a bulk run did with each student, and why it left one out. */
@@ -56,9 +57,9 @@ export function BulkAssignResults({
         </ResponsiveDialogHeader>
         <ResponsiveDialogBody className="max-h-[65vh] space-y-4 overflow-y-auto">
           <p className="text-sm">{t("bulk.summary", { assigned, total: results.length })}</p>
-          {needsApproval && assigned > 0 && (
+          {needsApproval !== false && assigned > 0 && (
             <Alert variant="info" appearance="light">
-              {t("bulk.resultsWait")}
+              {t(needsApproval ? "bulk.resultsWait" : "bulk.resultsMayWait")}
             </Alert>
           )}
           <ul aria-label={t("bulk.resultsList")} className="divide-y divide-border">

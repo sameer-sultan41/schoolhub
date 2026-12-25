@@ -7,7 +7,12 @@ import { addIsoDays } from "@/services/shared/transport";
 import { mocked, numberedPage } from "@/test-fixtures/list-screen";
 import { ASSIGNMENT_ID, assignmentRecord } from "@/test-fixtures/transport";
 
-import { APPROVER_KEYS, MANAGER_KEYS, stubRides } from "../../__tests__/rides-test-support";
+import {
+  APPROVER_KEYS,
+  expectRidersReread,
+  MANAGER_KEYS,
+  stubRides,
+} from "../../__tests__/rides-test-support";
 import {
   conflict,
   refusal,
@@ -69,6 +74,15 @@ async function openApprove() {
   );
   const confirm = await screen.findByRole("alertdialog", { name: "Approve Ayesha Khan's ride?" });
   return { user, confirm };
+}
+
+async function openReject() {
+  const { user, queue } = await renderQueue();
+  await user.click(
+    await within(queue).findByRole("button", { name: "Reject Ayesha Khan's request" }),
+  );
+  const dialog = await screen.findByRole("dialog", { name: "Reject Ayesha Khan's request" });
+  return { user, dialog };
 }
 
 describe("the approval queue", () => {
@@ -184,7 +198,9 @@ describe("deciding a request", () => {
     ).toBeInTheDocument();
     expect(within(confirm).queryByText(/has passed/)).not.toBeInTheDocument();
 
-    await user.click(within(confirm).getByRole("button", { name: "Approve" }));
+    await expectRidersReread(() =>
+      user.click(within(confirm).getByRole("button", { name: "Approve" })),
+    );
 
     await waitFor(() => {
       expect(toast.success).toHaveBeenCalledWith("Ayesha Khan's ride is approved.");
@@ -211,25 +227,56 @@ describe("deciding a request", () => {
     approve.mockRejectedValue(error);
     const { user, confirm } = await openApprove();
 
-    await user.click(within(confirm).getByRole("button", { name: "Approve" }));
+    await expectRidersReread(() =>
+      user.click(within(confirm).getByRole("button", { name: "Approve" })),
+    );
 
     expect(await within(confirm).findByText(error.message)).toBeInTheDocument();
   });
 
+  it("keeps the refusal on screen when approval is off and the queue is now empty", async () => {
+    const message = "This request has already been decided.";
+    stubRides({ requireApproval: false });
+    stubRequests([request()]);
+    approve.mockImplementation(() => {
+      stubRequests([]);
+      return Promise.reject(conflict(message));
+    });
+    const { user, confirm } = await openApprove();
+
+    await user.click(within(confirm).getByRole("button", { name: "Approve" }));
+
+    expect(await screen.findByText("No requests are waiting.")).toBeInTheDocument();
+    expect(within(confirm).getByText(message)).toBeInTheDocument();
+
+    await user.click(within(confirm).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => {
+      expect(screen.queryByText("No requests are waiting.")).not.toBeInTheDocument();
+    });
+  });
+
   it("rejects with the reason given", async () => {
     reject.mockResolvedValue(request({ status: "rejected" }));
-    const { user, queue } = await renderQueue();
-    await user.click(
-      await within(queue).findByRole("button", { name: "Reject Ayesha Khan's request" }),
-    );
-    const dialog = await screen.findByRole("dialog", { name: "Reject Ayesha Khan's request" });
+    const { user, dialog } = await openReject();
     await user.type(within(dialog).getByLabelText("Reason (optional)"), "No seat this term");
 
-    await user.click(within(dialog).getByRole("button", { name: "Reject" }));
+    await expectRidersReread(() =>
+      user.click(within(dialog).getByRole("button", { name: "Reject" })),
+    );
 
-    await waitFor(() => {
-      expect(reject).toHaveBeenCalledWith(ASSIGNMENT_ID, "No seat this term");
-    });
+    expect(reject).toHaveBeenCalledWith(ASSIGNMENT_ID, "No seat this term");
     expect(toast.success).toHaveBeenCalledWith("Ayesha Khan's request is rejected.");
+  });
+
+  it("explains a request someone else decided first, and reads the queue again", async () => {
+    const message = "This request has already been decided.";
+    reject.mockRejectedValue(conflict(message));
+    const { user, dialog } = await openReject();
+
+    await expectRidersReread(() =>
+      user.click(within(dialog).getByRole("button", { name: "Reject" })),
+    );
+
+    expect(await within(dialog).findByText(message)).toBeInTheDocument();
   });
 });

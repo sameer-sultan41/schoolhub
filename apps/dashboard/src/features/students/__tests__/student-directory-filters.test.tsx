@@ -77,8 +77,14 @@ describe("StudentDirectoryFilters — academic session/class/section", () => {
     ]);
     mockFetchSections.mockResolvedValue([{ id: "section-1", name: "A", campus_id: "campus-1" }]);
     mockFetchAcademicSessions.mockResolvedValue([
-      { id: "sess-1", name: "2026-27", status: "active", is_current: true },
-      { id: "sess-closed", name: "2024-25", status: "closed", is_current: false },
+      { id: "sess-1", name: "2026-27", status: "active", is_current: true, end_date: "2027-03-31" },
+      {
+        id: "sess-closed",
+        name: "2024-25",
+        status: "closed",
+        is_current: false,
+        end_date: "2025-03-31",
+      },
     ]);
   });
 
