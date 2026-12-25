@@ -72,7 +72,8 @@ class RouteReachabilityTests(SimpleTestCase):
         """A router's `students/{pk}` also matches `students/{id}:verb` declared after it (L167)."""
         checked = 0
         for route, view, actions in _api_routes():
-            if "(?P" in route:
+            # Router patterns are regexes; the colon actions they can hide are plain paths.
+            if "^" in route:
                 continue
             url = "/" + re.sub(r"<int:\w+>", "1", route)
             url = re.sub(r"<(?:\w+:)?\w+>", str(uuid.uuid4()), url)
