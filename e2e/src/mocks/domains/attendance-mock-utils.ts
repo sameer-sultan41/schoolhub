@@ -42,6 +42,11 @@ export function fieldError(field: string, issue: string): MockResponse {
   return fieldErrors([{ field, issue }]);
 }
 
+/** A body's step `level` as `IntegerField(min_value=1)` reads it; `null` when absent or invalid. */
+export function stepLevel(value: unknown): number | null {
+  return typeof value === "number" && Number.isInteger(value) && value >= 1 ? value : null;
+}
+
 /** `{id}:{action}` from a colon-action path segment. */
 export function colonAction(segment: string | undefined): {
   id: string;

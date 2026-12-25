@@ -34,18 +34,21 @@ export async function fetchLeaveTypes(): Promise<LeaveTypeRecord[]> {
   return items;
 }
 
-/** `:approve` or `:reject` the request's current step, each with an optional note. Answers with
- * the request as it now stands and the days an approval marked. A request already decided is a
- * 409; a step the caller may not take (their own request, a second level) is a 422. */
+/** `:approve` or `:reject` step `level` (the one the user saw), each with an optional note.
+ * Answers with the request as it now stands and the days an approval marked. A request already
+ * decided, or moved past `level`, is a 409; a step the caller may not take (their own request, a
+ * second level) is a 422. */
 export async function decideLeave(
   id: string,
   action: LeaveAction,
+  level: number,
   note?: string,
 ): Promise<LeaveDecisionResult> {
   const { data, meta } = await postApprovalDecision<LeaveRequestRecord>(
     endpoints.leaveRequests.action(id, action),
     LEAVE_NOTE_FIELD,
     note,
+    { level },
   );
   return { request: data, autoMarkedDays: toAutoMarkedDays(meta) };
 }
