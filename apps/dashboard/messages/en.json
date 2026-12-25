@@ -935,7 +935,9 @@
       "submitting": "Withdrawing",
       "submitFailed": "Withdrawal failed.",
       "partialFailureTitle": "{succeeded} withdrawn, {failed} failed",
-      "retry": "Retry failed"
+      "retry": "Retry failed",
+      "waiveClearance": "Waive the clearance check",
+      "waiveClearanceHint": "{count, plural, one {The student still owes something the school has not cleared, shown above. Withdraw them anyway.} other {These students still owe something the school has not cleared, shown above. Withdraw them anyway.}}"
     },
     "transfers": {
       "title": "Transfers",
@@ -2745,7 +2747,10 @@
         "searchStudents": "Search students",
         "addRecipients": "Add recipients",
         "chooseRecipient": "Choose a colleague",
-        "searchRecipients": "Search colleagues"
+        "searchRecipients": "Search colleagues",
+        "chooseStaff": "Choose staff member",
+        "searchStaff": "Search staff",
+        "staffSearchFailed": "We couldn't search staff."
       },
       "newThread": {
         "open": "New conversation",
@@ -3905,23 +3910,6 @@
         "emptyDescription": "Add a policy to give staff a leave balance."
       }
     },
-    "chain": {
-      "label": "Approval steps, in order",
-      "kindLabel": "Step {position} approver",
-      "roleLabel": "Step {position} role",
-      "rolePlaceholder": "Choose a role",
-      "kinds": {
-        "reports_to": "Their manager",
-        "role": "A role",
-        "any": "Any approver"
-      },
-      "moveUp": "Move step {position} up",
-      "moveDown": "Move step {position} down",
-      "remove": "Remove step {position}",
-      "rolesUnavailable": "The roles couldn't be loaded, so a role step can't be chosen.",
-      "add": "Add step",
-      "invalid": "Give the chain 1 to 5 steps, with a role on every role step. Their manager can only be the first step."
-    },
     "stepChain": {
       "title": "Approval chain",
       "step": "Step {level}",
@@ -4237,9 +4225,6 @@
           "rangeIncomplete": "Enter both dates, or neither.",
           "staffMissing": "Choose a staff member."
         },
-        "chooseStaff": "Choose staff member",
-        "searchStaff": "Search staff",
-        "staffSearchFailed": "We couldn't search staff.",
         "staffPicked": "Selected staff member"
       }
     },
@@ -5103,7 +5088,8 @@
         "approved": "Approved",
         "totalUses": "Used in a paper",
         "averageUses": "Average uses"
-      }
+      },
+      "exportTitle": "{report}: {exam}"
     },
     "questionBanks": {
       "title": "Question banks",
@@ -5201,7 +5187,6 @@
         "emptyDescription": "Add questions to this bank, so a paper can be assembled from them.",
         "noMatches": "No questions match these filters",
         "noMatchesDescription": "Try a different topic, or clear a filter.",
-        "aiGenerated": "AI-generated",
         "approved": "Approved",
         "awaitingApproval": "Awaiting approval",
         "approvedBy": "Approved by {name}",
@@ -6690,6 +6675,1432 @@
       }
     }
   },
+  "library": {
+    "nav": {
+      "label": "Library sections",
+      "catalogue": "Catalogue",
+      "desk": "Lending desk",
+      "loans": "Loans",
+      "members": "Members",
+      "fines": "Fines",
+      "categories": "Categories",
+      "stockAudits": "Stock audits",
+      "reports": "Reports",
+      "settings": "Settings"
+    },
+    "filters": {
+      "search": "Search",
+      "clearSearch": "Clear search",
+      "allMembers": "Show all members"
+    },
+    "list": {
+      "noMatches": "Nothing matches these filters",
+      "noMatchesDescription": "Try another search, or clear the filters."
+    },
+    "actions": {
+      "editRow": "Edit {name}",
+      "deleteRow": "Delete {name}"
+    },
+    "delete": {
+      "title": "Delete {name}?",
+      "confirm": "Delete",
+      "deleted": "{name} deleted."
+    },
+    "condition": {
+      "new": "New",
+      "good": "Good",
+      "fair": "Fair",
+      "damaged": "Damaged"
+    },
+    "copyStatus": {
+      "available": "Available",
+      "issued": "Issued",
+      "reserved": "Reserved",
+      "lost": "Lost",
+      "damaged": "Damaged",
+      "withdrawn": "Withdrawn"
+    },
+    "catalogue": {
+      "title": "Catalogue",
+      "summary": "Every title in the library, with its copies and how many are available.",
+      "actions": {
+        "create": "Add title"
+      },
+      "saved": "Title saved.",
+      "deleteDescription": "The title leaves the catalogue. A title that has copies can't be deleted.",
+      "noCopies": "No copies",
+      "availability": "{available, number} of {total, number} available",
+      "columns": {
+        "title": "Title",
+        "authors": "Authors",
+        "category": "Category",
+        "isbn": "ISBN",
+        "year": "Year",
+        "availability": "Availability"
+      },
+      "filters": {
+        "category": "Category",
+        "allCategories": "All categories",
+        "availability": "Availability",
+        "anyAvailability": "Any availability",
+        "available": "Has an available copy",
+        "unavailable": "No available copy"
+      },
+      "list": {
+        "caption": "Library titles",
+        "searchPlaceholder": "Search title, author or ISBN",
+        "loadError": "The catalogue couldn't be loaded.",
+        "emptyTitle": "No titles yet",
+        "emptyDescription": "Titles added to the library appear here."
+      },
+      "detail": {
+        "title": "Title details",
+        "notFound": "This title no longer exists.",
+        "loadError": "The title couldn't be loaded."
+      },
+      "form": {
+        "createTitle": "Add title",
+        "editTitle": "Edit title",
+        "title": "Title",
+        "subtitle": "Subtitle",
+        "authors": "Authors",
+        "authorsHint": "Separate several authors with commas.",
+        "cover": "Cover",
+        "removeCover": "Remove cover",
+        "category": "Category",
+        "noCategory": "No category",
+        "isbn": "ISBN",
+        "year": "Publication year",
+        "yearInvalid": "Enter the year in digits, such as 2024.",
+        "publisher": "Publisher",
+        "edition": "Edition",
+        "language": "Language",
+        "description": "Description"
+      }
+    },
+    "copies": {
+      "title": "Copies",
+      "saved": "Copy saved.",
+      "sharedCampus": "Shared by all campuses",
+      "actions": {
+        "create": "Add copy",
+        "editRow": "Edit copy {number}"
+      },
+      "filters": {
+        "status": "Copy status",
+        "anyStatus": "Any status"
+      },
+      "list": {
+        "loadError": "The copies couldn't be loaded.",
+        "noMatches": "No copies with this status",
+        "emptyTitle": "No copies to show",
+        "emptyDescription": "Copies on your campuses, and those all campuses share, appear here."
+      },
+      "form": {
+        "createTitle": "Add copy",
+        "editTitle": "Edit copy",
+        "accessionNo": "Accession number",
+        "accessionHint": "Leave blank to use the next number.",
+        "barcode": "Barcode",
+        "campus": "Campus",
+        "campusesLoadError": "The campuses couldn't be loaded.",
+        "shelf": "Shelf",
+        "condition": "Condition",
+        "status": "Status",
+        "issuedHint": "This copy is on loan. Its status changes when it is returned.",
+        "purchaseDate": "Purchase date",
+        "purchasePrice": "Purchase price",
+        "priceInvalid": "Enter an amount with up to two decimal places."
+      }
+    },
+    "desk": {
+      "title": "Lending desk",
+      "summary": "Issue and return books with a barcode scanner or the keyboard.",
+      "copyCode": "Copy barcode or accession number",
+      "lookingUp": "Looking it up",
+      "scanAgain": "That scan was not used. Scan it again.",
+      "noCopy": "No copy has this barcode or accession number.",
+      "noAccess": "The desk is not open to you",
+      "noAccessDescription": "Issuing and returning also need permission to view books, members and loans. Ask your administrator.",
+      "issue": {
+        "title": "Issue",
+        "memberNo": "Member number",
+        "findMember": "Find member",
+        "noMember": "No member has this number.",
+        "nextMember": "Next member",
+        "submit": "Issue",
+        "submitting": "Issuing the book",
+        "dueOn": "Different due date",
+        "dueOnHint": "Leave blank for the member's usual loan period.",
+        "dueDateRequired": "Choose the due date this reason is for, or clear the reason.",
+        "overrideReason": "Reason for the date",
+        "reasonRequired": "Say why this due date is different.",
+        "done": "Issued {number}, due {due}."
+      },
+      "return": {
+        "title": "Return",
+        "findLoan": "Find loan",
+        "notOnLoan": "This copy is not on loan.",
+        "due": "Due {due}",
+        "condition": "Condition",
+        "conditionRequired": "Choose the condition the book came back in.",
+        "damagedHint": "A book returned damaged gets a damage fine for you to price in Fines.",
+        "submit": "Return book",
+        "submitting": "Returning the book",
+        "scanAnother": "Scan another copy",
+        "done": "Returned {number}."
+      }
+    },
+    "loans": {
+      "title": "Loans",
+      "summary": "Every book lent, who has it and when it is due.",
+      "status": {
+        "issued": "On loan",
+        "overdue": "Overdue",
+        "returned": "Returned",
+        "lost": "Lost"
+      },
+      "columns": {
+        "book": "Book",
+        "member": "Member",
+        "issued": "Issued",
+        "due": "Due",
+        "returned": "Returned",
+        "renewals": "Renewals",
+        "status": "Status"
+      },
+      "filters": {
+        "status": "Loan status",
+        "anyStatus": "Any status"
+      },
+      "list": {
+        "caption": "Library loans",
+        "loadError": "The loans couldn't be loaded.",
+        "emptyTitle": "No loans yet",
+        "emptyDescription": "Books issued at the lending desk appear here."
+      },
+      "actions": {
+        "renew": "Renew",
+        "renewRow": "Renew {title}, {number}",
+        "markLost": "Mark lost",
+        "markLostRow": "Mark lost {title}, {number}",
+        "assess": "Add fine",
+        "assessRow": "Add fine for {title}, {number}"
+      },
+      "renew": {
+        "title": "Renew {title}?",
+        "description": "Due {due} now. The new loan period runs from today.",
+        "done": "Loan renewed. Now due {due}."
+      },
+      "lost": {
+        "title": "Mark {title} as lost?",
+        "studentDescription": "The loan ends and the copy leaves the shelves. The student gets a pending fine at the copy's purchase price, which you can change before posting it.",
+        "staffDescription": "The loan ends and the copy leaves the shelves. Staff loans are never fined.",
+        "done": "Loan marked lost."
+      }
+    },
+    "members": {
+      "title": "Members",
+      "summary": "The students and staff who may borrow, and how much each may hold.",
+      "saved": "Member saved.",
+      "created": "{name} is now member {number}.",
+      "type": {
+        "student": "Student",
+        "staff": "Staff"
+      },
+      "status": {
+        "active": "Active",
+        "suspended": "Suspended",
+        "closed": "Closed"
+      },
+      "columns": {
+        "name": "Name",
+        "number": "Member number",
+        "type": "Type",
+        "maxBooks": "Books allowed",
+        "maxLoanDays": "Loan days",
+        "joined": "Joined",
+        "status": "Status"
+      },
+      "filters": {
+        "type": "Member type",
+        "anyType": "Any type",
+        "status": "Member status",
+        "anyStatus": "Any status"
+      },
+      "list": {
+        "caption": "Library members",
+        "searchPlaceholder": "Search name or member number",
+        "loadError": "The members couldn't be loaded.",
+        "emptyTitle": "No members yet",
+        "emptyDescription": "Students and staff added as members appear here."
+      },
+      "actions": {
+        "create": "Add member",
+        "edit": "Edit limits",
+        "editRow": "Edit limits for {name}",
+        "suspendRow": "Suspend {name}",
+        "reinstateRow": "Reinstate {name}",
+        "loansRow": "Loans of {name}",
+        "finesRow": "Fines of {name}"
+      },
+      "suspend": {
+        "title": "Suspend {name}?",
+        "description": "They can't borrow until they are reinstated. Books they already have stay on loan.",
+        "confirm": "Suspend",
+        "done": "Member suspended."
+      },
+      "reinstate": {
+        "title": "Reinstate {name}?",
+        "description": "They can borrow again, within their limits.",
+        "confirm": "Reinstate",
+        "done": "Member reinstated."
+      },
+      "form": {
+        "createTitle": "Add member",
+        "editTitle": "Limits for {name}",
+        "type": "Member type",
+        "maxBooks": "Books allowed at once",
+        "maxLoanDays": "Loan period (days)",
+        "limitHint": "Leave blank for the limit in the library settings."
+      }
+    },
+    "fines": {
+      "title": "Library fines",
+      "summary": "Overdue, damage and lost-book fines, before and after they go to Fees & Finance.",
+      "saved": "Fine saved.",
+      "accruing": "Not final yet. It can be changed, posted or waived once the book is returned or marked lost.",
+      "unpriced": "No amount yet. Set one to post this fine.",
+      "viewInFees": "View in fees",
+      "viewInFeesRow": "View in fees: {name}",
+      "type": {
+        "overdue": "Overdue",
+        "lost": "Lost book",
+        "damage": "Damage"
+      },
+      "status": {
+        "pending": "Pending",
+        "posted": "Posted",
+        "paid": "Paid",
+        "waived": "Waived"
+      },
+      "columns": {
+        "member": "Member",
+        "book": "Book",
+        "type": "Type",
+        "amount": "Amount",
+        "raised": "Raised",
+        "status": "Status"
+      },
+      "filters": {
+        "status": "Fine status",
+        "anyStatus": "Any status",
+        "type": "Fine type",
+        "anyType": "Any type"
+      },
+      "list": {
+        "caption": "Library fines",
+        "loadError": "The fines couldn't be loaded.",
+        "emptyTitle": "No fines yet",
+        "emptyDescription": "Fines for overdue, damaged and lost books appear here."
+      },
+      "actions": {
+        "edit": "Edit amount",
+        "editRow": "Edit amount for {title}, {name}",
+        "post": "Post",
+        "postRow": "Post fine for {title}, {name}",
+        "waive": "Waive",
+        "waiveRow": "Waive fine for {title}, {name}"
+      },
+      "form": {
+        "amount": "Amount",
+        "amountInvalid": "Enter an amount above 0 with up to two decimal places."
+      },
+      "assess": {
+        "title": "Add a fine for {title}",
+        "damage": "{name} returned this copy. Charge them for the damage.",
+        "submit": "Add fine"
+      },
+      "edit": {
+        "title": "Fine for {name}",
+        "description": "The amount can change until the fine is posted.",
+        "submit": "Save amount"
+      },
+      "post": {
+        "title": "Post the fine for {name}?",
+        "description": "{amount} goes to Fees & Finance for the student's next invoice. After that it can only be changed there.",
+        "done": "Fine sent to Fees & Finance."
+      },
+      "waive": {
+        "title": "Waive the fine for {name}",
+        "description": "The student no longer owes it. The reason is kept on the record.",
+        "reason": "Reason",
+        "done": "Fine waived."
+      }
+    },
+    "categories": {
+      "title": "Categories",
+      "summary": "The subjects and genres titles are grouped under.",
+      "saved": "Category saved.",
+      "deleteDescription": "A category that has subcategories or titles can't be deleted.",
+      "optionsLoadError": "The categories couldn't be loaded.",
+      "parentsLoadError": "The parent category names couldn't be loaded.",
+      "nameUnavailable": "Name unavailable",
+      "actions": {
+        "create": "Add category"
+      },
+      "columns": {
+        "name": "Name",
+        "parent": "Parent category",
+        "description": "Description"
+      },
+      "filters": {
+        "parent": "Parent category",
+        "anyParent": "Any parent"
+      },
+      "list": {
+        "caption": "Book categories",
+        "searchPlaceholder": "Search categories",
+        "loadError": "The categories couldn't be loaded.",
+        "emptyTitle": "No categories yet",
+        "emptyDescription": "Categories added to the library appear here."
+      },
+      "form": {
+        "createTitle": "Add category",
+        "editTitle": "Edit category",
+        "name": "Name",
+        "parent": "Parent category",
+        "noParent": "None (top level)",
+        "description": "Description"
+      }
+    },
+    "import": {
+      "action": "Import",
+      "title": "Import titles",
+      "description": "Upload a CSV or XLSX file with one title per row. Each row is saved on its own: the good rows are added even when others fail. A row whose title is already in the catalogue adds a copy only when it has an accession number."
+    },
+    "export": {
+      "label": "Export the titles listed",
+      "button": "Export {format}",
+      "exporting": "Exporting {format}…",
+      "checkStatus": "Check {format} export",
+      "success": "Catalogue exported.",
+      "startFailed": "The export could not be started.",
+      "downloadFailed": "The export file could not be downloaded.",
+      "timedOut": "The export is taking longer than expected. Try again in a moment.",
+      "failed": "The export failed."
+    },
+    "merge": {
+      "action": "Merge into another title",
+      "title": "Merge duplicate title",
+      "description": "Use this when one book is in the catalogue twice. Choose the title to keep: this one's copies move to it.",
+      "source": "Title to remove: <name>{title}</name>",
+      "kept": "Title to keep: <name>{title}</name>",
+      "chooseKept": "Choose the title to keep",
+      "changeKept": "Choose another title",
+      "searchKept": "Search title, author or ISBN",
+      "searchFailed": "The titles couldn't be searched.",
+      "moreMatches": "Only the first {shown, plural, one {match is} other {# matches are}} shown. Type more to narrow the search.",
+      "consequence": "Every copy of \"{source}\" moves to \"{kept}\" with its loans and fines ({count, plural, =0 {it holds no copies now} one {it holds # copy now} other {it holds # copies now}}, not counting lost and withdrawn ones, which move too). \"{source}\" is then deleted, and the details of \"{kept}\" don't change. This can't be undone.",
+      "confirm": "Merge titles",
+      "merging": "Merging",
+      "merged": "Titles merged into {kept}."
+    },
+    "labels": {
+      "pickCopy": "Pick copy {number} for a label",
+      "selectPage": "Pick every copy listed here for labels",
+      "selected": "{count, plural, one {# copy picked for labels} other {# copies picked for labels}}",
+      "print": "Print labels",
+      "printing": "Making the labels…",
+      "checkStatus": "Check the labels",
+      "clear": "Clear picks",
+      "overLimit": "One label sheet takes up to {limit, number} copies. {extra, plural, one {Clear # copy} other {Clear # copies}} to print.",
+      "success": "{count, plural, one {Label sheet with # copy downloaded.} other {Label sheet with # copies downloaded.}}",
+      "startFailed": "The labels could not be started.",
+      "downloadFailed": "The label sheet could not be downloaded.",
+      "timedOut": "The labels are taking longer than expected. Try again in a moment.",
+      "failed": "The labels could not be made."
+    },
+    "ask": {
+      "modes": {
+        "label": "How to find titles",
+        "browse": "Search and filters",
+        "ask": "Ask a question"
+      },
+      "label": "What are you looking for?",
+      "placeholder": "Books on space for beginners that are on the shelf",
+      "namesHint": "The question goes to an AI service as you type it, so don't include people's names.",
+      "submit": "Ask",
+      "searching": "Searching…",
+      "failed": "The question couldn't be answered. Try again.",
+      "searchStillWorks": "You can still use search and filters.",
+      "fallback": "AI couldn't read this question, so these are the titles that contain its words. Fewer words may find more.",
+      "budgetWarning": "The school is close to its AI usage limit for this month, or has reached it.",
+      "resultCount": "{count, plural, =0 {No titles found} one {# title found} other {# titles found}}",
+      "firstResults": "Showing the first {shown, number} of {total, number} titles. Ask a narrower question, or use search and filters, to see the others.",
+      "resultsLabel": "Titles found",
+      "emptyTitle": "No titles match",
+      "emptyDescription": "Ask in other words, or use search and filters.",
+      "filters": {
+        "label": "Read as",
+        "search": "Words: {text}",
+        "category": "Category: {name}",
+        "unknownCategory": "One category",
+        "language": "Language: {language}",
+        "available": "Has an available copy",
+        "unavailable": "No available copy",
+        "none": "The question gave no filters."
+      }
+    },
+    "stockAudits": {
+      "title": "Stock audits",
+      "summary": "Check what is on the shelves against the catalogue.",
+      "wholeSchool": "Whole school",
+      "everyCategory": "Every category",
+      "actions": {
+        "start": "Start audit",
+        "backToList": "All stock audits"
+      },
+      "status": {
+        "open": "Open",
+        "closed": "Closed"
+      },
+      "columns": {
+        "campus": "Campus",
+        "category": "Category",
+        "status": "Status",
+        "startedAt": "Started",
+        "closedAt": "Closed",
+        "missing": "Missing"
+      },
+      "filters": {
+        "anyStatus": "Any status",
+        "anyCampus": "Any campus",
+        "anyCategory": "Any category"
+      },
+      "list": {
+        "caption": "Stock audits",
+        "loadError": "The stock audits couldn't be loaded.",
+        "emptyTitle": "No stock audits yet",
+        "emptyDescription": "Audits of the library's shelves appear here."
+      },
+      "start": {
+        "description": "Choose what to check. You can leave an audit open and come back to it.",
+        "campusHint": "An audit of one campus leaves out the copies all campuses share.",
+        "categoryHint": "A category includes its subcategories.",
+        "confirm": "Start",
+        "starting": "Starting",
+        "started": "Stock audit started."
+      },
+      "detail": {
+        "title": "{campus}, {category}",
+        "started": "Started {started}",
+        "closed": "Started {started}, closed {closed}",
+        "notFoundTitle": "Stock audit not found",
+        "notFoundDescription": "It doesn't exist, or you can't view it.",
+        "loadError": "The stock audit couldn't be loaded."
+      },
+      "scan": {
+        "title": "Scan copies",
+        "label": "Barcode or accession number",
+        "hint": "Select the field, then scan a copy or type its number and press Enter. Scans are saved one at a time. Below are a count of those still waiting and a list of any that weren't recorded.",
+        "ready": "Ready to scan",
+        "notReady": "Not ready to scan",
+        "waiting": "{count, plural, one {# scan is waiting to be saved. Keep this page open.} other {# scans are waiting to be saved. Keep this page open.}}",
+        "submit": "Record",
+        "failed": "The scan wasn't saved. Scan the copy again.",
+        "outcomes": {
+          "new": "Recorded",
+          "repeat": "Already scanned"
+        },
+        "unrecorded": {
+          "label": "Not recorded",
+          "hint": "These scans don't count yet. Scan each copy again, or dismiss it.",
+          "dismiss": "Dismiss {code}"
+        },
+        "recorded": "{count, plural, one {# copy recorded since you opened this page} other {# copies recorded since you opened this page}}",
+        "recentLabel": "Latest copies recorded"
+      },
+      "differences": {
+        "title": "Differences",
+        "tabsLabel": "Lists of copies",
+        "tab": "{name} ({count, number})",
+        "kinds": {
+          "missing": "Missing",
+          "unexpected": "Unexpected",
+          "onLoan": "On loan"
+        },
+        "hints": {
+          "missing": "Copies that should be on the shelf and have no scan.",
+          "unexpected": "Copies that were scanned but don't belong in this audit, or that the catalogue has as lost, withdrawn or on loan.",
+          "onLoan": "Copies on loan with no scan. They don't count as missing."
+        },
+        "statusNow": "Status now",
+        "loadError": "The list couldn't be loaded.",
+        "emptyTitle": "No copies in this list",
+        "emptyDescription": "Nothing to check here."
+      },
+      "marks": {
+        "label": "When the audit closes, copy {number}",
+        "leave": "Leave as it is",
+        "lost": "Mark lost",
+        "withdrawn": "Mark withdrawn"
+      },
+      "close": {
+        "title": "Close the audit",
+        "hint": "Choose what happens to each copy in the Missing list, then close. Copies you don't choose for stay as they are.",
+        "marked": "Choices made",
+        "markedCopy": "{number}: {mark}",
+        "overLimit": {
+          "lost": "One close marks up to {limit, number} copies as lost. Set {extra, plural, one {# copy} other {# copies}} back to \"Leave as it is\", close, and then change their status in the catalogue.",
+          "withdrawn": "One close marks up to {limit, number} copies as withdrawn. Set {extra, plural, one {# copy} other {# copies}} back to \"Leave as it is\", close, and then change their status in the catalogue."
+        },
+        "action": "Close audit",
+        "confirmTitle": "Close this stock audit?",
+        "blocked": {
+          "waiting": "{count, plural, one {# scan is waiting to be saved.} other {# scans are waiting to be saved.}} You can close the audit once none are.",
+          "unrecorded": "{count, plural, one {# scan wasn't recorded, so its copy counts as missing.} other {# scans weren't recorded, so their copies count as missing.}} Scan each one again or dismiss it before you close the audit."
+        },
+        "confirmDescription": "A closed audit can't be opened again. For the missing copies:",
+        "checking": "Reading the missing copies…",
+        "checkFailed": "The missing copies couldn't be read, so the audit can't be closed yet.",
+        "outdated": "{count, plural, one {# choice was removed, because its copy is} other {# choices were removed, because their copies are}} no longer missing: {numbers}. Your other choices are kept.",
+        "counts": {
+          "lost": "{count, plural, one {# copy is marked lost} other {# copies are marked lost}}",
+          "withdrawn": "{count, plural, one {# copy is marked withdrawn} other {# copies are marked withdrawn}}",
+          "left": "{count, plural, one {# copy is left as it is} other {# copies are left as they are}}"
+        },
+        "closed": "Stock audit closed."
+      },
+      "result": {
+        "title": "Result",
+        "hidden": "Only someone with access to every campus sees the totals of a whole-school audit. The lists below hold the copies you can view.",
+        "expected": "Expected, loans included",
+        "scanned": "Scanned",
+        "missing": "Missing",
+        "unexpected": "Unexpected",
+        "onLoan": "On loan",
+        "markedLost": "Marked lost",
+        "markedWithdrawn": "Marked withdrawn"
+      }
+    },
+    "reports": {
+      "title": "Library reports",
+      "summary": "Loans, overdue books, use of the collection and stock audits.",
+      "tabsLabel": "Reports",
+      "loading": "Loading the report",
+      "loadError": "The report couldn't be loaded.",
+      "emptyDescription": "Nothing matches these filters. Try other dates, or clear a filter.",
+      "noAccess": {
+        "title": "No reports to show",
+        "description": "You don't have permission to view library reports."
+      },
+      "invalid": {
+        "title": "Check the dates",
+        "description": "Choose both dates, or neither, and end on or after the start."
+      },
+      "kinds": {
+        "circulation": "Circulation",
+        "overdue": "Overdue loans",
+        "utilization": "Use of the collection",
+        "stockAudit": "Stock audits"
+      },
+      "form": {
+        "label": "Report filters",
+        "view": "Titles listed",
+        "from": "From",
+        "to": "To",
+        "campus": "Campus",
+        "anyCampus": "Any campus",
+        "category": "Category",
+        "anyCategory": "Any category",
+        "member": "Borrower type",
+        "anyMember": "Any borrower",
+        "class": "Class",
+        "anyClass": "Any class",
+        "classesLoadError": "The classes couldn't be loaded.",
+        "defaultPeriod": "With no dates, the report covers the last {days, number} days, today included."
+      },
+      "views": {
+        "mostIssued": "Most borrowed first",
+        "leastIssued": "Least borrowed first",
+        "idle": "Never borrowed in the period"
+      },
+      "ageing": {
+        "days1To7": "1 to 7 days late",
+        "days8To30": "8 to 30 days late",
+        "days31Plus": "31 or more days late"
+      },
+      "columns": {
+        "month": "Month",
+        "memberType": "Borrower type",
+        "classNow": "Class now",
+        "issues": "Issued",
+        "returns": "Returned",
+        "lost": "Lost",
+        "renewals": "Renewals of loans issued",
+        "title": "Title",
+        "campus": "Campus",
+        "member": "Borrower",
+        "memberNo": "Member number",
+        "issuedOn": "Issued on",
+        "dueOn": "Due on",
+        "daysLate": "Days late",
+        "ageing": "Lateness",
+        "pendingFines": "Pending fines",
+        "category": "Category",
+        "copiesHeld": "Copies held",
+        "closedOn": "Closed on",
+        "expected": "Expected",
+        "scanned": "Scanned",
+        "missing": "Missing",
+        "markedLost": "Marked lost",
+        "markedWithdrawn": "Marked withdrawn",
+        "lossRate": "Missing share"
+      },
+      "totals": {
+        "title": "Totals",
+        "fine": "{amount} ({count, plural, one {# fine} other {# fines}})",
+        "overdueLoans": "Overdue loans",
+        "finesPending": "Fines pending",
+        "finesPosted": "Fines sent to fees",
+        "finesPaid": "Fines paid",
+        "finesWaived": "Fines waived",
+        "finesNote": "The fines cover every library fine these filters match, on returned and lost books too.",
+        "totalIssues": "Loans issued",
+        "titlesIssued": "Titles borrowed",
+        "idleTitles": "Titles never borrowed",
+        "titlesInStock": "Titles in stock",
+        "copiesInStock": "Copies in stock",
+        "activeStudents": "Active students in a class",
+        "activeStudentIssues": "Loans to those students",
+        "issuesPerStudent": "Loans per active student",
+        "audits": "Audits closed"
+      }
+    },
+    "settings": {
+      "title": "Library settings",
+      "summary": "Loan limits, overdue fines, reminders and numbering for the whole school.",
+      "readOnly": "You can view these settings but not change them.",
+      "loadError": "The library settings couldn't be loaded.",
+      "saved": "Library settings saved.",
+      "savedWithLaterEdits": "Library settings saved. The changes you made during the save are not saved yet.",
+      "loans": {
+        "title": "Loans",
+        "studentMaxBooks": "Books per student",
+        "staffMaxBooks": "Books per staff member",
+        "studentLoanDays": "Student loan period (days)",
+        "staffLoanDays": "Staff loan period (days)",
+        "maxRenewals": "Renewals allowed",
+        "reminders": "Reminders (days before due)",
+        "remindersHint": "Up to {max, number} numbers separated by commas; 0 is the due date. Leave blank for none."
+      },
+      "fines": {
+        "title": "Overdue fines",
+        "rate": "Fine per day",
+        "rateHint": "Charged to students only. 0 charges nobody.",
+        "graceDays": "Grace period (days)",
+        "cap": "Highest overdue fine",
+        "capHint": "Leave blank for no limit.",
+        "threshold": "Stop borrowing at unpaid fines of",
+        "thresholdHint": "Leave blank to never stop borrowing.",
+        "feeHead": "Fee head for fines",
+        "feeHeadOption": "{name} ({code})",
+        "noFeeHead": "None",
+        "noFeeHeadsHint": "No active fee head in the fine category is available.",
+        "feeHeadUnavailable": "Current fee head (unavailable)",
+        "noFeeHeadWarning": "Fines will be recorded, but they can't be sent to Fees & Finance until you choose a fee head.",
+        "unavailableWarning": "The saved fee head is no longer available, so fines can't be sent to Fees & Finance. Saving keeps it unless you choose another."
+      },
+      "numbers": {
+        "title": "Numbering",
+        "accession": "Accession number pattern",
+        "member": "Member number pattern",
+        "hint": "Text around one {token}, such as {example}. Numbers already given don't change."
+      },
+      "validation": {
+        "wholeNumber": "Enter a whole number from {min, number} to {max, number}.",
+        "rate": "Enter 0 or an amount with up to two decimal places.",
+        "limit": "Leave blank, or enter an amount above 0 with up to two decimal places.",
+        "reminders": "Enter up to {count, number} whole numbers from {min, number} to {max, number}, separated by commas.",
+        "pattern": "Use one {token} and no other braces, in up to {limit, number} characters, such as {example}."
+      }
+    }
+  },
+  "certificates": {
+    "changedElsewhere": {
+      "notice": "This draft was changed somewhere else after you opened it. Saving replaces those changes. Loading them drops yours.",
+      "load": "Load the changes"
+    },
+    "nav": {
+      "label": "Certificates sections",
+      "documents": "Documents",
+      "approvals": "Approvals",
+      "templates": "Templates",
+      "settings": "Settings",
+      "registry": "Registry",
+      "reports": "Reports"
+    },
+    "documents": {
+      "title": "Documents",
+      "summary": "Certificates and letters being prepared, from draft to issue.",
+      "nameWithPerson": "{template} for {person}",
+      "requestedInPortal": "Requested from portal",
+      "preparedByOffice": "Prepared by the office",
+      "actions": {
+        "prepare": "Prepare document",
+        "prepareMany": "Prepare for a group",
+        "edit": "Edit",
+        "submit": "Submit for approval",
+        "reassign": "Reassign step",
+        "cancel": "Cancel document",
+        "issue": "Issue certificate"
+      },
+      "status": {
+        "draft": "Draft",
+        "pending_approval": "Waiting for approval",
+        "approved": "Approved",
+        "issued": "Issued",
+        "rejected": "Rejected",
+        "cancelled": "Cancelled"
+      },
+      "fields": {
+        "document": "Document",
+        "person": "Person",
+        "status": "Status",
+        "createdAt": "Prepared on",
+        "updatedAt": "Last changed",
+        "category": "Category",
+        "subject": "About",
+        "source": "Source",
+        "purpose": "Purpose",
+        "approvedAt": "Approved on"
+      },
+      "list": {
+        "caption": "Prepared documents",
+        "loadError": "The documents couldn't be loaded.",
+        "allStatuses": "All",
+        "moreStatuses": "More statuses",
+        "search": "Search documents",
+        "searchPlaceholder": "Name, admission or employee number",
+        "clearSearch": "Clear search",
+        "allCategories": "All categories",
+        "allSubjects": "All subjects",
+        "allSources": "All sources",
+        "noMatches": "Nothing matches these filters",
+        "noMatchesDescription": "Change or clear the filters to see more.",
+        "emptyTitle": "No documents yet",
+        "emptyDescription": "Prepare one from an active template.",
+        "rowActions": "Actions for {document}",
+        "openRow": "Open {document}",
+        "selectAll": "Select every document on this page that can be submitted or issued",
+        "selectRow": "Select {document}",
+        "selected": "{count} selected, at most {max} at a time"
+      },
+      "missing": {
+        "badge": "{count, plural, one {# field to fill} other {# fields to fill}}",
+        "notice": "{count, plural, one {A required field is blank: {fields}.} other {Required fields are blank: {fields}.}} The document can't be submitted until they are filled.",
+        "inRecord": "Blank in the person's record: {fields}. Correct the record, then save this draft to read it again."
+      },
+      "form": {
+        "template": "Template",
+        "chooseTemplate": "Choose a template",
+        "templateInLanguage": "{name} ({language})",
+        "noTemplates": "No active template can be used here. Activate one under Templates first.",
+        "templatesFailed": "The templates couldn't be loaded.",
+        "purpose": "Purpose",
+        "purposePrinted": "Printed on the document.",
+        "purposeKept": "Kept with the document. This template doesn't print it.",
+        "purposeSeenByFamily": "The family that asked for it will see this.",
+        "stillBlank": "Still blank. The document needs this before it can be submitted."
+      },
+      "prepare": {
+        "title": "Prepare a document",
+        "description": "This saves a draft. You can preview it before you submit it.",
+        "student": "Student",
+        "staff": "Staff member",
+        "aboutNobody": "This template isn't about a student or staff member.",
+        "submit": "Save draft",
+        "submitting": "Saving the draft",
+        "done": "Draft saved.",
+        "personNotFound": "You can't prepare a document for this person, or their record is gone."
+      },
+      "edit": {
+        "title": "Edit draft",
+        "description": "Saving also reads the person's record again, so the draft has their latest details.",
+        "done": "Draft updated."
+      },
+      "submit": {
+        "title": "Submit for approval?",
+        "description": "{document} can't be edited after this.",
+        "confirm": "Submit",
+        "result": {
+          "approved": "Approved. This template needs no approval.",
+          "sent": "Sent for approval.",
+          "sentSkipping": "Sent for approval. Steps nobody could take were skipped."
+        }
+      },
+      "cancel": {
+        "title": "Cancel this document?",
+        "introDraft": "The draft can't be used after this. A reason is optional.",
+        "introSubmitted": "It can't be approved or issued after this. Say why.",
+        "introPortal": "The family that asked for it will see your reason.",
+        "reason": "Reason",
+        "confirm": "Cancel document",
+        "done": "Document cancelled."
+      },
+      "reassign": {
+        "title": "Reassign this step",
+        "description": "{document}. Only the person you choose can then decide the current step.",
+        "descriptionStep": "{document}. Only the person you choose can then decide step {level} of {total}.",
+        "assignee": "New approver",
+        "choose": "Choose a person",
+        "assigneeRequired": "Choose who will decide this step.",
+        "unnamed": "A person with no name on record",
+        "approversFailed": "The people who can decide this step couldn't be loaded.",
+        "reason": "Reason (optional)",
+        "reasonHint": "Shown with the step until it is decided.",
+        "preparer": "You prepared this document, so you can reassign it only when nobody else can decide this step.",
+        "nobody": "Nobody can be given this step. Someone else must be allowed to approve certificates first.",
+        "notWaiting": "This document is no longer waiting for approval.",
+        "submit": "Reassign",
+        "submitting": "Reassigning",
+        "done": "Step reassigned."
+      },
+      "detail": {
+        "title": "Document",
+        "loadError": "The document couldn't be loaded.",
+        "rejected": "Rejected: {reason}",
+        "cancelled": "Cancelled: {reason}",
+        "cancelledNoReason": "Cancelled. No reason was given.",
+        "printed": "What it prints",
+        "noApprovalNeeded": "Approved when it was submitted: this template needs no approval."
+      },
+      "bulkResult": {
+        "notDone": "{count, plural, one {# document was left as it was.} other {# documents were left as they were.}}",
+        "notDoneLabel": "Documents left as they were",
+        "notFound": "This document is gone, or you can no longer see it."
+      },
+      "bulkSubmit": {
+        "open": "Submit selected",
+        "title": "{count, plural, one {Submit # draft for approval?} other {Submit # drafts for approval?}}",
+        "description": "They can't be edited after this. A draft that can't be submitted stays as it is, with the reason.",
+        "confirm": "Submit",
+        "sent": "{count, plural, one {# document sent for approval.} other {# documents sent for approval.}}",
+        "approved": "{count, plural, one {# document approved: its template needs no approval.} other {# documents approved: their templates need no approval.}}",
+        "mixed": "{sent} sent for approval and {approved} approved at once, as their templates need no approval."
+      },
+      "bulkPrepare": {
+        "title": "Prepare for a group",
+        "description": "This saves one draft for each person. It runs in the background.",
+        "target": "Prepare for",
+        "targets": {
+          "section_id": "A section",
+          "class_id": "A whole class",
+          "student_ids": "Chosen students",
+          "department_id": "A department",
+          "staff_ids": "Chosen staff"
+        },
+        "class": "Class",
+        "chooseClass": "Choose a class",
+        "section": "Section",
+        "chooseSection": "Choose a section",
+        "department": "Department",
+        "chooseDepartment": "Choose a department",
+        "students": "Students",
+        "staff": "Staff",
+        "optionsFailed": "This list couldn't be loaded. Close this and try again.",
+        "submit": "Prepare drafts",
+        "starting": "Starting",
+        "nobody": "There is nobody here you can prepare a document for.",
+        "running": "Preparing drafts: {progress}% done.",
+        "progressLabel": "Drafts prepared",
+        "canClose": "You can close this. The drafts will still be prepared.",
+        "background": "Drafts are being prepared for a group.",
+        "showProgress": "Show progress",
+        "showResult": "Show result",
+        "dismiss": "Dismiss",
+        "stalled": "This is taking longer than usual. It may still be running.",
+        "checkAgain": "Check again",
+        "pollRefused": "The progress can't be shown. Check the list for the new drafts.",
+        "failed": "The drafts couldn't all be prepared. Check the list before you try again.",
+        "madeBeforeFailing": "{count, plural, one {# draft was prepared before it stopped.} other {# drafts were prepared before it stopped.}}",
+        "made": "{count, plural, =0 {No drafts were prepared.} one {# draft prepared.} other {# drafts prepared.}}",
+        "leftOut": "{count, plural, one {# person was left out.} other {# people were left out.}}",
+        "leftOutLabel": "People left out",
+        "noReason": "No reason was given.",
+        "showMore": "Show more ({count} left)",
+        "unnamedStudent": "A student whose name couldn't be loaded",
+        "unnamedStaff": "A staff member whose name couldn't be loaded"
+      },
+      "issue": {
+        "title": "Issue this certificate?",
+        "description": "{document} gets its number now and can't be edited after this.",
+        "expiresAt": "Valid until (optional)",
+        "expiresAtHint": "The last day it is valid. Leave it blank for a certificate that doesn't expire.",
+        "noTimeZone": "An expiry date can't be set: the school's time zone couldn't be read.",
+        "invalidDate": "Enter a valid date.",
+        "confirm": "Issue",
+        "submitting": "Issuing"
+      },
+      "bulkIssue": {
+        "open": "Issue selected",
+        "title": "{count, plural, one {Issue # certificate?} other {Issue # certificates?}}",
+        "documentsLabel": "Documents to issue",
+        "description": "Each gets its number now and has no expiry date. To set one, issue that document by itself. A document that can't be issued stays as it is, with the reason.",
+        "confirm": "Issue",
+        "done": "{count, plural, one {# certificate issued. Its PDF will be in the registry.} other {# certificates issued. Their PDFs will be in the registry.}}"
+      }
+    },
+    "approvals": {
+      "title": "Approvals",
+      "summary": "Certificates and letters waiting for your decision, the oldest first.",
+      "noLongerYours": "This document no longer waits for your decision. It may already have been decided.",
+      "noteTooLong": "Keep this to 500 characters or fewer.",
+      "list": {
+        "caption": "Documents waiting for your decision",
+        "emptyTitle": "Nothing is waiting for you",
+        "emptyDescription": "A document appears here when you can decide its current step.",
+        "step": "Step",
+        "stepOf": "{level} of {total}",
+        "decision": "Decision",
+        "selectAll": "Select every document on this page"
+      },
+      "approve": {
+        "row": "Approve {document}",
+        "title": "Approve this document?",
+        "description": "{document}. This approves the current step. Any later step still needs its own approval.",
+        "note": "Note (optional)",
+        "noteHint": "Shown with this step to anyone who can open the document.",
+        "submit": "Approve",
+        "submitting": "Approving",
+        "done": {
+          "nextStep": "Step approved. The document now waits for the next one.",
+          "approved": "Document approved.",
+          "issued": "Document approved and issued."
+        }
+      },
+      "reject": {
+        "row": "Reject {document}",
+        "title": "Reject this document?",
+        "description": "{document}. This is final: a rejected document can't be submitted again.",
+        "reason": "Reason",
+        "reasonHint": "Shown to anyone who can open the document.",
+        "reasonHintPortal": "The family that asked for it will see your reason.",
+        "reasonRequired": "Say why you are rejecting it.",
+        "submit": "Reject",
+        "submitting": "Rejecting",
+        "done": "Document rejected."
+      },
+      "bulk": {
+        "open": "Approve selected",
+        "title": "{count, plural, one {Approve # document?} other {Approve # documents?}}",
+        "description": "This approves the current step of each. One that can't be approved stays as it is, with the reason.",
+        "noteHint": "The same note is kept with each document.",
+        "approved": "{count, plural, one {# document approved.} other {# documents approved.}}",
+        "nextStep": "{count, plural, one {# step approved. Its document now waits for the next step.} other {# steps approved. Their documents now wait for the next step.}}",
+        "mixed": "{finished} approved, and {waiting} now waiting for the next step."
+      }
+    },
+    "templates": {
+      "title": "Certificate templates",
+      "summary": "The wording, layout and approval rules each certificate is made from.",
+      "newTitle": "New certificate template",
+      "newSummary": "It is saved as a draft. Nobody can use it until it is activated.",
+      "identityFixed": "The code, category, subject and language can't change once a template is created.",
+      "unsavedNote": "Save your changes before you preview, activate or deactivate this draft.",
+      "readOnlyNote": "Only a draft can be edited, so a change needs a new version.",
+      "created": "Draft created.",
+      "saved": "Draft saved.",
+      "versionStarted": "Version {version} is ready to edit.",
+      "loadError": "The template couldn't be loaded.",
+      "notFound": {
+        "title": "Template not found",
+        "description": "It may have been removed, or the link is wrong."
+      },
+      "createDenied": {
+        "title": "You can't create templates",
+        "description": "Ask a school admin to give you that permission."
+      },
+      "actions": {
+        "create": "New template",
+        "edit": "Edit",
+        "view": "View",
+        "back": "All templates",
+        "save": "Save draft",
+        "createDraft": "Create draft",
+        "activate": "Activate",
+        "deactivate": "Deactivate",
+        "newVersion": "Create new version",
+        "replace": "Replace"
+      },
+      "list": {
+        "caption": "Certificate templates",
+        "loadError": "The templates couldn't be loaded.",
+        "search": "Search templates",
+        "searchPlaceholder": "Name or code",
+        "clearSearch": "Clear search",
+        "allStatuses": "All statuses",
+        "allCategories": "All categories",
+        "allSubjects": "All subjects",
+        "noMatches": "Nothing matches these filters",
+        "noMatchesDescription": "Change or clear the filters to see more.",
+        "emptyTitle": "No templates yet",
+        "emptyDescription": "Create one from a built-in starter or write your own.",
+        "nameMeta": "{code} · version {version} · {locale}",
+        "editRow": "Edit {name}, version {version}",
+        "viewRow": "View {name}, version {version}"
+      },
+      "status": {
+        "draft": "Draft",
+        "active": "Active",
+        "superseded": "Replaced",
+        "deactivated": "Deactivated"
+      },
+      "category": {
+        "bonafide": "Bonafide certificate",
+        "transfer_certificate": "Transfer certificate",
+        "character_certificate": "Character certificate",
+        "staff_experience_letter": "Experience letter",
+        "staff_appointment_letter": "Appointment letter",
+        "staff_noc": "No-objection certificate",
+        "custom": "Other"
+      },
+      "subject": {
+        "student": "Student",
+        "staff": "Staff",
+        "other": "Someone else"
+      },
+      "locale": {
+        "default": "School's default language",
+        "en": "English",
+        "ur": "Urdu"
+      },
+      "paperSize": {
+        "A4": "A4",
+        "Letter": "Letter"
+      },
+      "orientation": {
+        "portrait": "Portrait",
+        "landscape": "Landscape"
+      },
+      "align": {
+        "start": "Start",
+        "center": "Centre",
+        "end": "End"
+      },
+      "nameSource": {
+        "approver": "Whoever approves the certificate",
+        "fixed": "The same person every time"
+      },
+      "sections": {
+        "identity": "Template",
+        "mergeFields": "Merge fields",
+        "layout": "Page and header",
+        "signatories": "Signatories",
+        "rules": "Approval and issue"
+      },
+      "fields": {
+        "name": "Name",
+        "code": "Code",
+        "codeHint": "Short and unique, in lowercase, such as bonafide-2026.",
+        "category": "Category",
+        "subject": "About",
+        "locale": "Language",
+        "status": "Status",
+        "updatedAt": "Last changed",
+        "body": "Wording",
+        "bodyHint": "Written in HTML. Preview shows how it prints.",
+        "paperSize": "Paper size",
+        "orientation": "Orientation",
+        "showLogo": "Show the school's logo",
+        "showSchoolName": "Show the school's name",
+        "headerTitle": "Header title",
+        "headerSubtitle": "Header subtitle",
+        "headerAlign": "Header alignment"
+      },
+      "picker": {
+        "insert": "Insert a merge field",
+        "recordFields": "From the school's records",
+        "manualFields": "Filled in by hand",
+        "loadFailed": "The record fields couldn't be loaded, so they can't be inserted."
+      },
+      "mergeFields": {
+        "hint": "Each field is replaced with its value when a certificate is made. Removing one here doesn't take it out of the wording.",
+        "empty": "No merge fields yet.",
+        "label": "Label",
+        "required": "Required",
+        "requesterMayFill": "The family can fill this in",
+        "requesterMayFillHint": "Asked for when they request the certificate in the portal.",
+        "remove": "Remove {label}",
+        "newLabel": "New field to fill in by hand",
+        "add": "Add field",
+        "full": "A template can have up to {max} fields."
+      },
+      "signatories": {
+        "hint": "Printed at the foot of the certificate, in this order.",
+        "empty": "No signatories yet.",
+        "add": "Add signatory",
+        "row": "Signatory {position}",
+        "remove": "Remove signatory {position}",
+        "title": "Title, such as Principal",
+        "nameSource": "Who signs",
+        "name": "Name",
+        "signature": "Signature image",
+        "removeSignature": "Remove signature"
+      },
+      "rules": {
+        "requiresApproval": "Needs approval",
+        "requiresApprovalHint": "When off, a certificate can be issued without anyone approving it.",
+        "useDefaultChain": "Use the school's approval chain",
+        "useDefaultChainHint": "Turn this off to give this template its own chain.",
+        "chain": "Approval chain",
+        "reportsToNote": "A manager who can't approve certificates is skipped. If nobody in the chain can approve, the certificate can't be submitted.",
+        "requestable": "Families can request it in the portal",
+        "requestableHint": "Parents and students see it in their list of certificates to request.",
+        "onePerSession": "One per student each session",
+        "onePerSessionHint": "A second one in the same session is refused.",
+        "onePerSessionFixed": "Always on for a transfer certificate.",
+        "serialFormat": "Serial number format",
+        "serialFormatHint": "It must include '{seq}', and can include '{session}' or '{year}'. Leave blank for the standard format."
+      },
+      "starters": {
+        "title": "Start from a built-in template",
+        "hint": "This replaces the name, code, category, wording, fields, header and signatories below.",
+        "loadFailed": "The built-in templates couldn't be loaded. You can still write your own.",
+        "replaceTitle": "Replace what you have written?",
+        "replaceDescription": "The built-in template takes the place of the name, code, category, wording, fields, header and signatories below."
+      },
+      "preview": {
+        "open": "Preview",
+        "saveFirst": "Save to preview",
+        "opening": "Opening preview…",
+        "failed": "The preview couldn't be opened.",
+        "popupBlocked": "Your browser blocked the preview tab. Allow pop-ups for this site, then try again."
+      },
+      "activate": {
+        "title": "Activate {name}, version {version}?",
+        "checking": "Checking which version is in use…",
+        "checkFailed": "The version in use couldn't be checked. If there is one, activating this draft replaces it.",
+        "replaces": "It replaces {name}, version {version}, for all new certificates. Certificates already issued don't change.",
+        "replacesNothing": "No version is in use, so nothing is replaced. New certificates can then be made from it.",
+        "confirm": "Activate",
+        "done": "{name}, version {version}, is active."
+      },
+      "deactivate": {
+        "title": "Deactivate {name}, version {version}?",
+        "descriptionActive": "No new certificates can be made from it. Certificates already issued don't change.",
+        "descriptionDraft": "This draft can no longer be edited or activated.",
+        "confirm": "Deactivate",
+        "done": "{name}, version {version}, is deactivated."
+      },
+      "validation": {
+        "code": "Use lowercase letters and numbers, joined by single hyphens or underscores.",
+        "signatoryName": "Enter the name to print.",
+        "tooLong": "Keep this to {max} characters or fewer.",
+        "chain": "Give the chain 1 to 5 steps, with a role on every role step."
+      },
+      "ai": {
+        "title": "Draft with AI",
+        "instructions": "What should the certificate say?",
+        "instructionsHint": "A short description is enough. It goes to the AI provider, so leave out people's names and details.",
+        "drafting": "Drafting",
+        "label": "AI draft",
+        "check": "Check the wording and fields before you save them.",
+        "failed": "The draft couldn't be written. Try again.",
+        "off": "Drafting with AI isn't switched on for your school. You can still write the wording yourself.",
+        "budgetWarning": "The school is close to its AI usage limit for this month.",
+        "replaceTitle": "Replace the wording?",
+        "replaceDescription": "The AI draft takes the place of the wording you have now and the record fields it uses. Your own manual fields stay."
+      }
+    },
+    "settings": {
+      "title": "Certificate settings",
+      "summary": "The approval chain and dues rule certificates follow.",
+      "loadError": "The certificate settings couldn't be loaded.",
+      "loading": "Loading the certificate settings",
+      "saved": "Certificate settings saved.",
+      "readOnly": "You can see these settings but not change them.",
+      "changedElsewhere": {
+        "notice": "The approval chain was changed somewhere else after you opened this page. Saving replaces that change. Loading it drops yours.",
+        "load": "Load the change"
+      },
+      "chain": "Default approval chain",
+      "chainHint": "Used by every template that doesn't have its own chain.",
+      "clearDues": "Transfer certificates need clear dues",
+      "clearDuesHint": "A transfer certificate can't be issued while the student owes fees."
+    },
+    "registry": {
+      "title": "Certificate registry",
+      "summary": "Every certificate the school has issued, with its PDF and verification link.",
+      "fields": {
+        "serial": "Certificate number",
+        "holder": "Issued to",
+        "status": "Status",
+        "category": "Category",
+        "session": "Academic session",
+        "issuedAt": "Issued on",
+        "expiresAt": "Valid until",
+        "approvedBy": "Approved by",
+        "pdf": "PDF",
+        "verification": "Verification link"
+      },
+      "status": {
+        "issued": "Issued",
+        "expired": "Expired",
+        "revoked": "Revoked"
+      },
+      "duplicateBadge": "Duplicate",
+      "copyLink": "Copy the verification link",
+      "copyLinkNamed": "Copy the verification link of {serial}",
+      "actions": {
+        "duplicate": "Issue duplicate",
+        "revoke": "Revoke"
+      },
+      "list": {
+        "caption": "Issued certificates",
+        "loadError": "The certificates couldn't be loaded.",
+        "search": "Search certificates",
+        "searchPlaceholder": "Certificate number, name, admission or employee number",
+        "clearSearch": "Clear search",
+        "allStatuses": "All statuses",
+        "allCategories": "All categories",
+        "allSessions": "All sessions",
+        "noMatches": "Nothing matches these filters",
+        "noMatchesDescription": "Change or clear the filters to see more.",
+        "emptyTitle": "No certificates yet",
+        "emptyDescription": "A certificate appears here once an approved document is issued.",
+        "rowActions": "Actions for {serial}",
+        "openRow": "Open {serial}"
+      },
+      "pdf": {
+        "preparing": "Preparing PDF",
+        "failed": "PDF not made",
+        "imageUnavailable": "An image in its template, such as the signature, can't be read. If Retry gives the same result, revoke this certificate and issue a new one from a corrected template.",
+        "download": "Download",
+        "downloadNamed": "Download {serial}",
+        "downloading": "Getting the PDF",
+        "downloadFailed": "The PDF couldn't be downloaded.",
+        "retry": "Retry",
+        "retryNamed": "Retry the PDF of {serial}",
+        "retrying": "Starting",
+        "retryFailed": "The PDF couldn't be started again.",
+        "checkAgain": "Check again",
+        "checkAgainNamed": "Check the PDF of {serial} again"
+      },
+      "issued": {
+        "title": "Certificate issued",
+        "duplicateTitle": "Duplicate issued",
+        "description": "The PDF is made in the background. You can close this and download it later from the registry."
+      },
+      "detail": {
+        "title": "Certificate",
+        "loadError": "The certificate couldn't be loaded.",
+        "notFound": "This certificate is gone, or you can no longer see it.",
+        "revoked": "Revoked on {date}. The verification page says it is no longer valid.",
+        "isDuplicate": "This is a duplicate of another certificate.",
+        "openOriginal": "Open the original",
+        "noExpiry": "Doesn't expire",
+        "noApprovalNeeded": "No approval needed"
+      },
+      "duplicate": {
+        "title": "Issue a duplicate?",
+        "description": "The duplicate of {serial} gets its own number and PDF, and is marked as a duplicate. The original stays valid.",
+        "descriptionExpired": "{serial} has expired, so its duplicate is expired too. It gets its own number and PDF, and is marked as a duplicate.",
+        "confirm": "Issue duplicate"
+      },
+      "revoke": {
+        "title": "Revoke {serial}?",
+        "introOriginal": "This can't be undone. Its duplicates are revoked too. Say why.",
+        "introDuplicate": "This can't be undone. Only this duplicate is revoked, not the original. Say why.",
+        "reason": "Reason",
+        "confirm": "Revoke",
+        "done": "Certificate {serial} revoked."
+      }
+    },
+    "profile": {
+      "tab": "Certificates",
+      "listLabel": "Issued certificates",
+      "loading": "Loading the certificates",
+      "loadError": "The certificates couldn't be loaded.",
+      "moduleOff": "Certificates are switched off for this school.",
+      "emptyTitle": "No certificates yet",
+      "emptyDescription": "Nothing has been issued to this person.",
+      "issuedOn": "Issued on {date}.",
+      "validUntil": "Valid until {date}.",
+      "limited": "Only the newest {max} are shown. Find the others in the registry."
+    },
+    "reports": {
+      "title": "Certificate reports",
+      "summary": "What was issued, what is waiting for approval, what was revoked, and how templates are used.",
+      "tabsLabel": "Report",
+      "kinds": {
+        "issuance": "Issued certificates",
+        "pending-ageing": "Waiting for approval",
+        "revocations": "Revoked certificates",
+        "template-usage": "Template usage"
+      },
+      "notRunTitle": "Run a report",
+      "notRunDescription": "Choose the dates and filters, then select Run report.",
+      "loadError": "The report couldn't be run.",
+      "stale": "The filters have changed. Run the report again to update the results.",
+      "empty": {
+        "issuance": "No certificate was issued that matches these filters.",
+        "pending-ageing": "No document that you can see or decide is waiting for approval.",
+        "revocations": "No certificate was revoked in this period.",
+        "template-usage": "No template was used in this period."
+      },
+      "form": {
+        "label": "Report options",
+        "from": "From",
+        "to": "To",
+        "category": "Category",
+        "allCategories": "All categories",
+        "class": "Class",
+        "allClasses": "All classes",
+        "section": "Section",
+        "allSections": "All sections",
+        "issuer": "Issued by",
+        "issuerPicked": "Selected person",
+        "searchIssuer": "Search staff by name or employee number",
+        "issuerSearchFailed": "The staff search failed.",
+        "run": "Run report",
+        "running": "Running the report",
+        "rangeHint": "Choose up to {days} days.",
+        "noRangeHint": "Shows the documents waiting now that you can see or decide.",
+        "problems": {
+          "rangeOrder": "The start date must be on or before the end date.",
+          "rangeTooLong": "Choose a period of {days} days or fewer."
+        },
+        "applied": {
+          "class": "Class filter applied",
+          "section": "Section filter applied",
+          "issued_by": "Issuer filter applied"
+        }
+      },
+      "columns": {
+        "serial": "Certificate number",
+        "category": "Category",
+        "holder": "Issued to",
+        "issuedOn": "Issued on",
+        "issuedBy": "Issued by",
+        "status": "Status",
+        "template": "Template",
+        "step": "Current step",
+        "stepOf": "{level} of {count}",
+        "submittedOn": "Submitted on",
+        "daysWaiting": "Days waiting",
+        "revokedOn": "Revoked on",
+        "revokedBy": "Revoked by",
+        "reason": "Reason",
+        "language": "Language",
+        "version": "Version",
+        "generated": "Documents prepared",
+        "issued": "Certificates issued",
+        "holderPending": "Prepared for"
+      }
+    }
+  },
   "website": {
     "nav": {
       "label": "Website sections",
@@ -7381,10 +8792,6 @@
         "confirm": "Remove"
       }
     },
-    "copy": {
-      "done": "Copied.",
-      "failed": "Couldn't copy. Select the text and copy it instead."
-    },
     "domains": {
       "title": "Custom domains",
       "summary": "Serve the website at the school's own address, such as www.yourschool.edu.pk. Its subdomain keeps working.",
@@ -7551,17 +8958,42 @@
       "exporting": "Exporting {format}…",
       "checkStatus": "Check {format} export",
       "permissionTitle": "You don't have permission to export reports.",
-      "success": "Report exported.",
+      "success": "Exported {label}.",
       "startFailed": "The export could not be started.",
-      "downloadFailed": "The export file could not be downloaded.",
-      "timedOut": "The export is taking longer than expected. Try again in a moment.",
-      "failed": "The export failed."
+      "downloadFailed": "The export of {label} could not be downloaded.",
+      "failed": "The export of {label} failed.",
+      "pdfTooLarge": "A PDF holds at most {rowLimit, number} rows. Export CSV or XLSX.",
+      "stalled": "The export of {label} couldn't be checked. It may still be running.",
+      "what": {
+        "report": "{title} ({format})",
+        "day": "{title}, {day} ({format})",
+        "range": "{title}, {from} to {to} ({format})"
+      }
     },
     "formats": {
       "csv": "CSV",
       "xlsx": "XLSX",
       "pdf": "PDF"
     }
+  },
+  "approvalChain": {
+    "label": "Approval steps, in order",
+    "kindLabel": "Step {position} approver",
+    "roleLabel": "Step {position} role",
+    "rolePlaceholder": "Choose a role",
+    "roleHidden": "You can't see this role's name",
+    "kinds": {
+      "reports_to": "Their manager",
+      "role": "A role",
+      "any": "Any approver"
+    },
+    "moveUp": "Move step {position} up",
+    "moveDown": "Move step {position} down",
+    "remove": "Remove step {position}",
+    "reportsToNotAllowed": "“Their manager” can't approve in this chain. Choose another approver for this step, or remove it.",
+    "rolesUnavailable": "The roles couldn't be loaded, so a role step can't be chosen.",
+    "add": "Add step",
+    "invalid": "Give the chain 1 to 5 steps, with a role on every role step. Their manager can only be the first step."
   },
   "bulkImport": {
     "templateTitle": "Required columns",
@@ -7574,17 +9006,21 @@
     "failed": "The import failed.",
     "summarySucceeded": "{count} imported",
     "summaryFailed": "{count} failed",
+    "summarySkipped": "{count} skipped",
+    "skippedTitle": "Rows skipped",
     "startFailed": "The import could not be started.",
     "timedOut": "Still running in the background — check back shortly.",
     "close": "Close",
     "runInBackground": "Run in background",
     "errorTable": {
       "row": "Row",
+      "wholeRow": "Whole row",
       "field": "Field",
       "issue": "Issue"
     }
   },
   "common": {
+    "aiGenerated": "AI-generated",
     "loading": "Loading",
     "retry": "Try again",
     "permissionsLoading": "Checking your permissions…",
@@ -7639,6 +9075,10 @@
       "tooLarge": "{name} is larger than {max} MB.",
       "uploadFailed": "The file could not be uploaded.",
       "limitReached": "You can attach at most {max} files."
+    },
+    "copy": {
+      "done": "Copied.",
+      "failed": "Couldn't copy. Select the text and copy it instead."
     }
   },
   "errors": {
@@ -7700,6 +9140,8 @@
       "fees": "Fees",
       "results": "Results",
       "timetable": "Timetable",
+      "library": "Library",
+      "certificates": "Certificates",
       "messages": "Messages",
       "notices": "Notices",
       "notifications": "Notifications",
@@ -7949,6 +9391,117 @@
           "reasonTooLong": "The reason can be at most {max} characters.",
           "attachmentRequired": "This leave type needs a supporting document."
         }
+      }
+    },
+    "library": {
+      "title": "Library",
+      "unavailableTitle": "The library isn't available",
+      "unavailableDescription": "Your school hasn't turned the library on in the portal. Please contact the school office.",
+      "loans": {
+        "loadError": "We couldn't load the library books. Please try again.",
+        "issuedOn": "issued {date}",
+        "dueOn": "due {date}",
+        "returnedOn": "returned {date}",
+        "status": {
+          "issued": "On loan",
+          "overdue": "Overdue",
+          "returned": "Returned",
+          "lost": "Lost"
+        },
+        "current": {
+          "title": "Books on loan",
+          "emptyTitle": "No books on loan",
+          "emptyDescription": "Books borrowed from the library will appear here with their due dates."
+        },
+        "past": {
+          "title": "Past loans",
+          "emptyTitle": "No past loans",
+          "emptyDescription": "Books that have been returned will appear here."
+        }
+      },
+      "fines": {
+        "title": "Library fines",
+        "loadError": "We couldn't load the library fines. Please try again.",
+        "emptyTitle": "No library fines",
+        "emptyDescription": "A fine for a late, lost or damaged book will appear here.",
+        "viewFees": "View fees",
+        "type": {
+          "overdue": "Overdue book",
+          "lost": "Lost book",
+          "damage": "Damaged book"
+        },
+        "status": {
+          "pending": "Pending",
+          "posted": "Added to fees",
+          "paid": "Paid",
+          "waived": "Waived"
+        }
+      },
+      "search": {
+        "title": "Search the library",
+        "label": "Search library books",
+        "placeholder": "Title or author",
+        "clear": "Clear search",
+        "promptTitle": "Look for a book",
+        "promptDescription": "Type a title or an author to see whether the library has it.",
+        "emptyTitle": "No books found",
+        "emptyDescription": "Check the spelling, or try fewer words.",
+        "loadError": "We couldn't search the library. Please try again.",
+        "pagination": "Search result pages",
+        "results": "Search results",
+        "found": "{count, plural, =0 {No books found} one {# book found} other {# books found, page {page} of {pages}}}",
+        "available": "{count, plural, one {# copy available} other {# copies available}}",
+        "unavailable": "Not available now"
+      }
+    },
+    "certificates": {
+      "title": "Certificates",
+      "loadError": "We couldn't load the certificates. Please try again.",
+      "emptyTitle": "No certificates yet",
+      "emptyDescription": "Certificates you request and those the school issues appear here.",
+      "requestedOn": "Requested on {date}",
+      "issuedOn": "Issued on {date}",
+      "purposeLine": "Purpose: {purpose}",
+      "rejectedBecause": "The school rejected this request: {reason}",
+      "cancelledBecause": "The school cancelled this request: {reason}",
+      "revokedNote": "The school has revoked this certificate, so it can't be downloaded.",
+      "preparing": "The certificate is issued and its PDF is being prepared. Check again in a few minutes. If it is still missing, contact the school office.",
+      "download": "Download",
+      "downloadNamed": "Download the {name} ({date})",
+      "downloadFailed": "The certificate couldn't be downloaded. Please try again.",
+      "state": {
+        "draft": "With the school office",
+        "pending_approval": "Waiting for approval",
+        "approved": "Approved",
+        "issued": "Issued",
+        "rejected": "Rejected",
+        "cancelled": "Cancelled",
+        "revoked": "Revoked"
+      },
+      "cancel": {
+        "open": "Cancel request",
+        "openNamed": "Cancel request for {name}",
+        "title": "Cancel this certificate request?",
+        "description": "The {name} request will be withdrawn. You can ask for it again later.",
+        "confirm": "Cancel request",
+        "done": "Certificate request cancelled.",
+        "failed": "We couldn't cancel the request. Please try again."
+      },
+      "request": {
+        "open": "Request certificate",
+        "title": "Request a certificate",
+        "description": "The school office prepares the certificate and tells you when it is ready.",
+        "certificate": "Certificate",
+        "certificatePlaceholder": "Choose a certificate",
+        "inLanguage": "{name} ({language})",
+        "noOptions": "The school offers no certificates to request here. Contact the school office.",
+        "optionsFailed": "We couldn't load the certificates you can request.",
+        "purpose": "Purpose",
+        "purposeHint": "What you need the certificate for.",
+        "submit": "Send request",
+        "submitting": "Sending the request",
+        "done": "Certificate request sent.",
+        "failed": "We couldn't send the request. Please try again."
       }
     }
   },
@@ -8472,6 +10025,53 @@
         "body": "The link works once, shortly after it is created. The session ends at {time}.",
         "open": "Open {school}'s dashboard"
       }
+    }
+  },
+  "verify": {
+    "metaTitle": "Check a certificate",
+    "title": "Check a certificate",
+    "intro": "Find out whether a certificate issued through {platform} is genuine and still valid.",
+    "form": {
+      "code": "Code or link printed on the certificate",
+      "hint": "Scan the QR code, or type the code at the end of the printed link. Capital and small letters are different.",
+      "required": "Enter the code printed on the certificate.",
+      "submit": "Check certificate",
+      "submitting": "Checking"
+    },
+    "checking": "Checking the certificate…",
+    "retry": "Try again",
+    "outcome": {
+      "valid": {
+        "title": "This certificate is valid",
+        "text": "Compare the details below with the paper. If any of them is different, do not accept the paper."
+      },
+      "expired": {
+        "title": "Not valid: this certificate has expired",
+        "text": "The school issued it, but the time it was valid for has ended."
+      },
+      "revoked": {
+        "title": "Not valid: this certificate has been revoked",
+        "text": "The school issued it and later cancelled it. Ask the school if you need to know more."
+      },
+      "not_found": {
+        "title": "Not found: no certificate has this code",
+        "text": "Compare the code with the paper, letter by letter, and check again. If it is the same, ask the school before you accept the paper."
+      },
+      "too_many": {
+        "title": "Not checked: too many checks from your connection",
+        "text": "This says nothing about the certificate. Wait a minute, then try again."
+      },
+      "unavailable": {
+        "title": "Not checked: the check is not available right now",
+        "text": "This says nothing about the certificate. Check your internet connection, then try again."
+      }
+    },
+    "facts": {
+      "type": "Certificate",
+      "holder": "Made out to",
+      "noHolder": "Not made out to a person",
+      "issuedOn": "Issued on",
+      "school": "Issued by"
     }
   }
 }

@@ -1,22 +1,13 @@
 import type { ApiSchemas } from "@schoolhub/api-client";
 
+import type { ChainStep } from "@/lib/approval-chain";
+
 /** The generated wire shapes (ADR-0017). */
 export type LeavePolicyRecord = ApiSchemas["LeavePolicy"];
 export type ApproverRoleRecord = ApiSchemas["ApproverRole"];
-export type ChainStep = ApiSchemas["ChainStep"];
-export type ChainStepKind = ApiSchemas["LeaveApprovalStepKindEnum"];
 export type AccrualFrequency = ApiSchemas["BillingPeriodEnum"];
 export type PolicyStaffType = ApiSchemas["StaffTypeEnum"];
 export type PolicyApplicability = ApiSchemas["Applicability"];
-
-/** One step as the chain editor holds it: a role step's role, or `""` for none yet. */
-export interface ChainStepFormValue {
-  kind: ChainStepKind;
-  role_id: string;
-}
-
-/** Why a chain cannot be saved, by message key; `null` when it can. */
-export type ChainProblem = "empty" | "tooMany" | "reportsToNotFirst" | "roleMissing";
 
 /** One page of policies (`PageNumberPagination`). */
 export interface LeavePolicyPageQuery {

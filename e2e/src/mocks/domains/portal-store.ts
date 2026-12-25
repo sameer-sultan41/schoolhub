@@ -63,6 +63,8 @@ export const ALL_PORTAL_MODULES_ON: PortalModules = {
   examinations: true,
   communication: true,
   timetable: true,
+  library: true,
+  certificates: true,
 };
 
 /** `NotificationCategoryEnum` and `NotificationChannelEnum`, in the matrix's own order. */

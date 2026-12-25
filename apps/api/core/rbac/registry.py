@@ -50,6 +50,7 @@ EXTRA_ACTIONS = frozenset(
         "return",
         "renew",
         "assign",
+        "reassign",
         "receive",
         "adjust",
         "dispose",
