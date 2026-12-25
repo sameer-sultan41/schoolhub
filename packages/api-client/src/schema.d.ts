@@ -17634,7 +17634,7 @@ export interface components {
             /** Format: uuid */
             readonly student_id: string;
             readonly student_name: string;
-            /** @description The purpose of the caller's own request; blank on any other certificate. */
+            /** @description The purpose of the caller's own request, as the office last saved it; blank on any other certificate. */
             readonly purpose: string;
             readonly status: components["schemas"]["GeneratedDocumentStatusEnum"];
             readonly rejection_reason: string;

@@ -156,7 +156,12 @@ function EditForm({
           </AlertDescription>
         </Alert>
       )}
-      <TypedValueFields form={form} mergeFields={mergeFields} missing={document.missing_fields} />
+      <TypedValueFields
+        form={form}
+        mergeFields={mergeFields}
+        missing={document.missing_fields}
+        isPortalRequest={document.requested_in_portal}
+      />
     </FormDialogLayout>
   );
 }

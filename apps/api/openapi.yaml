@@ -37100,8 +37100,8 @@ components:
         purpose:
           type: string
           readOnly: true
-          description: The purpose of the caller's own request; blank on any other
-            certificate.
+          description: The purpose of the caller's own request, as the office last
+            saved it; blank on any other certificate.
         status:
           allOf:
           - $ref: '#/components/schemas/GeneratedDocumentStatusEnum'

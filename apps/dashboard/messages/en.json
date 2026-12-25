@@ -6758,6 +6758,7 @@
         "purpose": "Purpose",
         "purposePrinted": "Printed on the document.",
         "purposeKept": "Kept with the document. This template doesn't print it.",
+        "purposeSeenByFamily": "The family that asked for it will see this.",
         "stillBlank": "Still blank. The document needs this before it can be submitted."
       },
       "prepare": {

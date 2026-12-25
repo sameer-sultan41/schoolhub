@@ -32,7 +32,10 @@ class MyCertificateSerializer(serializers.ModelSerializer):
     student_id = serializers.UUIDField(read_only=True)
     student_name = serializers.CharField(source="student.full_name", read_only=True)
     purpose = serializers.SerializerMethodField(
-        help_text="The purpose of the caller's own request; blank on any other certificate."
+        help_text=(
+            "The purpose of the caller's own request, as the office last saved it; blank on any "
+            "other certificate."
+        )
     )
     issued_on = serializers.SerializerMethodField(
         help_text="The issue date in the school's time zone; null until it is issued."
@@ -66,7 +69,8 @@ class MyCertificateSerializer(serializers.ModelSerializer):
 
     def get_purpose(self, document: GeneratedDocument) -> str:
         # An issued certificate reaches the whole family, but its purpose is free text: another
-        # guardian's reason, or a note of the office.
+        # guardian's reason, or a note of the office. The office is told that the requester reads
+        # what it writes on a request.
         is_own = (
             document.requested_in_portal and document.created_by == self.context["request"].user.pk
         )

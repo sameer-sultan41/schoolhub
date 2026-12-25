@@ -15,6 +15,7 @@ from apps.certificates_documents.my_certificates.services import (
     NOT_YOURS_TO_FILL,
 )
 from apps.certificates_documents.my_certificates.tests.base import (
+    MY_CERTIFICATES,
     OPTIONS,
     PortalAPITestCase,
     fillable,
@@ -55,6 +56,16 @@ class RequestTests(PortalAPITestCase):
         self.assertEqual(response.status_code, 201, response.json())
         self.assertEqual(self.listed(client=client), {response.json()["data"]["id"]})
         self.assertEqual(self.listed(), set())
+
+    def test_the_requester_reads_the_purpose_as_the_office_last_saved_it(self) -> None:
+        self.allow(*PREPARER_KEYS)
+        document_id = self.ask(self.requestable(), purpose="Bank").json()["data"]["id"]
+
+        edited = self.edit(self.stored(document_id), {"purpose": "Bank account opening"})
+
+        self.assertEqual(edited.status_code, 200, edited.json())
+        shown = self.portal.get(f"{MY_CERTIFICATES}/{document_id}").json()["data"]
+        self.assertEqual(shown["purpose"], "Bank account opening")
 
     def test_no_audit_row_holds_a_value_someone_typed(self) -> None:
         self.allow(*PREPARER_KEYS)
