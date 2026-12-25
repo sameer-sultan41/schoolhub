@@ -74,6 +74,7 @@ class StockCatalogCampusViewSet(
     pagination_class = None
     ordering_fields = ["name"]
     ordering = ["name", "id"]
+    scope_campus_field = "id"
     required_feature = FEATURE
     required_permission = services.VIEW_KEY
     http_method_names = ["get", "head", "options"]

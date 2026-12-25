@@ -843,7 +843,7 @@ class RequestCampusTests(StockRequestTestCase):
         self.assert_refused_at(third)
 
     def test_a_teacher_is_offered_only_the_campus_they_work_at(self) -> None:
-        grant_default_role(self.caller, "teacher")
+        grant_default_role(self.caller, "teacher", scope=RecordScope.ASSIGNED)
         self.employ()
 
         self.assertEqual(self.campuses(), [str(self.campus.pk)])
