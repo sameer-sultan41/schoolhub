@@ -532,6 +532,13 @@ SPECTACULAR_SETTINGS = {
         "ReportChartKindEnum": "core.reports.types.CHART_KINDS",
         "ReportPeriodNameEnum": "apps.reporting_analytics.catalog.periods.PERIOD_NAMES",
         "ReportComparisonEnum": "apps.reporting_analytics.catalog.periods.COMPARISONS",
+        # Pinned beside it: both are a field named `visibility`.
+        "FileVisibilityEnum": "core.files.models.FileVisibility",
+        "ReportVisibilityEnum": "apps.reporting_analytics.models.ReportVisibility",
+        "ReportScheduleFrequencyEnum": "apps.reporting_analytics.models.ScheduleFrequency",
+        "ReportSchedulePausedReasonEnum": "apps.reporting_analytics.models.SchedulePausedReason",
+        "ReportScheduleRunStatusEnum": "apps.reporting_analytics.models.ScheduleRunStatus",
+        "ReportDeliveryStatusEnum": "apps.reporting_analytics.models.ReportDeliveryStatus",
         "ReportCardStatusEnum": "apps.examinations.models.ReportCardStatus",
         "QuestionBankStatusEnum": "apps.examinations.models.QuestionBankStatus",
         "QuestionTypeEnum": "apps.examinations.models.QuestionType",
@@ -1065,6 +1072,9 @@ REPORT_EXPORTS_PER_SCHOOL = 10
 # An unfinished export older than this is taken as lost and no longer counted. Longer than the
 # time limit, so a running export always counts.
 REPORT_EXPORT_COUNTED_SECONDS = 3600
+# Active report schedules one school may have, and people one schedule may send to.
+REPORT_SCHEDULES_PER_SCHOOL = 20
+REPORT_SCHEDULE_RECIPIENTS = 50
 # Shared secret of the billing provider's webhook. Empty = the webhook answers 503.
 PLATFORM_BILLING_WEBHOOK_SECRET = env("PLATFORM_BILLING_WEBHOOK_SECRET", default="")
 # Billing providers whose webhook is accepted (apps/platform_admin/billing). Empty by default,

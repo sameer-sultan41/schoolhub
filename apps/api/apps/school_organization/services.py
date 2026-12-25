@@ -134,6 +134,12 @@ def last_term_before(day: datetime.date, *, tenant_id: uuid.UUID) -> Term | None
     return _live_terms(tenant_id).filter(end_date__lt=day).order_by("-end_date", "pk").first()
 
 
+def term_ends_from(day: datetime.date, *, tenant_id: uuid.UUID) -> list[datetime.date]:
+    """The last days of the live terms that end on ``day`` or later, each once, in order."""
+    ends = _live_terms(tenant_id).filter(end_date__gte=day).order_by("end_date")
+    return list(ends.values_list("end_date", flat=True).distinct())
+
+
 def _live_terms(tenant_id: uuid.UUID) -> QuerySet[Term]:
     return Term.objects.alive().filter(tenant_id=tenant_id, academic_session__deleted_at=None)
 

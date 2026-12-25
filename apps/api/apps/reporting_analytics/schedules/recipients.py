@@ -1,0 +1,87 @@
+"""Who a schedule sends to: people by name, and whoever holds a role when it runs."""
+
+from __future__ import annotations
+
+import uuid
+from collections.abc import Collection
+from typing import Any
+
+from django.conf import settings
+from django.db.models import Q
+
+from apps.reporting_analytics.models import ReportSchedule
+from apps.reporting_analytics.people import live_assignments, staff_accounts, staff_roles
+from core.api.exceptions import DomainRuleViolation
+from core.rbac.models import User
+from core.reports.options import Option
+
+#: The most people, and the most roles, one options answer holds; a search narrows the rest.
+OPTION_LIMIT = 50
+
+
+def _people(
+    *,
+    tenant_id: uuid.UUID,
+    user_ids: Collection[uuid.UUID | str],
+    role_ids: Collection[uuid.UUID | str],
+) -> list[User]:
+    roles = staff_roles(tenant_id).filter(pk__in=role_ids)
+    holders = live_assignments().filter(role__in=roles).values("user_id")
+    named = Q(pk__in=user_ids) | Q(pk__in=holders)
+    return list(staff_accounts(tenant_id).filter(named).order_by("pk"))
+
+
+def resolve_recipients(schedule: ReportSchedule) -> list[User]:
+    """The active staff of the schedule's school it sends to now, each once.
+
+    It does not apply the limit of people: a role can have grown past it since.
+    """
+    return _people(
+        tenant_id=schedule.tenant_id,
+        user_ids=schedule.recipients["user_ids"],
+        role_ids=schedule.recipients["role_ids"],
+    )
+
+
+def checked_recipients(
+    *, tenant_id: uuid.UUID, user_ids: Collection[uuid.UUID], role_ids: Collection[uuid.UUID]
+) -> dict[str, Any]:
+    """The ``recipients`` value to store. One message for every id that cannot be used."""
+    users, roles = set(user_ids), set(role_ids)
+    if not users and not roles:
+        raise DomainRuleViolation({"recipients": "Choose at least one person or role."})
+    if staff_accounts(tenant_id).filter(pk__in=users).count() != len(users):
+        raise DomainRuleViolation(
+            {"recipients.user_ids": "One or more people are not active staff of your school."}
+        )
+    if staff_roles(tenant_id).filter(pk__in=roles).count() != len(roles):
+        raise DomainRuleViolation(
+            {"recipients.role_ids": "One or more roles are not staff roles of your school."}
+        )
+    limit = settings.REPORT_SCHEDULE_RECIPIENTS
+    if len(_people(tenant_id=tenant_id, user_ids=users, role_ids=roles)) > limit:
+        raise DomainRuleViolation({"recipients": f"A schedule sends to at most {limit} people."})
+    return {"user_ids": sorted(map(str, users)), "role_ids": sorted(map(str, roles))}
+
+
+def recipient_options(*, tenant_id: uuid.UUID, search: str) -> dict[str, list[Option]]:
+    """The people and roles matching every word of ``search``.
+
+    A person without a name is left out: the only other label is their email address, which the
+    caller may not be allowed to see.
+    """
+    people = staff_accounts(tenant_id).exclude(first_name="", last_name="")
+    roles = staff_roles(tenant_id)
+    for word in search.split():
+        people = people.filter(Q(first_name__icontains=word) | Q(last_name__icontains=word))
+        roles = roles.filter(name__icontains=word)
+    return {
+        "users": [
+            Option(id=str(user.pk), label=f"{user.first_name} {user.last_name}".strip())
+            for user in people.order_by("first_name", "last_name", "pk")[:OPTION_LIMIT]
+        ],
+        "roles": [
+            Option(id=str(role.pk), label=role.name)
+            for role in roles.order_by("name", "pk")[:OPTION_LIMIT]
+        ],
+    }

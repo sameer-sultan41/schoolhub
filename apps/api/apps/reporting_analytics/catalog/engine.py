@@ -248,6 +248,20 @@ def _period_filters(
     return {"start_date": start, "end_date": end}
 
 
+def _filters_as_json(config: ReportConfig) -> dict[str, str]:
+    return {name: str(value) for name, value in config.filters.items() if value is not None}
+
+
+def config_as_json(config: ReportConfig) -> dict[str, Any]:
+    """``config`` as JSON that `parse_config` reads back. A named period stays a name."""
+    period = config.period
+    return {
+        "filters": _filters_as_json(config),
+        "period": None if period is None else {name: str(value) for name, value in period.items()},
+        "compare": config.compare,
+    }
+
+
 def freeze_config(
     definition: ReportDefinition, config: ReportConfig, *, on: datetime.date, tenant: Tenant
 ) -> dict[str, Any]:
@@ -261,8 +275,7 @@ def freeze_config(
         period = {"name": CUSTOM, "date": str(dates["as_of"])}
     elif dates:
         period = {"name": CUSTOM} | {name: str(day) for name, day in dates.items()}
-    sent = {name: str(value) for name, value in config.filters.items() if value is not None}
-    return {"filters": sent, "period": period}
+    return {"filters": _filters_as_json(config), "period": period}
 
 
 def _compared_dates(

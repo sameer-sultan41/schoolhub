@@ -3,7 +3,16 @@
 from __future__ import annotations
 
 from apps.fees_finance.tests.factories import enable_feature, jwt_only_client
-from apps.reporting_analytics.tests.base import BASE, RUN, ReportingTestCase
+from apps.reporting_analytics.models import ReportSchedule, SavedReport
+from apps.reporting_analytics.tests.base import (
+    BASE,
+    RUN,
+    SAVED,
+    SAVED_KEYS,
+    SCHEDULE_KEYS,
+    SCHEDULES,
+    ReportingTestCase,
+)
 from apps.school_organization.models import Campus
 from apps.school_organization.tests.factories import (
     CampusFactory,
@@ -92,3 +101,63 @@ class CrossTenantReportTests(ReportingTestCase):
         response = jwt_only_client(stranger).post(f"/api/v1/report-exports/{job.pk}:download")
 
         self.assertEqual(response.status_code, 404, response.content)
+
+    def test_saved_reports_and_schedules_of_another_school_are_404(self) -> None:
+        # Only the school differs: the stranger is named as the owner, and holds every key.
+        stranger = UserFactory(tenant=self.other)
+        grant(
+            stranger,
+            *EXPORTER_KEYS,
+            *SAVED_KEYS,
+            *SCHEDULE_KEYS,
+            "reports.report-schedule.oversee",
+        )
+        for feature in ("module.reports", SOURCE_FEATURE):
+            enable_feature(self.other, feature)
+        with tenant_context(self.tenant.id):
+            report = SavedReport.objects.create(
+                tenant=self.tenant,
+                name="Theirs",
+                report_key="library.fake",
+                visibility="tenant",
+                created_by=stranger.pk,
+            )
+            schedule = ReportSchedule.objects.create(
+                tenant=self.tenant,
+                saved_report=report,
+                frequency="daily",
+                run_at={"time": "07:00"},
+                recipients={"user_ids": [], "role_ids": []},
+                timezone="UTC",
+                created_by=stranger.pk,
+            )
+        client = jwt_only_client(stranger)
+        saved, scheduled = f"{SAVED}/{report.pk}", f"{SCHEDULES}/{schedule.pk}"
+
+        for method, path in (
+            ("get", saved),
+            ("patch", saved),
+            ("delete", saved),
+            ("post", f"{saved}:run"),
+            ("post", f"{saved}:copy"),
+            ("get", scheduled),
+            ("patch", scheduled),
+            ("delete", scheduled),
+            ("post", f"{scheduled}:pause"),
+            ("post", f"{scheduled}:resume"),
+            ("get", f"{scheduled}/runs"),
+        ):
+            with self.subTest(f"{method} {path}"):
+                response = getattr(client, method)(path)
+                self.assertEqual(response.status_code, 404, response.content)
+        for path in (SAVED, SCHEDULES):
+            self.assertEqual(client.get(path).json()["data"], [])
+
+        body = {
+            "saved_report_id": str(report.pk),
+            "frequency": "daily",
+            "run_at": {"time": "07:00"},
+            "format": "csv",
+            "recipients": {"user_ids": [str(stranger.pk)]},
+        }
+        self.assert_refused(client.post(SCHEDULES, body, format="json"), "saved_report_id")
