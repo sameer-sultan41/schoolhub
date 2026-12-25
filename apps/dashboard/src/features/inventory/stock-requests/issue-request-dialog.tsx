@@ -23,7 +23,7 @@ import { LedgerFormLayout } from "@/features/inventory/shared/ledger-form-layout
 import { LookupStandIn } from "@/features/inventory/shared/lookup-stand-in";
 import { useLedgerSubmit } from "@/features/inventory/shared/use-ledger-submit";
 import { useQuantity } from "@/features/inventory/shared/use-quantity";
-import { useRefusedVersion } from "@/features/inventory/shared/use-refused-version";
+import { isAwaitingRead, useRefusedVersion } from "@/features/inventory/shared/use-refused-version";
 import { queryKeys } from "@/lib/query-client";
 import { Services, type StockRequestRecord } from "@/services";
 import { STOCK_REQUESTS_RESOURCE } from "@/services/modules/inventory/stock-requests/stock-requests-constant";
@@ -134,18 +134,19 @@ function IssueForm({ request, query, onSendingChange, onOpenChange }: IssueFormP
     () => new Map(request.items.map((line) => [line.item_id, owedQuantity(line)])),
     [request.items],
   );
-  const { refused, isReading, noteFailure } = useRefusedVersion(request.updated_at);
+  const { refused, noteFailure } = useRefusedVersion();
+  const isReading = isAwaitingRead(refused, request.updated_at, query);
 
   const { getValues, setValue, trigger } = form;
   // Only a refused version is replaced: any other change must be refused by the server first.
   useEffect(() => {
-    if (refused === null || isReading || getValues("updated_at") !== refused) return;
+    if (request.updated_at === refused || getValues("updated_at") !== refused) return;
     setValue("updated_at", request.updated_at);
     for (const [index, line] of getValues("items").entries()) {
       setValue(`items.${index}.owed`, owedNow.get(line.item_id) ?? line.owed);
     }
     void trigger("items");
-  }, [refused, isReading, request.updated_at, owedNow, getValues, setValue, trigger]);
+  }, [refused, request.updated_at, owedNow, getValues, setValue, trigger]);
 
   const submit = useLedgerSubmit({
     form,
