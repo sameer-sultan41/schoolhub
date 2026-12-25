@@ -1,0 +1,152 @@
+"""Serializers for student transport assignments."""
+
+from __future__ import annotations
+
+import datetime
+import uuid
+
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import extend_schema_field
+from rest_framework import serializers
+
+from apps.school_organization.models import AcademicSession
+from apps.transport.assignments.services import BULK_ASSIGN_MAX, BulkResult, Refusal
+from apps.transport.fields import AliveRowField, ReachableRowField
+from apps.transport.models import Route, RouteShift, StudentTransportAssignment
+from apps.transport.scope import ASSIGNMENT_ASSIGN, reachable_routes
+from core.rbac.permissions import is_restricted_principal
+
+NOTE_MAX_LENGTH = 300
+
+
+class TransportAssignmentSerializer(serializers.ModelSerializer):
+    """A ride with the names a manifest or a family needs. `drop_*` falls back to the pickup
+    stop, so a reader never has to."""
+
+    student_name = serializers.SerializerMethodField()
+    admission_number = serializers.CharField(source="student.admission_number", read_only=True)
+    route_name = serializers.CharField(source="route.name", read_only=True)
+    route_shift = serializers.ChoiceField(
+        source="route.shift", choices=RouteShift.choices, read_only=True
+    )
+    pickup_stop_name = serializers.CharField(source="pickup_stop.name", read_only=True)
+    pickup_time = serializers.TimeField(
+        source="pickup_stop.pickup_time", read_only=True, allow_null=True
+    )
+    drop_stop_name = serializers.SerializerMethodField()
+    drop_time = serializers.SerializerMethodField()
+    decision_note = serializers.SerializerMethodField(help_text="Blank for a family.")
+    created_by = serializers.SerializerMethodField(
+        help_text="Who asked, and so may not decide it. Null for a family."
+    )
+
+    class Meta:
+        model = StudentTransportAssignment
+        fields = (
+            "id",
+            "student_id",
+            "student_name",
+            "admission_number",
+            "route_id",
+            "route_name",
+            "route_shift",
+            "pickup_stop_id",
+            "pickup_stop_name",
+            "pickup_time",
+            "drop_stop_id",
+            "drop_stop_name",
+            "drop_time",
+            "academic_session_id",
+            "start_date",
+            "end_date",
+            "status",
+            "activated_at",
+            "decided_at",
+            "decision_note",
+            "created_by",
+            "created_at",
+            "updated_at",
+        )
+        read_only_fields = fields
+
+    def _for_family(self) -> bool:
+        request = self.context.get("request")
+        return request is None or is_restricted_principal(request.user)
+
+    def get_student_name(self, ride: StudentTransportAssignment) -> str:
+        return f"{ride.student.first_name} {ride.student.last_name}".strip()
+
+    def get_drop_stop_name(self, ride: StudentTransportAssignment) -> str:
+        return (ride.drop_stop or ride.pickup_stop).name
+
+    def get_drop_time(self, ride: StudentTransportAssignment) -> datetime.time | None:
+        return (ride.drop_stop or ride.pickup_stop).drop_time
+
+    def get_decision_note(self, ride: StudentTransportAssignment) -> str:
+        return "" if self._for_family() else ride.decision_note
+
+    def get_created_by(self, ride: StudentTransportAssignment) -> uuid.UUID | None:
+        return None if self._for_family() else ride.created_by
+
+
+@extend_schema_field(OpenApiTypes.UUID)
+class AssignableRouteField(ReachableRowField):
+    model = Route
+
+    def reachable(self, user):
+        return reachable_routes(user, ASSIGNMENT_ASSIGN)
+
+
+class AssignTransportSerializer(serializers.Serializer):
+    route_id = AssignableRouteField(source="route")
+    pickup_stop_id = serializers.UUIDField()
+    drop_stop_id = serializers.UUIDField(
+        required=False, allow_null=True, default=None, help_text="Null: the pickup stop."
+    )
+    academic_session_id = AliveRowField(source="academic_session", queryset=AcademicSession.objects)
+    start_date = serializers.DateField()
+    replace = serializers.BooleanField(
+        default=False, help_text="End the current ride the day before this one starts."
+    )
+
+    def placement(self) -> dict:
+        """The keyword arguments the assign services share."""
+        data = self.validated_data
+        return {
+            "route_id": data["route"].pk,
+            "pickup_stop_id": data["pickup_stop_id"],
+            "drop_stop_id": data["drop_stop_id"],
+            "academic_session_id": data["academic_session"].pk,
+            "start_date": data["start_date"],
+            "replace": data["replace"],
+        }
+
+
+class BulkAssignTransportSerializer(AssignTransportSerializer):
+    student_ids = serializers.ListField(
+        child=serializers.UUIDField(), min_length=1, max_length=BULK_ASSIGN_MAX
+    )
+
+
+class BulkAssignOutcomeSerializer(serializers.Serializer):
+    student_id = serializers.UUIDField()
+    outcome = serializers.ChoiceField(choices=BulkResult.choices)
+    code = serializers.ChoiceField(choices=Refusal.choices, allow_null=True)
+    message = serializers.CharField(allow_null=True)
+    assignment_id = serializers.UUIDField(
+        source="assignment.pk", allow_null=True, default=None, read_only=True
+    )
+
+
+class BulkAssignResultSerializer(serializers.Serializer):
+    results = BulkAssignOutcomeSerializer(many=True)
+
+
+class EndAssignmentSerializer(serializers.Serializer):
+    end_date = serializers.DateField(help_text="The last day ridden.")
+
+
+class DecideAssignmentSerializer(serializers.Serializer):
+    note = serializers.CharField(
+        max_length=NOTE_MAX_LENGTH, required=False, allow_blank=True, default=""
+    )
