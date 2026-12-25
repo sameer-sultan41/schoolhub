@@ -23,7 +23,7 @@ from apps.certificates_documents.tests.factories import (
     TenantFactory,
     UserFactory,
 )
-from core.api.exceptions import DomainRuleViolation
+from core.api.exceptions import Conflict, DomainRuleViolation
 from core.tenancy.context import tenant_atomic
 
 LOCK_WAIT_SECONDS = 10
@@ -48,7 +48,7 @@ class TwoCallersTestCase(TransactionTestCase):
                         second_pid.set_result(cursor.fetchone()[0])
                     second()
                 return None
-            except (IntegrityError, DomainRuleViolation) as error:
+            except (IntegrityError, DomainRuleViolation, Conflict) as error:
                 return error
             finally:
                 connections.close_all()  # this thread's own connection

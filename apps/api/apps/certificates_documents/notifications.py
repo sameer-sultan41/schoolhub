@@ -2,6 +2,8 @@
 
 `certificates.request-received` tells the office that a student or guardian asked for a
 certificate. It goes only to staff who can open that document and prepare it.
+`certificates.request-submitted` tells the people who can decide a step that it waits for them.
+`certificates.rejected` tells everyone who prepared a document, a portal requester included.
 """
 
 from __future__ import annotations
@@ -9,12 +11,14 @@ from __future__ import annotations
 import logging
 import uuid
 
+from apps.certificates_documents.approvals.steps import eligible_user_ids
 from apps.certificates_documents.documents.services import GENERATE_KEY, VIEW_KEY
-from apps.certificates_documents.models import GeneratedDocument
+from apps.certificates_documents.models import CertificateApproval, GeneratedDocument
 from core.notifications.catalog import registry as catalog
 from core.notifications.models import Notification, NotificationCategory, NotificationChannel
 from core.notifications.services import Recipient, notify
 from core.notifications.templates import registry as templates
+from core.rbac.models import User
 from core.rbac.permissions import (
     holders_of_permission,
     holds_key_for,
@@ -24,9 +28,13 @@ from core.rbac.permissions import (
 logger = logging.getLogger(__name__)
 
 REQUEST_RECEIVED = "certificates.request-received"
+REQUEST_SUBMITTED = "certificates.request-submitted"
+REJECTED = "certificates.rejected"
 DOCUMENT_SOURCE = "generated_document"
+STEP_SOURCE = "certificate_approval"
 
 _REQUEST_VARS = {"student_name", "certificate_name"}
+_DOCUMENT_VARS = {"document_label"}
 
 catalog.register(
     REQUEST_RECEIVED,
@@ -45,10 +53,43 @@ for _channel in (NotificationChannel.IN_APP, NotificationChannel.EMAIL):
         variables=_REQUEST_VARS,
     )
 
+catalog.register(
+    REQUEST_SUBMITTED,
+    template_code=REQUEST_SUBMITTED,
+    category=NotificationCategory.GENERAL,
+    channels={NotificationChannel.EMAIL},
+    variables=_DOCUMENT_VARS,
+    description="A certificate waits for this person's approval.",
+)
+catalog.register(
+    REJECTED,
+    template_code=REJECTED,
+    category=NotificationCategory.GENERAL,
+    channels={NotificationChannel.EMAIL},
+    variables=_DOCUMENT_VARS,
+    description="A certificate this person prepared or asked for was rejected.",
+)
+for _channel in (NotificationChannel.IN_APP, NotificationChannel.EMAIL):
+    templates.register(
+        REQUEST_SUBMITTED,
+        channel=_channel,
+        subject="Certificate waiting for your approval",
+        body="{{ document_label }} is waiting for your approval.",
+        variables=_DOCUMENT_VARS,
+    )
+    # The reason is free text about a person, so the notice leaves it in the document.
+    templates.register(
+        REJECTED,
+        channel=_channel,
+        subject="Certificate rejected",
+        body="{{ document_label }} was rejected. Open it to read the reason.",
+        variables=_DOCUMENT_VARS,
+    )
 
-def already_notified(document: GeneratedDocument) -> bool:
+
+def already_notified(document: GeneratedDocument, event: str = REQUEST_RECEIVED) -> bool:
     return Notification.objects.filter(
-        event_key=REQUEST_RECEIVED, source_type=DOCUMENT_SOURCE, source_id=document.pk
+        event_key=event, source_type=DOCUMENT_SOURCE, source_id=document.pk
     ).exists()
 
 
@@ -84,3 +125,72 @@ def _office_of(document: GeneratedDocument) -> list[uuid.UUID]:
         for user in holders
         if holds_key_for(user, GENERATE_KEY, document) and holds_key_for(user, VIEW_KEY, document)
     ]
+
+
+def notify_step_waiting(step: CertificateApproval, document: GeneratedDocument) -> int:
+    """Tell everyone who can decide ``step`` and was not told since it was last assigned.
+
+    A waiting step is saved only when it is entered or reassigned, so `updated_at` is when that was.
+    Returns how many were told.
+    """
+    told = set(
+        Notification.objects.filter(
+            event_key=REQUEST_SUBMITTED,
+            source_type=STEP_SOURCE,
+            source_id=step.pk,
+            created_at__gte=step.updated_at,
+        ).values_list("user_id", flat=True)
+    )
+    recipients = [
+        Recipient(user_id=user_id)
+        for user_id in eligible_user_ids(step, document)
+        if user_id not in told
+    ]
+    if not recipients:
+        return 0
+    notify(
+        REQUEST_SUBMITTED,
+        tenant_id=document.tenant_id,
+        recipients=recipients,
+        context={"document_label": _label(document)},
+        source_type=STEP_SOURCE,
+        source_id=step.pk,
+    )
+    return len(recipients)
+
+
+def notify_rejected(document: GeneratedDocument) -> int:
+    """Tell the document's preparers who can still open it; returns how many were told."""
+    preparers = User.objects.filter(
+        pk__in=document.preparer_ids,
+        tenant_id=document.tenant_id,
+        is_active=True,
+        deleted_at__isnull=True,
+    )
+    recipients = [Recipient(user_id=u.pk) for u in preparers if _can_still_open(document, u)]
+    if not recipients:
+        logger.warning("nobody can be told that document %s was rejected", document.pk)
+        return 0
+    notify(
+        REJECTED,
+        tenant_id=document.tenant_id,
+        recipients=recipients,
+        context={"document_label": _label(document)},
+        source_type=DOCUMENT_SOURCE,
+        source_id=document.pk,
+    )
+    return len(recipients)
+
+
+def _can_still_open(document: GeneratedDocument, user: User) -> bool:
+    """A requester through their link to the student, a colleague through the view key."""
+    if document.requested_in_portal and document.created_by == user.pk:
+        rows = GeneratedDocument.objects.filter(pk=document.pk)
+        return GeneratedDocument.filter_owned_by_user(rows, user).exists()
+    return holds_key_for(user, VIEW_KEY, document)
+
+
+def _label(document: GeneratedDocument) -> str:
+    subject = document.student or document.staff
+    name = document.document_template.name
+    return f"{name} for {subject.full_name}" if subject is not None else name

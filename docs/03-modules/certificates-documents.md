@@ -43,7 +43,7 @@ Permissions follow the RBAC model in [`auth-and-rbac.md`](../02-architecture/aut
 | `certificates.template.delete` | Deactivate templates (the row stays, because issued documents point at it) | `school_admin` |
 | `certificates.document.generate` | Render a document draft from a template | `school_admin`, `hr_staff`, `class_teacher` |
 | `certificates.document.view` | View generated documents (record-level scope applies) | `school_admin`, `hr_staff`, `principal`, `class_teacher` |
-| `certificates.document.reassign` | Reassign or skip a stuck approval step | `school_admin` |
+| `certificates.document.reassign` | Reassign a stuck approval step | `school_admin` |
 | `certificates.certificate.request` | Request a certificate (scope `own`) | `student`, `guardian` |
 | `certificates.certificate.approve` | Approve/reject pending issuance | `principal`, `school_admin` |
 | `certificates.certificate.issue` | Issue an approved certificate (assign serial) | `school_admin` |
@@ -84,17 +84,33 @@ Approvers cannot approve documents they generated (segregation of duties, RBAC �
 ```mermaid
 flowchart TD
     A[Request created<br/>staff, or student/guardian self-service] --> B[Draft generated<br/>merge fields resolved, PDF preview]
-    B --> C{Requires approval?}
-    C -- no (auto-approve category) --> E
-    C -- yes --> D{Approver decision<br/>certificates.certificate.approve}
-    D -- reject with reason --> F[Rejected → requester notified]
-    D -- approve --> E[Issue: serial + verification code assigned,<br/>registry row written, PDF frozen]
+    B --> S[Submitted<br/>record read a last time, values frozen]
+    S --> C{Requires approval?}
+    C -- no (bonafide only) --> K[Approved]
+    C -- yes --> L{Can anyone decide<br/>the next step?}
+    L -- no --> M[Step skipped]
+    M --> L
+    L -- yes --> D{Approver decision<br/>certificates.certificate.approve}
+    D -- approve, steps left --> L
+    D -- approve, no step left --> K
+    D -- reject with reason --> F[Rejected → preparers and requester notified]
+    K --> E[Issue: serial + verification code assigned,<br/>registry row written, PDF frozen]
     E --> G[Delivery: download / email to guardian]
     E --> H[Public verify-by-code available]
     E -.-> I[Revoke with reason<br/>certificates.certificate.revoke]
 ```
 
-Steps: (1) requester (staff with `document.generate`, or student/guardian with `certificate.request`) selects template + subject; (2) system resolves merge fields, blocks generation on validation failures (§11); (3) draft enters `pending_approval` unless the template's category is auto-approved; (4) approver approves/rejects — approver ≠ generator; (5) issuance assigns serial + verification code, writes `issued_certificates`, freezes the PDF file; (6) notification to requester/guardian; (7) optional later revocation, always with reason and audit entry.
+Steps: (1) requester (staff with `document.generate`, or student/guardian with `certificate.request`) selects template + subject; (2) system resolves merge fields, blocks generation on validation failures (§11); (3) staff submit the draft, which enters `pending_approval` unless its template needs no approval; (4) each step of the approval chain is approved in turn, or one approver rejects the document; (5) issuance assigns serial + verification code, writes `issued_certificates`, freezes the PDF file; (6) notification to requester/guardian; (7) optional later revocation, always with reason and audit entry.
+
+**The approval chain.** A submission copies the template's chain, or the school's default when the template has none. Later edits of either do not change a document already submitted.
+
+- **Submit** needs a draft and an active template. The eligibility rules (§11) run again, the record is read again, and every required field still blank is named in the 422. The values are then frozen, and the submitter becomes a preparer.
+- **Who can decide a step.** The person needs `certificates.certificate.approve` reaching the document's campus, and the step's role if it names one. A `reports_to` step goes to the staff member's manager at the moment the step becomes current. The manager needs the approve key too, but it may be for another campus.
+- **Who never can:** anyone who prepared, edited or submitted the document, and the person it is about. One person decides at most one step.
+- **A step nobody can decide is skipped** when it becomes current. If that leaves no step at submission, the submission is refused with 422 and nothing changes. If it leaves no step after a real approval, the document is approved in the name of that last approver.
+- **Reject** is final and needs a reason, which the family can read in the portal.
+- **Reassign** (`certificates.document.reassign`) gives the current step to one person who can decide it, whatever role the step asked for. For a `reports_to` step, the staff member's manager now may have the approve key for another campus; anyone else's key must reach the document's campus. It is the way out when an approver is away or leaves. Someone who prepared the document may use it only when nobody else can decide the step, so they cannot choose who approves their own work.
+- **Cancel** closes the steps still open.
 
 ### 7.2 Template lifecycle
 
@@ -151,8 +167,9 @@ Unlike §7.1/§7.2, this flow is **not** staff-initiated: a daily scheduled job 
 | Event | Recipients | Channels | Template ref |
 | ----- | ---------- | -------- | ------------ |
 | Certificate request submitted | Staff whose `certificates.document.view` and `certificates.document.generate` both reach the student | In-app, email | `certificates.request-received` |
+| Approval step waiting (at submission, when a step becomes current, on reassignment) | Everyone who can decide that step now; after a reassignment, the new assignee, even if told before | In-app, email | `certificates.request-submitted` |
 | Request approved & issued | Requester; guardian/student subject | In-app, email, SMS | `crt-issued` |
-| Request rejected | Requester | In-app, email | `crt-rejected` |
+| Request rejected | The document's preparers, and the portal requester, who can still open it | In-app, email | `certificates.rejected` |
 | Certificate revoked | Subject (student/guardian or staff) | In-app, email | `crt-revoked` |
 
 Channels and delivery behavior follow [`notifications.md`](../02-architecture/notifications.md).
@@ -194,7 +211,9 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md) 
 - `GET/POST /api/v1/generated-documents` (POST = generate; bulk generation returns `202` + job; filters: `status`, `subject_type`, `category`, `document_template_id`, `student_id`, `staff_id`, `requested_in_portal`, `search`; `missing_fields` names the required fields still blank) · `GET/PATCH /api/v1/generated-documents/{id}` (PATCH edits a draft's typed values and reads the record again)
 - `GET /api/v1/generated-documents/{id}:preview` (a PDF marked as a draft; stored signatures print only for a holder of `certificates.template.update`) · `POST /api/v1/generated-documents/{id}:cancel`
 - `GET/POST /api/v1/my-certificates` (filter: `student`; POST takes `student_id`, `template_id`, `purpose`, `manual`) · `GET /api/v1/my-certificates/{id}` · `POST /api/v1/my-certificates/{id}:cancel` (own draft request only; the response shows a `cancel_reason` the office gave) · `GET /api/v1/my-certificates:options?student=…` (the certificates that can be asked for, and what the requester fills in). All use `certificates.certificate.request`. The POST that creates a request is limited to 20 an hour per user (scope `certificate_request`), apart from the general limits.
-- `POST /api/v1/generated-documents/{id}:submit-for-approval` · `POST /api/v1/generated-documents/{id}:approve` · `POST /api/v1/generated-documents/{id}:reject`
+- `POST /api/v1/generated-documents/{id}:submit-for-approval` (`certificates.document.generate`) · `POST /api/v1/generated-documents/{id}:approve` (`level`, optional `note`) · `POST /api/v1/generated-documents/{id}:reject` (`level`, `reason`) · `POST /api/v1/generated-documents:bulk-approve` (`items` of `id` and `level`, at most 100, and `note`; answers one `outcome` per id: `approved`, `pending_approval`, `refused`, `not_found` or `failed`). The three decisions need `certificates.certificate.approve` alone.
+- `POST /api/v1/generated-documents/{id}:reassign` (`level`, `assignee_user_id`, optional `reason`) · `GET /api/v1/generated-documents/{id}/eligible-approvers`. Both use `certificates.document.reassign`.
+- `GET /api/v1/certificate-approvals` (the documents whose current step the caller can decide, oldest first; same filters as `/generated-documents`) · `GET /api/v1/certificate-approvals/{id}` · `GET /api/v1/certificate-approvals/{id}:preview` (a draft PDF, with the same signature rule). All need `certificates.certificate.approve` alone, never the view key.
 - `GET /api/v1/issued-certificates` (filters: `type`, `student`, `staff`, `issued_at__gte`) · `POST /api/v1/generated-documents/{id}:issue` · `POST /api/v1/issued-certificates/{id}:revoke`
 - `GET /api/v1/public/certificates:verify?code=…` — unauthenticated, rate-limited, minimal-PII response.
 - `GET/PATCH /api/v1/certificate-settings` — the default approval chain and whether a transfer certificate needs clear dues ([`tenancy.md`](../05-database/entities/tenancy.md), `tenant_settings.certificates`)
@@ -237,7 +256,7 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md) 
 - **A missing image prints as a blank space** and logs a warning; it does not stop the document.
 - **A preview shows a stored signature only to a holder of `certificates.template.update`.** Anyone else with the view key gets a "Signature on file" box in its place.
 - **Audited:** create, edit, activate, supersede and deactivate.
-- **Not built yet:** bulk generation, approval, issue, revocation, the public check and the dashboard.
+- **Not built yet:** bulk generation, issue, revocation, the public check and the dashboard.
 
 ### Drafts
 
@@ -246,7 +265,7 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md) 
 - **Parents** come from live guardian links to live guardians; the primary guardian is used when two share a relationship.
 - **Leaving date** is the enrolment's end date (for a graduate, the last day of the session), else the effective date of the latest completed outgoing transfer. It is blank while the student is enrolled.
 - **`document.date` is never stored** in `merge_data`: a preview prints today at the school.
-- **An edit reads the record again** but does not repeat the eligibility checks or ask for the template to be still active. Eligibility is checked when the draft is made and must be checked again at submit and issue.
+- **An edit reads the record again** but does not repeat the eligibility checks or ask for the template to be still active. Eligibility is checked when the draft is made and at submission, and must be checked again at issue.
 - **Each write locks the document** and reads its status, values and preparers under that lock, so two people editing at once both stay in `preparer_ids`.
 - **A class teacher prepares for current students of their own section only.** They cannot reach a student who has left, so transfer certificates need a campus or school-wide role. They cannot write staff letters either: `assigned` never matches a staff document (entity doc), so they could not open one again. A document about nobody needs a school-wide role for the same reason.
 - **Audited:** create, edit and cancel. A row holds the status, template, subject and preparer ids, and for an edit the names of the merge fields that changed. It never holds a merge value, the purpose or a cancel reason, only whether a purpose or reason was given, because these can be personal data and an audit row is never deleted.
@@ -257,8 +276,19 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md) 
 - **Whose student:** the caller's own student record, or a child they are linked to with portal access. Anyone else answers 404, however wide the scope of the caller's key.
 - **What a person sees:** their own requests in any status, and every issued certificate of the student. A staff draft and another guardian's open request answer 404. The response leaves out the printed values, the preparers and the approver.
 - **One open request** (draft, waiting for approval or approved) per student and certificate `code`, whatever the template's version or language. A partial unique constraint on the template row also stops two requests sent at once; two sent at once for different versions of one code can both be stored. A staff draft does not count. The refusal does not say who asked first.
-- **Blank fields:** a required field the requester can fill, or a required purpose, is refused with 422 when blank. A required field that only the office can supply is stored blank, and `missing_fields` on `/generated-documents` names it by its merge key. Every office edit demands it, and submission must too.
+- **Blank fields:** a required field the requester can fill, or a required purpose, is refused with 422 when blank. A required field that only the office can supply is stored blank, and `missing_fields` on `/generated-documents` names it by its merge key. Every office edit and the submission demand it.
 - **The office is told by a task** queued once the request is saved, so a failed notice does not undo the request. The task tells nobody twice, and nobody at all if the document is no longer a draft. A request that nobody can be told of logs a warning.
 - **Cancelled by the office:** needs a reason, unless the canceller is the requester. The family sees it as `cancel_reason`.
 - **One certificate per session:** the refusal tells the family to ask the office, not to issue a duplicate as the staff message does.
 - **Audited:** create and cancel, with the same content as a staff draft.
+
+### Approvals
+
+- **Code:** `approvals/`: `eligibility.py` (who may decide), `steps.py` (entering and skipping steps), `services.py` (submit, decide, reassign, bulk approve) and the queue endpoints. The write routes are in `documents/viewset.py`. The chain format and the approver's scopes come from `core/approvals` ([ADR-0047](../decisions/0047-shared-approval-chains-and-number-patterns.md)).
+- **The current step** is the lowest `pending` step of a document waiting for approval. Rejecting or cancelling marks the steps left as `skipped`, so none still looks open. `is_closed` is true on those steps, and false on one skipped because nobody could decide it.
+- **Each write locks the document** and checks that its current step is still the `level` the user saw, which approve, reject, reassign and each bulk item must send. If the document has moved to another step, the answer is a 409 and nothing changes ([ADR-0051](../decisions/0051-stale-action-version-conflict.md)). A document no longer waiting for approval is a 422.
+- **A manager without the approve key** cannot use the approve route, so a `reports_to` step for them is skipped instead of leaving the document stuck. HR leave differs: its route also admits staff without that key.
+- **Bulk approve** decides each document in its own savepoint, in id order, so two overlapping batches cannot deadlock. The row locks last until the request ends. The approvers' roles and scopes are read once per request.
+- **Notices** are sent by tasks queued once the write commits. Each person is told once each time the step is assigned, and nobody is told if the document has moved on. A rejection notice leaves out the reason, which is free text about a person.
+- **A reassignment's reason** is the step's note until the decision's own note replaces it.
+- **Audited:** submit, approve, reject and reassign. A row says whether a note or reason was given, never what it says. Submissions and decisions list the levels skipped because nobody could decide them, not those closed by a rejection.

@@ -4700,6 +4700,165 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/certificate-approvals:
+    get:
+      operationId: certificate_approvals_list
+      description: 'Rows come from the step rule and not the record scope: a manager''s
+        staff may be anywhere.'
+      parameters:
+      - in: query
+        name: category
+        schema:
+          type: string
+          enum:
+          - bonafide
+          - character_certificate
+          - custom
+          - staff_appointment_letter
+          - staff_experience_letter
+          - staff_noc
+          - transfer_certificate
+        description: |-
+          * `bonafide` - Bonafide certificate
+          * `transfer_certificate` - Transfer certificate
+          * `character_certificate` - Character certificate
+          * `staff_experience_letter` - Experience letter
+          * `staff_appointment_letter` - Appointment letter
+          * `staff_noc` - No objection certificate
+          * `custom` - Custom
+      - in: query
+        name: document_template_id
+        schema:
+          type: string
+          format: uuid
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: requested_in_portal
+        schema:
+          type: boolean
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: staff_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - approved
+          - cancelled
+          - draft
+          - issued
+          - pending_approval
+          - rejected
+        description: |-
+          * `draft` - Draft
+          * `pending_approval` - Pending approval
+          * `approved` - Approved
+          * `rejected` - Rejected
+          * `cancelled` - Cancelled
+          * `issued` - Issued
+      - in: query
+        name: student_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: subject_type
+        schema:
+          type: string
+          enum:
+          - other
+          - staff
+          - student
+        description: |-
+          * `student` - Student
+          * `staff` - Staff
+          * `other` - Other
+      tags:
+      - certificate-approvals
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedCertificateApprovalQueueList'
+          description: ''
+  /api/v1/certificate-approvals/{id}:
+    get:
+      operationId: certificate_approvals_retrieve
+      description: 'Rows come from the step rule and not the record scope: a manager''s
+        staff may be anywhere.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this generated document.
+        required: true
+      tags:
+      - certificate-approvals
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GeneratedDocument'
+          description: ''
+  /api/v1/certificate-approvals/{id}:preview:
+    get:
+      operationId: certificate_approvals_:preview_retrieve
+      description: 'Rows come from the step rule and not the record scope: a manager''s
+        staff may be anywhere.'
+      summary: Render a document waiting for the caller as a PDF marked as a draft
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - certificate-approvals
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+          description: ''
   /api/v1/certificate-merge-fields:
     get:
       operationId: certificate_merge_fields_list
@@ -10110,6 +10269,63 @@ paths:
               schema:
                 $ref: '#/components/schemas/GeneratedDocument'
           description: ''
+  /api/v1/generated-documents/{id}/eligible-approvers:
+    get:
+      operationId: generated_documents_eligible_approvers_list
+      description: |-
+        Empty when the document is not waiting for approval, or when nobody is left who could
+        decide it; such a document can still be cancelled.
+      summary: Who a document's current step may be given to
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - generated-documents
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/EligibleApprover'
+          description: ''
+  /api/v1/generated-documents/{id}:approve:
+    post:
+      operationId: generated_documents_:approve_create
+      description: Record scope comes from the document's student or staff member
+        (`SubjectScopedModel`).
+      summary: Approve a document's current step
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - generated-documents
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DocumentApprove'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GeneratedDocument'
+          description: ''
   /api/v1/generated-documents/{id}:cancel:
     post:
       operationId: generated_documents_:cancel_create
@@ -10142,8 +10358,8 @@ paths:
   /api/v1/generated-documents/{id}:preview:
     get:
       operationId: generated_documents_:preview_retrieve
-      description: Whatever its status, this copy is marked as a draft and carries
-        no serial number.
+      description: Record scope comes from the document's student or staff member
+        (`SubjectScopedModel`).
       summary: Render a document as a PDF marked as a draft
       parameters:
       - in: path
@@ -10163,6 +10379,116 @@ paths:
               schema:
                 type: string
                 format: binary
+          description: ''
+  /api/v1/generated-documents/{id}:reassign:
+    post:
+      operationId: generated_documents_:reassign_create
+      description: Record scope comes from the document's student or staff member
+        (`SubjectScopedModel`).
+      summary: Give a document's current step to one person
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - generated-documents
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DocumentReassign'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GeneratedDocument'
+          description: ''
+  /api/v1/generated-documents/{id}:reject:
+    post:
+      operationId: generated_documents_:reject_create
+      description: Record scope comes from the document's student or staff member
+        (`SubjectScopedModel`).
+      summary: Reject a document for good
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - generated-documents
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DocumentReject'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GeneratedDocument'
+          description: ''
+  /api/v1/generated-documents/{id}:submit-for-approval:
+    post:
+      operationId: generated_documents_:submit_for_approval_create
+      description: |-
+        Reads the record a last time and freezes the values. A bonafide certificate whose
+        template needs no approval is approved at once.
+      summary: Send a draft for approval
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - generated-documents
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GeneratedDocument'
+          description: ''
+  /api/v1/generated-documents:bulk-approve:
+    post:
+      operationId: generated_documents:bulk_approve_create
+      description: |-
+        Each item is decided on its own and reports its own outcome, in the order sent. An id the
+        caller cannot see is `not_found`, as an unknown one is; a stale level is `refused` with the
+        code `conflict`. A repeated id keeps its first level.
+      summary: Approve the current step of up to 100 documents
+      tags:
+      - generated-documents:bulk-approve
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DocumentBulkApprove'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CertificateBulkApproveResult'
           description: ''
   /api/v1/grading-scales:
     get:
@@ -30710,6 +31036,195 @@ components:
       description: |-
         * `csv` - csv
         * `xlsx` - xlsx
+    CertificateApproval:
+      type: object
+      description: 'One step of the chain: who it waits for, and its decision.'
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        level:
+          type: integer
+          readOnly: true
+          description: 1-based step order.
+        step_kind:
+          allOf:
+          - $ref: '#/components/schemas/ApprovalStepKindEnum'
+          readOnly: true
+        assignee_role_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+          description: roles(id) for a `role` step; copied from the chain.
+        assignee_user_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+          description: users(id); filled when the step becomes current.
+        assignee_name:
+          type: string
+          nullable: true
+          readOnly: true
+        approver_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+          description: users(id); set on decision, never a preparer.
+        approver_name:
+          type: string
+          nullable: true
+          readOnly: true
+        decision:
+          allOf:
+          - $ref: '#/components/schemas/LeaveApprovalDecisionEnum'
+          readOnly: true
+        decided_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        note:
+          type: string
+          readOnly: true
+        is_closed:
+          type: boolean
+          readOnly: true
+          description: True when a rejection or a cancellation ended the step before
+            anybody decided it. False on a step skipped because nobody could decide
+            it.
+      required:
+      - approver_id
+      - approver_name
+      - assignee_name
+      - assignee_role_id
+      - assignee_user_id
+      - decided_at
+      - decision
+      - id
+      - is_closed
+      - level
+      - note
+      - step_kind
+    CertificateApprovalQueue:
+      type: object
+      description: A document waiting for the caller, and which of its steps is theirs.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        document_template_id:
+          type: string
+          format: uuid
+          readOnly: true
+        template_name:
+          type: string
+          readOnly: true
+        template_code:
+          type: string
+          readOnly: true
+        category:
+          allOf:
+          - $ref: '#/components/schemas/CertificateCategoryEnum'
+          readOnly: true
+        subject_type:
+          allOf:
+          - $ref: '#/components/schemas/CertificateSubjectTypeEnum'
+          readOnly: true
+        student_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        staff_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        subject_name:
+          type: string
+          readOnly: true
+          description: Blank for a document about neither a student nor a staff member.
+        purpose:
+          type: string
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/GeneratedDocumentStatusEnum'
+          readOnly: true
+        requested_in_portal:
+          type: boolean
+          readOnly: true
+          description: A student or guardian (`created_by`) asked for it through the
+            portal.
+        missing_fields:
+          type: array
+          items:
+            type: string
+          readOnly: true
+          description: Keys of the required fields that are still blank, as on a new
+            portal request.
+        rejection_reason:
+          type: string
+          readOnly: true
+        cancel_reason:
+          type: string
+          readOnly: true
+          description: Required once the document was submitted.
+        approved_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+          description: users(id) of the final approver; never a preparer.
+        approved_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        current_level:
+          type: integer
+          nullable: true
+          readOnly: true
+          description: 1-based level of the open step.
+        level_count:
+          type: integer
+          readOnly: true
+          description: How many steps the chain has.
+      required:
+      - approved_at
+      - approved_by
+      - cancel_reason
+      - category
+      - created_at
+      - current_level
+      - document_template_id
+      - id
+      - level_count
+      - missing_fields
+      - purpose
+      - rejection_reason
+      - requested_in_portal
+      - staff_id
+      - status
+      - student_id
+      - subject_name
+      - subject_type
+      - template_code
+      - template_name
+      - updated_at
     CertificateApproverRole:
       type: object
       description: A role an approval chain step may name.
@@ -30724,6 +31239,29 @@ components:
       required:
       - id
       - name
+    CertificateBulkApproveResult:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/DocumentBulkOutcome'
+      required:
+      - results
+    CertificateBulkOutcomeEnum:
+      enum:
+      - approved
+      - pending_approval
+      - refused
+      - not_found
+      - failed
+      type: string
+      description: |-
+        * `approved` - approved
+        * `pending_approval` - waiting for its next step
+        * `refused` - refused
+        * `not_found` - not found
+        * `failed` - failed
     CertificateCategoryEnum:
       enum:
       - bonafide
@@ -32139,6 +32677,69 @@ components:
       - name
       - type
       - value
+    DocumentApprove:
+      type: object
+      properties:
+        level:
+          type: integer
+          minimum: 1
+          description: The step the user saw. A document that has moved to another
+            step is a 409.
+        note:
+          type: string
+          default: ''
+          maxLength: 500
+      required:
+      - level
+    DocumentBulkApprove:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/DocumentBulkApproveItem'
+          maxItems: 100
+          minItems: 1
+        note:
+          type: string
+          default: ''
+          maxLength: 500
+      required:
+      - items
+    DocumentBulkApproveItem:
+      type: object
+      description: One document to approve, with the step the user saw.
+      properties:
+        id:
+          type: string
+          format: uuid
+        level:
+          type: integer
+          minimum: 1
+          description: The step the user saw. A document that has moved to another
+            step is a 409.
+      required:
+      - id
+      - level
+    DocumentBulkOutcome:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        outcome:
+          $ref: '#/components/schemas/CertificateBulkOutcomeEnum'
+        code:
+          type: string
+          nullable: true
+        message:
+          type: string
+          nullable: true
+      required:
+      - code
+      - id
+      - message
+      - outcome
     DocumentDetail:
       type: object
       properties:
@@ -32158,6 +32759,39 @@ components:
       - document_type
       - expires_at
       - title
+    DocumentReassign:
+      type: object
+      properties:
+        level:
+          type: integer
+          minimum: 1
+          description: The step the user saw. A document that has moved to another
+            step is a 409.
+        assignee_user_id:
+          type: string
+          format: uuid
+        reason:
+          type: string
+          default: ''
+          maxLength: 500
+      required:
+      - assignee_user_id
+      - level
+    DocumentReject:
+      type: object
+      properties:
+        level:
+          type: integer
+          minimum: 1
+          description: The step the user saw. A document that has moved to another
+            step is a 409.
+        reason:
+          type: string
+          description: Shown to whoever asked for the document. A rejection is final.
+          maxLength: 500
+      required:
+      - level
+      - reason
     DocumentTemplate:
       type: object
       properties:
@@ -32488,6 +33122,18 @@ components:
       - subject_id
       - subject_name
       - substitution
+    EligibleApprover:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          nullable: true
+      required:
+      - id
+      - name
     EmergencyContact:
       type: object
       properties:
@@ -34779,6 +35425,23 @@ components:
             format: uuid
           readOnly: true
           description: users(id) of everyone who created or edited it; append-only.
+        approvals:
+          type: array
+          items:
+            $ref: '#/components/schemas/CertificateApproval'
+          readOnly: true
+          description: The approval steps in order; none on a draft.
+        approved_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+          description: users(id) of the final approver; never a preparer.
+        approved_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
         created_at:
           type: string
           format: date-time
@@ -34788,6 +35451,9 @@ components:
           format: date-time
           readOnly: true
       required:
+      - approvals
+      - approved_at
+      - approved_by
       - cancel_reason
       - category
       - created_at
@@ -34846,8 +35512,8 @@ components:
       - document_template_id
     GeneratedDocumentList:
       type: object
-      description: 'A list row: everything but the printed values, which hold personal
-        details.'
+      description: 'A list row: no printed values, which hold personal details, and
+        no approval steps.'
       properties:
         id:
           type: string
@@ -34911,6 +35577,17 @@ components:
           type: string
           readOnly: true
           description: Required once the document was submitted.
+        approved_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+          description: users(id) of the final approver; never a preparer.
+        approved_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
         created_at:
           type: string
           format: date-time
@@ -34920,6 +35597,8 @@ components:
           format: date-time
           readOnly: true
       required:
+      - approved_at
+      - approved_by
       - cancel_reason
       - category
       - created_at
@@ -39937,6 +40616,27 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Campus'
+        meta:
+          type: object
+          properties:
+            pagination:
+              type: object
+              properties:
+                page:
+                  type: integer
+                page_size:
+                  type: integer
+                total_count:
+                  type: integer
+                total_pages:
+                  type: integer
+    PaginatedCertificateApprovalQueueList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/CertificateApprovalQueue'
         meta:
           type: object
           properties:

@@ -1,5 +1,7 @@
 """Documents before they are issued: preparing a draft, editing it and cancelling it.
 
+Submitting and deciding live in `approvals.services`, which reuses the helpers here.
+
 Every write to a stored document locks its row first and reads the status, the values and the
 preparers under that lock. `preparer_ids` only grows: nobody in it may approve (decision 6).
 """
@@ -13,6 +15,7 @@ from typing import TYPE_CHECKING, NamedTuple
 
 from django.db import transaction
 from django.http import Http404
+from django.utils import timezone
 
 from apps.certificates_documents.documents.rules import assert_subject_eligible
 from apps.certificates_documents.merge.catalog import DOCUMENT_PURPOSE
@@ -26,6 +29,7 @@ from apps.certificates_documents.merge.resolve import (
 )
 from apps.certificates_documents.models import (
     OPEN_DOCUMENT_STATUSES,
+    ApprovalStepDecision,
     DocumentStatus,
     DocumentTemplate,
     GeneratedDocument,
@@ -58,6 +62,7 @@ WRONG_SUBJECT = "This template is not about this kind of person."
 NOT_A_DRAFT = "Only a draft can be edited."
 NOT_CANCELLABLE = "This document can no longer be cancelled."
 REASON_NEEDED = "Say why this document is being cancelled."
+CANCELLED_NOTE = "Closed: the document was cancelled."
 
 
 class Change(NamedTuple):
@@ -156,23 +161,15 @@ def update_draft(
 
     `manual` replaces only the fields it names, and a blank value clears one.
     """
-    row = _locked(document)
+    row = lock_document(document)
     before = copy.copy(row)
     if row.status != DocumentStatus.DRAFT:
         raise DomainRuleViolation({"status": NOT_A_DRAFT})
     if purpose is not None:
         _assert_purpose_fits(purpose)
         row.purpose = purpose
-    stored = {key: value for key, value in row.merge_data.items() if MANUAL_KEY.fullmatch(key)}
-    row.merge_data = resolve(
-        template=row.document_template,
-        subject=row.student or row.staff,
-        manual={**stored, **(manual or {})},
-        purpose=row.purpose,
-    )
-    if actor_id not in row.preparer_ids:
-        # A new list: `before` shares the old one.
-        row.preparer_ids = [*row.preparer_ids, actor_id]
+    read_record_again(row, manual)
+    add_preparer(row, actor_id)
     row.updated_by = actor_id
     row.save(update_fields=["purpose", "merge_data", "preparer_ids", "updated_by", "updated_at"])
     return Change(before, row)
@@ -185,7 +182,7 @@ def cancel(document: GeneratedDocument, *, actor_id: uuid.UUID, reason: str) -> 
     A reason is required once it was submitted, and whenever a family asked for it and someone
     else cancels, because the family is shown the reason.
     """
-    row = _locked(document)
+    row = lock_document(document)
     before = copy.copy(row)
     if row.status not in CANCELLABLE_STATUSES:
         raise DomainRuleViolation({"status": NOT_CANCELLABLE})
@@ -197,7 +194,41 @@ def cancel(document: GeneratedDocument, *, actor_id: uuid.UUID, reason: str) -> 
     row.cancel_reason = reason
     row.updated_by = actor_id
     row.save(update_fields=["status", "cancel_reason", "updated_by", "updated_at"])
+    close_open_steps(row, CANCELLED_NOTE)
     return Change(before, row)
+
+
+def lock_document(document: GeneratedDocument) -> GeneratedDocument:
+    # No joins: only the document is locked, not its template or student.
+    return GeneratedDocument.objects.alive().select_for_update().get(pk=document.pk)
+
+
+def read_record_again(row: GeneratedDocument, manual: Mapping[str, str] | None = None) -> None:
+    """Resolve every value from the live record, keeping the typed ones; the caller saves."""
+    stored = {key: value for key, value in row.merge_data.items() if MANUAL_KEY.fullmatch(key)}
+    row.merge_data = resolve(
+        template=row.document_template,
+        subject=row.student or row.staff,
+        manual={**stored, **(manual or {})},
+        purpose=row.purpose,
+    )
+
+
+def add_preparer(row: GeneratedDocument, actor_id: uuid.UUID) -> None:
+    if actor_id not in row.preparer_ids:
+        # A new list: the copy taken before the write shares the old one.
+        row.preparer_ids = [*row.preparer_ids, actor_id]
+
+
+def close_open_steps(row: GeneratedDocument, note: str) -> None:
+    """Skip every step still waiting, so that none of them looks decidable."""
+    now = timezone.now()
+    for step in row.approvals.all():
+        if step.decision == ApprovalStepDecision.PENDING:
+            step.decision = ApprovalStepDecision.SKIPPED
+            step.decided_at = now
+            step.note = note
+            step.save(update_fields=["decision", "decided_at", "note", "updated_at"])
 
 
 def _requested_values(
@@ -213,11 +244,6 @@ def _requested_values(
     missing = missing_fields(template, values)
     refuse_missing({key: message for key, message in missing.items() if key in fillable})
     return values
-
-
-def _locked(document: GeneratedDocument) -> GeneratedDocument:
-    # No joins: only the document is locked, not its template or student.
-    return GeneratedDocument.objects.alive().select_for_update().get(pk=document.pk)
 
 
 def _subject_type(subject: Student | Staff | None) -> SubjectType:

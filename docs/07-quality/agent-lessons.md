@@ -935,6 +935,7 @@
 ### L161. An action on a record that moves through steps sends the step the user saw
 
 - **Mistake.** HR PR F's approve, reject, reassign and decide-as-admin calls sent no step level. The request stays `pending` between steps, so an approver whose queue still showed step 1 decided step 2, including the final approval, and the "already decided" 409 never fired (review of PR #224).
+- **Mistake (again, certificates PR C).** The service compared the step loaded at the start of the request with the locked one. That catches two calls at the same moment, but not a screen that is minutes old.
 - **Check.** For each action on a record with a step, version or status pointer, send the value the user saw and refuse a mismatch with 409 under the row lock (ADR-0051). Test it with a different user who could act on the next step, not with the same user repeating, whom an earlier rule may already refuse.
 
 ### L162. A form over a list of references shows a stored id whose record is gone
@@ -966,6 +967,16 @@
 
 - **Mistake.** A guardian's request ran `holds_key_for` twice for every staff member with the key before it answered, so its cost grew with the size of the school (certificates PR B review).
 - **Check.** When a write must find everyone who may see a record, queue a task with `transaction.on_commit` and do the search there. Make the task safe to deliver twice, and test that the request's query count is the same with one holder and with several.
+
+### L168. "Already told" is per assignment, not per record
+
+- **Mistake.** `notify_step_waiting` left out anyone with an earlier notice for the step, to be safe on redelivery. A step for A, B and C reassigned to B told nobody, though only B could now decide it (certificates PR C review).
+- **Check.** Name the event a notice belongs to (this assignment, this reminder) and deduplicate on that. Test three cases: the same task delivered twice, a new assignee who was told before, and A to B and back to A.
+
+### L169. A log line does not carry a database error's text
+
+- **Mistake.** Bulk approve logged a failed document with `logger.exception`. A PostgreSQL constraint error says "Failing row contains (...)", and that row holds the certificate's merge values (certificates PR C review).
+- **Check.** Where a catch-all covers writes to a row with personal data, log the record's id and `type(exc).__name__`, with `exc_info=False`. Test it with a real database error whose message holds a marker, and assert that the marker is not in the `assertLogs` output.
 
 ### L180. A skip-if-exists check with no unique index behind it needs a lock taken before the check
 

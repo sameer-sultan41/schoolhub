@@ -15,6 +15,8 @@ import uuid
 from rest_framework import status
 
 from apps.certificates_documents.models import (
+    CertificateApproval,
+    DocumentStatus,
     DocumentTemplate,
     GeneratedDocument,
     SubjectType,
@@ -31,6 +33,7 @@ from apps.certificates_documents.tests.factories import (
     StudentFactory,
     StudentGuardianFactory,
     TenantFactory,
+    UserFactory,
     configure_certificates,
     enable_feature,
 )
@@ -42,6 +45,7 @@ from core.tenancy.models import TenantSettings
 SETTINGS = "/api/v1/certificate-settings"
 TEMPLATES = "/api/v1/document-templates"
 DOCUMENTS = "/api/v1/generated-documents"
+APPROVALS = "/api/v1/certificate-approvals"
 MY_CERTIFICATES = "/api/v1/my-certificates"
 
 
@@ -229,6 +233,8 @@ class GeneratedDocumentCrossTenantTests(CertificatesAPITestCase):
             ("patch", detail, {"data": {"purpose": "Taken"}, "format": "json"}),
             ("get", f"{detail}:preview", {}),
             ("post", f"{detail}:cancel", {}),
+            ("post", f"{detail}:submit-for-approval", {}),
+            ("get", f"{detail}/eligible-approvers", {}),
         ):
             with self.subTest(method=method, path=path):
                 response = getattr(self.client, method)(path, **body)
@@ -260,6 +266,78 @@ class GeneratedDocumentCrossTenantTests(CertificatesAPITestCase):
                 self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND, response.json())
         with tenant_context(self.tenant.id):
             self.assertEqual(GeneratedDocument.objects.count(), 0)
+
+
+class CertificateApprovalCrossTenantTests(CertificatesAPITestCase):
+    """The other school's document waits on a step this caller could decide in their own."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.allow_everything()
+        self.colleague = UserFactory(tenant=self.tenant)
+        self.allow("certificates.certificate.approve", user=self.colleague)
+        self.other_document = self.waiting_document(TenantFactory())
+
+    def waiting_document(self, tenant) -> GeneratedDocument:
+        enable_feature(tenant, "module.certificates")
+        with tenant_context(tenant.id):
+            document = GeneratedDocumentFactory(
+                tenant=tenant,
+                document_template=DocumentTemplateFactory(tenant=tenant),
+                student=StudentFactory(tenant=tenant, campus=CampusFactory(tenant=tenant)),
+                status=DocumentStatus.PENDING_APPROVAL,
+            )
+            CertificateApproval.objects.create(
+                tenant=tenant, generated_document=document, level=1, step_kind="any"
+            )
+        return document
+
+    def other_rows(self) -> list[list[dict]]:
+        with tenant_context(self.other_document.tenant_id):
+            return [
+                list(GeneratedDocument.objects.values()),
+                list(CertificateApproval.objects.values()),
+            ]
+
+    def bulk_approve(self, *ids) -> list[dict]:
+        items = [{"id": str(pk), "level": 1} for pk in ids]
+        response = self.client.post(f"{DOCUMENTS}:bulk-approve", {"items": items}, format="json")
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
+        return response.json()["data"]["results"]
+
+    def test_every_detail_route_answers_404(self) -> None:
+        before = self.other_rows()
+        detail = f"{DOCUMENTS}/{self.other_document.pk}"
+        waiting = f"{APPROVALS}/{self.other_document.pk}"
+
+        for method, path, body in (
+            ("get", waiting, {}),
+            ("get", f"{waiting}:preview", {}),
+            ("get", f"{detail}/eligible-approvers", {}),
+            ("post", f"{detail}:approve", {"level": 1}),
+            ("post", f"{detail}:reject", {"level": 1, "reason": "Taken"}),
+            (
+                "post",
+                f"{detail}:reassign",
+                {"level": 1, "assignee_user_id": str(self.colleague.pk)},
+            ),
+        ):
+            with self.subTest(method=method, path=path):
+                response = getattr(self.client, method)(path, body, format="json")
+
+                self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(self.other_rows(), before)
+
+    def test_the_queue_and_a_bulk_approval_leave_out_the_other_school(self) -> None:
+        before = self.other_rows()
+        own = self.waiting_document(self.tenant)
+
+        listed = self.client.get(APPROVALS).json()["data"]
+        results = self.bulk_approve(self.other_document.pk, own.pk)
+
+        self.assertEqual([row["id"] for row in listed], [str(own.pk)])
+        self.assertEqual([row["outcome"] for row in results], ["not_found", "approved"])
+        self.assertEqual(self.other_rows(), before)
 
 
 class MyCertificateCrossTenantTests(CertificatesAPITestCase):
