@@ -42,6 +42,23 @@ describe("applications-service", () => {
     });
   });
 
+  it("drains the applications under review for a picker", async () => {
+    const { fetchBookableApplications } = await import("../applications-service");
+    const meta = (page: number) => ({
+      pagination: { page, page_size: 100, total_count: 101, total_pages: 2 },
+    });
+    mockGet
+      .mockResolvedValueOnce({ data: [{ id: "a" }], meta: meta(1) })
+      .mockResolvedValueOnce({ data: [{ id: "b" }], meta: meta(2) });
+
+    const result = await fetchBookableApplications();
+
+    expect(mockGet).toHaveBeenNthCalledWith(2, "/applications", {
+      query: { status: "under_review", page_size: 100, page: 2 },
+    });
+    expect(result).toEqual([{ id: "a" }, { id: "b" }]);
+  });
+
   it("reads, writes and runs an application's actions on their own paths", async () => {
     const service = await import("../applications-service");
 

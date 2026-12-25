@@ -81,3 +81,6 @@ export const APPLICATIONS_URL_FILTERS = {
 /** The status an interview can be booked from (`interviews/services.py`: `under_review` only).
  * Typed against the generated enum so a rename fails the build. */
 export const INTERVIEW_BOOKABLE_STATUS: ApplicationStatus = "under_review";
+
+/** The most pages `fetchBookableApplications` reads: a bound against a runaway loop. */
+export const BOOKABLE_APPLICATIONS_MAX_PAGES = 20;

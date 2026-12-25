@@ -1,8 +1,12 @@
-import { fetchPage } from "@schoolhub/api-client";
+import { collectNumberedPages, fetchPage, MAX_PAGE_SIZE } from "@schoolhub/api-client";
 import type { Page } from "@schoolhub/types";
 
 import { apiClient } from "@/lib/auth";
 import { endpoints } from "@/services/endpoints";
+import {
+  BOOKABLE_APPLICATIONS_MAX_PAGES,
+  INTERVIEW_BOOKABLE_STATUS,
+} from "./applications-constant";
 import { readDuplicateIds, toApplicationQueryParams } from "./applications-helper";
 import type {
   ApplicationDetailRecord,
@@ -26,6 +30,14 @@ export async function fetchApplicationPage(
 ): Promise<Page<ApplicationRecord>> {
   return fetchPage<ApplicationRecord>(apiClient, paths.list, {
     query: toApplicationQueryParams(query),
+  });
+}
+
+/** Every application an interview can be booked for, from every page, for a picker. */
+export async function fetchBookableApplications(): Promise<ApplicationRecord[]> {
+  return collectNumberedPages<ApplicationRecord>(apiClient, paths.list, {
+    query: toApplicationQueryParams({ status: INTERVIEW_BOOKABLE_STATUS, pageSize: MAX_PAGE_SIZE }),
+    maxPages: BOOKABLE_APPLICATIONS_MAX_PAGES,
   });
 }
 

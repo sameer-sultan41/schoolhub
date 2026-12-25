@@ -188,6 +188,62 @@ class CreateAndReadTests(PolicyTestCase):
         self.assertEqual(response.json()["error"]["code"], "module_disabled")
 
 
+class DeletedApplicabilityTests(PolicyTestCase):
+    """A policy keeps naming a department deleted after it was saved (hr-leave §11)."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        both = [str(self.dept_a.pk), str(self.dept_b.pk)]
+        created = self.post(applicability={"department_ids": both})
+        self.assertEqual(created.status_code, status.HTTP_201_CREATED, created.json())
+        self.pk = created.json()["data"]["id"]
+        with tenant_context(self.tenant.id):
+            self.dept_b.deleted_at = timezone.now()
+            self.dept_b.save(update_fields=["deleted_at"])
+
+    def patch(self, department_ids: list[str], **fields):
+        body = {"applicability": {"department_ids": department_ids}, **fields}
+        return self.client.patch(f"{URL}/{self.pk}", body, format="json")
+
+    def stored_departments(self) -> list[str]:
+        with tenant_context(self.tenant.id):
+            return LeavePolicy.objects.get(pk=self.pk).applicability["department_ids"]
+
+    def test_an_unrelated_edit_keeps_the_stored_deleted_id(self) -> None:
+        both = [str(self.dept_a.pk), str(self.dept_b.pk)]
+
+        response = self.patch(both, annual_quota_days="14.0")
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
+        self.assertEqual(self.stored_departments(), both)
+
+    def test_a_newly_added_unknown_id_is_still_refused(self) -> None:
+        unknown = str(uuid.uuid4())
+
+        response = self.patch([str(self.dept_a.pk), str(self.dept_b.pk), unknown])
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("applicability", self.field_errors(response))
+
+    def test_a_removed_deleted_id_cannot_be_added_back(self) -> None:
+        removed = self.patch([str(self.dept_a.pk)])
+        readded = self.patch([str(self.dept_a.pk), str(self.dept_b.pk)])
+
+        self.assertEqual(removed.status_code, status.HTTP_200_OK, removed.json())
+        self.assertEqual(readded.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(self.stored_departments(), [str(self.dept_a.pk)])
+
+    def test_a_new_policy_cannot_name_a_deleted_id(self) -> None:
+        response = self.post(
+            name="Other",
+            effective_from="2030-01-01",
+            applicability={"department_ids": [str(self.dept_b.pk)]},
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("applicability", self.field_errors(response))
+
+
 class ApproverRolesTests(PolicyTestCase):
     def ids(self) -> set[str]:
         response = self.client.get(f"{URL}/approver-roles", {"page_size": 100})

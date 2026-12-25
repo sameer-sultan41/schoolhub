@@ -40,6 +40,8 @@ UPDATE = "hr.leave-request.update"
 APPROVE = "hr.leave-request.approve"
 MANAGE = "hr.leave-request.manage"
 JOINED = datetime.date(2020, 1, 1)
+# The colon-actions whose body carries the step `level` the user saw.
+LEVELED_ACTIONS = frozenset({"approve", "reject", "decide-as-admin", "reassign"})
 
 
 def mid_year_start_month(today: datetime.date) -> int:
@@ -111,8 +113,13 @@ class StaffLeaveAPITestCase(HrAPITestCase):
             return LeaveRequest.objects.select_related("staff").get(pk=pk)
 
     def act(self, user, request: LeaveRequest, action: str, body: dict | None = None):
+        """POST a colon-action. A step decision sends the request's level as it is now (a
+        fresh screen) unless ``body`` names its own ``level``."""
+        body = dict(body or {})
+        if action in LEVELED_ACTIONS:
+            body.setdefault("level", self.reload(request.pk).current_approval_level)
         self.as_user(user)
-        return self.client.post(f"{URL}/{request.pk}:{action}", body or {}, format="json")
+        return self.client.post(f"{URL}/{request.pk}:{action}", body, format="json")
 
     def get(self, user, path: str = "", **params):
         self.as_user(user)

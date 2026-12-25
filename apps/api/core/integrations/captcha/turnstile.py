@@ -56,6 +56,7 @@ def _optional_str(value: object) -> str | None:
 
 class TurnstileVerifier:
     provider = "turnstile"
+    single_use_tokens = True
 
     def verify(
         self, *, token: str, remote_ip: str | None, idempotency_key: uuid.UUID
