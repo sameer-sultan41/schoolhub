@@ -1,14 +1,17 @@
-import { screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { PermissionKey } from "@schoolhub/types";
 
+import { CAMPUSES } from "@/features/inventory/assets/__tests__/assets-support";
 import { Services } from "@/services";
+import { categoryRecord } from "@/services/modules/inventory/asset-categories/__tests__/asset-categories-fixtures";
 import { CAMPUS_ID, onePage } from "@/services/modules/inventory/assets/__tests__/assets-fixtures";
 import {
   OTHER_STOCK_ITEM_ID,
   STOCK_ITEM_ID,
   stockItemRecord,
 } from "@/services/modules/inventory/stock-items/__tests__/stock-items-fixtures";
+import { deferred } from "@/services/modules/promotions/__tests__/promotions-fixtures";
 import { lastArg, pick, rowOf, urlParam } from "@/test-fixtures/list-screen";
 import { USER_LOADED, UserLoaded } from "@/test-fixtures/user-loaded";
 import { renderWithProviders, setUrl } from "@/test-utils";
@@ -189,6 +192,34 @@ describe("stock list actions", () => {
 
     expect(screen.queryByRole("button", { name: "New stock item" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Edit Chalk" })).not.toBeInTheDocument();
+  });
+
+  it("keeps a row's button and its focus when the campus names arrive later", async () => {
+    const campuses = deferred<typeof CAMPUSES>();
+    renderScreen(KEEPER, () => {
+      jest.mocked(Services.dashboard.fetchCampuses).mockReturnValue(campuses.promise);
+    });
+    const edit = await screen.findByRole("button", { name: "Edit Chalk" });
+    act(() => {
+      edit.focus();
+    });
+    expect(rowOf("Chalk").queryByText("Main Campus")).not.toBeInTheDocument();
+
+    campuses.resolve(CAMPUSES);
+
+    expect(await rowOf("Chalk").findByText("Main Campus")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Edit Chalk" })).toBe(edit);
+    expect(edit).toHaveFocus();
+  });
+
+  it("says when the category filter lists only part of the categories", async () => {
+    renderScreen(KEEPER, () => {
+      jest
+        .mocked(Services.assetCategories.fetchAssetCategories)
+        .mockResolvedValue({ items: [categoryRecord()], isTruncated: true });
+    });
+
+    expect(await screen.findByText("Only the first 1 categories are listed.")).toBeInTheDocument();
   });
 
   it("opens the form on the row's own item, and an empty one for a new item", async () => {
