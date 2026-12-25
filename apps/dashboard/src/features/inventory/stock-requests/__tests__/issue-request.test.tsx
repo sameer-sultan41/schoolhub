@@ -175,7 +175,7 @@ describe("issuing", () => {
     await user.clear(marker);
     await user.type(marker, "3.26");
     await open(user, "Issue");
-    expect(await screen.findByText("This is more than is still owed.")).toBeInTheDocument();
+    expect(await screen.findByText("Only 3.25 piece is still owed.")).toBeInTheDocument();
 
     await user.clear(marker);
     await user.type(marker, "two");
@@ -357,11 +357,11 @@ describe("issuing", () => {
       ).toBeInTheDocument();
       expect(await screen.findByText(/^What is still owed is up to date now/)).toBeInTheDocument();
       expect(box("Marker")).toHaveValue("4");
+      // Typed over the old figures, so both are too much by now, and each error says what is owed.
       await waitFor(() => {
-        expect(box("Marker")).toHaveAccessibleDescription(/Still owed: 3\.25 piece/);
+        expect(box("Marker")).toHaveAccessibleDescription("Only 3.25 piece is still owed.");
       });
-      // Typed over the old figures, so both are too much by now.
-      expect(await screen.findAllByText("This is more than is still owed.")).toHaveLength(2);
+      expect(box("Chalk")).toHaveAccessibleDescription(/^Only 0 .+ is still owed\.$/);
       expect(sent()).toHaveLength(1);
 
       await user.clear(box("Chalk"));

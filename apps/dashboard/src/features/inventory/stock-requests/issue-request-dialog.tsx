@@ -121,10 +121,10 @@ function IssueForm({ request, query, onSendingChange, onOpenChange }: IssueFormP
     () =>
       createIssueFormSchema({
         quantityInvalid: t("issue.quantityInvalid"),
-        overOwed: t("issue.overOwed"),
+        overOwed: ({ owed, unit }) => t("issue.overOwed", { quantity: quantity(owed, unit) }),
         nothingToIssue: t("issue.nothingToIssue"),
       }),
-    [t],
+    [t, quantity],
   );
   const [startValues] = useState(() => issueFormValues(request));
   const form = useForm<IssueFormValues>({
