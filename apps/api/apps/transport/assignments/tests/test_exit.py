@@ -39,7 +39,7 @@ class ExitTests(AssignmentTestCase):
         )
         self.assertEqual(response.status_code, 200, response.json())
 
-    def complete(self, transfer_type: str, **fields) -> None:
+    def complete(self, transfer_type: str, *, section=None, **fields) -> None:
         requester = UserFactory(tenant=self.tenant)
         with tenant_context(self.tenant.id):
             transfer = request_transfer(
@@ -53,7 +53,7 @@ class ExitTests(AssignmentTestCase):
                 **fields,
             )
             approve_transfer(transfer=transfer, actor_id=self.user.pk)
-            complete_transfer(transfer=transfer, actor_id=self.user.pk)
+            complete_transfer(transfer=transfer, actor_id=self.user.pk, section=section)
 
     def assert_ended_today(self, ride: StudentTransportAssignment) -> None:
         ride = self.reload(ride)
@@ -81,8 +81,11 @@ class ExitTests(AssignmentTestCase):
         ride = self.ride(self.leaver)
         with tenant_context(self.tenant.id):
             destination = CampusFactory(tenant=self.tenant)
+            section = SectionFactory(
+                tenant=self.tenant, school_class=self.school_class, campus=destination
+            )
 
-        self.complete(TransferType.INTER_CAMPUS, to_campus=destination)
+        self.complete(TransferType.INTER_CAMPUS, to_campus=destination, section=section)
 
         self.assertEqual(self.reload(ride).status, AssignmentStatus.ACTIVE)
 
