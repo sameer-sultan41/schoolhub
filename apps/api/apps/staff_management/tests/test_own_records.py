@@ -15,6 +15,7 @@ from apps.school_organization.tests.factories import (
     grant,
     grant_default_role,
 )
+from apps.staff_management.services import DOCUMENT_MANAGERS, QUALIFICATION_MANAGERS
 from apps.staff_management.tests.base import StaffManagementAPITestCase
 from apps.staff_management.tests.factories import (
     CampusFactory,
@@ -141,6 +142,24 @@ class ManagedRecordTests(StaffRecordTestCase):
                         self.statuses(resource, self.colleague, row),
                         {"list": 200, "retrieve": 200, "download": 200, "create": 201},
                     )
+
+    def test_any_one_manager_key_opens_a_colleagues_record(self) -> None:
+        for resource, keys in (
+            ("documents", DOCUMENT_MANAGERS.keys),
+            ("qualifications", QUALIFICATION_MANAGERS.keys),
+        ):
+            row = self.record(resource, self.colleague)
+            view = f"staff.{resource.removesuffix('s')}.view"
+            for key in sorted(keys):
+                with self.subTest(key):
+                    user = UserFactory(tenant=self.tenant)
+                    grant(user, "staff.staff.view", view)
+                    authenticate(self.client, user)
+                    self.assertEqual(self.download(resource, row).status_code, 404)
+
+                    grant(user, key)
+
+                    self.assertEqual(self.download(resource, row).status_code, 200)
 
     def test_a_manager_of_one_campus_stops_at_it(self) -> None:
         with tenant_context(self.tenant.id):

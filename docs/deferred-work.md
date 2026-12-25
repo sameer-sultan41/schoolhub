@@ -2181,8 +2181,10 @@ first_name, id) > (<previous chunk's last row>) ORDER BY last_name, first_name, 
     then `module_gated=True`. The transport work was changing that module at the time.
   - **An expense receipt has no upload purpose of its own.** The API takes any openly servable
     file. Register one (`fees.expense-receipt`) before the dashboard's expense form gets an upload.
-  - **Attaching a student document or photo does not check who uploaded the file.** Staff
-    documents do (L142).
+  - **Attaching a student or guardian photo does not check who uploaded the file (L142).**
+  - **`Staff.photo_url` signs the photo without checking its purpose**
+    (`staff/serializers.py`; the student and guardian ones check). New photos are checked when
+    attached, so only a row older than that check could show another kind of file.
   - **The library, admissions, certificates and inventory job downloads are separate copies.**
     Move them onto `core/jobs/downloads.py`.
   - **The student and staff exports ignore campus scope:** a campus-scoped holder of the export

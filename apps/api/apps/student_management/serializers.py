@@ -350,6 +350,16 @@ class StudentDocumentSerializer(serializers.ModelSerializer):
         services.assert_document_type_allowed(document_type=value, tenant_id=tenant.pk)
         return value
 
+    def validate_file_id(self, value: File) -> File:
+        # Attaching a colleague's upload would make it downloadable here (lesson L142).
+        assert_file_usable(
+            file=value,
+            purpose=uploads.STUDENT_DOCUMENT.key,
+            uploaded_by=self.context["request"].user.pk,
+            field="file_id",
+        )
+        return value
+
 
 class DocumentVerifyRequestSerializer(serializers.Serializer):
     decision = serializers.ChoiceField(choices=["verified", "rejected"])

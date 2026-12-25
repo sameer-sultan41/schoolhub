@@ -185,7 +185,7 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md).
 - `GET/POST /api/v1/designations` · `GET/PATCH/DELETE /api/v1/designations/{id}`.
 - `GET/POST /api/v1/staff/{id}/qualifications` · `POST /api/v1/staff-qualifications/{id}:verify` · `:download`.
 - `GET/POST /api/v1/staff/{id}/documents` · `POST /api/v1/staff-documents/{id}:verify` · `:download`.
-- Documents and qualifications: a staff member lists, adds and downloads their own. A colleague's need `staff.staff.view` over that person and a manager's key as well (§4), and are otherwise a 404. Verifying, editing and deleting always need the key, on one's own record too. An attached file must be the caller's own upload.
+- Documents and qualifications: a staff member lists, adds and downloads their own. A colleague's need `staff.staff.view` over that person and a manager's key as well (§4), and are otherwise a 404. Verifying, editing and deleting always need the key, on one's own record too. An attached file must be the caller's own upload. The records of a deleted staff member are a 404 for everyone.
 - `GET/POST /api/v1/performance-reviews` · `POST /api/v1/performance-reviews/{id}:submit` · `:approve` — filters: `staff_id`, `cycle`, `status`.
 - `POST /api/v1/staff-imports` → `202` + job resource. `POST /api/v1/staff-exports` → `202` + job; its requester downloads the file with `POST /api/v1/staff-exports/{job_id}:download` (`staff.staff.export`).
 

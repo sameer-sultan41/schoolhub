@@ -33,6 +33,8 @@ Fines already solve a similar problem: a module raises a fine under
    Another school's expense, a campus outside the viewer's scope and an expense without a receipt
    all answer 404. An expense entered by hand opens only a file the generic `/files` routes would
    sign, because there the client chose the file id. `source_module` tells the two apart.
+   A receipt attached before its purpose was gated still opens
+   ([ADR-0060](0060-file-purposes-closed-by-default.md), point 6).
 7. **No finance, no expense.** When `module.fees_finance` is off the service answers 422
    `finance_disabled`. The calling module keeps its own record and says the cost was not sent.
 

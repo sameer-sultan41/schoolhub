@@ -43,7 +43,11 @@ class JobFileDownloadViewSet(TenantScopedViewSetMixin, viewsets.GenericViewSet):
         return own_jobs(self.request.user).filter(job_type=self.job_type)
 
     def assert_still_allowed(self, job: BackgroundJob) -> None:
-        """404 once the caller no longer holds the key the job was queued under."""
+        """404 once the caller no longer holds the key the job was queued under.
+
+        A job that recorded none has no such condition. A report's always did: its task fails
+        the job otherwise (``MISSING_SCOPE_PERMISSION``).
+        """
         queued_under = job_scope_permission(job.payload)
         if queued_under is None:
             return

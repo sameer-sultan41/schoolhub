@@ -3167,7 +3167,6 @@ def _is_source_collision(exc: IntegrityError) -> bool:
     )
 
 
-@transaction.atomic
 def signable_receipt(expense: Expense) -> File | None:
     """The expense's receipt if its download route may sign it, else None.
 
@@ -3180,6 +3179,7 @@ def signable_receipt(expense: Expense) -> File | None:
     return openly_servable_file(file)
 
 
+@transaction.atomic
 def record_module_expense(
     *,
     tenant_id: uuid.UUID,
