@@ -1,0 +1,120 @@
+"use client";
+
+import { useMemo } from "react";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useTranslations } from "next-intl";
+import { useForm } from "react-hook-form";
+import { toast } from "sonner";
+
+import { FormDialogLayout } from "@/components/form-dialog-layout";
+import { FormTextField } from "@/components/form-text-field";
+import { FeeStudentField } from "@/features/fees/shared/fee-student-field";
+import { useFormDialogSubmit } from "@/hooks/use-form-dialog-submit";
+import { useIdempotencyKey } from "@/hooks/use-idempotency-key";
+import { useInvalidateModule } from "@/hooks/use-invalidate-module";
+import { Services, type StudentChargeRecord } from "@/services";
+import { FEE_INVOICES_QUERY_MODULE } from "@/services/modules/fee-invoices/fee-invoices-constant";
+import {
+  BILL_CHARGES_ERROR_FIELDS,
+  STUDENT_CHARGES_QUERY_MODULE,
+} from "@/services/modules/student-charges/student-charges-constant";
+import {
+  buildBillChargesInput,
+  defaultBillChargesFormValues,
+} from "@/services/modules/student-charges/student-charges-helper";
+import {
+  createBillChargesSchema,
+  type BillChargesFormValues,
+} from "@/services/modules/student-charges/student-charges.schema";
+import { TRANSPORT_QUERY_MODULE } from "@/services/shared/transport";
+import { BillSessionField } from "./bill-session-field";
+
+export interface BillChargesDialogProps {
+  /** The charge whose student and session to bill; `null` to pick them. */
+  charge: StudentChargeRecord | null;
+  onOpenChange: (open: boolean) => void;
+}
+
+/**
+ * Bills one student's charges now instead of at the next run. The invoice takes everything the
+ * student owes in the session up to the chosen month, not one row, and the dialog says so. The
+ * `Idempotency-Key` is kept until the server accepts or the form changes, so a second click or a
+ * retry issues no second invoice. Mounted only while open.
+ */
+export function BillChargesDialog({ charge, onOpenChange }: BillChargesDialogProps) {
+  const t = useTranslations("fees.charges.bill");
+  const tCommon = useTranslations("common");
+  const invalidateCharges = useInvalidateModule(STUDENT_CHARGES_QUERY_MODULE);
+  const invalidateInvoices = useInvalidateModule(FEE_INVOICES_QUERY_MODULE);
+  const invalidateTransport = useInvalidateModule(TRANSPORT_QUERY_MODULE);
+
+  function refresh() {
+    invalidateCharges();
+    invalidateInvoices();
+    invalidateTransport();
+  }
+
+  const schema = useMemo(
+    () =>
+      createBillChargesSchema({
+        required: tCommon("requiredField"),
+        monthInvalid: t("monthInvalid"),
+      }),
+    [t, tCommon],
+  );
+  const form = useForm<BillChargesFormValues>({
+    resolver: zodResolver(schema),
+    defaultValues: defaultBillChargesFormValues(charge ?? undefined),
+  });
+  const idempotencyKey = useIdempotencyKey(form);
+
+  const { handleSubmit, formError, isPending } = useFormDialogSubmit({
+    form,
+    mutationFn: (values: BillChargesFormValues) =>
+      Services.studentCharges.invoiceStudentCharges(
+        values.student,
+        buildBillChargesInput(values),
+        idempotencyKey.current(),
+      ),
+    // Without a picker there is no input to show a refusal of the session under.
+    knownFields: charge ? ["through"] : BILL_CHARGES_ERROR_FIELDS,
+    onSuccess: (invoice) => {
+      idempotencyKey.clear();
+      refresh();
+      if (invoice) toast.success(t("done", { number: invoice.invoice_no }));
+      else toast.warning(t("nothingOwed"));
+      onOpenChange(false);
+    },
+    onError: refresh,
+    fallbackMessage: tCommon("submitFailed"),
+  });
+
+  return (
+    <FormDialogLayout
+      open
+      onOpenChange={onOpenChange}
+      title={charge ? t("titleFor", { name: charge.student_name }) : t("title")}
+      description={t("intro")}
+      form={form}
+      onSubmit={handleSubmit}
+      formError={formError}
+      isPending={isPending}
+      submittingLabel={t("submitting")}
+      submitLabel={t("submit")}
+    >
+      {!charge && (
+        <>
+          <FeeStudentField form={form} name="student" />
+          <BillSessionField form={form} />
+        </>
+      )}
+      <FormTextField
+        form={form}
+        name="through"
+        type="month"
+        label={t("through")}
+        description={t("throughHint")}
+      />
+    </FormDialogLayout>
+  );
+}

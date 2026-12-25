@@ -7,21 +7,21 @@ import { FormField, FormItem, FormLabel, FormMessage } from "@schoolhub/ui";
 
 import { StudentPicker, type PickedStudent } from "@/components/student-picker";
 
-export interface GrantStudentFieldProps<TFieldValues extends FieldValues> {
+export interface FeeStudentFieldProps<TFieldValues extends FieldValues> {
   form: UseFormReturn<TFieldValues>;
   /** The string field that holds the picked student's id. */
   name: Path<TFieldValues>;
 }
 
 /**
- * The student a grant or fine is for: the messaging module's searchable `StudentPicker`, stored
+ * The student a grant, a fine or a bill is for: the messaging module's searchable `StudentPicker`, stored
  * as the id the API wants. The picked name is kept here only to show on the chip. The picker is
  * the shared `components/student-picker`.
  */
-export function GrantStudentField<TFieldValues extends FieldValues>({
+export function FeeStudentField<TFieldValues extends FieldValues>({
   form,
   name,
-}: GrantStudentFieldProps<TFieldValues>) {
+}: FeeStudentFieldProps<TFieldValues>) {
   const t = useTranslations("fees.grants.form");
   const [picked, setPicked] = useState<PickedStudent | null>(null);
 

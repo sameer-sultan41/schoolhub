@@ -413,6 +413,13 @@ export const endpoints = {
     detail: (id: string) => `/fines/${id}`,
     waive: (id: string) => `/fines/${id}:waive`,
   },
+  /** `/student-charges`: read with `fees.charge.view`; `:waive` needs `fees.charge.waive`. */
+  studentCharges: {
+    list: "/student-charges",
+    waive: (id: string) => `/student-charges/${id}:waive`,
+    /** Bills one student's charges now; needs `fees.invoice.create`. */
+    invoice: (studentId: string) => `/students/${studentId}:invoice-charges`,
+  },
   /** Inventory's suppliers: a transport manager picks a workshop from them. */
   suppliers: { list: "/suppliers" },
   /** `/payments`: read with `fees.payment.view` (also the key for receipts and vouchers). */

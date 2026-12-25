@@ -5312,7 +5312,8 @@
       "ledger": "Ledger",
       "grants": "Grants",
       "payments": "Payments",
-      "reports": "Reports"
+      "reports": "Reports",
+      "charges": "Student charges"
     },
     "invoices": {
       "title": "Invoices",
@@ -6684,6 +6685,63 @@
       "restricted": {
         "title": "The statement isn't available to you",
         "description": "Reading a statement needs permission to view invoices. Ask an administrator to grant it."
+      }
+    },
+    "charges": {
+      "title": "Student charges",
+      "summary": "Monthly charges other modules raise, such as transport. An invoice run bills the pending ones.",
+      "list": {
+        "pagination": "Student charges pages",
+        "loadError": "The charges could not be loaded.",
+        "search": "Search charges",
+        "searchPlaceholder": "Search charges or students",
+        "clearSearch": "Clear search",
+        "allStatuses": "All statuses",
+        "emptyTitle": "No pending charges",
+        "emptyDescription": "A charge appears here when an invoice run or Bill now works out a month's fee.",
+        "noMatches": "No charges match",
+        "noMatchesDescription": "Try a different search or status."
+      },
+      "columns": {
+        "student": "Student",
+        "charge": "Charge",
+        "month": "Month",
+        "amount": "Amount",
+        "status": "Status"
+      },
+      "status": {
+        "pending": "Pending",
+        "invoiced": "Invoiced",
+        "covered": "Covered",
+        "waived": "Waived",
+        "canceled": "Canceled"
+      },
+      "coveredNote": "Another charge already pays for this month.",
+      "waive": {
+        "action": "Waive",
+        "row": "Waive {charge} for {name}",
+        "title": "Waive a charge for {name}",
+        "intro": "{charge}. The student will never be charged for this month again.",
+        "reason": "Reason",
+        "submit": "Waive charge",
+        "done": "Charge waived"
+      },
+      "bill": {
+        "action": "Bill now",
+        "row": "Bill {name} now",
+        "title": "Bill a student now",
+        "titleFor": "Bill {name} now",
+        "intro": "Issues one invoice for every charge the student owes in the session, up to the month you choose. The family is told. Fines are left for a normal run.",
+        "session": "Academic session",
+        "chooseSession": "Choose a session",
+        "sessionsLoadError": "The sessions could not be loaded. Close this and try again.",
+        "through": "Up to month",
+        "throughHint": "Earlier unbilled months are included.",
+        "monthInvalid": "Enter a month, such as 2026-10.",
+        "submit": "Issue invoice",
+        "submitting": "Issuing the invoice…",
+        "done": "Invoice {number} issued.",
+        "nothingOwed": "This student owes no charges, so no invoice was issued."
       }
     }
   },

@@ -116,6 +116,7 @@ export const Paths = {
   FEES_COUNTER: "/fees/counter",
   FEES_PAYMENTS: "/fees/payments",
   FEES_GRANTS: "/fees/grants",
+  FEES_CHARGES: "/fees/charges",
   FEES_STRUCTURES: "/fees/structures",
   FEES_EXPENSES: "/fees/expenses",
   FEES_LEDGER: "/fees/ledger",

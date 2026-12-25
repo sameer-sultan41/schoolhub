@@ -44,7 +44,7 @@ import {
   SCHOLARSHIP_STATUS_LABEL_KEY,
   SCHOLARSHIP_TYPE_LABEL_KEY,
 } from "@/features/fees/shared/grant-labels";
-import { GrantStudentField } from "./grant-student-field";
+import { FeeStudentField } from "@/features/fees/shared/fee-student-field";
 import { useGrantReferences } from "./use-grant-references";
 
 export interface ScholarshipFormDialogProps {
@@ -103,7 +103,7 @@ export function ScholarshipFormDialog({ open, onOpenChange }: ScholarshipFormDia
       isPending={isPending}
       submittingLabel={tCommon("saving")}
     >
-      <GrantStudentField form={form} name="student" />
+      <FeeStudentField form={form} name="student" />
       <FormSelectField
         form={form}
         name="academic_session"

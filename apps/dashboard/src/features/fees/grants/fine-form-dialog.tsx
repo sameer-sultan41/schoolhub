@@ -30,7 +30,7 @@ import {
 import { buildFineInput, defaultFineFormValues } from "@/services/modules/fines/fines-helper";
 import { createFineFormSchema, type FineFormValues } from "@/services/modules/fines/fines.schema";
 import { FINE_TYPE_LABEL_KEY } from "@/features/fees/shared/grant-labels";
-import { GrantStudentField } from "./grant-student-field";
+import { FeeStudentField } from "@/features/fees/shared/fee-student-field";
 import { useGrantReferences } from "./use-grant-references";
 
 export interface FineFormDialogProps {
@@ -88,7 +88,7 @@ export function FineFormDialog({ open, onOpenChange }: FineFormDialogProps) {
       isPending={isPending}
       submittingLabel={tCommon("saving")}
     >
-      <GrantStudentField form={form} name="student" />
+      <FeeStudentField form={form} name="student" />
       <FormSelectField
         form={form}
         name="fee_head"
