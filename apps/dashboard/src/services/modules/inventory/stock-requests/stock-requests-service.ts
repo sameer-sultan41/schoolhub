@@ -5,6 +5,7 @@ import { apiClient } from "@/lib/auth";
 import { endpoints } from "@/services/endpoints";
 import { toStockCatalogQueryParams, toStockRequestQueryParams } from "./stock-requests-helper";
 import type {
+  StockCatalogCampusRecord,
   StockCatalogQuery,
   StockCatalogRecord,
   StockRequestInput,
@@ -33,6 +34,12 @@ export async function fetchCatalogPage(
   return fetchPage<StockCatalogRecord>(apiClient, paths.catalog, {
     query: toStockCatalogQueryParams(query),
   });
+}
+
+/** The active campuses the caller can ask at. `/campuses` lists none for a teacher. */
+export async function fetchCatalogCampuses(): Promise<StockCatalogCampusRecord[]> {
+  const { data } = await apiClient.get<StockCatalogCampusRecord[]>(paths.catalogCampuses);
+  return data;
 }
 
 /** The staff record the caller asks under, from their latest request; `null` before their first. */

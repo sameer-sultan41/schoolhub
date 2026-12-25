@@ -17,6 +17,7 @@ from apps.inventory_assets.stock_requests.filters import (
     StockRequestFilterSet,
 )
 from apps.inventory_assets.stock_requests.serializers import (
+    StockCatalogCampusSerializer,
     StockCatalogItemSerializer,
     StockRequestCreateSerializer,
     StockRequestIssueSerializer,
@@ -24,6 +25,7 @@ from apps.inventory_assets.stock_requests.serializers import (
     StockRequestSerializer,
 )
 from apps.inventory_assets.views import FEATURE, STAFF_PERMISSIONS
+from apps.school_organization.models import Campus
 from core.api.pagination import PageNumberPagination
 from core.api.viewsets import ActionResponse, TenantScopedViewSetMixin
 from core.audit.services import record_audit
@@ -58,6 +60,28 @@ class StockCatalogViewSet(TenantScopedViewSetMixin, mixins.ListModelMixin, views
             status=StockItemStatus.ACTIVE,
             campus_id__in=campuses.filter(is_active=True).values("pk"),
         )
+
+
+class StockCatalogCampusViewSet(
+    TenantScopedViewSetMixin, mixins.ListModelMixin, viewsets.GenericViewSet
+):
+    """The active campuses the caller can request stock at, by name."""
+
+    permission_classes = STAFF_PERMISSIONS
+    queryset = Campus.objects
+    serializer_class = StockCatalogCampusSerializer
+    # Unpaginated: a school has a handful of campuses, and the form's select needs them all.
+    pagination_class = None
+    ordering_fields = ["name"]
+    ordering = ["name", "id"]
+    required_feature = FEATURE
+    required_permission = services.VIEW_KEY
+    http_method_names = ["get", "head", "options"]
+
+    def get_queryset(self):
+        """The mixin's scope replaced: the create key's campuses, as `submit_request` accepts."""
+        campuses = services.request_campuses(self.request.user, permission=services.CREATE_KEY)
+        return campuses.filter(is_active=True)
 
 
 class StockRequestViewSet(

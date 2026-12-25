@@ -7,6 +7,7 @@ export const STOCK_REQUESTS_RESOURCE = "stock-requests";
 export const MY_STOCK_REQUESTS_RESOURCE = "my-stock-requests";
 export const OWN_REQUESTER_RESOURCE = "own-stock-requester";
 export const STOCK_CATALOG_RESOURCE = "stock-catalog";
+export const STOCK_CATALOG_CAMPUSES_RESOURCE = "stock-catalog-campuses";
 
 /** Keyed so the compiler checks the set against the generated enum. */
 const STOCK_REQUEST_STATUS_SET: Record<StockRequestStatus, true> = {

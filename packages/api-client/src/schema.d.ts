@@ -11179,6 +11179,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/stock-catalog/campuses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The active campuses the caller can request stock at, by name. */
+        get: operations["stock_catalog_campuses_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/stock-items": {
         parameters: {
             query?: never;
@@ -24158,6 +24175,11 @@ export interface components {
          * @enum {string}
          */
         StockAuditStatusEnum: "counting" | "closed" | "canceled";
+        StockCatalogCampus: {
+            /** Format: uuid */
+            readonly id: string;
+            readonly name: string;
+        };
         /** @description What any staff member may see of a stock item: no quantity, cost, SKU or reorder data. */
         StockCatalogItem: {
             /** Format: uuid */
@@ -43061,6 +43083,30 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PaginatedStockCatalogItemList"];
+                };
+            };
+        };
+    };
+    stock_catalog_campuses_list: {
+        parameters: {
+            query?: {
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description A search term. */
+                search?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockCatalogCampus"][];
                 };
             };
         };

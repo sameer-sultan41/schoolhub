@@ -24063,6 +24063,36 @@ paths:
               schema:
                 $ref: '#/components/schemas/PaginatedStockCatalogItemList'
           description: ''
+  /api/v1/stock-catalog/campuses:
+    get:
+      operationId: stock_catalog_campuses_list
+      description: The active campuses the caller can request stock at, by name.
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - stock-catalog
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/StockCatalogCampus'
+          description: ''
   /api/v1/stock-items:
     get:
       operationId: stock_items_list
@@ -51946,6 +51976,19 @@ components:
         * `counting` - Counting
         * `closed` - Closed
         * `canceled` - Canceled
+    StockCatalogCampus:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+      required:
+      - id
+      - name
     StockCatalogItem:
       type: object
       description: 'What any staff member may see of a stock item: no quantity, cost,

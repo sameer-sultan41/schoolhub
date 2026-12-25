@@ -67,6 +67,7 @@ export const inventoryEndpoints = {
   stockRequests: {
     list: stockRequests,
     catalog: "/stock-catalog",
+    catalogCampuses: "/stock-catalog/campuses",
     approve: (id: string) => `${stockRequests}/${id}:approve`,
     reject: (id: string) => `${stockRequests}/${id}:reject`,
     cancel: (id: string) => `${stockRequests}/${id}:cancel`,

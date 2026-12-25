@@ -308,13 +308,52 @@ describe("request form", () => {
     expect(requests.createRequest).toHaveBeenCalledTimes(1);
   });
 
-  it("explains a campus list the viewer cannot read", async () => {
-    const user = renderScreen(["inventory.stock-request.view", "inventory.stock-request.create"]);
+  it("lets a teacher ask at the one campus they work at, chosen already", async () => {
+    const user = renderScreen(TEACHER, requestRecord(), () => {
+      jest.mocked(Services.dashboard.fetchCampuses).mockResolvedValue([]);
+      requests.fetchCatalogCampuses.mockResolvedValue([
+        { id: REQUEST_CAMPUS_ID, name: "Main Campus" },
+      ]);
+      requests.createRequest.mockResolvedValue(requestRecord());
+    });
+    await openForm(user);
+    expect(await screen.findByRole("combobox", { name: "Campus" })).toHaveTextContent(
+      "Main Campus",
+    );
+    await press(user, "Add an item");
+    await press(user, /^Chalk/);
+    await user.type(await screen.findByRole("textbox", { name: "Chalk (box)" }), "2");
+    await press(user, "Send request");
+
+    await waitFor(() => {
+      expect(requests.createRequest).toHaveBeenCalledWith(
+        expect.objectContaining({ campus_id: REQUEST_CAMPUS_ID }),
+      );
+    });
+  });
+
+  it("says what to do when there is no campus to ask at", async () => {
+    const user = renderScreen(TEACHER, requestRecord(), () => {
+      requests.fetchCatalogCampuses.mockResolvedValue([]);
+    });
     await screen.findByText(USER_LOADED);
     await press(user, "New request");
 
-    const form = within(await screen.findByRole("dialog"));
-    expect(form.getByText("You do not have access to campuses.")).toBeInTheDocument();
+    expect(await screen.findByText(/^There is no campus you can ask at\./)).toBeInTheDocument();
+    expect(screen.queryByText("Choose a campus to see its items.")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Send request" })).toBeDisabled();
+  });
+
+  it("offers a retry when the campuses could not be loaded", async () => {
+    const user = renderScreen(TEACHER, requestRecord(), () => {
+      requests.fetchCatalogCampuses.mockRejectedValueOnce(new Error("offline"));
+    });
+    await screen.findByText(USER_LOADED);
+    await press(user, "New request");
+    expect(await screen.findByText("The campuses could not be loaded.")).toBeInTheDocument();
+    await press(user, "Try again");
+
+    expect(await screen.findByRole("combobox", { name: "Campus" })).toBeInTheDocument();
   });
 
   it("says when the items could not be loaded", async () => {

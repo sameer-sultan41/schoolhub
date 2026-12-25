@@ -26,6 +26,7 @@ const EVERY_STAFF: PermissionKey[] = [
   "inventory.stock-request.create",
   "school.campus.view",
 ];
+/** Holds the campus key, though `/campuses` answers an `assigned` role with an empty list. */
 export const TEACHER: PermissionKey[] = EVERY_STAFF;
 /** The stock keys of `store_keeper` (`inventory_assets/permissions.py`). */
 export const KEEPER: PermissionKey[] = [
@@ -63,6 +64,7 @@ export function stubStockReads(permissions: PermissionKey[]) {
     isTruncated: false,
   });
   services.stockRequests.fetchRequestPage.mockResolvedValue(onePage([requestRecord()]));
+  services.stockRequests.fetchCatalogCampuses.mockResolvedValue(CAMPUSES);
   services.stockRequests.fetchCatalogPage.mockResolvedValue(onePage(CATALOG));
   services.stockRequests.fetchOwnRequesterId.mockResolvedValue(null);
   services.stockAdjustments.fetchAdjustmentPage.mockResolvedValue(onePage([adjustmentRecord()]));

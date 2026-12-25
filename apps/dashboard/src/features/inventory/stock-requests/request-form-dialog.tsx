@@ -18,7 +18,6 @@ import { Trash2 } from "lucide-react";
 
 import { FormDialogLayout } from "@/components/form-dialog-layout";
 import { FormTextField } from "@/components/form-text-field";
-import { CampusField } from "@/features/inventory/shared/campus-field";
 import { StockItemPicker } from "@/features/inventory/shared/stock-item-picker";
 import { useFormDialogSubmit } from "@/hooks/use-form-dialog-submit";
 import { useInvalidateModule } from "@/hooks/use-invalidate-module";
@@ -42,6 +41,7 @@ import {
 } from "@/services/modules/inventory/stock-requests/stock-requests.schema";
 import { INVENTORY_QUERY_MODULE } from "@/services/shared/inventory";
 import { ItemsGroup } from "./items-group";
+import { RequestCampusField, useRequestCampuses } from "./request-campus-field";
 
 export interface RequestFormDialogProps {
   onOpenChange: (open: boolean) => void;
@@ -73,6 +73,7 @@ export function RequestFormDialog({ onOpenChange }: RequestFormDialogProps) {
     resolver: zodResolver(schema),
     defaultValues: emptyStockRequestForm(),
   });
+  const campuses = useRequestCampuses();
   const { fields, append, remove } = useFieldArray({ control: form.control, name: "items" });
   const campusId = useWatch({ control: form.control, name: "campus_id" });
 
@@ -109,10 +110,11 @@ export function RequestFormDialog({ onOpenChange }: RequestFormDialogProps) {
       isPending={isPending}
       submittingLabel={tCommon("saving")}
       submitLabel={t("form.submit")}
+      submitDisabled={campuses.data?.length === 0}
     >
-      <CampusField
+      <RequestCampusField
         form={form}
-        name="campus_id"
+        campuses={campuses}
         onPick={() => {
           // Another campus has other items.
           remove();
@@ -147,7 +149,7 @@ export function RequestFormDialog({ onOpenChange }: RequestFormDialogProps) {
             </Button>
           </div>
         ))}
-        {campusId === "" && (
+        {campusId === "" && campuses.data?.length !== 0 && (
           <p className="text-sm text-muted-foreground">{t("form.campusFirst")}</p>
         )}
         {fields.length >= STOCK_REQUEST_LINES_MAX && (

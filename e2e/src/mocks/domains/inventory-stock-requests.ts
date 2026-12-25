@@ -44,6 +44,7 @@ export function emptyStockRequestCalls(): StockRequestCalls {
 export interface StockRequestsOptions {
   catalog?: StockCatalogItem[];
   requests?: StockRequest[];
+  /** Where the caller can ask. `GET /campuses` is not this list: it is empty for a teacher. */
   campuses?: Named[];
   /** The staff record `?mine=true` narrows to and a new request is made for. */
   requester: Named;
@@ -98,6 +99,10 @@ export function stockRequestsModule(options: StockRequestsOptions): MockModule {
       );
       return pageOf(ordered(matching, params.get("ordering") ?? "name"), params);
     });
+
+    api.get("/stock-catalog/campuses", () =>
+      ok((options.campuses ?? []).map(({ id, name }) => ({ id, name }))),
+    );
 
     api.get("/stock-requests", (request) => {
       const params = request.searchParams;

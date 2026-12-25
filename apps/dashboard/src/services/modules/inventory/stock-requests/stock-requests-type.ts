@@ -10,6 +10,7 @@ export type StockRequestInput = ApiSchemas["StockRequestCreate"];
 export type StockRequestIssueInput = ApiSchemas["StockRequestIssue"];
 /** What any staff member may see of a stock item: no quantity and no cost. */
 export type StockCatalogRecord = ApiSchemas["StockCatalogItem"];
+export type StockCatalogCampusRecord = ApiSchemas["StockCatalogCampus"];
 
 /** The `GET /stock-requests` filters the dashboard sends. */
 export interface StockRequestQuery extends InventoryListQuery {

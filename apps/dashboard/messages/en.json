@@ -7053,6 +7053,7 @@
         "searchItems": "Search items",
         "itemsLoadError": "The items could not be loaded.",
         "campusFirst": "Choose a campus to see its items.",
+        "noCampus": "There is no campus you can ask at. Ask the school office to check that your staff record has an active campus.",
         "lineQuantity": "{name} ({unit})",
         "removeItem": "Remove {name}",
         "quantityInvalid": "Enter a quantity above 0, with up to 2 decimals.",

@@ -23,9 +23,8 @@ export class StockRequestsPage extends BasePage {
     return this.page.getByRole("dialog", { name: "New request", exact: true });
   }
 
-  async chooseCampus(name: string): Promise<void> {
-    await this.formDialog.getByRole("combobox", { name: "Campus", exact: true }).click();
-    await this.page.getByRole("option", { name, exact: true }).click();
+  get campusSelect(): Locator {
+    return this.formDialog.getByRole("combobox", { name: "Campus", exact: true });
   }
 
   /** Opens the item picker; what it offers is `offeredItem`. */

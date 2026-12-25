@@ -68,6 +68,7 @@ export type {
   StockTransferResult,
 } from "./modules/inventory/stock-movements";
 export type {
+  StockCatalogCampusRecord,
   StockCatalogRecord,
   StockRequestInput,
   StockRequestIssueInput,

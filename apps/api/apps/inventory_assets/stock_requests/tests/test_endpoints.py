@@ -13,6 +13,7 @@ from django.utils import timezone
 
 from apps.inventory_assets.models import StockItemStatus, StockRequest, StockRequestItem
 from apps.inventory_assets.tests.base import (
+    STOCK_CATALOG_CAMPUSES_URL,
     STOCK_CATALOG_URL,
     STOCK_REQUESTS_URL,
     StockTestCase,
@@ -105,6 +106,11 @@ class StockRequestPermissionTests(StockRequestTestCase):
 
         cases = {
             "catalog": (VIEW, lambda own: self.client.get(STOCK_CATALOG_URL), 200),
+            "catalog campuses": (
+                VIEW,
+                lambda own: self.client.get(STOCK_CATALOG_CAMPUSES_URL),
+                200,
+            ),
             "list": (VIEW, lambda own: self.client.get(STOCK_REQUESTS_URL), 200),
             "retrieve": (VIEW, lambda own: self.retrieve(own_row(own)), 200),
             "create": (CREATE, lambda own: self.request_stock([(self.pens, 1)]), 201),
@@ -153,10 +159,11 @@ class StockRequestPermissionTests(StockRequestTestCase):
         self.allow(*KEYS)
         sends = (
             lambda: self.client.get(STOCK_CATALOG_URL),
+            lambda: self.client.get(STOCK_CATALOG_CAMPUSES_URL),
             lambda: self.client.get(STOCK_REQUESTS_URL),
             lambda: self.request_stock([(self.pens, 1)]),
         )
-        self.assertEqual([send().status_code for send in sends], [200, 200, 201])
+        self.assertEqual([send().status_code for send in sends], [200, 200, 200, 201])
         disable_feature(self.tenant, "module.inventory")
 
         self.assertEqual([send().status_code for send in sends], [403, 403, 403])
@@ -791,6 +798,15 @@ class RequestCampusTests(StockRequestTestCase):
     def employ(self, **fields) -> None:
         staff_member(self.tenant, **({"campus": self.campus, "user_id": self.caller.pk} | fields))
 
+    def campuses(self) -> list[str]:
+        """The ids of the campuses offered; no row says more than an id and a name."""
+        response = self.client.get(STOCK_CATALOG_CAMPUSES_URL)
+        self.assertEqual(response.status_code, 200, response.content)
+        rows = response.json()["data"]
+        for row in rows:
+            self.assertEqual(set(row), {"id", "name"})
+        return [row["id"] for row in rows]
+
     def request_at(self, item):
         return self.request_stock([(item, 1)], campus_id=item.campus_id)
 
@@ -825,6 +841,32 @@ class RequestCampusTests(StockRequestTestCase):
         self.assert_requested(self.pens)
         self.assert_requested(self.far)
         self.assert_refused_at(third)
+
+    def test_a_teacher_is_offered_only_the_campus_they_work_at(self) -> None:
+        grant_default_role(self.caller, "teacher")
+        self.employ()
+
+        self.assertEqual(self.campuses(), [str(self.campus.pk)])
+
+    def test_the_offered_campuses_are_the_ones_a_request_accepts(self) -> None:
+        """The role's campus and the own one, by the create key and not the view key's reach."""
+        seen_only = campus(self.tenant)
+        self.allow_at(self.far.campus_id, VIEW, CREATE)
+        self.allow_at(seen_only.pk, VIEW)
+        self.employ()
+
+        self.assertEqual(set(self.campuses()), {str(self.campus.pk), str(self.far.campus_id)})
+
+    def test_an_inactive_campus_is_not_offered(self) -> None:
+        grant(self.caller, VIEW, CREATE, scope=RecordScope.OWN)
+        self.employ(campus=campus(self.tenant, is_active=False))
+
+        self.assertEqual(self.campuses(), [])
+
+    def test_no_staff_record_is_offered_no_campus(self) -> None:
+        grant(self.caller, VIEW, CREATE, scope=RecordScope.OWN)
+
+        self.assertEqual(self.campuses(), [])
 
     def test_the_catalog_follows_the_view_key_and_a_request_the_create_key(self) -> None:
         self.allow_at(self.far.campus_id, VIEW)

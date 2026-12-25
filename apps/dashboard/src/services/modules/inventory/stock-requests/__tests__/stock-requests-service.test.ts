@@ -61,6 +61,14 @@ describe("stock-requests-service", () => {
     });
   });
 
+  it("reads the campuses the caller can ask at", async () => {
+    const { fetchCatalogCampuses } = await import("../stock-requests-service");
+    mockGet.mockResolvedValue({ data: [{ id: ID, name: "Main Campus" }] });
+
+    await expect(fetchCatalogCampuses()).resolves.toEqual([{ id: ID, name: "Main Campus" }]);
+    expect(mockGet).toHaveBeenCalledWith("/stock-catalog/campuses");
+  });
+
   it("reads the caller's staff id off their latest request, or null without one", async () => {
     const { fetchOwnRequesterId } = await import("../stock-requests-service");
     mockGet.mockResolvedValueOnce({ data: [{ requested_by_staff_id: OTHER_ID }], meta: PAGE_META });

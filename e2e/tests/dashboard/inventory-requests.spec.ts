@@ -46,7 +46,8 @@ test.describe("stock requests", () => {
   }) => {
     const received = emptyStockRequestCalls();
     mockApi.use(
-      schoolOrganizationModule({ campuses: [CAMPUS] }),
+      // An `assigned` role reads no campuses; the request form has its own list.
+      schoolOrganizationModule({ campuses: [] }),
       inventorySetupModule(),
       stockRequestsModule({
         catalog: [CHALK, MARKER],
@@ -59,7 +60,7 @@ test.describe("stock requests", () => {
 
     await stockRequestsPage.goto({ path: stockRequestsPage.minePath });
     await stockRequestsPage.newRequestButton.click();
-    await stockRequestsPage.chooseCampus("Main Campus");
+    await expect(stockRequestsPage.campusSelect).toHaveText("Main Campus");
     await stockRequestsPage.openItems();
     // The name and the unit, and nothing about what is in stock.
     await expect(stockRequestsPage.offeredItem("Chalk")).toHaveText(/^Chalk\s*box$/);

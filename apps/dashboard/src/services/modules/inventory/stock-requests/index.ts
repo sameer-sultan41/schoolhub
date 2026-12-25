@@ -2,6 +2,7 @@ import {
   approveRequest,
   cancelRequest,
   createRequest,
+  fetchCatalogCampuses,
   fetchCatalogPage,
   fetchOwnRequesterId,
   fetchRequestPage,
@@ -11,6 +12,7 @@ import {
 
 export const StockRequestsService = {
   fetchRequestPage,
+  fetchCatalogCampuses,
   fetchCatalogPage,
   fetchOwnRequesterId,
   createRequest,
@@ -20,6 +22,7 @@ export const StockRequestsService = {
   issueRequest,
 };
 export type {
+  StockCatalogCampusRecord,
   StockCatalogQuery,
   StockCatalogRecord,
   StockRequestInput,
