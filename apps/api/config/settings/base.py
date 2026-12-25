@@ -733,6 +733,7 @@ CELERY_TASK_ROUTES = {
     "apps.admissions.tasks.notify_decision_pending": {"queue": "transactional"},
     "apps.admissions.tasks.notify_decision_outcome": {"queue": "transactional"},
     "apps.admissions.tasks.send_tracking_link": {"queue": "transactional"},
+    "apps.transport.tasks.send_ride_confirmations": {"queue": "transactional"},
 }
 # An unrouted task goes to a queue the workers consume. Celery's own default, "celery",
 # is consumed by nothing here, so an unrouted task would wait on it forever.

@@ -8,10 +8,12 @@ from apps.student_management.models import Student
 from apps.student_management.tests.portal_helpers import linked_guardian, portal_account
 from apps.transport.models import AssignmentStatus
 from apps.transport.recipients import rider_recipients
+from apps.transport.tasks import send_ride_confirmations
 from apps.transport.tests.assignment_base import (
     APPROVE,
     DAY,
     MANAGER_KEYS,
+    RIDES,
     VIEW,
     AssignmentTestCase,
 )
@@ -80,6 +82,32 @@ class AssignmentNoticeTests(NoticeTestCase):
 
         self.assertEqual(self.told(CONFIRMED), sorted([self.parent.pk, second.pk]))
 
+    def test_a_repeated_delivery_tells_nobody_twice(self) -> None:
+        self.send(lambda: self.assign(self.child), 201)
+        ride = self.rides_of(self.child)[0]
+
+        with self.captureOnCommitCallbacks(execute=True):
+            send_ride_confirmations.delay(
+                tenant_id=str(self.tenant.id), assignment_ids=[str(ride.pk)]
+            )
+
+        self.assertEqual(self.told(CONFIRMED), [self.parent.pk])
+
+    def test_a_ride_gone_before_the_worker_runs_is_not_confirmed(self) -> None:
+        other = self.student()
+        self.guardian_of(other)
+        # Outside `send`, the queued confirmations never run.
+        self.assertEqual(self.bulk(self.child, other).status_code, 200)
+        ended, deleted = self.rides_of(self.child)[0], self.rides_of(other)[0]
+        self.assertEqual(self.end(ended, self.today).status_code, 200)
+        self.assertEqual(self.client.delete(f"{RIDES}/{deleted.pk}").status_code, 204)
+
+        send_ride_confirmations.delay(
+            tenant_id=str(self.tenant.id), assignment_ids=[str(ended.pk), str(deleted.pk)]
+        )
+
+        self.assertEqual(self.told(CONFIRMED), [])
+
     def test_ending_a_ride_tells_the_family(self) -> None:
         ride = self.ride(self.child)
 
@@ -127,17 +155,18 @@ class RouteNoticeTests(NoticeTestCase):
         return self.send(lambda: self.client.patch(url, fields, format="json"))
 
     def test_stop_time_change_notifies_only_that_routes_riders(self) -> None:
-        for status, start in (
-            (AssignmentStatus.PENDING, self.today - DAY),
-            (AssignmentStatus.ACTIVE, self.today + DAY),
-        ):
+        ended = {"status": AssignmentStatus.ENDED, "end_date": self.today - DAY}
+        for fields in ({"status": AssignmentStatus.PENDING}, ended):
             not_riding = self.student()
             self.guardian_of(not_riding)
-            self.ride(not_riding, status=status, start_date=start)
+            self.ride(not_riding, **fields)
+        starting_later = self.student()
+        their_parent = self.guardian_of(starting_later)
+        self.ride(starting_later, start_date=self.today + 20 * DAY)
 
         self.patch(self.stop_url, pickup_time="07:45")
 
-        self.assertEqual(self.told(ROUTE_CHANGED), [self.parent.pk])
+        self.assertEqual(self.told(ROUTE_CHANGED), sorted([self.parent.pk, their_parent.pk]))
 
     def test_a_parent_of_two_riders_is_told_once(self) -> None:
         sibling = self.student()

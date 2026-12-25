@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import datetime
 import uuid
+from collections import defaultdict
 from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
@@ -29,7 +30,7 @@ from apps.student_management.models import (
 )
 from apps.student_management.services import lock_student
 from apps.transport import notifications
-from apps.transport.assignments.riders import DAY, rides_from, route_rider_counts
+from apps.transport.assignments.riders import DAY, Span, rider_spans, rides_from, seats_taken
 from apps.transport.charges import assert_not_invoiced, cancel_pending_ride_charges
 from apps.transport.models import (
     AssignmentStatus,
@@ -127,6 +128,10 @@ class _Placement:
     replace: bool
     status: AssignmentStatus
     seats: int | None  # None: no vehicle, so no cap
+    enrolled: frozenset[uuid.UUID]
+    open_rides: dict[uuid.UUID, list[StudentTransportAssignment]]  # by student, this session's
+    overlapping: dict[uuid.UUID, set[uuid.UUID]]  # by student, rides still on at the new start
+    riders: dict[uuid.UUID, list[Span]]  # by student, this route's; grows as seats are given
     unreachable_route_ids: frozenset[uuid.UUID]
     today: datetime.date
     actor_id: uuid.UUID
@@ -155,6 +160,25 @@ def _lock_routes(
     return locked[route_id], frozenset(unreachable)
 
 
+def _enrolled(student_ids: Collection[uuid.UUID], session_id: uuid.UUID) -> frozenset[uuid.UUID]:
+    """Those with an active enrollment. A graduate's record stays active; only this closes."""
+    rows = StudentEnrollment.objects.alive().filter(
+        student_id__in=student_ids,
+        academic_session_id=session_id,
+        status=EnrollmentStatus.ACTIVE,
+    )
+    return frozenset(rows.values_list("student_id", flat=True))
+
+
+def _assert_may_ride(student: Student, route: Route, *, enrolled: bool) -> None:
+    if student.status != StudentStatus.ACTIVE:
+        raise RideRefused(Refusal.STUDENT_NOT_ACTIVE)
+    if not enrolled:
+        raise RideRefused(Refusal.NOT_ENROLLED, field="academic_session_id")
+    if route.campus_id is not None and route.campus_id != student.campus_id:
+        raise RideRefused(Refusal.OTHER_CAMPUS, field="route_id")
+
+
 def _place(
     student_ids: Collection[uuid.UUID],
     *,
@@ -167,7 +191,8 @@ def _place(
     actor_id: uuid.UUID,
     assert_reach: CampusCheck,
 ) -> _Placement:
-    """Lock the routes and the vehicle, then check what does not depend on the student.
+    """Lock the routes and the vehicle, check what does not depend on the student, then read
+    what does, once for all of them.
 
     The caller holds every student's lock.
     """
@@ -196,6 +221,19 @@ def _place(
     if not session.start_date <= start_date <= session.end_date:
         raise DomainRuleViolation({"start_date": OUTSIDE_SESSION})
 
+    open_rides: defaultdict[uuid.UUID, list[StudentTransportAssignment]] = defaultdict(list)
+    locked = _open_rides(session.pk).select_for_update().filter(student_id__in=student_ids)
+    for ride in locked.order_by("pk"):
+        open_rides[ride.student_id].append(ride)
+    overlapping: defaultdict[uuid.UUID, set[uuid.UUID]] = defaultdict(set)
+    in_the_way = rides_from(start_date).filter(
+        student_id__in=student_ids, start_date__lte=session.end_date
+    )
+    for student_id, ride_id in in_the_way.values_list("student_id", "pk"):
+        overlapping[student_id].add(ride_id)
+
+    today = local_date_for(route.tenant_id)
+    riders = rider_spans([route.pk], from_date=max(start_date, today), to_date=session.end_date)
     needs_approval = transport_settings().require_approval
     return _Placement(
         route=route,
@@ -206,8 +244,12 @@ def _place(
         replace=replace,
         status=AssignmentStatus.PENDING if needs_approval else AssignmentStatus.ACTIVE,
         seats=seats,
+        enrolled=_enrolled(student_ids, session.pk),
+        open_rides=dict(open_rides),
+        overlapping=dict(overlapping),
+        riders=riders[route.pk],
         unreachable_route_ids=unreachable,
-        today=local_date_for(route.tenant_id),
+        today=today,
         actor_id=actor_id,
     )
 
@@ -259,52 +301,42 @@ def audit_ride(ride: StudentTransportAssignment, action: str, *, actor_id: uuid.
     )
 
 
-def _leave_current(ride: StudentTransportAssignment, placement: _Placement) -> None:
-    """End the current ride the day before the new one, or withdraw a pending request."""
+def _leave_current(
+    ride: StudentTransportAssignment, placement: _Placement
+) -> StudentTransportAssignment | None:
+    """Make way for the new ride. Returns the ride a request will replace once approved."""
     if ride.route_id in placement.unreachable_route_ids:
         raise RideConflict(Refusal.CURRENT_RIDE_OUT_OF_REACH)
     if ride.status == AssignmentStatus.PENDING:
         reject_request(ride, note="Replaced by a new request.", actor_id=placement.actor_id)
     elif ride.start_date >= placement.start_date:
         raise RideRefused(Refusal.REPLACED_TOO_EARLY, field="start_date")
+    elif placement.status == AssignmentStatus.PENDING:
+        return ride
     else:
         set_end(ride, on=placement.start_date - DAY, actor_id=placement.actor_id)
     audit_ride(ride, "replace", actor_id=placement.actor_id)
+    return None
 
 
 def _assign(student: Student, placement: _Placement) -> StudentTransportAssignment:
-    """Check and place one locked student."""
+    """Check and place one locked student, from what `_place` read."""
     route, session = placement.route, placement.session
-    if student.status != StudentStatus.ACTIVE:
-        raise RideRefused(Refusal.STUDENT_NOT_ACTIVE)
-    # A graduate's record stays active; only their enrollment closes.
-    enrolled = StudentEnrollment.objects.alive().filter(
-        student=student, academic_session=session, status=EnrollmentStatus.ACTIVE
-    )
-    if not enrolled.exists():
-        raise RideRefused(Refusal.NOT_ENROLLED, field="academic_session_id")
-    if route.campus_id is not None and route.campus_id != student.campus_id:
-        raise RideRefused(Refusal.OTHER_CAMPUS, field="route_id")
+    _assert_may_ride(student, route, enrolled=student.pk in placement.enrolled)
 
-    current = _open_rides(session.pk).select_for_update().filter(student=student).first()
-    if current is not None:
-        if not placement.replace:
-            raise RideConflict(Refusal.ALREADY_RIDING)
-        _leave_current(current, placement)
-    in_the_way = rides_from(placement.start_date).filter(
-        student=student, start_date__lte=session.end_date
-    )
-    if in_the_way.exists():
+    current = placement.open_rides.get(student.pk, [])
+    if current and not placement.replace:
+        raise RideConflict(Refusal.ALREADY_RIDING)
+    replaces = None
+    for ride in current:
+        replaces = _leave_current(ride, placement) or replaces
+    if placement.overlapping.get(student.pk, set()) - {ride.pk for ride in current}:
         raise RideRefused(Refusal.OVERLAPS, field="start_date")
 
-    if placement.seats is not None:
-        taken = route_rider_counts(
-            [route.pk],
-            from_date=max(placement.start_date, placement.today),
-            to_date=session.end_date,
-        )[route.pk]
-        if taken >= placement.seats:
-            raise RideRefused(Refusal.ROUTE_FULL, field="route_id")
+    # Without the student's own rides: one they are replacing here shares the new one's seat.
+    others = (spans for rider, spans in placement.riders.items() if rider != student.pk)
+    if placement.seats is not None and seats_taken(others) >= placement.seats:
+        raise RideRefused(Refusal.ROUTE_FULL, field="route_id")
 
     return StudentTransportAssignment.objects.create(
         tenant_id=route.tenant_id,
@@ -316,6 +348,7 @@ def _assign(student: Student, placement: _Placement) -> StudentTransportAssignme
         start_date=placement.start_date,
         status=placement.status,
         activated_at=timezone.now() if placement.status == AssignmentStatus.ACTIVE else None,
+        replaces=replaces,
         created_by=placement.actor_id,
         updated_by=placement.actor_id,
     )
@@ -344,7 +377,8 @@ def assign_transport(
 ) -> StudentTransportAssignment:
     """Give a student a seat, or a pending request for one when the school approves rides.
 
-    ``replace`` first ends the student's current ride the day before ``start_date``.
+    ``replace`` ends the student's current ride the day before ``start_date``: at once, or
+    when the request is approved.
     """
     lock_student_charges(tenant_id=require_current_tenant_id())
     student = lock_student(student_id)
@@ -390,7 +424,10 @@ def bulk_assign(
     wanted = list(dict.fromkeys(student_ids))
     reachable = set(students.filter(pk__in=wanted).values_list("pk", flat=True))
     locked = list(
-        Student.objects.alive().select_for_update().filter(pk__in=reachable).order_by("pk")
+        Student.objects.alive()
+        .select_for_update(no_key=True)
+        .filter(pk__in=reachable)
+        .order_by("pk")
     )
     placement = _place(
         [student.pk for student in locked],
@@ -415,6 +452,8 @@ def bulk_assign(
             )
         else:
             rides.append(ride)
+            seat = (max(ride.start_date, placement.today), placement.session.end_date)
+            placement.riders[student.pk] = [seat]
             outcomes[student.pk] = BulkOutcome(student.pk, BulkResult.ASSIGNED, assignment=ride)
     _confirm(rides, tenant_id=placement.route.tenant_id)
     return [outcomes.get(pk, BulkOutcome(pk, BulkResult.NOT_FOUND)) for pk in wanted]
@@ -435,6 +474,41 @@ def _lock_ride(
     if ride is None:
         raise Http404("No such assignment.")
     return ride
+
+
+def _lock_request(
+    request: StudentTransportAssignment, assert_reach: CampusCheck
+) -> tuple[StudentTransportAssignment, Route, StudentTransportAssignment | None]:
+    """The request, its route, and the ride it replaces if that one still exists, all locked."""
+    replaced = request.replaces
+    lock_student(request.student_id)
+    leaving = {replaced.route_id} if replaced is not None else set()
+    route, unreachable = _lock_routes(request.route_id, leaving, assert_reach)
+    wanted = [pk for pk in (request.pk, request.replaces_id) if pk is not None]
+    rides = StudentTransportAssignment.objects.alive().select_for_update().filter(pk__in=wanted)
+    locked = {ride.pk: ride for ride in rides.order_by("pk")}
+    ride = locked.pop(request.pk, None)
+    if ride is None:
+        raise Http404("No such assignment.")
+    old = next(iter(locked.values()), None)
+    if old is not None and not _still_on(old, ride.start_date):
+        old = None
+    if old is not None and old.route_id in unreachable:
+        raise RideConflict(Refusal.CURRENT_RIDE_OUT_OF_REACH)
+    return ride, route, old
+
+
+def _still_on(ride: StudentTransportAssignment, on: datetime.date) -> bool:
+    return ride.end_date is None or ride.end_date >= on
+
+
+def _take_over(
+    ride: StudentTransportAssignment, replaced: StudentTransportAssignment, *, actor_id: uuid.UUID
+) -> None:
+    """End ``replaced`` the day before ``ride`` starts."""
+    if _still_on(replaced, ride.start_date):
+        set_end(replaced, on=ride.start_date - DAY, actor_id=actor_id)
+        audit_ride(replaced, "replace", actor_id=actor_id)
 
 
 @transaction.atomic
@@ -480,10 +554,15 @@ def decide_assignment(
     actor_id: uuid.UUID,
     assert_reach: CampusCheck,
 ) -> StudentTransportAssignment:
-    """Approve or reject a pending request, which already holds its seat."""
+    """Approve or reject a pending request, which already holds its seat.
+
+    Approving also ends the ride it replaces; rejecting leaves that one running.
+    """
     if approve:
         lock_student_charges(tenant_id=require_current_tenant_id())
-    ride = _lock_ride(assignment, assert_reach)
+        ride, route, replaced = _lock_request(assignment, assert_reach)
+    else:
+        ride = _lock_ride(assignment, assert_reach)
     if ride.status != AssignmentStatus.PENDING:
         raise Conflict(NOT_PENDING)
     if ride.created_by == actor_id:
@@ -491,7 +570,20 @@ def decide_assignment(
     if not approve:
         reject_request(ride, note=note, actor_id=actor_id)
         return ride
-    assert_session_writable(ride.academic_session)
+
+    # The school may have changed since the request was made.
+    session = ride.academic_session
+    assert_session_writable(session)
+    if route.status != RouteStatus.ACTIVE:
+        raise DomainRuleViolation({"route_id": ROUTE_INACTIVE})
+    enrolled = ride.student_id in _enrolled([ride.student_id], session.pk)
+    _assert_may_ride(ride.student, route, enrolled=enrolled)
+    # Nobody rides, or is billed, for days before the approval.
+    ride.start_date = max(ride.start_date, local_date_for(ride.tenant_id))
+    if ride.start_date > session.end_date:
+        raise DomainRuleViolation({"start_date": OUTSIDE_SESSION})
+    if replaced is not None:
+        _take_over(ride, replaced, actor_id=actor_id)
     now = timezone.now()
     ride.status = AssignmentStatus.ACTIVE
     ride.activated_at = ride.decided_at = now
@@ -500,6 +592,7 @@ def decide_assignment(
     ride.save(
         update_fields=[
             "status",
+            "start_date",
             "activated_at",
             "decided_at",
             "decided_by",

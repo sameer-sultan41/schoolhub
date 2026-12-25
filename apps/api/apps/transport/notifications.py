@@ -12,11 +12,12 @@ from functools import partial
 
 from django.db import transaction
 
-from apps.transport.assignments.riders import riding_on
-from apps.transport.models import Route, StudentTransportAssignment
+from apps.transport.assignments.riders import rides_from
+from apps.transport.models import AssignmentStatus, Route, StudentTransportAssignment
 from apps.transport.recipients import rider_recipients
+from apps.transport.tasks import send_ride_confirmations
 from core.notifications.catalog import registry as catalog
-from core.notifications.models import NotificationCategory, NotificationChannel
+from core.notifications.models import Notification, NotificationCategory, NotificationChannel
 from core.notifications.services import notify
 from core.notifications.templates import registry as templates
 from core.tenancy.context import tenant_atomic
@@ -25,6 +26,7 @@ from core.tenancy.dates import local_date_for
 ASSIGNMENT_CONFIRMED = "transport.assignment-confirmed"
 ASSIGNMENT_ENDED = "transport.assignment-ended"
 ROUTE_CHANGED = "transport.route-changed"
+RIDE_SOURCE = "student_transport_assignment"
 
 NO_TIME = "not set yet"
 
@@ -86,9 +88,13 @@ _register(
 
 
 def assignments_confirmed(*, tenant_id: uuid.UUID, assignment_ids: Sequence[uuid.UUID]) -> None:
-    """Tell each family once the change commits."""
+    """Tell each family once the change commits, from a worker: a bulk run is 100 notices."""
     if assignment_ids:
-        send = partial(_notify_confirmed, tenant_id=tenant_id, assignment_ids=assignment_ids)
+        send = partial(
+            send_ride_confirmations.delay,
+            tenant_id=str(tenant_id),
+            assignment_ids=[str(pk) for pk in assignment_ids],
+        )
         transaction.on_commit(send, robust=True)
 
 
@@ -106,11 +112,16 @@ def _time(at: datetime.time | None) -> str:
     return at.strftime("%H:%M") if at else NO_TIME
 
 
-def _notify_confirmed(*, tenant_id: uuid.UUID, assignment_ids: Sequence[uuid.UUID]) -> None:
+def notify_confirmed(*, tenant_id: uuid.UUID, assignment_ids: Sequence[uuid.UUID]) -> None:
+    """One notice per active ride. A ride already announced is skipped, so a retry is safe."""
     with tenant_atomic(tenant_id):
+        announced = Notification.objects.filter(
+            event_key=ASSIGNMENT_CONFIRMED, source_type=RIDE_SOURCE, source_id__in=assignment_ids
+        ).values("source_id")
         rides = list(
             StudentTransportAssignment.objects.alive()
-            .filter(pk__in=assignment_ids)
+            .filter(pk__in=assignment_ids, status=AssignmentStatus.ACTIVE)
+            .exclude(pk__in=announced)
             .select_related("student", "route", "pickup_stop", "drop_stop")
         )
         recipients = rider_recipients(student_ids=[ride.student_id for ride in rides])
@@ -129,7 +140,7 @@ def _notify_confirmed(*, tenant_id: uuid.UUID, assignment_ids: Sequence[uuid.UUI
                     "drop.stop": drop.name,
                     "drop.time": _time(drop.drop_time),
                 },
-                source_type="student_transport_assignment",
+                source_type=RIDE_SOURCE,
                 source_id=ride.pk,
             )
 
@@ -150,18 +161,17 @@ def _notify_ended(*, tenant_id: uuid.UUID, assignment_id: uuid.UUID) -> None:
                 "route.name": ride.route.name,
                 "end_date": ride.end_date.isoformat(),
             },
-            source_type="student_transport_assignment",
+            source_type=RIDE_SOURCE,
             source_id=ride.pk,
         )
 
 
 def _notify_route_changed(*, tenant_id: uuid.UUID, route_id: uuid.UUID) -> None:
-    """One notice per person, however many of their children ride the route."""
+    """One notice per person, however many of their children ride the route or soon will."""
     with tenant_atomic(tenant_id):
         route = Route.objects.get(pk=route_id)
-        riders = riding_on(
-            StudentTransportAssignment.objects.filter(route=route), on=local_date_for(tenant_id)
-        ).values_list("student_id", flat=True)
+        rides = rides_from(local_date_for(tenant_id)).exclude(status=AssignmentStatus.PENDING)
+        riders = rides.filter(route=route).values_list("student_id", flat=True)
         families = rider_recipients(student_ids=set(riders)).values()
         recipients = list(dict.fromkeys(person for family in families for person in family))
         if not recipients:

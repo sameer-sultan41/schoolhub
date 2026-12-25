@@ -25645,6 +25645,11 @@ export interface components {
             readonly end_date: string | null;
             readonly status: components["schemas"]["TransportAssignmentStatusEnum"];
             /**
+             * Format: uuid
+             * @description The ride a request takes over from; it runs until the request is approved.
+             */
+            readonly replaces_id: string | null;
+            /**
              * Format: date-time
              * @description When it was approved, or created if no approval applied.
              */

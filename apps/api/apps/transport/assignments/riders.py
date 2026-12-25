@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import datetime
 import uuid
-from collections.abc import Collection
+from collections.abc import Collection, Iterable
 from itertools import accumulate
 from typing import TYPE_CHECKING
 
@@ -41,11 +41,51 @@ def rides_from(on: datetime.date) -> QuerySet[StudentTransportAssignment]:
     )
 
 
-def _most_at_once(spans: Collection[tuple[datetime.date, datetime.date]]) -> int:
-    changes = [(first, 1) for first, _ in spans]
-    # The day after the last one frees the seat; -1 sorts before +1 on the same day.
-    changes += [(last + DAY, -1) for _, last in spans]
+type Span = tuple[datetime.date, datetime.date]
+
+
+def _merged(spans: Iterable[Span]) -> list[Span]:
+    """One student's days as separate spans, so a ride and its replacement share a seat."""
+    merged: list[Span] = []
+    for first, last in sorted(spans):
+        if merged and first <= merged[-1][1] + DAY:
+            merged[-1] = (merged[-1][0], max(merged[-1][1], last))
+        else:
+            merged.append((first, last))
+    return merged
+
+
+def seats_taken(students: Iterable[Iterable[Span]]) -> int:
+    """The most students on board on any one day, given each one's spans."""
+    changes: list[tuple[datetime.date, int]] = []
+    for spans in students:
+        for first, last in _merged(spans):
+            # The day after the last one frees the seat; -1 sorts before +1 on the same day.
+            changes += [(first, 1), (last + DAY, -1)]
     return max(accumulate(change for _, change in sorted(changes)), default=0)
+
+
+def rider_spans(
+    route_ids: Collection[uuid.UUID],
+    *,
+    from_date: datetime.date,
+    to_date: datetime.date | None = None,
+) -> dict[uuid.UUID, dict[uuid.UUID, list[Span]]]:
+    """Per route and student, the days a seat is taken from ``from_date``. One query.
+
+    ``to_date`` leaves out the rides that start after it.
+    """
+    rides = rides_from(from_date).filter(route_id__in=route_ids)
+    if to_date is not None:
+        rides = rides.filter(start_date__lte=to_date)
+    found: dict[uuid.UUID, dict[uuid.UUID, list[Span]]] = {pk: {} for pk in route_ids}
+    rows = rides.values_list(
+        "route_id", "student_id", "start_date", "end_date", "academic_session__end_date"
+    )
+    for route_id, student_id, start, end, session_end in rows:
+        last = min(end, session_end) if end else session_end
+        found[route_id].setdefault(student_id, []).append((max(start, from_date), last))
+    return found
 
 
 def route_rider_counts(
@@ -59,14 +99,5 @@ def route_rider_counts(
     The busiest day, not the number of rides: this session's riders and those already
     assigned for the next one never share the bus. One query.
     """
-    rides = rides_from(from_date).filter(route_id__in=route_ids)
-    if to_date is not None:
-        rides = rides.filter(start_date__lte=to_date)
-    spans: dict[uuid.UUID, list[tuple[datetime.date, datetime.date]]] = {
-        route_id: [] for route_id in route_ids
-    }
-    rows = rides.values_list("route_id", "start_date", "end_date", "academic_session__end_date")
-    for route_id, start, end, session_end in rows:
-        last = min(end, session_end) if end else session_end
-        spans[route_id].append((max(start, from_date), last))
-    return {route_id: _most_at_once(taken) for route_id, taken in spans.items()}
+    spans = rider_spans(route_ids, from_date=from_date, to_date=to_date)
+    return {route_id: seats_taken(riders.values()) for route_id, riders in spans.items()}
