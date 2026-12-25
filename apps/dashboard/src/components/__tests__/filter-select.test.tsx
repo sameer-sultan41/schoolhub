@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { FilterSelect } from "../filter-select";
@@ -65,6 +65,49 @@ describe("FilterSelect", () => {
     await user.click(await screen.findByRole("option", { name: "All classes" }));
 
     expect(onChange).toHaveBeenCalledWith("");
+  });
+
+  it("moves the focus where the caller asks once a value is picked", async () => {
+    const user = userEvent.setup();
+    const onCloseFocus = jest.fn();
+    render(
+      <FilterSelect
+        label="Class"
+        value=""
+        onChange={jest.fn()}
+        options={OPTIONS}
+        onCloseFocus={onCloseFocus}
+      />,
+    );
+    await user.click(screen.getByRole("combobox", { name: "Class" }));
+    await user.click(await screen.findByRole("option", { name: "Grade 1" }));
+
+    await waitFor(() => {
+      expect(onCloseFocus).toHaveBeenCalledTimes(1);
+    });
+    expect(screen.getByRole("combobox", { name: "Class" })).not.toHaveFocus();
+  });
+
+  it("keeps the focus on the select when Escape closes the list", async () => {
+    const user = userEvent.setup();
+    const onCloseFocus = jest.fn();
+    render(
+      <FilterSelect
+        label="Class"
+        value=""
+        onChange={jest.fn()}
+        options={OPTIONS}
+        onCloseFocus={onCloseFocus}
+      />,
+    );
+    await user.click(screen.getByRole("combobox", { name: "Class" }));
+    await screen.findByRole("option", { name: "Grade 1" });
+    await user.keyboard("{Escape}");
+
+    await waitFor(() => {
+      expect(screen.getByRole("combobox", { name: "Class" })).toHaveFocus();
+    });
+    expect(onCloseFocus).not.toHaveBeenCalled();
   });
 
   it("can be disabled", () => {

@@ -124,14 +124,14 @@ export class ApiClient {
     return this.toResult<TData>(response, path);
   }
 
-  /** GET a streamed binary body (a PDF, say) with the same bearer token and 401 refresh as `request`. */
-  async downloadBlob(
-    path: string,
-    options: Omit<RequestOptions, "method" | "body"> = {},
-  ): Promise<Blob> {
+  /**
+   * Fetch a streamed binary body (a PDF, say) with the same bearer token and 401 refresh as
+   * `request`. GET unless `method` says otherwise: a colon-action that renders a file is a POST.
+   */
+  async downloadBlob(path: string, options: Omit<RequestOptions, "body"> = {}): Promise<Blob> {
     const response = await this.execute(path, {
       ...options,
-      method: "GET",
+      method: options.method ?? "GET",
       headers: { Accept: "*/*", ...options.headers },
     });
     if (!response.ok) throw await this.toApiError(response, path);

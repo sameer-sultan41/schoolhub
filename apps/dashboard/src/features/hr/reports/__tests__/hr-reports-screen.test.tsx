@@ -113,6 +113,7 @@ describe("HrReportsScreen", () => {
     const clickSpy = jest.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
     const user = await renderHrReports();
 
+    expect(await screen.findByText(/A PDF holds at most 2,000 rows/)).toBeInTheDocument();
     await user.click(await screen.findByRole("button", { name: "Download CSV" }));
 
     await waitFor(() => {

@@ -34,6 +34,8 @@ dependencies = [
     # UTS #46 / IDNA 2008 mapping of a custom domain as entered, the form browsers send.
     "idna>=3.10",
     "pyotp>=2.12.0",
+    # Cleans certificate template bodies, which a school writes as HTML (ADR-0049).
+    "nh3>=0.3",
     # E.164 normalization, so "0300…", "92300…" and "+92300…" compare as one (core/contacts).
     "phonenumbers>=9.0.45",
 ]
@@ -113,7 +115,8 @@ ignore_errors = true
 # core packages that already pass (CI report, 2026-09-26); add a package the moment it does, never
 # remove one. generate-baselines.yml's Python job reports which packages are clean.
 module = [
-    "core.ai.*", "core.common.*", "core.documents.*", "core.imports.*", "core.money.*",
+    "core.ai.*", "core.approvals.*", "core.common.*", "core.documents.*", "core.imports.*",
+    "core.money.*",
 ]
 disallow_untyped_defs = true
 

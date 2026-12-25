@@ -122,6 +122,15 @@ def spreadsheet_safe(text: str) -> str:
     return text
 
 
+def undo_spreadsheet_safe(text: str) -> str:
+    """The value `spreadsheet_safe` was given, for reading an export back in.
+
+    Text it would not have written itself is returned as it is, `'tis` for example.
+    """
+    original = text.removeprefix("'")
+    return original if spreadsheet_safe(original) == text else text
+
+
 def spreadsheet_safe_row(values: Iterable[object]) -> list[str]:
     """One roster-export CSV row: every value as text, each neutralised.
 
@@ -151,22 +160,27 @@ def _csv(rows: list[dict]) -> bytes:
 
 def _xlsx(rows: list[dict], *, title: str) -> bytes:
     import openpyxl
+    from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
     from openpyxl.styles import Font
     from openpyxl.utils import get_column_letter
+
+    def writable(text: str) -> str:
+        # openpyxl refuses the whole workbook over one control character in one cell.
+        return ILLEGAL_CHARACTERS_RE.sub("", text)
 
     workbook = openpyxl.Workbook()
     sheet = workbook.active
     # Excel refuses a sheet name over 31 characters or containing []:*?/\, and
     # fails the whole save rather than truncating — so the title is sanitised
     # here instead of being trusted.
-    sheet.title = _sheet_name(title)
+    sheet.title = _sheet_name(writable(title))
 
     headers = _headers(rows)
     if not headers:
         sheet["A1"] = "no rows matched this report"
         return _workbook_bytes(workbook)
 
-    sheet.append(headers)
+    sheet.append([writable(header) for header in headers])
     for cell in sheet[1]:
         cell.font = Font(bold=True)
     # Freeze the header so a scrolled register still says which column is which
@@ -176,8 +190,8 @@ def _xlsx(rows: list[dict], *, title: str) -> bytes:
     for row in rows:
         # openpyxl writes a string beginning `=` as a *formula*, so this is
         # not merely defence against the reader's spreadsheet — it is what
-        # stops us writing one ourselves.
-        sheet.append([spreadsheet_safe(_cell(row.get(header))) for header in headers])
+        # stops us writing one ourselves. Removal comes first: it can expose a `=`.
+        sheet.append([spreadsheet_safe(writable(_cell(row.get(header)))) for header in headers])
 
     for index, header in enumerate(headers, start=1):
         widest = max((len(_cell(row.get(header))) for row in rows), default=0)

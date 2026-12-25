@@ -18,5 +18,12 @@ export const WEBSITE_MEDIA_MIME_TYPES = [
   "image/gif",
 ] as const;
 
+/** A signatory's scanned signature on a certificate template. */
+export const CERTIFICATE_SIGNATURE_PURPOSE = "certificates.signature";
+
 /** Staff upload of an applicant's document (`core/files/purposes.py`); module-gated. */
 export const ADMISSIONS_DOCUMENT_PURPOSE = "admissions.application-document";
+
+/** A catalogue title's cover (`apps/library/uploads.py`); module-gated. */
+export const BOOK_COVER_PURPOSE = "library.book-cover";
+export const BOOK_COVER_MIME_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
