@@ -2935,7 +2935,8 @@ Decided in the plan (`docs/superpowers/plans/2026-12-25-transport.md`), none of 
 - **Dated driver substitutions and the duty roster.** Allocation will change the standing driver only.
 - **Automatic credit when a ride stops after invoicing.** Invoice lines cannot be negative, so the reconciliation report will show the amount instead.
 - **Assignment `suspended` status, bulk assign by area, sibling grouping, printable route sheet and km-based service schedules.**
-- **Ending a ride automatically on an inter-campus transfer.**
+- **Ending a ride automatically on an inter-campus transfer.** Changing a route's campus does not check its riders either; both leave a rider whose campus the route no longer serves.
+- **Telling approvers about a new ride request.** They find it with `?status=pending`. Families hear only of an approval, not of a request or a rejection.
 - **Webhooks for the §10 events.** There is no event bus yet; notices carry them.
 - **A stale transport fee head in `/transport-settings`.** The head is checked when it is chosen. If finance deactivates or deletes it later, the settings still return its id. PR D must treat a stale head as unset when billing and refuse deleting a head that transport uses.
 - **`/transport-settings` checks the key, not its scope.** A manager whose role covers one campus can change the school-wide settings, as `/hr-settings` allows today. Revisit both together.
