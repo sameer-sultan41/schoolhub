@@ -32,6 +32,8 @@ export interface FormDialogLayoutProps<TValues extends FieldValues> {
   submitLabel?: string;
   /** Holds the submit back, e.g. until a value differs from the record it would change. */
   submitDisabled?: boolean;
+  /** Keeps the dialog open until the answer is in, for a write whose outcome must be seen. */
+  closeDisabled?: boolean;
   children: ReactNode;
 }
 
@@ -52,13 +54,19 @@ export function FormDialogLayout<TValues extends FieldValues>({
   submittingLabel,
   submitLabel,
   submitDisabled,
+  closeDisabled = false,
   children,
 }: FormDialogLayoutProps<TValues>) {
   const tCommon = useTranslations("common");
   const isMobile = !useIsDesktopShell();
 
   return (
-    <ResponsiveDialog open={open} onOpenChange={onOpenChange}>
+    <ResponsiveDialog
+      open={open}
+      onOpenChange={(next) => {
+        if (next || !closeDisabled) onOpenChange(next);
+      }}
+    >
       <ResponsiveDialogContent className="max-w-lg" closeLabel={tCommon("close")}>
         <ResponsiveDialogHeader>
           <ResponsiveDialogTitle>{title}</ResponsiveDialogTitle>
@@ -84,6 +92,7 @@ export function FormDialogLayout<TValues extends FieldValues>({
               <Button
                 type="button"
                 variant="outline"
+                disabled={closeDisabled}
                 onClick={() => {
                   onOpenChange(false);
                 }}

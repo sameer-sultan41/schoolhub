@@ -1,6 +1,7 @@
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { toast } from "sonner";
+import { ApiError } from "@schoolhub/api-client";
 import type { PermissionKey } from "@schoolhub/types";
 
 import { APPROVER, KEEPER, stubStockReads } from "@/features/inventory/__tests__/stock-support";
@@ -49,6 +50,7 @@ function renderScreen(
 ) {
   stubStockReads(permissions);
   requests.fetchRequestPage.mockResolvedValue(onePage([record]));
+  requests.fetchRequest.mockResolvedValue(record);
   stub?.();
   renderWithProviders(
     <>
@@ -176,50 +178,106 @@ describe("issuing", () => {
     expect(requests.issueRequest).not.toHaveBeenCalled();
   });
 
-  it("reuses the key for a retry and takes a new one for a changed quantity", async () => {
+  it("retries a lost answer as it was sent, with the same key", async () => {
     const user = renderScreen(KEEPER, requestRecord({ status: "approved" }), () => {
-      requests.issueRequest.mockRejectedValue(new Error("connection lost"));
+      requests.issueRequest
+        .mockRejectedValueOnce(new Error("connection lost"))
+        .mockResolvedValue(requestRecord({ status: "issued" }));
     });
-    const keys = () => requests.issueRequest.mock.calls.map((call) => call[2]);
     await open(user, ISSUE);
     await open(user, "Issue");
-    expect(await screen.findByText("Something went wrong. Please try again.")).toBeInTheDocument();
-    await open(user, "Issue");
-    await waitFor(() => {
-      expect(keys()).toHaveLength(2);
-    });
-    await user.clear(screen.getByRole("textbox", { name: "Marker" }));
-    await open(user, "Issue");
-    await waitFor(() => {
-      expect(keys()).toHaveLength(3);
-    });
+    expect(await screen.findByText(/^No answer came back, so these items may/)).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Marker" })).toHaveAttribute("readonly");
+    await open(user, "Try again");
 
-    expect(keys()[1]).toBe(keys()[0]);
-    expect(keys()[2]).not.toBe(keys()[0]);
+    await waitFor(() => {
+      expect(toast.success).toHaveBeenCalledWith("All items issued.");
+    });
+    const [first, second] = requests.issueRequest.mock.calls;
+    expect(second).toEqual(first);
   });
 
-  it("reads again what is owed when the dialog closes after a lost answer", async () => {
+  it("lets a refused issue be changed, under a new key", async () => {
+    const user = renderScreen(KEEPER, requestRecord({ status: "approved" }), () => {
+      requests.issueRequest.mockRejectedValue(refusal("items.0.quantity", "Only 2.00 in stock."));
+    });
+    await open(user, ISSUE);
+    await open(user, "Issue");
+    await screen.findByText("Only 2.00 in stock.");
+    const chalk = screen.getByRole("textbox", { name: "Chalk" });
+    await user.clear(chalk);
+    await user.type(chalk, "2");
+    await open(user, "Issue");
+
+    await waitFor(() => {
+      expect(requests.issueRequest).toHaveBeenCalledTimes(2);
+    });
+    const keys = requests.issueRequest.mock.calls.map((call) => call[2]);
+    expect(keys[1]).not.toBe(keys[0]);
+  });
+
+  it("keeps the quantities held when the retry is only turned away", async () => {
+    const user = renderScreen(KEEPER, requestRecord({ status: "approved" }), () => {
+      requests.issueRequest
+        .mockRejectedValueOnce(new Error("connection lost"))
+        .mockRejectedValueOnce(
+          new ApiError({ code: "rate_limited", message: "", status: 429, url: "/stock-requests" }),
+        );
+    });
+    await open(user, ISSUE);
+    await open(user, "Issue");
+    await open(user, "Try again");
+    await waitFor(() => {
+      expect(requests.issueRequest).toHaveBeenCalledTimes(2);
+    });
+
+    expect(await screen.findByRole("button", { name: "Try again" })).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Marker" })).toHaveAttribute("readonly");
+  });
+
+  it("starts the next issue from what the server owes, not from the old row", async () => {
     const user = renderScreen(KEEPER, partlyIssuedRequest(), () => {
       requests.issueRequest.mockRejectedValue(new Error("connection lost"));
     });
     await open(user, ISSUE);
     await open(user, "Issue");
-    await screen.findByText("Something went wrong. Please try again.");
-    // The server did store it: the marker's last 3.25 are handed over.
-    requests.fetchRequestPage.mockResolvedValue(onePage([requestRecord({ status: "issued" })]));
+    await screen.findByText(/^No answer came back/);
+    let answer: (record: StockRequestRecord) => void = () => undefined;
+    requests.fetchRequest.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+    );
     await open(user, "Cancel");
+    // The list still shows the old row, so Issue is offered; the server did store the first one.
+    await open(user, ISSUE);
+    expect(await screen.findByRole("dialog", { name: ISSUE })).toBeInTheDocument();
+    expect(action("Issue")).not.toBeInTheDocument();
+    answer(requestRecord({ status: "issued", items: [] }));
 
-    expect(await screen.findByText("Issued")).toBeInTheDocument();
-    expect(action(ISSUE)).not.toBeInTheDocument();
+    expect(await screen.findByText(/^Nothing is still owed on this request/)).toBeInTheDocument();
+    expect(requests.issueRequest).toHaveBeenCalledTimes(1);
   });
 
-  it("reads again what is owed when the answer is lost after the dialog closed", async () => {
-    let lose: (reason: Error) => void = () => undefined;
+  it("offers a retry when what is owed could not be read", async () => {
+    const user = renderScreen(KEEPER, partlyIssuedRequest(), () => {
+      requests.fetchRequest.mockRejectedValueOnce(new Error("offline"));
+    });
+    await open(user, ISSUE);
+    expect(await screen.findByText("What is still owed could not be loaded.")).toBeInTheDocument();
+    await open(user, "Try again");
+
+    expect(await screen.findByRole("textbox", { name: "Marker" })).toHaveValue("3.25");
+  });
+
+  it("stays open until the answer is in", async () => {
+    let finish: (record: StockRequestRecord) => void = () => undefined;
     const user = renderScreen(KEEPER, partlyIssuedRequest(), () => {
       requests.issueRequest.mockImplementation(
         () =>
-          new Promise((_resolve, reject) => {
-            lose = reject;
+          new Promise((resolve) => {
+            finish = resolve;
           }),
       );
     });
@@ -228,11 +286,14 @@ describe("issuing", () => {
     await waitFor(() => {
       expect(requests.issueRequest).toHaveBeenCalled();
     });
-    await open(user, "Cancel");
-    requests.fetchRequestPage.mockResolvedValue(onePage([requestRecord({ status: "issued" })]));
-    lose(new Error("connection lost"));
+    expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
+    await user.keyboard("{Escape}");
+    expect(screen.getByRole("dialog", { name: ISSUE })).toBeInTheDocument();
+    finish(requestRecord({ status: "issued" }));
 
-    expect(await screen.findByText("Issued")).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
   });
 
   it("does not read the list again when the dialog closes untried", async () => {

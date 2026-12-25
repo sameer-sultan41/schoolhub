@@ -64,6 +64,7 @@ export function stubStockReads(permissions: PermissionKey[]) {
     isTruncated: false,
   });
   services.stockRequests.fetchRequestPage.mockResolvedValue(onePage([requestRecord()]));
+  services.stockRequests.fetchRequest.mockResolvedValue(requestRecord());
   services.stockRequests.fetchCatalogCampuses.mockResolvedValue(CAMPUSES);
   services.stockRequests.fetchCatalogPage.mockResolvedValue(onePage(CATALOG));
   services.stockRequests.fetchOwnRequesterId.mockResolvedValue(null);

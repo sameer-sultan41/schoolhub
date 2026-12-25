@@ -43,6 +43,13 @@ describe("stock-requests-service", () => {
     });
   });
 
+  it("reads one request", async () => {
+    const { fetchRequest } = await import("../stock-requests-service");
+
+    await expect(fetchRequest(ID)).resolves.toEqual([{ id: ID }]);
+    expect(mockGet).toHaveBeenCalledWith(`/stock-requests/${ID}`);
+  });
+
   it("leaves mine out for everyone's requests", async () => {
     const { fetchRequestPage } = await import("../stock-requests-service");
 

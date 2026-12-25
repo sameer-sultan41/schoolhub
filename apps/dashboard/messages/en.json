@@ -7093,7 +7093,10 @@
         "submit": "Issue",
         "submitting": "Issuing",
         "done": "All items issued.",
-        "donePart": "Items issued. The rest is still owed."
+        "donePart": "Items issued. The rest is still owed.",
+        "nothingOwed": "Nothing is still owed on this request: everything has been issued.",
+        "owedLoadError": "What is still owed could not be loaded.",
+        "outcomeUnknown": "No answer came back, so these items may already have been issued. Try again to find out: nothing is issued twice. To issue other quantities, close this and open it again."
       }
     },
     "stockAdjustments": {

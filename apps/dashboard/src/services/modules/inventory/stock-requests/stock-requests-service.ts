@@ -27,6 +27,11 @@ export async function fetchRequestPage(
   });
 }
 
+export async function fetchRequest(id: string): Promise<StockRequestRecord> {
+  const { data } = await apiClient.get<StockRequestRecord>(paths.detail(id));
+  return data;
+}
+
 /** The items that can be asked for, by name and unit. */
 export async function fetchCatalogPage(
   query: StockCatalogQuery = {},

@@ -1,23 +1,37 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
+import { Alert, AlertDescription } from "@schoolhub/ui";
 
 import { FormDialogLayout } from "@/components/form-dialog-layout";
 import { FormTextField } from "@/components/form-text-field";
+import {
+  ResponsiveDialog,
+  ResponsiveDialogBody,
+  ResponsiveDialogContent,
+  ResponsiveDialogHeader,
+  ResponsiveDialogTitle,
+} from "@/components/responsive-dialog";
+import { LookupStandIn } from "@/features/inventory/shared/lookup-stand-in";
+import { isOutcomeUnknown } from "@/features/inventory/shared/outcome-unknown";
 import { useQuantity } from "@/features/inventory/shared/use-quantity";
 import { useFormDialogSubmit } from "@/hooks/use-form-dialog-submit";
 import { useIdempotencyKey } from "@/hooks/use-idempotency-key";
 import { useInvalidateModule } from "@/hooks/use-invalidate-module";
-import { Services, type StockRequestRecord } from "@/services";
+import { queryKeys } from "@/lib/query-client";
+import { ApiError, Services, type StockRequestRecord } from "@/services";
+import { STOCK_REQUESTS_RESOURCE } from "@/services/modules/inventory/stock-requests/stock-requests-constant";
 import {
   buildIssueInput,
   issueFormValues,
   lineQuantityField,
   mapRequestLineErrors,
+  owedQuantity,
 } from "@/services/modules/inventory/stock-requests/stock-requests-helper";
 import {
   createIssueFormSchema,
@@ -32,12 +46,54 @@ export interface IssueRequestDialogProps {
 }
 
 /**
- * Hands over all or part of what a request is still owed. One key covers one attempt, so a retry
- * after a lost answer never issues the stock twice; a changed quantity is a new attempt.
+ * Hands over all or part of what a request is still owed. What is owed is read on every open, never
+ * taken from the row: after a lost answer the row may still show stock that was already issued.
  *
- * Mounting contract: mounted only while open, so every open starts from what is owed.
+ * Mounting contract: mounted only while open.
  */
 export function IssueRequestDialog({ request, onOpenChange }: IssueRequestDialogProps) {
+  const t = useTranslations("inventory.stockRequests");
+  const tCommon = useTranslations("common");
+  const live = useQuery({
+    queryKey: queryKeys.detail(INVENTORY_QUERY_MODULE, STOCK_REQUESTS_RESOURCE, request.id),
+    queryFn: () => Services.stockRequests.fetchRequest(request.id),
+    // Not kept once closed, so the next open waits for its own read.
+    gcTime: 0,
+  });
+  if (live.data && issueFormValues(live.data).items.length > 0) {
+    return <IssueForm request={live.data} onOpenChange={onOpenChange} />;
+  }
+
+  return (
+    <ResponsiveDialog open onOpenChange={onOpenChange}>
+      <ResponsiveDialogContent className="max-w-lg" closeLabel={tCommon("close")}>
+        <ResponsiveDialogHeader>
+          <ResponsiveDialogTitle>
+            {t("issue.title", { name: request.requested_by_staff_name })}
+          </ResponsiveDialogTitle>
+        </ResponsiveDialogHeader>
+        <ResponsiveDialogBody>
+          {live.data ? (
+            <p className="text-sm text-muted-foreground">{t("issue.nothingOwed")}</p>
+          ) : (
+            <LookupStandIn
+              label={t("lines.title")}
+              loadError={t("issue.owedLoadError")}
+              query={live}
+            />
+          )}
+        </ResponsiveDialogBody>
+      </ResponsiveDialogContent>
+    </ResponsiveDialog>
+  );
+}
+
+/**
+ * One key covers one attempt, so a retry after a lost answer never issues the stock twice. Until an
+ * answer says what became of it the quantities stay as sent: changed ones would be a second issue
+ * on top of one that may have gone through.
+ */
+function IssueForm({ request, onOpenChange }: IssueRequestDialogProps) {
   const t = useTranslations("inventory.stockRequests");
   const tCommon = useTranslations("common");
   const quantity = useQuantity();
@@ -59,13 +115,8 @@ export function IssueRequestDialog({ request, onOpenChange }: IssueRequestDialog
   });
   const idempotencyKey = useIdempotencyKey(form);
 
-  const hasFailedRef = useRef(false);
-  function handleOpenChange(open: boolean) {
-    // A failed issue may still have been stored: read again what is owed, as the next open starts
-    // from the row with a new key and could issue the same stock twice.
-    if (!open && hasFailedRef.current) invalidateInventory();
-    onOpenChange(open);
-  }
+  const [isUnknown, setIsUnknown] = useState(false);
+  const owedNow = new Map(request.items.map((line) => [line.item_id, owedQuantity(line)]));
 
   const { handleSubmit, formError, isPending } = useFormDialogSubmit({
     form,
@@ -88,9 +139,10 @@ export function IssueRequestDialog({ request, onOpenChange }: IssueRequestDialog
       toast.success(t(issued.status === "issued" ? "issue.done" : "issue.donePart"));
       onOpenChange(false);
     },
-    onError: () => {
-      hasFailedRef.current = true;
-      // Also here, for a dialog closed before the failure came back.
+    onError: (error) => {
+      // Only a refusal of these same quantities says that an earlier attempt was not stored.
+      const isRefused = error instanceof ApiError && error.isValidation;
+      setIsUnknown((wasUnknown) => isOutcomeUnknown(error) || (wasUnknown && !isRefused));
       invalidateInventory();
     },
     fallbackMessage: tCommon("submitFailed"),
@@ -99,7 +151,7 @@ export function IssueRequestDialog({ request, onOpenChange }: IssueRequestDialog
   return (
     <FormDialogLayout
       open
-      onOpenChange={handleOpenChange}
+      onOpenChange={onOpenChange}
       title={t("issue.title", { name: request.requested_by_staff_name })}
       description={t("issue.intro")}
       form={form}
@@ -107,8 +159,14 @@ export function IssueRequestDialog({ request, onOpenChange }: IssueRequestDialog
       formError={formError}
       isPending={isPending}
       submittingLabel={t("issue.submitting")}
-      submitLabel={t("issue.submit")}
+      submitLabel={isUnknown ? tCommon("retry") : t("issue.submit")}
+      closeDisabled={isPending}
     >
+      {isUnknown && (
+        <Alert variant="warning" appearance="light">
+          <AlertDescription>{t("issue.outcomeUnknown")}</AlertDescription>
+        </Alert>
+      )}
       <ItemsGroup form={form} label={t("lines.title")}>
         {startValues.items.map((line, index) => (
           <FormTextField
@@ -116,9 +174,12 @@ export function IssueRequestDialog({ request, onOpenChange }: IssueRequestDialog
             form={form}
             name={lineQuantityField(index)}
             label={line.name}
-            description={t("issue.owed", { quantity: quantity(line.owed, line.unit) })}
+            description={t("issue.owed", {
+              quantity: quantity(owedNow.get(line.item_id) ?? line.owed, line.unit),
+            })}
             inputMode="decimal"
             autoComplete="off"
+            readOnly={isUnknown}
           />
         ))}
       </ItemsGroup>

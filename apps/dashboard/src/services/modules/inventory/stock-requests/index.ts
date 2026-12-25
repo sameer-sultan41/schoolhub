@@ -5,12 +5,14 @@ import {
   fetchCatalogCampuses,
   fetchCatalogPage,
   fetchOwnRequesterId,
+  fetchRequest,
   fetchRequestPage,
   issueRequest,
   rejectRequest,
 } from "./stock-requests-service";
 
 export const StockRequestsService = {
+  fetchRequest,
   fetchRequestPage,
   fetchCatalogCampuses,
   fetchCatalogPage,

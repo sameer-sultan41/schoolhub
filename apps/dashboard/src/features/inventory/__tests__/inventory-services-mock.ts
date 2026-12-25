@@ -52,6 +52,7 @@ export function inventoryServicesMock() {
     stockMovements: ["fetchStockMovementPage", "recordStockMovement", "transferStock"],
     stockRequests: [
       "fetchRequestPage",
+      "fetchRequest",
       "fetchCatalogPage",
       "fetchCatalogCampuses",
       "fetchOwnRequesterId",

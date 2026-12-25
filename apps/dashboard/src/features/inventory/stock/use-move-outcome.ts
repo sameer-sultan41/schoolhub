@@ -3,14 +3,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 
+import { isOutcomeUnknown } from "@/features/inventory/shared/outcome-unknown";
 import { queryKeys } from "@/lib/query-client";
 import { ApiError } from "@/services";
 import { INVENTORY_QUERY_MODULE } from "@/services/shared/inventory";
-
-/** Whether the server may have moved the stock although no answer says so. */
-function isOutcomeUnknown(error: unknown): boolean {
-  return !(error instanceof ApiError) || error.status === 0 || error.isServerError;
-}
 
 /**
  * What is known of a stock movement sent from a dialog. While the outcome is unknown, `limit` stays

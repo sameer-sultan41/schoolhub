@@ -115,6 +115,11 @@ export function stockRequestsModule(options: StockRequestsOptions): MockModule {
       return pageOf(ordered(matching, params.get("ordering") ?? "-created_at"), params);
     });
 
+    api.get("/stock-requests/:requestId", (request) => {
+      const match = requests.find((row) => row.id === request.params["requestId"]);
+      return match ? ok(match) : fail(404, "Not found.");
+    });
+
     api.post("/stock-requests", (request) => {
       const body = request.json() as Lines & {
         campus_id: string;
