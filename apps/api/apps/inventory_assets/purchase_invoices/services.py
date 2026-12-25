@@ -224,15 +224,15 @@ def _excess(invoice: PurchaseInvoice) -> Decimal:
 def _expense_description(invoice: PurchaseInvoice) -> str:
     """Names the bill and any excess: whoever approves the payment may not open the invoice."""
     order_no = invoice.purchase_order.po_no
-    description = f"Invoice {invoice.invoice_no} for purchase order {order_no}"
     excess = _excess(invoice)
     if excess <= ZERO:
-        return description
+        return f"Invoice {invoice.invoice_no} for purchase order {order_no}"
     # The note may be on another invoice of the order, one recorded after this.
     reason = invoice.variance_note or "no reason given on this invoice"
+    # The excess comes first, because finance's list cuts a long description.
     return (
-        f"{description}. The order is billed {quantize_money(excess)} above the goods received: "
-        f"{reason}"
+        f"Billed {quantize_money(excess)} above the goods received on {order_no}: {reason}. "
+        f"Invoice {invoice.invoice_no}"
     )
 
 
