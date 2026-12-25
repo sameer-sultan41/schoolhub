@@ -364,6 +364,23 @@ describe("issuing", () => {
       });
     });
 
+    it("cannot be issued any more once the request was canceled", async () => {
+      const user = renderScreen(KEEPER, approved(), () => {
+        requests.issueRequest.mockRejectedValue(staleVersion());
+      });
+      await open(user, ISSUE);
+      await screen.findByRole("textbox", { name: "Marker" });
+      requests.fetchRequest.mockResolvedValue(
+        requestRecord({ status: "canceled", updated_at: LATER }),
+      );
+      await open(user, "Issue");
+
+      expect(await screen.findByText(/^The request is at another step now/)).toBeInTheDocument();
+      expect(screen.queryByText(/^What is still owed is up to date now/)).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Issue" })).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Cancel" })).toBeEnabled();
+    });
+
     it("is settled when it refuses the retry of a lost answer", async () => {
       const user = renderScreen(KEEPER, approved(), () => {
         requests.issueRequest

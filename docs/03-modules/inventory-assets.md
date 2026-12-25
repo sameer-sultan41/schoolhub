@@ -613,7 +613,7 @@ shows the API's refusal.
 - **Issuing a request** sends the version (`updated_at`) of the request that the dialog showed. When
   someone else changed the request since, nothing is issued. The dialog stays open with the
   quantities as typed, reads the request again, and offers Issue once what is still owed is up to
-  date. "Try again" after a lost answer sends the version of the first send.
+  date. If the request can no longer be issued, it says so and offers only Cancel. "Try again" after a lost answer sends the version of the first send.
 - **A new item whose answer was lost** may already exist. The form says so and the list is read again,
   as adding an item has no `Idempotency-Key`.
 - **A transfer** goes to an active item with the same SKU and unit on another active campus. The dialog
