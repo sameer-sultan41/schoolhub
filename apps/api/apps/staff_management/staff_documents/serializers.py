@@ -49,5 +49,11 @@ class StaffDocumentSerializer(serializers.ModelSerializer):
         return value
 
     def validate_file_id(self, value: File) -> File:
-        assert_file_usable(file=value, purpose=uploads.STAFF_DOCUMENT.key)
+        # Attaching a colleague's upload would make it downloadable here (lesson L142).
+        assert_file_usable(
+            file=value,
+            purpose=uploads.STAFF_DOCUMENT.key,
+            uploaded_by=self.context["request"].user.pk,
+            field="file_id",
+        )
         return value

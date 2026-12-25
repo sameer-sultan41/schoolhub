@@ -690,20 +690,25 @@ class RouteScopeMapTests(TestCase):
 
 class NestedStaffScopeTests(StaffManagementAPITestCase):
     def test_a_staff_parent_needs_the_staff_view_scope(self) -> None:
-        """`get_staff`: the qualification key tenant-wide does not reach a staff member
+        """`reachable_staff`: the qualification keys tenant-wide do not reach a staff member
         the caller may read on campus A only."""
         with tenant_context(self.tenant.id):
             campus_b = CampusFactory(tenant=self.tenant)
             staff_a = StaffFactory(tenant=self.tenant, campus=self.campus)
             staff_b = StaffFactory(tenant=self.tenant, campus=campus_b)
-        grant(self.user, "staff.qualification.view", scope=RecordScope.ALL)
+        grant(
+            self.user,
+            "staff.qualification.view",
+            "staff.qualification.verify",
+            scope=RecordScope.ALL,
+        )
         grant(self.user, "staff.staff.view", scope=RecordScope.CAMPUS, scope_ref=self.campus.pk)
 
         foreign = self.client.get(f"/api/v1/staff/{staff_b.pk}/qualifications")
-        own = self.client.get(f"/api/v1/staff/{staff_a.pk}/qualifications")
+        reachable = self.client.get(f"/api/v1/staff/{staff_a.pk}/qualifications")
 
         self.assertEqual(foreign.status_code, status.HTTP_404_NOT_FOUND)
-        self.assertEqual(own.status_code, status.HTTP_200_OK, own.json())
+        self.assertEqual(reachable.status_code, status.HTTP_200_OK, reachable.json())
 
 
 class ThreadStudentScopeTests(ThreadAPITestCase):

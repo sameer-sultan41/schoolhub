@@ -209,6 +209,26 @@ class CrossTenantAccessTests(APITestCase):
         )
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
 
+    def test_downloading_another_tenants_records_is_404(self) -> None:
+        with tenant_context(self.tenant_b.id):
+            document = StaffDocumentFactory(
+                tenant=self.tenant_b,
+                staff=self.foreign["staff"],
+                file=FileFactory(tenant=self.tenant_b, purpose="staff.document"),
+            )
+            qualification = StaffQualificationFactory(
+                tenant=self.tenant_b,
+                staff=self.foreign["staff"],
+                document_file=FileFactory(tenant=self.tenant_b, purpose="staff.qualification"),
+            )
+        for path in (
+            f"staff-documents/{document.pk}",
+            f"staff-qualifications/{qualification.pk}",
+        ):
+            with self.subTest(path):
+                response = self.client.post(f"/api/v1/{path}:download")
+                self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
     def test_verifying_another_tenants_document_is_404(self) -> None:
         with tenant_context(self.tenant_b.id):
             file = FileFactory(tenant=self.tenant_b)

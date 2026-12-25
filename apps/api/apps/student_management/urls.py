@@ -17,9 +17,11 @@ from rest_framework.routers import SimpleRouter
 from apps.student_management.views import (
     EmergencyContactLinkViewSet,
     GuardianViewSet,
+    IdCardBatchDownloadViewSet,
     IdCardGenerateViewSet,
     StudentDocumentLinkViewSet,
     StudentDocumentViewSet,
+    StudentExportDownloadViewSet,
     StudentExportViewSet,
     StudentGuardianLinkViewSet,
     StudentGuardianViewSet,
@@ -122,9 +124,19 @@ urlpatterns = [
         name="student-exports",
     ),
     path(
+        "student-exports/<uuid:pk>:download",
+        StudentExportDownloadViewSet.as_view({"post": "download"}),
+        name="student-exports-download",
+    ),
+    path(
         "id-cards:generate",
         IdCardGenerateViewSet.as_view({"post": "create"}),
         name="id-cards-generate",
+    ),
+    path(
+        "id-card-batches/<uuid:pk>:download",
+        IdCardBatchDownloadViewSet.as_view({"post": "download"}),
+        name="id-card-batches-download",
     ),
     *router.urls,
 ]

@@ -31,7 +31,7 @@ if TYPE_CHECKING:
     from apps.school_organization.models import Section
 
 from apps.school_organization.services import SECTION_SCOPE
-from apps.student_management import exit_hooks
+from apps.student_management import exit_hooks, uploads
 from apps.student_management.filters import StudentFilterSet, StudentTransferFilterSet
 from apps.student_management.guardians import services as guardian_services
 from apps.student_management.models import (
@@ -103,9 +103,13 @@ from core.api.viewsets import ActionResponse, TenantModelViewSet, TenantScopedVi
 from core.files.serializers import AttachmentDownloadSerializer
 from core.idempotency.services import replay_or_execute
 from core.imports.tabular import count_rows, read_import_file
+from core.jobs.downloads import JobFileDownloadViewSet
 from core.jobs.services import create_job, enqueue_job
 from core.rbac.permissions import holds_key_for, route_permission, scope_queryset
 from core.tenancy.quotas import QUOTA_EXCEEDED_RESPONSE, assert_room
+
+STUDENT_EXPORT_JOB = "export.students"
+ID_CARDS_JOB = "id-cards.generate"
 
 # The key that lets a withdrawal waive outstanding clearance (`withdraw`).
 WITHDRAWAL_APPROVE = "students.withdrawal.approve"
@@ -1050,13 +1054,22 @@ class StudentExportViewSet(TenantScopedViewSetMixin, viewsets.GenericViewSet):
 
         job = create_job(
             tenant_id=request.tenant.pk,
-            job_type="export.students",
+            job_type=STUDENT_EXPORT_JOB,
             payload={},
             actor_id=request.user.pk,
         )
         enqueue_job(job=job, task=export_students_task)
         record_audit(request, "export", job, after={"job_id": str(job.pk)})
         return ActionResponse.accepted(str(job.pk), message="Export queued.")
+
+
+class StudentExportDownloadViewSet(JobFileDownloadViewSet):
+    """`POST /student-exports/{job_id}:download`."""
+
+    job_type = STUDENT_EXPORT_JOB
+    file_purpose = uploads.STUDENT_EXPORT.key
+    required_feature = "module.students"
+    required_permission = "students.student.export"
 
 
 class IdCardGenerateViewSet(TenantScopedViewSetMixin, viewsets.GenericViewSet):
@@ -1086,9 +1099,18 @@ class IdCardGenerateViewSet(TenantScopedViewSetMixin, viewsets.GenericViewSet):
 
         job = create_job(
             tenant_id=request.tenant.pk,
-            job_type="id-cards.generate",
+            job_type=ID_CARDS_JOB,
             payload={"student_ids": [str(student_id) for student_id in student_ids]},
             actor_id=request.user.pk,
         )
         enqueue_job(job=job, task=generate_id_cards_task)
         return ActionResponse.accepted(str(job.pk), message="ID cards queued.")
+
+
+class IdCardBatchDownloadViewSet(JobFileDownloadViewSet):
+    """`POST /id-card-batches/{job_id}:download`."""
+
+    job_type = ID_CARDS_JOB
+    file_purpose = uploads.ID_CARD_BATCH.key
+    required_feature = "module.students"
+    required_permission = "students.id-card.generate"

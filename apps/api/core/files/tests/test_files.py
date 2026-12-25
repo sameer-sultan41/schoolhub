@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from unittest import mock
-
 from rest_framework import status
 from rest_framework.test import APITestCase
 
@@ -117,15 +115,8 @@ class FileUploadFlowTests(APITestCase):
         self.assertIn("download_url", response.json()["data"])
 
 
-GATED_PURPOSE = "demo.gated"
-
-
-class ModuleGatedPurposeTests(APITestCase):
-    """A module-gated purpose's files are off the generic list, retrieve and :download.
-
-    The registry is patched rather than a throwaway purpose registered: the real
-    registry is process-wide and refuses a duplicate key on the next test run.
-    """
+class OpenPurposeTests(APITestCase):
+    """The generic list, retrieve and :download reach a file of an open purpose and no other."""
 
     def setUp(self) -> None:
         super().setUp()
@@ -133,40 +124,29 @@ class ModuleGatedPurposeTests(APITestCase):
         self.user = UserFactory(tenant=self.tenant)
         authenticate(self.client, self.user)
         grant(self.user, "platform.file.create", "platform.file.view")
+
+    def file(self, **fields) -> File:
         with tenant_context(self.tenant.id):
-            self.gated = FileFactory(tenant=self.tenant, purpose=GATED_PURPOSE)
-            self.ungated = FileFactory(tenant=self.tenant)
-        patcher = mock.patch.object(
-            upload_purposes, "module_gated_keys", return_value=frozenset({GATED_PURPOSE})
-        )
-        patcher.start()
-        self.addCleanup(patcher.stop)
+            return FileFactory(tenant=self.tenant, **fields)
 
-    def test_list_leaves_a_gated_file_out(self) -> None:
-        response = self.client.get("/api/v1/files")
+    def test_a_module_gated_or_undeclared_file_is_unreachable(self) -> None:
+        open_file = self.file(purpose="school.logo")
+        hidden = [self.file(purpose=key) for key in sorted(upload_purposes.module_gated_keys())]
+        # No module declared this one: nobody decided that all staff may read it.
+        hidden.append(self.file(purpose="demo.undeclared"))
 
-        self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
-        listed = {row["id"] for row in response.json()["data"]}
-        self.assertIn(str(self.ungated.pk), listed)
-        self.assertNotIn(str(self.gated.pk), listed)
+        rows = self.client.get("/api/v1/files", {"page_size": 100}).json()["data"]
 
-    def test_retrieve_and_download_of_a_gated_file_are_404(self) -> None:
-        retrieve = self.client.get(f"/api/v1/files/{self.gated.pk}")
-        download = self.client.post(f"/api/v1/files/{self.gated.pk}:download")
-
-        self.assertEqual(retrieve.status_code, status.HTTP_404_NOT_FOUND)
-        self.assertEqual(download.status_code, status.HTTP_404_NOT_FOUND)
-
-    def test_an_ungated_file_still_downloads(self) -> None:
-        response = self.client.post(f"/api/v1/files/{self.ungated.pk}:download")
-
-        self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
+        self.assertEqual([row["id"] for row in rows], [str(open_file.pk)])
+        for file in hidden:
+            with self.subTest(purpose=file.purpose):
+                retrieve = self.client.get(f"/api/v1/files/{file.pk}")
+                download = self.client.post(f"/api/v1/files/{file.pk}:download")
+                self.assertEqual(retrieve.status_code, status.HTTP_404_NOT_FOUND)
+                self.assertEqual(download.status_code, status.HTTP_404_NOT_FOUND)
 
     def test_the_uploader_still_confirms_a_gated_upload(self) -> None:
-        with tenant_context(self.tenant.id):
-            pending = FileFactory(
-                tenant=self.tenant, purpose=GATED_PURPOSE, status=FileStatus.PENDING
-            )
+        pending = self.file(purpose="student.document", status=FileStatus.PENDING)
 
         response = self.client.post(f"/api/v1/files/{pending.pk}:confirm")
 

@@ -1752,6 +1752,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/attendance-report-exports/{id}:download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get a signed link to the file of your own finished job
+         * @description `POST /attendance-report-exports/{job_id}:download`.
+         *
+         *     Under the view key: a read too large to return inline queues the same job as an export.
+         */
+        post: operations["attendance_report_exports_:download_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/attendance-settings": {
         parameters: {
             query?: never;
@@ -4549,6 +4571,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/exam-report-exports/{id}:download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get a signed link to the file of your own finished job
+         * @description `POST /exam-report-exports/{job_id}:download`.
+         *
+         *     Under the view key: a read too large to return inline queues the same job as an export.
+         */
+        post: operations["exam_report_exports_:download_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/exam-schedules": {
         parameters: {
             query?: never;
@@ -6538,6 +6582,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/hr-report-exports/{id}:download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get a signed link to the file of your own finished job
+         * @description `POST /hr-report-exports/{job_id}:download`.
+         *
+         *     Under the view key: a read too large to return inline queues the same job as an export.
+         */
+        post: operations["hr_report_exports_:download_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/hr-reports/{kind}": {
         parameters: {
             query?: never;
@@ -6688,6 +6754,26 @@ export interface paths {
          *     ``scope_read_exempt_actions`` lists any action with no read requirement.
          */
         patch: operations["hr_settings_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/id-card-batches/{id}:download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get a signed link to the file of your own finished job
+         * @description `POST /id-card-batches/{job_id}:download`.
+         */
+        post: operations["id_card_batches_:download_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/id-cards:generate": {
@@ -11888,6 +11974,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/question-papers/{id}:download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get a signed link to the file of your own finished job
+         * @description `POST /question-papers/{job_id}:download`.
+         */
+        post: operations["question_papers_:download_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/receipts": {
         parameters: {
             query?: never;
@@ -13253,12 +13359,32 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Top-level access for `DELETE /staff-documents/{id}` and `:verify`. */
+        /** @description Top-level access for `DELETE /staff-documents/{id}`, `:verify` and `:download`. */
         get: operations["staff_documents_retrieve"];
         put?: never;
         post?: never;
-        /** @description Top-level access for `DELETE /staff-documents/{id}` and `:verify`. */
+        /** @description Top-level access for `DELETE /staff-documents/{id}`, `:verify` and `:download`. */
         delete: operations["staff_documents_destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/staff-documents/{id}:download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get a signed download URL for a staff document
+         * @description Top-level access for `DELETE /staff-documents/{id}`, `:verify` and `:download`.
+         */
+        post: operations["staff_documents_:download_create"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -13275,7 +13401,7 @@ export interface paths {
         put?: never;
         /**
          * Verify or reject a staff document
-         * @description Top-level access for `DELETE /staff-documents/{id}` and `:verify`.
+         * @description Top-level access for `DELETE /staff-documents/{id}`, `:verify` and `:download`.
          */
         post: operations["staff_documents_:verify_create"];
         delete?: never;
@@ -13298,6 +13424,26 @@ export interface paths {
          * @description `POST /staff-exports` -> `202` + job.
          */
         post: operations["staff_exports_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/staff-exports/{id}:download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get a signed link to the file of your own finished job
+         * @description `POST /staff-exports/{job_id}:download`.
+         */
+        post: operations["staff_exports_:download_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -13577,15 +13723,35 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Top-level access for `PATCH /staff-qualifications/{id}` and `:verify`. */
+        /** @description Top-level access for `PATCH /staff-qualifications/{id}`, `:verify`, `:download`. */
         get: operations["staff_qualifications_retrieve"];
         put?: never;
         post?: never;
         delete?: never;
         options?: never;
         head?: never;
-        /** @description Top-level access for `PATCH /staff-qualifications/{id}` and `:verify`. */
+        /** @description Top-level access for `PATCH /staff-qualifications/{id}`, `:verify`, `:download`. */
         patch: operations["staff_qualifications_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/staff-qualifications/{id}:download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get a signed download URL for a staff qualification's certificate
+         * @description Top-level access for `PATCH /staff-qualifications/{id}`, `:verify`, `:download`.
+         */
+        post: operations["staff_qualifications_:download_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/staff-qualifications/{id}:verify": {
@@ -13599,7 +13765,7 @@ export interface paths {
         put?: never;
         /**
          * Verify or reject a staff qualification
-         * @description Top-level access for `PATCH /staff-qualifications/{id}` and `:verify`.
+         * @description Top-level access for `PATCH /staff-qualifications/{id}`, `:verify`, `:download`.
          */
         post: operations["staff_qualifications_:verify_create"];
         delete?: never;
@@ -14436,6 +14602,26 @@ export interface paths {
          *     `students.student.export` with no endpoint for it).
          */
         post: operations["student_exports_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/student-exports/{id}:download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get a signed link to the file of your own finished job
+         * @description `POST /student-exports/{job_id}:download`.
+         */
+        post: operations["student_exports_:download_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -32598,6 +32784,34 @@ export interface operations {
             };
         };
     };
+    "attendance_report_exports_:download_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttachmentDownload"];
+                };
+            };
+            /** @description conflict: the job has not succeeded. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     attendance_settings_retrieve: {
         parameters: {
             query?: never;
@@ -35948,6 +36162,34 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Enquiry"];
                 };
+            };
+        };
+    };
+    "exam_report_exports_:download_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttachmentDownload"];
+                };
+            };
+            /** @description conflict: the job has not succeeded. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -39408,6 +39650,34 @@ export interface operations {
             };
         };
     };
+    "hr_report_exports_:download_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttachmentDownload"];
+                };
+            };
+            /** @description conflict: the job has not succeeded. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     hr_reports_retrieve: {
         parameters: {
             query?: {
@@ -39547,6 +39817,34 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HrSettings"];
                 };
+            };
+        };
+    };
+    "id_card_batches_:download_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttachmentDownload"];
+                };
+            };
+            /** @description conflict: the job has not succeeded. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -47554,6 +47852,34 @@ export interface operations {
             };
         };
     };
+    "question_papers_:download_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttachmentDownload"];
+                };
+            };
+            /** @description conflict: the job has not succeeded. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     receipts_list: {
         parameters: {
             query?: {
@@ -49605,6 +49931,27 @@ export interface operations {
             };
         };
     };
+    "staff_documents_:download_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttachmentDownload"];
+                };
+            };
+        };
+    };
     "staff_documents_:verify_create": {
         parameters: {
             query?: never;
@@ -49650,6 +49997,34 @@ export interface operations {
         responses: {
             /** @description {'data': {'job_id': str, 'status': 'queued'}} */
             202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "staff_exports_:download_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttachmentDownload"];
+                };
+            };
+            /** @description conflict: the job has not succeeded. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -50050,6 +50425,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StaffQualification"];
+                };
+            };
+        };
+    };
+    "staff_qualifications_:download_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttachmentDownload"];
                 };
             };
         };
@@ -51513,6 +51909,34 @@ export interface operations {
         responses: {
             /** @description {'data': {'job_id': str, 'status': 'queued'}} */
             202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "student_exports_:download_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttachmentDownload"];
+                };
+            };
+            /** @description conflict: the job has not succeeded. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

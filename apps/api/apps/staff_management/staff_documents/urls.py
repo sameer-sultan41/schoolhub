@@ -26,5 +26,10 @@ urlpatterns = [
         StaffDocumentViewSet.as_view({"post": "verify"}),
         name="staff-documents-verify",
     ),
+    path(
+        "staff-documents/<uuid:pk>:download",
+        StaffDocumentViewSet.as_view({"post": "download"}),
+        name="staff-documents-download",
+    ),
     *router.urls,
 ]

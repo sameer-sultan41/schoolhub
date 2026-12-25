@@ -166,12 +166,7 @@ from core.api.viewsets import ActionResponse, TenantScopedViewSetMixin
 from core.audit.services import record_audit, record_security_event
 from core.exports.scope import SCOPE_PERMISSION, scope_permission_payload
 from core.files.serializers import AttachmentDownloadSerializer
-from core.files.services import (
-    create_ready_file,
-    get_download_url,
-    openly_servable_file,
-    servable_file,
-)
+from core.files.services import create_ready_file, get_download_url
 from core.idempotency.services import replay_or_execute
 from core.integrations.payments.base import GatewayUnavailable, InvalidSignature
 from core.jobs.services import create_job, enqueue_job
@@ -1658,10 +1653,7 @@ class ExpenseViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
     )
     def receipt(self, request: Request, pk: str | None = None) -> Response:
         """`GET /expenses/{id}/receipt` — a short-lived link to the attached receipt."""
-        expense = self.get_object()
-        # Without a source, a client chose the file, perhaps before the serializer checked it.
-        check = servable_file if expense.source_module else openly_servable_file
-        file = check(expense.receipt_file)
+        file = services.signable_receipt(self.get_object())
         if file is None:
             raise NotFound("This expense has no receipt.")
         return ActionResponse.ok({"download_url": get_download_url(file)})

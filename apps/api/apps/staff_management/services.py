@@ -24,6 +24,8 @@ by more than one of those packages, or by another app entirely:
 - ``STAFF_SCOPE`` — ``StaffViewSet``'s record-scope settings, read by the
   nested staff routes and by ``apps/timetable/substitutions/viewset.py``'s
   candidate list (ADR-0013 keeps another app out of ``staff/viewset.py``).
+- ``own_or_managed_staff`` and the ``*_MANAGERS`` keys — whose documents and qualifications
+  a caller reaches, read by both resources and by hr_leave's staff history.
 - ``lock_staff_by_user`` / ``assert_staff_active`` — for another app that opens something
   for a staff account (library membership) and must not race the person's exit.
 """
@@ -31,8 +33,10 @@ by more than one of those packages, or by another app entirely:
 from __future__ import annotations
 
 import uuid
+from typing import TYPE_CHECKING
 
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from apps.staff_management.models import (
@@ -43,7 +47,19 @@ from apps.staff_management.models import (
 )
 from core.api.exceptions import Conflict, DomainRuleViolation
 from core.rbac.models import User
-from core.rbac.permissions import ScopeKwargs
+from core.rbac.permissions import (
+    AnyOf,
+    ScopeKwargs,
+    effective_permission_keys,
+    scope_queryset,
+)
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable
+
+    from django.db.models import QuerySet
+
+    from core.rbac.permissions import RbacUser, SignedInUser
 
 # `StaffViewSet`'s record-scope settings, declared once: the viewset sets its
 # `scope_*` attributes from these, and every other read of a staff row (a nested
@@ -53,6 +69,37 @@ STAFF_SCOPE: ScopeKwargs = {
     "campus_field": "campus_id",
     "campus_allows_null": False,
 }
+
+STAFF_VIEW = "staff.staff.view"
+QUALIFICATION_VIEW = "staff.qualification.view"
+DOCUMENT_VIEW = "staff.document.view"
+
+# §4 gives the view and create keys to every staff member for their own record. Reaching a
+# colleague's takes one of these as well.
+QUALIFICATION_MANAGERS = AnyOf("staff.qualification.update", "staff.qualification.verify")
+DOCUMENT_MANAGERS = AnyOf("staff.document.manage", "staff.document.verify", "staff.document.delete")
+
+
+def managed_staff(user: RbacUser, *, keys: Iterable[str | AnyOf]) -> QuerySet[Staff]:
+    """The live staff every one of ``keys`` reaches, each by its own role scope."""
+    staff = Staff.objects.alive()
+    for permission in keys:
+        staff = scope_queryset(staff, user, permission=permission, **STAFF_SCOPE)
+    return staff
+
+
+def own_or_managed_staff(user: SignedInUser, *, keys: Iterable[str | AnyOf]) -> QuerySet[Staff]:
+    """``managed_staff`` plus the caller's own row, whatever scope their roles carry."""
+    managed = managed_staff(user, keys=keys)
+    return Staff.objects.alive().filter(Q(user_id=user.pk) | Q(pk__in=managed.values("pk")))
+
+
+def may_read_records_of(user: SignedInUser, staff: Staff, *, view: str, managers: AnyOf) -> bool:
+    """Whether the documents or qualifications routes would show ``user`` this member's rows."""
+    if view not in effective_permission_keys(user):
+        return False
+    reached = own_or_managed_staff(user, keys=(STAFF_VIEW, view, managers))
+    return reached.filter(pk=staff.pk).exists()
 
 
 def lock_staff_by_user(user_id: uuid.UUID) -> Staff | None:

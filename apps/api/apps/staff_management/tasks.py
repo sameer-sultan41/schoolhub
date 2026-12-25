@@ -13,6 +13,7 @@ import uuid
 from celery import shared_task
 
 from apps.school_organization.services import campuses_by_code
+from apps.staff_management import uploads
 from core.imports.tabular import parse_rows
 from core.jobs.models import BackgroundJob
 from core.jobs.services import mark_failed, mark_running, mark_succeeded, update_progress_if_due
@@ -85,7 +86,7 @@ def export_staff_task(self, *, tenant_id: str, job_id: str, actor_id: str) -> No
         csv_bytes = build_staff_export_csv(tenant_id=uuid.UUID(tenant_id))
         file = create_ready_file(
             tenant_id=uuid.UUID(tenant_id),
-            purpose="staff.export",
+            purpose=uploads.STAFF_EXPORT.key,
             original_name="staff-export.csv",
             mime_type="text/csv",
             data=csv_bytes,

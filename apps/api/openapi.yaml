@@ -3409,6 +3409,34 @@ paths:
               schema:
                 $ref: '#/components/schemas/AttendanceCorrection'
           description: ''
+  /api/v1/attendance-report-exports/{id}:download:
+    post:
+      operationId: attendance_report_exports_:download_create
+      description: |-
+        `POST /attendance-report-exports/{job_id}:download`.
+
+        Under the view key: a read too large to return inline queues the same job as an export.
+      summary: Get a signed link to the file of your own finished job
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - attendance-report-exports
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttachmentDownload'
+          description: ''
+        '409':
+          description: 'conflict: the job has not succeeded.'
   /api/v1/attendance-settings:
     get:
       operationId: attendance_settings_retrieve
@@ -8474,6 +8502,34 @@ paths:
               schema:
                 $ref: '#/components/schemas/Enquiry'
           description: ''
+  /api/v1/exam-report-exports/{id}:download:
+    post:
+      operationId: exam_report_exports_:download_create
+      description: |-
+        `POST /exam-report-exports/{job_id}:download`.
+
+        Under the view key: a read too large to return inline queues the same job as an export.
+      summary: Get a signed link to the file of your own finished job
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - exam-report-exports
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttachmentDownload'
+          description: ''
+        '409':
+          description: 'conflict: the job has not succeeded.'
   /api/v1/exam-schedules:
     get:
       operationId: exam_schedules_list
@@ -13109,6 +13165,34 @@ paths:
               schema:
                 $ref: '#/components/schemas/HrAnomalies'
           description: ''
+  /api/v1/hr-report-exports/{id}:download:
+    post:
+      operationId: hr_report_exports_:download_create
+      description: |-
+        `POST /hr-report-exports/{job_id}:download`.
+
+        Under the view key: a read too large to return inline queues the same job as an export.
+      summary: Get a signed link to the file of your own finished job
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - hr-report-exports
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttachmentDownload'
+          description: ''
+        '409':
+          description: 'conflict: the job has not succeeded.'
   /api/v1/hr-reports/{kind}:
     get:
       operationId: hr_reports_retrieve
@@ -13371,6 +13455,31 @@ paths:
               schema:
                 $ref: '#/components/schemas/HrSettings'
           description: ''
+  /api/v1/id-card-batches/{id}:download:
+    post:
+      operationId: id_card_batches_:download_create
+      description: '`POST /id-card-batches/{job_id}:download`.'
+      summary: Get a signed link to the file of your own finished job
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - id-card-batches
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttachmentDownload'
+          description: ''
+        '409':
+          description: 'conflict: the job has not succeeded.'
   /api/v1/id-cards:generate:
     post:
       operationId: id_cards:generate_create
@@ -23940,6 +24049,31 @@ paths:
         '422':
           description: 'A shortfall: `error.meta.sections` lists each section it cannot
             fill as `{index, difficulty, topic, requested, available}`.'
+  /api/v1/question-papers/{id}:download:
+    post:
+      operationId: question_papers_:download_create
+      description: '`POST /question-papers/{job_id}:download`.'
+      summary: Get a signed link to the file of your own finished job
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - question-papers
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttachmentDownload'
+          description: ''
+        '409':
+          description: 'conflict: the job has not succeeded.'
   /api/v1/receipts:
     get:
       operationId: receipts_list
@@ -27275,7 +27409,8 @@ paths:
   /api/v1/staff-documents/{id}:
     get:
       operationId: staff_documents_retrieve
-      description: Top-level access for `DELETE /staff-documents/{id}` and `:verify`.
+      description: Top-level access for `DELETE /staff-documents/{id}`, `:verify`
+        and `:download`.
       parameters:
       - in: path
         name: id
@@ -27297,7 +27432,8 @@ paths:
           description: ''
     delete:
       operationId: staff_documents_destroy
-      description: Top-level access for `DELETE /staff-documents/{id}` and `:verify`.
+      description: Top-level access for `DELETE /staff-documents/{id}`, `:verify`
+        and `:download`.
       parameters:
       - in: path
         name: id
@@ -27313,10 +27449,35 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/staff-documents/{id}:download:
+    post:
+      operationId: staff_documents_:download_create
+      description: Top-level access for `DELETE /staff-documents/{id}`, `:verify`
+        and `:download`.
+      summary: Get a signed download URL for a staff document
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - staff-documents
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttachmentDownload'
+          description: ''
   /api/v1/staff-documents/{id}:verify:
     post:
       operationId: staff_documents_:verify_create
-      description: Top-level access for `DELETE /staff-documents/{id}` and `:verify`.
+      description: Top-level access for `DELETE /staff-documents/{id}`, `:verify`
+        and `:download`.
       summary: Verify or reject a staff document
       parameters:
       - in: path
@@ -27362,6 +27523,31 @@ paths:
       responses:
         '202':
           description: '{''data'': {''job_id'': str, ''status'': ''queued''}}'
+  /api/v1/staff-exports/{id}:download:
+    post:
+      operationId: staff_exports_:download_create
+      description: '`POST /staff-exports/{job_id}:download`.'
+      summary: Get a signed link to the file of your own finished job
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - staff-exports
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttachmentDownload'
+          description: ''
+        '409':
+          description: 'conflict: the job has not succeeded.'
   /api/v1/staff-imports:
     post:
       operationId: staff_imports_create
@@ -27831,7 +28017,8 @@ paths:
   /api/v1/staff-qualifications/{id}:
     get:
       operationId: staff_qualifications_retrieve
-      description: Top-level access for `PATCH /staff-qualifications/{id}` and `:verify`.
+      description: Top-level access for `PATCH /staff-qualifications/{id}`, `:verify`,
+        `:download`.
       parameters:
       - in: path
         name: id
@@ -27853,7 +28040,8 @@ paths:
           description: ''
     patch:
       operationId: staff_qualifications_partial_update
-      description: Top-level access for `PATCH /staff-qualifications/{id}` and `:verify`.
+      description: Top-level access for `PATCH /staff-qualifications/{id}`, `:verify`,
+        `:download`.
       parameters:
       - in: path
         name: id
@@ -27884,10 +28072,35 @@ paths:
               schema:
                 $ref: '#/components/schemas/StaffQualification'
           description: ''
+  /api/v1/staff-qualifications/{id}:download:
+    post:
+      operationId: staff_qualifications_:download_create
+      description: Top-level access for `PATCH /staff-qualifications/{id}`, `:verify`,
+        `:download`.
+      summary: Get a signed download URL for a staff qualification's certificate
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - staff-qualifications
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttachmentDownload'
+          description: ''
   /api/v1/staff-qualifications/{id}:verify:
     post:
       operationId: staff_qualifications_:verify_create
-      description: Top-level access for `PATCH /staff-qualifications/{id}` and `:verify`.
+      description: Top-level access for `PATCH /staff-qualifications/{id}`, `:verify`,
+        `:download`.
       summary: Verify or reject a staff qualification
       parameters:
       - in: path
@@ -29850,6 +30063,31 @@ paths:
       responses:
         '202':
           description: '{''data'': {''job_id'': str, ''status'': ''queued''}}'
+  /api/v1/student-exports/{id}:download:
+    post:
+      operationId: student_exports_:download_create
+      description: '`POST /student-exports/{job_id}:download`.'
+      summary: Get a signed link to the file of your own finished job
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - student-exports
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttachmentDownload'
+          description: ''
+        '409':
+          description: 'conflict: the job has not succeeded.'
   /api/v1/student-guardians/{id}:
     get:
       operationId: student_guardians_retrieve

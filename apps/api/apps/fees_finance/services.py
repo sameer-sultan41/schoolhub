@@ -79,13 +79,14 @@ from apps.fees_finance.models import (
     VoucherCollectionImport,
     VoucherStatus,
 )
+from apps.fees_finance.uploads import RECEIPT_PURPOSES_BEFORE_GATING
 from apps.school_organization.models import Campus
 from core.ai.context import input_digest
 from core.ai.redaction import Pseudonymizer
 from core.api.exceptions import CodedAPIException, Conflict, DomainRuleViolation
 from core.audit.services import record_system_audit
 from core.files.models import File
-from core.files.services import servable_file
+from core.files.services import openly_servable_file, servable_file
 from core.integrations import crypto
 from core.integrations.payments.base import (
     CheckoutRequest,
@@ -3167,6 +3168,18 @@ def _is_source_collision(exc: IntegrityError) -> bool:
 
 
 @transaction.atomic
+def signable_receipt(expense: Expense) -> File | None:
+    """The expense's receipt if its download route may sign it, else None.
+
+    A client chose the file of an expense with no source module, so it has to be an openly
+    servable one, or have been one when it was attached.
+    """
+    file = servable_file(expense.receipt_file)
+    if file is None or expense.source_module or file.purpose in RECEIPT_PURPOSES_BEFORE_GATING:
+        return file
+    return openly_servable_file(file)
+
+
 def record_module_expense(
     *,
     tenant_id: uuid.UUID,

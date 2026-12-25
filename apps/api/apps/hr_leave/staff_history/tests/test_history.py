@@ -46,6 +46,8 @@ HISTORY = "hr.staff-history.view"
 STAFF_VIEW = "staff.staff.view"
 QUALIFICATION_VIEW = "staff.qualification.view"
 DOCUMENT_VIEW = "staff.document.view"
+# With the view keys, these reach a colleague's records rather than only your own.
+MANAGE = ("staff.qualification.verify", "staff.document.manage")
 
 
 def url(staff) -> str:
@@ -57,7 +59,7 @@ class StaffHistoryTestCase(HrAPITestCase):
         super().setUp()
         # Qualification and document events also need staff-management on.
         enable_feature(self.tenant, "module.staff")
-        self.allow(HISTORY, STAFF_VIEW, QUALIFICATION_VIEW, DOCUMENT_VIEW)
+        self.allow(HISTORY, STAFF_VIEW, QUALIFICATION_VIEW, DOCUMENT_VIEW, *MANAGE)
         with tenant_context(self.tenant.id):
             self.leave_type = LeaveTypeFactory(tenant=self.tenant, name="Casual")
 
@@ -247,6 +249,7 @@ class HistoryAccessTests(StaffHistoryTestCase):
         for keys, scope, ref in grants:
             grant(user, *keys, scope=scope, scope_ref=ref)
         authenticate(self.client, user)
+        self.reader = user
 
     def test_history_campus_a_holder_cannot_read_campus_b_staff(self) -> None:
         with tenant_context(self.tenant.id):
@@ -291,6 +294,22 @@ class HistoryAccessTests(StaffHistoryTestCase):
         self.assertNotIn("qualification_added", kinds)
         self.assertNotIn("document_added", kinds)
         self.assertIn("leave_approved", kinds)
+
+    def test_the_view_keys_alone_show_only_your_own_qualifications_and_documents(self) -> None:
+        """Every staff member holds both view keys, for their own record."""
+        with tenant_context(self.tenant.id):
+            mine = StaffFactory(tenant=self.tenant, campus=self.campus)
+        self.add_events(self.staff, count=1)
+        self.add_events(mine, count=1)
+        keys = (HISTORY, STAFF_VIEW, QUALIFICATION_VIEW, DOCUMENT_VIEW)
+        self.as_new_user((keys, RecordScope.ALL, None))
+        with tenant_context(self.tenant.id):
+            mine.user_id = self.reader.pk
+            mine.save(update_fields=["user_id"])
+        guarded = {"qualification_added", "document_added"}
+
+        self.assertFalse(set(self.kinds(self.client.get(url(self.staff)))) & guarded)
+        self.assertEqual(set(self.kinds(self.client.get(url(mine)))) & guarded, guarded)
 
     def test_qualifications_and_documents_hidden_while_staff_module_off(self) -> None:
         """Staff-management answers 403 `module_disabled` for both records while it is off,
