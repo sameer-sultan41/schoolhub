@@ -981,7 +981,7 @@
 ### L172. A money rule is tested through cancel, regenerate and mid-year rollout
 
 - **Mistake.** Transport billing was tested forwards only. Cancelling and regenerating the first invoice after a route change billed 3000.00 where 5000.00 was owed, a charge released by a cancelled invoice was never billed again, and switching the module on in December would have charged every month since April (transport PR D, caught in review).
-- **Check.** For each rule that prices a period, write the sequence test: bill, change, bill, cancel the first, bill again, and assert the period's total. Add one test that turns the feature on after months were already invoiced.
+- **Check.** For each rule that prices a period, write the sequence test: bill, change, bill, cancel the first, bill again, and assert the period's total. Add one test that turns the feature on after months were already invoiced. When a second case of the same rule fails, stop fixing cases: put the rule in one pure function, state its invariants, and check them over every short sequence of events (`transport/tests/test_settle_month.py`). Never infer a past fact from amounts ("an invoiced charge exists, so the discount was given"); store it.
 
 ## 4. Adding a lesson
 

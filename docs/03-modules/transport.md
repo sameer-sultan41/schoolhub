@@ -267,19 +267,20 @@ Plan: [`2026-12-25-transport.md`](../superpowers/plans/2026-12-25-transport.md).
 
 - **`transport/billing.py`** works out what a month of riding costs. It makes no queries.
   - `month_amounts` prices each of a student's rides in one month. `daily` charges the days ridden out of the days in the month, both ends included, with the month cut to the session's dates. `full_month` charges the earliest ride in full and the others nothing.
-  - `new_charges` limits new charges to what the month's rides owe minus what was already charged. The last uncharged ride of the month takes all that is left.
+  - `settle_month` makes the whole decision for one student and month: what each ride is charged now. Its rules are in [ADR-0052](../decisions/0052-student-charges.md), and `test_settle_month.py` checks them over short sequences of runs, route changes, cancellations and waivers. `charges.py` only gathers its inputs.
 - **Finance's side**: `student_charges`, the hook in the invoice run, waiving and billing one student now ([`fees-finance.md`](fees-finance.md) §20 "Built (student charges)", [ADR-0052](../decisions/0052-student-charges.md)).
 - **`transport/charges.py`** is transport's charge source, called by every invoice run and by `:invoice-charges`. It raises one charge per ride and month, billed as the line `Transport: <route>, <month>`.
   - Nothing is billed while `module.transport` is off, or while the fee head is unset, inactive or deleted. A charge left pending by a cancelled invoice then stays pending.
-  - No month before `billing_starts_on` is charged: not in a run, not caught up, not by `:invoice-charges`. Moving it back lets the next run catch up the months between; moving it forward cancels pending charges from before it. While it is null (a head chosen before the setting existed), only the run's own months are billed.
+  - No month before `billing_starts_on` is charged: not in a run, not caught up, not by `:invoice-charges`. Moving it back lets the next run catch up the months between for rides newer than those months' invoices, and `:invoice-charges` with `through` in the month bills the others; moving it forward cancels pending charges from before it. While it is null (a head chosen before the setting existed), only the run's own months are billed.
   - The price is the pickup stop's fee, else the route's, read during the run and stored on the charge. No price means no charge.
   - A run bills its own months. It also bills an earlier month the student was invoiced for before the ride became active (`activated_at`). So a ride assigned or approved after the invoice is caught up. A fee set late is not back-billed, and a month the school never invoiced is not billed. A charge released by a cancelled invoice is still due, even if another invoice for its month came later.
   - A month is never billed above what its rides add up to. A ride already charged counts at its stored price, and a waived charge counts as charged. A route change after the invoice bills only the difference. If the first invoice is then cancelled and run again, it bills the rest of the month.
+  - A ride whose days are already paid for by another ride's charge is stored as a `covered` charge of zero, at that day's price. It is billed later only if that charge is released or removed.
   - Only rides that are not `pending` or `rejected` are billed, by their dates. An active ride is billed while a request to replace it waits. A pending charge of a removed ride is canceled by the next run or `:invoice-charges` for that student.
-  - A fixed discount on the transport head is given once a month, not again on a later charge for the same month.
+  - A fixed discount on the transport head is given at most once a month and once an invoice. Cancelling the invoice that gave it makes it available again.
 - **A ride ended after its invoice** gets no credit. The charge keeps its amount and the difference will show in the reconciliation report (PR E).
 - **Sessions.** A ride belongs to one session and is billed only for that session's days. When one session ends and the next starts in the same calendar month, each bills its own part at the full month's price, as tuition does.
-- **Deleting a ride** is refused (422) once a charge for it is invoiced: end it, or cancel the invoice first. A pending charge is canceled with the ride. A waived one stays as the record of what was forgiven, and still counts as charged for that month. An exit removes a ride that has not started even if a term run has billed it; that charge also still counts.
+- **Deleting a ride** is refused (422) once a charge for it is invoiced: end it, or cancel the invoice first. A pending or covered charge is canceled with the ride. A waived one stays as the record of what was forgiven, and still counts as charged for that month. An exit removes a ride that has not started even if a term run has billed it; that charge also still counts.
 - **Lock order.** Every path takes a subset of this, in this order:
 
   | # | Lock | Invoice run | Assign, replace, `:bulk-assign` | `:approve` | `:end`, `:reject`, delete, exit |
@@ -288,7 +289,7 @@ Plan: [`2026-12-25-transport.md`](../superpowers/plans/2026-12-25-transport.md).
   | 2 | Student rows, by id | every student billed | yes | yes | yes |
   | 3 | Route rows, by id, then the vehicle | no | yes | the new ride's route and the replaced one's, no vehicle | route only |
   | 4 | Ride rows | by id | yes | the request and the ride it replaces, by id | yes |
-  | 5 | Pending charges | yes | no | no | when a ride is removed |
+  | 5 | Pending and covered charges | yes | no | no | when a ride is removed |
 
   - The advisory lock makes a new ride wait for a run in progress. `activated_at` is set after the lock is held, so the ride is newer than that run's invoices and the next run catches it up.
   - An exit already holds the student's row when transport is called, so it must not take the advisory lock. The student row is what makes it and a run take turns.

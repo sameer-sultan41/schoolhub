@@ -6,13 +6,13 @@ import datetime
 import uuid
 from collections import defaultdict
 from collections.abc import Collection, Sequence
-from dataclasses import dataclass
 from decimal import Decimal
 
 from apps.fees_finance.charge_sources import ChargeRun
 from apps.fees_finance.invoicing import month_end, month_starts
 from apps.fees_finance.models import StudentCharge, StudentChargeStatus
 from apps.fees_finance.services import (
+    OPEN_CHARGE_STATUSES,
     ChargeDraft,
     cancel_pending_charge,
     cancel_pending_charges,
@@ -20,14 +20,10 @@ from apps.fees_finance.services import (
     invoiced_months,
     raise_student_charges,
 )
-from apps.transport.billing import Ride, month_amounts, new_charges
+from apps.transport.billing import SETTLED, HeldCharge, MonthRide, NewCharge, settle_month
 from apps.transport.features import TRANSPORT_FEATURE
 from apps.transport.models import AssignmentStatus, StudentTransportAssignment
-from apps.transport.settings.services import (
-    PartMonth,
-    billing_fee_head_id,
-    transport_settings,
-)
+from apps.transport.settings.services import billing_fee_head_id, transport_settings
 from core.api.exceptions import DomainRuleViolation
 from core.money import ZERO
 from core.tenancy.features import is_feature_enabled
@@ -52,7 +48,7 @@ def assert_not_invoiced(ride: StudentTransportAssignment) -> None:
 def cancel_pending_ride_charges(ride: StudentTransportAssignment, *, actor_id: uuid.UUID) -> None:
     """For a ride being removed. A waived charge stays, as the record of what was forgiven."""
     for charge in _ride_charges([ride.pk]):
-        if charge.status == StudentChargeStatus.PENDING:
+        if charge.status in OPEN_CHARGE_STATUSES:
             cancel_pending_charge(charge=charge, actor_id=actor_id)
 
 
@@ -61,89 +57,45 @@ def _price(ride: StudentTransportAssignment) -> Decimal | None:
     return stop_fee if stop_fee is not None else ride.route.default_fee_amount
 
 
-@dataclass(frozen=True)
-class _Month:
-    """One month of one student's riding."""
-
-    start: datetime.date
-    # Clamped to the session.
-    window: tuple[datetime.date, datetime.date]
-    rides: Sequence[StudentTransportAssignment]
-    charges: MonthCharges
-    # When the month was last invoiced; None for a month this run bills.
-    invoiced_at: datetime.datetime | None
-
-
-def _passed_over(ride: StudentTransportAssignment, month: _Month) -> bool:
-    """Whether an invoice newer than the ride had its chance to charge it, and did not.
-
-    A ride with a charge was not passed over: one released by a cancelled invoice is still due.
-    """
+def _as_month_ride(
+    ride: StudentTransportAssignment,
+    charge: StudentCharge | None,
+    invoiced_at: datetime.datetime | None,
+) -> MonthRide:
     active_since = ride.activated_at or ride.created_at
-    return (
-        month.invoiced_at is not None
-        and month.invoiced_at >= active_since
-        and ride.pk not in month.charges
+    held = None
+    if charge is not None:
+        held = HeldCharge(charge.status, amount=charge.amount, rate=charge.unit_amount)
+    return MonthRide(
+        assignment_id=ride.pk,
+        start=ride.start_date,
+        end=ride.end_date,
+        price=_price(ride),
+        charge=held,
+        invoiced_since=invoiced_at is not None and invoiced_at >= active_since,
     )
-
-
-def _owed(
-    rides: Sequence[StudentTransportAssignment],
-    window: tuple[datetime.date, datetime.date],
-    settled: MonthCharges,
-    part_month: PartMonth,
-) -> dict[uuid.UUID, Decimal]:
-    """What each ride owes. One already charged counts at the price it was charged."""
-    priced = []
-    for ride in rides:
-        charge = settled.get(ride.pk)
-        rate = charge.unit_amount if charge is not None else _price(ride)
-        if rate is not None:
-            priced.append(Ride(ride.pk, ride.start_date, ride.end_date, rate))
-    return month_amounts(priced, window=window, part_month=part_month)
-
-
-def _new_amounts(
-    month: _Month, part_month: PartMonth
-) -> list[tuple[StudentTransportAssignment, Decimal]]:
-    """What to charge now for each ride this run may bill, zero included."""
-    settled = {
-        ride_id: charge
-        for ride_id, charge in month.charges.items()
-        if charge.status != StudentChargeStatus.PENDING
-    }
-    # A ride an earlier invoice passed over owes nothing, so no other ride is charged for it.
-    rides = [ride for ride in month.rides if not _passed_over(ride, month)]
-    owed = _owed(rides, month.window, settled, part_month)
-    open_rides = [ride for ride in rides if ride.pk not in settled]
-    amounts = new_charges(
-        owed=owed,
-        unsettled=[ride.pk for ride in open_rides if owed.get(ride.pk, ZERO) > ZERO],
-        charged=sum((charge.amount for charge in settled.values()), ZERO),
-    )
-    return [(ride, amounts.get(ride.pk, ZERO)) for ride in open_rides]
 
 
 def _draft(
     run: ChargeRun,
     ride: StudentTransportAssignment,
-    month: _Month,
+    start: datetime.date,
+    last: datetime.date,
     fee_head_id: uuid.UUID,
-    price: Decimal,
-    amount: Decimal,
+    new: NewCharge,
 ) -> ChargeDraft:
-    last = month.window[1]
     return ChargeDraft(
         student_id=ride.student_id,
         academic_session_id=run.session_id,
         fee_head_id=fee_head_id,
-        description=f"Transport: {ride.route.name}, {month.start:%B %Y}",
-        unit_amount=price,
-        amount=amount,
-        period_start=month.start,
+        description=f"Transport: {ride.route.name}, {start:%B %Y}",
+        unit_amount=new.rate,
+        amount=new.amount,
+        period_start=start,
         period_end=min(ride.end_date or last, last),
         source_module=SOURCE_MODULE,
         source_reference=ride.pk,
+        covered=new.amount == ZERO,
     )
 
 
@@ -202,7 +154,8 @@ def raise_transport_charges(run: ChargeRun) -> list[uuid.UUID]:
         charges[charge.student_id, charge.period_start][charge.source_reference] = charge
         too_early = starts_on is not None and charge.period_start < starts_on
         removed = charge.source_reference not in billable
-        if charge.status == StudentChargeStatus.PENDING and (removed or too_early):
+        is_pending = charge.status == StudentChargeStatus.PENDING
+        if (removed and charge.status in OPEN_CHARGE_STATUSES) or (too_early and is_pending):
             no_longer_owed.append(charge.pk)
     run_months = month_starts(*run.window)
     invoiced_before = invoiced_months(
@@ -213,19 +166,28 @@ def raise_transport_charges(run: ChargeRun) -> list[uuid.UUID]:
     for student_id, rides in rides_by_student.items():
         earlier = invoiced_before.get(student_id, {})
         for start in _months_to_bill(run_months, earlier, starts_on):
-            month = _Month(
-                start=start,
-                window=(max(start, session.start_date), min(month_end(start), session.end_date)),
-                rides=rides,
-                charges=charges.get((student_id, start), {}),
-                invoiced_at=earlier.get(start),
+            held = charges.get((student_id, start), {})
+            last = min(month_end(start), session.end_date)
+            new_charges = settle_month(
+                [_as_month_ride(ride, held.get(ride.pk), earlier.get(start)) for ride in rides],
+                window=(max(start, session.start_date), last),
+                part_month=config.part_month,
+                charged_to_removed=sum(
+                    (
+                        charge.amount
+                        for ride_id, charge in held.items()
+                        if ride_id not in billable and charge.status in SETTLED
+                    ),
+                    ZERO,
+                ),
             )
-            for ride, amount in _new_amounts(month, config.part_month):
-                price = _price(ride)
-                if price is not None and amount > ZERO:
-                    drafts.append(_draft(run, ride, month, fee_head_id, price, amount))
-                elif ride.pk in month.charges:
-                    no_longer_owed.append(month.charges[ride.pk].pk)
+            for ride in rides:
+                open_charge = held.get(ride.pk)
+                if ride.pk in new_charges:
+                    new = new_charges[ride.pk]
+                    drafts.append(_draft(run, ride, start, last, fee_head_id, new))
+                elif open_charge is not None and open_charge.status in OPEN_CHARGE_STATUSES:
+                    no_longer_owed.append(open_charge.pk)
 
     if no_longer_owed:
         cancel_pending_charges(charge_ids=no_longer_owed, actor_id=run.actor_id)
