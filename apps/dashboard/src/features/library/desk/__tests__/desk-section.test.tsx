@@ -6,7 +6,12 @@ import {
   stubCirculationReads,
 } from "@/features/library/__tests__/library-test-support";
 import { renderSection } from "@/features/library/__tests__/library-section-render";
-import { Services, type BookCopyRecord, type BookIssueRecord } from "@/services";
+import {
+  Services,
+  type BookCopyRecord,
+  type BookIssueRecord,
+  type LibraryMemberRecord,
+} from "@/services";
 import {
   conflictError,
   COPY_ID,
@@ -15,6 +20,7 @@ import {
   LOAN_ID,
   loanRecord,
   MEMBER_ID,
+  memberRecord,
   networkError,
 } from "@/services/modules/library/__tests__/library-fixtures";
 import { mocked } from "@/test-fixtures/list-screen";
@@ -83,6 +89,20 @@ async function scanReturn() {
   await user.type(returnCopyBox(), "ACC-000001{Enter}");
   await screen.findByRole("radiogroup", { name: "Condition" });
   return user;
+}
+
+/** A request answered only when the test says so. */
+function unanswered<T>() {
+  let answer: (value: T) => void = () => undefined;
+  const promise = new Promise<T>((resolve) => {
+    answer = resolve;
+  });
+  return {
+    promise,
+    answer: (value: T) => {
+      answer(value);
+    },
+  };
 }
 
 describe("lending desk: issue", () => {
@@ -405,6 +425,223 @@ describe("lending desk: return", () => {
 
     expect(await screen.findByText(reason)).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: "Damaged" })).toBeChecked();
+  });
+});
+
+describe("lending desk: a scan that comes too early", () => {
+  const SCAN_AGAIN = "That scan was not used. Scan it again.";
+  const findCopy = Services.bookCopies.findCopyByCode;
+
+  /** The codes looked up, in order. */
+  const lookedUp = () => mocked(findCopy).mock.calls.map(([code]) => code);
+
+  beforeEach(() => {
+    setUrl("/library/desk");
+    asUser(...LIBRARIAN_KEYS);
+    stubCirculationReads();
+    mocked(loans.issueCopy).mockResolvedValue(loanRecord());
+    mocked(loans.returnLoan).mockResolvedValue(loanRecord(RETURNED));
+  });
+
+  /** Scans a book whose issue stays unanswered; the box is waiting when this returns. */
+  async function scanUnansweredIssue() {
+    const issue = unanswered<BookIssueRecord>();
+    mocked(loans.issueCopy).mockReturnValueOnce(issue.promise);
+    const user = await scanMember();
+    await user.keyboard("ACC-000001{Enter}");
+    await waitFor(() => {
+      expect(loans.issueCopy).toHaveBeenCalledTimes(1);
+    });
+    return { user, issue };
+  }
+
+  it("a copy scanned as the member is found is refused whole, then taken when scanned again", async () => {
+    const lookup = unanswered<LibraryMemberRecord>();
+    mocked(Services.libraryMembers.findMemberByNumber).mockReturnValueOnce(lookup.promise);
+    const user = renderSection(<DeskSection />);
+    await waitFor(() => {
+      expect(screen.getByLabelText("Member number")).toHaveFocus();
+    });
+    await user.keyboard("MEM-000001{Enter}");
+
+    await user.keyboard("ACC-000");
+    lookup.answer(memberRecord());
+    await waitFor(() => {
+      expect(issueCopyBox()).toHaveFocus();
+    });
+    await user.keyboard("518{Enter}");
+
+    expect(screen.getByRole("alert")).toHaveTextContent(SCAN_AGAIN);
+    expect(issueCopyBox()).toHaveValue("");
+    expect(issueCopyBox()).toHaveFocus();
+    expect(findCopy).not.toHaveBeenCalled();
+
+    await user.keyboard("ACC-000518{Enter}");
+    await screen.findByText(/^Issued/);
+    expect(lookedUp()).toEqual(["ACC-000518"]);
+    expect(screen.queryByText(SCAN_AGAIN)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["Enter", "{Enter}"],
+    ["Tab, then the button", "{Tab}{Enter}"],
+  ])("a copy scanned during an issue is refused whole, ending with %s", async (_end, end) => {
+    const { user, issue } = await scanUnansweredIssue();
+
+    await user.keyboard("ACC-000");
+    issue.answer(loanRecord());
+    await screen.findByText(/^Issued/);
+    await waitFor(() => {
+      expect(issueCopyBox()).not.toHaveAttribute("readonly");
+    });
+    await user.keyboard(`518${end}`);
+
+    expect(screen.getByRole("alert")).toHaveTextContent(SCAN_AGAIN);
+    expect(issueCopyBox()).toHaveValue("");
+    expect(issueCopyBox()).toHaveFocus();
+    expect(lookedUp()).toEqual(["ACC-000001"]);
+  });
+
+  it("the end of a code that nothing ended is refused from the button too", async () => {
+    const { user, issue } = await scanUnansweredIssue();
+
+    await user.keyboard("ACC-000");
+    issue.answer(loanRecord());
+    await screen.findByText(/^Issued/);
+    await waitFor(() => {
+      expect(issueCopyBox()).not.toHaveAttribute("readonly");
+    });
+    await user.keyboard("518");
+    await user.click(half("Issue").getByRole("button", { name: "Issue" }));
+
+    expect(issueCopyBox()).toHaveValue("");
+    expect(lookedUp()).toEqual(["ACC-000001"]);
+  });
+
+  it("a whole scan during a request is said to be lost; a second Enter alone is not", async () => {
+    const { user, issue } = await scanUnansweredIssue();
+
+    await user.keyboard("{Enter}");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    await user.keyboard("ACC-000002{Enter}");
+    expect(screen.getByRole("alert")).toHaveTextContent(SCAN_AGAIN);
+
+    issue.answer(loanRecord());
+    await screen.findByText(/^Issued/);
+    expect(loans.issueCopy).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("alert")).toHaveTextContent(SCAN_AGAIN);
+  });
+
+  it("the late Enter of a lost scan does not send the refused code again", async () => {
+    const lookup = unanswered<BookCopyRecord | null>();
+    mocked(findCopy).mockReturnValueOnce(lookup.promise);
+    const user = await scanMember();
+    await user.keyboard("ACC-000001{Enter}");
+
+    await user.keyboard("ACC-000002");
+    lookup.answer(null);
+    await screen.findByText("No copy has this barcode or accession number.");
+    await waitFor(() => {
+      expect(issueCopyBox()).not.toHaveAttribute("readonly");
+    });
+    await user.keyboard("{Enter}");
+
+    expect(lookedUp()).toEqual(["ACC-000001"]);
+  });
+
+  it("a copy typed again by hand after a cut one is taken", async () => {
+    const { user, issue } = await scanUnansweredIssue();
+    await user.keyboard("ACC-000");
+    issue.answer(loanRecord());
+    await screen.findByText(/^Issued/);
+    await waitFor(() => {
+      expect(issueCopyBox()).not.toHaveAttribute("readonly");
+    });
+    await user.keyboard("518");
+
+    await user.clear(issueCopyBox());
+    await user.type(issueCopyBox(), "ACC-000518{Enter}");
+
+    await waitFor(() => {
+      expect(lookedUp()).toEqual(["ACC-000001", "ACC-000518"]);
+    });
+  });
+
+  it("the end of a copy scanned while a loan is looked up chooses no condition", async () => {
+    const lookup = unanswered<BookIssueRecord>();
+    mocked(loans.fetchOpenLoan).mockReturnValueOnce(lookup.promise);
+    const user = renderSection(<DeskSection />);
+    await screen.findByLabelText("Member number");
+    await user.type(returnCopyBox(), "ACC-000001{Enter}");
+
+    await user.keyboard("ACC");
+    lookup.answer(loanRecord());
+    await waitFor(() => {
+      expect(screen.getByRole("radio", { name: "Good" })).toHaveFocus();
+    });
+    await user.keyboard(" 518{Enter}");
+
+    for (const radio of screen.getAllByRole("radio")) expect(radio).not.toBeChecked();
+    expect(screen.getByRole("alert")).toHaveTextContent(SCAN_AGAIN);
+    // On its own, a space still chooses.
+    await user.keyboard(" ");
+    expect(screen.getByRole("radio", { name: "Good" })).toBeChecked();
+  });
+
+  it("a copy scanned while a return is sent is refused whole", async () => {
+    const sent = unanswered<BookIssueRecord>();
+    mocked(loans.returnLoan).mockReturnValueOnce(sent.promise);
+    const user = await scanReturn();
+    await user.click(screen.getByRole("radio", { name: "Fair" }));
+    await user.click(screen.getByRole("button", { name: "Return book" }));
+    expect(screen.getByRole("radio", { name: "Fair" })).toHaveFocus();
+
+    await user.keyboard("ACC-000");
+    sent.answer(loanRecord(RETURNED));
+    await waitFor(() => {
+      expect(returnCopyBox()).toHaveFocus();
+    });
+    await user.keyboard("518{Enter}");
+
+    expect(screen.getByRole("alert")).toHaveTextContent(SCAN_AGAIN);
+    expect(returnCopyBox()).toHaveValue("");
+    expect(lookedUp()).toEqual(["ACC-000001"]);
+  });
+
+  it("an issue answered during a scan at the return box leaves that scan whole", async () => {
+    const { user, issue } = await scanUnansweredIssue();
+    await user.click(returnCopyBox());
+
+    await user.keyboard("ACC-000");
+    issue.answer(loanRecord());
+    await screen.findByText(/^Issued/);
+    expect(returnCopyBox()).toHaveFocus();
+    await user.keyboard("518{Enter}");
+
+    await waitFor(() => {
+      expect(lookedUp()).toEqual(["ACC-000001", "ACC-000518"]);
+    });
+    expect(loans.issueCopy).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(SCAN_AGAIN)).not.toBeInTheDocument();
+  });
+
+  it("a member found during a scan at the return box leaves that scan whole", async () => {
+    const lookup = unanswered<LibraryMemberRecord>();
+    mocked(Services.libraryMembers.findMemberByNumber).mockReturnValueOnce(lookup.promise);
+    const user = renderSection(<DeskSection />);
+    await user.type(await screen.findByLabelText("Member number"), "MEM-000001{Enter}");
+    await user.click(returnCopyBox());
+
+    await user.keyboard("ACC-000");
+    lookup.answer(memberRecord());
+    await screen.findByText("Ayesha Khan");
+    await user.keyboard("518{Enter}");
+
+    await waitFor(() => {
+      expect(loans.fetchOpenLoan).toHaveBeenCalledTimes(1);
+    });
+    expect(lookedUp()).toEqual(["ACC-000518"]);
+    expect(loans.issueCopy).not.toHaveBeenCalled();
   });
 });
 

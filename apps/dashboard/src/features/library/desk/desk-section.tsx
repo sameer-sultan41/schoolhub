@@ -11,6 +11,7 @@ import { useCirculationPermissions } from "@/features/library/shared/use-circula
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { IssueCard } from "./issue-card";
 import { ReturnCard } from "./return-card";
+import { ScanWatchProvider } from "./scan-watch-provider";
 
 /** `/library/desk`: issue and return by scanner or keyboard. Each half shows only to a viewer who
  * can finish it. */
@@ -50,17 +51,19 @@ export function DeskSection() {
       );
     }
     return (
-      <div className="grid items-start gap-5 lg:grid-cols-2">
-        {canIssueAtDesk && <IssueCard returnsSentRef={returnsSentRef} />}
-        {canReturnAtDesk && (
-          <ReturnCard
-            focusOnLoad={!canIssueAtDesk}
-            onSent={() => {
-              returnsSentRef.current += 1;
-            }}
-          />
-        )}
-      </div>
+      <ScanWatchProvider>
+        <div className="grid items-start gap-5 lg:grid-cols-2">
+          {canIssueAtDesk && <IssueCard returnsSentRef={returnsSentRef} />}
+          {canReturnAtDesk && (
+            <ReturnCard
+              focusOnLoad={!canIssueAtDesk}
+              onSent={() => {
+                returnsSentRef.current += 1;
+              }}
+            />
+          )}
+        </div>
+      </ScanWatchProvider>
     );
   }
 

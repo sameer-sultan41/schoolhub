@@ -378,7 +378,12 @@ class PostTests(FineTestCase):
         for head_id in unusable:
             with self.subTest(head_id=head_id):
                 configure_library(self.tenant, fine_fee_head_id=head_id)
-                self.assert_refused(self.post(fine), 422, "fine_fee_head_id")
+                response = self.post(fine)
+
+                self.assert_refused(response, 422, "fine_fee_head_id")
+                [detail] = response.json()["error"]["details"]
+                self.assertIn("fee head for fines", detail["issue"])
+                self.assertNotIn("fine_fee_head_id", detail["issue"])
         self.assert_unchanged(fine)
 
     def test_fees_module_off_returns_module_disabled(self) -> None:

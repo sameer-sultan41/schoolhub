@@ -312,13 +312,14 @@ def _fine_head_id() -> UUID:
     head_id = library_settings().fine_fee_head_id
     if head_id is None:
         raise DomainRuleViolation(
-            {"fine_fee_head_id": "Set `fine_fee_head_id` in the library settings first."}
+            {"fine_fee_head_id": "Choose a fee head for fines in the library settings first."}
         )
     if head_id not in {head.id for head in fine_fee_heads()}:
         raise DomainRuleViolation(
             {
                 "fine_fee_head_id": (
-                    "The `fine_fee_head_id` in the library settings is not an active fine head."
+                    "The fee head for fines is no longer an active fine head. "
+                    "Choose another in the library settings."
                 )
             }
         )

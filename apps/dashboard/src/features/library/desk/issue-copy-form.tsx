@@ -59,7 +59,7 @@ export function IssueCopyForm({
     defaultValues: { code: "", due_on: "", override_reason: "" },
   });
 
-  const { onSubmit, refusal, isPending } = useScanForm({
+  const { onSubmit, attachBox, refusal, isPending } = useScanForm({
     form,
     field: "code",
     run: async (values: IssueCopyFormValues) => {
@@ -88,6 +88,7 @@ export function IssueCopyForm({
           submitLabel={t("desk.issue.submit")}
           submittingLabel={t("desk.issue.submitting")}
           isPending={isPending}
+          attachBox={attachBox}
           refusal={refusal}
         />
         <div className="grid gap-4 sm:grid-cols-2">

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useMemo } from "react";
+import { useEffect, useId, useMemo, type SyntheticEvent } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useTranslations } from "next-intl";
 import { useForm } from "react-hook-form";
@@ -33,6 +33,7 @@ import {
   type ReturnFormValues,
 } from "@/services/modules/library/issues/book-issues.schema";
 import { LIBRARY_QUERY_MODULE } from "@/services/shared/library";
+import { useScanWatch } from "./scan-watch-provider";
 
 export interface ReturnLoanFormProps {
   loan: BookIssueRecord;
@@ -50,6 +51,7 @@ export function ReturnLoanForm({ loan, onReturned, onSent, onCancel }: ReturnLoa
   const conditionLabelId = useId();
   const invalidate = useInvalidateModule(LIBRARY_QUERY_MODULE);
   const send = useAttemptKey();
+  const watch = useScanWatch();
 
   const schema = useMemo(
     () => createReturnFormSchema({ required: t("desk.return.conditionRequired") }),
@@ -79,12 +81,18 @@ export function ReturnLoanForm({ loan, onReturned, onSent, onCancel }: ReturnLoa
   });
 
   useEffect(() => {
-    form.setFocus("condition");
-  }, [form]);
+    if (watch.mayTakeFocus()) form.setFocus("condition");
+  }, [form, watch]);
+
+  function onSubmit(event: SyntheticEvent) {
+    // The button is about to be disabled, and a disabled one swallows the next scan unseen.
+    event.currentTarget.querySelector<HTMLElement>("[role=radio][aria-checked=true]")?.focus();
+    handleSubmit(event);
+  }
 
   return (
     <Form {...form}>
-      <form noValidate onSubmit={handleSubmit} className="space-y-4">
+      <form noValidate onSubmit={onSubmit} className="space-y-4">
         {formError && <Alert variant="destructive">{formError}</Alert>}
         <FormField
           control={form.control}

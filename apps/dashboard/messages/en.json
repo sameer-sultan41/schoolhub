@@ -6833,6 +6833,7 @@
       "summary": "Issue and return books with a barcode scanner or the keyboard.",
       "copyCode": "Copy barcode or accession number",
       "lookingUp": "Looking it up",
+      "scanAgain": "That scan was not used. Scan it again.",
       "noCopy": "No copy has this barcode or accession number.",
       "noAccess": "The desk is not open to you",
       "noAccessDescription": "Issuing and returning also need permission to view books, members and loans. Ask your administrator.",
@@ -6984,6 +6985,7 @@
       "summary": "Overdue, damage and lost-book fines, before and after they go to Fees & Finance.",
       "saved": "Fine saved.",
       "accruing": "Not final yet. It can be changed, posted or waived once the book is returned or marked lost.",
+      "unpriced": "No amount yet. Set one to post this fine.",
       "viewInFees": "View in fees",
       "viewInFeesRow": "View in fees: {name}",
       "type": {
