@@ -187,6 +187,7 @@ class StockRequestViewSet(
         request=StockRequestIssueSerializer,
         responses={
             200: StockRequestSerializer,
+            409: OpenApiResponse(description="The request changed since the user opened it."),
             422: OpenApiResponse(
                 description=(
                     "Not ready to issue, more than remains or is in stock, or a key already "
@@ -204,7 +205,11 @@ class StockRequestViewSet(
         lines = [services.Line(**line) for line in serializer.validated_data["items"]]
         before = self.get_serializer(row).data
         movements = services.issue_request(
-            row, lines=lines, actor_id=request.user.pk, request_key=key
+            row,
+            lines=lines,
+            seen=serializer.validated_data["updated_at"],
+            actor_id=request.user.pk,
+            request_key=key,
         )
         data = self.get_serializer(row).data
         if movements:

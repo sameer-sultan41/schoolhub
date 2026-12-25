@@ -20576,7 +20576,7 @@ export interface components {
             sku?: string;
             /** Format: uuid */
             asset_category_id?: string | null;
-            /** @description Fixed once the item has a movement. */
+            /** @description Fixed once a stored quantity is in it. */
             unit?: string;
             /**
              * Format: uuid
@@ -23577,7 +23577,7 @@ export interface components {
             sku?: string;
             /** Format: uuid */
             asset_category_id?: string | null;
-            /** @description Fixed once the item has a movement. */
+            /** @description Fixed once a stored quantity is in it. */
             unit: string;
             /**
              * Format: uuid
@@ -23704,6 +23704,8 @@ export interface components {
             readonly items: components["schemas"]["StockRequestItem"][];
             /** Format: date-time */
             readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
         };
         StockRequestCreate: {
             /** Format: uuid */
@@ -23714,6 +23716,11 @@ export interface components {
             items: components["schemas"]["StockRequestLine"][];
         };
         StockRequestIssue: {
+            /**
+             * Format: date-time
+             * @description The `updated_at` of the request as the user saw it.
+             */
+            updated_at: string;
             items: components["schemas"]["StockRequestLine"][];
         };
         StockRequestItem: {
@@ -42259,6 +42266,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["StockRequest"];
                 };
+            };
+            /** @description The request changed since the user opened it. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Not ready to issue, more than remains or is in stock, or a key already used for another issue. */
             422: {
