@@ -2966,6 +2966,14 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
   difference when a custom role holds both keys. No default role holds both.
 - **Suppliers in the asset import.** The file has no supplier column; the supplier is chosen on the
   asset afterwards.
+- **A unit edited while a form is open.** A request, adjustment or count typed against `box` is
+  stored as `pcs` when the keeper changes the unit before it is sent. The body would have to name
+  the unit or the version of the item.
+- **Hidden campus and class relations in other modules.** `student_management` and `examinations`
+  have foreign keys with `related_name="+"`, so the delete guard of a campus, class, section or
+  subject misses their rows (lesson L175).
+- **NUL characters in the other CSV imports.** Only the asset import refuses them on the cell. The
+  students, staff, admissions, attendance and examinations imports are unchecked.
 - **Removing the "Store - Admin" demo menu.** It goes when the inventory screens replace it.
 - **Typed report totals.** `meta.totals` has no type in the contract, for these reports as for the
   admissions ones. Type it for all report modules together.

@@ -21078,7 +21078,7 @@ export interface components {
             sku?: string;
             /** Format: uuid */
             asset_category_id?: string | null;
-            /** @description Fixed once a stored quantity is in it. */
+            /** @description Fixed after a movement and while an open record uses it. */
             unit?: string;
             /**
              * Format: uuid
@@ -24185,7 +24185,7 @@ export interface components {
             sku?: string;
             /** Format: uuid */
             asset_category_id?: string | null;
-            /** @description Fixed once a stored quantity is in it. */
+            /** @description Fixed after a movement and while an open record uses it. */
             unit: string;
             /**
              * Format: uuid
