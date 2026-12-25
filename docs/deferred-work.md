@@ -2950,7 +2950,6 @@ Decided in the plan (`docs/superpowers/plans/2026-12-25-transport.md`), none of 
 - **Student charges have no dashboard screen.** The list, Waive and Bill now are API-only until PR G (task G2).
 - **`:invoice-charges` leaves pending fines out.** It bills charges only, so a leaver's fine is still never billed (see the library entry on invoicing a single fine).
 - **`/transport-settings` checks the key, not its scope.** A manager whose role covers one campus can change the school-wide settings, as `/hr-settings` allows today. Revisit both together.
-- **One monthly-fee rule.** `assignments/riders.py` `monthly_fee` and PR D's `_price` in `charges.py` state the same rule. Point `_price` at `monthly_fee` when the two branches meet.
 - **A ride on a route that is switched off.** Families still see it as "Riding", because the ride itself has not ended.
 - **A vehicle document's file name.** `/vehicles` returns the file ids only, so the form shows "Document on file" and not the name. Needs a field on the serializer.
 - **Sorting `/drivers` by name.** The API has no such ordering, so the list opens in the server's order and the name column does not sort.

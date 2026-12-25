@@ -25,6 +25,7 @@ from apps.fees_finance.services import (
 )
 from apps.school_organization.models import AcademicSession
 from apps.student_management.models import EnrollmentStatus, Student, StudentEnrollment
+from apps.transport.assignments.riders import monthly_fee
 from apps.transport.billing import (
     SETTLED,
     HeldCharge,
@@ -65,11 +66,6 @@ def cancel_pending_ride_charges(ride: StudentTransportAssignment, *, actor_id: u
             cancel_pending_charge(charge=charge, actor_id=actor_id)
 
 
-def _price(ride: StudentTransportAssignment) -> Decimal | None:
-    stop_fee = ride.pickup_stop.fee_amount
-    return stop_fee if stop_fee is not None else ride.route.default_fee_amount
-
-
 def _as_month_ride(
     ride: StudentTransportAssignment,
     charge: StudentCharge | None,
@@ -83,7 +79,7 @@ def _as_month_ride(
         assignment_id=ride.pk,
         start=ride.start_date,
         end=ride.end_date,
-        price=_price(ride),
+        price=monthly_fee(ride),
         charge=held,
         invoiced_since=invoiced_at is not None and invoiced_at >= active_since,
     )
