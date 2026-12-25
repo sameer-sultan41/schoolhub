@@ -200,10 +200,11 @@ test.describe("a transport manager", () => {
     signedIn: _signedIn,
   }) => {
     const fleet = buildFleet();
+    const current = buildRide(ayesha, fleet.gulberg, fleet.market);
     const rides = stubRiders(mockApi, fleet, {
       actorId: manager.id,
       requireApproval: true,
-      rides: [buildRide(ayesha, fleet.gulberg, fleet.market)],
+      rides: [current],
     });
 
     await transportRidersPage.goto();
@@ -214,6 +215,11 @@ test.describe("a transport manager", () => {
     ).toBeVisible();
     await transportRidersPage.pick("Route", "Johar Town (1 seat left)", dialog);
     await transportRidersPage.pick("Pickup stop", "Doctors Hospital", dialog);
+    await dialog.getByLabel("First day").fill(current.start_date);
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await expect(dialog.getByText(RIDE_MESSAGES.replaced_too_early)).toBeVisible();
+
+    await dialog.getByLabel("First day").fill(isoDay());
     const request = page.waitForRequest((r) => isApiCall(r, "POST", ASSIGN_PATH));
     await dialog.getByRole("button", { name: "Save" }).click();
 
