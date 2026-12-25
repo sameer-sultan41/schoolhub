@@ -520,6 +520,8 @@ shows the API's refusal.
 | `/inventory/assets/[id]` | One asset: its facts, purchase, custody history and repairs, and its actions |
 | `/inventory/maintenance` | The maintenance records: server paged, sorted and searched, with status, type, campus, supplier, asset and "next due before" filters kept in the URL. Schedule maintenance |
 | `/inventory/maintenance/[id]` | One record: the work, the reported fault, the cost and what finance did with it, and its actions |
+| `/inventory/stock` | Stock items: server paged, sorted and searched, with status, category, campus and "Low stock" filters kept in the URL. Add with opening stock, and edit |
+| `/inventory/stock/[id]` | One stock item: its balance and average cost, the movement ledger and the purchase history. Edit, deactivate, reactivate, issue, return and transfer |
 | `/inventory/suppliers` | Server-paged list with search, status and tag filters kept in the URL. Add, edit, deactivate and reactivate; no delete |
 | `/inventory/categories` | The category tree. Add, add under, rename, move and set the yearly rate. The parent picker leaves out the category and everything under it |
 | `/inventory/settings` | Number patterns, auto-approve limit, approval tiers, stock request approval, default expense category |
@@ -553,6 +555,20 @@ shows the API's refusal.
   are read-only. After a rejection or reversal they can be changed and sent again.
 - **With fees and finance off** the work still completes. The screen says the cost was kept and can be
   sent later with "Post expense".
+- **Low stock** is an item at or below its reorder level, marked with a text badge in the list and on
+  its page. The list filter uses the same rule.
+- **The balance and the average cost** are read-only everywhere. Opening stock is entered only on a new
+  item and posts as its first movement. The campus never changes, and a used unit is refused by the
+  API, which the form shows under the unit.
+- **Issue and transfer** are offered while there is stock, and refuse more than the balance shown. A
+  refusal by the API re-reads the balance. A retry after a lost answer sends the same
+  `Idempotency-Key`, so the stock moves once; a changed form sends a new one.
+- **A lost answer** (network error or 5xx) keeps the dialog on the balance it was first checked
+  against, so the retry is not refused by the form. Editing or closing the dialog re-reads the balance
+  and the ledger. If that read fails, the page says that its balance may be out of date.
+- **A transfer** goes to an active item with the same SKU and unit on another active campus. The dialog
+  offers only those the user can see, and says why when there is none or the item has no SKU.
+- **The stock ledger** needs `inventory.stock-movement.view`; without it the item page leaves it out.
 - **My items** shows the tag, the name, the two dates and "In repair" while a repair is open. A fault
   can be reported on an item with no open repair. It shows no cost, supplier or keeper.
 - **A reported fault** shows its description but not who reported it: the API gives only an id.
@@ -590,6 +606,7 @@ shows the API's refusal.
 | E | Purchase orders, receipts, invoices | Built, not merged |
 | F | Reports and insights | Built, not merged |
 | G | Dashboard: asset register, maintenance, my items, suppliers, asset categories, settings | In progress |
+| H | Dashboard: stock items and stock movements | In progress |
 | H–I | Remaining dashboard screens | Planned |
 
 The staff exit check ships in the first inventory PR opened after library's clearance registry

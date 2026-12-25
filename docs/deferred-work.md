@@ -2983,6 +2983,11 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
 - **An unchecked key in the admissions export.** `apps/api/apps/admissions/reports/viewset.py` stores an
   optional `Idempotency-Key` without a length check, and the column holds 64 characters. Inventory's
   `optional_request_key` has the check.
+- **Who recorded a stock movement.** The ledger names who received or returned the stock. The API sends
+  `created_by` as an id alone, so showing the recorder needs a name on `GET /stock-movements`.
+- **An exact SKU filter on stock items.** The transfer dialog searches by SKU text, reads one page of
+  100 and keeps the exact matches. An exact `sku` filter on `GET /stock-items` would replace that and
+  the notice that the search was cut short.
 - **An asset's purchase order number and who disposed of it.** The API sends only their ids, so the
   asset page says "Received on a purchase order" and shows a disposal's date and reason. PR I links
   the order once it has a page.
