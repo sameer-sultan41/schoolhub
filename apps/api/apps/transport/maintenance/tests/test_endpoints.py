@@ -130,6 +130,7 @@ class MaintenanceJobTests(MaintenanceTestCase):
         self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.json())
         data = response.json()["data"]
         self.assertEqual((data["status"], data["cost"]), ("scheduled", None))
+        self.assertIsNone(data["payment_method"])
         self.assertEqual(data["vehicle_registration_no"], vehicle.registration_no)
         self.assertEqual(self.reload(vehicle).status, VehicleStatus.ACTIVE)
         self.assertTrue(AuditLog.objects.filter(resource_id=data["id"], action="create").exists())
@@ -339,6 +340,7 @@ class CompletionTests(MaintenanceTestCase):
 
         (expense,) = self.expenses()
         self.assertEqual(data["expense_id"], str(expense.pk))
+        self.assertEqual(data["payment_method"], "cash")
         self.assertEqual(expense.status, ExpenseStatus.SUBMITTED)
         self.assertEqual(expense.submitted_by, self.user.pk)
         self.assertEqual((expense.amount, expense.tax_amount), (Decimal("900"), Decimal("100")))
