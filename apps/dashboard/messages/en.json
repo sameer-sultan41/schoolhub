@@ -6732,17 +6732,17 @@
         "row": "Bill {name} now",
         "title": "Bill a student now",
         "titleFor": "Bill {name} now",
-        "intro": "Issues one invoice for every charge the student owes in the session, up to the month you choose. The family is told. Fines are left for a normal run.",
+        "intro": "Issues one invoice for the month you choose, plus earlier invoiced months that missed a charge. The family is told. Fines are left for a normal run.",
         "session": "Academic session",
         "chooseSession": "Choose a session",
         "sessionsLoadError": "The sessions could not be loaded. Close this and try again.",
-        "through": "Up to month",
-        "throughHint": "Earlier unbilled months are included.",
+        "through": "Month to bill",
+        "throughHint": "Bill any other month separately.",
         "monthInvalid": "Enter a month, such as 2026-10.",
         "submit": "Issue invoice",
         "submitting": "Issuing the invoice…",
         "done": "Invoice {number} issued.",
-        "nothingOwed": "This student owes no charges, so no invoice was issued."
+        "nothingOwed": "There is nothing to bill for {month}, so no invoice was issued. Bill any other month separately."
       }
     }
   },
@@ -9760,7 +9760,7 @@
       "approvalNeedsSchoolKey": "Only someone who can edit the school settings can change this.",
       "billingStart": "First month to bill",
       "billingStartHint": "Riders are billed from this month. It is set to the current month when a fee head is first chosen.",
-      "billingStartMoved": "Months already invoiced are not changed. Moving the start back bills the earlier months; moving it forward cancels the pending charges before it.",
+      "billingStartMoved": "Months already invoiced are not changed. After moving the start back, the next invoice run bills some of the earlier months; others need Bill now under Student charges. Moving it forward cancels the pending charges before it.",
       "expenseCategory": "Expense category for maintenance",
       "expenseCategoryHint": "A maintenance cost is filed here when no other category is chosen.",
       "noExpenseCategory": "None: choose one each time",
@@ -9928,7 +9928,7 @@
         },
         "needs_bill_now": {
           "label": "Needs Bill now",
-          "meaning": "Some of the month is not billed, and no later invoice run will pick it up. This happens after the student leaves, after the session's last invoice run, when a later month is already invoiced, or when transport billing has no first month. Finance bills it with Bill now under Student charges."
+          "meaning": "Some of the month is not billed, and no later invoice run will pick it up. This happens after the student leaves, after the session's last invoice run, when a later month is already invoiced, or when transport billing has no first month. Finance bills it with Bill now under Student charges, choosing this row's month."
         },
         "not_yet_invoiced": {
           "label": "Not invoiced yet",

@@ -698,9 +698,9 @@ tables, staff leave _policy_ and accrual do not exist yet.
 
 - **The list** opens on pending charges, latest month first, and can show any status or all of them. A covered charge is labelled, says that another charge pays for the month, and has no button.
 - **Waive** (`fees.charge.waive`) shows on a pending charge and asks for a reason.
-- **Bill now** (`fees.invoice.create`) issues one invoice for everything the student owes in the session up to a chosen month, not for one row. The dialog says so. One `Idempotency-Key` covers double clicks and retries.
+- **Bill now** (`fees.invoice.create`) issues one invoice for the chosen month, not for one row, plus earlier invoiced months that missed a charge. An earlier month that was never invoiced is left out and needs its own Bill now. The dialog says so. One `Idempotency-Key` covers double clicks and retries.
   - The button above the list picks any student and session, because the server raises charges as it bills: a leaver may have no row yet. It also needs `students.student.view` and `school.academic-session.view`.
-  - When nothing is owed, no invoice is issued and the screen says so.
+  - When there is nothing to bill for the month, no invoice is issued and the screen names the month.
 - `finance_staff` hold `fees.invoice.create` but not `fees.charge.view`, so they do not have this screen.
 - **Tests.** Jest `features/fees/__tests__/charges.test.tsx`; mocked `e2e/tests/dashboard/fees-charges.spec.ts`.
 

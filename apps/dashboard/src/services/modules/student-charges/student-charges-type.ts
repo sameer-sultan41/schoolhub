@@ -13,5 +13,6 @@ export interface StudentChargesQuery {
   pageSize?: number;
 }
 
-/** Bills every charge one student owes in a session, up to the month `through` falls in. */
+/** Bills one student for the month `through` falls in, plus earlier invoiced months that missed a
+ * charge. An earlier month never invoiced is left out. */
 export type InvoiceStudentChargesInput = ApiSchemas["InvoiceStudentCharges"];

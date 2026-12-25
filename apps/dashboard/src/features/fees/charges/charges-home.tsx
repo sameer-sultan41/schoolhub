@@ -14,7 +14,6 @@ import { FeesTabHeader } from "@/features/fees/shared/fees-tab-header";
 import { ReasonDialog } from "@/features/fees/shared/reason-dialog";
 import { useCollectionList } from "@/hooks/use-collection-list";
 import { useCurrentUser } from "@/hooks/use-current-user";
-import { useInvalidateModule } from "@/hooks/use-invalidate-module";
 import { FILTER_ALL } from "@/lib/constants";
 import { enumLabel } from "@/lib/enum-label";
 import { hasPermission } from "@/lib/permissions";
@@ -31,9 +30,9 @@ import {
   STUDENT_CHARGES_URL_FILTERS,
 } from "@/services/modules/student-charges/student-charges-constant";
 import { chargeStatusFilter } from "@/services/modules/student-charges/student-charges-helper";
-import { TRANSPORT_QUERY_MODULE } from "@/services/shared/transport";
 import { BillChargesDialog } from "./bill-charges-dialog";
 import { useChargeColumns } from "./charge-columns";
+import { useInvalidateTransport } from "./use-invalidate-transport";
 
 /**
  * `/fees/charges`: what other modules charge students, opening on what is not billed yet. Waive
@@ -47,8 +46,7 @@ export function ChargesHome() {
   // `null`: Bill now for a student to be picked.
   const [billing, setBilling] = useState<StudentChargeRecord | null | undefined>(undefined);
   const [waiving, setWaiving] = useState<StudentChargeRecord | null>(null);
-  // Transport's reconciliation report says what each month's charge came to.
-  const invalidateTransport = useInvalidateModule(TRANSPORT_QUERY_MODULE);
+  const invalidateTransport = useInvalidateTransport();
 
   const canBill = hasPermission(user, "fees.invoice.create");
   const canPick =

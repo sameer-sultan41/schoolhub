@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 
@@ -12,6 +12,7 @@ import { FormTextField } from "@/components/form-text-field";
 import { useFormDialogSubmit } from "@/hooks/use-form-dialog-submit";
 import { useIdempotencyKey } from "@/hooks/use-idempotency-key";
 import { useInvalidateModule } from "@/hooks/use-invalidate-module";
+import { formatMonth } from "@/lib/helpers";
 import { Services, type StudentChargeRecord } from "@/services";
 import { FEE_INVOICES_QUERY_MODULE } from "@/services/modules/fee-invoices/fee-invoices-constant";
 import {
@@ -26,8 +27,8 @@ import {
   createBillChargesSchema,
   type BillChargesFormValues,
 } from "@/services/modules/student-charges/student-charges.schema";
-import { TRANSPORT_QUERY_MODULE } from "@/services/shared/transport";
 import { BillSessionField } from "./bill-session-field";
+import { useInvalidateTransport } from "./use-invalidate-transport";
 
 export interface BillChargesDialogProps {
   /** The charge whose student and session to bill; `null` to pick them. */
@@ -36,18 +37,19 @@ export interface BillChargesDialogProps {
 }
 
 /**
- * Bills one student's charges now instead of at the next run. The invoice takes everything the
- * student owes in the session up to the chosen month, not one row, and the dialog says so. The
- * `Idempotency-Key` is kept until the server accepts or the form changes, so a second click or a
- * retry issues no second invoice. Mounted only while open.
+ * Bills one student's charges now instead of at the next run. The invoice takes the chosen
+ * month's charges, not one row, plus earlier invoiced months that missed a charge. An earlier month
+ * never invoiced needs its own Bill now. The `Idempotency-Key` is kept until the server accepts or
+ * the form changes, so a second click or a retry issues no second invoice. Mounted only while open.
  */
 export function BillChargesDialog({ charge, onOpenChange }: BillChargesDialogProps) {
   const t = useTranslations("fees.charges.bill");
   const tFees = useTranslations("fees");
   const tCommon = useTranslations("common");
+  const locale = useLocale();
   const invalidateCharges = useInvalidateModule(STUDENT_CHARGES_QUERY_MODULE);
   const invalidateInvoices = useInvalidateModule(FEE_INVOICES_QUERY_MODULE);
-  const invalidateTransport = useInvalidateModule(TRANSPORT_QUERY_MODULE);
+  const invalidateTransport = useInvalidateTransport();
 
   function refresh() {
     invalidateCharges();
@@ -79,11 +81,11 @@ export function BillChargesDialog({ charge, onOpenChange }: BillChargesDialogPro
       ),
     // Without a picker there is no input to show a refusal of the session under.
     knownFields: charge ? ["through"] : BILL_CHARGES_ERROR_FIELDS,
-    onSuccess: (invoice) => {
+    onSuccess: (invoice, { through }) => {
       idempotencyKey.clear();
       refresh();
       if (invoice) toast.success(t("done", { number: invoice.invoice_no }));
-      else toast.warning(t("nothingOwed"));
+      else toast.warning(t("nothingOwed", { month: formatMonth(through, locale) }));
       onOpenChange(false);
     },
     onError: refresh,

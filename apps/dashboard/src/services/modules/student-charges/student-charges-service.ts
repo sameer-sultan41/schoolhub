@@ -29,9 +29,9 @@ export async function waiveStudentCharge(id: string, reason: string): Promise<St
   return data;
 }
 
-/** Issues one invoice for what the student owes, once per `idempotencyKey`; `null` when they owe
- * nothing. The server also raises the months not charged yet, so a student with no row can be
- * billed. */
+/** Issues one invoice for the month asked (see `InvoiceStudentChargesInput`), once per
+ * `idempotencyKey`; `null` when there is nothing to bill. The server also
+ * raises charges not raised yet, so a student with no row can be billed. */
 export async function invoiceStudentCharges(
   studentId: string,
   input: InvoiceStudentChargesInput,
