@@ -93,6 +93,7 @@ export function SupplierFormDialog({ open, onOpenChange, record }: SupplierFormD
       toast.success(t("suppliers.saved"));
       onOpenChange(false);
     },
+    onError: invalidateInventory,
     fallbackMessage: tCommon("submitFailed"),
   });
 

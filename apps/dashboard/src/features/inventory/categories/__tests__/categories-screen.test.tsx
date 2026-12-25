@@ -198,6 +198,36 @@ describe("category form", () => {
     });
   });
 
+  it("reads the tree again after a refused move, and no longer offers that parent", async () => {
+    const issue = "A category cannot sit under itself or one of its subcategories.";
+    categories.updateAssetCategory.mockRejectedValue(
+      new ApiError({
+        code: "domain_rule_violation",
+        message: issue,
+        status: 422,
+        url: "/asset-categories",
+        details: [{ field: "parent_id", issue }],
+      }),
+    );
+    const { user, dialog } = await openEdit("Vehicles");
+    // Another user has moved Furniture, with what is under it, below Vehicles.
+    const items = CATEGORIES.map((record) =>
+      record.id === FURNITURE_ID ? { ...record, parent_id: VEHICLES_ID } : record,
+    );
+    categories.fetchAssetCategories.mockResolvedValue({ items, isTruncated: false });
+    const parent = dialog.getByRole("combobox", { name: "Parent category" });
+    await user.click(parent);
+    await user.click(await screen.findByRole("option", { name: "Furniture" }));
+    await user.click(dialog.getByRole("button", { name: "Save" }));
+
+    expect(await dialog.findByText(issue)).toBeInTheDocument();
+    // Hidden: the open dialog covers the tree.
+    await screen.findByRole("list", { name: "Categories under Vehicles", hidden: true });
+    await user.click(parent);
+    const options = await screen.findAllByRole("option");
+    expect(options.map((option) => option.textContent)).toEqual(["None (top level)"]);
+  });
+
   it("puts a duplicate name under the field and keeps the input", async () => {
     categories.updateAssetCategory.mockRejectedValue(
       new ApiError({

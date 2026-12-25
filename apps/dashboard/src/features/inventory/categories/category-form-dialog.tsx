@@ -101,6 +101,7 @@ export function CategoryFormDialog({
       toast.success(t("categories.saved"));
       onOpenChange(false);
     },
+    onError: invalidateInventory,
     fallbackMessage: tCommon("submitFailed"),
   });
 
