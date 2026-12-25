@@ -24,14 +24,19 @@ interface FileJobOptions {
   /** Namespaces the polling query key (see `useJobPolling`). */
   module: string;
   filename: string;
-  messages: Omit<JobFileDownloadMessages, "startFailed">;
+  messages: Omit<JobFileDownloadMessages, "startFailed" | "timedOut">;
   /** Fetches the finished file's link from the job's own route (the admissions exports), in
    * place of the generic `/files/{id}:download` link `result_file_id` names. */
   fetchDownloadUrl?: (job: FinishedFileJob) => Promise<string>;
 }
 
+export type JobStallReason = "timedOut" | "unreachable";
+
 export interface UseJobFileWatchOptions extends FileJobOptions {
   jobId: string | null;
+  /** Called each time the watch stops before the job ended: after its time limit, or when the
+   * server couldn't be reached. The job may still be running. */
+  onStalled: (reason: JobStallReason) => void;
   /** Called once the job needs no more watching: downloaded, failed, or its poll refused. */
   onFinished?: () => void;
 }
@@ -70,6 +75,7 @@ export function useJobFileWatch({
   filename,
   messages,
   fetchDownloadUrl,
+  onStalled,
   onFinished,
 }: UseJobFileWatchOptions): JobFileWatch {
   const tErrors = useTranslations("errors");
@@ -77,14 +83,7 @@ export function useJobFileWatch({
   // re-render — even one that changes `messages` — can never act on it twice.
   const handledJobIdRef = useRef<string | null>(null);
 
-  const { job, isTimedOut, isError, error, resume } = useJobPolling(module, jobId, {
-    onTimedOut: () => {
-      toast.error(messages.timedOut);
-    },
-    onError: () => {
-      toast.error(messages.failed);
-    },
-  });
+  const { job, isTimedOut, isError, error, resume } = useJobPolling(module, jobId);
   // The server definitively refused the poll (a 404/403, not a network blip or 5xx that
   // outlasted the retries): there is no job left to resume, so it is dropped — the button
   // re-enables and the next `run` starts a new one. Mirrors `BulkImportDialog`.
@@ -131,7 +130,10 @@ export function useJobFileWatch({
       handledJobIdRef.current = job.id;
       if ((job.result as ExportJobResult | null)?.result_file_id) {
         download({ jobId: job.id, result: job.result });
-      } else finish();
+      } else {
+        toast.error(messages.failed);
+        finish();
+      }
     } else if (job.status === "failed") {
       handledJobIdRef.current = job.id;
       // `job.error` is raw exception text, never shown (L153).
@@ -139,9 +141,19 @@ export function useJobFileWatch({
       finish();
     }
   }, [job, download, messages.failed]);
+  const endRefused = useEffectEvent(() => {
+    toast.error(messages.failed);
+    onFinished?.();
+  });
   useEffect(() => {
-    if (isPollRefused) finish();
+    if (isPollRefused) endRefused();
   }, [isPollRefused]);
+  const reportStall = useEffectEvent(() => {
+    onStalled(isTimedOut ? "timedOut" : "unreachable");
+  });
+  useEffect(() => {
+    if (isStalled) reportStall();
+  }, [isStalled]);
 
   return {
     isBusy: isDownloadPending || (hasActiveJob && !isStalled),
@@ -174,7 +186,13 @@ export function useJobFileDownload<TArgs = void>({
       toast.error(resolveErrorMessage(error, tErrors, options.messages.startFailed));
     },
   });
-  const { isBusy, isStalled, resume, progress } = useJobFileWatch({ ...options, jobId });
+  const { isBusy, isStalled, resume, progress } = useJobFileWatch({
+    ...options,
+    jobId,
+    onStalled: (reason) => {
+      toast.error(options.messages[reason === "timedOut" ? "timedOut" : "failed"]);
+    },
+  });
 
   return {
     run: (args: TArgs) => {

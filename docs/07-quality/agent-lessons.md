@@ -1045,8 +1045,8 @@
 
 ### L183. A job keeps what it was started with, and its watcher outlives the view
 
-- **Mistake.** The report export buttons read the file name and download route from the report on screen when the job finished. Run another report meanwhile, and its table got the first one's file. A change of tab unmounted the buttons and dropped the export (certificates PR H review; attendance, exams, fees, admissions and HR had the same buttons).
-- **Check.** Copy the name, route and query when the job starts, key its state by that query, and hold the watcher above everything that can switch (`ReportExportsProvider`). Test it: start the job, switch the view, end the job, then assert the file's name.
+- **Mistake.** The report export buttons read the download route from the report on screen when the job finished. Run another report meanwhile, and its table got the first one's file. A change of tab unmounted the buttons and dropped the export (certificates PR H review; attendance, exams, fees, admissions and HR had the same buttons).
+- **Check.** Copy the report's label, download route and query when the job starts, key its state by that query, and hold the watcher above everything that can switch (`ReportExportsProvider`). Test it: start the job, switch the view, end the job, then assert whose file and label it was. A link's `download` name is only a hint: the server's `Content-Disposition` wins, so don't tell the user a file name. When the watch stops early, the way to resume must not live in the view either.
 
 ### L184. A test of "nothing happens" needs its opposite in the same setup
 

@@ -128,6 +128,11 @@ export function HrReportsScreen({ kind }: { kind: HrReportKind }) {
       <ReportExportButtons
         module={HR_REPORTS_QUERY_MODULE}
         report={applied}
+        label={{
+          title: t(`kinds.${applied.kind}`),
+          from: applied.startDate,
+          to: applied.endDate,
+        }}
         start={(format) => Services.hrReports.exportHrReport(applied, format)}
         filenameFor={(format) => hrReportFilename(applied, format)}
         disabledReason={exportDisabledReason}

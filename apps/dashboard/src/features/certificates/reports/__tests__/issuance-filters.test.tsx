@@ -145,6 +145,17 @@ describe("the issuance report's filters", () => {
     },
   );
 
+  it("show a section that came without a class, whose list stays off", async () => {
+    setUrl(reportUrl("issuance", `${DATES}&section=${REPORT_SECTION_ID}`));
+    const user = await openReport("issuance");
+    expect(await screen.findByText("Section filter applied")).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Section" })).toBeDisabled();
+
+    await user.click(button("Remove Section filter applied"));
+
+    expect(urlParam("section")).toBeNull();
+  });
+
   it("have no chip beside a control that already shows them", async () => {
     setUrl(reportUrl("issuance", `${DATES}&class=${REPORT_CLASS_ID}`));
     await openReport("issuance");

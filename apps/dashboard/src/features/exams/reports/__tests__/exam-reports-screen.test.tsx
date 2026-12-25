@@ -1,6 +1,7 @@
 import type { PermissionKey } from "@schoolhub/types";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { toast } from "sonner";
 
 import { Services } from "@/services";
 import {
@@ -215,6 +216,9 @@ describe("Exam reports", () => {
     const clickSpy = jest.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
     const user = await renderReports(REGISTER_LINK);
 
+    await waitFor(() => {
+      expect(screen.getByRole("combobox", { name: "Exam" })).toHaveTextContent("Term 1 Midterm");
+    });
     await user.click(await screen.findByRole("button", { name: "Export PDF" }));
 
     await waitFor(() => {
@@ -223,6 +227,9 @@ describe("Exam reports", () => {
     await waitFor(() => {
       expect(clickSpy).toHaveBeenCalled();
     });
+    expect(toast.success).toHaveBeenCalledWith(
+      "Exported Result register: Term 1 Midterm · 2026-27 (PDF).",
+    );
     clickSpy.mockRestore();
   });
 

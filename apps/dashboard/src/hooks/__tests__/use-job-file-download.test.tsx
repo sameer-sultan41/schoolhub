@@ -291,6 +291,21 @@ describe("useJobFileDownload", () => {
     expect(result.current.isBusy).toBe(false);
   });
 
+  it("toasts messages.failed when a job succeeds without a file", async () => {
+    mockFetchJob.mockResolvedValue(jobRecord("job-7", "succeeded"));
+    const { result } = renderDownload(startReturning("job-7"));
+
+    act(() => {
+      result.current.run();
+    });
+
+    await waitFor(() => {
+      expect(mockToastError).toHaveBeenCalledWith(MESSAGES.failed);
+    });
+    expect(mockFetchFileDownloadUrl).not.toHaveBeenCalled();
+    expect(result.current.isBusy).toBe(false);
+  });
+
   it("falls back to messages.failed when a failed job carries no error", async () => {
     mockFetchJob.mockResolvedValue(jobRecord("job-6", "failed"));
     const { result } = renderDownload(startReturning("job-6"));

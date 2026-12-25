@@ -4,10 +4,8 @@ import { useTranslations } from "next-intl";
 import { Card, EmptyState } from "@schoolhub/ui";
 import { FileDown } from "lucide-react";
 
-import { ReportExportButtons } from "@/components/reports/report-export-buttons";
-import { Services, type FinanceReportQuery } from "@/services";
-import { FINANCE_REPORTS_QUERY_MODULE } from "@/services/modules/finance-reports/finance-reports-constant";
-import { financeReportFilename } from "@/services/modules/finance-reports/finance-reports-helper";
+import type { FinanceReportQuery } from "@/services";
+import { FinanceReportExport } from "./report-export";
 
 export interface ReportTooLargeCardProps {
   query: FinanceReportQuery;
@@ -36,12 +34,7 @@ export function ReportTooLargeCard({ query, rowLimit, canExport }: ReportTooLarg
       />
       {canExport && (
         <div className="flex justify-center px-6 pb-6">
-          <ReportExportButtons
-            module={FINANCE_REPORTS_QUERY_MODULE}
-            report={query}
-            start={(format) => Services.financeReports.exportReport(query, format)}
-            filenameFor={(format) => financeReportFilename(query, format)}
-          />
+          <FinanceReportExport query={query} />
         </div>
       )}
     </Card>
