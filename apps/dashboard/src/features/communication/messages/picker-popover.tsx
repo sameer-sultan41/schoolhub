@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { Button, Input, Popover, PopoverContent, PopoverTrigger } from "@schoolhub/ui";
 
@@ -35,6 +35,12 @@ export interface PickerPopoverProps {
   disabled?: boolean;
   /** Shown above the trigger: what is already chosen. */
   children?: ReactNode;
+  /** Set by a surrounding `FormControl` (`Slot`): ties the field's label and error to the trigger. */
+  id?: string;
+  /** The field label's id: the trigger is then named by the label and its own text. */
+  "aria-labelledby"?: string;
+  "aria-describedby"?: string;
+  "aria-invalid"?: boolean;
 }
 
 /**
@@ -58,8 +64,13 @@ export function PickerPopover({
   emptyLabel,
   disabled,
   children,
+  id,
+  "aria-labelledby": labelId,
+  "aria-describedby": ariaDescribedBy,
+  "aria-invalid": ariaInvalid,
 }: PickerPopoverProps) {
   const t = useTranslations("communication.messages.picker");
+  const triggerTextId = useId();
 
   return (
     <div className="flex flex-col gap-2">
@@ -67,12 +78,16 @@ export function PickerPopover({
       <Popover open={open} onOpenChange={onOpenChange}>
         <PopoverTrigger asChild>
           <Button
+            id={id}
+            aria-labelledby={labelId ? `${labelId} ${triggerTextId}` : undefined}
+            aria-describedby={ariaDescribedBy}
+            aria-invalid={ariaInvalid}
             type="button"
             variant="outline"
             className="w-full justify-start"
             disabled={disabled}
           >
-            {triggerLabel}
+            <span id={triggerTextId}>{triggerLabel}</span>
           </Button>
         </PopoverTrigger>
         <PopoverContent className="flex w-80 flex-col gap-2 p-2" align="start" label={triggerLabel}>

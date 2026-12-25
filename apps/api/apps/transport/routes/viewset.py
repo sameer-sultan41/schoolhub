@@ -68,7 +68,7 @@ class RouteViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
     def _uncovered(self, routes: Sequence[Route], today: datetime.date) -> dict:
         """Why each route cannot run, without a driver's leave or licence for a reader who may
         not open that driver's record."""
-        drivers = {route.driver_id for route in routes} - {None}
+        drivers = {route.driver_id for route in routes if route.driver_id is not None}
         readable = set(
             reachable_drivers(self.request.user).filter(pk__in=drivers).values_list("pk", flat=True)
         )

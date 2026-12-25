@@ -69,6 +69,8 @@ export * from "./domains/website";
 export * from "./domains/website-content";
 export * from "./domains/website-site";
 export * from "./domains/public-admissions";
+export * from "./domains/transport-store";
+export * from "./domains/transport";
 export * from "./domains/inventory-assets";
 export * from "./domains/inventory-maintenance";
 export * from "./domains/inventory-purchasing";

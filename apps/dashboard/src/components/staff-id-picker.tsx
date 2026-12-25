@@ -4,28 +4,32 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 
-import { StaffPicker, type PickedStaff } from "@/components/staff-picker";
+import {
+  StaffPicker,
+  type PickedStaff,
+  type StaffPickerFieldProps,
+} from "@/components/staff-picker";
 import { queryKeys } from "@/lib/query-client";
 import { Services } from "@/services";
 import { STAFF_QUERY_MODULE } from "@/services/modules/staff/staff-constant";
 
-export interface ReportStaffPickerProps {
-  /** The URL's staff id, or `""`. */
+export interface StaffIdPickerProps extends StaffPickerFieldProps {
+  /** The staff id, or `""` for none. */
   value: string;
   onChange: (staffId: string) => void;
 }
 
 /**
- * The staff-history report's staff member. Only the id is in the URL, so a link opened afresh
- * reads the name from the staff record.
+ * `StaffPicker` for a caller that holds only the id (a form value, the URL): a pick's name is
+ * remembered, and one that was never picked here is read from the staff record.
  */
-export function ReportStaffPicker({ value, onChange }: ReportStaffPickerProps) {
-  const t = useTranslations("hr.reports.form");
+export function StaffIdPicker({ value, onChange, ...fieldProps }: StaffIdPickerProps) {
+  const t = useTranslations("communication.messages.picker");
   const [picked, setPicked] = useState<PickedStaff | null>(null);
 
   const knownName = picked?.id === value ? picked.name : null;
   const record = useQuery({
-    queryKey: queryKeys.detail(STAFF_QUERY_MODULE, "report-picker", value),
+    queryKey: queryKeys.detail(STAFF_QUERY_MODULE, "staff-id-picker", value),
     queryFn: () => Services.staff.fetchStaffById(value),
     enabled: value !== "" && knownName === null,
   });
@@ -33,6 +37,7 @@ export function ReportStaffPicker({ value, onChange }: ReportStaffPickerProps) {
 
   return (
     <StaffPicker
+      {...fieldProps}
       value={value === "" ? null : { id: value, name: knownName ?? recordName ?? t("staffPicked") }}
       onChange={(staff) => {
         setPicked(staff);
