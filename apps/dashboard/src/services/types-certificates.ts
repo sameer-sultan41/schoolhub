@@ -53,3 +53,14 @@ export type {
   PublicCertificate,
   PublicCertificateStatus,
 } from "./modules/certificate-verification";
+
+export type {
+  CertificateReportFormValues,
+  CertificateReportKind,
+  CertificateReportProblem,
+  CertificateReportQuery,
+  CertificateReportRows,
+  CertificateReportRun,
+  InlineCertificateReport,
+  QueuedCertificateReport,
+} from "./modules/certificate-reports";

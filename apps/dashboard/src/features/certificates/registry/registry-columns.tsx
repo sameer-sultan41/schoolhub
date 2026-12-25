@@ -6,9 +6,9 @@ import type { ColumnDef } from "@tanstack/react-table";
 import type { AuthenticatedUser } from "@schoolhub/types";
 import { Button, DataGridColumnHeader, Skeleton } from "@schoolhub/ui";
 
+import { SchoolDate } from "@/components/school-date";
 import { RowMenu } from "@/features/certificates/shared/row-menu";
 import { useCategoryLabel } from "@/features/certificates/templates/template-labels";
-import { useSchoolDate } from "@/hooks/use-school-time-zone";
 import { EMPTY_VALUE } from "@/lib/constants";
 import type { IssuedCertificate } from "@/services";
 import { CERTIFICATE_REGISTRY_ACTIONS_COLUMN_ID } from "@/services/modules/certificate-registry/certificate-registry-constant";
@@ -31,7 +31,6 @@ export function useRegistryColumns({
 }: RegistryColumnsOptions): ColumnDef<IssuedCertificate>[] {
   const t = useTranslations("certificates.registry");
   const categoryLabel = useCategoryLabel();
-  const schoolDate = useSchoolDate();
 
   return useMemo<ColumnDef<IssuedCertificate>[]>(
     () => [
@@ -72,7 +71,7 @@ export function useRegistryColumns({
         header: ({ column }) => (
           <DataGridColumnHeader column={column} title={t("fields.issuedAt")} />
         ),
-        cell: ({ row }) => schoolDate(row.original.issued_at),
+        cell: ({ row }) => <SchoolDate instant={row.original.issued_at} />,
         meta: { headerTitle: t("fields.issuedAt"), skeleton: <Skeleton className="h-4 w-24" /> },
       },
       {
@@ -107,6 +106,6 @@ export function useRegistryColumns({
         meta: { skeleton: <Skeleton className="size-8" /> },
       },
     ],
-    [t, categoryLabel, schoolDate, user, onOpen, onAction],
+    [t, categoryLabel, user, onOpen, onAction],
   );
 }

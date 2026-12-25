@@ -1018,20 +1018,25 @@
 - **Mistake.** `ResponsiveTabsList` lays out every tab at full width in an `invisible absolute` row to measure them. In a sheet the parent clips that row. On the documents page nothing did, so a phone scrolled 258px sideways (certificates PR G, Playwright).
 - **Check.** An off-screen or `invisible` measuring element clips its own overflow. Before using a shared component in a new kind of container, check what its earlier parents did for it, and give the screen a 390px overflow test.
 
-### L182. A row more people may read hides what one person typed
-
-- **Mistake.** `/my-certificates` lists a guardian's own requests and every certificate issued to the child. Its serializer returned `purpose` on both, so one guardian could read the other's reason ("Custody hearing"), and a family read notes of the office. The tests compared field names only (certificates PR I review).
-- **Check.** When a queryset joins "mine" with "shared", list every free-text field and who wrote it. Return it to its writer only, and test the value as a second reader. A serializer that depends on the reader gets its context at every call, `create` and custom actions included.
-
-### L190. A submit waits for the read that decides which fields it has
+### L178. A submit waits for the read that decides which fields it has
 
 - **Mistake.** The issue dialog left the expiry date out while the template loaded, with Issue already enabled. A quick click issued a certificate that never expires, and the user never saw that a date was possible (certificates PR H review).
 - **Check.** When a read decides whether a field shows, hold the submit and show the field's place as loading until the read ends. A failed read counts as ended: offer the field and let the server refuse it. Test with that read held pending, and with it failed.
 
-### L191. A job that never ends is judged by its own times
+### L179. A job that never ends is judged by its own times
 
 - **Mistake.** The PDF status followed its render job and called it "preparing" for as long as it was `running`. A killed worker leaves a job `running` for good, so Retry never came back in that tab. A 403 on the poll had the same effect, because only a 404 was handled (certificates PR H review).
 - **Check.** Compare a non-final job's `started_at` (or `created_at` while queued) with the job's time limit, never with a date on the record it works on. Treat every poll error that is not `isTransient` as "unknown". Test an old `running` job on a new record, and a 403.
+
+### L180. A table's columns don't depend on data that loads later
+
+- **Mistake.** The registry's columns printed a date with `useSchoolDate()`, whose function changes when the school settings load. The `useMemo` then built new `cell` functions. `flexRender` renders each as a component, so React replaced every cell, and a click or keyboard focus on the old button was lost. Fourteen tests failed on it (certificates PR H, CI).
+- **Check.** For each dependency of a columns `useMemo`, ask what changes it after the first row shows. Read late data inside a component the cell renders (`<SchoolDate>`), not in the hook that builds the columns. Test it: hold that read, focus a row's button, answer, then assert the same button still has focus. Don't fix the lost click with a wait in the test.
+
+### L181. A row more people may read hides what one person typed
+
+- **Mistake.** `/my-certificates` lists a guardian's own requests and every certificate issued to the child. Its serializer returned `purpose` on both, so one guardian could read the other's reason ("Custody hearing"), and a family read notes of the office. The tests compared field names only (certificates PR I review).
+- **Check.** When a queryset joins "mine" with "shared", list every free-text field and who wrote it. Return it to its writer only, and test the value as a second reader. A serializer that depends on the reader gets its context at every call, `create` and custom actions included.
 
 ## 4. Adding a lesson
 

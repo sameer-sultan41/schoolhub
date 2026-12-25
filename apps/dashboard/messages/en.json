@@ -6655,7 +6655,8 @@
       "approvals": "Approvals",
       "templates": "Templates",
       "settings": "Settings",
-      "registry": "Registry"
+      "registry": "Registry",
+      "reports": "Reports"
     },
     "documents": {
       "title": "Documents",
@@ -7243,6 +7244,71 @@
       "issuedOn": "Issued on {date}.",
       "validUntil": "Valid until {date}.",
       "limited": "Only the newest {max} are shown. Find the others in the registry."
+    },
+    "reports": {
+      "title": "Certificate reports",
+      "summary": "What was issued, what is waiting for approval, what was revoked, and how templates are used.",
+      "tabsLabel": "Report",
+      "kinds": {
+        "issuance": "Issued certificates",
+        "pending-ageing": "Waiting for approval",
+        "revocations": "Revoked certificates",
+        "template-usage": "Template usage"
+      },
+      "notRunTitle": "Run a report",
+      "notRunDescription": "Choose the dates and filters, then select Run report.",
+      "loadError": "The report couldn't be run.",
+      "stale": "The filters have changed. Run the report again to update the results.",
+      "empty": {
+        "issuance": "No certificate was issued that matches these filters.",
+        "pending-ageing": "No document is waiting for approval.",
+        "revocations": "No certificate was revoked in this period.",
+        "template-usage": "No template was used in this period."
+      },
+      "form": {
+        "label": "Report options",
+        "from": "From",
+        "to": "To",
+        "category": "Category",
+        "allCategories": "All categories",
+        "class": "Class",
+        "allClasses": "All classes",
+        "section": "Section",
+        "allSections": "All sections",
+        "issuer": "Issued by",
+        "issuerPicked": "Selected person",
+        "searchIssuer": "Search staff by name or employee number",
+        "issuerSearchFailed": "The staff search failed.",
+        "run": "Run report",
+        "running": "Running the report",
+        "rangeHint": "Choose up to {days} days.",
+        "noRangeHint": "Shows every document that is waiting now.",
+        "problems": {
+          "rangeOrder": "The start date must be on or before the end date.",
+          "rangeTooLong": "Choose a period of {days} days or fewer."
+        }
+      },
+      "columns": {
+        "serial": "Certificate number",
+        "category": "Category",
+        "holder": "Issued to",
+        "issuedOn": "Issued on",
+        "issuedBy": "Issued by",
+        "status": "Status",
+        "template": "Template",
+        "step": "Current step",
+        "stepOf": "{level} of {count}",
+        "submittedOn": "Submitted on",
+        "daysWaiting": "Days waiting",
+        "revokedOn": "Revoked on",
+        "revokedBy": "Revoked by",
+        "reason": "Reason",
+        "language": "Language",
+        "version": "Version",
+        "generated": "Documents prepared",
+        "issued": "Certificates issued",
+        "holderPending": "Prepared for"
+      }
     }
   },
   "website": {

@@ -1,9 +1,10 @@
 import type { Locator } from "@playwright/test";
 import { BasePage } from "../../base.page";
 
-/** What the documents list and the approval queue share: rows that open a sheet, and dialogs.
- * `document` is a row's name in words, such as "Good character for Ayesha Khan". */
-abstract class CertificateListPage extends BasePage {
+/** What the documents list, the approval queue and the registry share: rows that open a sheet, a
+ * row's menu, and dialogs. `document` is a row's name in words, such as "Good character for Ayesha
+ * Khan", or a certificate's number. */
+export abstract class CertificateListPage extends BasePage {
   abstract get table(): Locator;
 
   /** The button that opens a document's sheet. */
@@ -30,6 +31,12 @@ abstract class CertificateListPage extends BasePage {
     await this.page.getByRole("combobox", { name: label, exact: true }).click();
     await this.page.getByRole("option", { name: option, exact: true }).click();
   }
+
+  /** Opens a row's menu and picks an action. */
+  async act(document: string, action: string): Promise<void> {
+    await this.page.getByRole("button", { name: `Actions for ${document}`, exact: true }).click();
+    await this.page.getByRole("menuitem", { name: action, exact: true }).click();
+  }
 }
 
 /** `/certificates/documents`: every prepared document, and preparing one or a group. */
@@ -52,16 +59,14 @@ export class CertificateDocumentsPage extends CertificateListPage {
     return this.page.getByRole("button", { name: "Prepare for a group", exact: true });
   }
 
+  get issueSelected(): Locator {
+    return this.page.getByRole("button", { name: "Issue selected", exact: true });
+  }
+
   /** Picks a student in the open preparation. */
   async chooseStudent(name: string): Promise<void> {
     await this.page.getByRole("button", { name: "Choose a student", exact: true }).click();
     await this.page.getByRole("button", { name }).click();
-  }
-
-  /** Opens a row's menu and picks an action. */
-  async act(document: string, action: string): Promise<void> {
-    await this.page.getByRole("button", { name: `Actions for ${document}`, exact: true }).click();
-    await this.page.getByRole("menuitem", { name: action, exact: true }).click();
   }
 }
 

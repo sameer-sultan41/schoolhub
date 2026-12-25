@@ -15,6 +15,7 @@ import { PREFERENCE_DEFAULTS } from "@/config/preferences-config";
 import type { RuntimeConfig } from "@/lib/runtime-config";
 import { PreferencesProvider } from "@/providers/preferences-provider";
 import { RuntimeConfigProvider } from "@/providers/runtime-config-provider";
+import { matchesForWidth } from "@/test-viewport";
 
 const URL_CHANGE_EVENT = "schoolhub:test-url-change";
 
@@ -180,20 +181,6 @@ export function watchForAddedText(pattern: RegExp) {
       return seen;
     },
   };
-}
-
-/** Answers one `matchMedia` query against a single simulated viewport width, so a
- * min-width query (`useIsDesktopShell`, 1024px) and a max-width query (`useIsMobile`,
- * 768px) agree on the same "which breakpoint band is this" answer instead of both
- * blindly returning one blanket boolean regardless of which direction they actually
- * ask — the two mean opposite things for the same boolean once both kinds of query
- * exist. Shared with `jest.setup.ts`'s default mock so both use the same logic. */
-export function matchesForWidth(query: string, width: number): boolean {
-  const min = /\(min-width:\s*([\d.]+)px\)/.exec(query);
-  if (min) return width >= Number(min[1]);
-  const max = /\(max-width:\s*([\d.]+)px\)/.exec(query);
-  if (max) return width <= Number(max[1]);
-  return false;
 }
 
 /** jest.setup.ts defaults `window.matchMedia` to a simulated 1280px (desktop) — a test

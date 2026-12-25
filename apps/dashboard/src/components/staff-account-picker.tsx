@@ -13,22 +13,31 @@ import { queryKeys } from "@/lib/query-client";
 import { Services } from "@/services";
 import { STAFF_QUERY_MODULE } from "@/services/modules/staff/staff-constant";
 
-/** The person a step is reassigned to: `userId` is what is sent, `name` is for the chip. */
-export interface PickedAssignee {
+/** The picked person: `userId` is what is sent, `name` is for the chip. */
+export interface PickedStaffAccount {
   userId: string;
   name: string;
 }
 
-export interface AssigneePickerProps {
-  value: PickedAssignee | null;
-  onChange: (value: PickedAssignee | null) => void;
-  /** User ids never offered: the server refuses the request's submitter as an assignee. */
-  excludeUserIds: readonly string[];
+export interface StaffAccountPickerProps {
+  value: PickedStaffAccount | null;
+  onChange: (value: PickedStaffAccount | null) => void;
+  /** The trigger's text, the search box's name, and the message of a search that failed. */
+  labels: { choose: string; search: string; searchFailed: string };
+  /** User ids never offered. */
+  excludeUserIds?: readonly string[];
 }
 
-/** One active staff member with a sign-in, searched through the staff list (`?search=`). */
-export function AssigneePicker({ value, onChange, excludeUserIds }: AssigneePickerProps) {
-  const t = useTranslations("hr");
+const NOBODY: readonly string[] = [];
+
+/** One active staff member with a sign-in, searched through the staff list (`?search=`). For a
+ * field that takes a user id; `StaffPicker` gives a staff id. */
+export function StaffAccountPicker({
+  value,
+  onChange,
+  labels,
+  excludeUserIds = NOBODY,
+}: StaffAccountPickerProps) {
   const tErrors = useTranslations("errors");
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState("");
@@ -46,18 +55,16 @@ export function AssigneePicker({ value, onChange, excludeUserIds }: AssigneePick
 
   return (
     <PickerPopover
-      triggerLabel={t("approvals.reassign.choose")}
+      triggerLabel={labels.choose}
       open={open}
       onOpenChange={setOpen}
-      searchLabel={t("approvals.reassign.search")}
+      searchLabel={labels.search}
       search={input}
       onSearchChange={setInput}
       options={options}
       isLoading={accounts.isPending}
       error={
-        accounts.isError
-          ? resolveErrorMessage(accounts.error, tErrors, t("approvals.reassign.searchFailed"))
-          : null
+        accounts.isError ? resolveErrorMessage(accounts.error, tErrors, labels.searchFailed) : null
       }
       onPick={(userId) => {
         const option = options.find((candidate) => candidate.id === userId);

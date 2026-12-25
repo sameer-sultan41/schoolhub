@@ -35,6 +35,11 @@ export function dayInZone(instant: string, timeZone: string | undefined): string
   return `${part("year")}-${part("month")}-${part("day")}`;
 }
 
+/** Today's `YYYY-MM-DD` in `timeZone` (the browser's when undefined). */
+export function todayInZone(timeZone: string | undefined): string {
+  return dayInZone(new Date().toISOString(), timeZone);
+}
+
 /** How far `timeZone`'s clock is ahead of UTC at a whole-second `instant`. */
 function offsetMs(instant: number, timeZone: string): number {
   const part = partsIn(new Date(instant), timeZone);
