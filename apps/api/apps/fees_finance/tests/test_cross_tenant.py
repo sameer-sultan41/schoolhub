@@ -70,6 +70,7 @@ from apps.fees_finance.tests.factories import (
     posting,
 )
 from apps.fees_finance.tests.online_base import ONLINE_FEATURE, make_account
+from core.files.tests.factories import FileFactory
 from core.tenancy.context import tenant_context
 
 
@@ -147,7 +148,9 @@ class FinanceCrossTenantTests(FeesFinanceAPITestCase):
                 tenant=self.other_tenant, ledger_account=other_expense_account
             )
             self.other_expense = ExpenseFactory(
-                tenant=self.other_tenant, expense_category=self.other_category
+                tenant=self.other_tenant,
+                expense_category=self.other_category,
+                receipt_file=FileFactory(tenant=self.other_tenant),
             )
             self.other_budget = BudgetFactory(
                 tenant=self.other_tenant, ledger_account=other_expense_account
@@ -470,6 +473,11 @@ class FinanceCrossTenantTests(FeesFinanceAPITestCase):
 
     def test_a_foreign_expense_is_not_found(self) -> None:
         response = self.client.get(f"/api/v1/expenses/{self.other_expense.pk}")
+
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+    def test_a_foreign_expense_receipt_is_not_found(self) -> None:
+        response = self.client.get(f"/api/v1/expenses/{self.other_expense.pk}/receipt")
 
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
 

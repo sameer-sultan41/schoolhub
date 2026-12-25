@@ -231,6 +231,9 @@ export const API_ERROR_CODES = [
   // Confirming an applicant upload with nothing at its key yet (409;
   // apps/api/apps/admissions/public/services.py `UploadMissing`); post the file again.
   "upload_missing",
+  // Another module recorded an expense while the school's fees and finance module is off (422;
+  // apps/api/apps/fees_finance/services.py).
+  "finance_disabled",
   // Synthesised by this client when the request never produced an envelope.
   "network_error",
   "server_error",

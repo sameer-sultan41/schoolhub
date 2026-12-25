@@ -2238,6 +2238,132 @@ paths:
               schema:
                 $ref: '#/components/schemas/Application'
           description: ''
+  /api/v1/asset-categories:
+    get:
+      operationId: asset_categories_list
+      description: The tree of asset categories, listed flat; `parent_id` links each
+        to its parent.
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - asset-categories
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedAssetCategoryList'
+          description: ''
+    post:
+      operationId: asset_categories_create
+      description: The tree of asset categories, listed flat; `parent_id` links each
+        to its parent.
+      tags:
+      - asset-categories
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssetCategory'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AssetCategory'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AssetCategory'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssetCategory'
+          description: ''
+  /api/v1/asset-categories/{id}:
+    get:
+      operationId: asset_categories_retrieve
+      description: The tree of asset categories, listed flat; `parent_id` links each
+        to its parent.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this asset category.
+        required: true
+      tags:
+      - asset-categories
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssetCategory'
+          description: ''
+    patch:
+      operationId: asset_categories_partial_update
+      description: The tree of asset categories, listed flat; `parent_id` links each
+        to its parent.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this asset category.
+        required: true
+      tags:
+      - asset-categories
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedAssetCategory'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedAssetCategory'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedAssetCategory'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssetCategory'
+          description: ''
   /api/v1/attendance-corrections:
     get:
       operationId: attendance_corrections_list
@@ -8818,6 +8944,32 @@ paths:
               schema:
                 $ref: '#/components/schemas/Expense'
           description: ''
+  /api/v1/expenses/{id}/receipt:
+    get:
+      operationId: expenses_receipt_retrieve
+      description: '`GET /expenses/{id}/receipt` — a short-lived link to the attached
+        receipt.'
+      summary: Download an expense's receipt
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - expenses
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttachmentDownload'
+          description: ''
+        '404':
+          description: No such expense, or it has no receipt.
   /api/v1/expenses/{id}:approve:
     post:
       operationId: expenses_:approve_create
@@ -12731,6 +12883,42 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Interview'
+          description: ''
+  /api/v1/inventory/settings:
+    get:
+      operationId: inventory_settings_retrieve
+      description: The school's inventory settings, one set for the whole school.
+      summary: Read the inventory settings
+      tags:
+      - inventory
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InventorySettings'
+          description: ''
+    patch:
+      operationId: inventory_settings_partial_update
+      description: The school's inventory settings, one set for the whole school.
+      summary: Change the inventory settings
+      tags:
+      - inventory
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedInventorySettingsUpdate'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InventorySettings'
           description: ''
   /api/v1/issued-certificates:
     get:
@@ -17461,6 +17649,7 @@ paths:
           - fees
           - general
           - hr
+          - inventory
           - library
           - transport
         description: |-
@@ -17469,6 +17658,7 @@ paths:
           * `exams` - Exams
           * `library` - Library
           * `transport` - Transport
+          * `inventory` - Inventory
           * `academic` - Academic
           * `hr` - HR
           * `general` - General
@@ -27575,6 +27765,164 @@ paths:
               schema:
                 $ref: '#/components/schemas/SubscriptionState'
           description: ''
+  /api/v1/suppliers:
+    get:
+      operationId: suppliers_list
+      description: The school's suppliers. One is deactivated through `status`, never
+        deleted.
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - active
+          - inactive
+        description: |-
+          * `active` - Active
+          * `inactive` - Inactive
+      - in: query
+        name: tag
+        schema:
+          type: string
+          enum:
+          - books
+          - electronics
+          - furniture
+          - maintenance
+          - other
+          - stationery
+          - vehicle_workshop
+        description: |-
+          Sells this kind of goods.
+
+          * `stationery` - Stationery
+          * `furniture` - Furniture
+          * `electronics` - Electronics
+          * `books` - Books
+          * `vehicle_workshop` - Vehicle workshop
+          * `maintenance` - Maintenance
+          * `other` - Other
+      tags:
+      - suppliers
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedSupplierList'
+          description: ''
+    post:
+      operationId: suppliers_create
+      description: The school's suppliers. One is deactivated through `status`, never
+        deleted.
+      tags:
+      - suppliers
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Supplier'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Supplier'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Supplier'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Supplier'
+          description: ''
+  /api/v1/suppliers/{id}:
+    get:
+      operationId: suppliers_retrieve
+      description: The school's suppliers. One is deactivated through `status`, never
+        deleted.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this supplier.
+        required: true
+      tags:
+      - suppliers
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Supplier'
+          description: ''
+    patch:
+      operationId: suppliers_partial_update
+      description: The school's suppliers. One is deactivated through `status`, never
+        deleted.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this supplier.
+        required: true
+      tags:
+      - suppliers
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedSupplier'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedSupplier'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedSupplier'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Supplier'
+          description: ''
   /api/v1/teacher-subject-allocations:
     get:
       operationId: teacher_subject_allocations_list
@@ -30573,6 +30921,25 @@ components:
         * `reports_to` - The subject's manager
         * `role` - A holder of a role
         * `any` - Any holder of the approve key
+    ApprovalTier:
+      type: object
+      properties:
+        up_to:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          nullable: true
+          description: 'The highest order total this tier approves. Null on the last
+            tier: any total.'
+        role_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 20
+      required:
+      - role_ids
+      - up_to
     ApproveDecision:
       type: object
       description: '`POST /admission-decisions/{id}:approve`.'
@@ -30630,6 +30997,40 @@ components:
       - amount
       - book_issue_id
       - fine_type
+    AssetCategory:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          maxLength: 100
+        parent_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: Null for a root category.
+        depreciation_rate:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+          nullable: true
+          description: Percent per year.
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - id
+      - name
+      - updated_at
     AttachDocument:
       type: object
       description: '`POST /application-documents`: a confirmed upload attached to
@@ -35125,6 +35526,18 @@ components:
           type: string
           format: uuid
           nullable: true
+        source_module:
+          type: string
+          readOnly: true
+          nullable: true
+          description: Module that raised this, e.g. 'inventory_assets'; null when
+            entered by hand.
+        source_reference:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+          description: Id of the originating record in that module.
         created_at:
           type: string
           format: date-time
@@ -35145,6 +35558,8 @@ components:
       - expense_no
       - gross_amount
       - id
+      - source_module
+      - source_reference
       - status
       - submitted_by
       - updated_at
@@ -37976,6 +38391,41 @@ components:
       - score
       - status
       - updated_at
+    InventorySettings:
+      type: object
+      description: '`GET /inventory/settings`: the effective values, defaults applied.'
+      properties:
+        asset_tag_pattern:
+          type: string
+          readOnly: true
+        po_no_pattern:
+          type: string
+          readOnly: true
+        po_auto_approve_limit:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          readOnly: true
+        po_approval_tiers:
+          type: array
+          items:
+            $ref: '#/components/schemas/ApprovalTier'
+          readOnly: true
+        stock_requests_need_approval:
+          type: boolean
+          readOnly: true
+        default_expense_category_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+      required:
+      - asset_tag_pattern
+      - default_expense_category_id
+      - po_approval_tiers
+      - po_auto_approve_limit
+      - po_no_pattern
+      - stock_requests_need_approval
     InvitationAccept:
       type: object
       properties:
@@ -41297,6 +41747,7 @@ components:
       - exams
       - library
       - transport
+      - inventory
       - academic
       - hr
       - general
@@ -41308,6 +41759,7 @@ components:
         * `exams` - Exams
         * `library` - Library
         * `transport` - Transport
+        * `inventory` - Inventory
         * `academic` - Academic
         * `hr` - HR
         * `general` - General
@@ -41853,6 +42305,27 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ApproverRole'
+        meta:
+          type: object
+          properties:
+            pagination:
+              type: object
+              properties:
+                page:
+                  type: integer
+                page_size:
+                  type: integer
+                total_count:
+                  type: integer
+                total_pages:
+                  type: integer
+    PaginatedAssetCategoryList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/AssetCategory'
         meta:
           type: object
           properties:
@@ -43770,6 +44243,27 @@ components:
                   type: integer
                 total_pages:
                   type: integer
+    PaginatedSupplierList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Supplier'
+        meta:
+          type: object
+          properties:
+            pagination:
+              type: object
+              properties:
+                page:
+                  type: integer
+                page_size:
+                  type: integer
+                total_count:
+                  type: integer
+                total_pages:
+                  type: integer
     PaginatedTeacherAllocationList:
       type: object
       properties:
@@ -44356,6 +44850,35 @@ components:
         review_notes:
           type: string
           readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+    PatchedAssetCategory:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          maxLength: 100
+        parent_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: Null for a root category.
+        depreciation_rate:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+          nullable: true
+          description: Percent per year.
         created_at:
           type: string
           format: date-time
@@ -45316,6 +45839,18 @@ components:
           type: string
           format: uuid
           nullable: true
+        source_module:
+          type: string
+          readOnly: true
+          nullable: true
+          description: Module that raised this, e.g. 'inventory_assets'; null when
+            entered by hand.
+        source_reference:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+          description: Id of the originating record in that module.
         created_at:
           type: string
           format: date-time
@@ -45919,6 +46454,34 @@ components:
           minimum: 0
         anomaly_rules:
           $ref: '#/components/schemas/AnomalyRulesWrite'
+    PatchedInventorySettingsUpdate:
+      type: object
+      description: |-
+        `PATCH /inventory/settings`: any subset of the keys.
+
+        Shapes only; the rules between keys are checked on the locked row
+        (`services.update_inventory_settings`).
+      properties:
+        asset_tag_pattern:
+          type: string
+          maxLength: 100
+        po_no_pattern:
+          type: string
+          maxLength: 100
+        po_auto_approve_limit:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        po_approval_tiers:
+          type: array
+          items:
+            $ref: '#/components/schemas/ApprovalTier'
+        stock_requests_need_approval:
+          type: boolean
+        default_expense_category_id:
+          type: string
+          format: uuid
+          nullable: true
     PatchedLead:
       type: object
       properties:
@@ -47461,6 +48024,50 @@ components:
           default: false
           description: Lower a limit below the school's latest usage snapshot anyway;
             without it that is a 409 limit_below_usage.
+    PatchedSupplier:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          maxLength: 150
+        contact_person:
+          type: string
+          maxLength: 100
+        phone:
+          type: string
+          maxLength: 30
+        email:
+          oneOf:
+          - type: string
+            format: email
+            maxLength: 255
+          - type: string
+            maxLength: 0
+        address:
+          type: string
+        tax_no:
+          type: string
+          maxLength: 50
+        categories:
+          type: array
+          items:
+            $ref: '#/components/schemas/SupplierTagEnum'
+          nullable: true
+          description: What the supplier sells, each value at most once.
+        status:
+          $ref: '#/components/schemas/SupplierStatusEnum'
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
     PatchedTeacherAllocation:
       type: object
       properties:
@@ -54490,6 +55097,81 @@ components:
       - employee_number
       - staff_id
       - staff_name
+    Supplier:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          maxLength: 150
+        contact_person:
+          type: string
+          maxLength: 100
+        phone:
+          type: string
+          maxLength: 30
+        email:
+          oneOf:
+          - type: string
+            format: email
+            maxLength: 255
+          - type: string
+            maxLength: 0
+        address:
+          type: string
+        tax_no:
+          type: string
+          maxLength: 50
+        categories:
+          type: array
+          items:
+            $ref: '#/components/schemas/SupplierTagEnum'
+          nullable: true
+          description: What the supplier sells, each value at most once.
+        status:
+          $ref: '#/components/schemas/SupplierStatusEnum'
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - id
+      - name
+      - updated_at
+    SupplierStatusEnum:
+      enum:
+      - active
+      - inactive
+      type: string
+      description: |-
+        * `active` - Active
+        * `inactive` - Inactive
+    SupplierTagEnum:
+      enum:
+      - stationery
+      - furniture
+      - electronics
+      - books
+      - vehicle_workshop
+      - maintenance
+      - other
+      type: string
+      description: |-
+        * `stationery` - Stationery
+        * `furniture` - Furniture
+        * `electronics` - Electronics
+        * `books` - Books
+        * `vehicle_workshop` - Vehicle workshop
+        * `maintenance` - Maintenance
+        * `other` - Other
     TeacherAllocation:
       type: object
       properties:

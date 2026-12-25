@@ -74,6 +74,7 @@ const CATEGORIES: ApiSchemas["NotificationCategoryEnum"][] = [
   "exams",
   "library",
   "transport",
+  "inventory",
   "academic",
   "general",
   "emergency",
