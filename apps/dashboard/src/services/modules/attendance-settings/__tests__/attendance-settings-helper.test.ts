@@ -1,8 +1,4 @@
-import {
-  buildSettingsChanges,
-  isWholeNumberInRange,
-  settingsToFormValues,
-} from "../attendance-settings-helper";
+import { buildSettingsChanges, settingsToFormValues } from "../attendance-settings-helper";
 import { attendanceSettingsFormSchema } from "../attendance-settings.schema";
 import { attendanceSettings } from "./attendance-settings-fixtures";
 
@@ -41,15 +37,6 @@ describe("attendance-settings-helper", () => {
       lockWindowDays: 0,
       leaveEscalationThresholdDays: 14,
     });
-  });
-
-  it("takes whole numbers in range only", () => {
-    expect(isWholeNumberInRange("0", 0, 7)).toBe(true);
-    expect(isWholeNumberInRange("7", 0, 7)).toBe(true);
-    expect(isWholeNumberInRange("8", 0, 7)).toBe(false);
-    expect(isWholeNumberInRange("", 0, 7)).toBe(false);
-    expect(isWholeNumberInRange("2.5", 0, 7)).toBe(false);
-    expect(isWholeNumberInRange("-1", 0, 7)).toBe(false);
   });
 
   it("holds the form to §19's bounds: lock window 0-7, escalation at least 1", () => {

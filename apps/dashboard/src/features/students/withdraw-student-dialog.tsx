@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type SyntheticEvent } from "react";
+import { useId, useRef, useState, type SyntheticEvent } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
@@ -17,6 +17,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   Button,
+  Checkbox,
   Drawer,
   DrawerContent,
   DrawerDescription,
@@ -34,14 +35,19 @@ import {
 } from "@schoolhub/ui";
 import { LogOut, X } from "lucide-react";
 
+import { useCurrentUser } from "@/hooks/use-current-user";
 import { useIsDesktopShell } from "@/hooks/use-is-desktop-shell";
-import { resolveErrorMessage } from "@/lib/error-message";
+import { foldUnknownFieldErrors, resolveErrorMessage } from "@/lib/error-message";
+import { hasPermission } from "@/lib/permissions";
 import { queryKeys } from "@/lib/query-client";
+import { refusalReason } from "@/lib/refusal-reason";
 import { Services } from "@/services";
+import { CLEARANCE_BLOCKED_REASON } from "@/services/modules/students/students-constant";
 import {
   withdrawFormSchema,
   type WithdrawFormValues,
 } from "@/services/modules/students/students.schema";
+import { LIBRARY_QUERY_MODULE } from "@/services/shared/library";
 
 export interface WithdrawStudentDialogProps {
   open: boolean;
@@ -60,7 +66,13 @@ interface WithdrawTarget {
 
 interface PerStudentFailure extends WithdrawTarget {
   message: string;
+  /** Refused for an uncleared item, which an approver may waive. */
+  isClearanceBlocked: boolean;
 }
+
+const NO_IDS: ReadonlySet<string> = new Set();
+
+const isClearanceBlocked = (error: unknown) => refusalReason(error) === CLEARANCE_BLOCKED_REASON;
 
 /**
  * Mounting contract: the caller must mount this conditionally — a fresh instance per open
@@ -90,6 +102,8 @@ export function WithdrawStudentDialog({
   const tErrors = useTranslations("errors");
   const queryClient = useQueryClient();
   const isDesktop = useIsDesktopShell();
+  const waiveHintId = useId();
+  const { data: currentUser } = useCurrentUser();
 
   const [idsToSubmit, setIdsToSubmit] = useState<WithdrawTarget[]>(
     studentIds.map((id, index) => ({ id, name: studentNames[index] ?? "" })),
@@ -98,6 +112,12 @@ export function WithdrawStudentDialog({
     succeeded: number;
     failed: PerStudentFailure[];
   } | null>(null);
+  // The students the server has refused for clearance; only they are ever sent with a waiver.
+  const [blockedIds, setBlockedIds] = useState(NO_IDS);
+  const [waiveClearance, setWaiveClearance] = useState(false);
+  const canWaive =
+    hasPermission(currentUser, "students.withdrawal.approve") &&
+    idsToSubmit.some(({ id }) => blockedIds.has(id));
 
   // One idempotency key per student, generated once and cached for this dialog
   // instance — reused, never regenerated, when that same student is retried after a
@@ -114,9 +134,11 @@ export function WithdrawStudentDialog({
   // locks the form.
   const isSubmittingRef = useRef(false);
   const keysRef = useRef(new Map<string, string>());
-  function keyFor(id: string): string {
-    if (!keysRef.current.has(id)) keysRef.current.set(id, crypto.randomUUID());
-    return keysRef.current.get(id) as string;
+  // A waiver changes the request, so it takes a key of its own.
+  function keyFor(id: string, waived: boolean): string {
+    const attempt = `${id}:${String(waived)}`;
+    if (!keysRef.current.has(attempt)) keysRef.current.set(attempt, crypto.randomUUID());
+    return keysRef.current.get(attempt) as string;
   }
 
   const form = useForm<WithdrawFormValues>({
@@ -134,11 +156,16 @@ export function WithdrawStudentDialog({
       // arrays the compiler has no way to know stay in lockstep.
       const outcomes = await Promise.all(
         targets.map(async ({ id, name }) => {
+          const waived = canWaive && waiveClearance && blockedIds.has(id);
           try {
             await Services.students.withdrawStudent(
               id,
-              { reason: values.reason, effectiveDate: values.effective_date },
-              keyFor(id),
+              {
+                reason: values.reason,
+                effectiveDate: values.effective_date,
+                waiveClearance: waived,
+              },
+              keyFor(id, waived),
             );
             return { id, name, ok: true as const };
           } catch (error) {
@@ -146,7 +173,13 @@ export function WithdrawStudentDialog({
               id,
               name,
               ok: false as const,
-              message: resolveErrorMessage(error, tErrors, t("withdraw.submitFailed"), "non_field"),
+              message: resolveErrorMessage(
+                foldUnknownFieldErrors(error),
+                tErrors,
+                t("withdraw.submitFailed"),
+                "non_field",
+              ),
+              isClearanceBlocked: isClearanceBlocked(error),
             };
           }
         }),
@@ -163,11 +196,21 @@ export function WithdrawStudentDialog({
         // ["dashboard", ...] prefix — see exit-staff-dialog.tsx's own mutation for the
         // same split.
         void queryClient.invalidateQueries({ queryKey: queryKeys.module("dashboard") });
+        // A withdrawal also suspends the student's library membership.
+        void queryClient.invalidateQueries({ queryKey: queryKeys.module(LIBRARY_QUERY_MODULE) });
       }
       setResult({ succeeded, failed });
       // Narrow to only the ids that still need attention — a retry re-submits just
       // these, reusing each one's cached idempotency key via `keyFor` above.
       setIdsToSubmit(failed.map((failure) => ({ id: failure.id, name: failure.name })));
+      const newlyBlocked = failed.filter(
+        ({ id, isClearanceBlocked: isBlocked }) => isBlocked && !blockedIds.has(id),
+      );
+      if (newlyBlocked.length > 0) {
+        setBlockedIds(new Set([...blockedIds, ...newlyBlocked.map(({ id }) => id)]));
+        // An earlier tick was not given for these students.
+        setWaiveClearance(false);
+      }
       if (failed.length === 0) onOpenChange(false);
     },
   });
@@ -261,6 +304,25 @@ export function WithdrawStudentDialog({
             </FormItem>
           )}
         />
+        {canWaive && (
+          <div className="space-y-1">
+            <label className="flex items-center gap-2 text-sm font-medium">
+              <Checkbox
+                checked={waiveClearance}
+                aria-describedby={waiveHintId}
+                onCheckedChange={(checked) => {
+                  setWaiveClearance(checked === true);
+                }}
+              />
+              {t("withdraw.waiveClearance")}
+            </label>
+            <p id={waiveHintId} className="text-sm text-muted-foreground">
+              {t("withdraw.waiveClearanceHint", {
+                count: idsToSubmit.filter(({ id }) => blockedIds.has(id)).length,
+              })}
+            </p>
+          </div>
+        )}
       </form>
     </Form>
   );

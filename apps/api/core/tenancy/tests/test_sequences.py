@@ -46,3 +46,37 @@ class AllocateNumbersTests(TestCase):
 
         self.assertEqual(value, 3)
         self.assertEqual(self.allocate(1), [4])
+
+    def test_at_least_ahead_of_the_counter_moves_a_whole_batch_forward(self) -> None:
+        with tenant_context(self.tenant.id):
+            values = allocate_numbers(
+                scope="test", series="A", tenant_id=self.tenant.id, count=3, at_least=10
+            )
+
+        self.assertEqual(list(values), [10, 11, 12])
+        self.assertEqual(self.allocate(1), [13])
+
+
+class AllocateNumberTests(TestCase):
+    def setUp(self) -> None:
+        super().setUp()
+        self.tenant = TenantFactory()
+
+    def allocate(self, **options) -> int:
+        with tenant_context(self.tenant.id):
+            return allocate_number(scope="test", series="", tenant_id=self.tenant.pk, **options)
+
+    def test_without_at_least_numbers_run_from_one(self) -> None:
+        self.assertEqual([self.allocate() for _ in range(3)], [1, 2, 3])
+
+    def test_at_least_ahead_of_the_counter_skips_forward(self) -> None:
+        self.assertEqual(self.allocate(), 1)
+
+        self.assertEqual(self.allocate(at_least=10), 10)
+        self.assertEqual(self.allocate(), 11)
+
+    def test_at_least_behind_the_counter_is_ignored(self) -> None:
+        self.assertEqual(self.allocate(at_least=10), 10)
+
+        self.assertEqual(self.allocate(at_least=4), 11)
+        self.assertEqual(self.allocate(), 12)

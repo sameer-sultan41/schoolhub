@@ -11,7 +11,7 @@ import {
   EXPENSE_STATUSES,
 } from "@/services/modules/expenses/expenses-constant";
 import { EXPENSE_STATUS_LABEL_KEY } from "@/features/fees/shared/expense-labels";
-import { filterToPick, pickToFilter } from "@/features/fees/shared/filter-values";
+import { filterToPick, pickToFilter } from "@/lib/filter-values";
 
 /** The URL filter keys this component writes (`EXPENSES_URL_FILTERS`). */
 export interface ExpenseFilterValues {
