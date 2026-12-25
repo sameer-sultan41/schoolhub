@@ -39,7 +39,7 @@ import { FinanceCategoryField } from "./finance-category-field";
 export interface InvoiceFormFieldsProps {
   form: UseFormReturn<PurchaseInvoiceFormValues>;
   record?: PurchaseInvoiceRecord;
-  /** Finance holds a live expense, so everything but the note is fixed. */
+  /** Finance holds a live expense, so nothing can change. */
   isLocked: boolean;
   /** Neither the order nor the settings names one, so finance needs the invoice's own. */
   isCategoryMissing: boolean;
@@ -67,7 +67,7 @@ export function InvoiceFormFields({
   const [amount, note] = useWatch({ control: form.control, name: ["amount", "variance_note"] });
 
   const isOver = isOverReceived(amount, billed);
-  const isNoteShown = isLocked || isNoteAsked || isOver || note !== "";
+  const isNoteShown = note !== "" || (!isLocked && (isNoteAsked || isOver));
   const hasEnded = record !== undefined && !isLocked && record.expense_status !== null;
 
   return (
@@ -166,9 +166,9 @@ export function InvoiceFormFields({
             <FormItem>
               <FormLabel>{t("varianceNote")}</FormLabel>
               <FormControl>
-                <Textarea rows={3} maxLength={VARIANCE_NOTE_MAX} {...field} />
+                <Textarea rows={3} maxLength={VARIANCE_NOTE_MAX} {...field} disabled={isLocked} />
               </FormControl>
-              {isOver && billed && (
+              {!isLocked && isOver && billed && (
                 <FormDescription>
                   {t("varianceHint", { received: formatMoney(locale, billed.received) })}
                 </FormDescription>

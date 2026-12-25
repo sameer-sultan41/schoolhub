@@ -669,7 +669,9 @@ shows the API's refusal.
   order its quantities come from. When someone else received on the order since, the delivery is
   refused: the quantities stay as typed, and Receive returns once the order was read again. So a
   delivery sent before cannot be recorded a second time by one typed over the older order.
-- **Supplier invoices** can change only their note while finance holds a live expense. After a
+- **Supplier invoices** cannot change while finance holds a live expense; Edit then only shows the
+  invoice. A raised amount is sent together with the variance note, even when the note is unchanged.
+  The note field shows once the bills pass the received value or the server asks for it. After a
   rejection or a reversal the invoice is corrected, saved, then sent to finance as its own step.
   A correction can be saved without an expense category; only recording and sending need one.
 - **An invoice whose answer was lost** is looked for among the order's invoices before it is sent

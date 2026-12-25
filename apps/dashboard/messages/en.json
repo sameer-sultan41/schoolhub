@@ -8179,7 +8179,7 @@
           "varianceHint": "With this invoice, the bills pass the {received} received so far.",
           "noteRequired": "Say why the bills exceed the value of the received goods.",
           "netInvalid": "Enter an amount above 0, with up to 2 decimals.",
-          "locked": "Finance already has this invoice, so only the note can change.",
+          "locked": "Finance already has this invoice, so it cannot be changed.",
           "ended": "Finance rejected or reversed this expense. Correct the invoice, save it, then send it to finance again.",
           "outcomeUnknown": "The answer did not arrive, so the invoice may already be recorded. Saving again looks for it first."
         },

@@ -76,7 +76,7 @@ export interface InvoiceFormDialogProps {
 
 /**
  * Records a supplier's bill against the order, or corrects one. While finance holds a live
- * expense for it only the note can change; a correction is sent to finance as its own step.
+ * expense for it nothing can change; a correction is sent to finance as its own step.
  *
  * Mounting contract: the caller mounts this only while it is open, so every open is a fresh form.
  */
@@ -131,7 +131,11 @@ export function InvoiceFormDialog({ order, record, onOpenChange }: InvoiceFormDi
       const saved = await Services.purchaseInvoices.updateInvoice(
         record.id,
         // Against what the form started from, so another user's edit since is not undone.
-        buildInvoiceUpdateInput(values, { ...invoiceToFormValues(record), ...defaultValues }),
+        buildInvoiceUpdateInput(
+          values,
+          { ...invoiceToFormValues(record), ...defaultValues },
+          isNoteAsked,
+        ),
       );
       return { saved, isFound: false };
     },

@@ -394,22 +394,64 @@ describe("the invoice's expense category", () => {
 });
 
 describe("correcting an invoice", () => {
-  it("lets only the note change while finance holds it", async () => {
-    invoices.updateInvoice.mockResolvedValue(invoiceRecord());
-    const user = renderCard({ saved: [invoiceRecord()], permissions: WITH_FINANCE });
+  it("lets nothing change while finance holds it, the note included", async () => {
+    const user = renderCard({
+      saved: [invoiceRecord({ variance_note: "Freight" })],
+      permissions: WITH_FINANCE,
+    });
     await openEdit(user);
 
     expect(screen.getByText(/Finance already has this invoice/)).toBeInTheDocument();
     expect(box("Invoice number")).toBeDisabled();
     expect(box("Net amount")).toBeDisabled();
     expect(screen.getByRole("combobox", { name: "Payment method" })).toBeDisabled();
+    expect(box(NOTE)).toBeDisabled();
+    expect(box(NOTE)).toHaveValue("Freight");
     expect(save()).toBeDisabled();
-    await user.type(box(NOTE), "Agreed by phone");
+  });
+
+  it("sends the stored note again with a raised amount", async () => {
+    const stored = invoiceRecord({
+      amount: "3700.00",
+      expense_status: null,
+      variance_note: "Freight",
+    });
+    invoices.updateInvoice.mockResolvedValue(stored);
+    const user = renderCard({ saved: [stored] });
+    await openEdit(user);
+    await user.clear(box("Net amount"));
+    await user.type(box("Net amount"), "3800");
+    expect(box(NOTE)).toHaveValue("Freight");
     await user.click(save());
 
     await waitFor(() => {
       expect(invoices.updateInvoice).toHaveBeenCalledWith(INVOICE_ID, {
-        variance_note: "Agreed by phone",
+        amount: "3800.00",
+        variance_note: "Freight",
+      });
+    });
+  });
+
+  it("shows the note when only the server asks for it, and then sends it", async () => {
+    const issue = "The order's invoices exceed the value of the received goods. Say why.";
+    const stored = invoiceRecord({ expense_status: null });
+    invoices.updateInvoice
+      .mockRejectedValueOnce(refusal("variance_note", issue))
+      .mockResolvedValue(stored);
+    const user = renderCard({ saved: [stored] });
+    await openEdit(user);
+    await user.clear(box("Net amount"));
+    await user.type(box("Net amount"), "2100");
+    expect(screen.queryByRole("textbox", { name: NOTE })).not.toBeInTheDocument();
+    await user.click(save());
+    expect(await screen.findByText(issue)).toBeInTheDocument();
+    await user.type(box(NOTE), "Freight");
+    await user.click(save());
+
+    await waitFor(() => {
+      expect(invoices.updateInvoice).toHaveBeenLastCalledWith(INVOICE_ID, {
+        amount: "2100.00",
+        variance_note: "Freight",
       });
     });
   });

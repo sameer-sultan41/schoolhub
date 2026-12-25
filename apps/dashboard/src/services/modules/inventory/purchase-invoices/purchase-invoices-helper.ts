@@ -19,7 +19,7 @@ export function toPurchaseInvoiceQueryParams(query: PurchaseInvoiceQuery): Query
   return toInventoryQueryParams(query, { purchase_order_id: query.purchaseOrderId });
 }
 
-/** Whether finance holds a live expense for the invoice: only its note can then change. */
+/** Whether finance holds a live expense for the invoice, which then cannot change. */
 export function hasLiveExpense(invoice: Pick<PurchaseInvoiceRecord, "expense_status">): boolean {
   return (
     invoice.expense_status !== null && !ENDED_EXPENSE_STATUSES.includes(invoice.expense_status)
@@ -110,10 +110,19 @@ export function buildInvoiceInput(
   return { purchase_order_id: purchaseOrderId, ...toInvoiceFields(values) };
 }
 
-/** An edit's PATCH body: only what differs from `initial`, the values the form started from. */
+/**
+ * An edit's PATCH body: only what differs from `initial`, the values the form started from. A raised
+ * amount, or an invoice the server asked a note for, carries the note even when it did not change:
+ * the server does not take the stored one as the reason for a higher amount.
+ */
 export function buildInvoiceUpdateInput(
   values: PurchaseInvoiceFormValues,
   initial: PurchaseInvoiceFormValues,
+  isNoteAsked = false,
 ): PurchaseInvoiceUpdateInput {
-  return changedFields(toInvoiceFields(values), toInvoiceFields(initial));
+  const fields = toInvoiceFields(values);
+  const changes = changedFields(fields, toInvoiceFields(initial));
+  const isRaised = (toHundredths(values.amount) ?? 0n) > (toHundredths(initial.amount) ?? 0n);
+  const isNoteNeeded = fields.variance_note !== "" && (isRaised || isNoteAsked);
+  return isNoteNeeded ? { ...changes, variance_note: fields.variance_note } : changes;
 }

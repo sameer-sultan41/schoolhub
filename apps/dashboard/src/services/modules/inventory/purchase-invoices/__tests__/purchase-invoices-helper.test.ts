@@ -95,6 +95,26 @@ describe("the invoice form's body", () => {
       ),
     ).toEqual({ payment_method: null, variance_note: "" });
   });
+
+  it("sends the unchanged note with a raised amount, or once the server asked for it", () => {
+    const initial = invoiceToFormValues(invoiceRecord({ variance_note: "Freight" }));
+    const raised = { ...initial, amount: "2000.01" };
+    const lowered = { ...initial, amount: "1999.99" };
+
+    expect(buildInvoiceUpdateInput(raised, initial)).toEqual({
+      amount: "2000.01",
+      variance_note: "Freight",
+    });
+    expect(buildInvoiceUpdateInput(lowered, initial)).toEqual({ amount: "1999.99" });
+    expect(buildInvoiceUpdateInput(lowered, initial, true)).toEqual({
+      amount: "1999.99",
+      variance_note: "Freight",
+    });
+    const unexplained = { ...initial, variance_note: "" };
+    expect(
+      buildInvoiceUpdateInput({ ...unexplained, amount: "2000.01" }, unexplained, true),
+    ).toEqual({ amount: "2000.01" });
+  });
 });
 
 describe("the invoice form's schema", () => {
