@@ -14,14 +14,14 @@ const noop = () => undefined;
 interface HarnessProps {
   mutationFn: () => Promise<string>;
   onSuccess?: (result: string) => void;
-  onRefused?: () => void;
+  onError?: (error: unknown) => void;
 }
 
-function Harness({ mutationFn, onSuccess = noop, onRefused }: HarnessProps) {
+function Harness({ mutationFn, onSuccess = noop, onError }: HarnessProps) {
   const { error, failure, isPending, confirm } = useConfirmAction({
     mutationFn,
     onSuccess,
-    onRefused,
+    onError,
     fallbackMessage: FALLBACK,
   });
 
@@ -103,19 +103,15 @@ describe("useConfirmAction", () => {
     expect(onSuccess).not.toHaveBeenCalled();
   });
 
-  it("tells the caller of a refusal, for what somebody else may have changed", async () => {
-    const onRefused = jest.fn();
-    renderWithProviders(
-      <Harness
-        mutationFn={() => Promise.reject(refusal("status", "Already decided."))}
-        onRefused={onRefused}
-      />,
-    );
+  it("hands a refusal to onError as well as showing it", async () => {
+    const failure = refusal("non_field", "The session is closed.");
+    const onError = jest.fn();
+    renderWithProviders(<Harness mutationFn={() => Promise.reject(failure)} onError={onError} />);
 
     await confirmNow();
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("Already decided.");
-    expect(onRefused).toHaveBeenCalledTimes(1);
+    expect(await screen.findByRole("alert")).toHaveTextContent("The session is closed.");
+    expect(onError).toHaveBeenCalledWith(failure);
   });
 
   it("folds a refusal that names a field into the message, as there are no inputs", async () => {

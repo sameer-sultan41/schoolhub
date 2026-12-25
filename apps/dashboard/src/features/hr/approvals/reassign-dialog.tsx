@@ -20,8 +20,9 @@ import { FormDialogLayout } from "@/components/form-dialog-layout";
 import { StaffAccountPicker, type PickedStaffAccount } from "@/components/staff-account-picker";
 import { useLeaveDates } from "@/features/attendance/leave/use-leave-dates";
 import { useFormDialogSubmit } from "@/hooks/use-form-dialog-submit";
+import { HTTP_STATUS_CONFLICT } from "@/lib/constants";
 import { queryKeys } from "@/lib/query-client";
-import { Services, type StaffLeaveRequestRecord } from "@/services";
+import { ApiError, Services, type StaffLeaveRequestRecord } from "@/services";
 import {
   STAFF_LEAVE_NOTE_MAX_LENGTH,
   STAFF_LEAVE_QUERY_MODULE,
@@ -41,8 +42,9 @@ export interface ReassignDialogProps {
 
 /**
  * HR points the current step at another person (`:reassign`), with a required reason the server
- * audits: the way out when an assignee has left or is away. The server refuses the subject and
- * the submitter as assignees; the picker already leaves the submitter out.
+ * audits: the way out when an assignee has left or is away. It names the step level the row
+ * showed; a request that moved on meanwhile is a 409, and the queue reloads. The server refuses
+ * the subject and the submitter as assignees; the picker already leaves the submitter out.
  *
  * Mounting contract: the caller mounts this only while it is open.
  */
@@ -71,6 +73,7 @@ export function ReassignDialog({ request, open, onOpenChange }: ReassignDialogPr
     form,
     mutationFn: (values: StaffLeaveReassignFormValues) =>
       Services.staffLeaveRequests.reassignStaffLeave(request.id, {
+        level: request.current_approval_level,
         assigneeUserId: values.assignee_user_id,
         reason: values.reason,
       }),
@@ -79,6 +82,14 @@ export function ReassignDialog({ request, open, onOpenChange }: ReassignDialogPr
       void queryClient.invalidateQueries({ queryKey: queryKeys.module(STAFF_LEAVE_QUERY_MODULE) });
       toast.success(t("approvals.reassign.done", { name: picked?.name ?? "" }));
       onOpenChange(false);
+    },
+    // The request moved past the step this dialog shows: reload the queue behind it.
+    onError: (error) => {
+      if (error instanceof ApiError && error.status === HTTP_STATUS_CONFLICT) {
+        void queryClient.invalidateQueries({
+          queryKey: queryKeys.module(STAFF_LEAVE_QUERY_MODULE),
+        });
+      }
     },
     fallbackMessage: tCommon("submitFailed"),
   });

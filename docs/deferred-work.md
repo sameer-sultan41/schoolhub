@@ -2814,7 +2814,8 @@ or subject)."` in English, with no plural form, so a count of one is ungrammatic
   - **No lead score band in the lead pipeline (D4).** `leads.lead_score` stays null until AI-ADM-01 ships, so §13.3's score band is left out of the report and lists sort by follow-up date. It is a grouping column to add with the scorer.
   - **Campaign seat fill in the reports is campaign-wide.** A campus-scoped reader sees a school-wide campaign's `seats_filled` across every campus, as the campaign list shows it, because seats belong to the campaign. A per-campus seat target would need a per-campus split of `seats_target` first.
   - **No job enforces the 12-month `notifications`/`delivery_logs` retention** (`database-architecture.md` §5). Applicant notifications have no working cleanup either: `soft_delete_application` would soft-delete their rows with the application (ADR-0042 §8), but no route or job calls it yet, so that cleanup never runs today. When a caller exists, the `delivery_logs` rows under them will still stay until a retention purge, or a hard delete's `ON DELETE CASCADE`, removes them.
-  - **Two concurrent public writes with one `Idempotency-Key` can both run.** `replay_or_execute` is check-then-store, so two requests carrying the same key that arrive together each miss the record and each run `execute()`: the enquiry form (admissions PR D) can store the same enquiry twice. A client retry after a timeout still replays. The follow-up is reserve-then-execute (insert the key first, under its unique constraint) in `core/idempotency/services.py`.
+  - **Two concurrent public writes with one `Idempotency-Key` can both run.** `replay_or_execute` is check-then-store, so two requests carrying the same key that arrive together each miss the record and each run `execute()`: the enquiry form (admissions PR D) can store the same enquiry twice. The same holds for every endpoint behind it, not only admissions. A client retry after a timeout still replays. The follow-up is to reserve the key before executing (insert it first, under its unique constraint) in `core/idempotency/services.py`.
+  - **The interviewer picker can offer a disabled account.** `/staff` carries `user_id` but not whether the account is active, so such a person is listed and `schedule_interview` refuses them. The follow-up is an account-state field or filter on `/staff`.
   - **A chunked or length-less public body is a 400, not a 413.** `json_body` refuses a declared `Content-Length` over the cap with 413, but a request with no `Content-Length` (chunked transfer) is answered 400 instead, so a client cannot tell an oversized body from a malformed one. The browser forms always send a length. The follow-up is to bound the read the same way when the length is absent and answer 413.
   - **The public apply form does not take a campus.** `POST applications` places the application on the campaign's campus, or on none when the campaign spans campuses; staff set it later. A school whose campaigns span campuses may want the parent to choose, which needs a public campus list.
   - **The tracking page reads a 400 on an emailed link as a passing failure.** A `#l=` value the API rejects as malformed (400) shows "could not load" with "Try again", which can never succeed. The follow-up is to treat that 400 like a missing link and show the `noLink` state with its request-link form. Deferred with the reviewer's agreement.
@@ -2864,10 +2865,10 @@ Deliberately not built in the hr-leave plan (decision 16; [`03-modules/hr-leave.
 - **Guarding a session date edit that moves a leave year.** On the `session` basis, editing an academic session's dates after balances exist moves the leave year; the next accrual then opens a second balance for the new `period_start` with the full quota, and the carries of the two periods overwrite each other. `PATCH /hr-settings` refuses a leave year rule change once any balance exists, but a session edit is not guarded: that guard belongs in academics (refuse moving a session's start or end while `leave_balances` hold its period), through a hook hr_leave registers, as the attendance disable guard does.
 - **Effective-dated leave-year switch.** The leave year rule is set once, before the first balance opens; after that `PATCH /hr-settings` refuses a change (422) and support changes it by hand. A switch that takes effect from the next year start (stored with its effective date, the current year closing under the old rule) is not built.
 - **The first-balance race on the leave year lock (out of scope).** The lock checks that no balance exists without locking against accrual, so a `PATCH /hr-settings` that changes the rule can commit in the same moment the first accrual opens a balance under the old rule. The window is one accrual run on the day a school is set up; closing it would mean taking the settings row lock in accrual too.
-- **Concurrent `/hr-settings` saves (PR F).** The settings screen PATCHes the whole object and the route has no ETag / `If-Match` (or `expected_updated_at`) check, so two admins saving at once overwrite each other: the last save wins. A 409 on a stale version would fix it.
-- **A separate confirmation step for year close (PR F).** "Close leave year" starts the job on submit of its one dialog (the last day of the year); there is no second "are you sure" step. The close is idempotent per year and the server refuses a date that is not a leave year's end.
 - Pre-existing (attendance): the student leave submit path passes `uploaded_by=None` for callers other than students and guardians, so a staff account linked to a child can attach another family's `attendance.leave-attachment` file by UUID (L142).
 - **Staff history: changes made outside `PATCH /staff/{id}`.** Designation and department events come from that endpoint's audit rows; a change by import, or before auditing, is not on the timeline.
+- **Concurrent `/hr-settings` saves (PR F).** The settings screen PATCHes the whole object and the route has no ETag / `If-Match` (or `expected_updated_at`) check, so two admins saving at once overwrite each other: the last save wins. A 409 on a stale version would fix it.
+- **A separate confirmation step for year close (PR F).** "Close leave year" starts the job on submit of its one dialog (the last day of the year); there is no second "are you sure" step. The close is idempotent per year and the server refuses a date that is not a leave year's end.
 
 ### PR B (staff leave requests and approval)
 
@@ -2879,11 +2880,6 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
 - **No test of the `IntegrityError` retry in `_apply_approved_staff_leave`.** It needs a real conflicting insert between the read and the write (L140), which a `TestCase` cannot stage without a second connection.
 - **No test of an `on_step_current` callback that writes with `.update()`.** `move_to_next_pending_step` re-reads `decision` after the callback, so it would work, but nothing proves it.
 - **The student submit path reads `days_count` twice.** Harmless; folding the two reads is a cleanup.
-
-### PR E (dashboard, My leave)
-
-- **`Services.hrSettings` has no screen yet.** The read is in place for the configuration screens (PR F).
-- **`useFormDialogSubmit` hides a `non_field` refusal when a field error also matched.** `applyServerFieldErrors` sets the form message only when no field matched, so a 422 carrying both shows the field error alone. Showing both is a change to the shared hook and every form dialog's tests, not to My leave.
 
 ### PR C (reminders, LOP, staff history and reports)
 
@@ -2906,12 +2902,22 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
 - **Coverage head-count and calendar can disagree across campuses (M5).** The department head-count spans every campus, but the working days come from the subject's campus calendar, so a holiday on another campus counts its staff as present. Revisit when a department spans campuses with different calendars at a real school.
 - **Lateness peers include exited staff (M6).** The AI-HRL-01 peer group reads every late mark in the window, so a colleague who has since left still shapes the department norm. Revisit when a school with high staff turnover turns AI-HRL-01 on, or with any change to the peer query.
 
+### PR E (dashboard, My leave)
+
+- **`Services.hrSettings` has no screen yet.** The read is in place for the configuration screens (PR F).
+- **`useFormDialogSubmit` hides a `non_field` refusal when a field error also matched.** `applyServerFieldErrors` sets the form message only when no field matched, so a 422 carrying both shows the field error alone. Showing both is a change to the shared hook and every form dialog's tests, not to My leave.
+
 ### PR G (dashboard: reports, LOP, staff history, AI panels)
 
 - **No flag read for the AI panels.** The API does not tell the dashboard whether `ai.hr-report-summary` or the anomaly detector is on, so each panel hides when its endpoint answers 403 `module_disabled`. The anomaly panel learns this on load. The summary panel offers "Summarize report" once and hides after the first refusal. Revisit when `/auth/me` or `/hr-settings` exposes the school's AI flags: then hide both before any request.
 - **Other job screens still show a raw `job.error` (L153).** PR G fixed the shared `ReportJobPanel` and `useJobFileDownload`. `bulk-import-dialog.tsx`, `broadcast-job-panel.tsx`, the fees settlement and invoice-generation results, `tenant-export-panel.tsx`, and the exams admit-card, report-card and process-results buttons still render `job.error ?? <fixed>`. Some producers write a sentence on purpose (`examinations/tasks._job_error` for an API error), but each falls back to `str(exc)` for any other exception. Revisit with a typed error code on the job that the dashboard maps to a translated message.
 - **The paper dialog lost its shortfall sentence.** `useJobFileDownload` now toasts `questionBanks.paper.failed` for every failed paper job, so the rare "the bank changed after the blueprint was accepted" case reads as a generic failure. The typed error code above would bring the specific message back.
 - **Hoist `PickerPopover` and `RemovableChip` into `components/`.** Both live in `features/communication/messages/`, and `student-picker.tsx`, `staff-picker.tsx` and `staff-account-picker.tsx` in `components/` import them from there. Move them to `components/` and update the importers.
+
+### Review follow-ups (PR #224, ADR-0051)
+
+- **Student leave decisions send no step level.** Student `:approve` and `:reject` use the same step engine (`attendance.services.decide_leave_step`), and the student chain escalates to level 2, so an approver with an out-of-date list can decide the next step. The server parameter (`expected_level`) is in place; the student serializers and the dashboard's student decision call should send `level` the way the staff ones do (ADR-0051). Revisit before student leave goes to a school with two-step escalation.
+- **Policy applicability options are one page of 100.** The leave-policy editor reads campuses, departments and designations with a single `MAX_PAGE_SIZE` page (`services/modules/dashboard/dashboard-service.ts`), so a stored id past the first 100 shows as "Not found (deleted, or not in the first 100)". Fetch every page, or switch these three lists to a searchable picker, when a school has more than 100 of any of them.
 
 ## certificates-documents
 

@@ -2,6 +2,7 @@ import {
   createApplication,
   fetchApplication,
   fetchApplicationPage,
+  fetchBookableApplications,
   reissueApplicationToken,
   reviewApplication,
   submitApplication,
@@ -11,6 +12,7 @@ import {
 
 export const ApplicationsService = {
   fetchApplicationPage,
+  fetchBookableApplications,
   fetchApplication,
   createApplication,
   updateApplication,

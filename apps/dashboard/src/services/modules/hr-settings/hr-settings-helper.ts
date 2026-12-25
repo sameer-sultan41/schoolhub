@@ -19,13 +19,11 @@ export function hrSettingsToFormValues(settings: HrSettings): HrSettingsFormValu
   };
 }
 
-/** The whole object: the server accepts an unchanged leave year from either key (hr-leave §16),
- * and the anomaly rules this screen does not edit go back as they came. "Any approver" clears the
- * school chain (`null`), which falls back to the same single step. */
-export function buildHrSettingsUpdate(
-  values: HrSettingsFormValues,
-  settings: HrSettings,
-): HrSettingsUpdate {
+/** Every field this screen edits: the server accepts an unchanged leave year from either key
+ * (hr-leave §16). The anomaly rules, which it does not edit, are left out so the save neither
+ * overwrites nor revalidates them. "Any approver" clears the school chain (`null`), which falls
+ * back to the same single step. */
+export function buildHrSettingsUpdate(values: HrSettingsFormValues): HrSettingsUpdate {
   return {
     leave_year: { basis: values.basis, start_month: Number(values.start_month) },
     default_leave_approval_chain: values.use_any_approver
@@ -33,6 +31,5 @@ export function buildHrSettingsUpdate(
       : toChainBody(values.default_leave_approval_chain),
     escalation_days: Number(values.escalation_days),
     coverage_min_ratio: Number(values.coverage_min_ratio),
-    anomaly_rules: settings.anomaly_rules,
   };
 }

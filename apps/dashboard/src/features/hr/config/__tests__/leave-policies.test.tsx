@@ -39,6 +39,21 @@ async function renderPolicies() {
   return rendered;
 }
 
+const updatePolicy = mocked(Services.leavePolicies.updateLeavePolicy);
+
+/** A policy naming campus-1 (alive) and dept-gone (deleted), opened for edit. */
+async function openEditWithDeletedDepartment() {
+  fetchPolicyPage.mockResolvedValue(
+    numberedPage([
+      policy({ applicability: { campus_ids: ["campus-1"], department_ids: ["dept-gone"] } }),
+    ]),
+  );
+  const { user } = await renderPolicies();
+  await user.click(screen.getByRole("button", { name: "Edit Teachers' annual leave" }));
+  const dialog = await screen.findByRole("dialog", { name: "Edit leave policy" });
+  return { user, dialog };
+}
+
 async function openAdd(user: Awaited<ReturnType<typeof renderPolicies>>["user"]) {
   await user.click(screen.getByRole("button", { name: "Add policy" }));
   const dialog = await screen.findByRole("dialog", { name: "Add leave policy" });
@@ -141,5 +156,81 @@ describe("Leave policies", () => {
       ),
     ).toBeInTheDocument();
     expect(createPolicy).not.toHaveBeenCalled();
+  });
+
+  it("shows a stored department that no longer exists as a ticked entry, with no departments left", async () => {
+    const { dialog } = await openEditWithDeletedDepartment();
+
+    const deleted = await within(dialog).findByRole("checkbox", {
+      name: "Not found (deleted, or not in the first 100)",
+    });
+    expect(deleted).toBeChecked();
+    expect(within(dialog).getByRole("checkbox", { name: "Main campus" })).toBeChecked();
+  });
+
+  it("says the department list failed to load, rather than showing nothing", async () => {
+    mocked(Services.dashboard.fetchDepartments).mockRejectedValue(new Error("network"));
+    const { dialog } = await openEditWithDeletedDepartment();
+
+    expect(
+      await within(dialog).findByText("Could not load this list. Stored choices are kept."),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).queryByRole("checkbox", {
+        name: "Not found (deleted, or not in the first 100)",
+      }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("shows the deleted entry beside the departments that still exist", async () => {
+    mocked(Services.dashboard.fetchDepartments).mockResolvedValue([
+      { id: "dept-1", name: "Science" },
+    ]);
+    const { dialog } = await openEditWithDeletedDepartment();
+
+    expect(
+      await within(dialog).findByRole("checkbox", {
+        name: "Not found (deleted, or not in the first 100)",
+      }),
+    ).toBeChecked();
+    expect(within(dialog).getByRole("checkbox", { name: "Science" })).not.toBeChecked();
+  });
+
+  it("keeps the deleted department on an unrelated edit", async () => {
+    updatePolicy.mockResolvedValue(policy());
+    const { user, dialog } = await openEditWithDeletedDepartment();
+    await within(dialog).findByRole("checkbox", {
+      name: "Not found (deleted, or not in the first 100)",
+    });
+
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+
+    await waitFor(() => {
+      expect(updatePolicy).toHaveBeenCalledWith(
+        "policy-1",
+        expect.objectContaining({
+          applicability: { campus_ids: ["campus-1"], department_ids: ["dept-gone"] },
+        }),
+      );
+    });
+  });
+
+  it("drops the deleted department once it is unticked", async () => {
+    updatePolicy.mockResolvedValue(policy());
+    const { user, dialog } = await openEditWithDeletedDepartment();
+
+    await user.click(
+      await within(dialog).findByRole("checkbox", {
+        name: "Not found (deleted, or not in the first 100)",
+      }),
+    );
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+
+    await waitFor(() => {
+      expect(updatePolicy).toHaveBeenCalledWith(
+        "policy-1",
+        expect.objectContaining({ applicability: { campus_ids: ["campus-1"] } }),
+      );
+    });
   });
 });

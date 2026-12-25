@@ -68,7 +68,7 @@ export function BulkActionDialog({
       }
       setResults(outcomes);
     },
-    onRefused: invalidate,
+    onError: invalidate,
     fallbackMessage: tCommon("submitFailed"),
   });
 
