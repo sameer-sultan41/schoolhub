@@ -3023,8 +3023,17 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
   sentence links to the order for a user who can open it.
 - **Shared pickers in feature folders.** The staff picker uses `PickerPopover` and `RemovableChip`
   from `features/communication/messages`. Move them to `components/` with `RowIconButton`.
-- **`ReasonDialog` belongs in `components/`.** The asset actions and the fault report import it
-  from `features/fees/shared`. Move it with the shared pickers.
+- **`ReasonDialog` belongs in `components/`.** The asset actions, the fault report and the purchase
+  order page import it from `features/fees/shared`. Move it with the shared pickers. The order page
+  also imports the expense labels from fees and `PortalDownloadButton` from the portal.
+- **Expense categories on purchase orders need `fees.expense.view`.** A store keeper without it cannot
+  choose a category, so an invoice is refused when neither the order nor the settings has one. A
+  names-only category list under an inventory key would fix it.
+- **An idempotency key for order drafts and supplier invoices.** Neither create route takes one. A
+  second Save after a lost answer can write a second draft. An invoice is found by its number instead,
+  but only while its form stays open.
+- **A lost delivery is forgotten when the user leaves the order page.** The page reads the order again,
+  but no longer warns that a delivery may already be recorded.
 - **Three checkbox lists.** `features/inventory/shared/checklist-field.tsx` does what the private
   copies in `features/admissions/campaigns/campaign-target-fields.tsx` and
   `features/communication/audience/audience-fields.tsx` do. Move one to `components/` and use it in all.

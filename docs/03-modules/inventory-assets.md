@@ -524,6 +524,9 @@ shows the API's refusal.
 | `/inventory/stock` | Stock items: server paged, sorted and searched, with status, category, campus and "Low stock" filters kept in the URL. Add with opening stock, and edit |
 | `/inventory/stock/[id]` | One stock item: its balance and average cost, the movement ledger and the purchase history. Edit, deactivate, reactivate, issue, return and transfer |
 | `/inventory/suppliers` | Server-paged list with search, status and tag filters kept in the URL. Add, edit, deactivate and reactivate; no delete |
+| `/inventory/purchase-orders` | Server-paged list with search, status, supplier and campus filters kept in the URL. A new draft opens on its own page |
+| `/inventory/purchase-orders/approvals` | Orders waiting for approval, for holders of the approve key |
+| `/inventory/purchase-orders/[id]` | One order: lines, totals, its next step, deliveries, supplier invoices, and ordered against received against billed |
 | `/inventory/categories` | The category tree. Add, add under, rename, move and set the yearly rate. The parent picker leaves out the category and everything under it |
 | `/inventory/requests` | Everyone's stock requests in the user's reach, with status and campus filters. Approve, reject with a note, and issue all or part of what is owed |
 | `/inventory/adjustments` | Adjustments, write-offs and stock count differences, by item and campus. Ask for one, review it with its resulting balance, approve or reject |
@@ -622,6 +625,20 @@ shows the API's refusal.
 - **Whole lists.** The tree, the role list and the supplier and category lists load every page, up to
   2,000 rows, and say so when they stop there. The asset, staff and stock item pickers show 10 matches and say
   when there may be more.
+- **Order totals** in the form are worked out in hundredths for display and are not sent. An edit
+  sends `lines` only when they changed. Changing the campus asks before it removes the stock lines.
+- **Order actions** show only to their key and from a status that allows them. Approve and reject are
+  hidden from whoever wrote or submitted the order. When nobody can approve, the refusal is shown in
+  full with a pointer to the approval settings.
+- **Receiving** starts each line at what is still owed. A retry after a lost answer reuses the
+  `Idempotency-Key`. An edited or reopened form can be sent only once the order was read again.
+- **Supplier invoices** can change only their note while finance holds a live expense. After a
+  rejection or a reversal the invoice is corrected, saved, then sent to finance as its own step.
+- **An invoice whose answer was lost** is looked for among the order's invoices before it is sent
+  again, because its route takes no `Idempotency-Key`. A new order draft takes none either: the form
+  points to the list instead.
+- **Links between the screens.** A stock item's purchase history links to the order, and the reorder
+  insight to the stock item, each for a viewer who may open it.
 - **Report filters.** Each report offers only the filters it takes, and changing the report clears the
   others. Dates that end before they start are not sent.
 - **A report over the row limit** is replaced by a message with the limit, which offers the export, or

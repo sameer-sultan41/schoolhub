@@ -985,6 +985,11 @@
 - **Mistake.** The dialogs that move stock could be closed or edited while a request was out or after its answer was lost, and the next attempt went out under a new `Idempotency-Key` from an old balance, so the same stock could move twice. The request issue was fixed first and alone; issue, return and transfer had the same fault (inventory PR H, caught twice in review).
 - **Check.** For each write that cannot be undone, try: slow answer then close, lost answer then edit, lost answer then close and reopen. Hold the dialog while it is under way, lock what was sent until an answer comes, and start the next attempt from a fresh read. Use `useLedgerSubmit` (`features/inventory/shared/`), and look for the same fault in every dialog that writes to the same ledger.
 
+### L173. What is known of a lost write outlives the dialog that sent it
+
+- **Mistake.** The receive-goods dialog kept its `Idempotency-Key` and the "may already be recorded" state inside itself. After a lost answer, an edit or a reopen dropped both, and a partial delivery of 4 of 10 could be recorded twice, because the server accepts another 4 of the 6 still owed. An unanswered success also closed whichever dialog was open by then (inventory PR I, caught in review).
+- **Check.** For each write that can be lost, test the cases of L172 and one more, the answer arriving while another dialog is open. Without an idempotency key on the route, look the record up before sending again. Close a dialog by its own opening (`current === dialog`), not by setting the state to `null`.
+
 ## 4. Adding a lesson
 
 1. Number it next (`L14`) and give it a short title that states the rule.
