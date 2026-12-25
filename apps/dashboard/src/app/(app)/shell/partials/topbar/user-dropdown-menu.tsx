@@ -1,19 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import {
-  BetweenHorizontalStart,
-  Coffee,
-  CreditCard,
-  FileText,
-  Globe,
-  Moon,
-  Settings,
-  Shield,
-  User,
-  UserCircle,
-  Users,
-} from "lucide-react";
+import { Globe, Moon, UserCircle } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useTheme } from "next-themes";
 
@@ -36,6 +24,8 @@ import {
   Switch,
 } from "@schoolhub/ui";
 
+import { audienceOf } from "@/components/audience-gate";
+import { Paths } from "@/config/paths";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { useSelectLocale } from "@/hooks/use-select-locale";
 import { SUPPORTED_LOCALES, type SupportedLocale } from "@/lib/locale";
@@ -55,7 +45,8 @@ import { useSignOut } from "@/hooks/use-sign-out";
  * automatically whenever `AvatarImage` has no `src` or fails to load) shows the
  * person's own initials instead, which actually varies per account. `email` is
  * nullable (phone-only accounts exist) — falls back to phone, then to nothing shown.
- * The vendor's "Pro" billing badge is replaced with the user's real role.
+ * The vendor's "Pro" billing badge is replaced with the user's real role, and its profile,
+ * billing and forum links, which had no page behind them, with the one Account link.
  */
 
 /** Metronic's own demo covered 5 unrelated languages with flags; this app ships 2. */
@@ -73,8 +64,14 @@ export function UserDropdownMenu() {
 
   // Distinct from "still loading": an error (e.g. the API unreachable) must not sit on
   // the loading label forever, which reads as a hang rather than a real failure.
-  const displayName = isPending ? "Loading…" : isError ? "Unable to load profile" : user.full_name;
+  const displayName = isPending
+    ? t("profileLoading")
+    : isError
+      ? t("profileLoadFailed")
+      : user.full_name;
   const contact = user?.email ?? user?.phone ?? null;
+  // `/account` is a staff page: `AudienceGate` would send a platform operator back to the console.
+  const isStaff = user !== undefined && audienceOf(user) === "staff";
   const initials = user ? getInitials(user.full_name) : "?";
   const roleLabel = user?.roles.length ? user.roles.map((role) => role.name).join(", ") : null;
   // Same re-signed-on-every-fetch link as staff photos (see lib/helpers.ts) —
@@ -89,13 +86,18 @@ export function UserDropdownMenu() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Avatar
-          data-testid="user-menu-trigger"
-          className="size-9 shrink-0 cursor-pointer rounded-full border-2 border-green-500"
+        <Button
+          variant="ghost"
+          mode="icon"
+          shape="circle"
+          aria-label={t("account")}
+          className="size-9 shrink-0"
         >
-          {avatarUrl ? <AvatarImage src={avatarUrl} alt={displayName} /> : null}
-          <AvatarFallback className="text-xs font-medium">{initials}</AvatarFallback>
-        </Avatar>
+          <Avatar className="size-9 rounded-full border-2 border-green-500">
+            {avatarUrl ? <AvatarImage src={avatarUrl} alt="" /> : null}
+            <AvatarFallback className="text-xs font-medium">{initials}</AvatarFallback>
+          </Avatar>
+        </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent className="w-64" side="bottom" align="end">
         <div className="flex items-center justify-between p-3">
@@ -105,12 +107,7 @@ export function UserDropdownMenu() {
               <AvatarFallback className="text-xs font-medium">{initials}</AvatarFallback>
             </Avatar>
             <div className="flex flex-col">
-              <Link
-                href="/account/home/get-started"
-                className="text-mono text-sm font-semibold hover:text-primary"
-              >
-                {displayName}
-              </Link>
+              <span className="text-mono text-sm font-semibold">{displayName}</span>
               {contact ? (
                 <Link
                   href={user?.email ? `mailto:${user.email}` : `tel:${contact}`}
@@ -130,70 +127,14 @@ export function UserDropdownMenu() {
 
         <DropdownMenuSeparator />
 
-        <DropdownMenuItem asChild>
-          <Link href="/public-profile/profiles/default" className="flex items-center gap-2">
-            <UserCircle />
-            Public Profile
-          </Link>
-        </DropdownMenuItem>
-        <DropdownMenuItem asChild>
-          <Link href="/account/home/user-profile" className="flex items-center gap-2">
-            <User />
-            My Profile
-          </Link>
-        </DropdownMenuItem>
-
-        <DropdownMenuSub>
-          <DropdownMenuSubTrigger className="flex items-center gap-2">
-            <Settings />
-            My Account
-          </DropdownMenuSubTrigger>
-          <DropdownMenuSubContent className="w-48">
-            <DropdownMenuItem asChild>
-              <Link href="/account/home/get-started" className="flex items-center gap-2">
-                <Coffee />
-                Get Started
-              </Link>
-            </DropdownMenuItem>
-            <DropdownMenuItem asChild>
-              <Link href="/account/home/user-profile" className="flex items-center gap-2">
-                <FileText />
-                My Profile
-              </Link>
-            </DropdownMenuItem>
-            <DropdownMenuItem asChild>
-              <Link href="/account/billing/basic" className="flex items-center gap-2">
-                <CreditCard />
-                Billing
-              </Link>
-            </DropdownMenuItem>
-            <DropdownMenuItem asChild>
-              <Link href="/account/security/overview" className="flex items-center gap-2">
-                <Shield />
-                Security
-              </Link>
-            </DropdownMenuItem>
-            <DropdownMenuItem asChild>
-              <Link href="/account/members/teams" className="flex items-center gap-2">
-                <Users />
-                Members & Roles
-              </Link>
-            </DropdownMenuItem>
-            <DropdownMenuItem asChild>
-              <Link href="/account/integrations" className="flex items-center gap-2">
-                <BetweenHorizontalStart />
-                Integrations
-              </Link>
-            </DropdownMenuItem>
-          </DropdownMenuSubContent>
-        </DropdownMenuSub>
-
-        <DropdownMenuItem asChild>
-          <Link href="https://devs.keenthemes.com" className="flex items-center gap-2">
-            <FileText />
-            Dev Forum
-          </Link>
-        </DropdownMenuItem>
+        {isStaff && (
+          <DropdownMenuItem asChild>
+            <Link href={Paths.ACCOUNT} className="flex items-center gap-2">
+              <UserCircle />
+              {t("account")}
+            </Link>
+          </DropdownMenuItem>
+        )}
 
         <DropdownMenuSub>
           <DropdownMenuSubTrigger className="flex items-center gap-2 hover:[&_[data-slot=badge]]:border-input data-[state=open]:[&_[data-slot=badge]]:border-input [&_[data-slot=dropdown-menu-sub-trigger-indicator]]:hidden">
@@ -236,13 +177,13 @@ export function UserDropdownMenu() {
         >
           <Moon />
           <div className="flex grow items-center justify-between gap-2">
-            Dark Mode
+            {t("darkMode")}
             <Switch size="sm" checked={theme === "dark"} onCheckedChange={handleThemeToggle} />
           </div>
         </DropdownMenuItem>
         <div className="mt-1 p-2">
           <Button variant="outline" size="sm" className="w-full" onClick={signOut}>
-            Logout
+            {t("signOut")}
           </Button>
         </div>
       </DropdownMenuContent>

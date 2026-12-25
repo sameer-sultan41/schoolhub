@@ -1,5 +1,5 @@
-import { PortalNotifications } from "@/features/portal/notifications/portal-notifications";
+import { NotificationInbox } from "@/features/notifications/notification-inbox";
 
 export default function PortalNotificationsPage() {
-  return <PortalNotifications />;
+  return <NotificationInbox />;
 }

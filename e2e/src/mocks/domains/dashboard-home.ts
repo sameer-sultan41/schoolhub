@@ -1,6 +1,7 @@
 import { ORG_IDS } from "@/data/factories";
 import { ok, pagedList, paginated } from "../envelope";
 import type { MockModule } from "../router";
+import { AccountStore, notificationsModule } from "./account";
 import { FINISHED_ONBOARDING, onboardingModule } from "./onboarding";
 
 export interface DashboardHomeOptions {
@@ -38,6 +39,8 @@ export function dashboardHomeModule(options: DashboardHomeOptions = {}): MockMod
     // The "Finish setting up" card's read: a school that went live, so the card stays hidden.
     // `onboarding-wizard.spec.ts` registers its own `onboardingModule` over it.
     onboardingModule(FINISHED_ONBOARDING)(api);
+    // The header bell of a user who holds the inbox key; a spec about the inbox seeds its own.
+    notificationsModule(new AccountStore())(api);
     api.get("/students", () =>
       pagedList([{ id: "student-e2e" }], { page_size: 1, total_count: studentTotal }),
     );

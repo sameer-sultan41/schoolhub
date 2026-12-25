@@ -1,4 +1,5 @@
 import type { ApiSchemas } from "@schoolhub/api-client";
+import { AccountStore, type InboxNotification } from "./account";
 
 /**
  * The server's state behind `portalModule` (`./portal`): what a guardian's portal reads and the
@@ -24,7 +25,7 @@ export type PortalVoucher = ApiSchemas["FeeVoucher"];
 export type PortalLeaveType = ApiSchemas["LeaveType"];
 export type PortalLeaveRequest = Mutable<ApiSchemas["LeaveRequest"]>;
 export type PortalNotice = Mutable<ApiSchemas["PortalNotice"]>;
-export type PortalNotification = Mutable<ApiSchemas["Notification"]>;
+export type PortalNotification = InboxNotification;
 export type PreferenceRow = Mutable<ApiSchemas["NotificationPreferenceRow"]>;
 
 /** Stable ids the specs name directly (UUID-shaped, like the real ones). */
@@ -396,7 +397,7 @@ export interface PortalOptions {
   notifications?: PortalNotification[];
 }
 
-export class PortalStore {
+export class PortalStore extends AccountStore {
   readonly children: PortalChild[];
   readonly modules: PortalModules;
   readonly asOf: string;
@@ -409,23 +410,16 @@ export class PortalStore {
   readonly results: PortalResult[];
   readonly admitCards: PortalAdmitCard[];
   readonly notices: PortalNotice[];
-  readonly notifications: PortalNotification[];
   readonly preferences: PreferenceRow[] = buildPreferenceMatrix();
-  /** Ids the guardian opened (`:mark-read`), and the `before` each `:mark-all-read` carried. */
-  readonly markedRead: string[] = [];
-  readonly markAllBefore: (string | undefined)[] = [];
   /** The `Authorization` header each receipt download carried (undefined when it sent none). */
   readonly downloadAuthorizations: (string | undefined)[] = [];
-  /** The password a change must name as the current one. */
-  readonly password = "current-secret-1";
-  /** The bodies of every accepted `POST /auth/change-password`. */
-  readonly passwordChanges: { current_password: string; new_password: string }[] = [];
   /** The bodies of every `POST /leave-requests` the stub accepted. */
   readonly leaveSubmissions: Record<string, unknown>[] = [];
   /** Notices acknowledged (`:acknowledge`). */
   readonly acknowledged: string[] = [];
 
   constructor(options: PortalOptions = {}) {
+    super(options.notifications);
     this.children = options.children ?? [AYESHA, BILAL];
     this.modules = options.modules ?? ALL_PORTAL_MODULES_ON;
     this.asOf = options.asOf ?? PORTAL_AS_OF;
@@ -438,11 +432,6 @@ export class PortalStore {
     this.results = options.results ?? [];
     this.admitCards = options.admitCards ?? [];
     this.notices = options.notices ?? [];
-    this.notifications = options.notifications ?? [];
-  }
-
-  unreadCount(): number {
-    return this.notifications.filter((row) => row.read_at === null).length;
   }
 
   /** `GET /parent-portal/dashboard`: the cards are the seeded children's own. */
@@ -454,29 +443,6 @@ export class PortalStore {
       unread_threads: this.modules.communication ? 0 : null,
       modules: this.modules,
     };
-  }
-
-  /** Stamps one row read; `undefined` for an id that is not in the inbox. */
-  markRead(id: string): string | undefined {
-    const row = this.notifications.find((candidate) => candidate.id === id);
-    if (!row) return undefined;
-    this.markedRead.push(id);
-    row.read_at ??= new Date().toISOString();
-    return row.read_at;
-  }
-
-  /** Marks every unread row created at or before `before` (default: now); returns how many. */
-  markAllRead(before: string | undefined): number {
-    this.markAllBefore.push(before);
-    const cutoff = before === undefined ? Number.POSITIVE_INFINITY : Date.parse(before);
-    let marked = 0;
-    for (const row of this.notifications) {
-      if (row.read_at === null && Date.parse(row.created_at) <= cutoff) {
-        row.read_at = new Date().toISOString();
-        marked += 1;
-      }
-    }
-    return marked;
   }
 
   /** Records the caller's acknowledgment; `false` for a notice that is not theirs to read. */

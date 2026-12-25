@@ -51,6 +51,13 @@ caught were fixed in the same pass: `sidebar.tsx`'s root and the mobile `SheetBo
 `window` keydown listener for Ctrl/Cmd+B that calls the same `storeOption` toggle
 `sidebar-header.tsx`'s button already used.
 
+**Chunk 4 (done): vendor demo content removed.** The header's sample notifications, chat,
+search and apps panels, the user menu's links to pages that don't exist, the vendor footer, the
+home page's date picker and the sample images are gone. The header now has a bell with the
+viewer's real unread count (`/notifications`), the user menu links to `/account` (change
+password), and unknown addresses get a not-found page. The sidebar entries with no page behind
+them (`menu-config.ts`) are still to be removed.
+
 ## Decisions
 
 - **Port, don't vendor.** [`packages/ui/AGENTS.md`](../packages/ui/AGENTS.md) (formerly root `AGENTS.md` §0d). Metronic's actual Demo1 source lives at
