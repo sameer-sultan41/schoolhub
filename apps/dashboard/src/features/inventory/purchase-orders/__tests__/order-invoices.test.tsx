@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { PermissionKey } from "@schoolhub/types";
+import { toast } from "sonner";
 
 import { refusal, submitTwice } from "@/features/inventory/assets/__tests__/assets-support";
 import { Services, type PurchaseInvoiceRecord, type PurchaseOrderRecord } from "@/services";
@@ -22,7 +23,13 @@ import { USER_LOADED, UserLoaded } from "@/test-fixtures/user-loaded";
 import { renderWithProviders, setUrl } from "@/test-utils";
 
 import { OrderInvoicesCard } from "../order-invoices-card";
-import { financeOff, ORDER_VIEWER, PURCHASER, stubOrderReads } from "./purchase-orders-support";
+import {
+  financeOff,
+  lostAnswer,
+  ORDER_VIEWER,
+  PURCHASER,
+  stubOrderReads,
+} from "./purchase-orders-support";
 
 jest.mock("next/navigation", () => {
   const testUtils = jest.requireActual<{ createNavigationMock: () => unknown }>("@/test-utils");
@@ -209,6 +216,101 @@ describe("recording an invoice", () => {
   });
 });
 
+describe("an invoice whose answer was lost", () => {
+  const found = "Invoice INV-9 was already recorded. Check its details in the list.";
+  const unknown = /Saving again looks for it first/;
+  const warning = jest.mocked(toast.warning);
+
+  it("is said to be recorded when the order's invoices hold it", async () => {
+    invoices.createInvoice.mockRejectedValue(lostAnswer());
+    const user = renderCard();
+    await fillInvoice(user);
+    invoices.findRecordedInvoice.mockResolvedValueOnce(invoiceRecord());
+    invoices.fetchInvoicePage.mockResolvedValue(onePage([invoiceRecord()]));
+    await user.click(save());
+
+    await waitFor(() => {
+      expect(warning).toHaveBeenCalledWith(found);
+    });
+    expect(invoices.findRecordedInvoice).toHaveBeenCalledWith(ORDER_ID, "INV-9");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(await screen.findByText("INV-9")).toBeInTheDocument();
+  });
+
+  it("is looked for before a retry, which asks for no note and sends nothing", async () => {
+    invoices.createInvoice.mockRejectedValue(lostAnswer());
+    invoices.findRecordedInvoice
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValueOnce(invoiceRecord());
+    const user = renderCard();
+    await fillInvoice(user, "3604");
+    // The match counts the first copy from now on.
+    jest
+      .mocked(Services.purchaseOrders.fetchPurchaseOrderMatch)
+      .mockResolvedValue(matchRecord({ billed: "3604.00", received_not_billed: "0.00" }));
+    await user.click(save());
+    expect(await screen.findByText(unknown)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(Services.purchaseOrders.fetchPurchaseOrderMatch).toHaveBeenCalledTimes(2);
+    });
+    expect(screen.queryByRole("textbox", { name: NOTE })).not.toBeInTheDocument();
+
+    await user.click(save());
+    await waitFor(() => {
+      expect(warning).toHaveBeenCalledWith(found);
+    });
+    expect(invoices.createInvoice).toHaveBeenCalledTimes(1);
+  });
+
+  it("is looked for under its first number after the number was changed", async () => {
+    invoices.createInvoice.mockRejectedValue(lostAnswer());
+    invoices.findRecordedInvoice
+      .mockResolvedValueOnce(undefined)
+      .mockResolvedValueOnce(invoiceRecord());
+    const user = renderCard();
+    await fillInvoice(user);
+    await user.click(save());
+    await screen.findByText(unknown);
+    await user.type(box("Invoice number"), "-B");
+    await user.click(save());
+
+    await waitFor(() => {
+      expect(warning).toHaveBeenCalledWith(found);
+    });
+    expect(invoices.findRecordedInvoice).toHaveBeenLastCalledWith(ORDER_ID, "INV-9");
+    expect(invoices.createInvoice).toHaveBeenCalledTimes(1);
+  });
+
+  it("is sent again when it was not recorded", async () => {
+    invoices.createInvoice.mockRejectedValueOnce(lostAnswer()).mockResolvedValue(invoiceRecord());
+    const user = renderCard();
+    await fillInvoice(user);
+    await user.click(save());
+    await screen.findByText(unknown);
+    await user.click(save());
+
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+    expect(invoices.createInvoice).toHaveBeenCalledTimes(2);
+    expect(warning).not.toHaveBeenCalled();
+  });
+
+  it("shows in the list once the form is closed on a save still out", async () => {
+    invoices.createInvoice.mockReturnValue(new Promise(() => undefined));
+    const user = renderCard();
+    await fillInvoice(user);
+    await user.click(save());
+    await waitFor(() => {
+      expect(invoices.createInvoice).toHaveBeenCalled();
+    });
+    invoices.fetchInvoicePage.mockResolvedValue(onePage([invoiceRecord()]));
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+
+    expect(await screen.findByText("INV-9")).toBeInTheDocument();
+  });
+});
+
 describe("the invoice's expense category", () => {
   it("is required when neither the order nor the settings name one", async () => {
     invoices.createInvoice.mockResolvedValue(invoiceRecord());
@@ -318,6 +420,20 @@ describe("correcting an invoice", () => {
   });
 });
 
+it("corrects an invoice past the received value without asking for a note again", async () => {
+  // The API asks only when the amount or the note changes.
+  const stored = invoiceRecord({ amount: "9000.00", expense_status: null, variance_note: "" });
+  invoices.updateInvoice.mockResolvedValue(stored);
+  const user = renderCard({ saved: [stored] });
+  await openEdit(user);
+  await pick(user, "Payment method", "Cash");
+  await user.click(save());
+
+  await waitFor(() => {
+    expect(invoices.updateInvoice).toHaveBeenCalledWith(INVOICE_ID, { payment_method: "cash" });
+  });
+});
+
 describe("the invoices list", () => {
   const send = { name: "Send INV-9 to finance" };
 
@@ -334,6 +450,9 @@ describe("the invoices list", () => {
     expect(dialog.getByText(/a new expense of 2,340.00/)).toBeInTheDocument();
     await user.click(dialog.getByRole("button", { name: "Send to finance" }));
     expect(await dialog.findByText("Choose an expense category.")).toBeInTheDocument();
+    await waitFor(() => {
+      expect(invoices.fetchInvoicePage).toHaveBeenCalledTimes(2);
+    });
 
     invoices.fetchInvoicePage.mockResolvedValue(onePage([invoiceRecord()]));
     await user.click(dialog.getByRole("button", { name: "Send to finance" }));

@@ -30,6 +30,7 @@ export function SendInvoiceDialog({ invoice, onOpenChange }: SendInvoiceDialogPr
       toast.success(t("done", { number }));
       onOpenChange(false);
     },
+    onError: invalidateInvoices,
     fallbackMessage: tCommon("submitFailed"),
   });
 

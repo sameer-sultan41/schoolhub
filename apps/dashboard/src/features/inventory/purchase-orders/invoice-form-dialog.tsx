@@ -6,6 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
+import { Alert, AlertDescription } from "@schoolhub/ui";
 
 import { FormDialogLayout } from "@/components/form-dialog-layout";
 import { useFreshForm } from "@/features/inventory/shared/use-fresh-form";
@@ -40,6 +41,7 @@ import {
 } from "@/services/modules/inventory/purchase-invoices/purchase-invoices.schema";
 import { INVENTORY_QUERY_MODULE } from "@/services/shared/inventory";
 import { InvoiceFormFields } from "./invoice-form-fields";
+import { useCreateInvoice } from "./use-create-invoice";
 import { useInvalidateInvoices } from "./use-invalidate-invoices";
 import { useOrderMatch } from "./use-order-match";
 
@@ -88,9 +90,14 @@ export function InvoiceFormDialog({ order, record, onOpenChange }: InvoiceFormDi
   const [isUploading, setIsUploading] = useState(false);
   /** The server asked for the note although the figures shown here did not. */
   const [isNoteAsked, setIsNoteAsked] = useState(false);
+  const { create, hasLostAnswer } = useCreateInvoice(order.id);
   const isLocked = record !== undefined && hasLiveExpense(record);
   const isCategoryRequired = useIsCategoryRequired(order) && !isLocked;
-  const billed = useMemo(() => billedWithout(match.data, record), [match.data, record]);
+  // After a lost answer the match may count this very invoice, so the server alone asks for the note.
+  const billed = useMemo(
+    () => (hasLostAnswer ? undefined : billedWithout(match.data, record)),
+    [hasLostAnswer, match.data, record],
+  );
 
   const schema = useMemo(
     () =>
@@ -104,27 +111,28 @@ export function InvoiceFormDialog({ order, record, onOpenChange }: InvoiceFormDi
           amountInvalid: t("form.amountInvalid"),
           noteRequired: t("purchaseOrders.invoices.form.noteRequired"),
         },
-        { today, isCategoryRequired, billed },
+        { today, isCategoryRequired, billed, stored: record },
       ),
-    [t, tCommon, today, isCategoryRequired, billed],
+    [t, tCommon, today, isCategoryRequired, billed, record],
   );
   const form = useForm<PurchaseInvoiceFormValues>({
     resolver: zodResolver(schema),
     defaultValues: record ? invoiceToFormValues(record) : defaultInvoiceFormValues(),
   });
   useFreshForm({ form, record, toValues: invoiceToFormValues });
-  const { isDirty, defaultValues } = form.formState;
+  const { isDirty, defaultValues, submitCount } = form.formState;
 
   const { handleSubmit, formError, isPending } = useFormDialogSubmit({
     form,
-    mutationFn: (values: PurchaseInvoiceFormValues) =>
-      record
-        ? Services.purchaseInvoices.updateInvoice(
-            record.id,
-            // Against what the form started from, so another user's edit since is not undone.
-            buildInvoiceUpdateInput(values, { ...invoiceToFormValues(record), ...defaultValues }),
-          )
-        : Services.purchaseInvoices.createInvoice(buildInvoiceInput(order.id, values)),
+    mutationFn: async (values: PurchaseInvoiceFormValues) => {
+      if (!record) return create(buildInvoiceInput(order.id, values));
+      const saved = await Services.purchaseInvoices.updateInvoice(
+        record.id,
+        // Against what the form started from, so another user's edit since is not undone.
+        buildInvoiceUpdateInput(values, { ...invoiceToFormValues(record), ...defaultValues }),
+      );
+      return { saved, isFound: false };
+    },
     knownFields: () => [
       ...PURCHASE_INVOICE_ERROR_FIELDS,
       // Shown below once it is refused.
@@ -132,8 +140,13 @@ export function InvoiceFormDialog({ order, record, onOpenChange }: InvoiceFormDi
       // The category has no input for a viewer who cannot read finance's list.
       ...(finance.query.data ? ["expense_category_id"] : []),
     ],
-    onSuccess: (saved) => {
+    onSuccess: ({ saved, isFound }) => {
       invalidateInvoices();
+      if (isFound) {
+        toast.warning(t("purchaseOrders.invoices.found", { number: saved.invoice_no }));
+        onOpenChange(false);
+        return;
+      }
       const isSent = !record && saved.expense_status !== null;
       toast.success(
         t(isSent ? "purchaseOrders.invoices.savedAndSent" : "purchaseOrders.invoices.saved", {
@@ -145,16 +158,22 @@ export function InvoiceFormDialog({ order, record, onOpenChange }: InvoiceFormDi
     onError: (error) => {
       if (error instanceof ApiError && "variance_note" in error.fieldErrors()) {
         setIsNoteAsked(true);
-        void match.refetch();
       }
+      invalidateInvoices();
     },
     fallbackMessage: tCommon("submitFailed"),
   });
 
+  function handleOpenChange(open: boolean) {
+    // A save may still be out, or its answer lost: the list behind shows whether it was recorded.
+    if (!open && submitCount > 0) invalidateInvoices();
+    onOpenChange(open);
+  }
+
   return (
     <FormDialogLayout
       open
-      onOpenChange={onOpenChange}
+      onOpenChange={handleOpenChange}
       title={
         record
           ? t("purchaseOrders.invoices.form.editTitle", { number: record.invoice_no })
@@ -167,6 +186,11 @@ export function InvoiceFormDialog({ order, record, onOpenChange }: InvoiceFormDi
       submittingLabel={tCommon("saving")}
       submitDisabled={isUploading || (record !== undefined && !isDirty)}
     >
+      {hasLostAnswer && (
+        <Alert variant="warning" appearance="light">
+          <AlertDescription>{t("purchaseOrders.invoices.form.outcomeUnknown")}</AlertDescription>
+        </Alert>
+      )}
       <InvoiceFormFields
         form={form}
         record={record}

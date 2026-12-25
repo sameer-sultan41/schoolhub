@@ -96,6 +96,7 @@ export function inventoryServicesMock() {
     ],
     purchaseInvoices: [
       "fetchInvoicePage",
+      "findRecordedInvoice",
       "createInvoice",
       "updateInvoice",
       "sendInvoiceToFinance",

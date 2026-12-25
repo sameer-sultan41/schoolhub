@@ -26,6 +26,11 @@ export function hasLiveExpense(invoice: Pick<PurchaseInvoiceRecord, "expense_sta
   );
 }
 
+/** Whether two numbers are one to the API, which ignores case. */
+export function isSameInvoiceNo(left: string, right: string): boolean {
+  return left.trim().toLowerCase() === right.trim().toLowerCase();
+}
+
 /** What the order's other invoices bill, and the value of what it received. */
 export interface BilledSoFar {
   others: string;

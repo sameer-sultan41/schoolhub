@@ -1,9 +1,9 @@
-import { fetchPage, type ApiSchemas } from "@schoolhub/api-client";
+import { fetchPage, MAX_PAGE_SIZE, type ApiSchemas } from "@schoolhub/api-client";
 import type { Page } from "@schoolhub/types";
 
 import { apiClient } from "@/lib/auth";
 import { endpoints } from "@/services/endpoints";
-import { toPurchaseInvoiceQueryParams } from "./purchase-invoices-helper";
+import { isSameInvoiceNo, toPurchaseInvoiceQueryParams } from "./purchase-invoices-helper";
 import type {
   PurchaseInvoiceInput,
   PurchaseInvoiceQuery,
@@ -22,6 +22,19 @@ export async function fetchInvoicePage(
   return fetchPage<PurchaseInvoiceRecord>(apiClient, paths.list, {
     query: toPurchaseInvoiceQueryParams(query),
   });
+}
+
+/** The order's live invoice of that number, if one is recorded. */
+export async function findRecordedInvoice(
+  purchaseOrderId: string,
+  invoiceNo: string,
+): Promise<PurchaseInvoiceRecord | undefined> {
+  const { items } = await fetchInvoicePage({
+    purchaseOrderId,
+    search: invoiceNo,
+    pageSize: MAX_PAGE_SIZE,
+  });
+  return items.find((invoice) => isSameInvoiceNo(invoice.invoice_no, invoiceNo));
 }
 
 /** Records a bill; with finance on, it becomes a submitted expense. */

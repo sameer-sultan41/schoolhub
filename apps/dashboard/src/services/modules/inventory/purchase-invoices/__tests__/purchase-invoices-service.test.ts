@@ -41,6 +41,18 @@ describe("purchase-invoices-service", () => {
     });
   });
 
+  it("finds an order's invoice by its whole number, in any case", async () => {
+    const wanted = { id: INVOICE_ID, invoice_no: "inv-9" };
+    mockGet.mockResolvedValue({ data: [{ id: "other", invoice_no: "INV-90" }, wanted], meta: {} });
+    const { findRecordedInvoice } = await service();
+
+    await expect(findRecordedInvoice("order-1", "INV-9")).resolves.toEqual(wanted);
+    await expect(findRecordedInvoice("order-1", "INV")).resolves.toBeUndefined();
+    expect(mockGet).toHaveBeenNthCalledWith(1, "/purchase-invoices", {
+      query: expect.objectContaining({ purchase_order_id: "order-1", search: "INV-9" }) as unknown,
+    });
+  });
+
   it("records, corrects and sends an invoice to finance", async () => {
     const { createInvoice, sendInvoiceToFinance, updateInvoice } = await service();
     const input = {

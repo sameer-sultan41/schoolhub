@@ -5,6 +5,7 @@ import { Regex } from "@/lib/regex";
 import { toHundredths } from "@/services/shared/hundredths";
 import { PURCHASE_INVOICE_NO_MAX, VARIANCE_NOTE_MAX } from "./purchase-invoices-constant";
 import { isOverReceived, type BilledSoFar } from "./purchase-invoices-helper";
+import type { PurchaseInvoiceRecord } from "./purchase-invoices-type";
 
 /** The invoice form's messages, passed in translated. */
 export type PurchaseInvoiceFormMessages = Record<
@@ -35,12 +36,14 @@ export interface PurchaseInvoiceFormRules {
   isCategoryRequired: boolean;
   /** The order's other bills against what it received; unknown while the match loads. */
   billed: BilledSoFar | undefined;
+  /** The invoice being corrected: the API asks for the note again only when one of these changes. */
+  stored?: Pick<PurchaseInvoiceRecord, "amount" | "variance_note">;
 }
 
 /** The invoice form's schema, with the API's own field names. `""` is none. */
 export function createPurchaseInvoiceFormSchema(
   messages: PurchaseInvoiceFormMessages,
-  { today, isCategoryRequired, billed }: PurchaseInvoiceFormRules,
+  { today, isCategoryRequired, billed, stored }: PurchaseInvoiceFormRules,
 ) {
   return z
     .object({
@@ -72,7 +75,11 @@ export function createPurchaseInvoiceFormSchema(
       variance_note: z.string().trim().max(VARIANCE_NOTE_MAX, messages.tooLong),
     })
     .superRefine((values, context) => {
-      if (values.variance_note === "" && isOverReceived(values.amount, billed)) {
+      const isNoteChecked =
+        !stored ||
+        (stored.variance_note ?? "") !== values.variance_note ||
+        toHundredths(stored.amount) !== toHundredths(values.amount);
+      if (isNoteChecked && values.variance_note === "" && isOverReceived(values.amount, billed)) {
         context.addIssue({
           code: "custom",
           path: ["variance_note"],

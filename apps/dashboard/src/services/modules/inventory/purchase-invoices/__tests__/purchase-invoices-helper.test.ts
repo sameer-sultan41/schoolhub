@@ -136,6 +136,21 @@ describe("the invoice form's schema", () => {
     expect(issues({ amount: "1604.01", variance_note: "Freight" })).toEqual([]);
   });
 
+  it("asks for a correction's note only when the amount or the note changes", () => {
+    const stored = { amount: "1700.00", variance_note: "Freight" };
+    const over = { amount: "1700", variance_note: "Freight" };
+
+    expect(issues({ ...over, invoice_no: "INV-10" }, { stored })).toEqual([]);
+    expect(issues({ ...over, variance_note: "" }, { stored })).toEqual([
+      "variance_note: noteRequired",
+    ]);
+    const unexplained = { ...stored, variance_note: "" };
+    expect(issues({ ...over, variance_note: "" }, { stored: unexplained })).toEqual([]);
+    expect(issues({ amount: "1701", variance_note: "" }, { stored: unexplained })).toEqual([
+      "variance_note: noteRequired",
+    ]);
+  });
+
   it("asks for a category only when nothing else names one", () => {
     expect(issues({ amount: "100" })).toEqual([]);
     expect(issues({ amount: "100" }, { isCategoryRequired: true })).toEqual([
