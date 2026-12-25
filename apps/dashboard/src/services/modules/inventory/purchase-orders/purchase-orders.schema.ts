@@ -103,18 +103,20 @@ export type PurchaseOrderFormValues = z.infer<ReturnType<typeof createPurchaseOr
 export type PurchaseOrderLineFormValues = PurchaseOrderFormValues["lines"][number];
 
 /** The receive form's messages, passed in translated. */
-export type ReceiveFormMessages = Record<
+export interface ReceiveFormMessages extends Record<
   | "tooLong"
   | "dateInvalid"
   | "future"
   | "beforeOrdered"
   | "quantityInvalid"
   | "assetQuantityInvalid"
-  | "overRemaining"
   | "nothingReceived"
   | "tooManyAssets",
   string
->;
+> {
+  /** Names what is still to come: the error takes the place of the field's own hint. */
+  overRemaining: (line: { line_id: string; remaining: string }) => string;
+}
 
 export const RECEIVE_FORM_MESSAGE_KEYS: ReceiveFormMessages = {
   tooLong: "tooLong",
@@ -123,7 +125,7 @@ export const RECEIVE_FORM_MESSAGE_KEYS: ReceiveFormMessages = {
   beforeOrdered: "beforeOrdered",
   quantityInvalid: "quantityInvalid",
   assetQuantityInvalid: "assetQuantityInvalid",
-  overRemaining: "overRemaining",
+  overRemaining: () => "overRemaining",
   nothingReceived: "nothingReceived",
   tooManyAssets: "tooManyAssets",
 };
@@ -180,7 +182,7 @@ export function createReceiveFormSchema(
         }
         if (quantity > (toHundredths(line.remaining) ?? 0n)) {
           isWellFormed = false;
-          refuse(index, messages.overRemaining);
+          refuse(index, messages.overRemaining(line));
           continue;
         }
         received += quantity;

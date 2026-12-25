@@ -31,7 +31,10 @@ export function createStockRequestFormSchema(messages: StockRequestFormMessages)
 }
 export type StockRequestFormValues = z.infer<ReturnType<typeof createStockRequestFormSchema>>;
 
-export type IssueFormMessages = Record<"quantityInvalid" | "overOwed" | "nothingToIssue", string>;
+export interface IssueFormMessages extends Record<"quantityInvalid" | "nothingToIssue", string> {
+  /** Names what is owed: the error takes the place of the field's own hint. */
+  overOwed: (line: { owed: string; unit: string }) => string;
+}
 
 /** The issue form's schema: a line may be blank or zero, but not all of them. */
 export function createIssueFormSchema(messages: IssueFormMessages) {
@@ -53,9 +56,13 @@ export function createIssueFormSchema(messages: IssueFormMessages) {
                 messages.quantityInvalid,
               ),
           })
-          .refine((line) => (toHundredths(line.quantity) ?? 0) <= (toHundredths(line.owed) ?? 0), {
-            path: ["quantity"],
-            message: messages.overOwed,
+          .superRefine((line, context) => {
+            if ((toHundredths(line.quantity) ?? 0n) <= (toHundredths(line.owed) ?? 0n)) return;
+            context.addIssue({
+              code: "custom",
+              path: ["quantity"],
+              message: messages.overOwed(line),
+            });
           }),
       )
       .refine(

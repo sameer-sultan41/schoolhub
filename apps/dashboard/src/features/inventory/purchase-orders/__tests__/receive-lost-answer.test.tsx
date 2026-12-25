@@ -293,7 +293,10 @@ it("leaves a form opened since on screen when the earlier delivery is recorded l
   record();
   expect(await screen.findByText(/The delivery sent before is now recorded/)).toBeInTheDocument();
   expect(field("Delivery note number")).toHaveValue("DN-79");
-  expect(field("A4 paper")).toHaveAccessibleDescription(/6 ream still to come/);
+  // The form still holds all ten, which is too much by now, and the error says what is left.
+  await waitFor(() => {
+    expect(field("A4 paper")).toHaveAccessibleDescription("Only 6 ream still to come.");
+  });
   expect(button("Receive")).toBeEnabled();
 
   // The form told the user what changed, so it now stands on the order as read since.
@@ -355,9 +358,8 @@ it("keeps the quantities typed over an order that somebody else received on sinc
   expect(await screen.findByText(/^The order changed since you opened/)).toBeInTheDocument();
   expect(field("A4 paper")).toHaveValue("4");
   await waitFor(() => {
-    expect(field("A4 paper")).toHaveAccessibleDescription(/2 ream still to come/);
+    expect(field("A4 paper")).toHaveAccessibleDescription("Only 2 ream still to come.");
   });
-  expect(await screen.findByText("This is more than is still to come.")).toBeInTheDocument();
   expect(keys()).toHaveLength(1);
 
   await user.clear(field("A4 paper"));
