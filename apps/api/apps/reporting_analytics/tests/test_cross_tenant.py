@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from apps.fees_finance.tests.factories import jwt_only_client
+from apps.fees_finance.tests.factories import enable_feature, jwt_only_client
 from apps.reporting_analytics.tests.base import BASE, RUN, ReportingTestCase
 from apps.school_organization.models import Campus
 from apps.school_organization.tests.factories import (
@@ -11,9 +11,12 @@ from apps.school_organization.tests.factories import (
     UserFactory,
     grant,
 )
-from core.reports.tests.support import VIEW_KEY
+from core.jobs.models import BackgroundJob
+from core.reports.tests.support import SOURCE_EXPORT_KEY, SOURCE_FEATURE, VIEW_KEY
 from core.reports.types import FilterSpec, ReportContext, ReportRows
 from core.tenancy.context import tenant_context
+
+EXPORTER_KEYS = (RUN, VIEW_KEY, "reports.report.export", SOURCE_EXPORT_KEY)
 
 
 def _campus_rows(context: ReportContext) -> ReportRows:
@@ -49,7 +52,7 @@ class CrossTenantReportTests(ReportingTestCase):
     def test_one_schools_module_opens_nothing_in_another(self) -> None:
         # The same keys, in a school where reporting is off.
         stranger = UserFactory(tenant=self.other)
-        grant(stranger, RUN, VIEW_KEY)
+        grant(stranger, *EXPORTER_KEYS)
         client = jwt_only_client(stranger)
 
         responses = {
@@ -57,8 +60,35 @@ class CrossTenantReportTests(ReportingTestCase):
             "detail": client.get(f"{BASE}/library.fake"),
             "options": client.get(f"{BASE}/library.fake/filter-options?filter=campus"),
             "run": self.run_report(client),
+            "export": client.post(f"{BASE}/library.fake:export", {"format": "csv"}, format="json"),
         }
         for route, response in responses.items():
             with self.subTest(route):
                 self.assertEqual(response.status_code, 403)
                 self.assertEqual(response.json()["error"]["code"], "module_disabled")
+
+    def test_another_schools_id_is_refused_in_an_export(self) -> None:
+        grant(self.user, *EXPORTER_KEYS)
+        body = {"format": "csv", "filters": {"campus": str(self.foreign.pk)}}
+
+        response = self.client.post(f"{BASE}/library.fake:export", body, format="json")
+
+        self.assert_refused(response, "filters.campus")
+
+    def test_an_export_of_another_school_is_404(self) -> None:
+        # Only the school differs: the stranger is named as the one who asked, and may export.
+        stranger = UserFactory(tenant=self.other)
+        grant(stranger, *EXPORTER_KEYS)
+        for feature in ("module.reports", SOURCE_FEATURE):
+            enable_feature(self.other, feature)
+        with tenant_context(self.tenant.id):
+            job = BackgroundJob.objects.create(
+                tenant=self.tenant,
+                job_type="reports.export",
+                payload={"report": "library.fake"},
+                created_by=stranger.pk,
+            )
+
+        response = jwt_only_client(stranger).post(f"/api/v1/report-exports/{job.pk}:download")
+
+        self.assertEqual(response.status_code, 404, response.content)
