@@ -17,7 +17,8 @@ import { E2E_FINANCE_OWNER_EMAIL } from "@/lib/seed-constants";
  * part, then billed. What only the real stack proves: the approver is compared with the real
  * creator, a repeated receipt posts the stock once, the balance and the average cost come from the
  * goods received, the bill becomes one finance expense for the same amounts, the stock valuation
- * agrees, and another school's admin gets a 404 for all of it.
+ * agrees, and another school's admin gets a 404 for the order, the stock item and the invoice, and
+ * for a receipt sent to the order. The expense is not probed: that is fees-finance's own.
  *
  * Auth budget (`AuthEndpointThrottle`, e2e/AGENTS.md): the worker's two shared admin sessions and
  * one login as the approver. Nothing refreshes.
@@ -55,7 +56,7 @@ async function newExpenseCategory(admin: ApiClient, tag: string): Promise<Identi
 }
 
 test.describe("inventory journey (real API, purchase order to stock and expense)", () => {
-  test("a received order moves the balance, its bill the expense, and another school sees neither", async ({
+  test("a received order moves the balance, its bill records the expense, and another school cannot reach the order, item or invoice", async ({
     liveApiClient: admin,
     liveOtherTenantApiClient: otherSchool,
   }) => {
