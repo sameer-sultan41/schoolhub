@@ -22099,6 +22099,11 @@ export interface components {
             require_approval?: boolean;
             /** Format: uuid */
             fee_head_id?: string | null;
+            /**
+             * Format: date
+             * @description Any day of the first month to bill. Set to the current month when a fee head is first set; it can be moved but not removed.
+             */
+            billing_starts_on?: string | null;
         };
         PatchedVehicle: {
             /** Format: uuid */
@@ -25717,6 +25722,11 @@ export interface components {
              * @description The fee head transport is billed under. Null: riders are not billed.
              */
             readonly fee_head_id: string | null;
+            /**
+             * Format: date
+             * @description First of the first month riders are billed for. Null until a fee head is first set.
+             */
+            readonly billing_starts_on: string | null;
         };
         /** @description `ledger.trial_balance`: every account's debit and credit totals, and their difference. */
         TrialBalanceReportRow: {

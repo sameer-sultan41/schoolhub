@@ -45554,6 +45554,12 @@ components:
           type: string
           format: uuid
           nullable: true
+        billing_starts_on:
+          type: string
+          format: date
+          nullable: true
+          description: Any day of the first month to bill. Set to the current month
+            when a fee head is first set; it can be moved but not removed.
     PatchedVehicle:
       type: object
       properties:
@@ -53515,7 +53521,15 @@ components:
           nullable: true
           description: 'The fee head transport is billed under. Null: riders are not
             billed.'
+        billing_starts_on:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+          description: First of the first month riders are billed for. Null until
+            a fee head is first set.
       required:
+      - billing_starts_on
       - fee_head_id
       - part_month
       - require_approval

@@ -66,8 +66,8 @@ refuses the key.
 computed from the school's rows (platform-admin §5.6). It has two writers: `PATCH /onboarding`,
 which merges `profile_confirmed_at` and `skipped` under the row lock, and `GET /onboarding`, which
 stamps `completed_at` once with a conditional `UPDATE … WHERE onboarding->>'completed_at' IS NULL`.
-`transport` (jsonb, not null, database default `'{}'`) holds `part_month`, `require_approval` and
-`fee_head_id`; its one writer is `PATCH /transport-settings` ([`transport.md`](../../03-modules/transport.md) §20).
+`transport` (jsonb, not null, database default `'{}'`) holds `part_month`, `require_approval`,
+`fee_head_id` and `billing_starts_on` (first of a month); its one writer is `PATCH /transport-settings` ([`transport.md`](../../03-modules/transport.md) §20).
 
 `library` (jsonb, not null, database default `'{}'`) holds the library policy: loan limits, fine
 rates, number patterns and the fee head fines post to (library §5.8). Its only writer is
