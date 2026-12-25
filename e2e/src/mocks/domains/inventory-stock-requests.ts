@@ -69,8 +69,10 @@ export function stockRequestsModule(options: StockRequestsOptions): MockModule {
       const sent = body.items.find((item) => item.item_id === line.item_id);
       return { line, total: Number(line.issued_quantity) + Number(sent?.quantity ?? 0) };
     });
-    if (issued.some(({ line, total }) => total > Number(line.quantity))) {
-      const message = "This is more than is still owed.";
+    const over = issued.find(({ line, total }) => total > Number(line.quantity))?.line;
+    if (over) {
+      const left = (Number(over.quantity) - Number(over.issued_quantity)).toFixed(2);
+      const message = `Only ${left} ${over.unit} left to issue.`;
       return fail(422, message, {
         code: "domain_rule_violation",
         details: [{ field: "items.0.quantity", issue: message }],
