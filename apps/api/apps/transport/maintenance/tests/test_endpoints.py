@@ -570,7 +570,25 @@ class WorkshopTests(MaintenanceTestCase):
             )
             self.assert_refused(self.patch(self.job(), supplier_id=str(refused.pk)), "supplier_id")
 
+    def test_the_workshop_is_hidden_and_kept_while_inventory_is_off(self) -> None:
+        workshop = supplier(self.tenant, name="Ali Motors")
+        job = self.job(supplier=workshop)
+        hidden = (None, None)
+
+        read = self.assert_ok(self.client.get(f"{JOBS}/{job.pk}"))
+        (listed,) = self.client.get(JOBS).json()["data"]
+        # The form sends back the null it was shown.
+        edited = self.assert_ok(self.patch(job, supplier_id=None, description="Brakes"))
+
+        for body in (read, listed, edited):
+            self.assertEqual((body["supplier_id"], body["supplier_name"]), hidden)
+        enable_feature(self.tenant, "module.inventory")
+        body = self.assert_ok(self.client.get(f"{JOBS}/{job.pk}"))
+        self.assertEqual((body["supplier_name"], body["description"]), ("Ali Motors", "Brakes"))
+        self.assertIsNone(self.assert_ok(self.patch(job, supplier_id=None))["supplier_id"])
+
     def test_the_workshop_already_named_survives_an_edit(self) -> None:
+        enable_feature(self.tenant, "module.inventory")
         workshop = supplier(self.tenant, status=SupplierStatus.INACTIVE)
         job = self.job(supplier=workshop)
 
