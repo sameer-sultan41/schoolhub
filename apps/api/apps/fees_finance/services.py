@@ -1092,9 +1092,14 @@ def raise_student_charge(
     return charge
 
 
+COVERED_CHARGE = "Another charge for this month already pays for this one: nothing to waive."
+
+
 def _lock_charge(charge: StudentCharge, *, statuses: Collection[str]) -> StudentCharge:
     locked = StudentCharge.objects.select_for_update().get(pk=charge.pk)
     if locked.status not in statuses:
+        if locked.status == StudentChargeStatus.COVERED:
+            raise DomainRuleViolation({"status": COVERED_CHARGE})
         raise DomainRuleViolation(
             {
                 "status": (
