@@ -26,6 +26,7 @@ urlpatterns = [
     path("", include("apps.website_cms.urls")),
     path("", include("apps.admissions.urls")),
     path("", include("apps.transport.urls")),
+    path("", include("apps.library.urls")),
     # platform_admin's tenant-facing routes: onboarding, the school's subscription, the
     # impersonation handoff.
     path("", include("apps.platform_admin.tenant_urls")),

@@ -434,6 +434,11 @@ def fee_heads_in_category(category: FeeHeadCategory) -> list[FeeHeadOption]:
     return [FeeHeadOption(id=head.pk, code=head.code, name=head.name) for head in heads]
 
 
+def fine_fee_heads() -> list[FeeHeadOption]:
+    """The active fine-category heads (`fee_heads_in_category`)."""
+    return fee_heads_in_category(FeeHeadCategory.FINE)
+
+
 @transaction.atomic
 def post_manual_journal(
     *,

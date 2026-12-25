@@ -10,6 +10,15 @@ either this file or `project-status.md`.
 
 ## Deliberately NOT done
 
+- **Library, what the catalogue (PR A) and the plan leave out** ([ADR-0045](decisions/0045-library-fines-and-clearance.md), plan `docs/superpowers/plans/2026-12-22-library.md`).
+  - **`book_copies.supplier_id`.** The entity spec has it, but the `suppliers` table belongs to inventory-assets and does not exist. Add the nullable foreign key in a library migration once that table is on `main`.
+  - **An invoice for a single fine.** A fine posted to finance is billed on the student's next invoice run, and invoice generation reads only active enrolments. A student who leaves first is never billed for it. This needs a finance feature that invoices one fine.
+  - **Loan notices by push and SMS.** The module doc planned them, but neither adapter exists. `library.book-issued` goes in-app and by email; add the channels when the adapters ship.
+  - **Campus deletion does not look at library copies.** Deleting a campus is a soft delete, so its copies keep pointing at it. School-organization needs a check it can ask other modules to answer.
+  - **The unrouted `student_management/transfers/services.py` runs no exit steps.** Its `complete_transfer` is a copy nothing calls. If it is ever routed, it must lock the student and call `exit_hooks.run_exit_handlers` for an outgoing transfer, as `student_management/services.py` does; otherwise a transferred student keeps an active library membership.
+  - **A graduate can be a borrower again.** Graduation suspends the membership but leaves `Student.status` `active`, so a librarian can set the member back to `active`, or create one, and lend to someone who has left. Closing this needs the students module to record that a student has graduated.
+  - **The audit `before` value can be stale.** For a loan action or a limits-only member `PATCH` it is read before the row lock, so two simultaneous changes can record the same old value. The record itself stays correct.
+
 - **Website & CMS, what PR A (the foundation) and the plan leave out** ([ADR-0038](decisions/0038-website-content-blocks-and-schema-validated-sections.md), plan `docs/superpowers/plans/2026-11-15-website-cms.md`). Each item is written here by the PR that skips it, and deleted by the one that ships it.
   - **The renderer's enquiry form still posts as a contact submission** (`subject="Admission enquiry"`). The admissions endpoint now exists (`POST /api/v1/public/admissions/enquiries`, admissions PR D); the renderer switches to it, with the Turnstile widget, in the admissions website PR (PR E).
   - **The admissions form limits are hand-copied between Python and TypeScript.** `packages/types/src/admissions-form.ts` repeats the caps in `apps/admissions/constants.py` (D12; `form_schema.py` only imports them), and nothing checks the two agree. A cross-language sync check was parked; the fix is to serialise the limits from the API (a typed serializer) so the renderer reads them instead of copying them.
@@ -1582,8 +1591,8 @@ period_id)` — a cell in a weekly grid whose times come from the period it
   response instead of acting on the second. Follow-up: include the resolved path
   or record id in the fingerprint, or in the `endpoint` string.
 - **Withdrawal is a single audited action**, not initiate/approve — no
-  `student_withdrawals` entity exists. Clearance checks (fees/library/
-  transport) always return "clear" since none of those modules exist yet.
+  `student_withdrawals` entity exists. The library registers a clearance
+  check (unreturned books); fees and transport have none yet, so neither blocks a withdrawal.
   `student-transfers`' `:cancel` action and the `incoming` transfer type's
   execution workflow are both undefined — documented gaps, not oversights.
 - **`core.jobs` and `core.tenancy.tasks.TenantAwareTask` now exist** (PR 4):
@@ -2028,12 +2037,11 @@ first_name, id) > (<previous chunk's last row>) ORDER BY last_name, first_name, 
   own small follow-up (a backend field plus a client "create anyway" affordance).
 
 - **`waive_clearance` has no UI control on `/students`' withdraw dialog.**
-  `clearance_blockers()` (`student_management`'s withdraw path) is hard-coded to return `[]`
-  until a fees/library/transport module exists, so a checkbox would always be a no-op today;
-  `withdrawStudent` (`students-dashboard-phase1` Task 3) always sends `waiveClearance: false`.
-  Not one of `docs/superpowers/plans/2026-09-30-students-dashboard-phase-1.md`'s Phases 2-4 —
-  genuinely blocked on `fees-finance`/`library`/`transport` (Tier 3/5+) shipping real blockers
-  first, not on anything in this plan's own Roadmap.
+  An unreturned library book now blocks a withdrawal, and the API accepts `waive_clearance` from
+  a caller holding `students.withdrawal.approve`, but `withdrawStudent`
+  (`students-dashboard-phase1` Task 3) always sends `waiveClearance: false`. Until the checkbox
+  exists, the book must be returned or marked lost first. It ships with the library dashboard
+  (PR G of `docs/superpowers/plans/2026-12-22-library.md`).
 
 - ~~**`/students`' directory filters stop at search/status/campus/house**~~ **Closed by students
   Phase 3.** `academic_session_id`/`class_id`/`section_id` are now live `Select`s in

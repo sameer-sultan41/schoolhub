@@ -177,8 +177,8 @@
 
 ### L18. A check added to an update path must name the transitions it guards
 
-- **Mistake.** A re-check of the teacher and curriculum was meant for Reinstate and promote-to-primary, but it was written as `effective_to is None`, which is true for every PATCH on an active row. Editing `weekly_periods` then failed whenever the teacher had gone inactive elsewhere.
-- **Check.** State the exact transitions the rule covers, build the condition from the before and after values, and add the negative test: an unrelated edit on the same row still succeeds.
+- **Mistake.** A re-check of the teacher and curriculum was meant for Reinstate and promote-to-primary, but it was written as `effective_to is None`, which is true for every PATCH on an active row. Editing `weekly_periods` then failed whenever the teacher had gone inactive elsewhere. The library module repeated it twice: re-sending the stored fine fee head after finance stopped offering it, and re-sending a copy's stored campus after that campus was deleted, each refused an unrelated edit.
+- **Check.** State the exact transitions the rule covers, build the condition from the before and after values, and add the negative test: an unrelated edit on the same row still succeeds. Validate a stored reference only when it changes: compare the sent id with the stored one, and test an edit that sends back a reference that has since been deleted or withdrawn.
 
 ### L19. Quote a heredoc that contains backticks or dollar signs
 
@@ -395,6 +395,8 @@
 
 - **Mistake.** Parent-portal PR B's backend gave guardians and students `platform.file.create` so they could upload, but `FileViewSet` declares `create` and `confirm` under that key while its read key `platform.file.view` stays staff-only. The tests hand-granted keys to a user, so every one passed; only CI's `DefaultRoleReadKeyTests` (ADR-0031 decision 3) caught it. The first fix exempted `confirm` alone because the CI log truncated the offender list (`[1393 chars]`), hiding `create`, so CI failed a second time.
 - **Check.** When a role gains an action key, read the viewset it reaches for its read key and `scope_read_exempt_actions`, and prove the path with the role's real keys (`keys_for_role`), not a hand-granted user. When a list assertion fails, read every element (the full `Diff` lines in the log) before fixing.
+- **Mistake (again, library PR B).** Two circulation tests granted `library.book.return` without the keys that let the user read the loan, so `:return` and `:mark-lost` answered 404 in CI.
+- **Check.** A test that expects an action to succeed grants the resource's read key as well, plus any key `get_queryset` needs to show another person's row.
 
 ### L45. A "matches X" claim must be checked against X's own predicate
 
@@ -935,6 +937,26 @@
 
 - **Mistake.** HR PR F's leave-policy applicability field drew a checkbox only for departments, campuses and designations that still exist. A deleted one stayed in the form value with nothing to untick, the server refused it, and no edit to that policy could be saved (review of PR #224).
 - **Check.** For each multi-select over references, render a selected id that has no option as a visible, removable entry, including when the option list is empty. Never drop it silently: removing the last value of an applicability list widens it to everyone. On the server, accept ids the record already stores; refuse only newly added unknown ones.
+
+### L164. Optional text is `NOT NULL DEFAULT ''`, and a unique index on it excludes `''`
+
+- **Mistake.** `apps/library/models.py` declared nine optional text columns with `null=True`. A blank barcode saved as `""` then clashed with the next blank one, because the unique index skipped only NULL. Turning blanks into NULL hid that until ruff's `DJ001` refused the commit (library PR A).
+- **Check.** Declare optional text as `blank=True, default=""`, with no `null=True` and no `noqa`. A column added to an existing table also needs `db_default=""` and a row in `apps/api/tests/test_column_db_defaults.py`. A unique constraint on it carries `condition=~Q(<column>="")`, and an exact-match search skips an empty term. Test that two blank rows are accepted, two equal values are refused, and `""` on PATCH clears a stored value.
+
+### L165. A new signed-URL field is added to the audit redaction list
+
+- **Mistake.** `BookTitleSerializer.cover_url` is a signed link, and `TenantScopedViewSetMixin` records `serializer.data` in the audit row, so every edit of a title with a cover stored a working link to the file (library PR A review). Security-relevant.
+- **Check.** A serializer field that returns a signed URL is added to `_REDACTED_FIELDS` in `core/audit/services.py` in the same commit, with a test that the audit row's `before` and `after` hold `[redacted]` for it.
+
+### L166. A function taking `**fields` makes its record argument positional-only
+
+- **Mistake.** `update_title(title, **fields)` in `apps/library/titles/services.py` received the serializer's `title` field as well, so renaming a book raised `TypeError` and would have returned 500. The test helper `patch(self, title, **body)` had the same clash, so its own error came first (library PR A, caught by CI).
+- **Check.** When a service or test helper takes a record plus `**fields`, write `def update_x(x, /, **fields)`. Each update service has a test that edits every kind of field through the API, including one that shares the record's name.
+
+### L167. A colon action on another package's resource goes in that resource's `urls.py`
+
+- **Mistake.** `book-copies/<uuid:pk>:issue` was declared in `apps/library/circulation/urls.py`, which `apps/library/urls.py` includes after `copies/urls.py`. The `book-copies` router's detail pattern `[^/.]+` accepts a colon, so it matched first and every issue request would have returned 405. The path still appeared in `openapi.yaml` (library PR B review).
+- **Check.** Declare the path in the `urls.py` that registers the resource's router, before `*router.urls`, importing the other package's viewset (`apps/library/copies/urls.py`). Never rely on include order. Have one test send the request to the URL: a service test or the generated contract does not show the clash.
 
 ## 4. Adding a lesson
 

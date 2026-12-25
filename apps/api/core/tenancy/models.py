@@ -174,6 +174,13 @@ class TenantSettings(TimestampedModel):
         blank=True,
         help_text="Transport config: part_month, require_approval, fee_head_id.",
     )
+    library = models.JSONField(
+        default=dict,
+        db_default={},
+        blank=True,
+        help_text="Library policy (loan limits, fine rates, number patterns), owned by the "
+        "library module and written by `/library-settings`.",
+    )
     # A real column, as the entity spec defines (tenancy.md), not a `branding` JSON key: the
     # foreign key clears it when the file goes, where a JSON id would dangle.
     logo_file = models.ForeignKey(

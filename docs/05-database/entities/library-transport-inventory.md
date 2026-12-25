@@ -6,17 +6,19 @@
 
 ## Library
 
+In `book_categories`, `book_titles` and `book_copies`, unset text is `''`, never NULL.
+
 ### book_categories
 
 Hierarchical category tree for the catalog (also classifies stock via `asset_categories` — distinct tree).
 
 | Column | Type | Null | Default | Notes |
 | ------ | ---- | ---- | ------- | ----- |
-| name | varchar(100) | NO | — | UNIQUE `(tenant_id, parent_id, name)` |
+| name | varchar(100) | NO | — | UNIQUE `(tenant_id, parent_id, name)` on live rows |
 | parent_id | uuid | YES | — | FK → `book_categories.id` (self-referencing) |
-| description | text | YES | — | |
+| description | text | NO | `''` | |
 
-Indexes: UNIQUE `(tenant_id, parent_id, name)`.
+Indexes: UNIQUE `(tenant_id, parent_id, name) NULLS NOT DISTINCT WHERE deleted_at IS NULL`, so two top-level categories cannot share a name.
 Relationships: self 1:N (parent/children); 1:N `book_titles`.
 
 ### book_titles
@@ -26,20 +28,20 @@ Bibliographic works — one row per title/edition; physical stock lives in `book
 | Column | Type | Null | Default | Notes |
 | ------ | ---- | ---- | ------- | ----- |
 | title | varchar(255) | NO | — | |
-| subtitle | varchar(255) | YES | — | |
+| subtitle | varchar(255) | NO | `''` | |
 | authors | varchar(255) | NO | — | Comma-separated author names; normalized `authors` table deferred (module doc §19) |
-| isbn | varchar(20) | YES | — | UNIQUE `(tenant_id, isbn)` where not null |
-| publisher | varchar(150) | YES | — | |
-| edition | varchar(50) | YES | — | |
-| publication_year | smallint | YES | — | |
-| language | varchar(50) | YES | — | |
+| isbn | varchar(20) | NO | `''` | UNIQUE `(tenant_id, isbn)` on live rows where not empty; stored without hyphens or spaces, check digit validated |
+| publisher | varchar(150) | NO | `''` | |
+| edition | varchar(50) | NO | `''` | |
+| publication_year | smallint | YES | — | 1 to next year |
+| language | varchar(50) | NO | `''` | |
 | book_category_id | uuid | YES | — | FK → `book_categories.id` |
 | cover_file_id | uuid | YES | — | FK → `files.id` |
-| description | text | YES | — | |
-| total_copies | integer | NO | `0` | Denormalized counter, maintained by copy triggers/service |
-| available_copies | integer | NO | `0` | Denormalized; source of truth is `book_copies.status` |
+| description | text | NO | `''` | |
+| total_copies | integer | NO | `0` | Denormalized; copies that are not `lost` or `withdrawn`. Written only by the `recount_title` service |
+| available_copies | integer | NO | `0` | Denormalized; copies whose `book_copies.status` is `available`. Written only by the `recount_title` service |
 
-Indexes: partial UNIQUE `(tenant_id, isbn)`; GIN full-text `(title, subtitle, authors)`; `(tenant_id, book_category_id)`.
+Indexes: partial UNIQUE `(tenant_id, isbn)`; GIN full-text on `to_tsvector('simple', …)` over title, subtitle and authors; `(tenant_id, book_category_id)`.
 Relationships: N:1 `book_categories`; 1:N `book_copies`; N:1 `files` (cover).
 
 ### book_copies
@@ -49,17 +51,17 @@ Physical, accession-numbered items of a title.
 | Column | Type | Null | Default | Notes |
 | ------ | ---- | ---- | ------- | ----- |
 | book_title_id | uuid | NO | — | FK → `book_titles.id` |
-| accession_no | varchar(50) | NO | — | UNIQUE `(tenant_id, accession_no)` |
-| barcode | varchar(100) | YES | — | UNIQUE `(tenant_id, barcode)` where not null |
-| campus_id | uuid | YES | — | FK → `campuses.id` |
-| shelf_location | varchar(100) | YES | — | |
-| supplier_id | uuid | YES | — | FK → `suppliers.id` |
+| accession_no | varchar(50) | NO | — | UNIQUE `(tenant_id, upper(accession_no))`, deleted rows included: a number is never reused |
+| barcode | varchar(100) | NO | `''` | UNIQUE `(tenant_id, upper(barcode))` on live rows where not empty |
+| campus_id | uuid | YES | — | FK → `campuses.id`; null means every campus shares the copy |
+| shelf_location | varchar(100) | NO | `''` | |
+| supplier_id | uuid | YES | — | FK → `suppliers.id`. Not created yet: `suppliers` does not exist ([deferred-work.md](../../deferred-work.md)) |
 | purchase_date | date | YES | — | |
 | purchase_price | numeric(12,2) | YES | — | Basis for lost-book replacement fines |
 | condition | varchar(10) | NO | `'good'` | Enum: `new`, `good`, `fair`, `damaged` |
 | status | varchar(10) | NO | `'available'` | Enum: `available`, `issued`, `reserved`, `lost`, `damaged`, `withdrawn` |
 
-Indexes: UNIQUE `(tenant_id, accession_no)`; partial UNIQUE `(tenant_id, barcode)`; `(tenant_id, book_title_id, status)`.
+Indexes: UNIQUE `(tenant_id, upper(accession_no))`; partial UNIQUE `(tenant_id, upper(barcode))`; `(tenant_id, book_title_id, status)`.
 Relationships: N:1 `book_titles`; N:1 `campuses`; N:1 `suppliers`; 1:N `book_issues`.
 
 ### library_members
@@ -71,13 +73,13 @@ Membership and quota state for borrowers (students and staff).
 | user_id | uuid | YES | null | FK → `users.id`; UNIQUE `(tenant_id, user_id)` where not null; null for students without portal accounts (student_id set instead) |
 | member_type | varchar(10) | NO | — | Enum: `student`, `staff` |
 | student_id | uuid | YES | null | FK → `students.id`; required when member_type = `student`; CHECK: exactly one of user_id/student_id populated per type |
-| member_no | varchar(50) | NO | — | UNIQUE `(tenant_id, member_no)`; printed on card |
+| member_no | varchar(50) | NO | — | Unique per tenant without regard to case; printed on card |
 | max_books | smallint | NO | — | Defaulted from tenant library policy at creation |
 | max_loan_days | smallint | NO | — | Defaulted from tenant library policy |
 | status | varchar(10) | NO | `'active'` | Enum: `active`, `suspended`, `closed`; auto-suspended on student withdrawal/transfer |
 | joined_on | date | NO | — | |
 
-Indexes: UNIQUE `(tenant_id, user_id)` where user_id not null; UNIQUE `(tenant_id, student_id)` where student_id not null; UNIQUE `(tenant_id, member_no)`.
+Indexes: UNIQUE `(tenant_id, user_id)` where user_id not null; UNIQUE `(tenant_id, student_id)` where student_id not null; UNIQUE `(tenant_id, upper(member_no))`.
 Relationships: N:1 `users`, `students`; 1:N `book_issues`; 1:N `library_fines`.
 
 ### book_issues
@@ -89,11 +91,12 @@ Circulation transactions: issue → renew → return lifecycle per copy.
 | book_copy_id | uuid | NO | — | FK → `book_copies.id`; partial UNIQUE on open rows (`status IN ('issued','overdue')`) |
 | library_member_id | uuid | NO | — | FK → `library_members.id` |
 | issued_on | date | NO | — | |
-| due_on | date | NO | — | `issued_on + member.max_loan_days`; librarian override audited |
+| due_on | date | NO | — | `issued_on + member.max_loan_days`; librarian override audited; a renewal sets today + `max_loan_days` |
 | returned_on | date | YES | — | |
 | renewals_count | smallint | NO | `0` | Capped by tenant policy |
-| status | varchar(10) | NO | `'issued'` | Enum: `issued`, `overdue`, `returned`, `lost` |
-| condition_on_return | varchar(10) | YES | — | Enum: `good`, `fair`, `damaged` |
+| status | varchar(10) | NO | `'issued'` | Enum: `issued`, `overdue`, `returned`, `lost`. The API derives `overdue` from `due_on`, so an open row past its date reads `overdue` while still stored as `issued` |
+| condition_on_return | varchar(10) | NO | `''` | Enum: `good`, `fair`, `damaged`; `''` until returned |
+| last_notified_on | date | YES | — | Day of the last due or overdue reminder, so the nightly job sends one a day |
 
 Indexes: partial UNIQUE `(tenant_id, book_copy_id) WHERE status IN ('issued','overdue')`; `(tenant_id, library_member_id, status)`; `(tenant_id, due_on) WHERE returned_on IS NULL`.
 Relationships: N:1 `book_copies`; N:1 `library_members`; 1:N `library_fines`.
