@@ -14,6 +14,7 @@ import {
   REQUESTER_STAFF_ID,
   requestRecord,
 } from "@/services/modules/inventory/stock-requests/__tests__/stock-requests-fixtures";
+import { deferred } from "@/services/modules/promotions/__tests__/promotions-fixtures";
 import { lastArg, numberedPage, pick, urlParam } from "@/test-fixtures/list-screen";
 import { USER_LOADED, UserLoaded } from "@/test-fixtures/user-loaded";
 import { renderWithProviders, setUrl } from "@/test-utils";
@@ -260,6 +261,28 @@ describe("request decisions", () => {
       expect(toast.success).toHaveBeenCalledWith("Request rejected.");
     });
     expect(requests.rejectRequest).toHaveBeenLastCalledWith(REQUEST_ID, "Over budget");
+  });
+
+  it("leaves a dialog opened since on screen when a rejection is answered late", async () => {
+    const answer = deferred<StockRequestRecord>();
+    const user = renderScreen(APPROVER, requestRecord(), () => {
+      requests.rejectRequest.mockReturnValue(answer.promise);
+    });
+    await open(user, REJECT);
+    await user.type(await screen.findByRole("textbox", { name: "Reason" }), "Over budget");
+    await open(user, "Reject");
+    await waitFor(() => {
+      expect(requests.rejectRequest).toHaveBeenCalled();
+    });
+    await open(user, "Cancel");
+    await open(user, APPROVE);
+    await screen.findByRole("alertdialog");
+    answer.resolve(requestRecord({ status: "rejected" }));
+
+    await waitFor(() => {
+      expect(toast.success).toHaveBeenCalledWith("Request rejected.");
+    });
+    expect(screen.getByRole("alertdialog")).toBeInTheDocument();
   });
 
   it("gives a keeper no decision", async () => {

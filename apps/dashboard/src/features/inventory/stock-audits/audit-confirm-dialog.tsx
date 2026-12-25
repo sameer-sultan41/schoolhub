@@ -55,6 +55,8 @@ export function AuditConfirmDialog({
       onEnded();
       invalidateInventory();
       toast.success(t(`${action}.done`));
+    },
+    close: () => {
       onOpenChange(false);
     },
     // The write may be stored although its answer was lost.

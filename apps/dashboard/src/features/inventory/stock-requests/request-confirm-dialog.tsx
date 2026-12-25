@@ -33,6 +33,8 @@ export function RequestConfirmDialog({ action, request, onOpenChange }: RequestC
     onSuccess: () => {
       invalidateInventory();
       toast.success(t(`${action}.done`));
+    },
+    close: () => {
       onOpenChange(false);
     },
     // The write may be stored although its answer was lost.

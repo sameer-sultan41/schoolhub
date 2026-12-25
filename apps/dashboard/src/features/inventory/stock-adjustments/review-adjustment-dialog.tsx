@@ -97,6 +97,8 @@ export function ReviewAdjustmentDialog({
     onSuccess: () => {
       invalidateInventory();
       toast.success(t("stockAdjustments.review.approved"));
+    },
+    close: () => {
       onOpenChange(false);
     },
     // The write may be stored although its answer was lost.

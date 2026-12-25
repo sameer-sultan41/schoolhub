@@ -95,6 +95,8 @@ export function AssignAssetsDialog({
       invalidateInventory();
       toast.success(t("assign.done", { count: assets.length }));
       onAssigned?.();
+    },
+    close: () => {
       onOpenChange(false);
     },
     // The asset may have moved on since it was read, so what is offered for it is read again.

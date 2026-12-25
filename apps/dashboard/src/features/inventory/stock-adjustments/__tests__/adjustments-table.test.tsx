@@ -15,6 +15,7 @@ import {
   OTHER_ADJUSTMENT_ID,
 } from "@/services/modules/inventory/stock-adjustments/__tests__/stock-adjustments-fixtures";
 import { AUDIT_ID } from "@/services/modules/inventory/stock-audits/__tests__/stock-audits-fixtures";
+import { deferred } from "@/services/modules/promotions/__tests__/promotions-fixtures";
 import { lastArg, numberedPage, pick, urlParam } from "@/test-fixtures/list-screen";
 import { USER_LOADED, UserLoaded } from "@/test-fixtures/user-loaded";
 import { renderWithProviders, setUrl } from "@/test-utils";
@@ -295,6 +296,27 @@ describe("adjustment review", () => {
     expect(dialog.getByText("Seen")).toBeInTheDocument();
     expect(dialog.queryByRole("button", { name: "Approve" })).not.toBeInTheDocument();
     expect(dialog.queryByText("In stock now")).not.toBeInTheDocument();
+  });
+
+  it("leaves a review opened since on screen when an approval is answered late", async () => {
+    const answer = deferred<StockAdjustmentRecord>();
+    const user = renderScreen(APPROVER);
+    adjustments.approveAdjustment.mockReturnValue(answer.promise);
+    await press(user, REVIEW);
+    await press(user, "Approve");
+    await waitFor(() => {
+      expect(adjustments.approveAdjustment).toHaveBeenCalled();
+    });
+    const first = await screen.findByRole("dialog");
+    await user.click(within(first).getAllByRole("button", { name: "Close" })[0] ?? first);
+    await press(user, REVIEW);
+    await screen.findByRole("dialog");
+    answer.resolve(adjustmentRecord({ status: "approved" }));
+
+    await waitFor(() => {
+      expect(toast.success).toHaveBeenCalledWith("Adjustment approved.");
+    });
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 
   it("closes without a decision", async () => {

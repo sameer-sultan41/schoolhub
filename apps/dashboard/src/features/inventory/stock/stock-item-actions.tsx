@@ -31,9 +31,7 @@ export function StockItemActions({ item }: { item: StockItemRecord }) {
   const tAdjustments = useTranslations("inventory.stockAdjustments");
   const tCommon = useTranslations("common");
   const { data: user } = useCurrentUser();
-  // A new object per opening: an answer that arrives after its dialog was closed must not close the
-  // one opened since.
-  const [dialog, setDialog] = useState<{ kind: DialogKind } | null>(null);
+  const [dialog, setDialog] = useState<DialogKind | null>(null);
 
   const canUpdate = hasPermission(user, "inventory.stock-item.update");
   // The API checks both keys on the item before it moves its stock.
@@ -45,10 +43,10 @@ export function StockItemActions({ item }: { item: StockItemRecord }) {
   const isInactive = item.status === "inactive";
 
   const onOpenChange = (open: boolean) => {
-    if (!open) setDialog((current) => (current === dialog ? null : current));
+    if (!open) setDialog(null);
   };
   const open = (kind: DialogKind) => () => {
-    setDialog({ kind });
+    setDialog(kind);
   };
 
   return (
@@ -89,20 +87,16 @@ export function StockItemActions({ item }: { item: StockItemRecord }) {
           {t("actions.issue")}
         </Button>
       )}
-      {dialog?.kind === "edit" && <StockItemFormDialog record={item} onOpenChange={onOpenChange} />}
-      {dialog?.kind === "status" && (
-        <StockItemStatusDialog item={item} onOpenChange={onOpenChange} />
-      )}
-      {dialog?.kind === "issue" && (
+      {dialog === "edit" && <StockItemFormDialog record={item} onOpenChange={onOpenChange} />}
+      {dialog === "status" && <StockItemStatusDialog item={item} onOpenChange={onOpenChange} />}
+      {dialog === "issue" && (
         <StockMovementDialog type="issue_out" item={item} onOpenChange={onOpenChange} />
       )}
-      {dialog?.kind === "return" && (
+      {dialog === "return" && (
         <StockMovementDialog type="return_in" item={item} onOpenChange={onOpenChange} />
       )}
-      {dialog?.kind === "adjust" && <AdjustStockDialog item={item} onOpenChange={onOpenChange} />}
-      {dialog?.kind === "transfer" && (
-        <StockTransferDialog item={item} onOpenChange={onOpenChange} />
-      )}
+      {dialog === "adjust" && <AdjustStockDialog item={item} onOpenChange={onOpenChange} />}
+      {dialog === "transfer" && <StockTransferDialog item={item} onOpenChange={onOpenChange} />}
     </>
   );
 }

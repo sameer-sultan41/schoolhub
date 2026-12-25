@@ -1,9 +1,10 @@
 import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { toast } from "sonner";
 import type { PermissionKey } from "@schoolhub/types";
 
 import { CAMPUSES } from "@/features/inventory/assets/__tests__/assets-support";
-import { Services } from "@/services";
+import { Services, type StockItemRecord } from "@/services";
 import { categoryRecord } from "@/services/modules/inventory/asset-categories/__tests__/asset-categories-fixtures";
 import { CAMPUS_ID, onePage } from "@/services/modules/inventory/assets/__tests__/assets-fixtures";
 import {
@@ -234,5 +235,26 @@ describe("stock list actions", () => {
     await user.click(screen.getByRole("button", { name: "New stock item" }));
 
     expect(await screen.findByRole("textbox", { name: "Name" })).toHaveValue("");
+  });
+
+  it("leaves a form opened since on screen when an earlier save is answered late", async () => {
+    const saved = deferred<StockItemRecord>();
+    const user = renderScreen();
+    stockItems.updateStockItem.mockReturnValue(saved.promise);
+    await user.click(await screen.findByRole("button", { name: "Edit Chalk" }));
+    await user.type(await screen.findByRole("textbox", { name: "Storage location" }), "Shelf 1");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      expect(stockItems.updateStockItem).toHaveBeenCalled();
+    });
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    await user.click(await screen.findByRole("button", { name: "Edit A4 paper" }));
+    await user.type(await screen.findByRole("textbox", { name: "Name" }), " 80g");
+    saved.resolve(chalk);
+
+    await waitFor(() => {
+      expect(toast.success).toHaveBeenCalledWith("Chalk saved.");
+    });
+    expect(screen.getByRole("textbox", { name: "Name" })).toHaveValue("A4 paper 80g");
   });
 });

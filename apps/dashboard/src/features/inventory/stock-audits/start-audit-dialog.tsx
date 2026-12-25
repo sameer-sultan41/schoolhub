@@ -60,9 +60,11 @@ export function StartAuditDialog({ onOpenChange }: StartAuditDialogProps) {
     mutationFn: (values: StartAuditFormValues) =>
       Services.stockAudits.startAudit(buildStartAuditInput(values)),
     knownFields: canReadCategories ? STOCK_AUDIT_ERROR_FIELDS : ["campus_id"],
-    onSuccess: (audit) => {
+    onSuccess: () => {
       invalidateInventory();
       toast.success(t("start.done"));
+    },
+    close: (audit) => {
       onOpenChange(false);
       router.push(Paths.INVENTORY_STOCK_AUDIT(audit.id));
     },

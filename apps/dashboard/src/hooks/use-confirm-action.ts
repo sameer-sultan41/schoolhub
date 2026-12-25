@@ -4,11 +4,15 @@ import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 
+import { useWhileMounted } from "@/hooks/use-while-mounted";
 import { foldUnknownFieldErrors, NON_FIELD, resolveErrorMessage } from "@/lib/error-message";
 
 export interface ConfirmActionOptions<TResult> {
   mutationFn: () => Promise<TResult>;
   onSuccess: (result: TResult) => void;
+  /** Closes the dialog. Called after `onSuccess`, unless the dialog has gone meanwhile: called from
+   * `onSuccess` itself, a late answer would close whichever dialog the parent shows by then. */
+  close?: (result: TResult) => void;
   /** Shown when the failure is not an API error. */
   fallbackMessage: string;
   /** The caller's own wording for a refusal whose meaning rides in `meta` (a flag, a list of
@@ -28,17 +32,20 @@ export interface ConfirmActionOptions<TResult> {
 export function useConfirmAction<TResult>({
   mutationFn,
   onSuccess,
+  close,
   fallbackMessage,
   describeError,
   onError,
 }: ConfirmActionOptions<TResult>) {
   const tErrors = useTranslations("errors");
   const [error, setError] = useState<string | null>(null);
+  const closeWhileMounted = useWhileMounted(close);
 
   const mutation = useMutation({
     mutationFn,
     onSuccess: (result) => {
       onSuccess(result);
+      closeWhileMounted(result);
     },
     onError: (mutationError) => {
       setError(

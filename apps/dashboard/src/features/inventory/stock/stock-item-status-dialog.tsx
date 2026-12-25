@@ -35,6 +35,8 @@ export function StockItemStatusDialog({ item, onOpenChange }: StockItemStatusDia
     onSuccess: () => {
       invalidateInventory();
       toast.success(t(`${verb}.done`));
+    },
+    close: () => {
       onOpenChange(false);
     },
     // The item may have changed since it was read, so what is offered for it is read again.

@@ -84,6 +84,8 @@ export function StockItemFormDialog({ onOpenChange, record }: StockItemFormDialo
     onSuccess: (saved) => {
       invalidateInventory();
       toast.success(t("stock.saved", { name: saved.name }));
+    },
+    close: () => {
       onOpenChange(false);
     },
     fallbackMessage: tCommon("submitFailed"),

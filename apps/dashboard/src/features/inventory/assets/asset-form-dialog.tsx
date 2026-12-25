@@ -92,6 +92,8 @@ export function AssetFormDialog({ open, onOpenChange, record }: AssetFormDialogP
     onSuccess: (saved) => {
       invalidateInventory();
       toast.success(t("assets.saved", { tag: saved.asset_tag ?? "" }));
+    },
+    close: () => {
       onOpenChange(false);
     },
     fallbackMessage: tCommon("submitFailed"),

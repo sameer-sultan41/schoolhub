@@ -32,6 +32,8 @@ export function SupplierStatusDialog({ open, onOpenChange, record }: SupplierSta
     onSuccess: () => {
       invalidateInventory();
       toast.success(t(`${verb}.done`));
+    },
+    close: () => {
       onOpenChange(false);
     },
     fallbackMessage: tCommon("submitFailed"),

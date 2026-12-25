@@ -98,6 +98,8 @@ export function AdjustStockDialog({ onOpenChange, item }: AdjustStockDialogProps
     onSuccess: () => {
       invalidateInventory();
       toast.success(t("form.done"));
+    },
+    close: () => {
       onOpenChange(false);
     },
     // The write may be stored although its answer was lost.
