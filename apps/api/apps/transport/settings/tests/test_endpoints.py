@@ -6,6 +6,7 @@ import uuid
 
 from rest_framework import status
 
+from apps.inventory_assets.tests.factories import expense_category
 from apps.transport.settings.services import transport_settings, transport_settings_from
 from apps.transport.tests.base import TransportAPITestCase
 from apps.transport.tests.factories import (
@@ -25,7 +26,13 @@ FEE_HEADS = f"{SETTINGS}/fee-heads"
 VIEW = "transport.settings.view"
 UPDATE = "transport.settings.update"
 SCHOOL_UPDATE = "school.settings.update"
-DEFAULTS = {"part_month": "daily", "require_approval": False, "fee_head_id": None}
+EXPENSE_CATEGORIES = f"{SETTINGS}/expense-categories"
+DEFAULTS = {
+    "part_month": "daily",
+    "require_approval": False,
+    "fee_head_id": None,
+    "default_expense_category_id": None,
+}
 
 
 class TransportSettingsTests(TransportAPITestCase):
@@ -48,6 +55,7 @@ class TransportSettingsTests(TransportAPITestCase):
             "part_month": config.part_month,
             "require_approval": config.require_approval,
             "fee_head_id": config.fee_head_id,
+            "default_expense_category_id": config.default_expense_category_id,
         }
 
     def test_settings_defaults(self) -> None:
@@ -71,6 +79,7 @@ class TransportSettingsTests(TransportAPITestCase):
             "part_month": "full_month",
             "require_approval": False,
             "fee_head_id": str(head.pk),
+            "default_expense_category_id": None,
         }
         self.assertEqual(self.client.get(SETTINGS).json()["data"], expected)
         with tenant_context(self.tenant.id):
@@ -154,6 +163,7 @@ class TransportSettingsTests(TransportAPITestCase):
             self.client.get(SETTINGS),
             self.patch({"part_month": "full_month"}),
             self.client.get(FEE_HEADS),
+            self.client.get(EXPENSE_CATEGORIES),
         ):
             self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
             self.assertEqual(response.json()["error"]["code"], "module_disabled")
@@ -172,7 +182,12 @@ class TransportSettingsTests(TransportAPITestCase):
 
     def test_malformed_stored_values_fall_back_to_the_defaults(self) -> None:
         config = transport_settings_from(
-            {"part_month": ["daily"], "require_approval": "yes", "fee_head_id": "not-a-uuid"}
+            {
+                "part_month": ["daily"],
+                "require_approval": "yes",
+                "fee_head_id": "not-a-uuid",
+                "default_expense_category_id": 7,
+            }
         )
 
         self.assertEqual(config, transport_settings_from({}))
@@ -198,6 +213,43 @@ class TransportSettingsTests(TransportAPITestCase):
         disable_feature(self.tenant, "module.fees_finance")
 
         self.assertEqual(self.client.get(FEE_HEADS).json()["data"], [])
+
+    def test_default_expense_category_must_be_this_schools_and_active(self) -> None:
+        self.allow(UPDATE)
+        inactive = expense_category(self.tenant, is_active=False)
+        foreign = expense_category(TenantFactory())
+
+        for refused in (inactive, foreign):
+            response = self.patch({"default_expense_category_id": str(refused.pk)})
+
+            self.assertEqual(response.status_code, status.HTTP_422_UNPROCESSABLE_ENTITY)
+            self.assertEqual(self.field_errors(response), {"default_expense_category_id"})
+        self.assertIsNone(self.effective()["default_expense_category_id"])
+
+    def test_a_default_category_deactivated_since_does_not_block_another_edit(self) -> None:
+        self.allow(UPDATE)
+        category = expense_category(self.tenant)
+        self.patch({"default_expense_category_id": str(category.pk)})
+        with tenant_context(self.tenant.id):
+            category.is_active = False
+            category.save(update_fields=["is_active"])
+
+        response = self.patch(
+            {"default_expense_category_id": str(category.pk), "part_month": "full_month"}
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
+        self.assertEqual(self.effective()["default_expense_category_id"], category.pk)
+
+    def test_expense_categories_are_offered_to_whoever_reads_the_settings(self) -> None:
+        category = expense_category(self.tenant, name="Vehicle repairs")
+        self.assertEqual(self.client.get(EXPENSE_CATEGORIES).status_code, status.HTTP_403_FORBIDDEN)
+        self.allow(VIEW)
+
+        response = self.client.get(EXPENSE_CATEGORIES)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
+        self.assertEqual([row["id"] for row in response.json()["data"]], [str(category.pk)])
 
     def test_another_school_reads_its_own_settings(self) -> None:
         self.allow(VIEW, UPDATE)

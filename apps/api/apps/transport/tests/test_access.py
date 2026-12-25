@@ -14,6 +14,7 @@ from apps.transport.tests.factories import (
     StaffFactory,
     TenantFactory,
     VehicleFactory,
+    VehicleMaintenanceFactory,
     disable_feature,
     jwt_only_client,
 )
@@ -26,6 +27,9 @@ READS = (
     "/api/v1/vehicles",
     "/api/v1/drivers",
     "/api/v1/routes",
+    "/api/v1/transport-settings/expense-categories",
+    "/api/v1/vehicle-maintenance",
+    "/api/v1/vehicle-maintenance/expense-categories",
 )
 
 
@@ -50,6 +54,11 @@ class TransportAccessTests(TransportAPITestCase):
             self.client.post(f"/api/v1/routes/{row}:reorder-stops", {}, format="json"),
             self.client.get(f"/api/v1/routes/{row}/route-stops"),
             self.client.post(f"/api/v1/routes/{row}/route-stops", {}, format="json"),
+            self.client.post("/api/v1/vehicle-maintenance", {}, format="json"),
+            self.client.patch(f"/api/v1/vehicle-maintenance/{row}", {}, format="json"),
+            self.client.post(f"/api/v1/vehicle-maintenance/{row}:start", {}, format="json"),
+            self.client.post(f"/api/v1/vehicle-maintenance/{row}:complete", {}, format="json"),
+            self.client.post(f"/api/v1/vehicle-maintenance/{row}:cancel"),
         )
 
         for response in (*(self.client.get(path) for path in READS), *writes):
@@ -66,6 +75,7 @@ class TransportAccessTests(TransportAPITestCase):
                 staff=StaffFactory(tenant=other, campus=CampusFactory(tenant=other)),
             )
             route = RouteFactory(tenant=other)
+            job = VehicleMaintenanceFactory(tenant=other, vehicle=vehicle)
         client = jwt_only_client(self.user)
 
         for path in READS:
@@ -76,6 +86,7 @@ class TransportAccessTests(TransportAPITestCase):
             f"/api/v1/drivers/{driver.pk}",
             f"/api/v1/routes/{route.pk}",
             f"/api/v1/routes/{route.pk}/route-stops",
+            f"/api/v1/vehicle-maintenance/{job.pk}",
         ):
             with self.subTest(path=path):
                 self.assertEqual(client.get(path).status_code, status.HTTP_404_NOT_FOUND)
