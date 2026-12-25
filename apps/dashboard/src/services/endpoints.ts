@@ -1,5 +1,6 @@
 import { admissionsEndpoints } from "./endpoints-admissions";
 import { communicationEndpoints } from "./endpoints-communication";
+import { certificatesEndpoints } from "./endpoints-certificates";
 import { hrEndpoints } from "./endpoints-hr";
 import { libraryEndpoints } from "./endpoints-library";
 import { transportEndpoints } from "./endpoints-transport";
@@ -533,5 +534,6 @@ export const endpoints = {
   },
   ...communicationEndpoints,
   ...hrEndpoints,
+  ...certificatesEndpoints,
   ...transportEndpoints,
 } as const;

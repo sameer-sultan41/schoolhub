@@ -69,6 +69,7 @@ datname
 dblink
 dbname
 deactivatable
+decompressobj
 destructures
 deuteranopia
 diffable
@@ -135,6 +136,7 @@ Jumu
 Kalma
 Kashif
 Keyspace
+Kufi
 Laiba
 Laravel
 lastgroup
@@ -161,6 +163,7 @@ msdownload
 myschool
 nahi
 narrowings
+Naskh
 Nastaliq
 navigations
 navs
@@ -439,6 +442,16 @@ otpauth
 timecode
 unskip
 unskipped
+bonafides
+requestable
+idat
+iend
+ihdr
+تصدیق
+جاتی
+اسکول
+طالب
+logformat
 kiritimati
 unpriced
 prereqs

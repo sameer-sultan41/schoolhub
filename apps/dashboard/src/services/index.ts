@@ -38,6 +38,7 @@ import { AttendanceSettingsService } from "./modules/attendance-settings";
 import { AuthService } from "./modules/auth";
 import { BookIssuesService } from "./modules/library/issues";
 import { BroadcastsService } from "./modules/broadcasts";
+import { CertificatesService } from "./modules/certificates";
 import { CurriculumService } from "./modules/curriculum";
 import { DashboardService } from "./modules/dashboard";
 import { DeliveryLogsService } from "./modules/delivery-logs";
@@ -116,11 +117,13 @@ export { ApiError } from "@schoolhub/api-client";
 export { FileUploadError } from "./modules/files/files-errors";
 
 /** Every module's public types live in `./types`, `./types-communication`, `./types-hr`,
- * `./types-library` and `./types-transport` (each file stays under the 400-line cap). */
+ * `./types-library`, `./types-certificates` and
+ * `./types-transport` (this file stays under the 400-line cap). */
 export * from "./types";
 export * from "./types-communication";
 export * from "./types-hr";
 export * from "./types-library";
+export * from "./types-certificates";
 export * from "./types-transport";
 
 /**
@@ -224,6 +227,7 @@ export const Services = {
   galleryAlbums: GalleryAlbumsService,
   contactSubmissions: ContactSubmissionsService,
   customDomains: CustomDomainsService,
+  certificates: CertificatesService,
   admissionCampaigns: AdmissionCampaignsService,
   enquiries: EnquiriesService,
   leads: LeadsService,

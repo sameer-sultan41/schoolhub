@@ -3573,3 +3573,10 @@ def outstanding_invoices(queryset: models.QuerySet[FeeInvoice]) -> models.QueryS
     while an overdue one with a zero balance does not.
     """
     return queryset.filter(balance_due__gt=0).exclude(status=InvoiceStatus.CANCELED)
+
+
+def student_dues(*, student_id: uuid.UUID) -> Decimal:
+    """What a student owes on every issued invoice, due yet or not; a draft is not owed yet."""
+    invoices = FeeInvoice.objects.alive().filter(student_id=student_id)
+    owed = outstanding_invoices(invoices).exclude(status=InvoiceStatus.DRAFT)
+    return owed.aggregate(total=models.Sum("balance_due"))["total"] or ZERO

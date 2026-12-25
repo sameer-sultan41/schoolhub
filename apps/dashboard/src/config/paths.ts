@@ -117,6 +117,10 @@ export const Paths = {
   FEES_EXPENSES: "/fees/expenses",
   FEES_LEDGER: "/fees/ledger",
   FEES_REPORTS: "/fees/reports",
+  CERTIFICATES: "/certificates",
+  CERTIFICATES_TEMPLATES: "/certificates/templates",
+  CERTIFICATES_TEMPLATE_NEW: "/certificates/templates/new",
+  CERTIFICATES_SETTINGS: "/certificates/settings",
   EXAMS: "/exams",
   EXAMS_GRADING_SCALES: "/exams/grading-scales",
   EXAMS_REPORTS: "/exams/reports",
@@ -198,6 +202,10 @@ export const feeInvoicePath = (invoiceId: string) => `${Paths.FEES_INVOICES}/${i
 /** One student's fee statement (`GET /students/{id}/ledger`), under Fees & Finance. */
 export const studentStatementPath = (studentId: string) =>
   `${Paths.FEES}/students/${studentId}/ledger`;
+
+/** One certificate template's page, under the templates list. */
+export const certificateTemplatePath = (templateId: string) =>
+  `${Paths.CERTIFICATES_TEMPLATES}/${templateId}`;
 
 /** One gallery album's page (its items), under the albums list. */
 export const galleryAlbumPath = (albumId: string) => `${Paths.WEBSITE_GALLERY}/${albumId}`;

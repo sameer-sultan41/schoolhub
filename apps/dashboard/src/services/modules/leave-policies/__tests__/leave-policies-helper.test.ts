@@ -1,12 +1,10 @@
+import type { ChainStepFormValue } from "@/lib/approval-chain";
 import {
   buildLeavePolicyInput,
-  canMoveChainStep,
-  chainKindsAt,
-  chainProblem,
   leavePolicyToFormValues,
   toLeavePolicyQueryParams,
 } from "../leave-policies-helper";
-import type { ChainStepFormValue, LeavePolicyRecord } from "../leave-policies-type";
+import type { LeavePolicyRecord } from "../leave-policies-type";
 import { createLeavePolicyFormSchema } from "../leave-policies.schema";
 
 const step = (kind: ChainStepFormValue["kind"], role_id = ""): ChainStepFormValue => ({
@@ -22,28 +20,6 @@ const MESSAGES = {
 };
 
 describe("leave-policies-helper", () => {
-  it("offers reports_to only to the first step", () => {
-    expect(chainKindsAt(0)).toContain("reports_to");
-    expect(chainKindsAt(1)).not.toContain("reports_to");
-    expect(chainKindsAt(1)).toEqual(["role", "any"]);
-  });
-
-  it("names what is wrong with a chain, mirroring the server's validator", () => {
-    expect(chainProblem([])).toBe("empty");
-    expect(chainProblem(Array.from({ length: 6 }, () => step("any")))).toBe("tooMany");
-    expect(chainProblem([step("any"), step("reports_to")])).toBe("reportsToNotFirst");
-    expect(chainProblem([step("reports_to"), step("role")])).toBe("roleMissing");
-    expect(chainProblem([step("reports_to"), step("role", "r1"), step("any")])).toBeNull();
-  });
-
-  it("never lets a move put reports_to below the first step", () => {
-    const steps = [step("reports_to"), step("role", "r1")];
-    expect(canMoveChainStep(steps, 0, 1)).toBe(false);
-    expect(canMoveChainStep(steps, 1, 0)).toBe(false);
-    expect(canMoveChainStep([step("any"), step("role", "r1")], 0, 1)).toBe(true);
-    expect(canMoveChainStep(steps, 1, 2)).toBe(false);
-  });
-
   it("sends the list filters under the API's names", () => {
     expect(toLeavePolicyQueryParams({ page: 2, search: "", leaveTypeId: "t1" })).toEqual({
       page: 2,

@@ -560,9 +560,11 @@ either this file or `project-status.md`.
     go-live item above is what closes this.
   - **`ai-evals` scores one feature on a pull request.** The workflow's `FEATURE` defaults to
     `fees.report-summary` for every trigger but a hand-run dispatch, so a PR that changes
-    `hr_leave/ai.py` or `library/ai.py`, or their prompts, scores the fees suite, not
-    `hr.report-summary` (AI-HRL-03) or `library.catalogue-search` (AI-LIB-02). Their golden sets
-    exist; neither has a committed `baseline.json`. Score every registered suite (a
+    `hr_leave/ai.py`, `library/ai.py` or `certificates_documents/ai.py`, or their prompts, scores
+    the fees suite, not `hr.report-summary` (AI-HRL-03), `library.catalogue-search` (AI-LIB-02) or
+    `ai.certificate-template-draft` (AI-CRT-02). Their golden sets exist; none has a committed
+    `baseline.json`, and the certificate set has never been run because the `ai-evals` environment
+    has no key. Score every registered suite (a
     matrix over `eval_suites.keys()`) before any of these flags is turned on.
   - **The two report summaries leave little room for thinking.** `fees.report-summary` and `hr.report-summary` cap an answer at 600 tokens and state no `effort`, so the model thinks at its default level inside that cap, and a long think cuts the answer off (a 503, still billed). Their first eval run shows how often: a cut-off case prints `stop_reason=max_tokens`. Then set `effort` and the cap for each ([ai-governance.md](04-ai/ai-governance.md) §5).
   - **Any label can cancel an `ai-evals` run.** Every `labeled` event starts the workflow. The
@@ -2824,7 +2826,7 @@ or subject)."` in English, with no plural form, so a count of one is ungrammatic
   - **`copy_file` does not check the `storage_gb` quota.** It is server-side work during enrolment, as `create_ready_file` is; refusing it would block an enrolment on a storage limit.
 - **Admissions, what PRs B and C leave out** (plan `docs/superpowers/plans/2026-12-09-admissions.md`). Each item is written here by the PR that skips it, and deleted by the one that ships it.
   - **One phone region for every school.** `core/contacts/phones.py` normalises to E.164 with `settings.PHONE_DEFAULT_REGION` (`PK`), because tenants have no country field. A school outside Pakistan gets local numbers read as Pakistani. The follow-up is a per-tenant country, read by `normalize_phone`, before onboarding a school elsewhere.
-  - **Three more copies of the number-pattern helpers.** `core/tenancy/numbering.py` now holds the `{campus}`/`{year}`/`{seq:0Nd}` grammar, student admission numbers use it, and admissions' application numbers will. Staff employee numbers (`staff_management/staff/services/numbering.py`), fee numbers (`fees_finance/numbering.py`) and notice numbers (`communication/notices/numbering.py`) still carry their own copies; each moves to the shared helper in its own change, with its numbering tests unchanged.
+  - **Admissions still has its own number-pattern helper.** Admissions and certificates each extracted one. `core/tenancy/number_patterns.py` is the shared one ([ADR-0047](decisions/0047-shared-approval-chains-and-number-patterns.md)); students, staff, fees, notices and certificates use it. `core/tenancy/numbering.py` is left for `admissions/numbering.py` and `admissions/public/services.py`. Move those two over with their numbering tests unchanged, since live counters are stored under the series strings, then delete it.
   - **No applicant notice when an interview is cancelled.** §12 has no template for it, so `:cancel` (and the cancel a `:withdraw` makes) tells nobody; the interviewer and the applicant learn it from the dashboard or the school. The interview reminder (C5) did not add one: a template and trigger for it are the follow-up.
   - **An interviewer needs a portal login.** `schedule_interview` books only a staff member with an active user account (`staff.user_id`), so the interviewer can be told in-app. A school whose interviewers have no login cannot book them; the follow-up is an email-only interviewer through `staff.email`.
   - **A return's comment lives only on the audit entry.** `admission_decisions` has no column for it, so the drafter reads why a decision came back from the audit trail, and nobody is notified of a return (§12 has no trigger). A `return_comment` column and a drafter notice are the follow-up, with the dashboard's decision screens (PR F).
@@ -2970,3 +2972,91 @@ Decided in the plan (`docs/superpowers/plans/2026-12-25-transport.md`), none of 
 - **"Today" in the dashboard is the UTC date.** Expiry badges and due filters use `todayIsoDate()`, while transport's API uses the school's local date (L158), so the two can differ by a day for some hours. Put the school's timezone on `TenantSummary` (`/auth/me`) and work the date out in one shared helper. Attendance, teacher allocations, fees and timetable still compare against the UTC date on the server: move each to `Tenant.local_date()` before its screens switch, or they would send a date the server reads as the future.
 - **The website gallery's move buttons lose the keyboard focus.** `gallery-item-tile.tsx` sets `disabled` on the button that made the move, so the browser drops focus. Use `aria-disabled` with a guard, as `transport/routes/route-stop-row.tsx` does.
 - **A disabled Edit on a record shared by every campus.** `/auth/me` does not expose a role's campuses, so a campus-scoped manager learns of the rule from the 403.
+
+## certificates-documents
+
+- **Certificate codes in the CDN's access log.** CloudFront's standard log records query strings, so
+  it would hold the codes of checked certificates
+  ([ADR-0050](decisions/0050-public-certificate-check.md)). It is off until
+  `cloudfront_log_bucket_domain_name` is set. Before setting it, give the bucket a short retention
+  and few readers, or use a log format without the query string.
+- **Certificate codes in PostgreSQL's slow-statement log.** A code lookup slower than
+  `log_min_duration_statement` is logged with its code. The lookup uses a unique index, so this
+  should be rare. The code is part of the logged statement's text, so limit who can read the
+  database log before the first school issues certificates.
+- **Certificate codes in gunicorn's error log.** When a worker is stopped for running past its
+  timeout, gunicorn logs the full URL of the request it was serving, query string included. A code
+  check is short, so this should be rare. Before the first school issues certificates, limit who can
+  read the API's log, or remove the query string with a `logger_class` of our own.
+- **The public check refuses a suspended school's own session.** A browser with a Django session for
+  a suspended school's user gets 403 `tenant_suspended` on every code, because `TenantMiddleware`
+  runs first. Its `EXEMPT_PREFIXES` lists `/api/v1/public/` but nothing reads it. The list also
+  names `/api/v1/auth/`, so using it as it stands would change sign-in for suspended schools. Decide
+  what sign-in should do, then use the list or delete it.
+- **A signature lost after issue.** The template's signature file is read when the template is saved
+  and activated, and again at issue. If it is lost between the issue and the render, the PDF cannot
+  be made, `:render` fails each time, and a duplicate is refused. An issued certificate keeps its
+  template version, so a new version does not help. The only way out is to revoke it and issue a new
+  document from a corrected template. Add a way to replace the file when a school reports one.
+- **Birthday cards** ([`03-modules/certificates-documents.md`](03-modules/certificates-documents.md) §7.3).
+  The module doc marks them a recommendation, not a confirmed requirement. The `birthday_card`
+  template category and the `delivered` document status are left out of the tables, because
+  nothing would set them. Building the cards means adding both, with a migration, and settling
+  the open questions in that doc's §19 first.
+- **Certificate footer in the template's language.** The serial number, issue date and "Duplicate
+  of" labels print in English, and dates print as `2026-12-22`, in every language. Revisit when a
+  school issues certificates in Urdu or Arabic: the labels then need translations per language.
+- **Opening a stored signature image.** `certificates.signature` files are module-gated, so
+  `/files/{id}` refuses them, and this module has no download route of its own. The image shows
+  only in `:preview`, to a holder of `certificates.template.update`. Add a route when the template
+  editor needs a thumbnail.
+- **A time limit of its own for a certificate preview.** Sizes in a template's styles are limited on
+  save, and the job that makes issued PDFs has a time limit
+  ([ADR-0049](decisions/0049-school-written-templates-are-untrusted-html.md)). A `:preview` still
+  renders inside the request, stopped only by gunicorn's default 30-second worker timeout, which
+  kills one of three workers. Move it to a job when a preview timeout appears in the logs.
+- **Restarting a bulk certificate job.** Nothing restarts a job. One that breaks part-way fails and
+  says how many drafts it made; a worker killed outright leaves it `running` and says nothing.
+  Sending `:bulk-generate` again is a new job, which makes a second draft for anyone who already
+  has one. The code would let the same job run again without second drafts, so add a restart, or a
+  sweep for lost jobs, in `core/jobs`, where every module needs it.
+- **One notice for a bulk submission.** Submitting 100 certificates sends their approver 100
+  notices, because `core.notifications` has one source record per notice. Group them when it can.
+- **An "issued" notice lost while the queue is down.** If the broker cannot be reached just after a
+  certificate's PDF is stored, the PDF is kept but nobody is told, and `:render` refuses because
+  the PDF exists. Add a sweep that queues `notify_certificate_issued` for stored PDFs without a
+  notice when a school reports a missing one.
+- **HR leave looks up each possible approver separately.** `hr_leave/leave_requests/eligibility.py`
+  reads one candidate's roles and scopes at a time, so its cost grows with the number of approvers.
+  Certificates load them together with `core.approvals.approvers.approvers_for`; use it in HR leave
+  when a school has dozens of approvers.
+- **Bulk approve holds its row locks until the request ends.** Each certificate is decided in a
+  savepoint, but the request is one transaction, so the first of 100 documents stays locked until
+  the last is decided, and another decision on it waits. Move it to a job if that wait shows in the
+  request times.
+- **A report export outlives a narrower scope for up to 24 hours.** The file keeps the rows its
+  requester could read when it was made. If their campus or section changes within the 24 hours it
+  can be downloaded, they can still get those rows; losing the report's key closes it at once.
+  Compare the scope at download with the scope at export if a school needs it closed sooner.
+- **Deleting old report exports from storage.** After 24 hours nobody can download an export, but
+  its stored file and its `files` row stay for good. Add a retention sweep in `core/files` that
+  deletes the files of a purpose after its period.
+- **Limits for large report exports.** A CSV or Excel export has no row cap, its task has no time
+  limit, and the pending-ageing report takes no date range, so one large school can hold a `bulk`
+  worker and its memory for a long time. HR, attendance, fees and exam reports export the same way,
+  so add the cap and the time limit in one shared place (`core/exports`), not in each module.
+- **A lower limit for one slow certificate.** A template within the style limits can still take a
+  `bulk` worker up to the whole 30-minute limit of a render job for a single certificate, and
+  `:render` can ask for it again. Give jobs with one certificate a lower limit, or cap the pages of
+  a certificate.
+- **The dashboard cannot read a feature flag.** "Draft with AI" shows until the first
+  `module_disabled` refusal, even at a school that has it switched off. Add the school's resolved
+  features to an endpoint the dashboard already reads, such as `/auth/me`, and hide the control from
+  the start.
+- **No warning before leaving with unsaved changes.** No dashboard screen warns, so a link or a
+  reload drops what was typed in the template editor. Add one shared guard for every long form.
+  The same text is dropped without a word when a colleague activates, deactivates or removes the
+  draft while it is being edited; say why, and let the user copy what they typed.
+- **Two saves of one draft at the same moment.** The editor notices a colleague's change only when it
+  reads the draft again, so a save made before that still replaces it. Send the `updated_at` the form
+  was filled from with the `PATCH`, and refuse it when the stored one is later.

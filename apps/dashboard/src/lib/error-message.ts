@@ -119,14 +119,18 @@ export function applyServerFieldErrors<TValues extends FieldValues>({
     setFormError(fallback);
     return;
   }
+  const fieldErrors = error.fieldErrors();
   let matchedAField = false;
-  for (const [field, issue] of Object.entries(error.fieldErrors())) {
+  for (const [field, issue] of Object.entries(fieldErrors)) {
     if (field !== NON_FIELD && knownFields.includes(field)) {
       form.setError(field as Path<TValues>, { type: "server", message: issue });
       matchedAField = true;
     }
   }
-  if (!matchedAField) {
+  if (matchedAField) {
+    // A refusal can name a field and carry a reason that belongs to none: show both.
+    if (fieldErrors[NON_FIELD] !== undefined) setFormError(fieldErrors[NON_FIELD]);
+  } else {
     setFormError(resolveErrorMessage(error, tErrors, fallback, NON_FIELD));
   }
 }

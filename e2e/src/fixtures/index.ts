@@ -18,6 +18,8 @@ import {
   AttendanceSettingsPage,
   AnnouncementsPage,
   BroadcastPage,
+  CertificateSettingsPage,
+  CertificateTemplatesPage,
   CurriculumPage,
   DashboardPage,
   DeliveryLogsPage,
@@ -174,6 +176,8 @@ export interface E2EFixtures {
   hrReportsPage: HrReportsPage;
   hrLopPage: HrLopPage;
   hrSettingsPage: HrSettingsPage;
+  certificateTemplatesPage: CertificateTemplatesPage;
+  certificateSettingsPage: CertificateSettingsPage;
   staffAttendancePage: StaffAttendancePage;
   attendanceReportsPage: AttendanceReportsPage;
   messagesPage: MessagesPage;
@@ -463,6 +467,14 @@ export const test = base.extend<E2EOptions & E2EFixtures, E2EWorkerFixtures>({
 
   hrSettingsPage: async ({ page }, use) => {
     await use(new HrSettingsPage(page));
+  },
+
+  certificateTemplatesPage: async ({ page }, use) => {
+    await use(new CertificateTemplatesPage(page));
+  },
+
+  certificateSettingsPage: async ({ page }, use) => {
+    await use(new CertificateSettingsPage(page));
   },
 
   staffAttendancePage: async ({ page }, use) => {
