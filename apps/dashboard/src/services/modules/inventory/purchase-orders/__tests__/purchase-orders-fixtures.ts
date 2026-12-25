@@ -117,6 +117,7 @@ export function orderListRecord(
     total_amount: "455000.00",
     line_count: 2,
     created_at: "2026-12-01T09:00:00Z",
+    updated_at: ORDER_VERSION,
     ...overrides,
   };
 }
