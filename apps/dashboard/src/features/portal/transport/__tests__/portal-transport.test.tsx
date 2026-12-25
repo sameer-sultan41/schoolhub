@@ -62,7 +62,7 @@ describe("PortalTransport", () => {
     expect(detail(card, "Pickup")).toHaveTextContent("Main Market, 07:10");
     expect(detail(card, "Drop")).toHaveTextContent("Main Market, 14:20");
     expect(detail(card, "Vehicle")).toHaveTextContent("LEA 1234");
-    expect(detail(card, "Driver")).toHaveTextContent("Imran Butt");
+    expect(detail(card, "Usual driver")).toHaveTextContent("Imran Butt");
     expect(detail(card, "Monthly fee")).toHaveTextContent("3,500.00");
     expect(detail(card, "Last day")).toHaveTextContent("End of the academic session");
     expect(screen.queryByText("Johar Town")).not.toBeInTheDocument();
@@ -106,12 +106,12 @@ describe("PortalTransport", () => {
       ),
     ).toBeInTheDocument();
     expect(detail(card, "First day asked for")).toHaveTextContent("November 18th, 2026");
-    for (const label of ["Vehicle", "Driver", "First day", "Last day"]) {
+    for (const label of ["Vehicle", "Usual driver", "First day", "Last day"]) {
       expect(within(card).queryByText(label, { exact: true })).not.toBeInTheDocument();
     }
   });
 
-  it("says the current ride goes on while a change waits", async () => {
+  it("says the current ride stays as it is while a change waits", async () => {
     show(
       portalRide(),
       portalRide({
@@ -126,7 +126,7 @@ describe("PortalTransport", () => {
 
     expect(
       within(card).getByText(
-        "The school hasn't approved this change yet. The current ride continues until it does.",
+        "The school hasn't approved this change yet. Until it is approved, the current ride stays as it is.",
       ),
     ).toBeInTheDocument();
     expect(await rideCard("Gulberg")).toHaveTextContent("Riding");
@@ -145,9 +145,22 @@ describe("PortalTransport", () => {
     const card = await rideCard("Gulberg");
 
     expect(detail(card, "Vehicle")).toHaveTextContent("Not confirmed. Ask the school office.");
-    expect(detail(card, "Driver")).toHaveTextContent("Not confirmed. Ask the school office.");
+    expect(detail(card, "Usual driver")).toHaveTextContent("Not confirmed. Ask the school office.");
     expect(detail(card, "Pickup")).toHaveTextContent("Main Market, time not set");
     expect(detail(card, "Monthly fee")).toHaveTextContent("Not set. Ask the school office.");
+  });
+
+  it("says a switched-off route is not running, not that the child rides", async () => {
+    show(portalRide({ route_running: false, vehicle_registration_no: null, driver_name: null }));
+
+    const card = await rideCard("Gulberg");
+
+    expect(
+      within(card).getByText("This route is not running. Ask the school office."),
+    ).toBeInTheDocument();
+    for (const text of ["Riding", "Vehicle", "Usual driver"]) {
+      expect(within(card).queryByText(text, { exact: true })).not.toBeInTheDocument();
+    }
   });
 
   it("calls a zero fee free of charge", async () => {
