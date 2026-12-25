@@ -529,6 +529,8 @@ shows the API's refusal.
 | `/inventory/adjustments` | Adjustments, write-offs and stock count differences, by item and campus. Ask for one, review it with its resulting balance, approve or reject |
 | `/inventory/stock-counts` | Stock counts by campus with their progress. Start one for a campus, or for one category there |
 | `/inventory/stock-counts/[id]` | The count sheet: enter counts, save, close or cancel, and open the adjustments it asked for |
+| `/inventory/reports` | The seven reports of section 13, one at a time. The report, its filters and the page are kept in the URL. Shows the server's totals, and exports to CSV, XLSX or PDF |
+| `/inventory/insights` | The two lists of section 14: stock to reorder, and assets to consider replacing. Each row shows the figures behind it. They only advise and create no order |
 | `/inventory/settings` | Number patterns, auto-approve limit, approval tiers, stock request approval, default expense category |
 | `/inventory/my-items` | What the signed-in staff member holds, and "Report a fault" |
 | `/inventory/my-requests` | The user's own stock requests. Ask for items by name and unit, and cancel before the first issue. With "My items", the sections a teacher has |
@@ -620,6 +622,19 @@ shows the API's refusal.
 - **Whole lists.** The tree, the role list and the supplier and category lists load every page, up to
   2,000 rows, and say so when they stop there. The asset, staff and stock item pickers show 10 matches and say
   when there may be more.
+- **Report filters.** Each report offers only the filters it takes, and changing the report clears the
+  others. Dates that end before they start are not sent.
+- **A report over the row limit** is replaced by a message with the limit, which offers the export, or
+  tells a user without the export key to narrow the report.
+- **Exports** follow the filters on screen and need `inventory.report.export`. A second click joins the
+  request in flight, and a retry after a lost answer keeps its `Idempotency-Key`. A failed job shows a
+  fixed message. An export keeps running when the report or its filters change.
+- **Insights that are off.** The API does not tell the dashboard which `ai.*` flags are on. A 403
+  `module_disabled` hides that list; with both off the page says insights are turned off.
+- **Live journey.** `e2e/tests/live/inventory-purchase-to-stock.spec.ts` takes an order from draft to a
+  part receipt and its bill on the real stack: the author may not approve it, a repeated receipt posts
+  once, the balance, the finance expense and the stock valuation agree, and another school gets 404. It
+  runs nightly and on manual dispatch, not on pull requests.
 
 ### Planned rules
 
@@ -637,7 +652,7 @@ shows the API's refusal.
 | F | Reports and insights | Built, not merged |
 | G | Dashboard: asset register, maintenance, my items, suppliers, asset categories, settings | In progress |
 | H | Dashboard: stock items and movements, stock requests, adjustments, stock counts | In progress |
-| I | Remaining dashboard screens | Planned |
+| I | Dashboard: purchase orders, invoices, reports and insights; the live purchase journey | Built, not merged |
 
 The staff exit check ships in the first inventory PR opened after library's clearance registry
 (`apps/staff_management/exit_hooks.py`) is on `main`.

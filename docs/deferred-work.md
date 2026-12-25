@@ -2984,8 +2984,8 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
   it from the user's latest request to hide Approve on their own.
 - **Stock counts of more than 2,000 items.** The sheet lists the first 2,000 and tells the user to
   count by category.
-- **The audit variance report.** `GET /stock-audits` and its items carry the differences; the
-  shrinkage trend and the export come with the module's reports.
+- **A shrinkage trend.** The stock count differences report covers one period at a time. Nothing charts
+  it across audits.
 - **Other pending adjustments on the approver's screen.** An adjustment requested between a count
   and the audit's close can remove the same loss twice. The approval screen, in the dashboard stock
   PR, shows the other pending adjustments on the item.
@@ -2996,6 +2996,13 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
 - **Removing the "Store - Admin" demo menu.** It goes when the inventory screens replace it.
 - **Typed report totals.** `meta.totals` has no type in the contract, for these reports as for the
   admissions ones. Type it for all report modules together.
+- **The insight rules in the dashboard.** The API does not send the numbers its insights use (90 days of
+  use, 30 days of supply, 3 repairs in 12 months), so the dashboard's explanation repeats them in
+  `inventory-insights-constant.ts`. Send them in `meta`.
+- **A lost answer to an export.** A repeated `Idempotency-Key` answers 409 without the first job's id.
+  When the server had accepted the first request, the retry shows a conflict and the next click starts
+  a new export. Return the first job instead.
+- **Starting an order from the reorder insight.** It only advises; the store keeper drafts the order.
 - **The reorder insight on a large school.** It sorts by calculated values before it takes a page, so
   the figures of every active item are worked out for each request. Measure it with a large catalog.
 - **Negative numbers in the platform export.** `apps/platform_admin/export/services.py` still puts an
@@ -3012,8 +3019,8 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
   100 and keeps the exact matches. An exact `sku` filter on `GET /stock-items` would replace that and
   the notice that the search was cut short.
 - **An asset's purchase order number and who disposed of it.** The API sends only their ids, so the
-  asset page says "Received on a purchase order" and shows a disposal's date and reason. PR I links
-  the order once it has a page.
+  asset page says "Received on a purchase order" and shows a disposal's date and reason. The
+  sentence links to the order for a user who can open it.
 - **Shared pickers in feature folders.** The staff picker uses `PickerPopover` and `RemovableChip`
   from `features/communication/messages`. Move them to `components/` with `RowIconButton`.
 - **`ReasonDialog` belongs in `components/`.** The asset actions and the fault report import it
