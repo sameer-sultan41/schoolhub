@@ -169,7 +169,10 @@ test.describe("a transport manager", () => {
     await dialog.getByRole("button", { name: "Assign", exact: true }).click();
 
     await expect(transportRidersPage.row("Ayesha Khan")).toContainText("Gulberg");
-    await dashboardPage.sectionTab("Routes", "Transport").click();
+    const routesTab = dashboardPage.sectionTab("Routes", "Transport");
+    await routesTab.click();
+    // Riders' rows name the route too, so wait until that page is gone.
+    await expect(routesTab).toHaveAttribute("aria-current", "page");
     await expect(transportRoutesPage.row("Gulberg")).toContainText("2 of 40");
   });
 
