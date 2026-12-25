@@ -10409,6 +10409,59 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/routes/{id}:report-delay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Tell today's riders that a route is running late
+         * @description Applies tenant + record-scope narrowing and writes audit entries.
+         *
+         *     Subclasses declare::
+         *
+         *         required_feature = "module.students"   # optional; None means "core, ungated"
+         *         required_permission = "students.student.view"
+         *         required_permission_map = {"create": "students.student.create", ...}
+         *         scope_own_field = "user_id"      # optional, the simple `own` record scope
+         *         scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+         *
+         *     ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+         *     docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+         *     ahead of the feature-level (permission-key) check, and DRF evaluates
+         *     ``permission_classes`` in list order.
+         *
+         *     ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+         *     means more than one column — a guardian's own children, say — the model
+         *     declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+         *     it, the same way ``filter_assigned_to_user`` already works for
+         *     ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+         *
+         *     ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+         *     resource in a module tends to have — a child table (a student's guardians,
+         *     documents, …) has no such column of its own. Getting this wrong is not a
+         *     narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+         *     whatever this names, so a table without that column raises ``FieldError``
+         *     for every campus-scoped user the moment they hit the endpoint — override it
+         *     per child viewset rather than leaving the default.
+         *
+         *     A route whose declaration is not the read key (an update, a delete, a colon
+         *     action) is scoped by the read key and then by its own, so its target must be
+         *     one the caller may read as well as act on. The read key is
+         *     ``required_permission`` unless ``scope_read_permission`` names another, and
+         *     ``scope_read_exempt_actions`` lists any action with no read requirement.
+         */
+        post: operations["routes_:report_delay_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/routes/{route_pk}/route-stops": {
         parameters: {
             query?: never;
@@ -16197,6 +16250,10 @@ export interface components {
          * @enum {string}
          */
         DefaultersReportRowKindEnum: "defaulters";
+        DelayReported: {
+            /** @description Students riding today; their families are being told. */
+            readonly riders: number;
+        };
         /** @description `:suspend` and `:restore`: a reason is required (§11), and audited. */
         Delete: {
             reason: string;
@@ -23814,6 +23871,12 @@ export interface components {
             published: number;
             published_ids: string[];
         };
+        /** @description `POST /routes/{id}:report-delay`. */
+        ReportDelay: {
+            shift: components["schemas"]["TripShiftEnum"];
+            minutes: number;
+            reason: components["schemas"]["RouteDelayReasonEnum"];
+        };
         /** @description ⚿ `POST /refunds` — §7.3 step one. */
         RequestRefund: {
             /** Format: uuid */
@@ -24050,6 +24113,16 @@ export interface components {
             /** Format: date-time */
             readonly updated_at: string;
         };
+        /**
+         * @description * `traffic` - Traffic
+         *     * `vehicle_problem` - A problem with the vehicle
+         *     * `weather` - Bad weather
+         *     * `road_closed` - A closed road
+         *     * `late_start` - A late start
+         *     * `other` - Other
+         * @enum {string}
+         */
+        RouteDelayReasonEnum: "traffic" | "vehicle_problem" | "weather" | "road_closed" | "late_start" | "other";
         /**
          * @description * `morning` - Morning
          *     * `afternoon` - Afternoon
@@ -26244,6 +26317,12 @@ export interface components {
          * @enum {string}
          */
         TrialBalanceReportRowKindEnum: "trial-balance";
+        /**
+         * @description * `morning` - Morning
+         *     * `afternoon` - Afternoon
+         * @enum {string}
+         */
+        TripShiftEnum: "morning" | "afternoon";
         UnreadCount: {
             unread: number;
         };
@@ -41006,6 +41085,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Route"];
+                };
+            };
+        };
+    };
+    "routes_:report_delay_create": {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportDelay"];
+                "application/x-www-form-urlencoded": components["schemas"]["ReportDelay"];
+                "multipart/form-data": components["schemas"]["ReportDelay"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DelayReported"];
                 };
             };
         };

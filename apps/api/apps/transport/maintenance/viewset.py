@@ -18,7 +18,7 @@ from apps.transport.maintenance.serializers import (
     VehicleMaintenanceSerializer,
 )
 from apps.transport.models import VehicleMaintenance
-from apps.transport.scope import assert_row_in_reach
+from apps.transport.scope import MAINTENANCE_UPDATE, MAINTENANCE_VIEW, assert_row_in_reach
 from apps.transport.settings.serializers import TransportExpenseCategorySerializer
 from apps.transport.views import FEATURE, STAFF_PERMISSIONS
 from core.api.pagination import PageNumberPagination
@@ -33,9 +33,6 @@ from core.idempotency.services import (
 if TYPE_CHECKING:
     from rest_framework.request import Request
     from rest_framework.response import Response
-
-MAINTENANCE_VIEW = "transport.maintenance.view"
-MAINTENANCE_UPDATE = "transport.maintenance.update"
 
 COMPLETED = "Maintenance completed."
 COMPLETED_AND_SENT = "Maintenance completed. Its cost is waiting for finance to approve it."

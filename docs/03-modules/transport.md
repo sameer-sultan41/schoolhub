@@ -37,6 +37,7 @@ Permissions follow the RBAC model in [`auth-and-rbac.md`](../02-architecture/aut
 | `transport.vehicle.view/create/update/delete` | Fleet management; `:retire` needs `delete` | `transport_manager` (view also `school_admin`) |
 | `transport.driver.view/create/update` | Driver records (license, verification) | `transport_manager`, `hr_staff` (view) |
 | `transport.route.view/create/update/delete` | Routes, stops and allocation (`update`) | `transport_manager`; view: `transport_staff` (own routes only, §20) |
+| `transport.trip-alert.create` | Report a delay on a route one can see | `transport_manager`, `transport_staff` (own routes) |
 | `transport.assignment.assign` | Assign students to routes, end their rides, delete mistakes. Also needs `students.student.view` | `transport_manager` |
 | `transport.assignment.approve` | Approve or reject a requested ride, never one's own request | `school_admin`, `school_owner` |
 | `transport.assignment.view` | View rides, narrowed by who is asking (§20) | `transport_manager`, `transport_staff` (own routes), `school_admin`, `school_owner`, `guardian` (own children), `student` (own) |
@@ -123,9 +124,13 @@ Actors: `transport_manager` (assign), fees-finance (billing, proration policy). 
 | Ride confirmed (assigned, or approved when the school approves rides) | Guardian, student | in-app, email | `transport.assignment-confirmed` |
 | Ride ended | Guardian, student | in-app, email | `transport.assignment-ended` |
 | A stop time, the stop list or the shift changed | That route's riders, today's and those starting later: guardian, student | in-app, email | `transport.route-changed` |
-| Insurance/fitness/license expiring (T-30/T-7) | `transport_manager`, `school_admin` | in-app, email | `transport.compliance-expiry` |
-| Maintenance due / vehicle down | `transport_manager` | in-app, email | `transport.vehicle-maintenance-due` |
-| Trip delay/incident report | Affected guardians | push, SMS | `transport.trip-alert` |
+| Insurance or fitness expiring (T-30/T-7) | Holders of `transport.vehicle.view`: `transport_manager`, `school_admin` | in-app, email | `transport.compliance-expiry` |
+| Driving licence expiring (T-30/T-7) | Holders of `transport.driver.view`: `transport_manager`, `hr_staff` | in-app, email | `transport.compliance-expiry` |
+| Maintenance due / vehicle down | Holders of `transport.maintenance.view`: `transport_manager` | in-app, email | `transport.vehicle-maintenance-due` |
+| A route with riders cannot run today | Holders of `transport.route.view` and `transport.route.update`: `transport_manager` | in-app, email | `transport.route-uncovered` |
+| Delay reported | Today's riders: guardian, student | in-app, email | `transport.trip-alert` |
+
+Staff are told only about records their role scope reaches. A record shared by all campuses is told to roles that cover the whole school.
 
 Channels and delivery behavior follow [`notifications.md`](../02-architecture/notifications.md).
 
@@ -164,7 +169,7 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md).
 
 - `GET/POST /api/v1/vehicles` · `PATCH /api/v1/vehicles/{id}` · `POST /api/v1/vehicles/{id}:retire` · `GET /api/v1/vehicles/{id}/registration-file:download` · `GET /api/v1/vehicles/{id}/insurance-file:download` — filters: `status`, `vehicle_type`, `campus_id`, `insurance_expiry__lte`, `fitness_expiry__lte`
 - `GET/POST/PATCH /api/v1/drivers` — filters: `status`, `transport_role`, `campus_id`, `license_expiry__lte`
-- `GET/POST/PATCH/DELETE /api/v1/routes` · `GET/POST /api/v1/routes/{id}/route-stops` · `GET/PATCH/DELETE /api/v1/routes/{id}/route-stops/{stop_id}` · `POST /api/v1/routes/{id}:reorder-stops` · `POST /api/v1/routes/{id}:allocate` (vehicle, driver and attendant; audited) — route filters: `status`, `shift`, `campus_id`, `vehicle_id`
+- `GET/POST/PATCH/DELETE /api/v1/routes` · `GET/POST /api/v1/routes/{id}/route-stops` · `GET/PATCH/DELETE /api/v1/routes/{id}/route-stops/{stop_id}` · `POST /api/v1/routes/{id}:reorder-stops` · `POST /api/v1/routes/{id}:allocate` (vehicle, driver and attendant; audited) · `POST /api/v1/routes/{id}:report-delay` (`Idempotency-Key` required) — route filters: `status`, `shift`, `campus_id`, `vehicle_id`
 - `POST /api/v1/students/{id}:assign-transport` · `POST /api/v1/student-transport-assignments:bulk-assign` · `GET /api/v1/student-transport-assignments` · `GET/DELETE /api/v1/student-transport-assignments/{id}` · `POST /api/v1/student-transport-assignments/{id}:end` · `:approve` · `:reject` — filters: `riding_on` (a date), `route_id`, `stop_id`, `student_id`, `academic_session_id`, `status`
 - `GET/POST/PATCH /api/v1/vehicle-maintenance` · `POST /api/v1/vehicle-maintenance/{id}:start` · `POST /api/v1/vehicle-maintenance/{id}:complete` (submits the expense; `Idempotency-Key` required) · `POST /api/v1/vehicle-maintenance/{id}:cancel` · `GET /api/v1/vehicle-maintenance/expense-categories` — filters: `status`, `maintenance_type`, `vehicle_id`, `campus_id`, `next_due_on__lte`, `performed_on__gte`, `performed_on__lte`
 - `GET/PATCH /api/v1/transport-settings` · `GET /api/v1/transport-settings/fee-heads` and `/expense-categories` (the active transport heads and expense categories the settings form offers)
@@ -221,7 +226,7 @@ Plan: [`2026-12-25-transport.md`](../superpowers/plans/2026-12-25-transport.md).
   - Campus scope follows the staff record's campus, and `staff_id` accepts only staff the caller may read (`staff.staff.view`).
   - A deleted staff record counts as having left. The licence number is redacted in the audit log.
   - `drivers.services.unavailable_reasons` answers `inactive`, `staff_exited`, `license_expired` or `on_leave` for a date. Route allocation (PR B) uses it.
-- **Alert stages.** `insurance_alert_stage`, `fitness_alert_stage` and `license_alert_stage` record the reminder already sent for the current date and clear when the date changes. The reminders arrive with the daily sweep (PR E).
+- **Alert stages.** `insurance_alert_stage`, `fitness_alert_stage` and `license_alert_stage` record the reminder already sent for the current date and clear when the date changes. "Built (PR E: notices)" below sends them.
 
 ### Built (PR B: routes)
 
@@ -309,3 +314,13 @@ Plan: [`2026-12-25-transport.md`](../superpowers/plans/2026-12-25-transport.md).
   - While fees-finance is off the job keeps its cost, `expense_id` stays null and the response says the cost was not sent.
 - **`/vehicle-maintenance/expense-categories`** and **`/transport-settings/expense-categories`** list the same active categories under `transport.maintenance.view` and `transport.settings.view`, because `school_admin` edits the settings without the maintenance keys.
 - **The workshop** is a supplier from the inventory register. A new one needs `module.inventory` and must be active; the one already named survives an edit.
+
+### Built (PR E: notices)
+
+- **`transport_daily_notices`** (`transport/reminders.py`) runs once a day at 00:30 UTC, 05:30 in Pakistan, for every school with `module.transport` on. One failed notice is logged and stays due; the rest still go out.
+  - **Papers.** Insurance and fitness of vehicles not retired, and licences of active drivers who have not left, are told at 30 and 7 days. A missed night catches up: the 30-day reminder is sent until 7 days are left. A new date starts again.
+  - **Maintenance** is due from `next_due_on` of the latest completed job of each vehicle and type, and told once (`due_notified_for`). A later job without a next date therefore ends the reminders. Retired vehicles are skipped.
+  - **Uncovered routes** are told once a day, with the same reasons as `uncovered_reasons`, and only when somebody rides the route that day.
+  - A notice nobody can receive is not marked as sent, so it goes out once someone holds the key.
+- **Starting work** that takes a vehicle off the road tells the other holders of `transport.maintenance.view`.
+- **`:report-delay`** takes `shift` (`morning` or `afternoon`), `minutes` (5 to 180) and a `reason` from a fixed list, because families read it. A worker tells the families of that day's riders, each person once. It answers with the number of students riding, and is audited.

@@ -46,6 +46,12 @@ registry.register(
 registry.register("transport.route.delete", "Delete routes.", FLEET_MANAGERS)
 
 registry.register(
+    "transport.trip-alert.create",
+    "Tell today's riders that a route is running late.",
+    ("transport_manager", "transport_staff"),
+)
+
+registry.register(
     "transport.assignment.view",
     "View student rides: a family its own, a driver their route's, a manager or approver all.",
     ("transport_manager", "transport_staff", *ASSIGNMENT_APPROVERS, "guardian", "student"),

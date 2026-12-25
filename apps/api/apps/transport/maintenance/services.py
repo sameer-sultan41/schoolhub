@@ -17,6 +17,7 @@ from django.http import Http404
 from apps.inventory_assets.services import resolve_supplier
 from apps.transport.maintenance.expenses import record_cost
 from apps.transport.models import MaintenanceStatus, Vehicle, VehicleMaintenance, VehicleStatus
+from apps.transport.notifications import vehicle_down
 from apps.transport.scope import CampusCheck
 from core.api.exceptions import DomainRuleViolation
 from core.audit.services import record_system_audit
@@ -178,7 +179,11 @@ def start_maintenance(
     current.status = MaintenanceStatus.IN_PROGRESS
     current.down_from = down_from or today
     _assert_dates(current, today=today)
-    return _save(current, actor_id=actor_id)
+    was_running = current.vehicle.status == VehicleStatus.ACTIVE
+    started = _save(current, actor_id=actor_id)
+    if was_running:
+        vehicle_down(tenant_id=started.tenant_id, job_id=started.pk, actor_id=actor_id)
+    return started
 
 
 @transaction.atomic

@@ -1,4 +1,4 @@
-"""Who hears about a student's transport: the people who can open that ride in the portal."""
+"""Who hears about transport: families who can open the ride, and staff who can open the record."""
 
 from __future__ import annotations
 
@@ -8,6 +8,7 @@ from collections.abc import Collection
 from apps.student_management.models import Student, StudentGuardian
 from core.notifications.services import Recipient
 from core.rbac.models import User
+from core.rbac.permissions import holders_reaching_campus
 from core.tenancy.context import require_current_tenant_id
 
 
@@ -40,3 +41,19 @@ def rider_recipients(*, student_ids: Collection[uuid.UUID]) -> dict[uuid.UUID, l
     for student_id, user_id in sorted(own.union(guardians)):
         found[student_id].append(Recipient(user_id=user_id))
     return found
+
+
+def staff_recipients(
+    *keys: str, campus_id: uuid.UUID | None, exclude: uuid.UUID | None = None
+) -> list[Recipient]:
+    """Staff who hold every one of ``keys`` over a record on ``campus_id``.
+
+    A record shared by all campuses is for roles that cover the whole school.
+    """
+    tenant_id = require_current_tenant_id()
+    reached = [
+        set(holders_reaching_campus(key, tenant_id=tenant_id, campus_id=campus_id)) for key in keys
+    ]
+    return [
+        Recipient(user_id=user_id) for user_id in sorted(set.intersection(*reached) - {exclude})
+    ]

@@ -91,9 +91,16 @@ class DelayTests(NoticeTestCase):
         self.assertEqual(self.told(ALERT), [self.parent.pk])
 
     def test_the_key_is_required(self) -> None:
-        response = self.client.post(f"{ROUTES}/{self.line.pk}:report-delay", {}, format="json")
+        self.ride(self.child)
+
+        response = self.client.post(
+            f"{ROUTES}/{self.line.pk}:report-delay",
+            {"shift": "morning", "minutes": 20, "reason": "traffic"},
+            format="json",
+        )
 
         self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json()["error"]["code"], "idempotency_key_required")
 
     def test_driver_can_report_only_own_route(self) -> None:
         user = UserFactory(tenant=self.tenant)

@@ -149,6 +149,13 @@ class RouteShift(models.TextChoices):
     BOTH = "both", "Both"
 
 
+class TripShift(models.TextChoices):
+    """One run of a route on a day."""
+
+    MORNING = "morning", "Morning"
+    AFTERNOON = "afternoon", "Afternoon"
+
+
 class RouteStatus(models.TextChoices):
     ACTIVE = "active", "Active"
     INACTIVE = "inactive", "Inactive"
@@ -203,6 +210,9 @@ class Route(TenantOwnedModel):
 
     def __str__(self) -> str:
         return self.name
+
+    def runs(self, shift: str) -> bool:
+        return self.shift in (RouteShift.BOTH, shift)
 
 
 class RouteStop(TenantOwnedModel):

@@ -12,5 +12,10 @@ urlpatterns = [
         RouteViewSet.as_view({"post": "allocate"}),
         name="routes-allocate",
     ),
+    path(
+        "routes/<uuid:pk>:report-delay",
+        RouteViewSet.as_view({"post": "report_delay"}),
+        name="routes-report-delay",
+    ),
     *router.urls,
 ]

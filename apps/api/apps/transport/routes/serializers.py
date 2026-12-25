@@ -9,8 +9,9 @@ from rest_framework import serializers
 
 from apps.school_organization.models import Campus
 from apps.transport.fields import AliveRowField, ReachableRowField
-from apps.transport.models import Driver, Route, Vehicle
+from apps.transport.models import Driver, Route, TripShift, Vehicle
 from apps.transport.routes.allocation import UncoveredReason
+from apps.transport.routes.delays import MAX_DELAY_MINUTES, MIN_DELAY_MINUTES, DelayReason
 from apps.transport.scope import reachable_drivers, reachable_vehicles
 
 
@@ -118,4 +119,18 @@ class AllocateRouteSerializer(serializers.Serializer):
     )
     attendant_id = ReachableDriverField(
         source="attendant", pk_field=serializers.UUIDField(), allow_null=True, required=False
+    )
+
+
+class ReportDelaySerializer(serializers.Serializer):
+    """`POST /routes/{id}:report-delay`."""
+
+    shift = serializers.ChoiceField(choices=TripShift.choices)
+    minutes = serializers.IntegerField(min_value=MIN_DELAY_MINUTES, max_value=MAX_DELAY_MINUTES)
+    reason = serializers.ChoiceField(choices=DelayReason.choices)
+
+
+class DelayReportedSerializer(serializers.Serializer):
+    riders = serializers.IntegerField(
+        read_only=True, help_text="Students riding today; their families are being told."
     )

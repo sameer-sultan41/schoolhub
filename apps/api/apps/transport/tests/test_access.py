@@ -56,6 +56,7 @@ class TransportAccessTests(TransportAPITestCase):
             self.client.delete(f"/api/v1/routes/{row}"),
             self.client.post(f"/api/v1/routes/{row}:allocate", {}, format="json"),
             self.client.post(f"/api/v1/routes/{row}:reorder-stops", {}, format="json"),
+            self.client.post(f"/api/v1/routes/{row}:report-delay", {}, format="json"),
             self.client.get(f"/api/v1/routes/{row}/route-stops"),
             self.client.post(f"/api/v1/routes/{row}/route-stops", {}, format="json"),
             self.client.post(f"/api/v1/students/{row}:assign-transport", {}, format="json"),

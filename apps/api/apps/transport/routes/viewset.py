@@ -5,22 +5,34 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import TYPE_CHECKING
 
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import viewsets
 from rest_framework.response import Response
 
 from apps.transport.assignments.riders import route_rider_counts
-from apps.transport.models import Route
+from apps.transport.models import Route, TripShift
 from apps.transport.route_stops.services import lock_route
 from apps.transport.routes import services
 from apps.transport.routes.allocation import allocate_route, uncovered_reasons
+from apps.transport.routes.delays import DelayReason, report_delay
 from apps.transport.routes.filters import RouteFilterSet
-from apps.transport.routes.serializers import AllocateRouteSerializer, RouteSerializer
-from apps.transport.scope import assert_row_in_reach, narrow_routes
+from apps.transport.routes.serializers import (
+    AllocateRouteSerializer,
+    DelayReportedSerializer,
+    ReportDelaySerializer,
+    RouteSerializer,
+)
+from apps.transport.scope import TRIP_ALERT_CREATE, assert_row_in_reach, narrow_routes
 from apps.transport.views import FEATURE, STAFF_PERMISSIONS
 from core.api.pagination import PageNumberPagination
 from core.api.viewsets import ActionResponse, TenantScopedViewSetMixin
 from core.audit.services import record_audit
+from core.idempotency.services import (
+    IDEMPOTENCY_HEADER,
+    replay_or_execute,
+    require_idempotency_key,
+)
 from core.rbac.permissions import assert_campus_in_reach
 
 if TYPE_CHECKING:
@@ -48,6 +60,7 @@ class RouteViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
         "partial_update": "transport.route.update",
         "destroy": "transport.route.delete",
         "allocate": "transport.route.update",
+        "report_delay": TRIP_ALERT_CREATE,
     }
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
 
@@ -138,3 +151,38 @@ class RouteViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
         after = self._body(route)
         record_audit(request, "allocate", route, before=before, after=after)
         return ActionResponse.ok(after, message="Route allocated.")
+
+    @extend_schema(
+        summary="Tell today's riders that a route is running late",
+        parameters=[
+            OpenApiParameter(
+                IDEMPOTENCY_HEADER, OpenApiTypes.STR, OpenApiParameter.HEADER, required=True
+            )
+        ],
+        request=ReportDelaySerializer,
+        responses={200: DelayReportedSerializer},
+    )
+    def report_delay(self, request: Request, pk=None) -> Response:
+        route = self.get_object()
+        key = require_idempotency_key(request)
+        body = ReportDelaySerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        delay = body.validated_data
+
+        def execute() -> Response:
+            riders = report_delay(
+                route=route,
+                shift=TripShift(delay["shift"]),
+                minutes=delay["minutes"],
+                reason=DelayReason(delay["reason"]),
+            )
+            record_audit(request, "report_delay", route, after={**delay, "riders": riders})
+            return ActionResponse.ok({"riders": riders}, message="Delay reported.")
+
+        return replay_or_execute(
+            tenant_id=request.tenant.pk,
+            key=key,
+            endpoint=f"routes:report-delay:{route.pk}",
+            request_data=request.data,
+            execute=execute,
+        )

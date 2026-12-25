@@ -19,6 +19,7 @@ EXPECTED_ROLES = {
     "transport.route.create": {"transport_manager"},
     "transport.route.update": {"transport_manager"},
     "transport.route.delete": {"transport_manager"},
+    "transport.trip-alert.create": {"transport_manager", "transport_staff"},
     "transport.assignment.view": {
         "transport_manager",
         "transport_staff",
