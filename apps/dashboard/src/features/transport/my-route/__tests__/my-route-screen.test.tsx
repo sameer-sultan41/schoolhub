@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { toast } from "sonner";
 
 import { Paths } from "@/config/paths";
@@ -304,6 +304,8 @@ describe("my route", () => {
     await waitFor(() => {
       expect(fetchManifest.mock.calls.length).toBeGreaterThan(1);
     });
+    // Let the failed read reach the screen before looking.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
     expect(screen.getByText("Ayesha Khan")).toBeInTheDocument();
     expect(screen.queryByText("The riders couldn't be loaded.")).not.toBeInTheDocument();
   });
