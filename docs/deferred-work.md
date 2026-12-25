@@ -2915,6 +2915,28 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
 
 ## certificates-documents
 
+- **LAUNCH BLOCKER: the CDN forwards no cookies to the dashboard.** Every path of the `app.` hosts
+  except `/api/*` and `/media/*` falls to the distribution's default behaviour
+  (`infra/terraform/modules/cdn/main.tf`), whose cache policy and origin request policy both have
+  `cookie_behavior = "none"`. The dashboard reads two cookies on the server. Without the session
+  cookie `src/proxy.ts` sends every signed-in user back to the sign-in page, and without the
+  language cookie every page renders in the default language, so the switch on `/verify` does
+  nothing. This affects the whole dashboard. Fix: serve the `app.` hosts uncached, with viewer
+  headers and cookies forwarded (`Managed-CachingDisabled` and `Managed-AllViewer`, as `/api/*`
+  has). A behaviour matches a path, not a host, so this needs a distribution of its own for those
+  hosts. Then sign in and switch the language through CloudFront before launch.
+- **LAUNCH BLOCKER: the CDN replaces the check page's referrer policy.** The app sends
+  `Referrer-Policy: no-referrer` for `/verify`, but the CDN's response headers policy sets
+  `strict-origin-when-cross-origin` with `override = true`, so CloudFront replaces it. Other sites
+  still get the origin only, but a request to our own host can carry the full address, code
+  included. The page's `<meta name="referrer">` asks for `no-referrer` too, but does not cover a
+  request the browser starts before reading it. Fix: `override = false` on `referrer_policy`, which
+  keeps a policy the app sent and adds the default where there is none. Every page that sets its own
+  policy needs this, the admissions tracking page included.
+- **Certificate codes in WAF request samples.** The web ACL has `sampled_requests_enabled = true` on
+  every rule, and the WAF is on in production. A sample shows a request's address, query string
+  included, for about three hours to anyone who can read samples in the AWS account. Before the
+  first school issues certificates, limit who has `wafv2:GetSampledRequests`, or turn samples off.
 - **Certificate codes in the CDN's access log.** CloudFront's standard log records query strings, so
   it would hold the codes of checked certificates
   ([ADR-0050](decisions/0050-public-certificate-check.md)). It is off until

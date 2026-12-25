@@ -146,6 +146,7 @@ test.describe("a check that gives no certificate", () => {
 
       store.refusal = null;
       await verifyPage.retry.click();
+      await expect(verifyPage.result).toBeFocused();
 
       await expect(verifyPage.verdict).toHaveText(VALID);
       expect(store.askedCodes).toEqual([CERTIFICATE_CODE, CERTIFICATE_CODE]);
@@ -190,7 +191,11 @@ test.describe("typing a code", () => {
     await page.goto(verifyPage.link(CERTIFICATE_CODE));
     await expect(verifyPage.verdict).toHaveText(VALID);
 
-    await verifyPage.check("another-code");
+    await verifyPage.codeField.fill("another-code");
+    await expect(verifyPage.verdict).toBeHidden();
+    await expect(page).toHaveURL(verifyPage.path);
+
+    await verifyPage.submit.click();
 
     await expect(verifyPage.verdict).toHaveText("Not found: no certificate has this code");
     await expect(page).toHaveURL(verifyPage.path);

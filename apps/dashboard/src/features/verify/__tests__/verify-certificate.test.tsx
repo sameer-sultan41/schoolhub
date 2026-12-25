@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { onlineManager } from "@tanstack/react-query";
 
@@ -120,6 +120,7 @@ describe("VerifyCertificate", () => {
 
       await user.click(screen.getByRole("button", { name: "Try again" }));
 
+      expect(result()).toHaveFocus();
       expect(await screen.findByRole("heading", { name: VERDICT_WORDS })).toBeInTheDocument();
       expect(mockVerify).toHaveBeenCalledTimes(2);
       expect(mockVerify).toHaveBeenLastCalledWith(VERIFICATION_CODE);
@@ -164,6 +165,52 @@ describe("VerifyCertificate", () => {
     expect(await screen.findByRole("heading", { name: VERDICT_WORDS })).toBeInTheDocument();
     expect(mockVerify).toHaveBeenCalledWith(VERIFICATION_CODE);
     expect(window.location.href).not.toContain(VERIFICATION_CODE);
+  });
+
+  it("typing clears the last answer and its code from the address", async () => {
+    const user = openPage(LINK);
+    expect(await screen.findByRole("heading", { name: VERDICT_WORDS })).toBeInTheDocument();
+
+    await user.type(codeField(), "k");
+
+    expect(result()).toBeEmptyDOMElement();
+    expect(window.location.search).toBe("");
+    expect(mockVerify).toHaveBeenCalledTimes(1);
+  });
+
+  it("a refused blank submit clears the last answer too", async () => {
+    const user = openPage(LINK);
+    expect(await screen.findByRole("heading", { name: VERDICT_WORDS })).toBeInTheDocument();
+
+    await user.click(submit());
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Enter the code printed on the certificate.",
+    );
+    expect(result()).toBeEmptyDOMElement();
+    expect(window.location.search).toBe("");
+    expect(mockVerify).toHaveBeenCalledTimes(1);
+  });
+
+  it("an answer that arrives while a new code is being typed is not shown", async () => {
+    let answer: (certificate: PublicCertificate) => void = () => undefined;
+    mockVerify.mockReturnValueOnce(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    const user = openPage(LINK);
+    await waitFor(() => {
+      expect(result()).toHaveTextContent("Checking the certificate…");
+    });
+
+    await user.type(codeField(), "k");
+    await act(async () => {
+      answer(publicCertificate());
+      await Promise.resolve();
+    });
+
+    expect(result()).toBeEmptyDOMElement();
   });
 
   it("a typed code replaces the link's answer, which is gone while the new check runs", async () => {

@@ -1016,6 +1016,21 @@
 - **Mistake.** `ResponsiveTabsList` lays out every tab at full width in an `invisible absolute` row to measure them. In a sheet the parent clips that row. On the documents page nothing did, so a phone scrolled 258px sideways (certificates PR G, Playwright).
 - **Check.** An off-screen or `invisible` measuring element clips its own overflow. Before using a shared component in a new kind of container, check what its earlier parents did for it, and give the screen a 390px overflow test.
 
+### L186. An answer leaves the screen when its question changes
+
+- **Mistake.** `/verify` kept "This certificate is valid" on screen while a second code was typed and after a blank submit was refused, so the verdict for one paper could be read as another's (certificates verify page review).
+- **Check.** For a screen that asks and answers, list what changes the question: typing, a refused submit, the address. Each clears the answer and keeps the address in step. Test each from a shown answer, and an answer that arrives after the question changed.
+
+### L187. A control that removes itself hands its focus on first
+
+- **Mistake.** "Try again" on `/verify` disappeared while the check ran, so keyboard focus fell back to the top of the page (certificates verify page review).
+- **Check.** When a click unmounts or disables the control that was clicked, move focus first to something that stays, such as the result region with `tabIndex={-1}`. Assert it with `toHaveFocus` or `toBeFocused`.
+
+### L188. A header or cookie is checked through the CDN's Terraform, not only the app
+
+- **Mistake.** The docs said `/verify` sends `no-referrer` and remembers the language. In production CloudFront overrides that header and forwards no cookies to the dashboard (certificates verify page review).
+- **Check.** Before writing that a page sends a header or reads a cookie, read `infra/terraform/modules/cdn/main.tf`: which behaviour serves the path, what it forwards, and which response headers have `override = true`.
+
 ## 4. Adding a lesson
 
 1. Number it next (`L14`) and give it a short title that states the rule.

@@ -25,10 +25,12 @@ import {
 interface VerificationFormProps {
   isChecking: boolean;
   onSubmit: (code: string) => void;
+  /** The field changed, or was refused: an answer on screen is no longer about it. */
+  onClear: () => void;
 }
 
 /** The code by hand, for a reader who cannot scan the QR code. */
-export function VerificationForm({ isChecking, onSubmit }: VerificationFormProps) {
+export function VerificationForm({ isChecking, onSubmit, onClear }: VerificationFormProps) {
   const t = useTranslations("verify.form");
   const schema = useMemo(() => createVerificationSchema({ required: t("required") }), [t]);
   const form = useForm<VerificationFormValues>({
@@ -44,7 +46,7 @@ export function VerificationForm({ isChecking, onSubmit }: VerificationFormProps
         onSubmit={(event) => {
           void form.handleSubmit((values) => {
             onSubmit(readVerificationCode(values.code));
-          })(event);
+          }, onClear)(event);
         }}
       >
         <FormField
@@ -56,6 +58,10 @@ export function VerificationForm({ isChecking, onSubmit }: VerificationFormProps
               <FormControl required>
                 <Input
                   {...field}
+                  onChange={(event) => {
+                    field.onChange(event);
+                    onClear();
+                  }}
                   dir="ltr"
                   autoComplete="off"
                   autoCapitalize="none"
