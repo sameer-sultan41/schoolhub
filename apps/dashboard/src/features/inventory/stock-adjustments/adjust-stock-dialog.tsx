@@ -95,6 +95,8 @@ export function AdjustStockDialog({ onOpenChange, item }: AdjustStockDialogProps
       toast.success(t("form.done"));
       onOpenChange(false);
     },
+    // The write may be stored although its answer was lost.
+    onError: invalidateInventory,
     fallbackMessage: tCommon("submitFailed"),
   });
 

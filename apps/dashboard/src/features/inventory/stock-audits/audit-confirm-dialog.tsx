@@ -36,6 +36,8 @@ export function AuditConfirmDialog({ action, audit, onOpenChange }: AuditConfirm
       toast.success(t(`${action}.done`));
       onOpenChange(false);
     },
+    // The write may be stored although its answer was lost.
+    onError: invalidateInventory,
     fallbackMessage: tCommon("submitFailed"),
   });
 

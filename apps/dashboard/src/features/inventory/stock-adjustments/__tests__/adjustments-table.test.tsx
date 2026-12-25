@@ -262,6 +262,22 @@ describe("adjustment review", () => {
     expect(adjustments.rejectAdjustment).toHaveBeenCalledWith(ADJUSTMENT_ID, "Count again");
   });
 
+  it("reads the list again when the answer to a rejection is lost", async () => {
+    const user = renderScreen(APPROVER);
+    adjustments.rejectAdjustment.mockRejectedValue(new Error("connection lost"));
+    await press(user, REVIEW);
+    await press(user, "Reject");
+    await user.type(await screen.findByRole("textbox", { name: "Reason" }), "Count again");
+    adjustments.fetchAdjustmentPage.mockResolvedValue(
+      onePage([adjustmentRecord({ status: "rejected" })]),
+    );
+    await press(user, "Reject");
+    await screen.findByText("Something went wrong. Please try again.");
+    await press(user, "Cancel");
+
+    expect(await screen.findByRole("button", { name: VIEW })).toBeInTheDocument();
+  });
+
   it.each(["approved", "rejected"] as const)("offers no decision on an %s one", async (status) => {
     const user = renderScreen(
       APPROVER,

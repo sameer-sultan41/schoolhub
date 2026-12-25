@@ -149,6 +149,21 @@ describe("ending a count", () => {
     expect(audits.closeAudit).not.toHaveBeenCalled();
   });
 
+  it("shows a close whose answer was lost, once the count is read again", async () => {
+    const user = await renderSheet();
+    audits.closeAudit.mockImplementation(() => {
+      audits.fetchAudit.mockResolvedValue(auditRecord({ status: "closed" }));
+      return Promise.reject(new Error("connection lost"));
+    });
+    await press(user, "Close count");
+    const dialog = within(await screen.findByRole("alertdialog"));
+    await user.click(dialog.getByRole("button", { name: "Close count" }));
+    await dialog.findByText("Something went wrong. Please try again.");
+    await user.click(dialog.getByRole("button", { name: "Cancel" }));
+
+    expect(await screen.findByRole("link", { name: "See its adjustments" })).toBeInTheDocument();
+  });
+
   it("leads a closed count to its adjustments, and changes nothing more", async () => {
     await renderSheet({ audit: auditRecord({ status: "closed", asset_category_name: "Paper" }) });
 

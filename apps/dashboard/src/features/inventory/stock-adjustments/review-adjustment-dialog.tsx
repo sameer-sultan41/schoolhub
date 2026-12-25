@@ -94,6 +94,8 @@ export function ReviewAdjustmentDialog({
       toast.success(t("stockAdjustments.review.approved"));
       onOpenChange(false);
     },
+    // The write may be stored although its answer was lost.
+    onError: invalidateInventory,
     fallbackMessage: tCommon("submitFailed"),
   });
 

@@ -96,6 +96,8 @@ export function RequestFormDialog({ onOpenChange }: RequestFormDialogProps) {
       toast.success(t("form.done"));
       onOpenChange(false);
     },
+    // The write may be stored although its answer was lost.
+    onError: invalidateInventory,
     fallbackMessage: tCommon("submitFailed"),
   });
 

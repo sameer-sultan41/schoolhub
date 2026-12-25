@@ -66,6 +66,8 @@ export function StartAuditDialog({ onOpenChange }: StartAuditDialogProps) {
       onOpenChange(false);
       router.push(Paths.INVENTORY_STOCK_AUDIT(audit.id));
     },
+    // The write may be stored although its answer was lost.
+    onError: invalidateInventory,
     fallbackMessage: tCommon("submitFailed"),
   });
 

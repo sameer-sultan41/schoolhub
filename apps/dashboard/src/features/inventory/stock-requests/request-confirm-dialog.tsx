@@ -35,6 +35,8 @@ export function RequestConfirmDialog({ action, request, onOpenChange }: RequestC
       toast.success(t(`${action}.done`));
       onOpenChange(false);
     },
+    // The write may be stored although its answer was lost.
+    onError: invalidateInventory,
     fallbackMessage: tCommon("submitFailed"),
   });
 
