@@ -24,8 +24,9 @@ export interface UseJobFileDownloadOptions<TArgs> {
   /** Namespaces the polling query key (see `useJobPolling`). */
   module: string;
   start: (args: TArgs) => Promise<{ jobId: string }>;
-  /** Fixed when `run` starts a job: a later change does not rename that job's file. */
-  filename: string;
+  /** Fixed when `run` starts a job: a later change does not rename that job's file. A function
+   * when the name depends on what `run` was given. */
+  filename: string | ((args: TArgs) => string);
   messages: JobFileDownloadMessages;
   /** Fetches the finished file's link from the job's own route (the admissions exports), in
    * place of the generic `/files/{id}:download` link `result_file_id` names. */
@@ -140,7 +141,12 @@ export function useJobFileDownload<TArgs = void>({
   return {
     run: (args: TArgs) => {
       if (isStalled) resume();
-      else trigger.mutate({ args, filename });
+      else {
+        trigger.mutate({
+          args,
+          filename: typeof filename === "function" ? filename(args) : filename,
+        });
+      }
     },
     isBusy: trigger.isPending || isDownloadPending || (hasActiveJob && !isStalled),
     isStalled,

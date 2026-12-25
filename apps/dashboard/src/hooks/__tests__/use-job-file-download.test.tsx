@@ -203,6 +203,40 @@ describe("useJobFileDownload", () => {
     expect((clickSpy.mock.contexts[0] as HTMLAnchorElement).download).toBe("november.csv");
   });
 
+  it("names each file from what its own run was given", async () => {
+    mockFetchJob.mockImplementation((id) => Promise.resolve(succeededJob(id, `file-${id}`)));
+    mockFetchFileDownloadUrl.mockResolvedValue("https://storage.test/paper");
+    const { result } = renderHook(
+      () =>
+        useJobFileDownload<{ jobId: string; title: string }>({
+          module: "exams",
+          start: ({ jobId }) => Promise.resolve({ jobId }),
+          filename: ({ title }) => `${title}.pdf`,
+          messages: MESSAGES,
+        }),
+      { wrapper: makeWrapper() },
+    );
+    const names = () =>
+      clickSpy.mock.contexts.map((anchor) => (anchor as HTMLAnchorElement).download);
+
+    act(() => {
+      result.current.run({ jobId: "job-16", title: "Term test" });
+    });
+    await waitFor(() => {
+      expect(names()).toEqual(["Term test.pdf"]);
+    });
+    await waitFor(() => {
+      expect(result.current.isBusy).toBe(false);
+    });
+
+    act(() => {
+      result.current.run({ jobId: "job-17", title: "Final exam" });
+    });
+    await waitFor(() => {
+      expect(names()).toEqual(["Term test.pdf", "Final exam.pdf"]);
+    });
+  });
+
   it("run() resumes a stalled job instead of starting another", async () => {
     mockFetchJob.mockResolvedValue(jobRecord("job-3", "running"));
     mockFetchFileDownloadUrl.mockResolvedValue("https://storage.test/f3");

@@ -127,6 +127,19 @@ describe("merging titles", () => {
     expect(screen.queryByText(/Only the first/)).not.toBeInTheDocument();
   });
 
+  it("doesn't ask for more typing when only the title itself is unlisted", async () => {
+    const page = numberedPage([kept()]);
+    mocked(titles.fetchTitlePage).mockResolvedValue({
+      ...page,
+      pagination: { ...page.pagination, total_count: 2 },
+    });
+    const { user, dialog } = await openMerge();
+    await user.click(within(dialog).getByRole("button", { name: "Choose the title to keep" }));
+
+    expect(await screen.findByRole("button", { name: /Pride & Prejudice/ })).toBeInTheDocument();
+    expect(screen.queryByText(/Only the first/)).not.toBeInTheDocument();
+  });
+
   it("a refused merge shows the server's sentence and keeps the choice", async () => {
     mocked(titles.mergeTitle).mockRejectedValue(conflictError(MERGE_CONFLICT));
     const { user, dialog } = await pickKept();
