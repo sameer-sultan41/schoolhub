@@ -2974,8 +2974,8 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
 - **Dialogs that still close from `onSuccess`.** `useFormDialogSubmit` and `useConfirmAction` take a
   `close` that a late answer cannot reach. The inventory dialogs and the fees `ReasonDialog` use it.
   The others across the dashboard still close from `onSuccess`, so a late answer can close a dialog
-  opened since. `SectionToolbar` guards its own; toolbars that hold their own open state (curriculum,
-  campaigns, enquiries) do not.
+  opened since. `SectionToolbar` guards its own; screens that hold their own open state (for
+  example curriculum, campaigns, enquiries, website pages, exams) do not.
 - **A version check on stock counts.** `PATCH /stock-audits/{id}/items` replaces a count whatever it
   was. The dashboard reads the sheet just before it saves and asks when a count has changed, so only
   two saves within the same moment can still replace each other. The API would need the count that
