@@ -7059,6 +7059,8 @@
       "saved": "Category saved.",
       "deleteDescription": "A category that has subcategories or titles can't be deleted.",
       "optionsLoadError": "The categories couldn't be loaded.",
+      "parentsLoadError": "The parent category names couldn't be loaded.",
+      "nameUnavailable": "Name unavailable",
       "actions": {
         "create": "Add category"
       },
@@ -7093,6 +7095,7 @@
       "readOnly": "You can view these settings but not change them.",
       "loadError": "The library settings couldn't be loaded.",
       "saved": "Library settings saved.",
+      "savedWithLaterEdits": "Library settings saved. The changes you made during the save are not saved yet.",
       "loans": {
         "title": "Loans",
         "studentMaxBooks": "Books per student",

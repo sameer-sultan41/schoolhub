@@ -9,8 +9,10 @@ import {
   save,
   stubLibraryReads,
 } from "@/features/library/__tests__/library-test-support";
+import { EMPTY_VALUE } from "@/lib/constants";
 import { Services } from "@/services";
 import {
+  categoryRecord,
   conflictError,
   fieldError,
   FICTION_ID,
@@ -76,6 +78,40 @@ describe("catalogue", () => {
       expect(row.getByText("Jane Austen")).toBeInTheDocument();
       expect(await row.findByText("Fiction")).toBeInTheDocument();
       expect(row.getByText("2 of 3 available")).toBeInTheDocument();
+    });
+
+    it("shows no dash for a title whose category is still loading", async () => {
+      mocked(Services.bookCategories.fetchAllCategories).mockReturnValue(
+        new Promise(() => undefined),
+      );
+      renderSection();
+
+      await screen.findByText(PRIDE);
+      expect(rowOf(PRIDE).queryByText(EMPTY_VALUE)).not.toBeInTheDocument();
+      expect(rowOf(PRIDE).queryByText("Name unavailable")).not.toBeInTheDocument();
+    });
+
+    it("keeps the dash for no category when the categories fail, and loads them again", async () => {
+      const fetchAll = mocked(Services.bookCategories.fetchAllCategories);
+      fetchAll.mockRejectedValue(serverError());
+      mocked(titles.fetchTitlePage).mockResolvedValue(
+        numberedPage([
+          titleRecord(),
+          titleRecord({ id: "b", title: "Emma", book_category_id: null }),
+        ]),
+      );
+      const user = renderSection();
+
+      expect(await screen.findByText("The categories couldn't be loaded.")).toBeInTheDocument();
+      expect(await screen.findByText("Name unavailable")).toBeInTheDocument();
+      expect(rowOf(PRIDE).queryByText(EMPTY_VALUE)).not.toBeInTheDocument();
+      expect(rowOf("Emma").getByText(EMPTY_VALUE)).toBeInTheDocument();
+
+      fetchAll.mockResolvedValue([categoryRecord()]);
+      await user.click(screen.getByRole("button", { name: "Try again" }));
+
+      expect(await rowOf(PRIDE).findByText("Fiction")).toBeInTheDocument();
+      expect(screen.queryByText("The categories couldn't be loaded.")).not.toBeInTheDocument();
     });
 
     it("isolates an Urdu title's direction from the row around it", async () => {
@@ -264,10 +300,23 @@ describe("catalogue", () => {
       await save(user, dialog);
 
       await waitFor(() => {
-        expect(titles.updateTitle).toHaveBeenCalledWith(
-          TITLE_ID,
-          expect.objectContaining({ subtitle: "", description: "", publisher: "Penguin" }),
-        );
+        expect(titles.updateTitle).toHaveBeenCalledWith(TITLE_ID, {
+          subtitle: "",
+          description: "",
+        });
+      });
+    });
+
+    it("an unrelated edit sends only the edited field, and Save waits for a change", async () => {
+      mocked(titles.updateTitle).mockResolvedValue(titleRecord({ edition: "3rd" }));
+      const { user, dialog } = await openEdit();
+      expect(within(dialog).getByRole("button", { name: "Save" })).toBeDisabled();
+
+      await fill(user, dialog, "Edition", "3rd");
+      await save(user, dialog);
+
+      await waitFor(() => {
+        expect(titles.updateTitle).toHaveBeenCalledWith(TITLE_ID, { edition: "3rd" });
       });
     });
 
@@ -293,6 +342,7 @@ describe("catalogue", () => {
       mocked(titles.updateTitle).mockReturnValue(new Promise(() => undefined));
       const { user, dialog } = await openEdit();
 
+      await fill(user, dialog, "Edition", "3rd");
       await user.dblClick(within(dialog).getByRole("button", { name: "Save" }));
 
       await waitFor(() => {
@@ -316,10 +366,7 @@ describe("catalogue", () => {
         await save(user, dialog);
 
         await waitFor(() => {
-          expect(titles.updateTitle).toHaveBeenCalledWith(
-            TITLE_ID,
-            expect.objectContaining({ cover_file_id: "file-9" }),
-          );
+          expect(titles.updateTitle).toHaveBeenCalledWith(TITLE_ID, { cover_file_id: "file-9" });
         });
         expect(mocked(Services.files.uploadFile).mock.calls[0]).toContain("library.book-cover");
       } finally {
@@ -338,10 +385,7 @@ describe("catalogue", () => {
       await save(user, dialog);
 
       await waitFor(() => {
-        expect(titles.updateTitle).toHaveBeenCalledWith(
-          TITLE_ID,
-          expect.objectContaining({ cover_file_id: null }),
-        );
+        expect(titles.updateTitle).toHaveBeenCalledWith(TITLE_ID, { cover_file_id: null });
       });
     });
   });

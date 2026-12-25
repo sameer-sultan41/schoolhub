@@ -6,6 +6,7 @@ import {
 } from "../../__tests__/library-fixtures";
 import {
   buildCategoryInput,
+  buildCategoryUpdate,
   categoryOptions,
   categoryPaths,
   parentChoices,
@@ -48,5 +49,16 @@ describe("categories helper", () => {
       parent_id: null,
       description: "",
     });
+  });
+
+  it("an edit sends only the changed fields, so the parent stays where it is", () => {
+    const record = urduCategory();
+    const values = recordToCategoryFormValues(record);
+
+    expect(buildCategoryUpdate({ ...values, description: "In Urdu" }, record)).toEqual({
+      description: "In Urdu",
+    });
+    expect(buildCategoryUpdate({ ...values, parent_id: "" }, record)).toEqual({ parent_id: null });
+    expect(buildCategoryUpdate({ ...values, name: " Urdu novels " }, record)).toEqual({});
   });
 });

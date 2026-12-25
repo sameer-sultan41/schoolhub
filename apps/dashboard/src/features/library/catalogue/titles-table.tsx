@@ -62,7 +62,7 @@ export function TitlesTable() {
 
   const { canUpdate, canDelete } = useBookPermissions();
 
-  const categories = useBookCategories().data ?? NO_CATEGORIES;
+  const { data: categories = NO_CATEGORIES, isPending: categoriesPending } = useBookCategories();
   const paths = useMemo(() => categoryPaths(categories), [categories]);
   const options = useMemo(() => categoryOptions(categories), [categories]);
 
@@ -91,6 +91,7 @@ export function TitlesTable() {
   }, []);
   const columns = useTitleColumns({
     categoryPaths: paths,
+    categoriesPending,
     canUpdate,
     canDelete,
     onOpen: handleOpen,

@@ -10,3 +10,4 @@ export type BookCategoryQuery = LibraryListQuery & {
 };
 
 export type BookCategoryInput = Omit<BookCategoryRecord, "id" | "created_at" | "updated_at">;
+export type BookCategoryUpdateInput = Partial<BookCategoryInput>;

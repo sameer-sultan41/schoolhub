@@ -9,6 +9,7 @@ import openpyxl
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
+from django.utils import timezone
 
 from apps.library import tasks
 from apps.library.copies.viewset import BookCopyViewSet
@@ -123,13 +124,33 @@ class ExportRowTests(ExportTestCase):
         make_copy(make_title(self.tenant, title="Atlas"), accession_no="A-1")
         make_copy(make_title(self.tenant, title="=1+1"), accession_no="-5")
         make_title(self.tenant, title="-40 degrees", authors="@home")
+
+        self.assert_reimport_skips(3)
+
+    def test_export_with_a_shared_category_name_or_a_deleted_campus_imports_back(self) -> None:
+        self.allow("library.book.import")
+        for name in ("Science", "History"):
+            parent = make_category(self.tenant, name=name)
+            general = make_category(self.tenant, name="General", parent=parent)
+            title = make_title(self.tenant, title=name, book_category=general)
+        make_copy(title, accession_no="A-1")
+        campus = make_campus(self.tenant)
+        make_copy(make_title(self.tenant, title="Atlas"), accession_no="A-2", campus=campus)
+        with tenant_context(self.tenant.id):
+            type(campus).objects.filter(pk=campus.pk).update(deleted_at=timezone.now())
+
+        self.assert_reimport_skips(3)
+
+    def assert_reimport_skips(self, rows: int) -> None:
+        """Import the whole export again: every one of its `rows` is skipped, none is refused."""
         upload = SimpleUploadedFile("catalogue.csv", self.exported(), content_type="text/csv")
 
         job = self.finished_job(
             lambda: self.client.post(IMPORT, {"file": upload}, format="multipart")
         )
 
-        self.assertEqual((job.result["skipped"], job.result["failed"]), (3, 0), job.result)
+        counts = {key: job.result[key] for key in ("total", "skipped", "failed")}
+        self.assertEqual(counts, {"total": rows, "skipped": rows, "failed": 0}, job.result)
 
     def test_xlsx_opens_as_a_workbook(self) -> None:
         make_copy(make_title(self.tenant, title="Atlas"), accession_no="A-1")

@@ -4,7 +4,12 @@ import { apiClient } from "@/lib/auth";
 import { endpoints } from "@/services/endpoints";
 import { toLibraryQueryParams } from "@/services/shared/library";
 import { CATEGORY_QUERY_FIELDS } from "./categories-constant";
-import type { BookCategoryInput, BookCategoryQuery, BookCategoryRecord } from "./categories-type";
+import type {
+  BookCategoryInput,
+  BookCategoryQuery,
+  BookCategoryRecord,
+  BookCategoryUpdateInput,
+} from "./categories-type";
 
 /** The book category API calls (`/book-categories`), called as `Services.bookCategories.*`. */
 
@@ -36,7 +41,7 @@ export async function createCategory(input: BookCategoryInput): Promise<BookCate
 
 export async function updateCategory(
   id: string,
-  input: BookCategoryInput,
+  input: BookCategoryUpdateInput,
 ): Promise<BookCategoryRecord> {
   const { data } = await apiClient.patch<BookCategoryRecord>(
     endpoints.library.categories.detail(id),

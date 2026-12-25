@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 
 import { FilterSelect } from "@/components/filter-select";
 import { SearchInput } from "@/components/search-input";
+import { CategoriesLoadError } from "@/features/library/shared/categories-load-error";
 import { FILTER_ALL } from "@/lib/constants";
 import { TITLE_AVAILABILITY } from "@/services/modules/library/titles/titles-constant";
 
@@ -18,7 +19,8 @@ export interface TitleFiltersProps {
   onAvailabilityChange: (availability: string) => void;
 }
 
-/** The directory's search box and its category and availability filters. */
+/** The directory's search box and its category and availability filters, with a notice when the
+ * categories failed to load. */
 export function TitleFilters({
   searchInput,
   onSearchInputChange,
@@ -58,6 +60,7 @@ export function TitleFilters({
           { id: TITLE_AVAILABILITY.none, name: t("catalogue.filters.unavailable") },
         ]}
       />
+      <CategoriesLoadError message={t("categories.optionsLoadError")} />
     </>
   );
 }

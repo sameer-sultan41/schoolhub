@@ -35,18 +35,46 @@ describe("titles helper", () => {
     });
   });
 
-  it("an edit leaves an unchanged category and cover out, and sends a changed one", () => {
+  it("an edit sends only the changed fields", () => {
     const record = titleRecord({ cover_file_id: "file-1" });
     const values = recordToTitleFormValues(record);
 
-    const unrelated = buildTitleUpdate({ ...values, edition: "3rd" }, record);
-    expect(unrelated).toMatchObject({ edition: "3rd", publication_year: 2002 });
-    expect(unrelated).not.toHaveProperty("book_category_id");
-    expect(unrelated).not.toHaveProperty("cover_file_id");
+    expect(buildTitleUpdate({ ...values, edition: "3rd" }, record)).toEqual({ edition: "3rd" });
+    expect(buildTitleUpdate({ ...values, publication_year: "2003" }, record)).toEqual({
+      publication_year: 2003,
+    });
+  });
+
+  it("an edit clears text with an empty string, and the year, category and cover with null", () => {
+    const record = titleRecord({ cover_file_id: "file-1" });
+    const values = recordToTitleFormValues(record);
 
     expect(
-      buildTitleUpdate({ ...values, book_category_id: "", cover_file_id: "" }, record),
-    ).toMatchObject({ book_category_id: null, cover_file_id: null });
+      buildTitleUpdate(
+        {
+          ...values,
+          subtitle: "",
+          publication_year: "",
+          book_category_id: "",
+          cover_file_id: "",
+        },
+        record,
+      ),
+    ).toEqual({
+      subtitle: "",
+      publication_year: null,
+      book_category_id: null,
+      cover_file_id: null,
+    });
+  });
+
+  it("an edit leaves out a value that only looks different", () => {
+    const record = titleRecord({ subtitle: undefined, publication_year: null });
+    const values = recordToTitleFormValues(record);
+
+    expect(
+      buildTitleUpdate({ ...values, title: ` ${values.title} `, publication_year: " " }, record),
+    ).toEqual({});
   });
 
   it("reads a record's nulls as blanks", () => {

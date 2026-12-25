@@ -38,16 +38,41 @@ describe("copies helper", () => {
     ).toMatchObject({ accession_no: "A-9" });
   });
 
-  it("an edit keeps the price a string and leaves an unchanged campus and status out", () => {
+  it("an edit sends only the changed fields, and keeps the price a string", () => {
     const record = copyRecord({ status: "issued" });
-    const update = buildCopyUpdate(
-      { ...recordToCopyFormValues(record), shelf_location: "", purchase_price: "900.10" },
-      record,
-    );
+    const values = recordToCopyFormValues(record);
 
-    expect(update).toMatchObject({ shelf_location: "", purchase_price: "900.10" });
-    expect(update).not.toHaveProperty("campus_id");
-    expect(update).not.toHaveProperty("status");
+    expect(
+      buildCopyUpdate({ ...values, shelf_location: "", purchase_price: "900.10" }, record),
+    ).toEqual({ shelf_location: "", purchase_price: "900.10" });
+    expect(
+      buildCopyUpdate(
+        { ...values, accession_no: "A-9", barcode: "", purchase_date: "", condition: "fair" },
+        record,
+      ),
+    ).toEqual({ accession_no: "A-9", barcode: "", purchase_date: null, condition: "fair" });
+  });
+
+  it("an edit leaves out a value that only looks different", () => {
+    const record = copyRecord({ purchase_price: "12.00" });
+    const values = recordToCopyFormValues(record);
+
+    expect(
+      buildCopyUpdate({ ...values, purchase_price: "12", barcode: ` ${values.barcode} ` }, record),
+    ).toEqual({});
+  });
+
+  it("an edit tells a price of zero from no price", () => {
+    const free = copyRecord({ purchase_price: "0.00" });
+    const unpriced = copyRecord({ purchase_price: null });
+    const values = recordToCopyFormValues(free);
+
+    expect(buildCopyUpdate({ ...values, purchase_price: "" }, free)).toEqual({
+      purchase_price: null,
+    });
+    expect(buildCopyUpdate({ ...values, purchase_price: "0" }, unpriced)).toEqual({
+      purchase_price: "0",
+    });
   });
 
   it("an edit sends a changed campus and status", () => {
@@ -56,7 +81,7 @@ describe("copies helper", () => {
 
     expect(
       buildCopyUpdate({ ...values, campus_id: MAIN_CAMPUS_ID, status: "lost" }, record),
-    ).toMatchObject({ campus_id: MAIN_CAMPUS_ID, status: "lost" });
+    ).toEqual({ campus_id: MAIN_CAMPUS_ID, status: "lost" });
   });
 });
 

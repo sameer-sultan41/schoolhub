@@ -22,6 +22,7 @@ import {
 } from "@/services/modules/library/categories/categories-constant";
 import {
   buildCategoryInput,
+  buildCategoryUpdate,
   defaultCategoryFormValues,
   parentChoices,
   recordToCategoryFormValues,
@@ -58,12 +59,13 @@ export function CategoryFormDialog({ onOpenChange, record }: CategoryFormDialogP
     resolver: zodResolver(schema),
     defaultValues: record ? recordToCategoryFormValues(record) : defaultCategoryFormValues(),
   });
+  const { isDirty } = form.formState;
 
   const { handleSubmit, formError, isPending } = useFormDialogSubmit({
     form,
     mutationFn: (values: CategoryFormValues) =>
       record
-        ? Services.bookCategories.updateCategory(record.id, buildCategoryInput(values))
+        ? Services.bookCategories.updateCategory(record.id, buildCategoryUpdate(values, record))
         : Services.bookCategories.createCategory(buildCategoryInput(values)),
     knownFields: CATEGORY_ERROR_FIELDS,
     onSuccess: () => {
@@ -85,6 +87,7 @@ export function CategoryFormDialog({ onOpenChange, record }: CategoryFormDialogP
       formError={formError}
       isPending={isPending}
       submittingLabel={tCommon("saving")}
+      submitDisabled={record !== undefined && !isDirty}
     >
       <FormTextField
         form={form}

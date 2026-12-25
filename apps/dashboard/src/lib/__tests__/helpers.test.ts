@@ -1,4 +1,5 @@
 import {
+  changedFields,
   decimalFormat,
   downloadFile,
   formatDate,
@@ -285,6 +286,17 @@ describe("withoutUndefined", () => {
       c: false,
       d: "",
     });
+  });
+});
+
+describe("changedFields", () => {
+  it("keeps only the fields that differ, a cleared one included", () => {
+    type Row = { name: string; note: string; parent: string | null; year: number };
+    const before: Row = { name: "Fiction", note: "Novels", parent: "p1", year: 2002 };
+    const next: Row = { ...before, note: "", parent: null, year: 2003 };
+
+    expect(changedFields({ ...before }, before)).toEqual({});
+    expect(changedFields(next, before)).toEqual({ note: "", parent: null, year: 2003 });
   });
 });
 
