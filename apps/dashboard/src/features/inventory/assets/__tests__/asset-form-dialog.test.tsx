@@ -2,6 +2,8 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { toast } from "sonner";
 
+import { lostAnswer } from "@/features/inventory/stock/__tests__/stock-support";
+import { queryKeys } from "@/lib/query-client";
 import { Services } from "@/services";
 import {
   ASSET_ID,
@@ -9,6 +11,8 @@ import {
   CAMPUS_ID,
 } from "@/services/modules/inventory/assets/__tests__/assets-fixtures";
 import { categoryRecord } from "@/services/modules/inventory/asset-categories/__tests__/asset-categories-fixtures";
+import { ASSETS_RESOURCE } from "@/services/modules/inventory/assets/assets-constant";
+import { INVENTORY_QUERY_MODULE } from "@/services/shared/inventory";
 import { pick } from "@/test-fixtures/list-screen";
 import { renderWithClient, stubObjectUrls } from "@/test-utils";
 
@@ -34,6 +38,8 @@ jest.mock("@/services", () =>
 
 const assets = jest.mocked(Services.assets);
 const onOpenChange = jest.fn();
+const MAY_EXIST = /^No answer came back, so this may already have been added\./;
+const UNREACHABLE = "We could not reach the server. Check your connection.";
 
 function dialog(record?: ReturnType<typeof assetRecord>) {
   return <AssetFormDialog open onOpenChange={onOpenChange} record={record} />;
@@ -114,6 +120,23 @@ describe("a new asset", () => {
     });
     expect(textbox("Name")).toHaveValue("Projector");
     expect(textbox("Asset tag")).toHaveValue("TAG-1");
+    expect(screen.queryByText(MAY_EXIST)).not.toBeInTheDocument();
+    expect(onOpenChange).not.toHaveBeenCalled();
+  });
+
+  it("says after a lost answer that the asset may exist, and reads the list again", async () => {
+    assets.createAsset.mockRejectedValueOnce(lostAnswer());
+    const { user, queryClient } = renderDialog();
+    const listKey = queryKeys.list(INVENTORY_QUERY_MODULE, ASSETS_RESOURCE);
+    queryClient.setQueryData(listKey, []);
+    await screen.findByRole("combobox", { name: "Campus" });
+    await user.type(textbox("Name"), "Projector");
+    await pick(user, "Campus", "Main Campus");
+    await user.click(save());
+
+    expect(await screen.findByText(MAY_EXIST)).toBeInTheDocument();
+    expect(queryClient.getQueryState(listKey)?.isInvalidated).toBe(true);
+    expect(textbox("Name")).toHaveValue("Projector");
     expect(onOpenChange).not.toHaveBeenCalled();
   });
 
@@ -178,6 +201,16 @@ describe("editing an asset", () => {
     await waitFor(() => {
       expect(assets.updateAsset).toHaveBeenCalledWith(ASSET_ID, { serial_no: "SN-200" });
     });
+  });
+
+  it("does not say after a lost answer that the edited asset may exist", async () => {
+    assets.updateAsset.mockRejectedValueOnce(lostAnswer());
+    const { user } = renderDialog(assetRecord());
+    await user.type(textbox("Serial number"), "9");
+    await user.click(save());
+
+    expect(await screen.findByText(UNREACHABLE)).toBeInTheDocument();
+    expect(screen.queryByText(MAY_EXIST)).not.toBeInTheDocument();
   });
 
   it("takes a refetched record into an untouched form", async () => {

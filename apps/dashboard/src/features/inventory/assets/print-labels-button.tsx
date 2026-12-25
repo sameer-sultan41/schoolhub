@@ -32,7 +32,7 @@ export function PrintLabelsButton({ assetIds, label }: PrintLabelsButtonProps) {
   const { run, isBusy, isStalled, progress } = useJobFileDownload<readonly string[]>({
     module: INVENTORY_QUERY_MODULE,
     start: (ids) => Services.assets.triggerLabelPrint(ids),
-    filename: ASSET_LABELS_FILENAME,
+    filename: () => ASSET_LABELS_FILENAME,
     fetchDownloadUrl: ({ jobId }) => Services.assets.fetchLabelSheetUrl(jobId),
     messages: {
       startFailed: t("startFailed"),

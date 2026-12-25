@@ -321,7 +321,7 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md).
 - `POST /api/v1/assets/{id}:assign` · `POST /api/v1/assets:bulk-assign` — one staff member or one room; up to 100 assets, all or none
 - `GET /api/v1/asset-assignments` — filters: `asset_id`, `staff_id`, `room_id`, `assignee_type`, `status`, `overdue`, `search`
 - `POST /api/v1/asset-assignments/{id}:return` — date and condition
-- `POST /api/v1/assets:import` — 202 with a job; multipart `file` (CSV or XLSX), up to 1,000 rows and 5 MB
+- `POST /api/v1/assets:import` — 202 with a job; multipart `file` (UTF-8 CSV with any line ending, or XLSX), up to 1,000 rows and 5 MB
 - `POST /api/v1/assets:print-labels` — `asset_ids`, 1 to 500; 202 with a job whose result is `{result_file_id, count, skipped}`
 - `GET /api/v1/assets/label-jobs/{job_id}/file` — a short-lived link to the finished sheet, for the user who printed it; 404 for anyone else
 - `POST /api/v1/assets/{id}:dispose` (outcome `disposed` or `lost`, with a reason) · `POST /api/v1/assets/{id}:recover` (with a reason)
@@ -539,11 +539,16 @@ shows the API's refusal.
 | `/inventory/stock` | Stock items: server paged, sorted and searched, with status, category, campus and "Low stock" filters kept in the URL. Add with opening stock, and edit |
 | `/inventory/stock/[id]` | One stock item: its balance and average cost, the movement ledger and the purchase history. Edit, deactivate, reactivate, issue, return and transfer |
 | `/inventory/suppliers` | Server-paged list with search, status and tag filters kept in the URL. Add, edit, deactivate and reactivate; no delete |
+| `/inventory/purchase-orders` | Server-paged list with search, status, supplier and campus filters kept in the URL. A new draft opens on its own page |
+| `/inventory/purchase-orders/approvals` | Orders waiting for approval, for holders of the approve key |
+| `/inventory/purchase-orders/[id]` | One order: lines, totals, its next step, deliveries, supplier invoices, and ordered against received against billed |
 | `/inventory/categories` | The category tree. Add, add under, rename, move and set the yearly rate. The parent picker leaves out the category and everything under it |
 | `/inventory/requests` | Everyone's stock requests in the user's reach, with status and campus filters. Approve, reject with a note, and issue all or part of what is owed |
 | `/inventory/adjustments` | Adjustments, write-offs and stock count differences, by item and campus. Ask for one, review it with its resulting balance, approve or reject |
 | `/inventory/stock-counts` | Stock counts by campus with their progress. Start one for a campus, or for one category there |
 | `/inventory/stock-counts/[id]` | The count sheet: enter counts, save, close or cancel, and open the adjustments it asked for |
+| `/inventory/reports` | The seven reports of section 13, one at a time. The report, its filters and the page are kept in the URL. Shows the server's totals, and exports to CSV, XLSX or PDF |
+| `/inventory/insights` | The two lists of section 14: stock to reorder, and assets to consider replacing. Each row shows the figures behind it. They only advise and create no order |
 | `/inventory/settings` | Number patterns, auto-approve limit, approval tiers, stock request approval, default expense category |
 | `/inventory/my-items` | What the signed-in staff member holds, and "Report a fault" |
 | `/inventory/my-requests` | The user's own stock requests. Ask for items by name and unit, and cancel before the first issue. With "My items", the sections a teacher has |
@@ -607,15 +612,16 @@ shows the API's refusal.
 - **A stock move under way** (issue, return, transfer, or the issue of a request) cannot be edited or
   closed. One `Idempotency-Key` covers one attempt. After a lost answer (network error or 5xx) the
   form stays locked as it was sent, says that the stock may already have moved, and offers "Try
-  again", which sends the same request with the same key: the stock moves once. The user can also
+  again", which sends the same request with the same key: the stock moves once. While the browser is
+  offline a send ends the same way at once; it never waits to go out later. The user can also
   close it. That re-reads the balance and the ledger, and the next open waits for its own read. If the
   read fails, the page and the dialog say so.
 - **Issuing a request** sends the version (`updated_at`) of the request that the dialog showed. When
   someone else changed the request since, nothing is issued. The dialog stays open with the
   quantities as typed, reads the request again, and offers Issue once what is still owed is up to
   date. If the request can no longer be issued, it says so and offers only Cancel. "Try again" after a lost answer sends the version of the first send.
-- **A new item whose answer was lost** may already exist. The form says so and the list is read again,
-  as adding an item has no `Idempotency-Key`.
+- **A new stock item, asset or maintenance record whose answer was lost** may already exist. The form
+  says so and the lists are read again, as adding one has no `Idempotency-Key`.
 - **A transfer** goes to an active item with the same SKU and unit on another active campus. The dialog
   offers only those the user can see, and says why when there is none or the item has no SKU.
 - **A campus filter from a link** stays visible and can be cleared, even when the user cannot see that
@@ -644,6 +650,51 @@ shows the API's refusal.
 - **Whole lists.** The tree, the role list and the supplier and category lists load every page, up to
   2,000 rows, and say so when they stop there. The asset, staff and stock item pickers show 10 matches and say
   when there may be more.
+- **Order totals** in the form are worked out in hundredths for display and are not sent. An edit
+  sends `lines` only when they changed. Changing the campus asks before it removes the stock lines.
+- **Order lines are saved as one list.** If the form reads lines or a campus that another user changed
+  during an edit, it says so and holds Save until they are loaded. The other edits are kept. A change
+  the page has not read yet is still replaced, because the API has no version check on a draft.
+- **Order actions** show only to their key and from a status that allows them. Approve and reject are
+  hidden from whoever wrote or submitted the order. When nobody can approve, the refusal is shown in
+  full with a pointer to the approval settings.
+- **Submitting, approving and rejecting** send the version (`updated_at`) of the order that the dialog
+  showed when it opened; a refetch behind the dialog does not replace it. When someone else changed
+  the order since, nothing happens. The dialog stays open with any note, reads the order again, shows
+  the new total, and waits for the user to confirm again. If the order is at another step by then, it
+  says so and offers only Cancel.
+- **Receiving** starts each line at what is still owed. A retry after a lost answer reuses the
+  `Idempotency-Key`. An edited or reopened form can be sent only once the order was read again. A
+  delivery sent while offline counts as a lost answer at once. The form also sends the version of the
+  order its quantities come from. When someone else received on the order since, the delivery is
+  refused: the quantities stay as typed, and Receive returns once the order was read again, unless the order
+  takes no more deliveries by then. So a
+  delivery sent before cannot be recorded a second time by one typed over the older order. When the
+  form says that an own earlier delivery is now recorded, it takes the version of that one read; a
+  later change by someone else is refused again.
+- **Supplier invoices** cannot change while finance holds a live expense; Edit then only shows the
+  invoice. A raised amount is sent together with the variance note, even when the note is unchanged.
+  The note field shows once the bills pass the received value or the server asks for it. After a
+  rejection or a reversal the invoice is corrected, saved, then sent to finance as its own step.
+  A correction can be saved without an expense category; only recording and sending need one.
+- **An invoice whose answer was lost** is looked for among the order's invoices before it is sent
+  again, because its route takes no `Idempotency-Key`. A new order draft takes none either: the form
+  points to the list instead.
+- **Links between the screens.** A stock item's purchase history links to the order, and the reorder
+  insight to the stock item, each for a viewer who may open it.
+- **Report filters.** Each report offers only the filters it takes, and changing the report clears the
+  others. Dates that end before they start are not sent.
+- **A report over the row limit** is replaced by a message with the limit, which offers the export, or
+  tells a user without the export key to narrow the report.
+- **Exports** follow the filters on screen and need `inventory.report.export`. A second click joins the
+  request in flight, and a retry after a lost answer keeps its `Idempotency-Key`. A failed job shows a
+  fixed message. An export keeps running when the report or its filters change.
+- **Insights that are off.** The API does not tell the dashboard which `ai.*` flags are on. A 403
+  `module_disabled` hides that list; with both off the page says insights are turned off.
+- **Live journey.** `e2e/tests/live/inventory-purchase-to-stock.spec.ts` takes an order from draft to a
+  part receipt and its bill on the real stack: the author may not approve it, a repeated receipt posts
+  once, the balance, the finance expense and the stock valuation agree, and another school gets 404. It
+  runs nightly and on manual dispatch, not on pull requests.
 
 ### Planned rules
 
@@ -661,7 +712,7 @@ shows the API's refusal.
 | F | Reports and insights | Built, not merged |
 | G | Dashboard: asset register, maintenance, my items, suppliers, asset categories, settings | In progress |
 | H | Dashboard: stock items and movements, stock requests, adjustments, stock counts | In progress |
-| I | Remaining dashboard screens | Planned |
+| I | Dashboard: purchase orders, invoices, reports and insights; the live purchase journey | Built, not merged |
 
 The staff exit check ships in the first inventory PR opened after library's clearance registry
 (`apps/staff_management/exit_hooks.py`) is on `main`.

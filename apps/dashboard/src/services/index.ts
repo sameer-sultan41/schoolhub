@@ -58,6 +58,8 @@ import { AssetAssignmentsService } from "./modules/inventory/asset-assignments";
 import { AssetCategoriesService } from "./modules/inventory/asset-categories";
 import { AssetMaintenanceService } from "./modules/inventory/asset-maintenance";
 import { AssetsService } from "./modules/inventory/assets";
+import { InventoryInsightsService } from "./modules/inventory/inventory-insights";
+import { InventoryReportsService } from "./modules/inventory/inventory-reports";
 import { InventorySettingsService } from "./modules/inventory/inventory-settings";
 import { MyAssetsService } from "./modules/inventory/my-assets";
 import { StockAdjustmentsService } from "./modules/inventory/stock-adjustments";
@@ -65,6 +67,8 @@ import { InventoryStockAuditsService } from "./modules/inventory/stock-audits";
 import { StockItemsService } from "./modules/inventory/stock-items";
 import { StockMovementsService } from "./modules/inventory/stock-movements";
 import { StockRequestsService } from "./modules/inventory/stock-requests";
+import { PurchaseInvoicesService } from "./modules/inventory/purchase-invoices";
+import { PurchaseOrdersService } from "./modules/inventory/purchase-orders";
 import { SuppliersService } from "./modules/inventory/suppliers";
 import { JobsService } from "./modules/jobs";
 import { HrReportsService } from "./modules/hr-reports";
@@ -265,4 +269,8 @@ export const Services = {
   stockRequests: StockRequestsService,
   stockAdjustments: StockAdjustmentsService,
   inventoryStockAudits: InventoryStockAuditsService,
+  purchaseOrders: PurchaseOrdersService,
+  purchaseInvoices: PurchaseInvoicesService,
+  inventoryReports: InventoryReportsService,
+  inventoryInsights: InventoryInsightsService,
 } as const;

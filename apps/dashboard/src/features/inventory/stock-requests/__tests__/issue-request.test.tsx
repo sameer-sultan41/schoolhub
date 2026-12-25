@@ -1,4 +1,4 @@
-import { onlineManager, type QueryClient } from "@tanstack/react-query";
+import { onlineManager } from "@tanstack/react-query";
 import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { toast } from "sonner";
@@ -22,8 +22,9 @@ import {
   REQUEST_VERSION,
   requestRecord,
 } from "@/services/modules/inventory/stock-requests/__tests__/stock-requests-fixtures";
+import { deferred } from "@/services/modules/promotions/__tests__/promotions-fixtures";
 import { USER_LOADED, UserLoaded } from "@/test-fixtures/user-loaded";
-import { renderWithClient, setUrl } from "@/test-utils";
+import { refetchAll, renderWithClient, setUrl } from "@/test-utils";
 
 import { RequestsTable } from "../requests-table";
 
@@ -48,11 +49,12 @@ const requests = jest.mocked(Services.stockRequests);
 const NAME = "Ayesha Khan";
 const ISSUE = `Issue items to ${NAME}`;
 
-/** The client of the last render. */
-let queryClient: QueryClient;
-
 /** `stub` changes the reads before the first request goes out. */
-function renderScreen(
+function renderScreen(...args: Parameters<typeof renderWithCache>) {
+  return renderWithCache(...args).user;
+}
+
+function renderWithCache(
   permissions: PermissionKey[],
   record: StockRequestRecord = requestRecord(),
   stub?: () => void,
@@ -61,13 +63,13 @@ function renderScreen(
   requests.fetchRequestPage.mockResolvedValue(onePage([record]));
   requests.fetchRequest.mockResolvedValue(record);
   stub?.();
-  ({ queryClient } = renderWithClient(
+  const { queryClient } = renderWithClient(
     <>
       <RequestsTable />
       <UserLoaded />
     </>,
-  ));
-  return userEvent.setup();
+  );
+  return { user: userEvent.setup(), queryClient };
 }
 
 const open = async (user: ReturnType<typeof userEvent.setup>, name: string) => {
@@ -237,6 +239,32 @@ describe("issuing", () => {
     });
     const [first, second] = requests.issueRequest.mock.calls;
     expect(second).toEqual(first);
+  });
+
+  it("closes on the retry's answer, though a refetch showed nothing owed meanwhile", async () => {
+    const answer = deferred<StockRequestRecord>();
+    const { user, queryClient } = renderWithCache(KEEPER, partlyIssuedRequest(), () => {
+      requests.issueRequest
+        .mockRejectedValueOnce(new Error("connection lost"))
+        .mockReturnValue(answer.promise);
+    });
+    await open(user, ISSUE);
+    await open(user, "Issue");
+    await open(user, "Try again");
+    await waitFor(() => {
+      expect(requests.issueRequest).toHaveBeenCalledTimes(2);
+    });
+    const issued = requestRecord({ status: "issued", items: [] });
+    requests.fetchRequest.mockResolvedValue(issued);
+    // What a reconnect does.
+    await refetchAll(queryClient);
+    expect(screen.getByRole("textbox", { name: "Marker" })).toHaveValue("3.25");
+    answer.resolve(issued);
+
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+    expect(toast.success).toHaveBeenCalledWith("All items issued.");
   });
 
   it("lets a refused issue be changed, under a new key", async () => {
@@ -427,7 +455,7 @@ describe("issuing", () => {
     });
 
     it("sends the first version again after a lost answer, though the request reads newer", async () => {
-      const user = renderScreen(KEEPER, approved(), () => {
+      const { user, queryClient } = renderWithCache(KEEPER, approved(), () => {
         requests.issueRequest
           .mockRejectedValueOnce(new Error("connection lost"))
           .mockResolvedValue(issuedSince());
@@ -438,7 +466,7 @@ describe("issuing", () => {
       await open(user, "Issue");
       await screen.findByText(/^No answer came back/);
       // Any other read of the inventory, a restored connection for one.
-      await act(() => queryClient.invalidateQueries());
+      await refetchAll(queryClient);
       await waitFor(() => {
         expect(box("Marker")).toHaveAccessibleDescription(/Still owed: 3\.25 piece/);
       });

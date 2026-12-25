@@ -127,7 +127,7 @@ describe("a new stock item", () => {
     await user.click(save());
 
     expect(
-      await screen.findByText(/^No answer came back, so this item may already have been added\./),
+      await screen.findByText(/^No answer came back, so this may already have been added\./),
     ).toBeInTheDocument();
     expect(queryClient.getQueryState(listKey)?.isInvalidated).toBe(true);
     expect(textbox("Name")).toHaveValue("A4 paper");

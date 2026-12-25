@@ -77,7 +77,10 @@ export function FormDialogLayout<TValues extends FieldValues>({
         showCloseButton={!isHeldOpen}
       >
         <ResponsiveDialogHeader>
-          <ResponsiveDialogTitle>{title}</ResponsiveDialogTitle>
+          <ResponsiveDialogTitle>
+            {/* A title can hold a name of one long word. */}
+            <span className="wrap-anywhere">{title}</span>
+          </ResponsiveDialogTitle>
         </ResponsiveDialogHeader>
         <Form {...form}>
           <form
@@ -88,8 +91,8 @@ export function FormDialogLayout<TValues extends FieldValues>({
             <ResponsiveDialogBody
               className={
                 isMobile
-                  ? "space-y-4 overflow-y-auto"
-                  : "max-h-[65vh] space-y-4 overflow-y-auto pe-1"
+                  ? "space-y-4 overflow-y-auto break-words"
+                  : "max-h-[65vh] space-y-4 overflow-y-auto pe-1 break-words"
               }
             >
               {description && <p className="text-sm text-muted-foreground">{description}</p>}

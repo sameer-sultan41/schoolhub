@@ -11,6 +11,7 @@ import type {
   StockItemStatus,
   StockMovementType,
   StockRequestStatus,
+  PurchaseOrderStatus,
   SupplierStatus,
   SupplierTag,
 } from "@/services";
@@ -195,5 +196,29 @@ export const STOCK_AUDIT_STATUS_VARIANT: Readonly<
 > = {
   counting: "warning",
   closed: "success",
+  canceled: "secondary",
+};
+
+export const PURCHASE_ORDER_STATUS_LABEL_KEY: Readonly<Record<PurchaseOrderStatus, string>> = {
+  draft: "purchaseOrders.status.draft",
+  pending_approval: "purchaseOrders.status.pending_approval",
+  approved: "purchaseOrders.status.approved",
+  ordered: "purchaseOrders.status.ordered",
+  partially_received: "purchaseOrders.status.partially_received",
+  received: "purchaseOrders.status.received",
+  closed_short: "purchaseOrders.status.closed_short",
+  canceled: "purchaseOrders.status.canceled",
+};
+
+export const PURCHASE_ORDER_STATUS_VARIANT: Readonly<
+  Record<PurchaseOrderStatus, "secondary" | "warning" | "primary" | "info" | "success">
+> = {
+  draft: "secondary",
+  pending_approval: "warning",
+  approved: "primary",
+  ordered: "info",
+  partially_received: "info",
+  received: "success",
+  closed_short: "secondary",
   canceled: "secondary",
 };

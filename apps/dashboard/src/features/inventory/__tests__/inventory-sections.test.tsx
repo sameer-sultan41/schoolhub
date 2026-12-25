@@ -30,30 +30,38 @@ const STORE_KEEPER: PermissionKey[] = [
   "inventory.maintenance.view",
   "inventory.stock-item.view",
   "inventory.supplier.view",
+  "inventory.purchase-order.view",
   "inventory.asset-category.view",
+  "inventory.report.view",
+  "inventory.insight.view",
   "inventory.setting.view",
   "inventory.stock-request.view",
   "inventory.stock-request.fulfil",
   "inventory.stock-adjustment.view",
   "inventory.stock-audit.view",
 ];
-/** The owner approves stock changes and does not see the asset register. */
+/** The owner approves stock changes and orders, and does not see the asset register. */
 const SCHOOL_OWNER: PermissionKey[] = [
   "inventory.custody.view",
   "inventory.stock-item.view",
   "inventory.stock-request.view",
   "inventory.stock-adjustment.view",
+  "inventory.purchase-order.view",
+  "inventory.purchase-order.approve",
+  "inventory.report.view",
 ];
 const LIBRARIAN: PermissionKey[] = [
   "inventory.custody.view",
   "inventory.supplier.view",
   "inventory.stock-request.view",
 ];
+/** Holds the reports, not the insights. */
 const IT_ADMIN: PermissionKey[] = [
   "inventory.custody.view",
   "inventory.asset.view",
   "inventory.asset-category.view",
   "inventory.stock-request.view",
+  "inventory.report.view",
 ];
 const TEACHER: PermissionKey[] = [
   "inventory.custody.view",
@@ -100,15 +108,30 @@ describe("inventory sections hide what the user cannot open", () => {
         "Adjustments",
         "Stock counts",
         "Suppliers",
+        "Purchase orders",
         "Asset categories",
+        "Reports",
+        "Insights",
         "Settings",
         "My items",
         "My requests",
       ],
     ],
-    ["a school owner", SCHOOL_OWNER, ["Stock", "Adjustments", "My items", "My requests"]],
+    [
+      "a school owner",
+      SCHOOL_OWNER,
+      [
+        "Stock",
+        "Adjustments",
+        "Purchase orders",
+        "Approvals",
+        "Reports",
+        "My items",
+        "My requests",
+      ],
+    ],
     ["a librarian", LIBRARIAN, ["Suppliers", "My items", "My requests"]],
-    ["an IT admin", IT_ADMIN, ["Assets", "Asset categories", "My items", "My requests"]],
+    ["an IT admin", IT_ADMIN, ["Assets", "Asset categories", "Reports", "My items", "My requests"]],
     ["a teacher", TEACHER, ["My items", "My requests"]],
     ["an approver of requests", REQUEST_APPROVER, ["Requests"]],
   ])("shows %s the same sections in the tabs and the sidebar", async (_role, keys, titles) => {

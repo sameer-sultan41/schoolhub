@@ -1,4 +1,5 @@
 import { ApiError } from "@schoolhub/api-client";
+import { onlineManager } from "@tanstack/react-query";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { toast } from "sonner";
@@ -83,6 +84,10 @@ function stockHasMoved() {
 beforeEach(() => {
   jest.clearAllMocks();
   setUrl(`/inventory/stock/${STOCK_ITEM_ID}`);
+});
+
+afterEach(() => {
+  onlineManager.setOnline(true);
 });
 
 describe("a stock movement whose answer was lost", () => {
@@ -194,6 +199,34 @@ describe("a stock movement whose answer was lost", () => {
       expect(await screen.findByText("Refused.")).toBeInTheDocument();
       const [first, second] = send.mock.calls;
       expect(second).toEqual(first);
+    },
+  );
+
+  it.each(["Issue", "Return", "Transfer"])(
+    "%s: a retry while offline ends unanswered too, and can be closed",
+    async (action) => {
+      const send = action === "Transfer" ? movements.transferStock : movements.recordStockMovement;
+      const { user } = await openPage();
+      send.mockRejectedValue(lostAnswer());
+      await fill(user, action, "30");
+      await user.click(button(action));
+      await unanswered();
+      onlineManager.setOnline(false);
+      await user.click(button("Try again"));
+
+      await waitFor(() => {
+        expect(send).toHaveBeenCalledTimes(2);
+      });
+      const [first, second] = send.mock.calls;
+      expect(second).toEqual(first);
+      expect(await unanswered()).toBeInTheDocument();
+      await waitFor(() => {
+        expect(button("Cancel")).toBeEnabled();
+      });
+      await user.click(button("Cancel"));
+      await waitFor(() => {
+        expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      });
     },
   );
 

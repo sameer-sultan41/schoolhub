@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, type NetworkMode } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import type { FieldValues, UseFormReturn } from "react-hook-form";
 
@@ -33,6 +33,9 @@ export interface FormDialogSubmitOptions<TValues extends FieldValues, TResult> {
   /** How long the settled mutation, result included, stays in the cache: 0 for a result that
    * holds a secret (a single-use link), so it is gone once the dialog closes. */
   gcTime?: number;
+  /** "always" for a write that holds its dialog or carries an `Idempotency-Key`: offline it then
+   * fails at once. By default it waits, pending, and goes out when the connection returns. */
+  networkMode?: NetworkMode;
 }
 
 /**
@@ -50,6 +53,7 @@ export function useFormDialogSubmit<TValues extends FieldValues, TResult>({
   describeError,
   onError,
   gcTime,
+  networkMode,
 }: FormDialogSubmitOptions<TValues, TResult>) {
   const tErrors = useTranslations("errors");
   const submitGuard = useSubmitGuard();
@@ -59,6 +63,7 @@ export function useFormDialogSubmit<TValues extends FieldValues, TResult>({
   const mutation = useMutation({
     mutationFn,
     ...(gcTime === undefined ? {} : { gcTime }),
+    ...(networkMode === undefined ? {} : { networkMode }),
     onSuccess: (result, values) => {
       onSuccess(result, values);
       closeWhileMounted(result);

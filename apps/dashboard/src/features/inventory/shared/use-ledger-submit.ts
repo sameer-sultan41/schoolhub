@@ -82,6 +82,7 @@ export function useLedgerSubmit<TValues extends FieldValues, TResult>({
       else onUnknownChange(true);
     },
     fallbackMessage: tCommon("submitFailed"),
+    networkMode: "always",
   });
 
   return { handleSubmit, formError, isPending, isLocked: isPending || isUnknown };

@@ -106,6 +106,24 @@ describe("stock-items-service", () => {
     });
   });
 
+  it("reads every active item of one campus for an order's lines", async () => {
+    const { fetchOrderableStockItems } = await import("../stock-items-service");
+
+    await expect(fetchOrderableStockItems("campus-1")).resolves.toEqual({
+      items: [{ id: ID }],
+      isTruncated: false,
+    });
+    expect(mockGet).toHaveBeenCalledWith("/stock-items", {
+      query: {
+        page: 1,
+        page_size: 100,
+        ordering: "name",
+        campus_id: "campus-1",
+        status: "active",
+      },
+    });
+  });
+
   it("says when the transfer search was cut short", async () => {
     const { fetchTransferTargets } = await import("../stock-items-service");
     mockGet.mockResolvedValue({ data: [], meta: pageMeta(2) });

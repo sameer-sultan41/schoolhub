@@ -827,6 +827,7 @@ class Command(BaseCommand):
             self._ensure_website_enabled(tenant)
             self._ensure_admissions_enabled(tenant)
             self._ensure_certificates_enabled(tenant)
+            self._ensure_inventory_enabled(tenant)
 
         # The grading scale is the examinations module's to write (ADR-0013: `core`
         # imports no app), so it is seeded by that module's own command, by name.
@@ -862,6 +863,7 @@ class Command(BaseCommand):
             self._ensure_admissions_enabled(other_tenant)
             # And for certificates: the isolation probes must reach the lookup.
             self._ensure_certificates_enabled(other_tenant)
+            self._ensure_inventory_enabled(other_tenant)
 
         # The parent portal's per-card records for the comms child (attendance, an
         # outstanding invoice, a published result, a notice). They live in the portal app's
@@ -1122,6 +1124,12 @@ class Command(BaseCommand):
         """`module.certificates` defaults off (apps/certificates_documents/features.py). Called
         for both tenants (`certificates.spec.ts`), which makes its own templates and documents."""
         self._ensure_feature_enabled(tenant, "module.certificates")
+
+    def _ensure_inventory_enabled(self, tenant: Tenant) -> None:
+        """`module.inventory` defaults off (apps/inventory_assets/features.py). Called for both
+        tenants, so `inventory-purchase-to-stock.spec.ts`'s other school gets the 404, not the
+        403 of a disabled module."""
+        self._ensure_feature_enabled(tenant, "module.inventory")
 
     def _ensure_fees_enabled(self, tenant: Tenant) -> None:
         """`module.fees_finance` and `fees.online-payments` both default off.

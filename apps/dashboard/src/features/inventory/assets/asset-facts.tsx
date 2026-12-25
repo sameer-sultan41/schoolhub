@@ -1,13 +1,17 @@
 "use client";
 
+import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { Avatar, AvatarFallback, AvatarImage } from "@schoolhub/ui";
 
+import { Paths } from "@/config/paths";
 import { ASSET_CONDITION_LABEL_KEY } from "@/features/inventory/inventory-labels";
 import { Fact, FactCard } from "@/features/inventory/shared/fact";
+import { useCurrentUser } from "@/hooks/use-current-user";
 import { enumLabel } from "@/lib/enum-label";
 import { formatMoney } from "@/lib/format-decimal";
 import { formatDate, getInitials, stableSignedUrl } from "@/lib/helpers";
+import { hasPermission } from "@/lib/permissions";
 import type { AssetRecord } from "@/services";
 import { useAssetLookups } from "./use-asset-lookups";
 import { useAssetPhoto } from "./use-asset-photo";
@@ -16,6 +20,8 @@ import { useAssetPhoto } from "./use-asset-photo";
 export function AssetFacts({ asset }: { asset: AssetRecord }) {
   const t = useTranslations("inventory");
   const locale = useLocale();
+  const { data: user } = useCurrentUser();
+  const canOpenOrder = hasPermission(user, "inventory.purchase-order.view");
   const { categories, campuses, suppliers } = useAssetLookups();
   const photo = useAssetPhoto(asset);
   const photoUrl = stableSignedUrl(photo.data ?? null);
@@ -57,7 +63,18 @@ export function AssetFacts({ asset }: { asset: AssetRecord }) {
           <Fact label={t("assets.form.warrantyExpiry")} value={date(asset.warranty_expiry)} />
         </dl>
         {asset.purchase_order_id && (
-          <p className="text-sm text-muted-foreground">{t("assets.purchase.fromOrder")}</p>
+          <p className="text-sm text-muted-foreground">
+            {canOpenOrder ? (
+              <Link
+                href={Paths.INVENTORY_PURCHASE_ORDER(asset.purchase_order_id)}
+                className="text-primary underline"
+              >
+                {t("assets.purchase.fromOrder")}
+              </Link>
+            ) : (
+              t("assets.purchase.fromOrder")
+            )}
+          </p>
         )}
       </FactCard>
       {asset.disposed_on && (

@@ -950,6 +950,7 @@
 ### L161. An action on a record that moves through steps sends the step the user saw
 
 - **Mistake.** HR PR F's approve, reject, reassign and decide-as-admin calls sent no step level. The request stays `pending` between steps, so an approver whose queue still showed step 1 decided step 2, including the final approval, and the "already decided" 409 never fired (review of PR #224).
+- **Check.** For each action on a record with a step, version or status pointer, send the value the user saw and refuse a mismatch with 409 under the row lock (ADR-0051). Test it with a different user who could act on the next step, not with the same user repeating, whom an earlier rule may already refuse. The screen keeps that value with what it showed: a background refetch must not replace it, and a retry after a lost answer sends the first one again. After the 409, show what changed and wait for a new confirmation.
 - **Mistake (again, certificates PR C).** The service compared the step loaded at the start of the request with the locked one. That catches two calls at the same moment, but not a screen that is minutes old.
 - **Check.** For each action on a record with a step, version or status pointer, send the value the user saw and refuse a mismatch with 409 under the row lock (ADR-0051). Test it with a different user who could act on the next step, not with the same user repeating, whom an earlier rule may already refuse.
 
@@ -1185,7 +1186,7 @@
 ### L207. An edit form follows the live record, and a list it sends whole needs its own guard
 
 - **Mistake.** The inventory settings form started from the cached settings, which another screen had read, and ignored the refetch that followed. The approval tiers go out as one list, so ticking one role would have put back tiers a colleague had just changed. The module doc promised the opposite, because "send only what changed" holds between fields and not inside a list (inventory PR G, caught in review). Its action dialogs also refreshed on success only, so a refusal left the page offering the same action.
-- **Check.** Pass the live record to every edit form, and test two refetches: one into an untouched form, one into an edited form. For each field sent as a whole list, say what happens when the server's copy changes during the edit. Give each action dialog an `onError` that reads the record again, and test what the page offers after a refusal.
+- **Check.** Pass the live record to every edit form, and test two refetches: one into an untouched form, one into an edited form. For each field sent as a whole list, say what happens when the server's copy changes during the edit. Give each action dialog an `onError` that reads the record again, and test what the page offers after a refusal. In the inventory module, `useGuardedList` guards such a list. The purchase order draft's `lines` repeated this mistake in PR I, because its test refetched only `notes`: refetch the list itself.
 
 ### L208. A form's picker must list something for every role that may submit it
 
@@ -1195,7 +1196,17 @@
 ### L209. After a lost answer, neither a new key nor an old row
 
 - **Mistake.** The dialogs that move stock could be closed or edited while a request was out or after its answer was lost, and the next attempt went out under a new `Idempotency-Key` from an old balance, so the same stock could move twice. The request issue was fixed first and alone; issue, return and transfer had the same fault (inventory PR H, caught twice in review).
-- **Check.** For each write that cannot be undone, try: slow answer then close, lost answer then edit, lost answer then close and reopen. Hold the dialog while it is under way, lock what was sent until an answer comes, and start the next attempt from a fresh read. Use `useLedgerSubmit` (`features/inventory/shared/`), and look for the same fault in every dialog that writes to the same ledger.
+- **Check.** For each write that cannot be undone, try: slow answer then close, lost answer then edit, lost answer then close and reopen. Hold the dialog while it is under way, lock what was sent until an answer comes, and start the next attempt from a fresh read. Use `useLedgerSubmit` (`features/inventory/shared/`), and look for the same fault in every dialog that writes to the same ledger. Try it offline too: TanStack Query holds a mutation back until the connection returns, so a held dialog needs `networkMode: "always"`.
+
+### L210. What is known of a lost write outlives the dialog that sent it
+
+- **Mistake.** The receive-goods dialog kept its `Idempotency-Key` and the "may already be recorded" state inside itself. After a lost answer, an edit or a reopen dropped both, and a partial delivery of 4 of 10 could be recorded twice, because the server accepts another 4 of the 6 still owed. An unanswered success also closed whichever dialog was open by then (inventory PR I, caught in review).
+- **Check.** For each write that can be lost, test the cases of L209 and one more, the answer arriving while another dialog is open. Without an idempotency key on the route, look the record up before sending again, or warn through `useMayExist` in every form that creates one: the asset and maintenance forms were missed. Close a dialog through the `close` of `useFormDialogSubmit` or `useConfirmAction`, not from `onSuccess`.
+
+### L211. A parser of uploaded files refuses every damaged file, on opening and on reading
+
+- **Mistake.** `core/imports/tabular.py` caught three exceptions when it opened a workbook and none while it read the rows. A `.docx` renamed to `.xlsx`, broken XML or an active chart sheet raised something else, so the asset, student and staff uploads answered 500. The CSV reader had the same fault, and the first fix looked at the CSV alone (inventory PR I, caught in QA and in review).
+- **Check.** Read the installed library's source for what opening and reading can raise, and turn all of it into the module's own error. Test each format with a file of another kind under the right extension, a part cut short, and a fault that shows only once rows are read. Build these files in the test.
 
 ### L212. A foreign key to a record with a delete guard has a named reverse relation
 

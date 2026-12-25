@@ -290,6 +290,20 @@ describe("asset page facts", () => {
     expect(history.getByText("Held now")).toBeInTheDocument();
   });
 
+  it("links to the purchase order only for a viewer who can open it", async () => {
+    const record = assetRecord({ purchase_order_id: "order-1" });
+    renderPage(record, [...VIEWER, "inventory.purchase-order.view"]);
+    expect(
+      await screen.findByRole("link", { name: "Received on a purchase order." }),
+    ).toHaveAttribute("href", "/inventory/purchase-orders/order-1");
+    cleanup();
+
+    renderPage(record, VIEWER);
+    await screen.findByText(USER_LOADED);
+    expect(await screen.findByText("Received on a purchase order.")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Received on a purchase order." })).toBeNull();
+  });
+
   it("asks for a serial number while there is none", async () => {
     renderPage(assetRecord({ serial_no: "" }));
     expect(await screen.findByText(/Serial number missing/)).toBeInTheDocument();

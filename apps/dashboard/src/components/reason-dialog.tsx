@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, type ReactNode } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useTranslations } from "next-intl";
 import { useForm } from "react-hook-form";
@@ -38,10 +38,16 @@ export interface ReasonDialogProps {
   onDone?: () => void;
   /** True reloads the module after a refusal too, when somebody else may have acted first. */
   refreshOnRefusal?: boolean;
+  /** Called with every refusal, for a caller that reads the one record again itself. */
+  onError?: (error: unknown) => void;
   /** The fields with an input (`reason`): a server error on any other, like a refused `status`, shows as the form's message. */
   knownFields: readonly string[];
   /** The caller's own wording for a refusal (`useFormDialogSubmit`). */
   describeError?: (error: unknown) => string | undefined;
+  /** Shown above the reason, e.g. that the record changed since the dialog opened. */
+  notice?: ReactNode;
+  /** Holds the submit back while Cancel stays open. */
+  submitDisabled?: boolean;
 }
 
 /**
@@ -66,8 +72,11 @@ export function ReasonDialog({
   action,
   onDone,
   refreshOnRefusal = false,
+  onError,
   knownFields,
   describeError,
+  notice,
+  submitDisabled,
 }: ReasonDialogProps) {
   const tCommon = useTranslations("common");
   const invalidate = useInvalidateModule(queryModule);
@@ -87,6 +96,8 @@ export function ReasonDialog({
     form,
     mutationFn: (values: ReasonValues) => action(values.reason.trim(), idempotencyKey.current()),
     knownFields,
+    // Offline it fails at once: a waiting write would hold the dialog open with no way out.
+    networkMode: "always",
     onSuccess: () => {
       invalidate();
       onDone?.();
@@ -95,8 +106,9 @@ export function ReasonDialog({
     close: () => {
       onOpenChange(false);
     },
-    onError: () => {
+    onError: (error) => {
       if (refreshOnRefusal) invalidate();
+      onError?.(error);
     },
     fallbackMessage: tCommon("submitFailed"),
     describeError,
@@ -115,7 +127,9 @@ export function ReasonDialog({
       holdOpenWhilePending
       submittingLabel={tCommon("saving")}
       submitLabel={submitLabel}
+      submitDisabled={submitDisabled}
     >
+      {notice}
       <FormField
         control={form.control}
         name="reason"

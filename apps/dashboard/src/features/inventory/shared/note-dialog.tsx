@@ -10,7 +10,10 @@ const NOTE_FIELDS = ["reason"] as const;
 export function NoteDialog({
   action,
   ...props
-}: Omit<ReasonDialogProps, "open" | "queryModule" | "knownFields" | "refreshOnRefusal">) {
+}: Omit<
+  ReasonDialogProps,
+  "open" | "queryModule" | "knownFields" | "refreshOnRefusal" | "onError"
+>) {
   return (
     <ReasonDialog
       {...props}

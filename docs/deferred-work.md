@@ -3171,13 +3171,26 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
   that read, an issue, a return or a transfer can be stored twice. Keeping the key across dialogs
   would close this. The issue of a stock request is safe: it names the version it was typed over, so
   the later of the two is refused.
-- **An `Idempotency-Key` on `POST /stock-items`.** After a lost answer, saving again can add the item
-  and its opening stock a second time; only a SKU stops it. The form warns and the list is read again.
+- **An `Idempotency-Key` on `POST /stock-items`, `POST /assets` and `POST /asset-maintenance`.** After
+  a lost answer, saving again can add a second record: an item with its opening stock (only a SKU stops
+  it), an asset (only a typed tag stops it) or a scheduled maintenance record. Each form warns and the
+  lists are read again.
 - **Dialogs that still close from `onSuccess`.** `useFormDialogSubmit` and `useConfirmAction` take a
   `close` that a late answer cannot reach. The inventory dialogs and the fees `ReasonDialog` use it.
   The others across the dashboard still close from `onSuccess`, so a late answer can close a dialog
-  opened since. `SectionToolbar` guards its own; toolbars that hold their own open state (curriculum,
-  campaigns, enquiries) do not.
+  opened since. `SectionToolbar` guards its own; screens that hold their own open state (for
+  example curriculum, campaigns, enquiries, website pages, exams) do not.
+- **Focus after a dialog closes.** The desktop `Dialog` in `packages/ui` gives focus back to its trigger,
+  and dialogs opened by state have none, so focus falls to the page. This follows from the code of
+  `@radix-ui/react-dialog`; it was not tried in a browser. It concerns every such dialog in the
+  dashboard: fix it once in `packages/ui/src/components/dialog.tsx`, through `onCloseAutoFocus`.
+- **Names made only of zero-width characters.** Python's `strip()` keeps U+200B, so a supplier, an asset
+  or a stock item can be saved with a name nobody can see, and "Pens" with one added counts as another
+  name. Refuse or remove such characters in one shared serializer field.
+- **Fonts for Urdu, Arabic and emoji in PDFs (not verified).** `apps/api/Dockerfile` installs the
+  WeasyPrint libraries and no font package, and the PDFs ask for `sans-serif`. Such text may print as
+  empty boxes in order PDFs, asset labels, report exports and other modules' PDFs (ID cards). To check:
+  render one PDF with an Urdu name inside the built production image. If it fails, add a font package.
 - **A version check on stock counts.** `PATCH /inventory-stock-audits/{id}/items` replaces a count whatever it
   was. The dashboard reads the sheet just before it saves and asks when a count has changed, so only
   two saves within the same moment can still replace each other. The API would need the count that
@@ -3186,8 +3199,8 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
   it from the user's latest request to hide Approve on their own.
 - **Stock counts of more than 2,000 items.** The sheet lists the first 2,000 and tells the user to
   count by category.
-- **The audit variance report.** `GET /inventory-stock-audits` and its items carry the differences; the
-  shrinkage trend and the export come with the module's reports.
+- **A shrinkage trend.** The stock count differences report covers one period at a time. Nothing charts
+  it across audits.
 - **Other pending adjustments on the approver's screen.** An adjustment requested between a count
   and the audit's close can remove the same loss twice. The approval screen, in the dashboard stock
   PR, shows the other pending adjustments on the item.
@@ -3206,6 +3219,13 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
 - **Removing the "Store - Admin" demo menu.** It goes when the inventory screens replace it.
 - **Typed report totals.** `meta.totals` has no type in the contract, for these reports as for the
   admissions ones. Type it for all report modules together.
+- **The insight rules in the dashboard.** The API does not send the numbers its insights use (90 days of
+  use, 30 days of supply, 3 repairs in 12 months), so the dashboard's explanation repeats them in
+  `inventory-insights-constant.ts`. Send them in `meta`.
+- **A lost answer to an export.** A repeated `Idempotency-Key` answers 409 without the first job's id.
+  When the server had accepted the first request, the retry shows a conflict and the next click starts
+  a new export. Return the first job instead.
+- **Starting an order from the reorder insight.** It only advises; the store keeper drafts the order.
 - **The reorder insight on a large school.** It sorts by calculated values before it takes a page, so
   the figures of every active item are worked out for each request. Measure it with a large catalog.
 - **Negative numbers in the platform export.** `apps/platform_admin/export/services.py` still puts an
@@ -3222,12 +3242,26 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
   100 and keeps the exact matches. An exact `sku` filter on `GET /stock-items` would replace that and
   the notice that the search was cut short.
 - **An asset's purchase order number and who disposed of it.** The API sends only their ids, so the
-  asset page says "Received on a purchase order" and shows a disposal's date and reason. PR I links
-  the order once it has a page.
+  asset page says "Received on a purchase order" and shows a disposal's date and reason. The
+  sentence links to the order for a user who can open it.
 - **Shared pickers in feature folders.** The staff picker uses `PickerPopover` and `RemovableChip`
   from `features/communication/messages`. Move them to `components/` with `RowIconButton`.
-- **`ReasonDialog` belongs in `components/`.** The asset actions and the fault report import it
-  from `features/fees/shared`. Move it with the shared pickers.
+- **`ReasonDialog` belongs in `components/`.** The asset actions, the fault report and the purchase
+  order page import it from `features/fees/shared`. Move it with the shared pickers. The order page
+  also imports the expense labels from fees and `PortalDownloadButton` from the portal.
+- **Expense categories on purchase orders need `fees.expense.view`.** A store keeper without it cannot
+  choose a category, so an invoice is refused when neither the order nor the settings has one. A
+  names-only category list under an inventory key would fix it.
+- **An idempotency key for order drafts and supplier invoices.** Neither create route takes one. A
+  second Save after a lost answer can write a second draft. An invoice is found by its number instead,
+  but only while its form stays open.
+- **A version check on order drafts.** `PATCH /purchase-orders/{id}` replaces every line whatever they
+  were. The form holds Save once it has read another user's lines, but a change it never read is
+  undone. Send the draft's `updated_at` (or an `If-Match` header) and refuse the update when the
+  order has changed since.
+- **The warning about a lost delivery ends when the user leaves the order page.** The page reads the
+  order again, so its form starts from what is still owed, and the server refuses a late first
+  delivery once another one is in. Only the hint to check Deliveries is lost.
 - **Three checkbox lists.** `features/inventory/shared/checklist-field.tsx` does what the private
   copies in `features/admissions/campaigns/campaign-target-fields.tsx` and
   `features/communication/audience/audience-fields.tsx` do. Move one to `components/` and use it in all.

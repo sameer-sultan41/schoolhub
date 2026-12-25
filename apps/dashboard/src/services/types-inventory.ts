@@ -93,3 +93,38 @@ export type {
   InventoryStockAuditStatus,
   StockCountLine,
 } from "./modules/inventory/stock-audits";
+export type {
+  PurchaseOrderInput,
+  PurchaseOrderItemType,
+  PurchaseOrderLineInput,
+  PurchaseOrderLineRecord,
+  PurchaseOrderListRecord,
+  PurchaseOrderMatch,
+  PurchaseOrderQuery,
+  PurchaseOrderRecord,
+  PurchaseOrderStatus,
+  PurchaseOrderUpdateInput,
+  PurchaseReceiptQuery,
+  PurchaseReceiptRecord,
+  PurchaseReceiveInput,
+} from "./modules/inventory/purchase-orders";
+export type {
+  PurchaseInvoiceInput,
+  PurchaseInvoiceQuery,
+  PurchaseInvoiceRecord,
+  PurchaseInvoiceUpdateInput,
+} from "./modules/inventory/purchase-invoices";
+export type {
+  InventoryReportFormValues,
+  InventoryReportKind,
+  InventoryReportKindFields,
+  InventoryReportQuery,
+  InventoryReportRowOf,
+  InventoryReportRun,
+} from "./modules/inventory/inventory-reports";
+export type {
+  InventoryInsightQuery,
+  MaintenanceInsight,
+  MaintenanceInsightRule,
+  ReorderInsight,
+} from "./modules/inventory/inventory-insights";

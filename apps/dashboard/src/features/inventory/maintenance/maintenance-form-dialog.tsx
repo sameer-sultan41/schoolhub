@@ -7,6 +7,7 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 
 import { FormDialogLayout } from "@/components/form-dialog-layout";
+import { MayExistNotice, useMayExist } from "@/features/inventory/shared/may-exist-notice";
 import { useFreshForm } from "@/features/inventory/shared/use-fresh-form";
 import { useAllSuppliers } from "@/features/inventory/suppliers/use-all-suppliers";
 import { useCurrentUser } from "@/hooks/use-current-user";
@@ -54,6 +55,7 @@ export function MaintenanceFormDialog({ onOpenChange, record, asset }: Maintenan
   const { canPick } = useCostCategory();
   const suppliers = useAllSuppliers({ enabled: hasPermission(user, "inventory.supplier.view") });
   const isNew = record === undefined;
+  const { mayExist, onError } = useMayExist(isNew);
   const isCompleted = record?.status === "completed";
   const fixedAssetLabel = record ? `${record.asset_tag} ${record.asset_name}` : asset?.label;
 
@@ -116,6 +118,7 @@ export function MaintenanceFormDialog({ onOpenChange, record, asset }: Maintenan
     close: () => {
       onOpenChange(false);
     },
+    onError,
     fallbackMessage: tCommon("submitFailed"),
   });
 
@@ -131,6 +134,7 @@ export function MaintenanceFormDialog({ onOpenChange, record, asset }: Maintenan
       submittingLabel={tCommon("saving")}
       submitDisabled={cannotPickAsset || (!isNew && !isDirty)}
     >
+      {mayExist && <MayExistNotice />}
       <MaintenanceFormFields form={form} record={record} fixedAssetLabel={fixedAssetLabel} />
     </FormDialogLayout>
   );

@@ -3,7 +3,11 @@ import { isOffsetPagination, type Page } from "@schoolhub/types";
 
 import { apiClient } from "@/lib/auth";
 import { endpoints } from "@/services/endpoints";
-import { toInventoryQueryParams } from "@/services/shared/inventory";
+import {
+  fetchWholeList,
+  toInventoryQueryParams,
+  type WholeList,
+} from "@/services/shared/inventory";
 import { isTransferTarget, toStockItemQueryParams } from "./stock-items-helper";
 import type {
   StockItemInput,
@@ -62,6 +66,16 @@ export async function fetchStockPurchasePage(
 ): Promise<Page<StockPurchaseRecord>> {
   return fetchPage<StockPurchaseRecord>(apiClient, paths.purchaseHistory(id), {
     query: toInventoryQueryParams(query),
+  });
+}
+
+/** The active stock items of one campus, which its orders can name. */
+export async function fetchOrderableStockItems(
+  campusId: string,
+): Promise<WholeList<StockItemRecord>> {
+  return fetchWholeList<StockItemRecord>(apiClient, paths.list, "name", {
+    campus_id: campusId,
+    status: "active",
   });
 }
 

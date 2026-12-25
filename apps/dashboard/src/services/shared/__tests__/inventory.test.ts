@@ -40,6 +40,17 @@ describe("fetchWholeList", () => {
     });
   });
 
+  it("keeps the list's filters on every page", async () => {
+    const { client, get } = pagedClient(2);
+
+    await fetchWholeList(client, "/stock-items", "name", { status: "active" });
+
+    expect(get.mock.calls.map(([, options]) => options.query)).toEqual([
+      { status: "active", page: 1, page_size: 100, ordering: "name" },
+      { status: "active", page: 2, page_size: 100, ordering: "name" },
+    ]);
+  });
+
   it("reads a list that ends exactly at the page cap as whole", async () => {
     const { client } = pagedClient(WHOLE_LIST_MAX_PAGES);
 

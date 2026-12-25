@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import csv
 from unittest.mock import patch
 
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -66,6 +67,25 @@ class AssetImportTests(AssetImportTestCase):
         self.assertEqual((result["total"], result["succeeded"], result["failed"]), (3, 2, 1))
         self.assertEqual(self.refused(result), [("3", "name")])
         self.assertEqual(self.stored_names(), ["First", "Third"])
+
+    def test_a_csv_that_cannot_be_read_ends_as_a_failed_job_that_says_why(self) -> None:
+        content = f"name,category,campus_code\n{'x' * (csv.field_size_limit() + 1)},Laptops,A\n"
+        upload = SimpleUploadedFile("assets.csv", content.encode(), content_type="text/csv")
+
+        job = self.run_job(IMPORT_URL, {"file": upload})
+
+        self.assertEqual(job.status, "failed")
+        self.assertIn("could not be read as CSV", job.error)
+        self.assertEqual(self.stored_names(), [])
+
+    def test_a_csv_saved_for_macintosh_is_imported(self) -> None:
+        upload = self.file({"name": "First"}, {"name": "Second"})["file"]
+        content = upload.read().replace(b"\n", b"\r")
+
+        job = self.run_job(IMPORT_URL, {"file": SimpleUploadedFile("assets.csv", content)})
+
+        self.assertEqual(job.status, "succeeded", job.error)
+        self.assertEqual(self.stored_names(), ["First", "Second"])
 
     def test_every_column_is_stored_and_the_asset_starts_in_store(self) -> None:
         self.import_rows(
