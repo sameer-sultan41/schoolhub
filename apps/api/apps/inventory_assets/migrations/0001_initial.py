@@ -11,7 +11,7 @@ class Migration(migrations.Migration):
     initial = True
 
     dependencies = [
-        ('tenancy', '0012_tenantsettings_inventory'),
+        ('tenancy', '0014_tenantsettings_inventory'),
     ]
 
     operations = [

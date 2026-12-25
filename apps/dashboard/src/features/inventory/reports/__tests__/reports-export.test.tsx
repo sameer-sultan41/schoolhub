@@ -51,6 +51,8 @@ function job(overrides: Partial<BackgroundJobRecord>): BackgroundJobRecord {
     progress: 100,
     result: { result_file_id: "file-1", rows: 1, format: "csv" },
     error: null,
+    created_at: "2026-12-26T09:00:00Z",
+    started_at: "2026-12-26T09:00:01Z",
     ...overrides,
   };
 }
@@ -122,7 +124,7 @@ describe("inventory report export", () => {
     await user.click(await exportCsv());
 
     await waitFor(() => {
-      expect(toast.error).toHaveBeenCalledWith("The export failed.");
+      expect(toast.error).toHaveBeenCalledWith("The export of Asset register (CSV) failed.");
     });
     expect(toast.error).toHaveBeenCalledTimes(1);
     expect(downloadFile).not.toHaveBeenCalled();

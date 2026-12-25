@@ -53,7 +53,7 @@ STOCK_MOVEMENTS_URL = "/api/v1/stock-movements"
 STOCK_TRANSFER_URL = f"{STOCK_MOVEMENTS_URL}:transfer"
 STOCK_ADJUSTMENTS_URL = "/api/v1/stock-adjustments"
 STOCK_REQUESTS_URL = "/api/v1/stock-requests"
-STOCK_AUDITS_URL = "/api/v1/stock-audits"
+STOCK_AUDITS_URL = "/api/v1/inventory-stock-audits"
 STOCK_CATALOG_URL = "/api/v1/stock-catalog"
 STOCK_CATALOG_CAMPUSES_URL = f"{STOCK_CATALOG_URL}/campuses"
 PURCHASE_ORDERS_URL = "/api/v1/purchase-orders"
@@ -254,12 +254,12 @@ class StockTestCase(InventoryAPITestCase):
             return StockAdjustment.objects.get(pk=row.pk)
 
     def start_audit(self, *, campus_id=None, **body):
-        """`POST /stock-audits`."""
+        """`POST /inventory-stock-audits`."""
         body = {"campus_id": str(campus_id or self.campus.pk)} | body
         return self.client.post(STOCK_AUDITS_URL, body, format="json")
 
     def enter_counts(self, row: StockAudit, lines, **line_fields):
-        """`PATCH /stock-audits/{id}/items` for ``lines``, a list of (stock item, counted)."""
+        """`PATCH /inventory-stock-audits/{id}/items` for (stock item, counted) pairs."""
         items = [
             {
                 "stock_item_id": str(item.pk),
@@ -272,7 +272,7 @@ class StockTestCase(InventoryAPITestCase):
         return self.client.patch(url, {"items": items}, format="json")
 
     def change_audit(self, row: StockAudit, action: str):
-        """`POST /stock-audits/{id}:{action}`."""
+        """`POST /inventory-stock-audits/{id}:{action}`."""
         return self.client.post(f"{STOCK_AUDITS_URL}/{row.pk}:{action}", {}, format="json")
 
     def stored_audit(self, row: StockAudit) -> StockAudit:

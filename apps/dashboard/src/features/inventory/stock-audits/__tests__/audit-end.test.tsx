@@ -35,7 +35,7 @@ jest.mock("@/services", () =>
     .inventoryServicesMock(),
 );
 
-const audits = jest.mocked(Services.stockAudits);
+const audits = jest.mocked(Services.inventoryStockAudits);
 
 /** The close dialog, once it has read the count again. */
 async function openClose(user: User) {
@@ -193,7 +193,7 @@ describe("count page", () => {
       code: "not_found",
       message: "Not found.",
       status: 404,
-      url: "/stock-audits",
+      url: "/inventory-stock-audits",
     });
     audits.fetchAudit.mockRejectedValue(missing);
     audits.fetchAuditItems.mockRejectedValue(missing);

@@ -11,17 +11,19 @@ from __future__ import annotations
 
 import hashlib
 import uuid
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from datetime import date
+from typing import Any
 
 from django.db import DataError, IntegrityError, connection, transaction
-from django.db.models import F, Field, OrderBy
+from django.db.models import F, Field, OrderBy, OuterRef, QuerySet, Subquery
 from django.db.models.functions import Length
 from django.utils import timezone
+from rest_framework.exceptions import NotFound
 
 from apps.school_organization.models import Campus, Section
 from apps.school_organization.services import assert_section_capacity, assert_session_writable
-from apps.student_management import uploads
+from apps.student_management import exit_hooks, uploads
 from apps.student_management.models import (
     EmergencyContact,
     EnrollmentStatus,
@@ -45,8 +47,8 @@ from core.exports.tabular import spreadsheet_safe_row
 from core.files.services import assert_file_usable
 from core.imports.tabular import ROW_NUMBER_KEY
 from core.rbac.permissions import ScopeKwargs
+from core.tenancy import number_patterns
 from core.tenancy.context import tenant_atomic
-from core.tenancy.numbering import assert_pattern_tokens_valid, render_pattern, render_series
 from core.tenancy.quotas import QuotaExceeded, check_quota
 from core.tenancy.sequences import allocate_number
 
@@ -59,6 +61,9 @@ STUDENT_SCOPE: ScopeKwargs = {
     "campus_field": "campus_id",
     "campus_allows_null": False,
 }
+
+# The names an admission-number pattern may use besides `seq`.
+_PATTERN_TOKENS = ("campus", "year")
 
 _DEFAULT_PATTERN = "{year}-{seq:04d}"
 
@@ -78,16 +83,31 @@ def enrollment_roll_order() -> tuple[OrderBy | str, ...]:
     )
 
 
+def assert_pattern_tokens_valid(pattern: str) -> None:
+    """Reject a pattern containing a `{...}` block that isn't a known token."""
+    number_patterns.assert_pattern_is_valid(
+        pattern, field="admission_number_pattern", tokens=_PATTERN_TOKENS, require_seq=False
+    )
+
+
+def _pattern_values(*, campus_code: str, admission_date: date) -> dict[str, str]:
+    return {"campus": campus_code, "year": str(admission_date.year)}
+
+
 def admission_number_series(*, pattern: str, campus_code: str, admission_date: date) -> str:
-    """The counter's series key (core.tenancy.numbering.render_series)."""
-    return render_series(pattern, on_date=admission_date, tokens={"campus": campus_code})
+    """The counter's series key (`number_patterns.series_for`)."""
+    return number_patterns.series_for(
+        pattern, values=_pattern_values(campus_code=campus_code, admission_date=admission_date)
+    )
 
 
 def render_admission_number(
     *, pattern: str, campus_code: str, admission_date: date, sequence: int
 ) -> str:
-    return render_pattern(
-        pattern, seq=sequence, on_date=admission_date, tokens={"campus": campus_code}
+    return number_patterns.render(
+        pattern,
+        values=_pattern_values(campus_code=campus_code, admission_date=admission_date),
+        sequence=sequence,
     )
 
 
@@ -104,7 +124,7 @@ def allocate_admission_number(*, campus, admission_date: date, tenant_id: uuid.U
     pattern = (tenant_settings.get("admission_number_pattern") or _DEFAULT_PATTERN).strip()
     if not pattern:
         pattern = _DEFAULT_PATTERN
-    assert_pattern_tokens_valid(pattern, field="admission_number_pattern")
+    assert_pattern_tokens_valid(pattern)
 
     series = admission_number_series(
         pattern=pattern, campus_code=campus.code, admission_date=admission_date
@@ -360,6 +380,29 @@ def update_guardian_link(
     return link
 
 
+def portal_guardian_user_ids_by_student(
+    student_ids: Iterable[uuid.UUID],
+) -> dict[uuid.UUID, list[uuid.UUID]]:
+    """The accounts of the guardians who may use the portal, by student, in one query.
+
+    A student with none is absent.
+    """
+    accounts: dict[uuid.UUID, list[uuid.UUID]] = {}
+    links = (
+        StudentGuardian.objects.alive()
+        .filter(
+            student_id__in=student_ids,
+            has_portal_access=True,
+            guardian__deleted_at__isnull=True,
+            guardian__user_id__isnull=False,
+        )
+        .values_list("student_id", "guardian__user_id")
+    )
+    for student_id, user_id in links:
+        accounts.setdefault(student_id, []).append(user_id)
+    return accounts
+
+
 def add_emergency_contact(
     *,
     student: Student,
@@ -457,6 +500,19 @@ def verify_document(
     return document
 
 
+def lock_student(student_id: uuid.UUID) -> Student | None:
+    """The live student row, locked until the caller's transaction ends; None if there is none."""
+    return Student.objects.alive().select_for_update().filter(pk=student_id).first()
+
+
+def lock_loaded_student(student: Student) -> None:
+    """Lock `student`'s row and reload it, so later checks read the current row; 404 if deleted."""
+    try:
+        student.refresh_from_db(from_queryset=Student.objects.alive().select_for_update())
+    except Student.DoesNotExist as missing:
+        raise NotFound("This student's record no longer exists.") from missing
+
+
 def assert_student_active(student: Student) -> None:
     if student.status != StudentStatus.ACTIVE:
         raise DomainRuleViolation({"non_field": f"Student is {student.status}, not active."})
@@ -492,6 +548,34 @@ def active_enrollment(student: Student) -> StudentEnrollment | None:
         .filter(student=student, status=EnrollmentStatus.ACTIVE)
         .first()
     )
+
+
+def with_active_class(queryset: QuerySet[Any], *, student_ref: str) -> QuerySet[Any]:
+    """Annotate `active_class_id` and `active_class_name`, the class each row's student is in now.
+
+    `student_ref` is the path to the student's id. Both are null for a row with no student, or
+    one with no active enrollment.
+    """
+    # The enrollment `active_enrollment` returns.
+    enrollments = (
+        StudentEnrollment.objects.alive()
+        .filter(student_id=OuterRef(student_ref), status=EnrollmentStatus.ACTIVE)
+        .order_by("-enrollment_date", "pk")
+    )
+    return queryset.annotate(
+        active_class_id=Subquery(enrollments.values("school_class_id")[:1]),
+        active_class_name=Subquery(enrollments.values("school_class__name")[:1]),
+    )
+
+
+def active_students() -> QuerySet[Any]:
+    """Students in a class now, with `with_active_class`'s annotations.
+
+    A graduate's own status stays `active`, so the status alone is not enough. The caller
+    applies record scope.
+    """
+    students = Student.objects.alive().filter(status=StudentStatus.ACTIVE)
+    return with_active_class(students, student_ref="pk").filter(active_class_id__isnull=False)
 
 
 def _assert_capacity(
@@ -544,7 +628,7 @@ def enroll_student(
 ) -> StudentEnrollment:
     """Enroll ``student`` into a session/class/section (module doc §7.1, §11).
 
-    Ordering matters: session-writable -> student-active -> prerequisites
+    Ordering matters: session-writable -> lock the student -> student-active -> prerequisites
     (>=1 guardian, >=1 emergency contact) -> section-belongs-to-class ->
     date-in-session -> lock the section row -> count active occupants under
     that lock -> capacity check -> create. Locking after the cheap checks and
@@ -552,6 +636,8 @@ def enroll_student(
     under concurrent enrollments into the same section.
     """
     assert_session_writable(academic_session)
+    # Before the section: a transfer locks the student, then the section.
+    lock_loaded_student(student)
     assert_student_active(student)
     assert_enrollment_prerequisites(student)
     assert_section_belongs_to_class(section=section, school_class=school_class)
@@ -607,16 +693,28 @@ def change_section(
     return enrollment
 
 
-def clearance_blockers(student: Student) -> list[str]:
-    """Cross-module clearance checks (module doc §7.2): outstanding fee dues,
+#: `error.meta.reason` of a withdrawal that `waive_clearance` could let through.
+CLEARANCE_BLOCKED = "clearance_blocked"
 
-    un-returned library books, un-returned transport/asset assignments. None
-    of those owning modules exist yet (all later tiers), so this always
-    returns no blockers today — a documented gap (plan §19 gap 9), not a
-    false "all clear". Extend this list as each owning module ships, in that
-    module's own PR.
+
+def clearance_blockers(student: Student) -> list[str]:
+    """What the student must settle before leaving (module doc §7.2), one phrase each.
+
+    Each owning module registers its own check in `exit_hooks`. The library reports unreturned
+    books; fee dues, transport and asset assignments have no check yet.
     """
-    return []
+    return exit_hooks.registered_blockers(student)
+
+
+def lock_student_for_delete(student: Student) -> None:
+    """Lock the student and refuse with a 409 while another module still has a claim on them.
+
+    `clearance_blockers` can be waived for a withdrawal, never for a delete.
+    """
+    lock_loaded_student(student)
+    blockers = exit_hooks.registered_blockers(student)
+    if blockers:
+        raise Conflict(f"Cannot delete this student: {'; '.join(blockers)}.")
 
 
 @transaction.atomic
@@ -637,11 +735,15 @@ def withdraw_student(
     caller both passes `waive_clearance` and holds
     `students.withdrawal.approve`.
     """
+    lock_loaded_student(student)
     assert_student_active(student)
     blockers = clearance_blockers(student)
     if blockers:
         if not waive_clearance:
-            raise DomainRuleViolation({"non_field": f"Cannot withdraw: {'; '.join(blockers)}."})
+            raise DomainRuleViolation(
+                {"non_field": f"Cannot withdraw: {'; '.join(blockers)}."},
+                meta={"reason": CLEARANCE_BLOCKED},
+            )
         if not actor_has_withdrawal_approval:
             raise DomainRuleViolation(
                 {
@@ -662,6 +764,7 @@ def withdraw_student(
     student.status = StudentStatus.WITHDRAWN
     student.updated_by = actor_id
     student.save(update_fields=["status", "updated_by", "updated_at"])
+    exit_hooks.run_exit_handlers(student_id=student.pk, actor_id=actor_id)
     sync_student_portal_accounts(student_id=student.pk, actor_id=actor_id)
     return student
 
@@ -792,12 +895,15 @@ def complete_transfer(
     is a status-only no-op for that type, documented rather than silently
     guessed at.
     """
+    student = transfer.student
+    lock_loaded_student(student)
+    # Read under the lock, so the second of two completions sees the first.
+    transfer.refresh_from_db(fields=["status"])
     if transfer.status != TransferStatus.APPROVED:
         raise Conflict(
             f"Transfer must be approved before it can be completed (currently {transfer.status})."
         )
 
-    student = transfer.student
     # Re-check now, not just at request/approve time: the student's status can have
     # changed in the (possibly long) gap between approval and completion — e.g.
     # withdrawn via a separate action — and completing here would otherwise silently
@@ -850,6 +956,8 @@ def complete_transfer(
         student.status = StudentStatus.TRANSFERRED
         student.updated_by = actor_id
         student.save(update_fields=["status", "updated_by", "updated_at"])
+        # No clearance check: a student may transfer out with books or dues outstanding.
+        exit_hooks.run_exit_handlers(student_id=student.pk, actor_id=actor_id)
         sync_student_portal_accounts(student_id=student.pk, actor_id=actor_id)
     # incoming: no automated side effect — see the docstring.
 
@@ -859,13 +967,43 @@ def complete_transfer(
     return transfer
 
 
+def attach_transfer_certificate(
+    *, student_id: uuid.UUID, document_id: uuid.UUID, actor_id: uuid.UUID
+) -> bool:
+    """Link the transfer certificate issued to a student to the transfer that took them away.
+
+    A replacement certificate replaces the link. False when the student did not leave by a
+    transfer recorded here: withdrawn, graduated, or readmitted since.
+    """
+    transfer = (
+        StudentTransfer.objects.alive()
+        .select_for_update(of=("self",))
+        .filter(
+            student_id=student_id,
+            student__status=StudentStatus.TRANSFERRED,
+            transfer_type=TransferType.OUTGOING,
+            status=TransferStatus.COMPLETED,
+        )
+        .order_by("-effective_date", "-created_at")
+        .first()
+    )
+    if transfer is None:
+        return False
+    transfer.certificate_document_id = document_id
+    transfer.updated_by = actor_id
+    transfer.save(update_fields=["certificate_document_id", "updated_by", "updated_at"])
+    return True
+
+
 def close_graduated_portal_accounts(*, student_id: uuid.UUID, actor_id: uuid.UUID) -> None:
     """For academics' promotion execute: a graduated student's enrollment has just closed.
 
-    Graduation leaves `Student.status` as it is, so the closed enrollment is what ends
-    eligibility; this deactivates the student's account and any guardian's whose only
+    Graduation leaves `Student.status` as it is, so nothing else tells other modules the student
+    left: the exit handlers run here, with no clearance check. The closed enrollment is what ends
+    portal eligibility; this deactivates the student's account and any guardian's whose only
     enrolled child this was (ADR-0013: academics calls this module's services).
     """
+    exit_hooks.run_exit_handlers(student_id=student_id, actor_id=actor_id)
     sync_student_portal_accounts(student_id=student_id, actor_id=actor_id)
 
 

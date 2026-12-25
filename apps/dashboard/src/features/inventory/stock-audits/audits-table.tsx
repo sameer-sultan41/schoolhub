@@ -11,7 +11,11 @@ import { EnumFilter } from "@/features/inventory/shared/enum-filter";
 import { usePagedList } from "@/hooks/use-paged-list";
 import { FILTER_ALL } from "@/lib/constants";
 import { enumLabel } from "@/lib/enum-label";
-import { Services, type StockAuditQuery, type StockAuditRecord } from "@/services";
+import {
+  Services,
+  type InventoryStockAuditQuery,
+  type InventoryStockAuditRecord,
+} from "@/services";
 import {
   STOCK_AUDIT_STATUSES,
   STOCK_AUDITS_ACTIONS_COLUMN_ID,
@@ -29,7 +33,11 @@ import { useAuditColumns } from "./audit-columns";
 export function AuditsTable() {
   const t = useTranslations("inventory");
   const columns = useAuditColumns();
-  const list = usePagedList<StockAuditRecord, "status" | "campus", StockAuditQuery>({
+  const list = usePagedList<
+    InventoryStockAuditRecord,
+    "status" | "campus",
+    InventoryStockAuditQuery
+  >({
     queryModule: INVENTORY_QUERY_MODULE,
     resource: STOCK_AUDITS_RESOURCE,
     columns,
@@ -40,7 +48,7 @@ export function AuditsTable() {
     actionsColumnId: STOCK_AUDITS_ACTIONS_COLUMN_ID,
     showActions: false,
     toFilterQuery: toAuditFilterQuery,
-    fetchPage: Services.stockAudits.fetchAuditPage,
+    fetchPage: Services.inventoryStockAudits.fetchAuditPage,
   });
   const { filters, setFilters } = list;
   const hasActiveFilter = filters.status !== FILTER_ALL || filters.campus !== "";

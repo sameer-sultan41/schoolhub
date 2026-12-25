@@ -51,4 +51,19 @@ export const Regex = {
   HALF_DAYS: /^\d+(?:\.[05])?$/,
   /** Days in whole or half steps, optionally negative (`-1.5`) — a balance adjustment. */
   SIGNED_HALF_DAYS: /^-?\d+(?:\.[05])?$/,
+  /** A certificate template's code: lowercase letters and digits joined by single hyphens or
+   * underscores (`certificates_documents/templates/serializers.py`). */
+  CERTIFICATE_CODE: /^[a-z0-9]+(?:[-_][a-z0-9]+)*$/,
+  /** A merge field's placeholder in a template body, `{{student.full_name}}`, capturing its key.
+   * Global: use with `matchAll`. */
+  MERGE_PLACEHOLDER: /\{\{\s*([\w.]+)\s*\}\}/g,
+  /** Where a nested API field name (`merge_fields[0].label`) steps below its top field. */
+  FIELD_PATH_SEPARATOR: /[.[]/,
+  /** A lowercase letter at the start, as a manual merge field's key must have. */
+  STARTS_WITH_LETTER: /^[a-z]/,
+  /** What separates numbers typed in one box: Latin or Urdu commas, and spaces. */
+  NUMBER_LIST_SEPARATOR: /[,،\s]+/,
+  /** A library number pattern: one `{seq:0Nd}` token, N from 1 to 9, and no other braces
+   * (mirrors `is_valid_pattern`, `apps/api/apps/library/numbering.py`). */
+  LIBRARY_NUMBER_PATTERN: /^[^{}]*\{seq:0[1-9]d\}[^{}]*$/,
 } as const;

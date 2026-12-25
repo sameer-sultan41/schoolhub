@@ -31,7 +31,7 @@ jest.mock("@/services", () =>
     .inventoryServicesMock(),
 );
 
-const audits = jest.mocked(Services.stockAudits);
+const audits = jest.mocked(Services.inventoryStockAudits);
 const RESTORED = "The counts you had not saved are back. Check them, then save.";
 const lastLines = () => audits.saveCounts.mock.lastCall?.[1];
 

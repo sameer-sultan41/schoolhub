@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { Alert, AlertDescription, Button, Card } from "@schoolhub/ui";
 
 import { SearchInput } from "@/components/search-input";
-import type { StockAuditItemRecord } from "@/services";
+import type { InventoryStockAuditItemRecord } from "@/services";
 import { COUNT_SHEET_PAGE_SIZE } from "@/services/modules/inventory/stock-audits/stock-audits-constant";
 import {
   isCountConflict,
@@ -15,14 +15,17 @@ import { CountRow } from "./count-row";
 import type { useCountSheet } from "./use-count-sheet";
 
 export interface CountSheetProps {
-  items: readonly StockAuditItemRecord[];
+  items: readonly InventoryStockAuditItemRecord[];
   isTruncated: boolean;
   /** The open count's state; left out for a viewer who can only read it. */
   sheet?: ReturnType<typeof useCountSheet>;
 }
 
 /** Whether the save waits for this line: refused, malformed, or stored otherwise since. */
-function needsAttention(item: StockAuditItemRecord, sheet: ReturnType<typeof useCountSheet>) {
+function needsAttention(
+  item: InventoryStockAuditItemRecord,
+  sheet: ReturnType<typeof useCountSheet>,
+) {
   const edit = sheet.edits[item.stock_item_id];
   return (
     sheet.lineErrors[item.stock_item_id] !== undefined ||

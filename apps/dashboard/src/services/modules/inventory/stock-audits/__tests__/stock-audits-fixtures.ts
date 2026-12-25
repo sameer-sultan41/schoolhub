@@ -1,12 +1,17 @@
-import type { StockAuditItemRecord, StockAuditRecord } from "../stock-audits-type";
+import type {
+  InventoryStockAuditItemRecord,
+  InventoryStockAuditRecord,
+} from "../stock-audits-type";
 
 export const AUDIT_ID = "7c1d2e3f-5a6b-4c7d-8e8f-0a1b2c3d4e5f";
 export const AUDIT_CAMPUS_ID = "1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f";
 export const COUNTED_ITEM_ID = "3a1b2c3d-4e5f-4a6b-9c7d-8e9f0a1b2c3d";
 export const UNCOUNTED_ITEM_ID = "4a1b2c3d-4e5f-4a6b-9c7d-8e9f0a1b2c3d";
 
-/** An open count, as `GET /stock-audits` returns it. */
-export function auditRecord(overrides: Partial<StockAuditRecord> = {}): StockAuditRecord {
+/** An open count, as `GET /inventory-stock-audits` returns it. */
+export function auditRecord(
+  overrides: Partial<InventoryStockAuditRecord> = {},
+): InventoryStockAuditRecord {
   return {
     id: AUDIT_ID,
     campus_id: AUDIT_CAMPUS_ID,
@@ -26,7 +31,9 @@ export function auditRecord(overrides: Partial<StockAuditRecord> = {}): StockAud
 }
 
 /** A line nobody has counted: the API keeps its expected quantity to itself. */
-export function auditItem(overrides: Partial<StockAuditItemRecord> = {}): StockAuditItemRecord {
+export function auditItem(
+  overrides: Partial<InventoryStockAuditItemRecord> = {},
+): InventoryStockAuditItemRecord {
   return {
     stock_item_id: UNCOUNTED_ITEM_ID,
     stock_item_name: "Marker",
@@ -41,7 +48,9 @@ export function auditItem(overrides: Partial<StockAuditItemRecord> = {}): StockA
   };
 }
 
-export function countedItem(overrides: Partial<StockAuditItemRecord> = {}): StockAuditItemRecord {
+export function countedItem(
+  overrides: Partial<InventoryStockAuditItemRecord> = {},
+): InventoryStockAuditItemRecord {
   return auditItem({
     stock_item_id: COUNTED_ITEM_ID,
     stock_item_name: "Chalk",

@@ -187,3 +187,7 @@ export const PORTAL_INVITE_CONFLICT_CODES = [
   "portal_disabled",
   "not_eligible",
 ] as const;
+
+/** `meta.reason` of a withdrawal refused for an uncleared item (`CLEARANCE_BLOCKED` in
+ * `apps/api/apps/student_management/services.py`). */
+export const CLEARANCE_BLOCKED_REASON = "clearance_blocked";

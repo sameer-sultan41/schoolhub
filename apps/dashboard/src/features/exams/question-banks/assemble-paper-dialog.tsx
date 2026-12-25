@@ -38,8 +38,7 @@ import {
 } from "@/services/modules/question-banks/question-banks.schema";
 import { PaperSectionFields } from "./paper-section-fields";
 
-/** An accepted paper job, and the title that names its file. */
-interface AcceptedPaper {
+interface PaperJob {
   jobId: string;
   title: string;
 }
@@ -47,7 +46,7 @@ interface AcceptedPaper {
 /** The paper job, owned by the page so it outlives the dialog; `start` takes the accepted job
  * and the paper's title, which names the file. */
 export interface PaperDownload extends Pick<
-  JobFileDownload<AcceptedPaper>,
+  JobFileDownload<PaperJob>,
   "isBusy" | "isStalled" | "progress"
 > {
   start: (jobId: string, title: string) => void;
@@ -80,7 +79,7 @@ export function usePaperDownload(): PaperDownload {
   const tCommon = useTranslations("common");
   // The `202` is accepted by the dialog's own submit (so a refusal stays inline); the hook is
   // handed the accepted job to poll and download.
-  const job = useJobFileDownload<AcceptedPaper>({
+  const job = useJobFileDownload<PaperJob>({
     module: PAPER_JOB_MODULE,
     start: ({ jobId }) => Promise.resolve({ jobId }),
     filename: ({ title }) => paperFilename(title),

@@ -376,6 +376,19 @@ describe("ApiClient.downloadBlob", () => {
     expect(blob.type).toBe("application/pdf");
   });
 
+  it("downloadBlob sends a GET by default, and the method it is given", async () => {
+    const fetchImpl = jest
+      .fn()
+      .mockImplementation(() => Promise.resolve(new Response("%PDF-1.7", { status: 200 })));
+    const client = new ApiClient({ baseUrl: "https://api.test/api/v1", fetchImpl });
+
+    await client.downloadBlob("/receipts/r1/download");
+    await client.downloadBlob("/document-templates/t1:preview", { method: "POST" });
+
+    expect(fetchImpl.mock.calls[0]?.[1]).toMatchObject({ method: "GET" });
+    expect(fetchImpl.mock.calls[1]?.[1]).toMatchObject({ method: "POST" });
+  });
+
   it("downloadBlob refreshes once on a 401 and replays with the new token", async () => {
     const fetchImpl = jest
       .fn()

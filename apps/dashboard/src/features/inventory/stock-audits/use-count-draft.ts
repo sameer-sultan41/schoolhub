@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { DRAFT_KEY_PREFIX, useSessionStorageState } from "@/hooks/use-session-storage-state";
-import type { StockAuditItemRecord, StockAuditRecord } from "@/services";
+import type { InventoryStockAuditItemRecord, InventoryStockAuditRecord } from "@/services";
 import {
   changedEdits,
   parseCountDraft,
@@ -17,8 +17,8 @@ import {
  * nothing is unsaved or the count has ended, and on sign-out.
  */
 export function useCountDraft(
-  audit: Pick<StockAuditRecord, "id" | "status">,
-  items: readonly StockAuditItemRecord[],
+  audit: Pick<InventoryStockAuditRecord, "id" | "status">,
+  items: readonly InventoryStockAuditItemRecord[],
 ) {
   const { data: user } = useCurrentUser();
   const key = user ? `${DRAFT_KEY_PREFIX}stock-count:${user.id}:${audit.id}` : null;

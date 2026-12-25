@@ -29,7 +29,7 @@ from django.conf import settings
 
 from core.ai import budget
 from core.ai.exceptions import AIQuotaExceeded, AIUnavailable
-from core.ai.features import GATEWAY_FLAG
+from core.ai.features import ai_feature_enabled
 from core.ai.grounding import GroundingContext, render
 from core.ai.models import AIOutcome, AIRequest
 from core.ai.providers import ProviderUnavailable, get_provider
@@ -38,7 +38,6 @@ from core.ai.registry import AIFeature, Tier, registry
 from core.api.exceptions import ModuleDisabled
 from core.rbac.models import User
 from core.tenancy.context import tenant_atomic
-from core.tenancy.features import is_feature_enabled
 from core.tenancy.models import Tenant
 
 logger = logging.getLogger(__name__)
@@ -124,9 +123,7 @@ def _run(
     provider = get_provider()
 
     with tenant_atomic(tenant.pk):
-        if not is_feature_enabled(GATEWAY_FLAG, tenant_id=tenant.pk) or not is_feature_enabled(
-            feature.flag_key, tenant_id=tenant.pk
-        ):
+        if not ai_feature_enabled(feature.flag_key, tenant_id=tenant.pk):
             audit.outcome = AIOutcome.DISABLED
             raise ModuleDisabled("AI is not enabled for your school.")
         if not provider.is_configured():
@@ -161,6 +158,7 @@ def _run(
             user=user_prompt,
             max_output_tokens=feature.max_output_tokens,
             deadline=time.monotonic() + settings.AI_REQUEST_DEADLINE_SECONDS,
+            effort=feature.effort,
         )
     except ProviderUnavailable as exc:
         audit.outcome = AIOutcome.FALLBACK

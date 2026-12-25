@@ -51,7 +51,7 @@ moment `tests/live/` grows past a handful of specs, so don't do that either — 
   `dashboard-summary.spec.ts` and `tenant-isolation.spec.ts` all use. That's ~12 real
   logins per full run today (the two admission-journey tests and the two-identity
   promotion journey each carry more than one; the timetable build-and-publish, attendance
-  register, exam results and inventory purchase journeys carry exactly one each), plus a refresh per cold
+  register, exam results, library and inventory purchase journeys carry exactly one each), plus a refresh per cold
   navigation, which counts against the same 10/min budget. Re-check that math before
   adding another one — and prefer spending an existing session over opening a new one. Reaching a screen through a nav-link click
   rather than `page.goto` costs no refresh at all, which is the cheapest saving
@@ -76,7 +76,7 @@ moment `tests/live/` grows past a handful of specs, so don't do that either — 
   `markerSession` does, when several tests need the same identity.
   `src/lib/live-exams.ts` holds three such per-worker identities for the examinations specs —
   `examStaffSession()` (exam staff), `teacherSession()` (teacher) and `principalSession()`
-  (the results approver) — so a worker running them adds at most three logins to the budget
+  (the results and certificates approver) — so a worker running them adds at most three logins to the budget
   above.
 
 ## Mirrored values

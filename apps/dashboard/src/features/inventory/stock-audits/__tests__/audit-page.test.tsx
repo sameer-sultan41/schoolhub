@@ -40,7 +40,7 @@ jest.mock("@/services/modules/inventory/stock-audits/stock-audits-constant", () 
   COUNT_LINES_MAX: 2,
 }));
 
-const audits = jest.mocked(Services.stockAudits);
+const audits = jest.mocked(Services.inventoryStockAudits);
 
 /** `size` lines nobody counted: "Item 0", "Item 1", and so on. */
 const manyItems = (size: number) =>

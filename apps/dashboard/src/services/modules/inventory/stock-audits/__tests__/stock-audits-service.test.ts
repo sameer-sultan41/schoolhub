@@ -39,7 +39,7 @@ describe("stock-audits-service", () => {
 
     await fetchAuditPage({ status: "counting", campusId: OTHER_ID });
 
-    expect(mockGet).toHaveBeenCalledWith("/stock-audits", {
+    expect(mockGet).toHaveBeenCalledWith("/inventory-stock-audits", {
       query: { status: "counting", campus_id: OTHER_ID, page_size: 25 },
     });
   });
@@ -49,7 +49,7 @@ describe("stock-audits-service", () => {
     mockGet.mockResolvedValue({ data: { id: ID } });
 
     await expect(fetchAudit(ID)).resolves.toEqual({ id: ID });
-    expect(mockGet).toHaveBeenCalledWith(`/stock-audits/${ID}`);
+    expect(mockGet).toHaveBeenCalledWith(`/inventory-stock-audits/${ID}`);
   });
 
   it("reads every page of the sheet in the API's own order", async () => {
@@ -67,7 +67,7 @@ describe("stock-audits-service", () => {
       items: [{ stock_item_id: ID }, { stock_item_id: OTHER_ID }],
       isTruncated: false,
     });
-    expect(mockGet).toHaveBeenLastCalledWith(`/stock-audits/${ID}/items`, {
+    expect(mockGet).toHaveBeenLastCalledWith(`/inventory-stock-audits/${ID}/items`, {
       query: { page: 2, page_size: 100 },
     });
   });
@@ -78,7 +78,7 @@ describe("stock-audits-service", () => {
 
     await saveCounts(ID, lines);
 
-    expect(mockPatch).toHaveBeenCalledWith(`/stock-audits/${ID}/items`, { items: lines });
+    expect(mockPatch).toHaveBeenCalledWith(`/inventory-stock-audits/${ID}/items`, { items: lines });
   });
 
   it("starts, closes and cancels", async () => {
@@ -90,9 +90,9 @@ describe("stock-audits-service", () => {
     await cancelAudit(ID);
 
     expect(mockPost.mock.calls).toEqual([
-      ["/stock-audits", input],
-      [`/stock-audits/${ID}:close`],
-      [`/stock-audits/${ID}:cancel`],
+      ["/inventory-stock-audits", input],
+      [`/inventory-stock-audits/${ID}:close`],
+      [`/inventory-stock-audits/${ID}:cancel`],
     ]);
   });
 });

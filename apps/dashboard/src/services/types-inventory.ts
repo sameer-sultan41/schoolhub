@@ -86,11 +86,11 @@ export type {
   StockAdjustmentStatus,
 } from "./modules/inventory/stock-adjustments";
 export type {
-  StockAuditInput,
-  StockAuditItemRecord,
-  StockAuditQuery,
-  StockAuditRecord,
-  StockAuditStatus,
+  InventoryStockAuditInput,
+  InventoryStockAuditItemRecord,
+  InventoryStockAuditQuery,
+  InventoryStockAuditRecord,
+  InventoryStockAuditStatus,
   StockCountLine,
 } from "./modules/inventory/stock-audits";
 export type {

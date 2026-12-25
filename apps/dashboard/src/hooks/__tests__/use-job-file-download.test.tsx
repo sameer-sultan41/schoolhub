@@ -2,7 +2,7 @@ import { ApiError } from "@schoolhub/api-client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { toast } from "sonner";
 
 import { Services } from "@/services";
@@ -51,6 +51,8 @@ function jobRecord(
   return {
     id,
     job_type: "export.students",
+    created_at: "2026-12-20T09:00:00Z",
+    started_at: "2026-12-20T09:00:01Z",
     status,
     progress: status === "succeeded" ? 100 : 0,
     result: null,
@@ -86,7 +88,7 @@ function renderDownload<TArgs = void>(start: (args: TArgs) => Promise<{ jobId: s
       useJobFileDownload<TArgs>({
         module: "students",
         start,
-        filename: () => "export.csv",
+        filename: "export.csv",
         messages: hookMessages,
       }),
     { wrapper: makeWrapper(), initialProps: { hookMessages: MESSAGES } },
@@ -170,6 +172,71 @@ describe("useJobFileDownload", () => {
     });
     expect(mockFetchFileDownloadUrl).toHaveBeenCalledTimes(1);
     expect(clickSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it("names the file as it was when the job started", async () => {
+    let finish: (job: BackgroundJobRecord) => void = () => {};
+    mockFetchJob.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    mockFetchFileDownloadUrl.mockResolvedValue("https://storage.test/f15");
+    const start = startReturning("job-15");
+    const { result, rerender } = renderHook(
+      ({ filename }: { filename: string }) =>
+        useJobFileDownload({ module: "library", start, filename, messages: MESSAGES }),
+      { wrapper: makeWrapper(), initialProps: { filename: "november.csv" } },
+    );
+    act(() => {
+      result.current.run();
+    });
+    await waitFor(() => {
+      expect(mockFetchJob).toHaveBeenCalled();
+    });
+
+    rerender({ filename: "december.csv" });
+    finish(succeededJob("job-15", "f15"));
+
+    await waitFor(() => {
+      expect(clickSpy).toHaveBeenCalledTimes(1);
+    });
+    expect((clickSpy.mock.contexts[0] as HTMLAnchorElement).download).toBe("november.csv");
+  });
+
+  it("names each file from what its own run was given", async () => {
+    mockFetchJob.mockImplementation((id) => Promise.resolve(succeededJob(id, `file-${id}`)));
+    mockFetchFileDownloadUrl.mockResolvedValue("https://storage.test/paper");
+    const { result } = renderHook(
+      () =>
+        useJobFileDownload<{ jobId: string; title: string }>({
+          module: "exams",
+          start: ({ jobId }) => Promise.resolve({ jobId }),
+          filename: ({ title }) => `${title}.pdf`,
+          messages: MESSAGES,
+        }),
+      { wrapper: makeWrapper() },
+    );
+    const names = () =>
+      clickSpy.mock.contexts.map((anchor) => (anchor as HTMLAnchorElement).download);
+
+    act(() => {
+      result.current.run({ jobId: "job-16", title: "Term test" });
+    });
+    await waitFor(() => {
+      expect(names()).toEqual(["Term test.pdf"]);
+    });
+    await waitFor(() => {
+      expect(result.current.isBusy).toBe(false);
+    });
+
+    act(() => {
+      result.current.run({ jobId: "job-17", title: "Final exam" });
+    });
+    await waitFor(() => {
+      expect(names()).toEqual(["Term test.pdf", "Final exam.pdf"]);
+    });
   });
 
   it("run() resumes a stalled job instead of starting another", async () => {
@@ -289,6 +356,21 @@ describe("useJobFileDownload", () => {
     expect(result.current.isBusy).toBe(false);
   });
 
+  it("toasts messages.failed when a job succeeds without a file", async () => {
+    mockFetchJob.mockResolvedValue(jobRecord("job-7", "succeeded"));
+    const { result } = renderDownload(startReturning("job-7"));
+
+    act(() => {
+      result.current.run();
+    });
+
+    await waitFor(() => {
+      expect(mockToastError).toHaveBeenCalledWith(MESSAGES.failed);
+    });
+    expect(mockFetchFileDownloadUrl).not.toHaveBeenCalled();
+    expect(result.current.isBusy).toBe(false);
+  });
+
   it("falls back to messages.failed when a failed job carries no error", async () => {
     mockFetchJob.mockResolvedValue(jobRecord("job-6", "failed"));
     const { result } = renderDownload(startReturning("job-6"));
@@ -335,6 +417,37 @@ describe("useJobFileDownload", () => {
 
     await waitFor(() => {
       expect(mockToastError).toHaveBeenCalledWith(enMessages.errors.permission_denied);
+    });
+  });
+
+  it("toasts the server's reason for the field errorField names", async () => {
+    const start = jest.fn<Promise<{ jobId: string }>, []>().mockRejectedValue(
+      new ApiError({
+        code: "validation_error",
+        message: "Invalid input.",
+        status: 400,
+        url: "/labels",
+        details: [{ field: "copy_ids", issue: "Some of these copies do not exist." }],
+      }),
+    );
+    const { result } = renderHook(
+      () =>
+        useJobFileDownload({
+          module: "library",
+          start,
+          filename: "labels.pdf",
+          messages: MESSAGES,
+          errorField: "copy_ids",
+        }),
+      { wrapper: makeWrapper() },
+    );
+
+    act(() => {
+      result.current.run();
+    });
+
+    await waitFor(() => {
+      expect(mockToastError).toHaveBeenCalledWith("Some of these copies do not exist.");
     });
   });
 
@@ -426,46 +539,6 @@ describe("useJobFileDownload", () => {
     expect(start.mock.calls[0]).toEqual([{ studentIds: ["s1", "s2"] }]);
   });
 
-  it("names each file from its own run, for a caller that sets the name in the same tick", async () => {
-    mockFetchJob.mockImplementation((id) => Promise.resolve(succeededJob(id, `file-${id}`)));
-    mockFetchFileDownloadUrl.mockResolvedValue("https://storage.test/paper");
-    const { result } = renderHook(
-      () => {
-        const [title, setTitle] = useState("");
-        const job = useJobFileDownload<string>({
-          module: "exams",
-          start: (next) => Promise.resolve({ jobId: `job-${next}` }),
-          filename: (next) => `${next}.pdf`,
-          messages: MESSAGES,
-        });
-        return {
-          title,
-          isBusy: job.isBusy,
-          startPaper: (next: string) => {
-            setTitle(next);
-            job.run(next);
-          },
-        };
-      },
-      { wrapper: makeWrapper() },
-    );
-
-    for (const [index, title] of ["First", "Second"].entries()) {
-      act(() => {
-        result.current.startPaper(title);
-      });
-      await waitFor(() => {
-        expect(clickSpy).toHaveBeenCalledTimes(index + 1);
-      });
-      await waitFor(() => {
-        expect(result.current.isBusy).toBe(false);
-      });
-    }
-
-    const names = clickSpy.mock.contexts.map((anchor) => (anchor as HTMLAnchorElement).download);
-    expect(names).toEqual(["First.pdf", "Second.pdf"]);
-  });
-
   it("downloads through a custom fetchDownloadUrl with the job id, not the generic file link", async () => {
     mockFetchJob.mockResolvedValue(succeededJob("job-14", "f14"));
     const fetchDownloadUrl = jest
@@ -476,7 +549,7 @@ describe("useJobFileDownload", () => {
         useJobFileDownload({
           module: "admissions",
           start: startReturning("job-14"),
-          filename: () => "export.csv",
+          filename: "export.csv",
           messages: MESSAGES,
           fetchDownloadUrl,
         }),

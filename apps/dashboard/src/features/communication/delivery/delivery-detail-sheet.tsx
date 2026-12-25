@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useLocale, useTranslations } from "next-intl";
 import { Button, Skeleton } from "@schoolhub/ui";
 
+import { DetailFact } from "@/components/detail-fact";
 import { LoadErrorCard } from "@/components/load-error-card";
 import {
   ResponsiveSheet,
@@ -17,7 +18,6 @@ import {
   NOTIFICATION_CHANNEL_LABEL_KEY,
 } from "@/features/communication/communication-labels";
 import { CommunicationStatusBadge } from "@/features/communication/communication-status-badge";
-import { DetailFact } from "@/features/communication/detail-fact";
 import { EMPTY_VALUE } from "@/lib/constants";
 import { enumLabel } from "@/lib/enum-label";
 import { resolveErrorMessage } from "@/lib/error-message";

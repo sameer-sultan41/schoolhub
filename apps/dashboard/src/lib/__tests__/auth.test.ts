@@ -31,10 +31,16 @@ describe("auth", () => {
     mockClientConfigs.length = 0;
   });
 
-  it("wires two clients: one direct, one through the auth proxy", async () => {
+  it("wires three clients: one direct, one through the auth proxy, one with no session", async () => {
     await import("../auth");
-    expect(mockClientConfigs).toHaveLength(2);
+    expect(mockClientConfigs).toHaveLength(3);
     expect(mockClientConfigs[1]?.baseUrl).toBe("/api/auth");
+  });
+
+  it("the public client calls the API itself, with no token and nothing to do on a 401", async () => {
+    await import("../auth");
+    // Its whole config: a token, a refresh or a 401 handler would be another key.
+    expect(mockClientConfigs[2]).toEqual({ baseUrl: mockClientConfigs[0]?.baseUrl });
   });
 
   it("apiClient sends to the runtime apiBaseUrl", async () => {
