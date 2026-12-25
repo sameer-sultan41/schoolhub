@@ -71,6 +71,9 @@ export function CompleteMaintenanceDialog({ onOpenChange, job }: MaintenanceDial
   const categories = useQuery({
     queryKey: queryKeys.list(TRANSPORT_QUERY_MODULE, MAINTENANCE_CATEGORIES_RESOURCE),
     queryFn: () => Services.vehicleMaintenance.fetchMaintenanceExpenseCategories(),
+    // Submit can be blocked until finance adds a category, often in another tab.
+    staleTime: 0,
+    refetchOnWindowFocus: true,
   });
   const withCost = hasCost(form.watch("cost"));
   const notice = withCost ? costNotice(categories.data) : null;
