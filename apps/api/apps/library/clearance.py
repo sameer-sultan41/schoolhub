@@ -1,6 +1,7 @@
 """What the library reports when a student or staff member leaves (ADR-0045).
 
-`LibraryConfig.ready()` registers both checks. A book marked lost is no longer on loan.
+`LibraryConfig.ready()` registers both checks. A book marked lost is no longer on loan,
+but its fine counts until it is settled. Staff are never fined.
 """
 
 from __future__ import annotations
@@ -8,6 +9,7 @@ from __future__ import annotations
 from uuid import UUID
 
 from apps.library.features import FEATURE
+from apps.library.fines.services import unsettled_fines_phrase
 from apps.library.models import OPEN_LOAN_STATUSES, BookIssue
 from apps.staff_management.models import Staff
 from apps.student_management.models import Student
@@ -17,10 +19,8 @@ from core.tenancy.features import is_feature_enabled
 MAX_BOOKS_NAMED = 5
 
 
-def _unreturned_books(*, tenant_id: UUID, **person: UUID) -> str | None:
+def _unreturned_books(**person: UUID) -> str | None:
     """The books this person still has, as one phrase; None when there are none."""
-    if not is_feature_enabled(FEATURE, tenant_id=tenant_id):
-        return None
     books = list(
         BookIssue.objects.alive()
         .filter(status__in=OPEN_LOAN_STATUSES, **person)
@@ -37,12 +37,15 @@ def _unreturned_books(*, tenant_id: UUID, **person: UUID) -> str | None:
 
 
 def student_clearance(student: Student) -> list[str]:
-    books = _unreturned_books(tenant_id=student.tenant_id, library_member__student_id=student.pk)
-    return [] if books is None else [books]
+    if not is_feature_enabled(FEATURE, tenant_id=student.tenant_id):
+        return []
+    books = _unreturned_books(library_member__student_id=student.pk)
+    fines = unsettled_fines_phrase(student.pk)
+    return [phrase for phrase in (books, fines) if phrase is not None]
 
 
 def staff_clearance(staff: Staff) -> list[str]:
-    if staff.user_id is None:
+    if staff.user_id is None or not is_feature_enabled(FEATURE, tenant_id=staff.tenant_id):
         return []
-    books = _unreturned_books(tenant_id=staff.tenant_id, library_member__user_id=staff.user_id)
+    books = _unreturned_books(library_member__user_id=staff.user_id)
     return [] if books is None else [f"{books}. Each must be returned or marked lost first."]

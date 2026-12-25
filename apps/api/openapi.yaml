@@ -3390,6 +3390,12 @@ paths:
         schema:
           type: string
           format: uuid
+      - in: query
+        name: code
+        schema:
+          type: string
+        description: 'A scanned code: an exact barcode, or else an exact accession
+          number.'
       - name: ordering
         required: false
         in: query
@@ -3661,6 +3667,30 @@ paths:
               schema:
                 $ref: '#/components/schemas/BookIssue'
           description: ''
+  /api/v1/book-copies:labels:
+    post:
+      operationId: book_copies:labels_create
+      description: '`202` + job; its PDF is read at `/library-exports/{job_id}:download`.'
+      summary: Print labels for the chosen copies as one PDF
+      tags:
+      - book-copies:labels
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CopyLabels'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CopyLabels'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CopyLabels'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '202':
+          description: A job resource; poll GET /jobs/{id}.
   /api/v1/book-issues:
     get:
       operationId: book_issues_list
@@ -3700,6 +3730,11 @@ paths:
         ``required_permission`` unless ``scope_read_permission`` names another, and
         ``scope_read_exempt_actions`` lists any action with no read requirement.
       parameters:
+      - in: query
+        name: book_copy_id
+        schema:
+          type: string
+          format: uuid
       - in: query
         name: book_title_id
         schema:
@@ -4229,6 +4264,102 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/book-titles/{id}:merge:
+    post:
+      operationId: book_titles_:merge_create
+      description: Move another title's copies here and delete that title. This title's
+        fields stay.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - book-titles
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MergeTitle'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/MergeTitle'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/MergeTitle'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookTitle'
+          description: ''
+  /api/v1/book-titles:ask:
+    post:
+      operationId: book_titles:ask_create
+      description: |-
+        The first page of titles for the filters AI read in the question.
+
+        When AI cannot answer, or is unsure, the question itself is the search text and
+        `used_fallback` is true. 403 when the feature is off for the school.
+      summary: Search the catalogue with a question
+      tags:
+      - book-titles:ask
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BookTitleAsk'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookTitleAskResponse'
+          description: ''
+  /api/v1/book-titles:export:
+    post:
+      operationId: book_titles:export_create
+      description: '`POST /book-titles:export` -> `202` + job.'
+      summary: Export titles and copies as CSV or XLSX
+      tags:
+      - book-titles:export
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BookTitleExport'
+      security:
+      - jwtAuth: []
+      responses:
+        '202':
+          description: A job resource; poll GET /jobs/{id}.
+  /api/v1/book-titles:import:
+    post:
+      operationId: book_titles:import_create
+      description: '`POST /book-titles:import` -> `202` + job.'
+      summary: Bulk-import titles and copies from a CSV or .xlsx file
+      tags:
+      - book-titles:import
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/BookTitleImportRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '202':
+          description: A job resource; poll GET /jobs/{id}.
   /api/v1/broadcasts:emergency:
     post:
       operationId: broadcasts:emergency_create
@@ -13184,6 +13315,258 @@ paths:
               schema:
                 $ref: '#/components/schemas/PaginatedLibraryCatalogueList'
           description: ''
+  /api/v1/library-exports/{id}:download:
+    post:
+      operationId: library_exports_:download_create
+      description: 'Only the requester''s own jobs: a file holds what their campuses
+        let them read.'
+      summary: A signed link to your finished catalogue export, report export or label
+        sheet
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - library-exports
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttachmentDownload'
+          description: ''
+        '409':
+          description: 'conflict: the job has not succeeded.'
+  /api/v1/library-fines:
+    get:
+      operationId: library_fines_list
+      description: '`/library-fines`: what students owe the library for late, damaged
+        and lost books.'
+      parameters:
+      - in: query
+        name: book_issue_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: fine_type
+        schema:
+          type: string
+          enum:
+          - damage
+          - lost
+          - overdue
+        description: |-
+          * `overdue` - Overdue
+          * `lost` - Lost
+          * `damage` - Damage
+      - in: query
+        name: member_id
+        schema:
+          type: string
+          format: uuid
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - paid
+          - pending
+          - posted
+          - waived
+        description: |-
+          The status shown: a posted fine is `paid` or `waived` once finance says so.
+
+          * `pending` - Pending
+          * `posted` - Posted
+          * `paid` - Paid
+          * `waived` - Waived
+      - in: query
+        name: student_id
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - library-fines
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedLibraryFineReadList'
+          description: ''
+    post:
+      operationId: library_fines_create
+      description: Charge a student for a damaged or lost book.
+      tags:
+      - library-fines
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssessFine'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AssessFine'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AssessFine'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LibraryFine'
+          description: ''
+  /api/v1/library-fines/{id}:
+    get:
+      operationId: library_fines_retrieve
+      description: '`/library-fines`: what students owe the library for late, damaged
+        and lost books.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this library fine.
+        required: true
+      tags:
+      - library-fines
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LibraryFineRead'
+          description: ''
+    patch:
+      operationId: library_fines_partial_update
+      description: Change a pending fine's amount.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this library fine.
+        required: true
+      tags:
+      - library-fines
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedUpdateFine'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedUpdateFine'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedUpdateFine'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LibraryFine'
+          description: ''
+  /api/v1/library-fines/{id}:post:
+    post:
+      operationId: library_fines_:post_create
+      description: Post a pending fine to the student's fees. Accepts `Idempotency-Key`.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - library-fines
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LibraryFine'
+          description: ''
+  /api/v1/library-fines/{id}:waive:
+    post:
+      operationId: library_fines_:waive_create
+      description: |-
+        Waive a pending fine. Whoever set its amount may not. An overdue fine only once its
+        book is returned or marked lost.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - library-fines
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WaiveFine'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/WaiveFine'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/WaiveFine'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LibraryFine'
+          description: ''
   /api/v1/library-members:
     get:
       operationId: library_members_list
@@ -13223,6 +13606,11 @@ paths:
         ``required_permission`` unless ``scope_read_permission`` names another, and
         ``scope_read_exempt_actions`` lists any action with no read requirement.
       parameters:
+      - in: query
+        name: member_no
+        schema:
+          type: string
+        description: The exact member number, in any case.
       - in: query
         name: member_type
         schema:
@@ -13464,6 +13852,329 @@ paths:
               schema:
                 $ref: '#/components/schemas/LibraryMember'
           description: ''
+  /api/v1/library-reports/circulation:
+    get:
+      operationId: library_reports_circulation_retrieve
+      description: |-
+        One page of rows, and totals over all of them. Both cover only copies the caller may
+        read: their own campuses' and those every campus shares.
+      summary: Books issued, returned and lost per month, by member type and class
+      parameters:
+      - in: query
+        name: campus_id
+        schema:
+          type: string
+          format: uuid
+        description: Only copies of this campus, without those every campus shares.
+      - in: query
+        name: category_id
+        schema:
+          type: string
+          format: uuid
+        description: Includes its subcategories.
+      - in: query
+        name: class_id
+        schema:
+          type: string
+          format: uuid
+        description: Only students who are in this class now.
+      - in: query
+        name: end_date
+        schema:
+          type: string
+          format: date
+        description: This day is included.
+      - in: query
+        name: member_type
+        schema:
+          enum:
+          - student
+          - staff
+          type: string
+          minLength: 1
+        description: |-
+          * `student` - Student
+          * `staff` - Staff
+      - in: query
+        name: page
+        schema:
+          type: integer
+      - in: query
+        name: page_size
+        schema:
+          type: integer
+        description: At most 100.
+      - in: query
+        name: start_date
+        schema:
+          type: string
+          format: date
+        description: With `end_date`, or neither for the last 30 days.
+      tags:
+      - library-reports
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LibraryCirculationReportResponse'
+          description: ''
+  /api/v1/library-reports/circulation:export:
+    post:
+      operationId: library_reports_circulation:export_create
+      description: |-
+        Queue a file of every row the report shows for the same filters, without the totals.
+        `POST /library-exports/{job_id}:download` gives its link.
+      summary: 'Export as CSV or XLSX: Library circulation'
+      tags:
+      - library-reports
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CirculationExport'
+      security:
+      - jwtAuth: []
+      responses:
+        '202':
+          description: A job resource; poll GET /jobs/{id}.
+  /api/v1/library-reports/overdue:
+    get:
+      operationId: library_reports_overdue_retrieve
+      description: |-
+        One page of rows, and totals over all of them. Both cover only copies the caller may
+        read: their own campuses' and those every campus shares.
+      summary: Books out past their due date now, and library fines by status
+      parameters:
+      - in: query
+        name: campus_id
+        schema:
+          type: string
+          format: uuid
+        description: Only copies of this campus, without those every campus shares.
+      - in: query
+        name: category_id
+        schema:
+          type: string
+          format: uuid
+        description: Includes its subcategories.
+      - in: query
+        name: class_id
+        schema:
+          type: string
+          format: uuid
+        description: Only students who are in this class now.
+      - in: query
+        name: member_type
+        schema:
+          enum:
+          - student
+          - staff
+          type: string
+          minLength: 1
+        description: |-
+          * `student` - Student
+          * `staff` - Staff
+      - in: query
+        name: page
+        schema:
+          type: integer
+      - in: query
+        name: page_size
+        schema:
+          type: integer
+        description: At most 100.
+      tags:
+      - library-reports
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LibraryOverdueReportResponse'
+          description: ''
+  /api/v1/library-reports/overdue:export:
+    post:
+      operationId: library_reports_overdue:export_create
+      description: |-
+        Queue a file of every row the report shows for the same filters, without the totals.
+        `POST /library-exports/{job_id}:download` gives its link.
+      summary: 'Export as CSV or XLSX: Overdue library books'
+      tags:
+      - library-reports
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OverdueExport'
+      security:
+      - jwtAuth: []
+      responses:
+        '202':
+          description: A job resource; poll GET /jobs/{id}.
+  /api/v1/library-reports/stock-audit:
+    get:
+      operationId: library_reports_stock_audit_retrieve
+      description: |-
+        One page of rows, and totals over all of them. Both cover only copies the caller may
+        read: their own campuses' and those every campus shares.
+      summary: The result of each closed stock audit, oldest first
+      parameters:
+      - in: query
+        name: campus_id
+        schema:
+          type: string
+          format: uuid
+        description: Only audits of this campus, without whole-school ones.
+      - in: query
+        name: category_id
+        schema:
+          type: string
+          format: uuid
+        description: Only audits of this category or one of its subcategories.
+      - in: query
+        name: end_date
+        schema:
+          type: string
+          format: date
+        description: This day is included.
+      - in: query
+        name: page
+        schema:
+          type: integer
+      - in: query
+        name: page_size
+        schema:
+          type: integer
+        description: At most 100.
+      - in: query
+        name: start_date
+        schema:
+          type: string
+          format: date
+        description: Audits closed from this day. With `end_date`, or neither for
+          the last 365 days.
+      tags:
+      - library-reports
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LibraryStockAuditReportResponse'
+          description: ''
+  /api/v1/library-reports/stock-audit:export:
+    post:
+      operationId: library_reports_stock_audit:export_create
+      description: |-
+        Queue a file of every row the report shows for the same filters, without the totals.
+        `POST /library-exports/{job_id}:download` gives its link.
+      summary: 'Export as CSV or XLSX: Library stock audits'
+      tags:
+      - library-reports
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StockAuditExport'
+      security:
+      - jwtAuth: []
+      responses:
+        '202':
+          description: A job resource; poll GET /jobs/{id}.
+  /api/v1/library-reports/utilization:
+    get:
+      operationId: library_reports_utilization_retrieve
+      description: |-
+        One page of rows, and totals over all of them. Both cover only copies the caller may
+        read: their own campuses' and those every campus shares.
+      summary: Most issued, least issued and idle titles, and loans per student
+      parameters:
+      - in: query
+        name: campus_id
+        schema:
+          type: string
+          format: uuid
+        description: Only copies of this campus, without those every campus shares.
+      - in: query
+        name: category_id
+        schema:
+          type: string
+          format: uuid
+        description: Includes its subcategories.
+      - in: query
+        name: end_date
+        schema:
+          type: string
+          format: date
+        description: This day is included.
+      - in: query
+        name: page
+        schema:
+          type: integer
+      - in: query
+        name: page_size
+        schema:
+          type: integer
+        description: At most 100.
+      - in: query
+        name: start_date
+        schema:
+          type: string
+          format: date
+        description: With `end_date`, or neither for the last 30 days.
+      - in: query
+        name: view
+        schema:
+          enum:
+          - most_issued
+          - least_issued
+          - idle
+          type: string
+          default: most_issued
+          minLength: 1
+        description: |-
+          Which titles are listed. The totals cover all of them.
+
+          * `most_issued` - Most issued
+          * `least_issued` - Least issued
+          * `idle` - Idle
+      tags:
+      - library-reports
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LibraryUtilizationReportResponse'
+          description: ''
+  /api/v1/library-reports/utilization:export:
+    post:
+      operationId: library_reports_utilization:export_create
+      description: |-
+        Queue a file of every row the report shows for the same filters, without the totals.
+        `POST /library-exports/{job_id}:download` gives its link.
+      summary: 'Export as CSV or XLSX: Library utilisation'
+      tags:
+      - library-reports
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UtilizationExport'
+      security:
+      - jwtAuth: []
+      responses:
+        '202':
+          description: A job resource; poll GET /jobs/{id}.
   /api/v1/library-settings:
     get:
       operationId: library_settings_retrieve
@@ -23752,6 +24463,240 @@ paths:
               schema:
                 $ref: '#/components/schemas/StaffQualification'
           description: ''
+  /api/v1/stock-audits:
+    get:
+      operationId: stock_audits_list
+      description: '`/stock-audits`: checks of what is on the shelves against the
+        catalogue.'
+      parameters:
+      - in: query
+        name: campus_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: category_id
+        schema:
+          type: string
+          format: uuid
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - closed
+          - open
+        description: |-
+          * `open` - In progress
+          * `closed` - Closed
+      tags:
+      - stock-audits
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedStockAuditList'
+          description: ''
+    post:
+      operationId: stock_audits_create
+      description: '`/stock-audits`: checks of what is on the shelves against the
+        catalogue.'
+      tags:
+      - stock-audits
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StockAudit'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/StockAudit'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/StockAudit'
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockAudit'
+          description: ''
+  /api/v1/stock-audits/{id}:
+    get:
+      operationId: stock_audits_retrieve
+      description: '`/stock-audits`: checks of what is on the shelves against the
+        catalogue.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this stock audit.
+        required: true
+      tags:
+      - stock-audits
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockAudit'
+          description: ''
+  /api/v1/stock-audits/{id}/differences:
+    get:
+      operationId: stock_audits_differences_list
+      description: One list of differences, with the size of all three. A closed audit's
+        stay as closed.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: query
+        name: kind
+        schema:
+          enum:
+          - missing
+          - unexpected
+          - on_loan
+          type: string
+          default: missing
+          minLength: 1
+        description: |-
+          * `missing` - Missing
+          * `unexpected` - Unexpected
+          * `on_loan` - On loan
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      tags:
+      - stock-audits
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedStockAuditCopyList'
+          description: ''
+  /api/v1/stock-audits/{id}:close:
+    post:
+      operationId: stock_audits_:close_create
+      description: Close the audit, and mark chosen missing copies lost or withdrawn.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - stock-audits
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CloseStockAudit'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CloseStockAudit'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CloseStockAudit'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockAudit'
+          description: ''
+  /api/v1/stock-audits/{id}:scan:
+    post:
+      operationId: stock_audits_:scan_create
+      description: Record a copy found on the shelf. Scanning it again answers 200
+        and counts once.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - stock-audits
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ScanCopy'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ScanCopy'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ScanCopy'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockAuditScan'
+          description: ''
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockAuditScan'
+          description: ''
   /api/v1/student-attendance:
     get:
       operationId: student_attendance_list
@@ -29467,6 +30412,29 @@ components:
         * `generated` - Generated
         * `issued` - Issued
         * `revoked` - Revoked
+    AgeingBucketEnum:
+      enum:
+      - days_1_7
+      - days_8_30
+      - days_31_plus
+      type: string
+      description: |-
+        * `days_1_7` - days_1_7
+        * `days_8_30` - days_8_30
+        * `days_31_plus` - days_31_plus
+    AgeingTotals:
+      type: object
+      properties:
+        days_1_7:
+          type: integer
+        days_8_30:
+          type: integer
+        days_31_plus:
+          type: integer
+      required:
+      - days_1_7
+      - days_31_plus
+      - days_8_30
     AllocateRoute:
       type: object
       description: '`POST /routes/{id}:allocate`. Null clears a slot; a slot left
@@ -30115,6 +31083,28 @@ components:
       required:
       - sections
       - title
+    AssessFine:
+      type: object
+      properties:
+        book_issue_id:
+          type: string
+          format: uuid
+        fine_type:
+          allOf:
+          - $ref: '#/components/schemas/ChargeableFineTypeEnum'
+          description: |-
+            `damage` for a returned loan or `lost` for a lost one.
+
+            * `lost` - Lost
+            * `damage` - Damage
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+      required:
+      - amount
+      - book_issue_id
+      - fine_type
     AssetCategory:
       type: object
       properties:
@@ -31042,6 +32032,89 @@ components:
       - title
       - total_copies
       - updated_at
+    BookTitleAnswer:
+      type: object
+      properties:
+        interpreted_filters:
+          allOf:
+          - $ref: '#/components/schemas/InterpretedFilters'
+          description: The filters `results` came from; send them to GET /book-titles
+            for more pages.
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/BookTitle'
+          description: The first page of matching titles.
+        used_fallback:
+          type: boolean
+          description: True when AI did not interpret the question and its words were
+            searched for.
+      required:
+      - interpreted_filters
+      - results
+      - used_fallback
+    BookTitleAnswerMeta:
+      type: object
+      properties:
+        total_count:
+          type: integer
+          description: Matching titles on every page.
+        ai_request_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: For feedback on the interpretation; null when AI gave none.
+        budget_warning:
+          type: boolean
+      required:
+      - ai_request_id
+      - budget_warning
+      - total_count
+    BookTitleAsk:
+      type: object
+      properties:
+        question:
+          type: string
+          description: What to look for, in everyday words.
+          maxLength: 255
+      required:
+      - question
+    BookTitleAskResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/BookTitleAnswer'
+        meta:
+          $ref: '#/components/schemas/BookTitleAnswerMeta'
+      required:
+      - data
+      - meta
+    BookTitleExport:
+      type: object
+      description: The title list's own filters, and the file format.
+      properties:
+        search:
+          type: string
+          maxLength: 255
+        category_id:
+          type: string
+          format: uuid
+        language:
+          type: string
+        available:
+          type: boolean
+        format:
+          allOf:
+          - $ref: '#/components/schemas/CatalogueExportFormatEnum'
+          default: csv
+    BookTitleImportRequest:
+      type: object
+      properties:
+        file:
+          type: string
+          format: uri
+      required:
+      - file
     BroadcastPreview:
       type: object
       description: What a send would do right now.
@@ -31596,6 +32669,14 @@ components:
           type: string
       required:
       - download_url
+    CatalogueExportFormatEnum:
+      enum:
+      - csv
+      - xlsx
+      type: string
+      description: |-
+        * `csv` - csv
+        * `xlsx` - xlsx
     ChainStep:
       type: object
       properties:
@@ -31664,6 +32745,97 @@ components:
           nullable: true
       required:
       - section_id
+    ChargeableFineTypeEnum:
+      enum:
+      - lost
+      - damage
+      type: string
+      description: |-
+        * `lost` - Lost
+        * `damage` - Damage
+    CirculationExport:
+      type: object
+      properties:
+        format:
+          allOf:
+          - $ref: '#/components/schemas/CatalogueExportFormatEnum'
+          default: csv
+        class_id:
+          type: string
+          format: uuid
+          description: Only students who are in this class now.
+        member_type:
+          $ref: '#/components/schemas/PersonTypeEnum'
+        campus_id:
+          type: string
+          format: uuid
+          description: Only copies of this campus, without those every campus shares.
+        category_id:
+          type: string
+          format: uuid
+          description: Includes its subcategories.
+        start_date:
+          type: string
+          format: date
+          description: With `end_date`, or neither for the last 30 days.
+        end_date:
+          type: string
+          format: date
+          description: This day is included.
+    CirculationRow:
+      type: object
+      properties:
+        month:
+          type: string
+          format: date
+          description: The first day of the month.
+        member_type:
+          $ref: '#/components/schemas/PersonTypeEnum'
+        class_id:
+          type: string
+          format: uuid
+          nullable: true
+        class_name:
+          type: string
+          nullable: true
+          description: The student's class now, not when the book was borrowed.
+        issues:
+          type: integer
+        returns:
+          type: integer
+        lost:
+          type: integer
+        renewals_of_issued_loans:
+          type: integer
+          description: Renewals so far of the loans issued in the period, whenever
+            they were renewed.
+      required:
+      - class_id
+      - class_name
+      - issues
+      - lost
+      - member_type
+      - month
+      - renewals_of_issued_loans
+      - returns
+    CirculationTotals:
+      type: object
+      properties:
+        issues:
+          type: integer
+        returns:
+          type: integer
+        lost:
+          type: integer
+        renewals_of_issued_loans:
+          type: integer
+          description: Renewals so far of the loans issued in the period, whenever
+            they were renewed.
+      required:
+      - issues
+      - lost
+      - renewals_of_issued_loans
+      - returns
     Class:
       type: object
       properties:
@@ -31736,6 +32908,21 @@ components:
       required:
       - created
       - skipped
+    CloseStockAudit:
+      type: object
+      properties:
+        mark_lost_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 200
+        mark_withdrawn_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 200
     CollectionReportRow:
       type: object
       description: |-
@@ -31965,6 +33152,18 @@ components:
       - lead_id
       - status
       - submitted_via
+    CopyLabels:
+      type: object
+      properties:
+        copy_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 200
+          minItems: 1
+      required:
+      - copy_ids
     CorrectionDecision:
       type: object
       description: |-
@@ -34813,13 +36012,14 @@ components:
           type: string
         source_module:
           type: string
+          readOnly: true
           nullable: true
           description: Originating module slug, e.g. `library`. Null for a hand-raised
             fine.
-          maxLength: 30
         source_reference:
           type: string
           format: uuid
+          readOnly: true
           nullable: true
         status:
           allOf:
@@ -34848,6 +36048,8 @@ components:
       - fee_head
       - id
       - reason
+      - source_module
+      - source_reference
       - status
       - student
       - student_name
@@ -36155,6 +37357,28 @@ components:
       required:
       - payment_id
       - redirect_url
+    InterpretedFilters:
+      type: object
+      description: The title list's own filters; null means the filter was not applied.
+      properties:
+        search:
+          type: string
+          nullable: true
+        category_id:
+          type: string
+          format: uuid
+          nullable: true
+        language:
+          type: string
+          nullable: true
+        available:
+          type: boolean
+          nullable: true
+      required:
+      - available
+      - category_id
+      - language
+      - search
     Interview:
       type: object
       properties:
@@ -37757,6 +38981,186 @@ components:
       - language
       - subtitle
       - title
+    LibraryCirculationReportData:
+      type: object
+      properties:
+        rows:
+          type: array
+          items:
+            $ref: '#/components/schemas/CirculationRow'
+        totals:
+          allOf:
+          - $ref: '#/components/schemas/CirculationTotals'
+          description: Over every row the filters match, whatever page is shown.
+      required:
+      - rows
+      - totals
+    LibraryCirculationReportResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/LibraryCirculationReportData'
+        meta:
+          $ref: '#/components/schemas/LibraryReportMeta'
+      required:
+      - data
+      - meta
+    LibraryFine:
+      type: object
+      description: A fine as staff see it.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        book_issue_id:
+          type: string
+          format: uuid
+          readOnly: true
+        accession_no:
+          type: string
+          readOnly: true
+        book_title:
+          type: string
+          readOnly: true
+        member_id:
+          type: string
+          format: uuid
+          readOnly: true
+        member_no:
+          type: string
+          readOnly: true
+        member_name:
+          type: string
+          readOnly: true
+        student_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        fine_type:
+          allOf:
+          - $ref: '#/components/schemas/LibraryFineTypeEnum'
+          readOnly: true
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/LibraryFineStatusEnum'
+          readOnly: true
+          description: |-
+            A posted fine is `paid` or `waived` once finance says so.
+
+            * `pending` - Pending
+            * `posted` - Posted
+            * `paid` - Paid
+            * `waived` - Waived
+        posted_fine_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        loan_status:
+          allOf:
+          - $ref: '#/components/schemas/BookIssueStatusEnum'
+          readOnly: true
+        assessed_by_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        waived_by_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        waived_reason:
+          type: string
+          readOnly: true
+      required:
+      - accession_no
+      - amount
+      - assessed_by_id
+      - book_issue_id
+      - book_title
+      - created_at
+      - fine_type
+      - id
+      - loan_status
+      - member_id
+      - member_name
+      - member_no
+      - posted_fine_id
+      - status
+      - student_id
+      - updated_at
+      - waived_by_id
+      - waived_reason
+    LibraryFineRead:
+      oneOf:
+      - $ref: '#/components/schemas/LibraryFine'
+      - $ref: '#/components/schemas/PortalLibraryFine'
+    LibraryFineStatusEnum:
+      enum:
+      - pending
+      - posted
+      - paid
+      - waived
+      type: string
+      description: |-
+        * `pending` - Pending
+        * `posted` - Posted
+        * `paid` - Paid
+        * `waived` - Waived
+    LibraryFineStatusTotal:
+      type: object
+      properties:
+        count:
+          type: integer
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,18}(?:\.\d{0,2})?$
+      required:
+      - amount
+      - count
+    LibraryFineTotals:
+      type: object
+      properties:
+        pending:
+          $ref: '#/components/schemas/LibraryFineStatusTotal'
+        posted:
+          $ref: '#/components/schemas/LibraryFineStatusTotal'
+        paid:
+          $ref: '#/components/schemas/LibraryFineStatusTotal'
+        waived:
+          $ref: '#/components/schemas/LibraryFineStatusTotal'
+      required:
+      - paid
+      - pending
+      - posted
+      - waived
+    LibraryFineTypeEnum:
+      enum:
+      - overdue
+      - lost
+      - damage
+      type: string
+      description: |-
+        * `overdue` - Overdue
+        * `lost` - Lost
+        * `damage` - Damage
     LibraryMember:
       type: object
       properties:
@@ -37818,6 +39222,53 @@ components:
         * `active` - Active
         * `suspended` - Suspended
         * `closed` - Closed
+    LibraryOverdueReportData:
+      type: object
+      properties:
+        rows:
+          type: array
+          items:
+            $ref: '#/components/schemas/OverdueRow'
+        totals:
+          allOf:
+          - $ref: '#/components/schemas/OverdueTotals'
+          description: Over every row the filters match, whatever page is shown.
+      required:
+      - rows
+      - totals
+    LibraryOverdueReportResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/LibraryOverdueReportData'
+        meta:
+          $ref: '#/components/schemas/LibraryReportMeta'
+      required:
+      - data
+      - meta
+    LibraryReportMeta:
+      type: object
+      properties:
+        pagination:
+          $ref: '#/components/schemas/LibraryReportPagination'
+      required:
+      - pagination
+    LibraryReportPagination:
+      type: object
+      properties:
+        page:
+          type: integer
+        page_size:
+          type: integer
+        total_count:
+          type: integer
+        total_pages:
+          type: integer
+      required:
+      - page
+      - page_size
+      - total_count
+      - total_pages
     LibrarySettings:
       type: object
       description: '`GET /library-settings`: the effective policy, defaults applied.'
@@ -37895,6 +39346,64 @@ components:
       - staff_max_books
       - student_loan_days
       - student_max_books
+    LibraryStockAuditReportData:
+      type: object
+      properties:
+        rows:
+          type: array
+          items:
+            $ref: '#/components/schemas/StockAuditReportRow'
+        totals:
+          allOf:
+          - $ref: '#/components/schemas/StockAuditReportTotals'
+          description: Over every row the filters match, whatever page is shown.
+      required:
+      - rows
+      - totals
+    LibraryStockAuditReportResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/LibraryStockAuditReportData'
+        meta:
+          $ref: '#/components/schemas/LibraryReportMeta'
+      required:
+      - data
+      - meta
+    LibraryUtilizationReportData:
+      type: object
+      properties:
+        rows:
+          type: array
+          items:
+            $ref: '#/components/schemas/UtilizationRow'
+        totals:
+          allOf:
+          - $ref: '#/components/schemas/UtilizationTotals'
+          description: Over every row the filters match, whatever page is shown.
+      required:
+      - rows
+      - totals
+    LibraryUtilizationReportResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/LibraryUtilizationReportData'
+        meta:
+          $ref: '#/components/schemas/LibraryReportMeta'
+      required:
+      - data
+      - meta
+    LibraryUtilizationViewEnum:
+      enum:
+      - most_issued
+      - least_issued
+      - idle
+      type: string
+      description: |-
+        * `most_issued` - Most issued
+        * `least_issued` - Least issued
+        * `idle` - Idle
     Login:
       type: object
       description: |-
@@ -38412,6 +39921,15 @@ components:
           format: uuid
       required:
       - drop_id
+    MergeTitle:
+      type: object
+      properties:
+        source_id:
+          type: string
+          format: uuid
+          description: 'The duplicate: its copies move to this title and it is deleted.'
+      required:
+      - source_id
     Message:
       type: object
       description: One message in a thread, as its participants read it.
@@ -39416,6 +40934,96 @@ components:
       - outstanding-aging
       type: string
       description: '* `outstanding-aging` - outstanding-aging'
+    OverdueExport:
+      type: object
+      properties:
+        format:
+          allOf:
+          - $ref: '#/components/schemas/CatalogueExportFormatEnum'
+          default: csv
+        class_id:
+          type: string
+          format: uuid
+          description: Only students who are in this class now.
+        member_type:
+          $ref: '#/components/schemas/PersonTypeEnum'
+        campus_id:
+          type: string
+          format: uuid
+          description: Only copies of this campus, without those every campus shares.
+        category_id:
+          type: string
+          format: uuid
+          description: Includes its subcategories.
+    OverdueRow:
+      type: object
+      properties:
+        book_issue_id:
+          type: string
+          format: uuid
+        book_title:
+          type: string
+        accession_no:
+          type: string
+        campus_name:
+          type: string
+          nullable: true
+        member_no:
+          type: string
+        member_name:
+          type: string
+        member_type:
+          $ref: '#/components/schemas/PersonTypeEnum'
+        class_name:
+          type: string
+          nullable: true
+        issued_on:
+          type: string
+          format: date
+        due_on:
+          type: string
+          format: date
+        days_late:
+          type: integer
+          readOnly: true
+        ageing_bucket:
+          allOf:
+          - $ref: '#/components/schemas/AgeingBucketEnum'
+          readOnly: true
+        pending_fines:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,18}(?:\.\d{0,2})?$
+      required:
+      - accession_no
+      - ageing_bucket
+      - book_issue_id
+      - book_title
+      - campus_name
+      - class_name
+      - days_late
+      - due_on
+      - issued_on
+      - member_name
+      - member_no
+      - member_type
+      - pending_fines
+    OverdueTotals:
+      type: object
+      properties:
+        overdue_loans:
+          type: integer
+        ageing:
+          $ref: '#/components/schemas/AgeingTotals'
+        fines:
+          allOf:
+          - $ref: '#/components/schemas/LibraryFineTotals'
+          description: Every library fine, on returned and lost books too, by the
+            status shown.
+      required:
+      - ageing
+      - fines
+      - overdue_loans
     PagePreview:
       type: object
       properties:
@@ -40627,6 +42235,27 @@ components:
                   type: integer
                 total_pages:
                   type: integer
+    PaginatedLibraryFineReadList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/LibraryFineRead'
+        meta:
+          type: object
+          properties:
+            pagination:
+              type: object
+              properties:
+                page:
+                  type: integer
+                page_size:
+                  type: integer
+                total_count:
+                  type: integer
+                total_pages:
+                  type: integer
     PaginatedLibraryMemberList:
       type: object
       properties:
@@ -41235,6 +42864,61 @@ components:
                   type: string
                   nullable: true
                 page_size:
+                  type: integer
+    PaginatedStockAuditCopyList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/StockAuditCopy'
+        meta:
+          type: object
+          properties:
+            pagination:
+              type: object
+              properties:
+                page:
+                  type: integer
+                page_size:
+                  type: integer
+                total_count:
+                  type: integer
+                total_pages:
+                  type: integer
+            counts:
+              type: object
+              properties:
+                missing:
+                  type: integer
+                unexpected:
+                  type: integer
+                on_loan:
+                  type: integer
+              required:
+              - missing
+              - unexpected
+              - on_loan
+    PaginatedStockAuditList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/StockAudit'
+        meta:
+          type: object
+          properties:
+            pagination:
+              type: object
+              properties:
+                page:
+                  type: integer
+                page_size:
+                  type: integer
+                total_count:
+                  type: integer
+                total_pages:
                   type: integer
     PaginatedStudentAttendanceList:
       type: object
@@ -43269,13 +44953,14 @@ components:
           type: string
         source_module:
           type: string
+          readOnly: true
           nullable: true
           description: Originating module slug, e.g. `library`. Null for a hand-raised
             fine.
-          maxLength: 30
         source_reference:
           type: string
           format: uuid
+          readOnly: true
           nullable: true
         status:
           allOf:
@@ -45560,6 +47245,13 @@ components:
           nullable: true
           description: Any day of the first month to bill. Set to the current month
             when a fee head is first set; it can be moved but not removed.
+    PatchedUpdateFine:
+      type: object
+      properties:
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
     PatchedVehicle:
       type: object
       properties:
@@ -46186,6 +47878,88 @@ components:
           readOnly: true
       required:
       - portal_status
+    PortalLibraryFine:
+      type: object
+      description: 'A fine as a student or guardian sees it: not who set its amount
+        or waived it, nor why.'
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        book_issue_id:
+          type: string
+          format: uuid
+          readOnly: true
+        accession_no:
+          type: string
+          readOnly: true
+        book_title:
+          type: string
+          readOnly: true
+        member_id:
+          type: string
+          format: uuid
+          readOnly: true
+        member_no:
+          type: string
+          readOnly: true
+        member_name:
+          type: string
+          readOnly: true
+        student_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        fine_type:
+          allOf:
+          - $ref: '#/components/schemas/LibraryFineTypeEnum'
+          readOnly: true
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/LibraryFineStatusEnum'
+          readOnly: true
+          description: |-
+            A posted fine is `paid` or `waived` once finance says so.
+
+            * `pending` - Pending
+            * `posted` - Posted
+            * `paid` - Paid
+            * `waived` - Waived
+        posted_fine_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - accession_no
+      - amount
+      - book_issue_id
+      - book_title
+      - created_at
+      - fine_type
+      - id
+      - member_id
+      - member_name
+      - member_no
+      - posted_fine_id
+      - status
+      - student_id
+      - updated_at
     PortalModules:
       type: object
       properties:
@@ -46199,11 +47973,14 @@ components:
           type: boolean
         timetable:
           type: boolean
+        library:
+          type: boolean
       required:
       - attendance
       - communication
       - examinations
       - fees
+      - library
       - timetable
     PortalNotice:
       type: object
@@ -49113,6 +50890,15 @@ components:
           default: true
       required:
       - provider
+    ScanCopy:
+      type: object
+      properties:
+        code:
+          type: string
+          description: A barcode or an accession number, in any case.
+          maxLength: 100
+      required:
+      - code
     ScheduleInterview:
       type: object
       description: '`POST /interviews`.'
@@ -50967,6 +52753,293 @@ components:
         * `application_started` - Application started
         * `converted` - Converted
         * `lost` - Lost
+    StockAudit:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        campus_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: Left out, the audit covers the whole school.
+        campus_name:
+          type: string
+          readOnly: true
+          nullable: true
+        book_category_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: Includes its subcategories. Left out, the audit covers every
+            category.
+        book_category_name:
+          type: string
+          readOnly: true
+          nullable: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/StockAuditStatusEnum'
+          readOnly: true
+        started_at:
+          type: string
+          format: date-time
+          readOnly: true
+        started_by_id:
+          type: string
+          format: uuid
+          readOnly: true
+        closed_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        closed_by_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        summary:
+          allOf:
+          - $ref: '#/components/schemas/StockAuditSummary'
+          nullable: true
+          readOnly: true
+          description: Null while open. With access to some campuses only, null for
+            a whole-school audit, and otherwise counted over the copies the caller
+            may read.
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - book_category_name
+      - campus_name
+      - closed_at
+      - closed_by_id
+      - created_at
+      - id
+      - started_at
+      - started_by_id
+      - status
+      - summary
+      - updated_at
+    StockAuditCopy:
+      type: object
+      description: A copy in one of an audit's lists of differences, as it is now.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        accession_no:
+          type: string
+          readOnly: true
+        barcode:
+          type: string
+          readOnly: true
+        book_title_id:
+          type: string
+          format: uuid
+          readOnly: true
+        book_title:
+          type: string
+          readOnly: true
+        book_category_name:
+          type: string
+          readOnly: true
+          nullable: true
+        campus_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        campus_name:
+          type: string
+          readOnly: true
+          nullable: true
+        shelf_location:
+          type: string
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/BookCopyStatusEnum'
+          readOnly: true
+      required:
+      - accession_no
+      - barcode
+      - book_category_name
+      - book_title
+      - book_title_id
+      - campus_id
+      - campus_name
+      - id
+      - shelf_location
+      - status
+    StockAuditExport:
+      type: object
+      properties:
+        format:
+          allOf:
+          - $ref: '#/components/schemas/CatalogueExportFormatEnum'
+          default: csv
+        campus_id:
+          type: string
+          format: uuid
+          description: Only audits of this campus, without whole-school ones.
+        category_id:
+          type: string
+          format: uuid
+          description: Only audits of this category or one of its subcategories.
+        start_date:
+          type: string
+          format: date
+          description: Audits closed from this day. With `end_date`, or neither for
+            the last 365 days.
+        end_date:
+          type: string
+          format: date
+          description: This day is included.
+    StockAuditReportRow:
+      type: object
+      properties:
+        stock_audit_id:
+          type: string
+          format: uuid
+        campus_name:
+          type: string
+          nullable: true
+          description: Null for the whole school.
+        book_category_name:
+          type: string
+          nullable: true
+          description: Null for every category.
+        closed_on:
+          type: string
+          format: date
+        expected:
+          type: integer
+        scanned:
+          type: integer
+        missing:
+          type: integer
+        marked_lost:
+          type: integer
+        marked_withdrawn:
+          type: integer
+        loss_rate:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,1}(?:\.\d{0,4})?$
+          nullable: true
+          description: Missing copies as a share of those expected; null when none
+            were expected.
+      required:
+      - book_category_name
+      - campus_name
+      - closed_on
+      - expected
+      - loss_rate
+      - marked_lost
+      - marked_withdrawn
+      - missing
+      - scanned
+      - stock_audit_id
+    StockAuditReportTotals:
+      type: object
+      properties:
+        expected:
+          type: integer
+        scanned:
+          type: integer
+        missing:
+          type: integer
+        marked_lost:
+          type: integer
+        marked_withdrawn:
+          type: integer
+        loss_rate:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,1}(?:\.\d{0,4})?$
+          nullable: true
+          description: Missing copies as a share of those expected; null when none
+            were expected.
+        audits:
+          type: integer
+      required:
+      - audits
+      - expected
+      - loss_rate
+      - marked_lost
+      - marked_withdrawn
+      - missing
+      - scanned
+    StockAuditScan:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        book_copy_id:
+          type: string
+          format: uuid
+          readOnly: true
+        accession_no:
+          type: string
+          readOnly: true
+        book_title:
+          type: string
+          readOnly: true
+        scanned_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - accession_no
+      - book_copy_id
+      - book_title
+      - id
+      - scanned_at
+    StockAuditStatusEnum:
+      enum:
+      - open
+      - closed
+      type: string
+      description: |-
+        * `open` - In progress
+        * `closed` - Closed
+    StockAuditSummary:
+      type: object
+      properties:
+        expected:
+          type: integer
+        scanned:
+          type: integer
+        missing:
+          type: integer
+        unexpected:
+          type: integer
+        on_loan:
+          type: integer
+        marked_lost:
+          type: integer
+        marked_withdrawn:
+          type: integer
+      required:
+      - expected
+      - marked_lost
+      - marked_withdrawn
+      - missing
+      - on_loan
+      - scanned
+      - unexpected
     Student:
       type: object
       properties:
@@ -53669,6 +55742,99 @@ components:
       - tenant
       - tenant_summary
       - username
+    UtilizationExport:
+      type: object
+      properties:
+        format:
+          allOf:
+          - $ref: '#/components/schemas/CatalogueExportFormatEnum'
+          default: csv
+        campus_id:
+          type: string
+          format: uuid
+          description: Only copies of this campus, without those every campus shares.
+        category_id:
+          type: string
+          format: uuid
+          description: Includes its subcategories.
+        start_date:
+          type: string
+          format: date
+          description: With `end_date`, or neither for the last 30 days.
+        end_date:
+          type: string
+          format: date
+          description: This day is included.
+        view:
+          allOf:
+          - $ref: '#/components/schemas/LibraryUtilizationViewEnum'
+          default: most_issued
+          description: |-
+            Which titles are listed. The totals cover all of them.
+
+            * `most_issued` - Most issued
+            * `least_issued` - Least issued
+            * `idle` - Idle
+    UtilizationRow:
+      type: object
+      properties:
+        book_title_id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        authors:
+          type: string
+        book_category_name:
+          type: string
+          nullable: true
+        copies_held:
+          type: integer
+          description: Without lost and withdrawn copies.
+        issues:
+          type: integer
+      required:
+      - authors
+      - book_category_name
+      - book_title_id
+      - copies_held
+      - issues
+      - title
+    UtilizationTotals:
+      type: object
+      properties:
+        total_issues:
+          type: integer
+        titles_issued:
+          type: integer
+        idle_titles:
+          type: integer
+          description: Titles in stock with no issue.
+        titles_in_stock:
+          type: integer
+        copies_in_stock:
+          type: integer
+        active_students:
+          type: integer
+          description: Active students who are in a class now.
+        active_student_issues:
+          type: integer
+          description: Loans issued to those students.
+        issues_per_active_student:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          nullable: true
+          description: Null without active students.
+      required:
+      - active_student_issues
+      - active_students
+      - copies_in_stock
+      - idle_titles
+      - issues_per_active_student
+      - titles_in_stock
+      - titles_issued
+      - total_issues
     Vehicle:
       type: object
       properties:
@@ -53912,6 +56078,14 @@ components:
         reason:
           type: string
           maxLength: 2000
+      required:
+      - reason
+    WaiveFine:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 500
       required:
       - reason
     WebsiteContentStatusEnum:

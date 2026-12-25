@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Set as AbstractSet
 from uuid import UUID
 
 from django.db.models import Manager
@@ -29,8 +30,11 @@ def render_number(pattern: str, seq: int) -> str:
     return _SEQ_TOKEN.sub(lambda token: f"{seq:0{token[1]}d}", pattern)
 
 
-def next_accession_no(*, tenant_id: UUID) -> str:
-    """The school's next accession number. Runs inside the transaction creating the copy."""
+def next_accession_no(*, tenant_id: UUID, reserved: AbstractSet[str] = frozenset()) -> str:
+    """The school's next accession number, never one of `reserved` (upper case).
+
+    Runs inside the transaction creating the copy.
+    """
     from apps.library.models import BookCopy
     from apps.library.settings.services import library_settings  # imports this module
 
@@ -40,6 +44,7 @@ def next_accession_no(*, tenant_id: UUID) -> str:
         pattern=library_settings().accession_pattern,
         series="accession",
         tenant_id=tenant_id,
+        reserved=reserved,
     )
 
 
@@ -58,21 +63,28 @@ def next_member_no(*, tenant_id: UUID) -> str:
 
 
 def _next_free_number(
-    rows: Manager, column: str, *, pattern: str, series: str, tenant_id: UUID
+    rows: Manager,
+    column: str,
+    *,
+    pattern: str,
+    series: str,
+    tenant_id: UUID,
+    reserved: AbstractSet[str] = frozenset(),
 ) -> str:
-    """Allocate the next number of `series` that no row holds in `column`.
+    """Allocate the next number of `series` that no row holds in `column` and none reserves.
 
     A number already in use (typed by hand, or left by an earlier pattern) moves the counter to
     the first free one in a single step: a hand-numbered catalogue may hold thousands in a row.
     """
     seq = allocate_number(scope="library", series=series, tenant_id=tenant_id)
     number = render_number(pattern, seq)
-    if not rows.filter(**{f"{column}__iexact": number}).exists():
+    if number.upper() not in reserved and not rows.filter(**{f"{column}__iexact": number}).exists():
         return number
 
     prefix, _, suffix = _SEQ_TOKEN.split(pattern)
     matching = rows.filter(**{f"{column}__istartswith": prefix, f"{column}__iendswith": suffix})
     used = {taken.upper() for taken in matching.values_list(column, flat=True)}
+    used |= reserved
     while render_number(pattern, seq).upper() in used:
         seq += 1
     return render_number(

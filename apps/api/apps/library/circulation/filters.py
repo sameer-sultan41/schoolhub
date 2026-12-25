@@ -11,6 +11,7 @@ class BookIssueFilterSet(django_filters.FilterSet):
     # Explicit UUIDFilters: `Meta.fields` on a foreign key validates the id with no tenant bound.
     member_id = django_filters.UUIDFilter(field_name="library_member_id")
     student_id = django_filters.UUIDFilter(field_name="library_member__student_id")
+    book_copy_id = django_filters.UUIDFilter(field_name="book_copy_id")
     book_title_id = django_filters.UUIDFilter(field_name="book_copy__book_title_id")
     status = django_filters.ChoiceFilter(
         choices=LoanStatus.choices,

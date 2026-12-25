@@ -78,8 +78,8 @@ export async function updateStudent(id: string, input: UpdateStudentInput): Prom
   return data;
 }
 
-/** `waiveClearance` is always `false` this phase (Global Constraints). `idempotencyKey`:
- * the caller generates one per dialog-open and resends it on retry. */
+/** `idempotencyKey`: the caller generates one per student and waiver choice, and resends it on
+ * retry. */
 export async function withdrawStudent(
   id: string,
   input: WithdrawStudentInput,
@@ -87,7 +87,11 @@ export async function withdrawStudent(
 ): Promise<StudentRecord> {
   const { data } = await apiClient.post<StudentRecord>(
     endpoints.students.withdraw(id),
-    { reason: input.reason, effective_date: input.effectiveDate, waive_clearance: false },
+    {
+      reason: input.reason,
+      effective_date: input.effectiveDate,
+      waive_clearance: input.waiveClearance,
+    },
     { idempotencyKey },
   );
   return data;

@@ -23,7 +23,6 @@ from apps.fees_finance.models import (
     ExpenseStatus,
     FeeFrequency,
     FeeHead,
-    FeeHeadCategory,
     FeeInvoice,
     FeeInvoiceLine,
     FeeSchedule,
@@ -525,6 +524,9 @@ class FineSerializer(StudentNameMixin, serializers.ModelSerializer):
         ]
         read_only_fields = [
             "id",
+            # Set only by `services.raise_fine`, for a charge from another module.
+            "source_module",
+            "source_reference",
             "status",
             "waived_by",
             "waived_reason",
@@ -533,27 +535,13 @@ class FineSerializer(StudentNameMixin, serializers.ModelSerializer):
         ]
 
     def validate_amount(self, value: Decimal) -> Decimal:
-        if value <= 0:
-            raise serializers.ValidationError("A fine must be for a positive amount.")
-        if value > MONEY_MAX:
-            raise serializers.ValidationError(
-                f"An amount above {MONEY_MAX} does not fit a money column."
-            )
+        if problem := services.fine_amount_problem(value):
+            raise serializers.ValidationError(problem)
         return value
 
     def validate_fee_head(self, value: FeeHead) -> FeeHead:
-        """§15 says a fine's head has category `fine`.
-
-        Not a CHECK constraint: `category` is on `fee_heads`, and a constraint on
-        `fines` cannot read it. Enforced here so a school's income statement
-        keeps penalties separate from tuition, which is the reason the category
-        exists.
-        """
-        if value.category != FeeHeadCategory.FINE:
-            raise serializers.ValidationError(
-                f"A fine must use a fee head in the 'fine' category. "
-                f"{value.code} {value.name} is '{value.category}'."
-            )
+        if problem := services.fine_head_problem(value):
+            raise serializers.ValidationError(problem)
         return value
 
 

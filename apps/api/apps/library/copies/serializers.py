@@ -3,6 +3,7 @@ from __future__ import annotations
 from rest_framework import serializers
 
 from apps.library.copies import services
+from apps.library.labels import MAX_LABEL_COPIES
 from apps.library.models import BookCopy, BookTitle
 from apps.library.serializers import READ_ONLY_FIELDS, _fk, collapse_whitespace
 from apps.school_organization.models import Campus
@@ -64,3 +65,9 @@ class BookCopySerializer(serializers.ModelSerializer):
 
     def update(self, instance: BookCopy, validated_data: dict) -> BookCopy:
         return services.update_copy(instance, **validated_data)
+
+
+class CopyLabelsSerializer(serializers.Serializer):
+    copy_ids = serializers.ListField(
+        child=serializers.UUIDField(), min_length=1, max_length=MAX_LABEL_COPIES
+    )
