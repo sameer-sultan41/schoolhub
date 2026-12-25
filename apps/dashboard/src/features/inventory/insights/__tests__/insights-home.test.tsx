@@ -176,6 +176,19 @@ describe("inventory insights", () => {
     expect(screen.queryByRole("link", { name: "AST-0007" })).not.toBeInTheDocument();
   });
 
+  it.each([
+    ["links a stock item to its page for a viewer who may open it", true],
+    ["names the stock item without a link for a viewer who may not open it", false],
+  ])("%s", async (_what, canOpen) => {
+    await renderInsights(canOpen ? [...VIEWER, "inventory.stock-item.view"] : VIEWER);
+
+    expect(await screen.findByText("A4 paper")).toBeInTheDocument();
+    const links = screen.queryAllByRole("link", { name: "A4 paper" });
+    expect(links.map((link) => link.getAttribute("href"))).toEqual(
+      canOpen ? [`/inventory/stock/${reorderInsight().stock_item_id}`] : [],
+    );
+  });
+
   it("insights section is hidden when its flag is off", async () => {
     insights.fetchReorderInsights.mockRejectedValue(flagOff());
     await renderInsights();

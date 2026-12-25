@@ -1,10 +1,14 @@
 "use client";
 
+import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@schoolhub/ui";
 
+import { Paths } from "@/config/paths";
+import { useCurrentUser } from "@/hooks/use-current-user";
 import { EMPTY_VALUE } from "@/lib/constants";
 import { formatDecimal } from "@/lib/format-decimal";
+import { hasPermission } from "@/lib/permissions";
 import type { ReorderInsight } from "@/services";
 import { REORDER_RULE } from "@/services/modules/inventory/inventory-insights/inventory-insights-constant";
 
@@ -15,6 +19,8 @@ const DAILY_USE_DIGITS = 4;
 export function ReorderTable({ items }: { items: readonly ReorderInsight[] }) {
   const t = useTranslations("inventory.insights.reorder");
   const locale = useLocale();
+  const { data: user } = useCurrentUser();
+  const canOpenItem = hasPermission(user, "inventory.stock-item.view");
   const decimal = (value: string) => formatDecimal(locale, value);
 
   function daysLeft(item: ReorderInsight): string {
@@ -43,7 +49,16 @@ export function ReorderTable({ items }: { items: readonly ReorderInsight[] }) {
         {items.map((item) => (
           <TableRow key={item.stock_item_id}>
             <TableCell>
-              <span className="font-medium">{item.name}</span>
+              {canOpenItem ? (
+                <Link
+                  href={Paths.INVENTORY_STOCK_ITEM(item.stock_item_id)}
+                  className="font-medium text-primary hover:underline"
+                >
+                  {item.name}
+                </Link>
+              ) : (
+                <span className="font-medium">{item.name}</span>
+              )}
               <bdi className="block text-xs text-muted-foreground">{item.sku}</bdi>
             </TableCell>
             <TableCell>{item.campus}</TableCell>

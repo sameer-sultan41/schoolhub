@@ -8,6 +8,7 @@ import { refusal } from "@/features/inventory/assets/__tests__/assets-support";
 import { Services, type StockItemRecord } from "@/services";
 import { onePage } from "@/services/modules/inventory/assets/__tests__/assets-fixtures";
 import {
+  purchaseRecord,
   STOCK_ITEM_ID,
   stockItemRecord,
 } from "@/services/modules/inventory/stock-items/__tests__/stock-items-fixtures";
@@ -303,6 +304,26 @@ describe("purchase history", () => {
       STOCK_ITEM_ID,
       expect.objectContaining({ page: 1 }),
     );
+  });
+
+  it.each<[string, PermissionKey[], string[]]>([
+    [
+      "links each order for a viewer who may open it",
+      [...KEEPER, "inventory.purchase-order.view"],
+      [`/inventory/purchase-orders/${purchaseRecord().purchase_order_id}`],
+    ],
+    [
+      "names each order without a link for a viewer who may not open it",
+      without(KEEPER, "inventory.purchase-order.view"),
+      [],
+    ],
+  ])("%s", async (_what, permissions, hrefs) => {
+    renderPage(undefined, permissions);
+
+    expect(await screen.findByText("PO-2026-0007")).toBeInTheDocument();
+    await screen.findByText(USER_LOADED);
+    const links = screen.queryAllByRole("link", { name: "PO-2026-0007" });
+    expect(links.map((link) => link.getAttribute("href"))).toEqual(hrefs);
   });
 
   it("says when nothing was received", async () => {
