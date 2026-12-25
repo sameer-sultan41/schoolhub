@@ -190,6 +190,7 @@ class RejectTests(ApprovalAPITestCase):
         data = self.assert_ok(self.reject(document, first, "Wrong name."))
 
         self.assertEqual(data["status"], DocumentStatus.REJECTED)
+        self.assertEqual([step["is_closed"] for step in data["approvals"]], [False, True])
         stored = self.stored(document.pk)
         self.assertEqual(stored.rejection_reason, "Wrong name.")
         self.assertIsNone(stored.approved_by)
@@ -235,7 +236,9 @@ class CancelTests(ApprovalAPITestCase):
 
         response = self.cancel(document, reason="Nobody can approve it.")
 
-        self.assertEqual(self.assert_ok(response)["status"], DocumentStatus.CANCELLED)
+        data = self.assert_ok(response)
+        self.assertEqual(data["status"], DocumentStatus.CANCELLED)
+        self.assertEqual([step["is_closed"] for step in data["approvals"]], [True, True])
         self.assertEqual(self.decisions(document), [SKIPPED, SKIPPED])
         self.assertEqual({step.note for step in self.steps(document)}, {CANCELLED_NOTE})
 

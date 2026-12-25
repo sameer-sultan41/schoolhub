@@ -7,6 +7,7 @@ import uuid
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
+from apps.certificates_documents.approvals.steps import was_closed
 from apps.certificates_documents.documents.services import MAX_PURPOSE_LENGTH
 from apps.certificates_documents.merge.resolve import MAX_MANUAL_LENGTH, missing_fields
 from apps.certificates_documents.models import (
@@ -24,6 +25,12 @@ class CertificateApprovalSerializer(UserNamesModelSerializer):
 
     approver_name = serializers.SerializerMethodField()
     assignee_name = serializers.SerializerMethodField()
+    is_closed = serializers.SerializerMethodField(
+        help_text=(
+            "True when a rejection or a cancellation ended the step before anybody decided it. "
+            "False on a step skipped because nobody could decide it."
+        )
+    )
 
     class Meta:
         model = CertificateApproval
@@ -40,8 +47,12 @@ class CertificateApprovalSerializer(UserNamesModelSerializer):
             "decision",
             "decided_at",
             "note",
+            "is_closed",
         ]
         read_only_fields = fields
+
+    def get_is_closed(self, step: CertificateApproval) -> bool:
+        return was_closed(step)
 
     def user_ids(self, instance: CertificateApproval) -> list[uuid.UUID | None]:
         return [instance.approver_id, instance.assignee_user_id]

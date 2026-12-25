@@ -69,6 +69,14 @@ class CleanBodyTests(SimpleTestCase):
         self.assertNotIn("id=", cleaned)
         self.assertIn('class="note"', cleaned)
 
+    def test_column_elements_are_stripped(self) -> None:
+        html = '<table><colgroup><col span="60"><col></colgroup><tr><td>x</td></tr></table>'
+
+        cleaned = clean_body(html)
+
+        self.assertNotIn("<col", cleaned)
+        self.assertIn("<td>x</td>", cleaned)
+
     def test_a_cell_span_is_kept_up_to_the_limit(self) -> None:
         for value, kept in (
             ("2", True),
