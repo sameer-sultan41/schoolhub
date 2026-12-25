@@ -24,11 +24,15 @@ export interface UseJobFileDownloadOptions<TArgs> {
   /** Namespaces the polling query key (see `useJobPolling`). */
   module: string;
   start: (args: TArgs) => Promise<{ jobId: string }>;
-  filename: string;
+  /** Fixed when `run` starts a job: a later change does not rename that job's file. A function
+   * when the name depends on what `run` was given. */
+  filename: string | ((args: TArgs) => string);
   messages: JobFileDownloadMessages;
   /** Fetches the finished file's link from the job's own route (the admissions exports), in
    * place of the generic `/files/{id}:download` link `result_file_id` names. */
   fetchDownloadUrl?: (job: FinishedFileJob) => Promise<string>;
+  /** The field a refused start names, whose own reason is then shown (the labels' `copy_ids`). */
+  errorField?: string;
 }
 
 /** A succeeded file job, as `fetchDownloadUrl` receives it. */
@@ -56,9 +60,11 @@ export function useJobFileDownload<TArgs = void>({
   filename,
   messages,
   fetchDownloadUrl,
+  errorField,
 }: UseJobFileDownloadOptions<TArgs>): JobFileDownload<TArgs> {
   const tErrors = useTranslations("errors");
-  const [jobId, setJobId] = useState<string | null>(null);
+  const [started, setStarted] = useState<{ jobId: string; filename: string } | null>(null);
+  const jobId = started?.jobId ?? null;
   // The job whose terminal outcome (download or failure toast) was already handled, so a
   // re-render — even one that changes `messages` — can never act on it twice.
   const handledJobIdRef = useRef<string | null>(null);
@@ -66,12 +72,12 @@ export function useJobFileDownload<TArgs = void>({
   const trigger = useMutation({
     // Not `mutationFn: start` — TanStack passes a second (context) argument, which would
     // reach a `start` that happens to take an optional second parameter.
-    mutationFn: (args: TArgs) => start(args),
-    onSuccess: (accepted) => {
-      setJobId(accepted.jobId);
+    mutationFn: ({ args }: { args: TArgs; filename: string }) => start(args),
+    onSuccess: (accepted, { filename: startedFilename }) => {
+      setStarted({ jobId: accepted.jobId, filename: startedFilename });
     },
     onError: (error: unknown) => {
-      toast.error(resolveErrorMessage(error, tErrors, messages.startFailed));
+      toast.error(resolveErrorMessage(error, tErrors, messages.startFailed, errorField));
     },
   });
 
@@ -100,7 +106,7 @@ export function useJobFileDownload<TArgs = void>({
   // busy through the "job succeeded, URL not fetched yet" gap — otherwise a double-click
   // there would start a second export.
   const { mutate: download, isPending: isDownloadPending } = useMutation({
-    mutationFn: async (finished: FinishedFileJob) => ({
+    mutationFn: async ({ finished }: { finished: FinishedFileJob; filename: string }) => ({
       url: fetchDownloadUrl
         ? await fetchDownloadUrl(finished)
         : await Services.jobs.fetchFileDownloadUrl(
@@ -108,8 +114,8 @@ export function useJobFileDownload<TArgs = void>({
           ),
       result: finished.result,
     }),
-    onSuccess: ({ url, result }) => {
-      downloadFile(url, filename);
+    onSuccess: ({ url, result }, { filename: startedFilename }) => {
+      downloadFile(url, startedFilename);
       toast.success(messages.success(result));
     },
     onError: (error: unknown) => {
@@ -118,21 +124,29 @@ export function useJobFileDownload<TArgs = void>({
   });
 
   useEffect(() => {
-    if (!job || handledJobIdRef.current === job.id) return;
+    if (!job || !started || handledJobIdRef.current === job.id) return;
     if (job.status === "succeeded" && (job.result as ExportJobResult | null)?.result_file_id) {
       handledJobIdRef.current = job.id;
-      download({ jobId: job.id, result: job.result });
+      download({
+        finished: { jobId: job.id, result: job.result },
+        filename: started.filename,
+      });
     } else if (job.status === "failed") {
       handledJobIdRef.current = job.id;
       // `job.error` is raw exception text, never shown (L153).
       toast.error(messages.failed);
     }
-  }, [job, download, messages.failed]);
+  }, [job, started, download, messages.failed]);
 
   return {
     run: (args: TArgs) => {
       if (isStalled) resume();
-      else trigger.mutate(args);
+      else {
+        trigger.mutate({
+          args,
+          filename: typeof filename === "function" ? filename(args) : filename,
+        });
+      }
     },
     isBusy: trigger.isPending || isDownloadPending || (hasActiveJob && !isStalled),
     isStalled,

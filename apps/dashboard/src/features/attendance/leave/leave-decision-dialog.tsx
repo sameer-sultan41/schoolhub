@@ -60,7 +60,9 @@ export function LeaveDecisionDialog({
       noteField="note"
       noteMaxLength={LEAVE_NOTE_MAX_LENGTH}
       knownFields={LEAVE_DECISION_ERROR_FIELDS}
-      decide={(note) => Services.leaveRequests.decideLeave(request.id, action, note)}
+      decide={(note) =>
+        Services.leaveRequests.decideLeave(request.id, action, request.current_approval_level, note)
+      }
       queueModule={LEAVE_QUERY_MODULE}
       // An approval auto-marks the request's days in the attendance records.
       alsoRefresh={action === "approve" ? [STUDENT_ATTENDANCE_QUERY_MODULE] : []}

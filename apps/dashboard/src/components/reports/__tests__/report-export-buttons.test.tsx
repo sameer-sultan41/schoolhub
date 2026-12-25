@@ -62,6 +62,22 @@ describe("ReportExportButtons", () => {
     clickSpy.mockRestore();
   });
 
+  it("offers only the formats given", () => {
+    renderWithProviders(
+      <ReportExportButtons
+        module="some-reports"
+        start={jest.fn()}
+        filenameFor={() => "report"}
+        formats={["csv", "xlsx"]}
+      />,
+    );
+
+    expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual([
+      "Export CSV",
+      "Export XLSX",
+    ]);
+  });
+
   it("disables every format with the reason as its title", () => {
     const start = jest.fn();
     renderWithProviders(

@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useLocale, useTranslations } from "next-intl";
 import { Badge, Button, Skeleton } from "@schoolhub/ui";
 
+import { DetailFact } from "@/components/detail-fact";
 import {
   ResponsiveSheet,
   ResponsiveSheetBody,
@@ -18,7 +19,6 @@ import {
   ANNOUNCEMENT_STATUS_LABEL_KEY,
 } from "@/features/communication/communication-labels";
 import { CommunicationStatusBadge } from "@/features/communication/communication-status-badge";
-import { DetailFact } from "@/features/communication/detail-fact";
 import { EMPTY_VALUE } from "@/lib/constants";
 import { resolveErrorMessage } from "@/lib/error-message";
 import { formatDate } from "@/lib/helpers";

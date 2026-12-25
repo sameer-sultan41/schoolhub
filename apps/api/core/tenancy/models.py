@@ -168,6 +168,13 @@ class TenantSettings(TimestampedModel):
         "keys) and `completed_at`. Every other step's progress is computed from the school's "
         "own rows (platform-admin §5.6), never stored.",
     )
+    library = models.JSONField(
+        default=dict,
+        db_default={},
+        blank=True,
+        help_text="Library policy (loan limits, fine rates, number patterns), owned by the "
+        "library module and written by `/library-settings`.",
+    )
     transport = models.JSONField(
         default=dict,
         db_default={},

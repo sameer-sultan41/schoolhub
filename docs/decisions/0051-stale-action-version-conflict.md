@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-25
-- **Enforced by:** `hr_leave/leave_requests/tests/test_endpoints.py` (a stale `level` on `:approve`, `:decide-as-admin`, `:reassign` and `:bulk-approve` is refused with 409 and changes nothing)
+- **Enforced by:** `hr_leave/leave_requests/tests/test_endpoints.py` (a stale `level` on `:approve`, `:decide-as-admin`, `:reassign` and `:bulk-approve` is refused with 409 and changes nothing), `attendance/tests/test_leave_api.py` (a stale `level` on student `:approve` and `:reject` is refused with 409 and changes nothing)
 
 ## Context
 
@@ -38,8 +38,7 @@ had not changed. Found in review of PR #224. Plan:
 
 ## Consequences
 
-- Student leave uses the same step engine (`attendance.services.decide_leave_step`, which takes
-  `expected_level`), but its endpoints do not send a level yet. Recorded in
-  `docs/deferred-work.md`.
+- Student leave sends `level` too: its `:approve` and `:reject` pass it to the same step engine
+  (`attendance.services.decide_leave_step`, as `expected_level`).
 - `docs/deferred-work.md` already proposes `If-Match` / `expected_updated_at` for concurrent
   settings saves; that work should follow this ADR (a body version, 409).
