@@ -990,6 +990,11 @@
 - **Mistake.** The receive-goods dialog kept its `Idempotency-Key` and the "may already be recorded" state inside itself. After a lost answer, an edit or a reopen dropped both, and a partial delivery of 4 of 10 could be recorded twice, because the server accepts another 4 of the 6 still owed. An unanswered success also closed whichever dialog was open by then (inventory PR I, caught in review).
 - **Check.** For each write that can be lost, test the cases of L172 and one more, the answer arriving while another dialog is open. Without an idempotency key on the route, look the record up before sending again, or warn through `useMayExist` in every form that creates one: the asset and maintenance forms were missed. Close a dialog through the `close` of `useFormDialogSubmit` or `useConfirmAction`, not from `onSuccess`.
 
+### L174. A parser of uploaded files refuses every damaged file, on opening and on reading
+
+- **Mistake.** `core/imports/tabular.py` caught three exceptions when it opened a workbook and none while it read the rows. A `.docx` renamed to `.xlsx`, broken XML or an active chart sheet raised something else, so the asset, student and staff uploads answered 500. The CSV reader had the same fault, and the first fix looked at the CSV alone (inventory PR I, caught in QA and in review).
+- **Check.** Read the installed library's source for what opening and reading can raise, and turn all of it into the module's own error. Test each format with a file of another kind under the right extension, a part cut short, and a fault that shows only once rows are read. Build these files in the test.
+
 ## 4. Adding a lesson
 
 1. Number it next (`L14`) and give it a short title that states the rule.
@@ -997,8 +1002,3 @@
 3. Add it to the §2 checklist if it applies to every hand-back.
 4. If it overlaps an existing lesson, extend that one instead.
 5. If a lint rule, CI job or test now catches it, delete the lesson and link the check from [`tooling.md`](tooling.md) instead.
-
-### L174. A parser of uploaded files refuses every damaged file, on opening and on reading
-
-- **Mistake.** `core/imports/tabular.py` caught three exceptions when it opened a workbook and none while it read the rows. A `.docx` renamed to `.xlsx`, broken XML or an active chart sheet raised something else, so the asset, student and staff uploads answered 500. The CSV reader had the same fault, and the first fix looked at the CSV alone (inventory PR I, caught in QA and in review).
-- **Check.** Read the installed library's source for what opening and reading can raise, and turn all of it into the module's own error. Test each format with a file of another kind under the right extension, a part cut short, and a fault that shows only once rows are read. Build these files in the test.
