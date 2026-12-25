@@ -1,0 +1,141 @@
+"""`RouteViewSet`: `/routes` (transport.md §5.3, §5.5, §16)."""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from typing import TYPE_CHECKING
+
+from drf_spectacular.utils import extend_schema
+from rest_framework import viewsets
+from rest_framework.response import Response
+
+from apps.transport.models import Route
+from apps.transport.routes import services
+from apps.transport.routes.allocation import allocate_route, uncovered_reasons
+from apps.transport.routes.filters import RouteFilterSet
+from apps.transport.routes.serializers import AllocateRouteSerializer, RouteSerializer
+from apps.transport.scope import assert_row_in_reach, narrow_routes
+from apps.transport.views import FEATURE, STAFF_PERMISSIONS
+from core.api.pagination import PageNumberPagination
+from core.api.viewsets import ActionResponse, TenantScopedViewSetMixin
+from core.audit.services import record_audit
+from core.rbac.permissions import assert_campus_in_reach
+
+if TYPE_CHECKING:
+    from rest_framework.request import Request
+
+RELATED = ("vehicle", "driver__staff", "attendant__staff")
+
+
+class RouteViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
+    permission_classes = STAFF_PERMISSIONS
+    queryset = Route.objects
+    serializer_class = RouteSerializer
+    filterset_class = RouteFilterSet
+    search_fields = ["name", "code"]
+    pagination_class = PageNumberPagination
+    ordering_fields = ["name", "code", "shift", "status", "created_at"]
+    ordering = ["name", "id"]
+    # A route with no campus is shared, so a campus-scoped reader still sees it.
+    scope_campus_field = "campus_id"
+    scope_campus_allows_null = True
+    required_feature = FEATURE
+    required_permission = "transport.route.view"
+    required_permission_map = {
+        "create": "transport.route.create",
+        "partial_update": "transport.route.update",
+        "destroy": "transport.route.delete",
+        "allocate": "transport.route.update",
+    }
+    http_method_names = ["get", "post", "patch", "delete", "head", "options"]
+
+    def get_queryset(self):
+        routes = narrow_routes(super().get_queryset(), self.request.user)
+        return routes.select_related(*RELATED)
+
+    def _bodies(self, routes: Sequence[Route]) -> Sequence[dict]:
+        today = self.request.tenant.local_date()
+        context = {
+            **self.get_serializer_context(),
+            "uncovered": uncovered_reasons(routes, on=today),
+        }
+        return RouteSerializer(routes, many=True, context=context).data
+
+    def _body(self, route: Route) -> dict:
+        """The row as the API shows it, read again with its vehicle and crew."""
+        fresh = Route.objects.select_related(*RELATED).get(pk=route.pk)
+        return self._bodies([fresh])[0]
+
+    def _assert_row_in_reach(self, campus_id) -> None:
+        assert_row_in_reach(self.request.user, self.required_permission_map[self.action], campus_id)
+
+    def _assert_campus_in_reach(self, campus) -> None:
+        key = self.required_permission_map[self.action]
+        campus_id = campus.pk if campus else None
+        assert_campus_in_reach(self.request.user, key, campus_id, field="campus_id")
+
+    def list(self, request: Request, *args, **kwargs) -> Response:
+        page = self.paginate_queryset(self.filter_queryset(self.get_queryset()))
+        return self.get_paginated_response(self._bodies(page or []))
+
+    def retrieve(self, request: Request, *args, **kwargs) -> Response:
+        return Response({"data": self._bodies([self.get_object()])[0]})
+
+    def create(self, request: Request, *args, **kwargs) -> Response:
+        body = self.get_serializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        self._assert_campus_in_reach(body.validated_data.get("campus"))
+        route = services.create_route(
+            data=body.validated_data, tenant_id=request.tenant.pk, actor_id=request.user.pk
+        )
+        after = self._body(route)
+        record_audit(request, "create", route, after=after)
+        return Response({"data": after}, status=201)
+
+    def partial_update(self, request: Request, *args, **kwargs) -> Response:
+        route = self.get_object()
+        body = self.get_serializer(route, data=request.data, partial=True)
+        body.is_valid(raise_exception=True)
+        # The campus it moves to; the service checks the one it is on.
+        if "campus" in body.validated_data:
+            self._assert_campus_in_reach(body.validated_data["campus"])
+        before = self._bodies([route])[0]
+        route = services.update_route(
+            route=route,
+            data=body.validated_data,
+            actor_id=request.user.pk,
+            assert_reach=self._assert_row_in_reach,
+        )
+        after = self._body(route)
+        record_audit(request, "update", route, before=before, after=after)
+        return Response({"data": after})
+
+    def perform_destroy(self, instance: Route) -> None:
+        before = self._bodies([instance])[0]
+        services.delete_route(
+            route=instance,
+            actor_id=self.request.user.pk,
+            assert_reach=self._assert_row_in_reach,
+        )
+        record_audit(self.request, "delete", instance, before=before)
+
+    @extend_schema(
+        summary="Set a route's vehicle, driver and attendant",
+        request=AllocateRouteSerializer,
+        responses={200: RouteSerializer},
+    )
+    def allocate(self, request: Request, pk=None) -> Response:
+        route = self.get_object()
+        self._assert_row_in_reach(route.campus_id)
+        body = AllocateRouteSerializer(data=request.data, context=self.get_serializer_context())
+        body.is_valid(raise_exception=True)
+        before = self._bodies([route])[0]
+        route = allocate_route(
+            route=route,
+            changes=body.validated_data,
+            actor_id=request.user.pk,
+            today=request.tenant.local_date(),
+        )
+        after = self._body(route)
+        record_audit(request, "allocate", route, before=before, after=after)
+        return ActionResponse.ok(after, message="Route allocated.")

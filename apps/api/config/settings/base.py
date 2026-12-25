@@ -456,7 +456,11 @@ SPECTACULAR_SETTINGS = {
         # generation rather than deferring gracefully.
         "VehicleOwnershipEnum": "apps.transport.models.VehicleOwnership",
         "VehicleStatusEnum": "apps.transport.models.VehicleStatus",
-        "DriverStatusEnum": "apps.transport.models.DriverStatus",
+        # A driver's and a route's status have the same choices, so they share one component.
+        "TransportActiveStatusEnum": "apps.transport.models.RouteStatus",
+        "RouteShiftEnum": "apps.transport.models.RouteShift",
+        "RouteUncoveredReasonEnum": "apps.transport.routes.allocation.UncoveredReason",
+        "RouteStopWarningEnum": "apps.transport.route_stops.services.StopWarning",
         "ExamStatusEnum": "apps.examinations.models.ExamStatus",
         "ExamTypeEnum": "apps.examinations.models.ExamType",
         "GradingScaleTypeEnum": "apps.examinations.models.ScaleType",

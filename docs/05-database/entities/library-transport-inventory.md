@@ -166,17 +166,17 @@ Named routes with current vehicle/driver allocation and shift.
 
 | Column | Type | Null | Default | Notes |
 | ------ | ---- | ---- | ------- | ----- |
-| name | varchar(100) | NO | — | UNIQUE `(tenant_id, name)` |
-| code | varchar(20) | YES | — | Short label for manifests |
+| name | varchar(100) | NO | — | Unique per tenant among live rows |
+| code | varchar(20) | NO | `''` | Short label for manifests |
 | campus_id | uuid | YES | — | FK → `campuses.id` |
 | vehicle_id | uuid | YES | — | FK → `vehicles.id`; current allocation, must be `active` |
 | driver_id | uuid | YES | — | FK → `drivers.id`; current allocation |
 | attendant_id | uuid | YES | — | FK → `drivers.id` (conductor/attendant) |
 | shift | varchar(10) | NO | `'both'` | Enum: `morning`, `afternoon`, `both` |
-| default_fee_amount | numeric(12,2) | YES | — | Route-level fee tier; billed via fees-finance `fee_heads` mapping |
+| default_fee_amount | numeric(12,2) | YES | — | Per month, CHECK ≥ 0. Route-level fee tier; billed via fees-finance `fee_heads` mapping |
 | status | varchar(10) | NO | `'active'` | Enum: `active`, `inactive` |
 
-Indexes: UNIQUE `(tenant_id, name)`; `(tenant_id, vehicle_id)`.
+Indexes: UNIQUE `(tenant_id, name)` where `deleted_at` is null; `(tenant_id, vehicle_id)`.
 Relationships: N:1 `campuses`, `vehicles`, `drivers` (driver + attendant); 1:N `route_stops`; 1:N `student_transport_assignments`.
 
 ### route_stops
@@ -187,14 +187,14 @@ Ordered stops on a route with times, coordinates, and optional fee override.
 | ------ | ---- | ---- | ------- | ----- |
 | route_id | uuid | NO | — | FK → `routes.id` |
 | name | varchar(150) | NO | — | |
-| sequence | smallint | NO | — | UNIQUE `(route_id, sequence)` |
+| sequence | smallint | NO | — | Set by the server; unique per route among live rows |
 | pickup_time | time | YES | — | Local to tenant timezone |
 | drop_time | time | YES | — | |
 | latitude | numeric(9,6) | YES | — | For future tracking/route optimization |
 | longitude | numeric(9,6) | YES | — | |
-| fee_amount | numeric(12,2) | YES | — | Stop-level tier; overrides `routes.default_fee_amount` |
+| fee_amount | numeric(12,2) | YES | — | Per month, CHECK ≥ 0. Stop-level tier; overrides `routes.default_fee_amount` |
 
-Indexes: UNIQUE `(route_id, sequence)`; `(tenant_id, route_id)`.
+Indexes: UNIQUE `(route_id, sequence)` where `deleted_at` is null; `(tenant_id, route_id)`.
 Relationships: N:1 `routes`; referenced by `student_transport_assignments` (pickup/drop).
 
 ### student_transport_assignments
