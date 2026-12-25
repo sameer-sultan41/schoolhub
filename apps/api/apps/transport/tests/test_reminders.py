@@ -296,17 +296,30 @@ class UncoveredRouteTests(ReminderTestCase):
             [notice.source_id for notice in self.notices(UNCOVERED)], [running.pk, self.line.pk]
         )
 
-    def test_a_second_sweep_reads_no_more_for_more_routes(self) -> None:
-        self.ride()
-        self.sweep()
-        with CaptureQueriesContext(connection) as one:
-            self.assertEqual(self.sweep(), 0)
-        for _ in range(3):
-            self.ride(route=self.route())
-        self.assertEqual(self.sweep(), 3)
+    def reads_of_a_sweep_that_tells(self, routes: int) -> int:
+        """Leaves out the sending: each notice has its own writes and savepoint."""
+        with (
+            mock.patch.object(reminders, "notify_uncovered") as notify,
+            CaptureQueriesContext(connection) as queries,
+        ):
+            self.assertEqual(self.sweep(), routes)
+        self.assertEqual(notify.call_count, routes)
+        return sum("SAVEPOINT" not in query["sql"] for query in queries)
 
-        with self.assertNumQueries(len(one)):
-            self.assertEqual(self.sweep(), 0)
+    def test_a_sweep_that_tells_more_routes_reads_no_more(self) -> None:
+        def add_uncovered_route() -> None:
+            vehicle = self.vehicle(status=VehicleStatus.IN_MAINTENANCE)
+            driver = self.driver(status=DriverStatus.INACTIVE)
+            self.ride(route=self.route(vehicle=vehicle, driver=driver))
+
+        add_uncovered_route()
+        # The first sweep also fills the caches.
+        self.reads_of_a_sweep_that_tells(1)
+        one = self.reads_of_a_sweep_that_tells(1)
+        for _ in range(3):
+            add_uncovered_route()
+
+        self.assertEqual(self.reads_of_a_sweep_that_tells(4), one)
 
 
 class DailySweepTests(ReminderTestCase):

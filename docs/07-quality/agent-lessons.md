@@ -1004,6 +1004,11 @@
 - **Mistake.** The ride form set the current session at the moment the session list arrived. Radix's hidden native select did not hold that option yet, so it reported `""`, and the default was wiped. Separately, three "sent once" tests used a reply that resolved at once, so the first request had finished before the second click (PR G, first CI run).
 - **Check.** `FormSelectField` drops `""`, which no option can hold; give a raw `Select` inside a form the same guard. In a double-click test, keep the request pending until both clicks have landed (`heldReply`).
 
+### L178. A detail route's query parameter must not share a list filter's name
+
+- **Mistake.** `GET /routes/{id}/manifest?shift=morning` answered 404 for every route that runs both shifts. `get_object()` applies the viewset's list filters, and the routes list also filters by `shift` (transport PR E, caught by CI).
+- **Check.** For a detail `GET` with query parameters, compare their names with the viewset's `filterset_class`, `search` and `ordering`. Route it with `filter_backends=[]` when one matches; the tenant and role scope is in `get_queryset()`.
+
 ## 4. Adding a lesson
 
 1. Number it next (`L14`) and give it a short title that states the rule.
