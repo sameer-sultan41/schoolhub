@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import datetime
 import uuid
-from collections.abc import Collection
+from collections.abc import Callable, Collection
 from enum import StrEnum
 
 from django.db import transaction
@@ -69,10 +69,15 @@ def create_driver(
     return driver
 
 
-@transaction.atomic
-def update_driver(
-    *, driver: Driver, data: dict, actor_id: uuid.UUID, today: datetime.date
-) -> Driver:
+#: Raises when the caller may not write a driver whose staff record is on this campus.
+type CampusCheck = Callable[[uuid.UUID | None], None]
+
+
+def lock_driver(driver: Driver, assert_reach: CampusCheck) -> Driver:
+    """The live row under a lock, checked on the campus its staff record is on now.
+
+    A caller that records what a write changed reads `before` from this row.
+    """
     locked = (
         Driver.objects.select_for_update(of=("self",))
         .alive()
@@ -82,7 +87,20 @@ def update_driver(
     )
     if locked is None:
         raise Http404("No such driver.")
+    assert_reach(locked.staff.campus_id)
+    return locked
 
+
+@transaction.atomic
+def update_driver(
+    *,
+    driver: Driver,
+    data: dict,
+    actor_id: uuid.UUID,
+    today: datetime.date,
+    assert_reach: CampusCheck,
+) -> Driver:
+    locked = lock_driver(driver, assert_reach)
     changed = {field: value for field, value in data.items() if getattr(locked, field) != value}
     if "license_expiry" in changed:
         # A new date needs its own reminders.
