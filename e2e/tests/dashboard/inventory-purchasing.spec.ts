@@ -36,9 +36,11 @@ const VIEW: PermissionKey[] = [
   "inventory.asset-category.view",
   "inventory.supplier.view",
 ];
+/** Holds the approve key too, which does not let anyone decide on their own order. */
 const KEEPER = buildUser({
   permissions: [
     ...VIEW,
+    "inventory.purchase-order.approve",
     "inventory.purchase-order.create",
     "inventory.purchase-order.update",
     "inventory.purchase-order.receive",
@@ -162,6 +164,10 @@ test.describe("purchasing", () => {
     await purchaseOrdersPage.recordInvoice({ number: "INV-2", date: "2026-01-26", amount: "901" });
     await expect(purchaseOrdersPage.tableRow("Supplier invoices", "INV-2")).toBeVisible();
     await expect(purchaseOrdersPage.figure("Received, not billed")).toHaveText("0.00");
+    expect(received.invoiceCreates).toEqual([
+      expect.objectContaining({ invoice_no: "INV-1", amount: "3604.00", variance_note: "" }),
+      expect.objectContaining({ invoice_no: "INV-2", amount: "901.00", variance_note: "" }),
+    ]);
   });
 
   test("finance's rejection is visible, and the invoice is corrected and sent again", async ({
@@ -227,6 +233,10 @@ test.describe("purchasing", () => {
 
     const screens = [
       { path: purchaseOrdersPage.path, loaded: purchaseOrdersPage.orderLink(NUMBER) },
+      {
+        path: purchaseOrdersPage.approvalsPath,
+        loaded: purchaseOrdersPage.text("Nothing is waiting for approval"),
+      },
       {
         path: `${purchaseOrdersPage.path}/${order.id}`,
         loaded: purchaseOrdersPage.action("Edit INV-1"),
