@@ -14,6 +14,7 @@ from rest_framework import status
 
 from apps.attendance.models import (
     LeaveAppliesTo,
+    LeaveRequest,
     LeaveStatus,
     LeaveType,
     RequesterType,
@@ -33,6 +34,7 @@ from apps.attendance.tests.factories import (
     TenantFactory,
     UserFactory,
     authenticate,
+    configure_academic,
     enable_feature,
     grant,
 )
@@ -171,7 +173,7 @@ class LeaveRequestEndpointTests(LeaveAPITestCase):
         authenticate(self.client, self.approver)
 
         response = self.client.post(
-            f"{LEAVE_REQUESTS}/{created.data['data']['id']}:approve", {}, format="json"
+            f"{LEAVE_REQUESTS}/{created.data['data']['id']}:approve", {"level": 1}, format="json"
         )
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
@@ -188,7 +190,7 @@ class LeaveRequestEndpointTests(LeaveAPITestCase):
 
         response = self.client.post(
             f"{LEAVE_REQUESTS}/{created.data['data']['id']}:reject",
-            {"note": "Please send a medical note."},
+            {"level": 1, "note": "Please send a medical note."},
             format="json",
         )
 
@@ -215,7 +217,7 @@ class LeaveRequestEndpointTests(LeaveAPITestCase):
         grant(reader, "attendance.leave-request.view", scope=RecordScope.ALL)
 
         response = self.client.post(
-            f"{LEAVE_REQUESTS}/{created.data['data']['id']}:approve", {}, format="json"
+            f"{LEAVE_REQUESTS}/{created.data['data']['id']}:approve", {"level": 1}, format="json"
         )
 
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
@@ -237,7 +239,6 @@ class LeaveRequestEndpointTests(LeaveAPITestCase):
         """The table holds both kinds; only the student half is keyed here. An
         all-scoped attendance principal must not read staff leave before hr-leave
         has decided its visibility rules."""
-        from apps.attendance.models import LeaveRequest
 
         with tenant_context(self.tenant.id):
             staff = StaffFactory(tenant=self.tenant, campus=self.campus)
@@ -257,6 +258,72 @@ class LeaveRequestEndpointTests(LeaveAPITestCase):
         response = self.client.get(LEAVE_REQUESTS)
 
         self.assertEqual(response.data["data"], [])
+
+
+class LeaveStaleLevelTests(LeaveAPITestCase):
+    """A decision names the step the user saw; one made from a stale screen is a 409 (ADR-0051)."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        # Three days escalate past a threshold of two, so the request has two steps.
+        configure_academic(self.tenant, student_leave_approval={"escalation_threshold_days": 2})
+        # Eligible for step 2: all-scoped, can see the request, and did not decide step 1.
+        self.second = UserFactory(tenant=self.tenant)
+        grant(
+            self.second,
+            "attendance.leave-request.view",
+            "attendance.leave-request.approve",
+            scope=RecordScope.ALL,
+        )
+        created = self.submit_as_guardian()
+        self.assertEqual(created.status_code, status.HTTP_201_CREATED, created.data)
+        self.request_id = created.data["data"]["id"]
+        self.assertEqual(len(created.data["data"]["approvals"]), 2)
+        first = self.decide(self.approver, ":approve", {"level": 1})
+        self.assertEqual(first.status_code, status.HTTP_200_OK, first.data)
+
+    def decide(self, user, action: str, body: dict):
+        authenticate(self.client, user)
+        return self.client.post(f"{LEAVE_REQUESTS}/{self.request_id}{action}", body, format="json")
+
+    def assert_still_at_step_two(self) -> None:
+        with tenant_context(self.tenant.id):
+            reloaded = LeaveRequest.objects.get(pk=self.request_id)
+            self.assertEqual(
+                (reloaded.status, reloaded.current_approval_level), (LeaveStatus.PENDING, 2)
+            )
+            self.assertFalse(
+                StudentAttendance.objects.alive().filter(student=self.students[0]).exists()
+            )
+
+    def test_approve_with_stale_level_is_409_and_changes_nothing(self) -> None:
+        response = self.decide(self.second, ":approve", {"level": 1})
+
+        self.assertEqual(response.status_code, status.HTTP_409_CONFLICT, response.data)
+        self.assertEqual(response.json()["error"]["code"], "conflict")
+        self.assert_still_at_step_two()
+
+    def test_reject_with_stale_level_is_409(self) -> None:
+        response = self.decide(self.second, ":reject", {"level": 1, "note": "No."})
+
+        self.assertEqual(response.status_code, status.HTTP_409_CONFLICT, response.data)
+        self.assert_still_at_step_two()
+
+    def test_the_current_level_is_accepted(self) -> None:
+        response = self.decide(self.second, ":approve", {"level": 2})
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.assertEqual(response.data["data"]["status"], LeaveStatus.APPROVED)
+
+    def test_level_is_required(self) -> None:
+        for action, body in ((":approve", {}), (":reject", {"note": "No."})):
+            with self.subTest(action=action):
+                response = self.decide(self.second, action, body)
+
+                self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST, response.data)
+                fields = {detail["field"] for detail in response.json()["error"]["details"]}
+                self.assertEqual(fields, {"level"})
+                self.assert_still_at_step_two()
 
 
 class LeaveTypeEndpointTests(LeaveAPITestCase):
@@ -336,7 +403,6 @@ class LeaveCrossTenantTests(LeaveAPITestCase):
             self.foreign_type = LeaveType.objects.create(
                 tenant=self.other, name="Theirs", code="THR"
             )
-            from apps.attendance.models import LeaveRequest
 
             self.foreign_request = LeaveRequest.objects.create(
                 tenant=self.other,
@@ -363,14 +429,14 @@ class LeaveCrossTenantTests(LeaveAPITestCase):
 
     def test_approving_another_tenants_request_is_a_404(self) -> None:
         response = self.client.post(
-            f"{LEAVE_REQUESTS}/{self.foreign_request.pk}:approve", {}, format="json"
+            f"{LEAVE_REQUESTS}/{self.foreign_request.pk}:approve", {"level": 1}, format="json"
         )
 
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
 
     def test_rejecting_another_tenants_request_is_a_404(self) -> None:
         response = self.client.post(
-            f"{LEAVE_REQUESTS}/{self.foreign_request.pk}:reject", {}, format="json"
+            f"{LEAVE_REQUESTS}/{self.foreign_request.pk}:reject", {"level": 1}, format="json"
         )
 
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)

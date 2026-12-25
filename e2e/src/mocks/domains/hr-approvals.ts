@@ -4,7 +4,7 @@ import { uuid } from "@/data/factories";
 import { fail, harnessError, ok, pagedList } from "../envelope";
 import { pageOf } from "../list";
 import type { MockModule } from "../router";
-import { colonAction, fieldError, NOT_BLANK, REQUIRED } from "./attendance-mock-utils";
+import { colonAction, fieldError, NOT_BLANK, REQUIRED, stepLevel } from "./attendance-mock-utils";
 import { refusal } from "./attendance-register";
 
 type Mutable<T> = { -readonly [K in keyof T]: T[K] };
@@ -156,11 +156,6 @@ const has = (user: AuthenticatedUser, key: PermissionKey) => user.permissions.in
 function text(body: Record<string, unknown>, field: string): string | null {
   const value = body[field];
   return typeof value === "string" && value.trim() !== "" ? value.trim() : null;
-}
-
-/** A body's step `level` as `IntegerField(min_value=1)` reads it; `null` when absent or invalid. */
-function stepLevel(value: unknown): number | null {
-  return typeof value === "number" && Number.isInteger(value) && value >= 1 ? value : null;
 }
 
 /** The refusal `assert_step_level` answers when the request moved past the level the user saw. */
