@@ -55,6 +55,7 @@ jest.mock("@/services", () => ({
         national_id: null,
         public_bio: null,
         address: null,
+        sensitive_fields_visible: true,
       }),
     },
   },

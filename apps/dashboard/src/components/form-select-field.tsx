@@ -22,7 +22,7 @@ export interface FormSelectFieldProps<TFieldValues extends FieldValues> {
   name: Path<TFieldValues>;
   label: string;
   placeholder: string;
-  options: readonly { id: string; name: string }[];
+  options: readonly { id: string; name: string; disabled?: boolean }[];
   disabled?: boolean;
   /**
    * An extra first option standing for the empty value (`""`), as a `SelectItem` can't carry
@@ -75,7 +75,7 @@ export function FormSelectField<TFieldValues extends FieldValues>({
                 <SelectItem value={emptyOption.value}>{emptyOption.label}</SelectItem>
               )}
               {options.map((option) => (
-                <SelectItem key={option.id} value={option.id}>
+                <SelectItem key={option.id} value={option.id} disabled={option.disabled}>
                   {option.name}
                 </SelectItem>
               ))}

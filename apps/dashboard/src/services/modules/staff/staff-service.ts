@@ -2,6 +2,7 @@ import { collectNumberedPages, fetchPage, type Page } from "@schoolhub/api-clien
 import { apiClient } from "@/lib/auth";
 import { endpoints } from "@/services/endpoints";
 import type { JobAccepted } from "@/services/modules/jobs/jobs-service";
+import type { StaffRoleGrantInput } from "@/services/modules/staff-roles/staff-roles-type";
 import {
   ACTIVE_EMPLOYMENT_STATUS,
   MAX_PAGE_SIZE,
@@ -174,14 +175,18 @@ export async function exitStaff(id: string, input: ExitStaffInput): Promise<Staf
 
 /**
  * `POST /staff/{id}:invite` (ADR-0033): creates the staff member's account and emails an
- * invitation, or resends one while the account is pending. No `role_ids`: roles are
- * assigned through role management, and a resend ignores them anyway. A 409
+ * invitation, or resends one while the account is pending. `roles` are given to a new account
+ * only; a resend ignores them, and they change through `Services.staffRoles`. A 409
  * `already_active` or `email_in_use` comes back as an `ApiError`.
  */
-export async function inviteStaff(id: string, idempotencyKey: string): Promise<StaffDetailRecord> {
+export async function inviteStaff(
+  id: string,
+  idempotencyKey: string,
+  roles: StaffRoleGrantInput[] = [],
+): Promise<StaffDetailRecord> {
   const { data } = await apiClient.post<StaffDetailRecord>(
     endpoints.dashboard.staffInvite(id),
-    undefined,
+    { roles },
     { idempotencyKey },
   );
   return data;

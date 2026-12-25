@@ -1112,6 +1112,7 @@
       "publicBio": "Public bio"
     },
     "detail": {
+      "hidden": "Hidden",
       "title": "{name} — staff details",
       "titleFallback": "Staff details",
       "close": "Close",
@@ -1221,6 +1222,8 @@
       "failed": "The export failed."
     },
     "invite": {
+      "title": "Invite {name}",
+      "description": "They get an email with a link to set their password. You can add more roles later.",
       "send": "Send invitation",
       "resend": "Resend invitation",
       "sendHint": "No sign-in account yet.",
@@ -1231,6 +1234,41 @@
       "errors": {
         "already_active": "This staff member has already set up their account.",
         "email_in_use": "This email belongs to another account. Change the staff member's email first."
+      }
+    },
+    "roles": {
+      "title": "Roles",
+      "add": "Add role",
+      "empty": "No role yet, so they can sign in but can't use anything.",
+      "loading": "Loading roles",
+      "loadError": "The roles couldn't be loaded.",
+      "campusesLoadError": "The campuses couldn't be loaded.",
+      "saving": "Saving",
+      "giveTitle": "Give {name} a role",
+      "changeTitle": "Change what {role} covers",
+      "changeFor": "Change what {role} covers",
+      "removeFor": "Remove {role}",
+      "removeTitle": "Remove {role}?",
+      "removeDescription": "{name} loses this role's access straight away.",
+      "remove": "Remove role",
+      "given": "{name} has a new role.",
+      "changed": "{name}'s role was changed.",
+      "removed": "The role was removed from {name}.",
+      "withheldHint": "You can't give the greyed-out roles, because they allow things your own role doesn't. A school owner can give them.",
+      "assignedHint": "Only their own classes and people. Lists such as classes, sections and subjects are still empty for this choice, so most teachers need the whole school.",
+      "fields": {
+        "role": "Role",
+        "selectRole": "Select a role",
+        "noRole": "No role yet",
+        "scope": "Covers",
+        "campus": "Campus",
+        "selectCampus": "Select a campus"
+      },
+      "scope": {
+        "all": "Whole school",
+        "campus": "One campus",
+        "assigned": "Assigned classes and people",
+        "own": "Their own records only"
       }
     }
   },
@@ -10621,7 +10659,10 @@
     "quota_exceeded": "Your school has reached its plan's limit. Ask your administrator about upgrading.",
     "impersonation_ended": "This support session has ended.",
     "impersonation_forbidden": "This can't be done in a support session.",
-    "finance_disabled": "Fees and finance is not enabled for your school, so this expense can't be recorded."
+    "finance_disabled": "Fees and finance is not enabled for your school, so this expense can't be recorded.",
+    "role_already_assigned": "This person already holds this role with the same access.",
+    "own_last_role": "You can't remove your own last role.",
+    "last_school_owner": "A school needs at least one active owner. Give the role to someone else first."
   },
   "portal": {
     "shell": {

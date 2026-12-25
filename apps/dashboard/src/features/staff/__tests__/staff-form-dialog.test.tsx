@@ -104,6 +104,7 @@ function detailRecord(overrides: Partial<StaffDetailRecord> = {}): StaffDetailRe
     national_id: null,
     public_bio: null,
     address: null,
+    sensitive_fields_visible: true,
     ...overrides,
   };
 }
@@ -200,6 +201,7 @@ describe("StaffFormDialog", () => {
           nationalId: undefined,
           publicBio: undefined,
           address: undefined,
+          sensitive_fields_visible: true,
         });
       });
       expect(onOpenChange).toHaveBeenCalledWith(false);
@@ -282,6 +284,7 @@ describe("StaffFormDialog", () => {
           nationalId: undefined,
           publicBio: undefined,
           address: undefined,
+          sensitive_fields_visible: true,
         });
       });
       expect(onOpenChange).toHaveBeenCalledWith(false);

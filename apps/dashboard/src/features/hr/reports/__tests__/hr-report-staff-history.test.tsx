@@ -55,6 +55,7 @@ function staffDetail(): Awaited<ReturnType<typeof Services.staff.fetchStaffById>
     national_id: null,
     public_bio: null,
     address: null,
+    sensitive_fields_visible: true,
   };
 }
 
