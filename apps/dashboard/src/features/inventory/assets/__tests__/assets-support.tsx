@@ -72,7 +72,7 @@ export const CAMPUSES: CampusOption[] = [
   { id: OTHER_CAMPUS_ID, name: "City Campus" },
 ];
 
-const ROOM: RoomRecord = {
+export const ROOM: RoomRecord = {
   id: ROOM_ID,
   campus_id: CAMPUS_ID,
   campus_name: "Main Campus",

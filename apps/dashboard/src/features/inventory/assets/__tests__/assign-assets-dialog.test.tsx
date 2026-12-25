@@ -18,6 +18,7 @@ import { AssignAssetsDialog } from "../assign-assets-dialog";
 import {
   MANAGER,
   refusal,
+  ROOM,
   schoolToday,
   staffMember,
   stubAssetReads,
@@ -81,7 +82,7 @@ describe("assign dialog", () => {
     await waitFor(() => {
       expect(screen.getByRole("combobox", { name: "Room" })).toBeInTheDocument();
     });
-    await pick(user, "Room", "Computer Lab");
+    await pick(user, "Room", "LAB-1 · Computer Lab");
     await user.click(submit());
 
     await waitFor(() => {
@@ -149,6 +150,21 @@ describe("assign dialog", () => {
     await waitFor(() => {
       expect(lastArg(jest.mocked(Services.rooms.fetchActiveRooms))).toBe(OTHER_CAMPUS_ID);
     });
+  });
+
+  it("tells two rooms of one name apart by their codes", async () => {
+    const user = renderDialog();
+    jest
+      .mocked(Services.rooms.fetchActiveRooms)
+      .mockResolvedValue([ROOM, { ...ROOM, id: OTHER_ASSET_ID, code: "LAB-2" }]);
+    await user.click(await screen.findByRole("radio", { name: "A room" }));
+    await user.click(await screen.findByRole("combobox", { name: "Room" }));
+
+    const options = await screen.findAllByRole("option");
+    expect(options.map((option) => option.textContent)).toEqual([
+      "LAB-1 · Computer Lab",
+      "LAB-2 · Computer Lab",
+    ]);
   });
 
   it("explains why no room can take assets from two campuses", async () => {

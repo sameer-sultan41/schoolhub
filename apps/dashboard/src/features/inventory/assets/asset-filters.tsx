@@ -27,6 +27,7 @@ import {
   type ASSETS_URL_FILTERS,
   NEEDS_DETAILS_ON,
 } from "@/services/modules/inventory/assets/assets-constant";
+import { roomOptions } from "@/services/modules/rooms/rooms-helper";
 import { StaffPicker, type PickedStaff } from "./staff-picker";
 import { useAssetLookups } from "./use-asset-lookups";
 
@@ -181,7 +182,7 @@ export function AssetFilters({
             onChange={(room) => {
               onChange({ room, staff: "" });
             }}
-            options={withStoredOption(rooms.data ?? [], filters.room, unavailable)}
+            options={withStoredOption(roomOptions(rooms.data ?? []), filters.room, unavailable)}
           />
         </LookupGate>
       )}
