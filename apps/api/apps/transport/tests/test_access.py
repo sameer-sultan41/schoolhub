@@ -32,6 +32,7 @@ READS = (
     "/api/v1/transport-settings/expense-categories",
     "/api/v1/vehicle-maintenance",
     "/api/v1/vehicle-maintenance/expense-categories",
+    "/api/v1/transport-reports/fleet-register",
 )
 
 
@@ -58,6 +59,8 @@ class TransportAccessTests(TransportAPITestCase):
             self.client.post(f"/api/v1/routes/{row}:reorder-stops", {}, format="json"),
             self.client.post(f"/api/v1/routes/{row}:report-delay", {}, format="json"),
             self.client.get(f"/api/v1/routes/{row}/route-stops"),
+            self.client.get(f"/api/v1/routes/{row}/manifest"),
+            self.client.post("/api/v1/transport-reports/fleet-register:export"),
             self.client.post(f"/api/v1/routes/{row}/route-stops", {}, format="json"),
             self.client.post(f"/api/v1/students/{row}:assign-transport", {}, format="json"),
             self.client.post(f"{RIDES}:bulk-assign", {}, format="json"),
@@ -98,6 +101,7 @@ class TransportAccessTests(TransportAPITestCase):
             f"/api/v1/routes/{route.pk}",
             f"/api/v1/routes/{route.pk}/route-stops",
             f"/api/v1/vehicle-maintenance/{job.pk}",
+            f"/api/v1/routes/{route.pk}/manifest?shift=morning",
         ):
             with self.subTest(path=path):
                 self.assertEqual(client.get(path).status_code, status.HTTP_404_NOT_FOUND)
