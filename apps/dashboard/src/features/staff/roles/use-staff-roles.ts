@@ -3,6 +3,7 @@
 import { useCallback } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { useCurrentUser } from "@/hooks/use-current-user";
 import { queryKeys } from "@/lib/query-client";
 import { Services } from "@/services";
 import {
@@ -27,11 +28,28 @@ export function useHeldRoles(staffId: string) {
   });
 }
 
-export function useRefreshHeldRoles(staffId: string) {
+/** Whose roles a change is about. */
+export interface RoleHolder {
+  staffId: string;
+  userId: string;
+}
+
+/**
+ * Reads the held roles again after a change, or after a refusal that may mean someone else changed
+ * them first. A change to the viewer's own roles changes what they may see and give as well.
+ */
+export function useRefreshRoles({ staffId, userId }: RoleHolder) {
   const queryClient = useQueryClient();
+  const { data: currentUser } = useCurrentUser();
+  const isSelf = currentUser?.id === userId;
   return useCallback(() => {
     void queryClient.invalidateQueries({
       queryKey: queryKeys.detail(STAFF_ROLES_QUERY_MODULE, HELD_ROLES_RESOURCE, staffId),
     });
-  }, [queryClient, staffId]);
+    if (!isSelf) return;
+    void queryClient.invalidateQueries({ queryKey: queryKeys.currentUser() });
+    void queryClient.invalidateQueries({
+      queryKey: queryKeys.list(STAFF_ROLES_QUERY_MODULE, ASSIGNABLE_ROLES_RESOURCE),
+    });
+  }, [queryClient, staffId, isSelf]);
 }

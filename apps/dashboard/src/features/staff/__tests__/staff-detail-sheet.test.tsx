@@ -65,6 +65,7 @@ function staffDetail(
     public_bio: null,
     address: null,
     sensitive_fields_visible: true,
+    login_email: null,
     ...overrides,
   };
 }

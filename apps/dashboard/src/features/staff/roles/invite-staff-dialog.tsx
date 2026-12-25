@@ -19,6 +19,7 @@ import {
   type RoleFormValues,
 } from "@/services/modules/staff-roles/staff-roles.schema";
 import { RoleFormFields } from "./role-form-fields";
+import { useAssignableRoles } from "./use-staff-roles";
 
 export interface InviteStaffDialogProps {
   staffId: string;
@@ -42,6 +43,9 @@ export function InviteStaffDialog({
 }: InviteStaffDialogProps) {
   const t = useTranslations("staff.invite");
   const tCommon = useTranslations("common");
+
+  // Until the roles are read, sending would invite someone with no role by accident.
+  const { data: assignableRoles } = useAssignableRoles();
 
   const schema = useMemo(
     () => createRoleFormSchema(tCommon("requiredField"), { isRoleOptional: true }),
@@ -83,6 +87,7 @@ export function InviteStaffDialog({
       isPending={isPending}
       submittingLabel={t("sending")}
       submitLabel={t("send")}
+      submitDisabled={!assignableRoles}
     >
       <RoleFormFields form={form} roleField="optional" />
     </FormDialogLayout>

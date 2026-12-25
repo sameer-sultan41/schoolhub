@@ -2,7 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { useWatch, type UseFormReturn } from "react-hook-form";
-import { Alert, Skeleton } from "@schoolhub/ui";
+import { Alert, Button, Skeleton } from "@schoolhub/ui";
 
 import { FormSelectField } from "@/components/form-select-field";
 import { useCampuses } from "@/hooks/use-reference-data";
@@ -26,6 +26,7 @@ export interface RoleFormFieldsProps {
  */
 export function RoleFormFields({ form, roleField }: RoleFormFieldsProps) {
   const t = useTranslations("staff.roles");
+  const tCommon = useTranslations("common");
   const roles = useAssignableRoles();
   const [roleId, scope] = useWatch({ control: form.control, name: ["role_id", "scope"] });
   const campuses = useCampuses({ enabled: scope === "campus" });
@@ -33,7 +34,17 @@ export function RoleFormFields({ form, roleField }: RoleFormFieldsProps) {
   const role = roles.data?.find((candidate) => candidate.id === roleId);
   const hasWithheld = roles.data?.some((candidate) => candidate.grantable_scopes.length === 0);
 
-  if (roles.isError) return <Alert variant="destructive">{t("loadError")}</Alert>;
+  // A failed re-read keeps the fields: the roles already read still stand.
+  if (roles.isError && !roles.data) {
+    return (
+      <div className="flex flex-col items-start gap-2">
+        <Alert variant="destructive">{t("loadError")}</Alert>
+        <Button type="button" variant="outline" size="sm" onClick={() => void roles.refetch()}>
+          {tCommon("retry")}
+        </Button>
+      </div>
+    );
+  }
 
   if (roles.isPending && roleField === "fixed") return <Skeleton className="h-10 w-full" />;
 

@@ -1,6 +1,7 @@
 import {
   buildRoleScopeInput,
   defaultScope,
+  differingLoginEmail,
   emptyRoleFormValues,
   roleToFormValues,
 } from "../staff-roles-helper";
@@ -21,6 +22,17 @@ describe("defaultScope", () => {
     [["campus"] as const, "campus"],
   ])("pre-selects the widest of %j", (scopes, expected) => {
     expect(defaultScope(role([...scopes]))).toBe(expected);
+  });
+});
+
+describe("differingLoginEmail", () => {
+  it.each([
+    ["other@example.com", "on.file@example.com", "other@example.com"],
+    ["other@example.com", null, "other@example.com"],
+    ["On.File@example.com", " on.file@example.com ", null],
+    [null, "on.file@example.com", null],
+  ])("signs in as %s, on file %s: %s", (login_email, email, expected) => {
+    expect(differingLoginEmail({ login_email, email })).toBe(expected);
   });
 });
 

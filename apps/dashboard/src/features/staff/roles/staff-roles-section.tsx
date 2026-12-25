@@ -1,22 +1,26 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { useMutation } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
-import { Button, Skeleton } from "@schoolhub/ui";
+import { Alert, Button, Skeleton } from "@schoolhub/ui";
 
 import { ResponsiveAlertDialog } from "@/components/responsive-alert-dialog";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { NON_FIELD, resolveErrorMessage } from "@/lib/error-message";
 import { hasPermission } from "@/lib/permissions";
-import { Services, type StaffRole } from "@/services";
+import { ApiError, Services, type StaffRole } from "@/services";
 import { STAFF_EXITED_STATUSES } from "@/services/modules/staff/staff-constant";
 import type { StaffDetailRecord } from "@/services/modules/staff/staff-type";
 import { STAFF_ROLES_PERMISSION } from "@/services/modules/staff-roles/staff-roles-constant";
+import {
+  differingLoginEmail,
+  roleRefusal,
+} from "@/services/modules/staff-roles/staff-roles-helper";
 import { StaffRoleDialog } from "./staff-role-dialog";
-import { useAssignableRoles, useHeldRoles, useRefreshHeldRoles } from "./use-staff-roles";
+import { useHeldRoles, useRefreshRoles, type RoleHolder } from "./use-staff-roles";
 
 /** What a staff member's account may do, for someone who manages staff. Someone with no account,
  * or who has left, has no roles to manage. */
@@ -26,30 +30,41 @@ export function StaffRolesSection({ staff, name }: { staff: StaffDetailRecord; n
   if (staff.user_id === null || STAFF_EXITED_STATUSES.includes(staff.employment_status)) {
     return null;
   }
-  return <HeldRoles staffId={staff.id} name={name} />;
+  return (
+    <HeldRoles
+      holder={{ staffId: staff.id, userId: staff.user_id }}
+      name={name}
+      loginEmail={differingLoginEmail(staff)}
+    />
+  );
 }
 
 /** `null` closed; `{ held: null }` gives a new role. */
 type RoleDialogState = { held: StaffRole | null } | null;
 
-function HeldRoles({ staffId, name }: { staffId: string; name: string }) {
+function HeldRoles({
+  holder,
+  name,
+  loginEmail,
+}: {
+  holder: RoleHolder;
+  name: string;
+  loginEmail: string | null;
+}) {
   const t = useTranslations("staff.roles");
   const tCommon = useTranslations("common");
-  const held = useHeldRoles(staffId);
-  const assignable = useAssignableRoles();
+  const held = useHeldRoles(holder.staffId);
   const [dialog, setDialog] = useState<RoleDialogState>(null);
   const [removing, setRemoving] = useState<StaffRole | null>(null);
-
-  // A role the caller could not give is not theirs to change or remove either.
-  const manageable = new Set(
-    assignable.data?.filter((role) => role.grantable_scopes.length > 0).map((role) => role.id),
-  );
+  const addButtonRef = useRef<HTMLButtonElement>(null);
+  const removeButtonRef = useRef<HTMLButtonElement | null>(null);
 
   return (
     <section className="flex flex-col gap-2" aria-label={t("title")}>
       <div className="flex items-center justify-between gap-2">
         <h3 className="text-sm font-semibold text-foreground">{t("title")}</h3>
         <Button
+          ref={addButtonRef}
           variant="outline"
           size="sm"
           onClick={() => {
@@ -60,8 +75,9 @@ function HeldRoles({ staffId, name }: { staffId: string; name: string }) {
         </Button>
       </div>
 
+      {loginEmail && <Alert variant="warning">{t("signsInAs", { email: loginEmail })}</Alert>}
       {held.isPending && <Skeleton className="h-8 w-full" />}
-      {held.isError && (
+      {held.isError && !held.data && (
         <div className="flex items-center justify-between gap-2">
           <p className="text-sm text-destructive">{t("loadError")}</p>
           <Button variant="outline" size="sm" onClick={() => void held.refetch()}>
@@ -82,25 +98,29 @@ function HeldRoles({ staffId, name }: { staffId: string; name: string }) {
                   {role.campus_name ?? t(`scope.${role.scope}`)}
                 </span>
               </div>
-              {manageable.has(role.role_id) && (
+              {role.can_manage && (
                 <div className="flex shrink-0 gap-1">
-                  <Button
-                    variant="ghost"
-                    mode="icon"
-                    size="sm"
-                    aria-label={t("changeFor", { role: role.role_name })}
-                    onClick={() => {
-                      setDialog({ held: role });
-                    }}
-                  >
-                    <Pencil />
-                  </Button>
+                  {/* The form has no `own`, a portal scope, to start from. */}
+                  {role.scope !== "own" && (
+                    <Button
+                      variant="ghost"
+                      mode="icon"
+                      size="sm"
+                      aria-label={t("changeFor", { role: role.role_name })}
+                      onClick={() => {
+                        setDialog({ held: role });
+                      }}
+                    >
+                      <Pencil />
+                    </Button>
+                  )}
                   <Button
                     variant="ghost"
                     mode="icon"
                     size="sm"
                     aria-label={t("removeFor", { role: role.role_name })}
-                    onClick={() => {
+                    onClick={(event) => {
+                      removeButtonRef.current = event.currentTarget;
                       setRemoving(role);
                     }}
                   >
@@ -115,8 +135,9 @@ function HeldRoles({ staffId, name }: { staffId: string; name: string }) {
 
       {dialog && (
         <StaffRoleDialog
-          staffId={staffId}
+          holder={holder}
           name={name}
+          loginEmail={loginEmail}
           held={dialog.held}
           onClose={() => {
             setDialog(null);
@@ -125,9 +146,13 @@ function HeldRoles({ staffId, name }: { staffId: string; name: string }) {
       )}
       {removing && (
         <RemoveRoleDialog
-          staffId={staffId}
+          holder={holder}
           name={name}
           role={removing}
+          onCloseFocus={(isRemoved) => {
+            // Once the role is gone, so is the button that opened this.
+            (isRemoved ? addButtonRef : removeButtonRef).current?.focus();
+          }}
           onClose={() => {
             setRemoving(null);
           }}
@@ -138,30 +163,41 @@ function HeldRoles({ staffId, name }: { staffId: string; name: string }) {
 }
 
 function RemoveRoleDialog({
-  staffId,
+  holder,
   name,
   role,
   onClose,
+  onCloseFocus,
 }: {
-  staffId: string;
+  holder: RoleHolder;
   name: string;
   role: StaffRole;
+  onCloseFocus: (isRemoved: boolean) => void;
   onClose: () => void;
 }) {
   const t = useTranslations("staff.roles");
   const tCommon = useTranslations("common");
   const tErrors = useTranslations("errors");
-  const refresh = useRefreshHeldRoles(staffId);
+  const refresh = useRefreshRoles(holder);
+  const isRemovedRef = useRef(false);
   const mutation = useMutation({
-    mutationFn: () => Services.staffRoles.removeStaffRole(staffId, role.id),
+    mutationFn: () => Services.staffRoles.removeStaffRole(holder.staffId, role.id),
     // The dialog can't be closed while this runs, so offline it must fail rather than wait.
     networkMode: "always",
     onSuccess: () => {
+      isRemovedRef.current = true;
       toast.success(t("removed", { name }));
-      refresh();
       onClose();
     },
+    onSettled: refresh,
   });
+
+  function describe(error: Error): string {
+    const refusal = error instanceof ApiError ? roleRefusal(error.code) : null;
+    return refusal
+      ? tErrors(refusal)
+      : resolveErrorMessage(error, tErrors, tCommon("submitFailed"), NON_FIELD);
+  }
 
   return (
     <ResponsiveAlertDialog
@@ -175,11 +211,10 @@ function RemoveRoleDialog({
       onConfirm={() => {
         mutation.mutate();
       }}
-      error={
-        mutation.error
-          ? resolveErrorMessage(mutation.error, tErrors, tCommon("submitFailed"), NON_FIELD)
-          : undefined
-      }
+      onCloseFocus={() => {
+        onCloseFocus(isRemovedRef.current);
+      }}
+      error={mutation.error ? describe(mutation.error) : undefined}
     />
   );
 }

@@ -33,6 +33,7 @@ export interface Staff {
   address: null;
   custom_fields: Record<string, unknown>;
   sensitive_fields_visible: boolean;
+  login_email: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -68,6 +69,7 @@ export function buildStaff(overrides: Partial<Staff> = {}): Staff {
     address: null,
     custom_fields: {},
     sensitive_fields_visible: true,
+    login_email: null,
     created_at: "2026-04-01T00:00:00Z",
     updated_at: "2026-04-01T00:00:00Z",
     ...overrides,
@@ -125,6 +127,8 @@ export interface StaffOptions {
   staff?: Staff[];
   /** What `/staff-assignable-roles` offers; roles given are kept per staff member. */
   assignableRoles?: AssignableRole[];
+  /** Names for the campuses a role is given at, by id. */
+  campusNames?: Record<string, string>;
   designations?: Designation[];
 }
 
@@ -154,7 +158,8 @@ export function staffModule(options: StaffOptions = {}): MockModule {
         role_name: role?.name ?? "",
         scope: grant.scope,
         campus_id: grant.campus_id ?? null,
-        campus_name: null,
+        campus_name: options.campusNames?.[grant.campus_id ?? ""] ?? null,
+        can_manage: true,
         created_at: "2026-09-02T00:00:00Z",
       };
     }
@@ -226,6 +231,7 @@ export function staffModule(options: StaffOptions = {}): MockModule {
       if (action === "invite") {
         const { roles = [] } = (request.json() as { roles?: RoleGrant[] } | null) ?? {};
         match.user_id ??= id("user");
+        match.login_email ??= match.email;
         heldRoles.set(match.id, [...rolesOf(match.id), ...roles.map(heldRole)]);
         return ok(match);
       }

@@ -303,5 +303,6 @@ empty (`deferred-work.md`), so no scope is suggested for them. On the dashboard 
 roles held, with add, change and remove under `staff.staff.update`. Roles the viewer may not give
 are disabled with the reason, `assigned` carries a hint about the empty lists, and a withheld
 national ID or birth date reads "Hidden".
+The section warns when the account signs in with another address than the one on the record.
 
 **`public.py` (website read surface).** `public.py` is the only module website_cms imports from this app (ADR-0013); it is read-only, called inside a bound tenant, returns frozen dataclasses and runs a constant number of queries. `public_teachers(limit)` lists opted-in (`show_on_website`), employed staff. `visibility.py` registers a public-reference provider so a listed person's photo is public; the staff services call `sync_staff_photos` on a flag toggle, photo change, exit and delete.

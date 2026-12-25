@@ -56,12 +56,22 @@ function staffDetail(overrides: Partial<StaffDetailRecord> = {}): StaffDetailRec
     public_bio: null,
     address: null,
     sensitive_fields_visible: true,
+    login_email: null,
     ...overrides,
   };
 }
 
 function renderButton(staff: StaffDetailRecord) {
   return renderWithProviders(<StaffInviteButton staff={staff} name="Ayesha Khan" />);
+}
+
+/** The dialog's submit, once the roles are read. */
+async function enabledSend() {
+  const send = await screen.findByRole("button", { name: "Send invitation" });
+  await waitFor(() => {
+    expect(send).toBeEnabled();
+  });
+  return send;
 }
 
 describe("StaffInviteButton", () => {
@@ -142,11 +152,25 @@ describe("StaffInviteButton", () => {
     const user = userEvent.setup();
 
     await user.click(screen.getByRole("button", { name: /send invitation/i }));
-    await user.click(await screen.findByRole("button", { name: "Send invitation" }));
+    await user.click(await enabledSend());
 
     await waitFor(() => {
       expect(mockInviteStaff).toHaveBeenCalledWith("st-1", expect.any(String), []);
     });
+  });
+
+  it("can't send before the roles are read, and offers a retry when that fails", async () => {
+    mockFetchAssignableRoles.mockRejectedValueOnce(new Error("offline"));
+    renderButton(staffDetail());
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole("button", { name: /send invitation/i }));
+    const retry = await screen.findByRole("button", { name: "Try again" });
+    expect(screen.getByRole("button", { name: "Send invitation" })).toBeDisabled();
+    await user.click(retry);
+
+    expect(await screen.findByRole("combobox", { name: "Role" })).toBeInTheDocument();
+    expect(await enabledSend()).toBeEnabled();
   });
 
   it("keeps the dialog open with the reason when the first invite is refused", async () => {
@@ -162,7 +186,7 @@ describe("StaffInviteButton", () => {
     const user = userEvent.setup();
 
     await user.click(screen.getByRole("button", { name: /send invitation/i }));
-    await user.click(await screen.findByRole("button", { name: "Send invitation" }));
+    await user.click(await enabledSend());
 
     expect(
       await screen.findByText(

@@ -16,5 +16,12 @@ export const ASSIGNABLE_SCOPES = [
   "assigned",
 ] as const satisfies readonly AssignableScope[];
 
+/** Refusals `errors.*` words for the reader; the API's own detail for them is English only. */
+export const ROLE_REFUSALS = [
+  "role_already_assigned",
+  "own_last_role",
+  "last_school_owner",
+] as const;
+
 /** The role form's inputs, for server errors to land under. */
 export const ROLE_FORM_FIELDS = ["role_id", "scope", "campus_id"] as const;

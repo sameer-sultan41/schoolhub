@@ -1254,6 +1254,7 @@
       "given": "{name} has a new role.",
       "changed": "{name}'s role was changed.",
       "removed": "The role was removed from {name}.",
+      "signsInAs": "This account signs in as {email}, not the email on this record. Check that it is theirs before giving a role.",
       "withheldHint": "You can't give the greyed-out roles, because they allow things your own role doesn't. A school owner can give them.",
       "assignedHint": "Only their own classes and people. Lists such as classes, sections and subjects are still empty for this choice, so most teachers need the whole school.",
       "fields": {

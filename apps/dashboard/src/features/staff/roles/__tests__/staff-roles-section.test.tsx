@@ -5,7 +5,8 @@ import userEvent from "@testing-library/user-event";
 
 import { Services, type AssignableRole, type StaffRole } from "@/services";
 import type { StaffDetailRecord } from "@/services/modules/staff/staff-type";
-import { buildUser, renderWithProviders } from "@/test-utils";
+import { queryKeys } from "@/lib/query-client";
+import { buildUser, renderWithClient, setMatchesMobile } from "@/test-utils";
 
 import { StaffRolesSection } from "../staff-roles-section";
 
@@ -56,6 +57,7 @@ function held(role: AssignableRole, overrides: Partial<StaffRole> = {}): StaffRo
     scope: "all",
     campus_id: null,
     campus_name: null,
+    can_manage: true,
     created_at: "2026-09-01T00:00:00Z",
     ...overrides,
   };
@@ -66,9 +68,22 @@ function renderSection(overrides: Partial<StaffDetailRecord> = {}) {
     id: "st-1",
     user_id: "u-9",
     employment_status: "active",
+    email: "ayesha@example.com",
+    login_email: "ayesha@example.com",
     ...overrides,
   } as StaffDetailRecord;
-  return renderWithProviders(<StaffRolesSection staff={staff} name="Ayesha Khan" />);
+  return renderWithClient(<StaffRolesSection staff={staff} name="Ayesha Khan" />);
+}
+
+/** A refusal as the API sends it: its English reason rides in a `non_field` detail. */
+function refusal(code: string, status = 409) {
+  return new ApiError({
+    code,
+    message: "Server text.",
+    status,
+    url: "/staff/st-1/roles",
+    details: [{ field: "non_field", issue: "Server text." }],
+  });
 }
 
 async function pick(user: ReturnType<typeof userEvent.setup>, label: string, option: string) {
@@ -85,7 +100,7 @@ describe("StaffRolesSection", () => {
     jest.clearAllMocks();
     mockUseCurrentUser.mockReturnValue({ data: buildUser(["staff.staff.update"]) });
     roles.fetchAssignableRoles.mockResolvedValue([HR, TEACHER]);
-    roles.fetchStaffRoles.mockResolvedValue([held(HR), held(TEACHER)]);
+    roles.fetchStaffRoles.mockResolvedValue([held(HR), held(TEACHER, { can_manage: false })]);
     fetchCampuses.mockResolvedValue([{ id: "c-north", name: "North" }] as Awaited<
       ReturnType<typeof Services.dashboard.fetchCampuses>
     >);
@@ -103,7 +118,7 @@ describe("StaffRolesSection", () => {
     expect(roles.fetchStaffRoles).not.toHaveBeenCalled();
   });
 
-  it("lists every role, with actions only on those the viewer could give", async () => {
+  it("lists every role, with actions only on those the server lets the viewer change", async () => {
     renderSection();
 
     expect(await screen.findByText("HR staff")).toBeInTheDocument();
@@ -182,14 +197,7 @@ describe("StaffRolesSection", () => {
   });
 
   it("asks before removing, and keeps the dialog open with the server's refusal", async () => {
-    roles.removeStaffRole.mockRejectedValue(
-      new ApiError({
-        code: "last_school_owner",
-        message: "Refused.",
-        status: 409,
-        url: "/staff/st-1/roles/held-hr_staff",
-      }),
-    );
+    roles.removeStaffRole.mockRejectedValue(refusal("last_school_owner"));
     renderSection();
     const user = userEvent.setup();
 
@@ -202,5 +210,122 @@ describe("StaffRolesSection", () => {
     expect(
       await within(dialog).findByText(/A school needs at least one active owner/),
     ).toBeInTheDocument();
+  });
+
+  it("removes a role, reads the list again and moves the focus to what is left", async () => {
+    roles.fetchStaffRoles.mockResolvedValueOnce([held(HR)]).mockResolvedValue([]);
+    roles.removeStaffRole.mockResolvedValue(undefined);
+    renderSection();
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole("button", { name: "Remove HR staff" }));
+    await user.click(await screen.findByRole("button", { name: "Remove role" }));
+
+    expect(await screen.findByText(/No role yet/)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Add role" })).toHaveFocus();
+    });
+  });
+
+  it("reads the list again when someone else removed the role first", async () => {
+    roles.fetchStaffRoles.mockResolvedValueOnce([held(HR)]).mockResolvedValue([]);
+    roles.removeStaffRole.mockRejectedValue(refusal("not_found", 404));
+    renderSection();
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole("button", { name: "Remove HR staff" }));
+    await user.click(await screen.findByRole("button", { name: "Remove role" }));
+
+    expect(await screen.findByText("Server text.")).toBeInTheDocument();
+    await waitFor(() => {
+      expect(roles.fetchStaffRoles).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  it("words a repeated role for the reader, not with the server's text", async () => {
+    roles.giveStaffRole.mockRejectedValue(refusal("role_already_assigned"));
+    renderSection();
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole("button", { name: "Add role" }));
+    await pick(user, "Role", "HR staff");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(
+      await screen.findByText("This person already holds this role with the same access."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Server text.")).not.toBeInTheDocument();
+  });
+
+  it("holds the form open until the server has answered", async () => {
+    roles.giveStaffRole.mockReturnValue(new Promise(() => {}));
+    renderSection();
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole("button", { name: "Add role" }));
+    await pick(user, "Role", "HR staff");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
+    });
+    await user.keyboard("{Escape}");
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
+
+  it("refreshes what the viewer may do only when the roles are their own", async () => {
+    roles.changeStaffRoleScope.mockResolvedValue(held(HR));
+    for (const [userId, times] of [
+      ["u-9", 0],
+      ["user-1", 1],
+    ] as const) {
+      const { queryClient, unmount } = renderSection({ user_id: userId });
+      const invalidate = jest.spyOn(queryClient, "invalidateQueries");
+      const user = userEvent.setup();
+
+      await user.click(await screen.findByRole("button", { name: "Change what HR staff covers" }));
+      const save = await screen.findByRole("button", { name: "Save" });
+      await waitFor(() => {
+        expect(save).toBeEnabled();
+      });
+      await user.click(save);
+
+      await waitFor(() => {
+        expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      });
+      const refreshed = invalidate.mock.calls.filter(
+        ([filters]) =>
+          JSON.stringify(filters?.queryKey) === JSON.stringify(queryKeys.currentUser()),
+      );
+      expect(refreshed).toHaveLength(times);
+      unmount();
+    }
+  });
+
+  it("warns when the account signs in with another address than the record's", async () => {
+    renderSection({ login_email: "someone.else@example.com" });
+
+    expect(
+      await screen.findByText(/This account signs in as someone\.else@example\.com/),
+    ).toBeInTheDocument();
+  });
+
+  it("says nothing about the address when only its case differs", async () => {
+    renderSection({ login_email: "Ayesha@Example.com" });
+
+    await screen.findByText("HR staff");
+    expect(screen.queryByText(/This account signs in as/)).not.toBeInTheDocument();
+  });
+
+  it("opens the role form as a drawer on a phone", async () => {
+    setMatchesMobile(true);
+    try {
+      renderSection();
+      await userEvent.setup().click(await screen.findByRole("button", { name: "Add role" }));
+
+      expect(await screen.findByRole("dialog", { name: "Give Ayesha Khan a role" })).toBeVisible();
+    } finally {
+      setMatchesMobile(false);
+    }
   });
 });

@@ -278,6 +278,7 @@ test.describe("staff directory", () => {
         staffModule({
           staff: directory(),
           designations: [designation],
+          campusNames: { [campus.id]: campus.name },
           assignableRoles: [
             buildAssignableRole({ id: "role-hr", name: "HR staff" }),
             buildAssignableRole({ id: "role-library", slug: "librarian", name: "Librarian" }),
@@ -313,9 +314,18 @@ test.describe("staff directory", () => {
       await page.getByRole("option", { name: "Librarian" }).click();
       await staffPage.pickIn(give, "Covers", "One campus");
       await staffPage.pickIn(give, "Campus", "Main Campus");
+      const given = page.waitForRequest(
+        (request) => request.method() === "POST" && request.url().endsWith("/staff-bilal/roles"),
+      );
       await give.getByRole("button", { name: "Save" }).click();
+      expect((await given).postDataJSON()).toEqual({
+        role_id: "role-library",
+        scope: "campus",
+        campus_id: campus.id,
+      });
       await expect(give).toBeHidden();
       await expect(roles.getByText("Librarian")).toBeVisible();
+      await expect(roles.getByText("Main Campus")).toBeVisible();
 
       await roles.getByRole("button", { name: "Remove HR staff" }).click();
       await staffPage
