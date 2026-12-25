@@ -26,7 +26,7 @@ SKIPPED_NOTE = "Skipped: no one could decide this step."
 
 
 def was_closed(step: CertificateApproval) -> bool:
-    """Whether a rejection or a cancellation ended ``step`` before anybody could decide it."""
+    """Whether a rejection or a cancellation ended ``step`` before anybody decided it."""
     return step.decision == ApprovalStepDecision.SKIPPED and step.note != SKIPPED_NOTE
 
 

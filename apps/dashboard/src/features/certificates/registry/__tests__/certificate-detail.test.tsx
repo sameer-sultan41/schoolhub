@@ -213,11 +213,24 @@ describe("issuing a duplicate", () => {
     return { first, second };
   }
 
-  it("sends the same key once it is opened again after a lost answer", async () => {
-    issueDuplicate.mockRejectedValue(new Error("offline"));
+  it.each([
+    ["a lost answer", new Error("offline")],
+    [
+      "a refusal that came before the key was read",
+      new ApiError({
+        code: "permission_denied",
+        message: "You do not have permission to perform this action.",
+        status: 403,
+        url: "/issued-certificates/1:issue-duplicate",
+      }),
+    ],
+  ])("sends the same key once it is opened again after %s", async (_label, failure) => {
+    issueDuplicate.mockRejectedValue(failure);
     const opened = await openDuplicate();
     await opened.user.click(opened.dialog.getByRole("button", { name: "Issue duplicate" }));
-    await opened.dialog.findByText("Something went wrong. Please try again.");
+    await waitFor(() => {
+      expect(opened.dialog.getByRole("button", { name: "Cancel" })).toBeEnabled();
+    });
 
     const { first, second } = await closeAndIssueAgain(opened);
 
