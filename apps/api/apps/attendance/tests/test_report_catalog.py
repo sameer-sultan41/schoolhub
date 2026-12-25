@@ -293,7 +293,8 @@ class AttendanceCatalogRunTests(AttendanceCatalogTestCase):
 
     def test_a_class_with_attendance_cannot_be_deleted_and_its_name_reused(self) -> None:
         """Two classes of one name would share a row's key when two periods are compared."""
-        grant(self.user, "school.section.delete", "school.class.delete")
+        for resource in ("section", "class"):
+            grant(self.user, f"school.{resource}.view", f"school.{resource}.delete")
 
         for path, record in (("sections", self.section_there), ("classes", self.lower_class)):
             with self.subTest(path):
