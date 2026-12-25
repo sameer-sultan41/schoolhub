@@ -57,7 +57,7 @@ export function MergeTitleDialog({ source, onOpenChange, onMerged }: MergeTitleD
   });
   const found = matches.data?.items ?? [];
   const choices = found.filter((title) => title.id !== source.id);
-  const unlisted = (matches.data?.pagination.total_count ?? 0) - found.length;
+  const unlisted = (matches.data?.pagination?.total_count ?? 0) - found.length;
   // With no search the source always matches, so when it isn't listed it is one of the unlisted.
   const isSourceUnlisted = search === "" && choices.length === found.length;
   const hasMore = unlisted > (isSourceUnlisted ? 1 : 0);

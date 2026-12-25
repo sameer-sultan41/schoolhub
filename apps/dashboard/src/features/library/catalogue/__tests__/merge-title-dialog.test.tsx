@@ -128,10 +128,9 @@ describe("merging titles", () => {
   });
 
   it("doesn't ask for more typing when only the title itself is unlisted", async () => {
-    const page = numberedPage([kept()]);
     mocked(titles.fetchTitlePage).mockResolvedValue({
-      ...page,
-      pagination: { ...page.pagination, total_count: 2 },
+      items: [kept()],
+      pagination: { page: 1, page_size: 1, total_count: 2, total_pages: 2 },
     });
     const { user, dialog } = await openMerge();
     await user.click(within(dialog).getByRole("button", { name: "Choose the title to keep" }));
