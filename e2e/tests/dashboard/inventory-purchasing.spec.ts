@@ -170,6 +170,34 @@ test.describe("purchasing", () => {
     ]);
   });
 
+  test("a delivery whose answer was lost is recorded once when it is sent again", async ({
+    mockApi,
+    signedIn: _signedIn,
+    purchaseOrdersPage,
+  }) => {
+    const received = emptyPurchasingRequests();
+    const order = buildPurchaseOrder({
+      campus_id: CAMPUS.id,
+      supplier_id: SUPPLIER.id,
+      status: "ordered",
+      order_date: "2026-01-12",
+      created_by: KEEPER.id,
+    });
+    mockApi.use(...lookups());
+    mockApi.use(inventoryPurchasingModule({ orders: [order], losesFirstReceipt: true, received }));
+    await purchaseOrdersPage.goto({ path: `${purchaseOrdersPage.path}/${order.id}` });
+
+    await purchaseOrdersPage.receive({ receivedOn: "2026-01-20", item: "A4 paper", quantity: "4" });
+    await expect(purchaseOrdersPage.dialog).toContainText("may already be recorded");
+    await purchaseOrdersPage.dialogButton("Receive").click();
+
+    await expect(purchaseOrdersPage.dialog).toHaveCount(0);
+    await expect(purchaseOrdersPage.tableRow("Deliveries", "A4 paper: 4 ream")).toHaveCount(1);
+    const [first, second] = received.receipts;
+    expect(received.receipts).toHaveLength(2);
+    expect(second?.idempotencyKey).toBe(first?.idempotencyKey);
+  });
+
   test("finance's rejection is visible, and the invoice is corrected and sent again", async ({
     mockApi,
     signedIn: _signedIn,

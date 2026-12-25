@@ -394,6 +394,7 @@ export const test = base.extend<E2EOptions & E2EFixtures, E2EWorkerFixtures>({
   myItemsPage: async ({ page }, use) => {
     await use(new MyItemsPage(page));
   },
+
   purchaseOrdersPage: async ({ page }, use) => {
     await use(new PurchaseOrdersPage(page));
   },

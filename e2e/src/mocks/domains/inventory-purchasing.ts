@@ -176,6 +176,8 @@ export interface InventoryPurchasingOptions {
   writerId?: string;
   /** Nobody but the submitter may approve, so submitting is refused. */
   hasNoApprover?: boolean;
+  /** The first delivery is recorded, but its answer is a server error. */
+  losesFirstReceipt?: boolean;
   received?: PurchasingRequests;
 }
 
@@ -205,6 +207,8 @@ export function inventoryPurchasingModule(options: InventoryPurchasingOptions = 
   const orders = [...(options.orders ?? [])];
   const invoices = [...(options.invoices ?? [])];
   const receipts: { purchase_order_id: string; lines: unknown[] }[] = [];
+  /** The answer to each delivery by its idempotency key: a repeat records nothing. */
+  const replays = new Map<string, MockResponse>();
   const received = options.received ?? emptyPurchasingRequests();
   const writerId = options.writerId ?? null;
   const nameOf = (rows: { id: string; name: string }[] | undefined, id: string) =>
@@ -284,7 +288,7 @@ export function inventoryPurchasingModule(options: InventoryPurchasingOptions = 
       (line) => cents(line.received_quantity) === cents(line.quantity),
     );
     order.status = isComplete ? "received" : "partially_received";
-    return ok(receipt, { status: 201 });
+    return ok(receipt);
   }
 
   return (api) => {
@@ -337,8 +341,15 @@ export function inventoryPurchasingModule(options: InventoryPurchasingOptions = 
       if (!order) return fail(404, "Not found.");
       if (action === "receive") {
         const body = request.json() as ReceiveBody;
-        received.receipts.push({ body, idempotencyKey: request.headers["idempotency-key"] });
-        return receive(order, body);
+        const key = request.headers["idempotency-key"] ?? "";
+        received.receipts.push({ body, idempotencyKey: key });
+        const replay = replays.get(key);
+        if (replay) return replay;
+        const answer = receive(order, body);
+        if (answer.status !== 200) return answer;
+        replays.set(key, answer);
+        const isLost = options.losesFirstReceipt === true && replays.size === 1;
+        return isLost ? fail(500, "Something went wrong.") : answer;
       }
       const step = steps[action];
       if (!step) return fail(404, "Not found.");
