@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
-import type { UseFormReturn } from "react-hook-form";
+import { useWatch, type UseFormReturn } from "react-hook-form";
 
 import { FormSelectField } from "@/components/form-select-field";
 import { LookupStandIn } from "@/features/inventory/shared/lookup-stand-in";
@@ -32,6 +32,7 @@ export function RequestCampusField({ form, campuses, onPick }: RequestCampusFiel
   const t = useTranslations("inventory.assets");
   const tRequests = useTranslations("inventory.stockRequests");
   const { data } = campuses;
+  const campusId = useWatch({ control: form.control, name: "campus_id" });
 
   const onlyCampusId = data?.length === 1 ? data[0]?.id : undefined;
   useEffect(() => {
@@ -40,11 +41,14 @@ export function RequestCampusField({ form, campuses, onPick }: RequestCampusFiel
     }
   }, [form, onlyCampusId]);
 
-  if (data === undefined || data.length === 0) {
+  // Radix's select reports "" for a value that is set before its options are in the page, which would
+  // undo the choice: the select appears only once the choice is made.
+  const isChoosing = onlyCampusId !== undefined && campusId === "";
+  if (data === undefined || data.length === 0 || isChoosing) {
     return (
       <LookupStandIn
         label={t("form.campus")}
-        reason={data && tRequests("form.noCampus")}
+        reason={data?.length === 0 ? tRequests("form.noCampus") : undefined}
         loadError={t("lookups.campus.loadError")}
         query={campuses}
       />
