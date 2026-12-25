@@ -7,9 +7,8 @@ import type { FieldValues, UseFormReturn } from "react-hook-form";
 
 import { useFormDialogSubmit } from "@/hooks/use-form-dialog-submit";
 import { queryKeys } from "@/lib/query-client";
-import { ApiError } from "@/services";
 import { INVENTORY_QUERY_MODULE } from "@/services/shared/inventory";
-import { isOutcomeUnknown } from "./outcome-unknown";
+import { isAttemptRefused, isOutcomeUnknown } from "./outcome-unknown";
 
 export interface LedgerSubmitOptions<TValues extends FieldValues, TResult> {
   form: UseFormReturn<TValues>;
@@ -77,8 +76,7 @@ export function useLedgerSubmit<TValues extends FieldValues, TResult>({
     close,
     onError: (error) => {
       // Only a refusal of this same attempt says that an earlier send of it was not stored.
-      const isRefused = error instanceof ApiError && error.isValidation;
-      const isStillUnknown = isOutcomeUnknown(error) || (isUnknown && !isRefused);
+      const isStillUnknown = isOutcomeUnknown(error) || (isUnknown && !isAttemptRefused(error));
       // Gone with the page: there is nothing left to retry, so the screens are read again.
       if (!isStillUnknown || attempt.current === null) settle();
       else onUnknownChange(true);
