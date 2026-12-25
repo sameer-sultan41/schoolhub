@@ -10373,7 +10373,7 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Edit a school's name and contact; its slug only while provisioning
+         * Edit a school's details; its slug only while provisioning
          * @description `GET/PATCH /platform/tenants/{tenant_pk}` and its lifecycle colon-actions.
          */
         patch: operations["platform_tenants_partial_update"];
@@ -17542,7 +17542,6 @@ export interface components {
             address?: unknown;
             phone?: string | null;
             email?: (string) | null;
-            /** @description IANA identifier. Null inherits the tenant timezone. */
             timezone?: string | null;
             /**
              * Format: uuid
@@ -22022,13 +22021,19 @@ export interface components {
          *     * `academic_session` - Academic session and terms
          *     * `classes` - Classes and sections
          *     * `subjects` - Subjects
+         *     * `curriculum` - Curriculum
+         *     * `grading_scale` - Grading scale
+         *     * `periods` - Timetable periods
+         *     * `fee_heads` - Fee heads
          *     * `fee_structures` - Fee structures
+         *     * `leave_types` - Leave types
          *     * `staff_invites` - Staff invitations
          *     * `students` - Students
+         *     * `guardians` - Parents and guardians
          *     * `go_live` - Go live
          * @enum {string}
          */
-        OnboardingStepKeyEnum: "profile" | "campuses" | "academic_session" | "classes" | "subjects" | "fee_structures" | "staff_invites" | "students" | "go_live";
+        OnboardingStepKeyEnum: "profile" | "campuses" | "academic_session" | "classes" | "subjects" | "curriculum" | "grading_scale" | "periods" | "fee_heads" | "fee_structures" | "leave_types" | "staff_invites" | "students" | "guardians" | "go_live";
         /** @description Every value but `billed_tax` is net of tax. */
         OrderMatch: {
             lines: components["schemas"]["OrderMatchLine"][];
@@ -23924,7 +23929,6 @@ export interface components {
             address?: unknown;
             phone?: string | null;
             email?: (string) | null;
-            /** @description IANA identifier. Null inherits the tenant timezone. */
             timezone?: string | null;
             /**
              * Format: uuid
@@ -25255,6 +25259,7 @@ export interface components {
             branding?: unknown;
             timezone?: string;
             locale?: string;
+            /** @description ISO 4217. Fixed (422) once the school has recorded amounts. */
             currency?: string;
         };
         PatchedSection: {
@@ -25566,7 +25571,10 @@ export interface components {
             /** Format: date-time */
             readonly updated_at?: string;
         };
-        /** @description `PATCH`: any subset. The service refuses a slug change after `:provision`. */
+        /**
+         * @description `PATCH`: any subset. The service refuses a slug change after `:provision`, and a currency
+         *     change once the school has recorded amounts.
+         */
         PatchedTenantUpdate: {
             name?: string;
             slug?: string;
@@ -25574,6 +25582,9 @@ export interface components {
             /** Format: email */
             contact_email?: string;
             contact_phone?: string;
+            timezone?: string;
+            /** @description ISO 4217. Fixed (422) once the school has recorded amounts. */
+            currency?: string;
         };
         PatchedTerm: {
             /** Format: uuid */
@@ -29743,6 +29754,10 @@ export interface components {
              */
             contact_email: string;
             contact_phone?: string;
+            /** @description IANA name. Asked for: no country is assumed. */
+            timezone: string;
+            /** @description ISO 4217. Fixed once the school has recorded amounts. */
+            currency: string;
         };
         TenantFeatureOverride: {
             /** Format: uuid */

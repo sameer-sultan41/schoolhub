@@ -10,11 +10,14 @@ from __future__ import annotations
 from rest_framework import serializers
 
 from apps.school_organization import services
+from apps.school_organization.fields import TimezoneField
 from apps.school_organization.models import Campus
 from apps.school_organization.serializer_helpers import READ_ONLY_FIELDS, normalize_code
 
 
 class CampusSerializer(serializers.ModelSerializer):
+    timezone = TimezoneField(required=False, allow_null=True, allow_blank=True)
+
     class Meta:
         model = Campus
         fields = (
@@ -35,11 +38,6 @@ class CampusSerializer(serializers.ModelSerializer):
 
     def validate_code(self, value: str) -> str:
         return normalize_code(value)
-
-    def validate_timezone(self, value: str | None) -> str | None:
-        if value and not services.is_valid_timezone(value):
-            raise serializers.ValidationError(f"'{value}' is not a valid IANA timezone.")
-        return value
 
     def validate_head_staff_id(self, value):
         return services.resolve_tenant_staff_id(

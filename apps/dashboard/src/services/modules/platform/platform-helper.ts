@@ -6,9 +6,12 @@ import type {
   PlanPageQuery,
   PlatformPageQuery,
   TenantPageQuery,
+  TenantRecord,
   TenantStatus,
+  TenantUpdateInput,
   TenantUserQuery,
 } from "./platform-type";
+import type { TenantFormValues } from "./platform.schema";
 
 /** The platform console's pure helpers: plain data in, plain data out. */
 
@@ -28,6 +31,23 @@ export function toTenantQueryParams(query: TenantPageQuery): QueryParams {
     ...pageParams(query),
     status: query.status,
     current_plan: query.currentPlan || undefined,
+  };
+}
+
+/**
+ * An edit's `PATCH` body. The slug goes only while the school is provisioning. The timezone and
+ * the currency go only when they changed: an old value the server no longer accepts must not
+ * block an edit to the contact.
+ */
+export function tenantUpdateBody(
+  { slug, timezone, currency, ...rest }: TenantFormValues,
+  tenant: Pick<TenantRecord, "status" | "timezone" | "currency">,
+): TenantUpdateInput {
+  return {
+    ...rest,
+    ...(tenant.status === "provisioning" ? { slug } : {}),
+    ...(timezone === tenant.timezone ? {} : { timezone }),
+    ...(currency === tenant.currency ? {} : { currency }),
   };
 }
 

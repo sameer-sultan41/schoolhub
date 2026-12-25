@@ -42,6 +42,8 @@ export function createTenantFormSchema(messages: PlatformFormMessages) {
     contact_name: requiredText(200, messages),
     contact_email: z.email(messages.emailInvalid),
     contact_phone: z.string().trim().max(30),
+    timezone: requiredText(64, messages),
+    currency: z.string().trim().toUpperCase().regex(CURRENCY_PATTERN, messages.currencyInvalid),
   });
 }
 export type TenantFormValues = z.infer<ReturnType<typeof createTenantFormSchema>>;

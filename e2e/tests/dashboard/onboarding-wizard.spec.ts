@@ -35,7 +35,7 @@ test.describe("onboarding wizard", () => {
     await dashboardPage.goto();
 
     await expect(setupWizardPage.card).toBeVisible();
-    await expect(page.getByText("0 of 9 steps done", { exact: true })).toBeVisible();
+    await expect(page.getByText("0 of 15 steps done", { exact: true })).toBeVisible();
     await setupWizardPage.link("Continue setup").click();
 
     await expect(page).toHaveURL(/\/setup\?step=profile$/);

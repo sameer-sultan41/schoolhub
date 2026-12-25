@@ -7,8 +7,11 @@ from datetime import timedelta
 from django.utils import timezone
 from rest_framework import status
 
+from apps.attendance.models import LeaveType
+from apps.examinations.tests.factories import GradingScaleFactory, complete_scale
 from apps.fees_finance.models import FeeStructureStatus
 from apps.fees_finance.tests.factories import (
+    FeeHeadFactory,
     FeeStructureFactory,
     disable_feature,
     enable_feature,
@@ -21,6 +24,7 @@ from apps.school_organization.tests.factories import (
     AcademicSessionFactory,
     CampusFactory,
     ClassFactory,
+    ClassSubjectFactory,
     SectionFactory,
     SubjectFactory,
     TenantFactory,
@@ -29,7 +33,14 @@ from apps.school_organization.tests.factories import (
     authenticate,
     grant,
 )
-from apps.student_management.tests.factories import StudentFactory
+from apps.student_management.models import EnrollmentStatus
+from apps.student_management.tests.factories import (
+    GuardianFactory,
+    StudentEnrollmentFactory,
+    StudentFactory,
+    StudentGuardianFactory,
+)
+from apps.timetable.tests.factories import PeriodFactory
 from core.rbac.models import Invitation, InvitationKind
 from core.tenancy.context import tenant_context
 from core.tenancy.models import TenantSettings
@@ -37,17 +48,41 @@ from core.tenancy.models import TenantSettings
 URL = "/api/v1/onboarding"
 
 STRUCTURE_STEPS = ["profile", "campuses", "academic_session", "classes", "subjects"]
+# The modules each group of steps needs, all of them on.
 MODULE_STEPS = {
-    "module.fees_finance": "fee_structures",
-    "module.staff": "staff_invites",
-    "module.students": "students",
+    ("module.academics",): ["curriculum"],
+    ("module.examinations",): ["grading_scale"],
+    ("module.timetable",): ["periods"],
+    ("module.fees_finance",): ["fee_heads", "fee_structures"],
+    ("module.hr", "module.attendance"): ["leave_types"],
+    ("module.staff",): ["staff_invites"],
+    ("module.students",): ["students", "guardians"],
 }
-ALL_STEPS = [*STRUCTURE_STEPS, "fee_structures", "staff_invites", "students", "go_live"]
+SKIPPABLE_STEPS = [step for steps in MODULE_STEPS.values() for step in steps]
+ALL_STEPS = [*STRUCTURE_STEPS, *SKIPPABLE_STEPS, "go_live"]
 
 
 def set_modules(tenant, *, enabled: bool) -> None:
-    for key in MODULE_STEPS:
-        (enable_feature if enabled else disable_feature)(tenant, key)
+    for modules in MODULE_STEPS:
+        for key in modules:
+            (enable_feature if enabled else disable_feature)(tenant, key)
+
+
+def enroll(tenant, *, enrollment_status: str = EnrollmentStatus.ACTIVE, **student_fields):
+    """A student with one enrollment, in a new campus, session, class and section."""
+    with tenant_context(tenant.id):
+        campus = CampusFactory(tenant=tenant)
+        school_class = ClassFactory(tenant=tenant)
+        student = StudentFactory(tenant=tenant, campus=campus, **student_fields)
+        StudentEnrollmentFactory(
+            tenant=tenant,
+            student=student,
+            academic_session=AcademicSessionFactory(tenant=tenant),
+            school_class=school_class,
+            section=SectionFactory(tenant=tenant, school_class=school_class, campus=campus),
+            status=enrollment_status,
+        )
+    return student
 
 
 def build_setup(tenant, *, session_status: str = SessionStatus.PLANNED):
@@ -105,21 +140,11 @@ class OnboardingProgressTests(OnboardingTestCase):
         # A step that counts rows reports 0; the profile and go-live steps carry no count.
         self.assertEqual(
             counts,
-            {
-                "profile": None,
-                "campuses": 0,
-                "academic_session": 0,
-                "classes": 0,
-                "subjects": 0,
-                "fee_structures": 0,
-                "staff_invites": 0,
-                "students": 0,
-                "go_live": None,
-            },
+            {step: None if step in ("profile", "go_live") else 0 for step in ALL_STEPS},
         )
         self.assertNotIn("count", data["steps"][0])
         skippable = {step["key"] for step in data["steps"] if step["skippable"]}
-        self.assertEqual(skippable, {"fee_structures", "staff_invites", "students"})
+        self.assertEqual(skippable, set(SKIPPABLE_STEPS))
 
     def test_session_step_done_before_classes_exist(self) -> None:
         with tenant_context(self.tenant.id):
@@ -182,9 +207,10 @@ class OnboardingProgressTests(OnboardingTestCase):
             FeeStructureFactory(
                 tenant=self.tenant, academic_session=session, status=FeeStructureStatus.ACTIVE
             )
-            campus = CampusFactory(tenant=self.tenant)
-            StudentFactory(tenant=self.tenant, campus=campus)
-            StudentFactory(tenant=self.tenant, campus=campus, deleted_at=timezone.now())
+            CampusFactory(tenant=self.tenant)
+            FeeHeadFactory(tenant=self.tenant, ledger_account__tenant=self.tenant, is_active=False)
+            LeaveType.objects.create(tenant=self.tenant, name="Sick", code="SICK")
+            LeaveType.objects.create(tenant=self.tenant, name="Old", code="OLD", is_active=False)
 
         counts = {step["key"]: step.get("count") for step in self.progress()["steps"]}
 
@@ -192,8 +218,80 @@ class OnboardingProgressTests(OnboardingTestCase):
         self.assertEqual(counts["classes"], 1)
         self.assertEqual(counts["subjects"], 1)
         self.assertEqual(counts["fee_structures"], 1)
-        self.assertEqual(counts["students"], 1)
+        self.assertEqual(counts["fee_heads"], 0)
+        self.assertEqual(counts["leave_types"], 1)
         self.assertFalse(self.step("go_live")["done"])
+
+    def test_students_count_only_with_an_active_enrollment(self) -> None:
+        enable_feature(self.tenant, "module.students")
+        with tenant_context(self.tenant.id):
+            StudentFactory(tenant=self.tenant, campus=CampusFactory(tenant=self.tenant))
+        enroll(self.tenant, enrollment_status=EnrollmentStatus.WITHDRAWN)
+        enroll(self.tenant, deleted_at=timezone.now())
+
+        step = self.step("students")
+        self.assertFalse(step["done"])
+        self.assertEqual(step["count"], 0)
+
+        enroll(self.tenant)
+        step = self.step("students")
+        self.assertTrue(step["done"])
+        self.assertEqual(step["count"], 1)
+
+    def test_guardians_count_once_each_and_only_when_linked(self) -> None:
+        enable_feature(self.tenant, "module.students")
+        with tenant_context(self.tenant.id):
+            campus = CampusFactory(tenant=self.tenant)
+            guardian = GuardianFactory(tenant=self.tenant)
+        self.assertFalse(self.step("guardians")["done"])
+
+        with tenant_context(self.tenant.id):
+            for _ in range(2):
+                StudentGuardianFactory(
+                    tenant=self.tenant,
+                    guardian=guardian,
+                    student=StudentFactory(tenant=self.tenant, campus=campus),
+                )
+        self.assertEqual(self.step("guardians")["count"], 1)
+
+    def test_curriculum_counts_a_session_still_ahead_or_running(self) -> None:
+        enable_feature(self.tenant, "module.academics")
+
+        def add_row(session_status: str) -> None:
+            with tenant_context(self.tenant.id):
+                ClassSubjectFactory(
+                    tenant=self.tenant,
+                    academic_session=AcademicSessionFactory(
+                        tenant=self.tenant, status=session_status
+                    ),
+                    school_class=ClassFactory(tenant=self.tenant),
+                    subject=SubjectFactory(tenant=self.tenant),
+                )
+
+        add_row(SessionStatus.CLOSED)
+        self.assertFalse(self.step("curriculum")["done"])
+        add_row(SessionStatus.PLANNED)
+        self.assertEqual(self.step("curriculum")["count"], 1)
+
+    def test_grading_scale_needs_bands_that_cover_every_percentage(self) -> None:
+        enable_feature(self.tenant, "module.examinations")
+        with tenant_context(self.tenant.id):
+            GradingScaleFactory(tenant=self.tenant)  # no bands: no exam can use it
+        self.assertFalse(self.step("grading_scale")["done"])
+
+        with tenant_context(self.tenant.id):
+            complete_scale(self.tenant)
+        self.assertEqual(self.step("grading_scale")["count"], 1)
+
+    def test_a_break_is_not_a_timetable_period(self) -> None:
+        enable_feature(self.tenant, "module.timetable")
+        with tenant_context(self.tenant.id):
+            PeriodFactory(tenant=self.tenant, sequence=1, is_break=True)
+        self.assertFalse(self.step("periods")["done"])
+
+        with tenant_context(self.tenant.id):
+            PeriodFactory(tenant=self.tenant, sequence=2)
+        self.assertEqual(self.step("periods")["count"], 1)
 
     def test_owner_invitation_does_not_complete_staff_step(self) -> None:
         enable_feature(self.tenant, "module.staff")
@@ -226,15 +324,34 @@ class OnboardingProgressTests(OnboardingTestCase):
         keys = [step["key"] for step in self.progress()["steps"]]
 
         self.assertEqual(keys, [*STRUCTURE_STEPS, "go_live"])
-        for module, step in MODULE_STEPS.items():
-            enable_feature(self.tenant, module)
-            self.assertIn(step, [s["key"] for s in self.progress()["steps"]])
-            disable_feature(self.tenant, module)
+        for modules, steps in MODULE_STEPS.items():
+            with self.subTest(modules=modules):
+                for module in modules:
+                    self.assertEqual(
+                        [step["key"] for step in self.progress()["steps"]],
+                        [*STRUCTURE_STEPS, "go_live"],
+                    )
+                    enable_feature(self.tenant, module)
+                self.assertEqual(
+                    [step["key"] for step in self.progress()["steps"]],
+                    [*STRUCTURE_STEPS, *steps, "go_live"],
+                )
+                for module in modules:
+                    disable_feature(self.tenant, module)
+
+    def test_completed_with_every_optional_module_off(self) -> None:
+        set_modules(self.tenant, enabled=False)
+        build_setup(self.tenant, session_status=SessionStatus.ACTIVE)
+
+        response = self.patch({"confirm": "profile"})
+
+        self.assertTrue(response.json()["data"]["completed"])
 
     def test_completed_when_every_remaining_step_is_done_or_skipped(self) -> None:
         set_modules(self.tenant, enabled=True)
         build_setup(self.tenant, session_status=SessionStatus.ACTIVE)
-        for body in ({"confirm": "profile"}, {"skip": "fee_structures"}, {"skip": "students"}):
+        skips = [{"skip": step} for step in SKIPPABLE_STEPS if step != "staff_invites"]
+        for body in ({"confirm": "profile"}, *skips):
             self.assertEqual(self.patch(body).status_code, status.HTTP_200_OK)
         self.assertFalse(self.progress()["completed"])
 
@@ -256,7 +373,21 @@ class OnboardingProgressTests(OnboardingTestCase):
             FeeStructureFactory(
                 tenant=other, academic_session=session, status=FeeStructureStatus.ACTIVE
             )
-            StudentFactory(tenant=other, campus=CampusFactory(tenant=other))
+            ClassSubjectFactory(
+                tenant=other,
+                academic_session=session,
+                school_class=ClassFactory(tenant=other),
+                subject=SubjectFactory(tenant=other),
+            )
+            complete_scale(other)
+            PeriodFactory(tenant=other)
+            FeeHeadFactory(tenant=other, ledger_account__tenant=other)
+            LeaveType.objects.create(tenant=other, name="Sick", code="SICK")
+        student = enroll(other)
+        with tenant_context(other.id):
+            StudentGuardianFactory(
+                tenant=other, student=student, guardian=GuardianFactory(tenant=other)
+            )
         invite(other, sent_at=timezone.now())
 
         data = self.progress()

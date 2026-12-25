@@ -99,6 +99,8 @@ describe("TenantsSection", () => {
     await user.type(within(dialog).getByLabelText("Subdomain"), "lakeside");
     await user.type(within(dialog).getByLabelText("Contact name"), "Sara Malik");
     await user.type(within(dialog).getByLabelText("Contact email"), "sara@lakeside.test");
+    await user.type(within(dialog).getByLabelText("Timezone"), "Asia/Karachi");
+    await user.type(within(dialog).getByLabelText("Currency"), "pkr");
     await user.click(within(dialog).getByRole("button", { name: "Create school" }));
 
     expect(
@@ -110,7 +112,30 @@ describe("TenantsSection", () => {
       contact_name: "Sara Malik",
       contact_email: "sara@lakeside.test",
       contact_phone: "",
+      timezone: "Asia/Karachi",
+      currency: "PKR",
     });
+  });
+
+  it("asks for the timezone and the currency instead of assuming them", async () => {
+    renderWithProviders(<TenantsSection />);
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole("button", { name: "New school" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByLabelText("Timezone")).toHaveValue("");
+    expect(within(dialog).getByLabelText("Currency")).toHaveValue("");
+    await user.type(within(dialog).getByLabelText("School name"), "Lakeside");
+    await user.type(within(dialog).getByLabelText("Subdomain"), "lakeside");
+    await user.type(within(dialog).getByLabelText("Contact name"), "Sara");
+    await user.type(within(dialog).getByLabelText("Contact email"), "sara@lakeside.test");
+    await user.click(within(dialog).getByRole("button", { name: "Create school" }));
+
+    expect(
+      await within(dialog).findByText("Use a three-letter currency code, such as PKR."),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByLabelText("Timezone")).toHaveAttribute("aria-invalid", "true");
+    expect(platform.createTenant).not.toHaveBeenCalled();
   });
 
   it("refuses a subdomain the server's pattern would refuse, before asking", async () => {
@@ -123,6 +148,8 @@ describe("TenantsSection", () => {
     await user.type(within(dialog).getByLabelText("Subdomain"), "Lake Side!");
     await user.type(within(dialog).getByLabelText("Contact name"), "Sara");
     await user.type(within(dialog).getByLabelText("Contact email"), "sara@lakeside.test");
+    await user.type(within(dialog).getByLabelText("Timezone"), "Asia/Karachi");
+    await user.type(within(dialog).getByLabelText("Currency"), "pkr");
     await user.click(within(dialog).getByRole("button", { name: "Create school" }));
 
     expect(

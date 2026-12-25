@@ -38,8 +38,8 @@ Per-tenant configuration and branding; exactly one row per tenant (multi-tenancy
 | Column | Type | Null | Default | Notes |
 | ------ | ---- | ---- | ------- | ----- |
 | locale | varchar(10) | no | `'en'` | Default tenant locale; additional locales in `settings` |
-| timezone | varchar(50) | no | `'UTC'` | Tenant-configurable, no country assumed |
-| currency | char(3) | no | — | ISO 4217, tenant-configurable |
+| timezone | varchar(50) | no | `'UTC'` | Tenant-configurable, no country assumed; required when a school is created |
+| currency | char(3) | no | — | ISO 4217, tenant-configurable until an amount is recorded ([ADR-0062](../../decisions/0062-explicit-timezone-and-currency.md)) |
 | logo_file_id | uuid | yes | — | FK → files |
 | favicon_file_id | uuid | yes | — | FK → files |
 | branding | jsonb | no | `'{}'` | Colors, fonts — consumed by dashboard theming and website theme |

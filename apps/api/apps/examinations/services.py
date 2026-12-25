@@ -20,6 +20,7 @@ from decimal import Decimal
 from typing import TYPE_CHECKING, Any
 
 from django.db import connection, transaction
+from django.db.models import Prefetch
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 
@@ -45,6 +46,7 @@ from apps.examinations.models import (
     Result,
     ResultOutcome,
     ResultStatus,
+    ScaleType,
     ScheduleStatus,
     _assigned_teaching,
 )
@@ -315,6 +317,68 @@ def set_default_scale(*, scale: GradingScale, actor_id: uuid.UUID | None) -> Gra
         scale.updated_by = actor_id
         scale.save(update_fields=["is_default", "updated_by", "updated_at"])
     return scale
+
+
+# (label, min_percent, max_percent, is_passing). Bounds are inclusive, so the seams sit at the
+# columns' two decimals. A starting point the school edits, not a rule: letters only, no GPA.
+DEFAULT_SCALE_NAME = "Standard letter grades"
+DEFAULT_SCALE_BANDS = (
+    ("A", "80.00", "100.00", True),
+    ("B", "70.00", "79.99", True),
+    ("C", "60.00", "69.99", True),
+    ("D", "50.00", "59.99", True),
+    ("F", "0.00", "49.99", False),
+)
+
+
+@transaction.atomic
+def ensure_default_grading_scale(
+    *, tenant_id: uuid.UUID, actor_id: uuid.UUID | None
+) -> GradingScale | None:
+    """Give the bound school a usable default scale, unless it already has any scale.
+
+    Called by `:provision`, whatever modules are on, so switching Exams on later finds one.
+    """
+    if GradingScale.objects.alive().exists():
+        return None
+    scale = GradingScale.objects.create(
+        tenant_id=tenant_id,
+        name=DEFAULT_SCALE_NAME,
+        scale_type=ScaleType.LETTER,
+        is_default=True,
+        created_by=actor_id,
+        updated_by=actor_id,
+    )
+    GradeBand.objects.bulk_create(
+        GradeBand(
+            tenant_id=tenant_id,
+            grading_scale=scale,
+            label=label,
+            min_percent=Decimal(low),
+            max_percent=Decimal(high),
+            is_passing=passing,
+            sort_order=order,
+            created_by=actor_id,
+            updated_by=actor_id,
+        )
+        for order, (label, low, high, passing) in enumerate(DEFAULT_SCALE_BANDS)
+    )
+    return scale
+
+
+def usable_scale_count() -> int:
+    """How many live scales an exam could use (`assert_scale_usable`)."""
+    count = 0
+    scales = GradingScale.objects.alive().prefetch_related(
+        Prefetch("bands", queryset=GradeBand.objects.alive())
+    )
+    for scale in scales:
+        try:
+            grading.assert_scale_is_complete(list(scale.bands.all()))
+        except DomainRuleViolation:
+            continue
+        count += 1
+    return count
 
 
 def default_scale() -> GradingScale | None:

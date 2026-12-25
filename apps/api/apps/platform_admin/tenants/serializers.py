@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from rest_framework import serializers
 
+from apps.school_organization.fields import CurrencyField, TimezoneField
 from core.tenancy.models import Tenant
 
 
@@ -47,16 +48,24 @@ class TenantCreateSerializer(serializers.Serializer):
         max_length=254, help_text="Where `:provision` invites the school's owner."
     )
     contact_phone = serializers.CharField(max_length=30, required=False, allow_blank=True)
+    timezone = TimezoneField(help_text="IANA name. Asked for: no country is assumed.")
+    currency = CurrencyField(help_text="ISO 4217. Fixed once the school has recorded amounts.")
 
 
 class TenantUpdateSerializer(serializers.Serializer):
-    """`PATCH`: any subset. The service refuses a slug change after `:provision`."""
+    """`PATCH`: any subset. The service refuses a slug change after `:provision`, and a currency
+    change once the school has recorded amounts."""
 
     name = serializers.CharField(max_length=200, required=False)
     slug = serializers.CharField(max_length=63, required=False)
     contact_name = serializers.CharField(max_length=200, required=False)
     contact_email = serializers.EmailField(max_length=254, required=False)
     contact_phone = serializers.CharField(max_length=30, required=False, allow_blank=True)
+    timezone = TimezoneField(required=False)
+    currency = CurrencyField(
+        required=False,
+        help_text="ISO 4217. Fixed (422) once the school has recorded amounts.",
+    )
 
 
 class ProvisionSerializer(serializers.Serializer):

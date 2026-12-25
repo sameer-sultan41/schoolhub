@@ -132,7 +132,7 @@ Approval gate: `school.academic-session.close` is restricted and audited; closin
 - `classes.level` unique per tenant (promotion ladder integrity).
 - Deletion rules: entities with dependents (enrollments, timetable slots, marks, invoices) cannot be deleted — deactivate instead; soft delete allowed only when no references exist.
 - Closed/archived sessions reject writes from transactional modules (enforced at service layer).
-- Timezone must be a valid IANA identifier; currency a valid ISO 4217 code — both tenant-chosen, no default country assumed.
+- Timezone must be a valid IANA identifier; currency a valid ISO 4217 code — both tenant-chosen, no default country assumed. The operator states both when creating the school. The currency can change only until the school has recorded an amount, then a change is a 422 on `currency` ([ADR-0062](../decisions/0062-explicit-timezone-and-currency.md)).
 
 ## 12. Notifications
 
@@ -291,8 +291,8 @@ API enforces either way.
 
 - **Profile & settings** (`features/school/profile/`): name, logo (the shared `PhotoUploadField`,
   now taking the field name, label, accepted types and fallback text), brand colour (hex, with a
-  swatch), timezone, language and currency. The logo is sent only when it changed, and a cleared
-  logo is sent as `null`. The colour's server error, which the API nests under
+  swatch), timezone, language and currency. The logo, timezone, language and
+  currency are sent only when they changed, and a cleared logo is sent as `null`. The colour's server error, which the API nests under
   `branding.primary_color`, lands under the colour input. A rename stales `/auth/me`, which names
   the school. Without `school.settings.update` every control is disabled (the logo picker
   included, so a viewer can't upload) and Save and Remove logo are hidden.

@@ -20742,7 +20742,7 @@ paths:
     patch:
       operationId: platform_tenants_partial_update
       description: '`GET/PATCH /platform/tenants/{tenant_pk}` and its lifecycle colon-actions.'
-      summary: Edit a school's name and contact; its slug only while provisioning
+      summary: Edit a school's details; its slug only while provisioning
       parameters:
       - in: path
         name: tenant_pk
@@ -36767,7 +36767,6 @@ components:
         timezone:
           type: string
           nullable: true
-          description: IANA identifier. Null inherits the tenant timezone.
           maxLength: 64
         head_staff_id:
           type: string
@@ -46569,9 +46568,15 @@ components:
       - academic_session
       - classes
       - subjects
+      - curriculum
+      - grading_scale
+      - periods
+      - fee_heads
       - fee_structures
+      - leave_types
       - staff_invites
       - students
+      - guardians
       - go_live
       type: string
       description: |-
@@ -46580,9 +46585,15 @@ components:
         * `academic_session` - Academic session and terms
         * `classes` - Classes and sections
         * `subjects` - Subjects
+        * `curriculum` - Curriculum
+        * `grading_scale` - Grading scale
+        * `periods` - Timetable periods
+        * `fee_heads` - Fee heads
         * `fee_structures` - Fee structures
+        * `leave_types` - Leave types
         * `staff_invites` - Staff invitations
         * `students` - Students
+        * `guardians` - Parents and guardians
         * `go_live` - Go live
     OrderMatch:
       type: object
@@ -50422,7 +50433,6 @@ components:
         timezone:
           type: string
           nullable: true
-          description: IANA identifier. Null inherits the tenant timezone.
           maxLength: 64
         head_staff_id:
           type: string
@@ -52978,6 +52988,7 @@ components:
           maxLength: 10
         currency:
           type: string
+          description: ISO 4217. Fixed (422) once the school has recorded amounts.
           maxLength: 3
           minLength: 3
     PatchedSection:
@@ -53616,7 +53627,9 @@ components:
           readOnly: true
     PatchedTenantUpdate:
       type: object
-      description: '`PATCH`: any subset. The service refuses a slug change after `:provision`.'
+      description: |-
+        `PATCH`: any subset. The service refuses a slug change after `:provision`, and a currency
+        change once the school has recorded amounts.
       properties:
         name:
           type: string
@@ -53634,6 +53647,14 @@ components:
         contact_phone:
           type: string
           maxLength: 30
+        timezone:
+          type: string
+          maxLength: 64
+        currency:
+          type: string
+          description: ISO 4217. Fixed (422) once the school has recorded amounts.
+          maxLength: 3
+          minLength: 3
     PatchedTerm:
       type: object
       properties:
@@ -62853,11 +62874,22 @@ components:
         contact_phone:
           type: string
           maxLength: 30
+        timezone:
+          type: string
+          description: 'IANA name. Asked for: no country is assumed.'
+          maxLength: 64
+        currency:
+          type: string
+          description: ISO 4217. Fixed once the school has recorded amounts.
+          maxLength: 3
+          minLength: 3
       required:
       - contact_email
       - contact_name
+      - currency
       - name
       - slug
+      - timezone
     TenantFeatureOverride:
       type: object
       properties:
