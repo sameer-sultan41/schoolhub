@@ -7094,7 +7094,7 @@
         "intro": "Enter what you are handing over now. Leave an item blank to issue it later.",
         "owed": "Still owed: {quantity}",
         "quantityInvalid": "Enter a quantity above 0, with up to 2 decimals.",
-        "overOwed": "This is more than is still owed.",
+        "overOwed": "Only {quantity} is still owed.",
         "nothingToIssue": "Enter a quantity for at least one item.",
         "submit": "Issue",
         "submitting": "Issuing",

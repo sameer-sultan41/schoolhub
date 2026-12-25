@@ -107,7 +107,7 @@ describe("the issue form", () => {
   it("refuses more than is owed, and nothing at all", () => {
     const schema = createIssueFormSchema({
       quantityInvalid: "quantityInvalid",
-      overOwed: "overOwed",
+      overOwed: ({ owed, unit }) => `only ${owed} ${unit}`,
       nothingToIssue: "nothingToIssue",
     });
     const issues = (quantity: string) =>
@@ -115,7 +115,7 @@ describe("the issue form", () => {
         .safeParse({ updated_at: REQUEST_VERSION, items: [{ ...LINE, owed: "3.25", quantity }] })
         .error?.issues.map((issue) => issue.message);
 
-    expect(issues("3.26")).toEqual(["overOwed"]);
+    expect(issues("3.26")).toEqual([`only 3.25 ${LINE.unit}`]);
     expect(issues("3.25")).toBeUndefined();
     expect(issues("0")).toEqual(["nothingToIssue"]);
     expect(issues("-1")).toContain("quantityInvalid");
