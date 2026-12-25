@@ -1233,6 +1233,11 @@
 - **Mistake.** Inventory and library both registered `/stock-audits`. Django serves the first match, so one module's list would have answered for the other. Only the equal schema name `StockAudit` stopped the OpenAPI generator; two paths alone raise nothing (inventory's merge of `main`).
 - **Check.** Search `router.register("<path>"` in all of `apps/api/apps`, and in the open pull requests of parallel modules. Put the module's name in front of a general word: `library-members`, `inventory-stock-audits`.
 
+### L252. A loop over several models filters only on columns every one of them has
+
+- **Mistake.** The check that fixes a school's currency filtered `deleted_at` on each model in a list. `LedgerEntry` and `StockMovement` are append-only and have no such column, so every currency change would have answered 500 (new-school defaults, caught in review).
+- **Check.** For a list of models, look up each one's base (`TenantOwnedModel` or `AppendOnlyTenantModel`) before filtering, and write one test per base where only that model has a row.
+
 ## 4. Adding a lesson
 
 1. Number it next (`L14`) and give it a short title that states the rule.

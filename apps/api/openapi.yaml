@@ -36767,6 +36767,7 @@ components:
         timezone:
           type: string
           nullable: true
+          description: IANA identifier. Null inherits the tenant timezone.
           maxLength: 64
         head_staff_id:
           type: string
@@ -50433,6 +50434,7 @@ components:
         timezone:
           type: string
           nullable: true
+          description: IANA identifier. Null inherits the tenant timezone.
           maxLength: 64
         head_staff_id:
           type: string

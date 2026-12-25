@@ -17542,6 +17542,7 @@ export interface components {
             address?: unknown;
             phone?: string | null;
             email?: (string) | null;
+            /** @description IANA identifier. Null inherits the tenant timezone. */
             timezone?: string | null;
             /**
              * Format: uuid
@@ -23929,6 +23930,7 @@ export interface components {
             address?: unknown;
             phone?: string | null;
             email?: (string) | null;
+            /** @description IANA identifier. Null inherits the tenant timezone. */
             timezone?: string | null;
             /**
              * Format: uuid

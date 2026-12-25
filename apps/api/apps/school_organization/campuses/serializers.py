@@ -16,7 +16,12 @@ from apps.school_organization.serializer_helpers import READ_ONLY_FIELDS, normal
 
 
 class CampusSerializer(serializers.ModelSerializer):
-    timezone = TimezoneField(required=False, allow_null=True, allow_blank=True)
+    timezone = TimezoneField(
+        required=False,
+        allow_null=True,
+        allow_blank=True,
+        help_text="IANA identifier. Null inherits the tenant timezone.",
+    )
 
     class Meta:
         model = Campus

@@ -22,7 +22,7 @@ from django.db.models import Count, Func, JSONField, Q, Value
 from django.db.models.fields.json import KT
 from django.utils import timezone
 
-from apps.attendance.models import LeaveType
+from apps.attendance.models import LeaveAppliesTo, LeaveType
 from apps.examinations.services import usable_scale_count
 from apps.fees_finance.models import FeeHead, FeeStructure, FeeStructureStatus
 from apps.school_organization.models import (
@@ -117,7 +117,11 @@ def _fee_head_count() -> int:
 
 
 def _leave_type_count() -> int:
-    return LeaveType.objects.alive().filter(is_active=True).count()
+    return (
+        LeaveType.objects.alive()
+        .filter(is_active=True, applies_to__in=(LeaveAppliesTo.STAFF, LeaveAppliesTo.BOTH))
+        .count()
+    )
 
 
 def _fee_structure_count() -> int:

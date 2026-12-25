@@ -24,6 +24,7 @@ from apps.fees_finance.tests.factories import (
     LedgerAccountFactory,
     fine_head,
 )
+from apps.inventory_assets.models import StockItem
 from apps.inventory_assets.tests import factories as inventory
 from apps.library.tests.factories import make_copy, make_title
 from apps.school_organization.school_settings.currency import RECORDED_MONEY
@@ -182,6 +183,12 @@ class CurrencyChangeTests(SchoolOrganizationAPITestCase):
 
     def test_priced_stock_fixes_it(self) -> None:
         inventory.stock_item(self.tenant, quantity=5, unit_cost="2.00")
+        self.assert_refused()
+
+    def test_a_priced_movement_fixes_it_when_the_item_has_no_cost(self) -> None:
+        inventory.stock_item(self.tenant, quantity=5, unit_cost="2.00")
+        with tenant_context(self.tenant.id):
+            StockItem.objects.update(unit_cost=None)
         self.assert_refused()
 
     def test_fee_setup_does_not_fix_it(self) -> None:

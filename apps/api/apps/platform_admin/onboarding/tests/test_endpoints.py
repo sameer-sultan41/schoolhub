@@ -7,7 +7,7 @@ from datetime import timedelta
 from django.utils import timezone
 from rest_framework import status
 
-from apps.attendance.models import LeaveType
+from apps.attendance.models import LeaveAppliesTo, LeaveType
 from apps.examinations.tests.factories import GradingScaleFactory, complete_scale
 from apps.fees_finance.models import FeeStructureStatus
 from apps.fees_finance.tests.factories import (
@@ -211,6 +211,9 @@ class OnboardingProgressTests(OnboardingTestCase):
             FeeHeadFactory(tenant=self.tenant, ledger_account__tenant=self.tenant, is_active=False)
             LeaveType.objects.create(tenant=self.tenant, name="Sick", code="SICK")
             LeaveType.objects.create(tenant=self.tenant, name="Old", code="OLD", is_active=False)
+            LeaveType.objects.create(
+                tenant=self.tenant, name="Trip", code="TRIP", applies_to=LeaveAppliesTo.STUDENT
+            )
 
         counts = {step["key"]: step.get("count") for step in self.progress()["steps"]}
 

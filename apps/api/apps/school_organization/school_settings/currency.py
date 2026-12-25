@@ -31,6 +31,7 @@ from apps.inventory_assets.models import (
 )
 from apps.library.models import BookCopy, LibraryFine
 from core.api.exceptions import DomainRuleViolation
+from core.tenancy.models import TenantOwnedModel
 
 # Each model holding recorded amounts, and which of its live rows carry one. Commonest first:
 # the check stops at the first match.
@@ -63,7 +64,11 @@ def assert_currency_can_change(*, current: str, new: str) -> None:
     if new == current:
         return
     for model, holds_amount in RECORDED_MONEY:
-        if model._default_manager.filter(holds_amount, deleted_at__isnull=True).exists():
+        rows = model._default_manager.filter(holds_amount)
+        # An append-only table has no `deleted_at`: every row of it counts.
+        if issubclass(model, TenantOwnedModel):
+            rows = rows.filter(deleted_at__isnull=True)
+        if rows.exists():
             raise DomainRuleViolation(
                 {
                     "currency": f"The currency is fixed at {current}: this school already has "

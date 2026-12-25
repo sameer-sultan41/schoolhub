@@ -341,7 +341,7 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md).
     | `periods` | A teaching period exists (breaks don't count) | Yes | `module.timetable` is off |
     | `fee_heads` | An active fee head exists | Yes | `module.fees_finance` is off |
     | `fee_structures` | An active fee structure exists | Yes | `module.fees_finance` is off |
-    | `leave_types` | An active leave type exists | Yes | `module.hr` or `module.attendance` is off |
+    | `leave_types` | An active leave type staff can take exists | Yes | `module.hr` or `module.attendance` is off |
     | `staff_invites` | A **staff** invitation was accepted, or sent and neither revoked nor failed; the owner's own invitation never counts | Yes | `module.staff` is off |
     | `students` | A student has an active enrolment (an import alone enrols nobody) | Yes | `module.students` is off |
     | `guardians` | A guardian is linked to a student | Yes | `module.students` is off |
