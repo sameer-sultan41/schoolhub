@@ -28,6 +28,7 @@ def clock_running_from(moment: datetime.datetime):
     """Run `timezone.now` from ``moment`` at normal speed, for fixtures bound to one school year.
 
     Not frozen, so rows written one after another keep distinct, ordered timestamps.
+    A field declared `default=timezone.now` keeps the real clock: it bound the function at import.
     Returns the patcher; ``start()`` it in ``setUp`` with ``stop`` as a cleanup.
     """
     offset = moment - datetime.datetime.now(datetime.UTC)
