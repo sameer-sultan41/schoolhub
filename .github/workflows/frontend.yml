@@ -61,17 +61,10 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
-    env:
-      # Top of a GitHub stack: merging it merges the whole stack, while `base_ref` still
-      # names its parent branch and the filters below see only its own slice.
-      STACK_TOP: >-
-        ${{ github.event.pull_request.stack != null &&
-        github.event.pull_request.stack.base.ref == 'main' &&
-        github.event.pull_request.stack.position == github.event.pull_request.stack.size }}
     outputs:
-      run_checks: ${{ env.STACK_TOP == 'true' || steps.filter.outputs.frontend == 'true' }}
-      run_app: ${{ env.STACK_TOP == 'true' || (github.base_ref == 'main' && steps.filter.outputs.app == 'true') }}
-      run_images: ${{ env.STACK_TOP == 'true' || (github.base_ref == 'main' && steps.filter.outputs.images == 'true') }}
+      frontend: ${{ steps.filter.outputs.frontend }}
+      app: ${{ steps.filter.outputs.app }}
+      images: ${{ steps.filter.outputs.images }}
     steps:
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         id: filter
@@ -115,7 +108,7 @@ jobs:
     name: Lint · Typecheck
     runs-on: ubuntu-latest
     needs: changes
-    if: github.event_name == 'push' || needs.changes.outputs.run_checks == 'true'
+    if: github.event_name == 'push' || needs.changes.outputs.frontend == 'true'
     steps:
       - uses: actions/checkout@v4
         with:
@@ -168,7 +161,7 @@ jobs:
     name: Test (coverage)
     runs-on: ubuntu-latest
     needs: changes
-    if: github.event_name == 'push' || needs.changes.outputs.run_checks == 'true'
+    if: github.event_name == 'push' || needs.changes.outputs.frontend == 'true'
     steps:
       - uses: actions/checkout@v4
         with:
@@ -203,8 +196,10 @@ jobs:
     name: Build (${{ matrix.app }})
     runs-on: ubuntu-latest
     needs: [verify, changes]
-    # Pushes run everything; a PR runs this into `main` or as the top of a stack (ADR-0068).
-    if: github.event_name == 'push' || needs.changes.outputs.run_app == 'true'
+    # Pushes run everything; a PR runs this only once it targets `main` (ADR-0068).
+    if: >-
+      github.event_name == 'push' ||
+      (github.base_ref == 'main' && needs.changes.outputs.app == 'true')
     strategy:
       fail-fast: false
       matrix:
@@ -253,8 +248,10 @@ jobs:
     name: Website image builds
     runs-on: ubuntu-latest
     needs: [verify, changes]
-    # Pushes run everything; a PR runs this into `main` or as the top of a stack (ADR-0068).
-    if: github.event_name == 'push' || needs.changes.outputs.run_images == 'true'
+    # Pushes run everything; a PR runs this only once it targets `main` (ADR-0068).
+    if: >-
+      github.event_name == 'push' ||
+      (github.base_ref == 'main' && needs.changes.outputs.images == 'true')
     steps:
       - uses: actions/checkout@v4
 
@@ -275,8 +272,10 @@ jobs:
     name: Dashboard image builds
     runs-on: ubuntu-latest
     needs: [verify, changes]
-    # Pushes run everything; a PR runs this into `main` or as the top of a stack (ADR-0068).
-    if: github.event_name == 'push' || needs.changes.outputs.run_images == 'true'
+    # Pushes run everything; a PR runs this only once it targets `main` (ADR-0068).
+    if: >-
+      github.event_name == 'push' ||
+      (github.base_ref == 'main' && needs.changes.outputs.images == 'true')
     steps:
       - uses: actions/checkout@v4
 
@@ -294,8 +293,10 @@ jobs:
     name: E2E (Playwright)
     runs-on: ubuntu-latest
     needs: [verify, changes]
-    # Pushes run everything; a PR runs this into `main` or as the top of a stack (ADR-0068).
-    if: github.event_name == 'push' || needs.changes.outputs.run_app == 'true'
+    # Pushes run everything; a PR runs this only once it targets `main` (ADR-0068).
+    if: >-
+      github.event_name == 'push' ||
+      (github.base_ref == 'main' && needs.changes.outputs.app == 'true')
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
