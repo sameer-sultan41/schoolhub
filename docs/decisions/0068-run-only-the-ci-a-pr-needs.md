@@ -16,7 +16,9 @@ On a pull request:
 - lint, typecheck and unit tests use `turbo run --affected` against the PR's base;
 - build and E2E run only if the PR targets `main` and changes more than unit tests and Markdown;
 - image builds run only if the PR targets `main` and changes what an image build depends on;
-- changing a PR's base to `main` runs the workflow again (`retarget.yml`).
+- changing a PR's base to `main` runs the workflow again (`retarget.yml`);
+- the top PR of a GitHub stack into `main` runs every job, because merging it lands the whole
+  stack and its `base_ref` is still the parent branch.
 
 A push to `main` runs every job with `--force`, so `ci_gate.py` never passes a deploy on a
 replayed or skipped result.
@@ -35,5 +37,9 @@ This reverses the earlier rule that a stacked PR gets the same gate as one targe
   push to `main`, where a failure stops the deploy.
 - It is unproven that GitHub's automatic retarget (after a parent branch is deleted) starts
   `retarget.yml`. If it does not, push a commit or close and reopen the PR.
+- A stack formed, or grown, after the top PR's last run has not run build or E2E there: push,
+  or close and reopen, before merging the stack.
+- Merging a stack partway lands PRs that skipped build and E2E; the push to `main` runs them.
+- A top PR that touches no frontend path does not start the workflow at all.
 - A source change that breaks only a Docker image shows on the push to `main`.
 - `api.yml` is unchanged: the Django suite runs in full.

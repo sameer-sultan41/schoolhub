@@ -58,7 +58,8 @@ Decided in [ADR-0068](../decisions/0068-run-only-the-ci-a-pr-needs.md).
 
 | Event | Lint, typecheck, unit tests | Build and E2E | Image builds |
 | ----- | --------------------------- | ------------- | ------------ |
-| PR into another branch (stacked) | Affected packages | Skipped | Skipped |
+| PR into another branch (below the top of a stack) | Affected packages | Skipped | Skipped |
+| Top PR of a GitHub stack into `main` | Affected packages | Always | Always |
 | PR into `main`, or retargeted to it | Affected packages | If more than tests or Markdown changed | If image inputs changed |
 | Push to `main` | Everything | Always | Always |
 
