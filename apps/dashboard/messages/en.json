@@ -1,7 +1,8 @@
 {
   "app": {
     "name": "SchoolHub",
-    "tagline": "School management, one place"
+    "tagline": "School management, one place",
+    "copyright": "© {year} SchoolHub"
   },
   "nav": {
     "dashboard": "Dashboard",
@@ -68,6 +69,9 @@
     "plannedHint": "{module} is not built yet.",
     "breadcrumb": "Breadcrumb",
     "account": "Account",
+    "darkMode": "Dark mode",
+    "profileLoading": "Loading…",
+    "profileLoadFailed": "We couldn't load your profile.",
     "locale": {
       "label": "Language",
       "en": "English",
@@ -521,7 +525,8 @@
       "inactiveCampus": "{name} (inactive)",
       "fields": {
         "class": "Class",
-        "capacity": "Capacity"
+        "capacity": "Capacity",
+        "classTeacher": "Class teacher"
       },
       "actions": {
         "create": "Add section"
@@ -531,7 +536,11 @@
         "editTitle": "Edit this section",
         "description": "A section name is unique within its class at one campus. Only active classes and campuses are offered.",
         "namePlaceholder": "e.g. A",
-        "capacityHint": "The most students it takes. Leave blank for no limit."
+        "capacityHint": "The most students it takes. Leave blank for no limit.",
+        "classTeacherHint": "Marks this section's attendance and sees its students. Only active teaching staff are offered.",
+        "noTeacher": "No class teacher",
+        "unlistedTeacher": "Current class teacher (not in your staff list)",
+        "teachersLoadError": "The staff list couldn't be loaded, so the class teacher can't be changed now."
       }
     },
     "subjects": {
@@ -2474,7 +2483,7 @@
       "summary": "The bell schedule every week grid is built on: teaching periods, breaks and their times.",
       "break": "Break",
       "teaching": "Teaching",
-      "everyWorkingDay": "Every working day",
+      "everyDay": "Every day",
       "columns": {
         "time": "Time",
         "kind": "Kind",
@@ -2499,10 +2508,10 @@
       "form": {
         "createTitle": "Add a period",
         "editTitle": "Edit this period",
-        "description": "Periods in one day template may not overlap.",
+        "description": "Periods that run on the same weekday may not overlap.",
         "sequenceHint": "The order this period runs in the day, starting at 1.",
         "isBreakHint": "Breaks are never schedulable.",
-        "weekdaysHint": "Leave every box clear to run on the school's normal working days.",
+        "weekdaysHint": "Leave every box clear to run every day. For a different day, such as a short Friday, first tick the usual periods' own days.",
         "sequenceInvalid": "Enter a whole number of at least 1.",
         "endBeforeStart": "The end time must be after the start."
       },
@@ -10682,6 +10691,66 @@
     "impersonation_forbidden": "This can't be done in a support session.",
     "finance_disabled": "Fees and finance is not enabled for your school, so this expense can't be recorded."
   },
+  "notifications": {
+    "bell": "{count, plural, =0 {Notifications} other {Notifications, # unread}}",
+    "title": "Notifications",
+    "emptyTitle": "No notifications",
+    "emptyDescription": "You're all caught up.",
+    "loadError": "We couldn't load your notifications. Please try again.",
+    "markAllRead": "Mark all read",
+    "markingAll": "Marking",
+    "markAllFailed": "We couldn't mark everything read. Please try again.",
+    "markReadFailed": "We couldn't mark that notification read. Open it again to retry.",
+    "unreadBadge": "Unread",
+    "filter": {
+      "label": "Show",
+      "all": "All",
+      "unread": "Unread",
+      "read": "Read"
+    },
+    "categories": {
+      "attendance": "Attendance",
+      "fees": "Fees",
+      "exams": "Exams",
+      "library": "Library",
+      "transport": "Transport",
+      "inventory": "Inventory",
+      "academic": "Academic",
+      "hr": "HR",
+      "general": "General",
+      "emergency": "Emergency"
+    },
+    "priorities": {
+      "normal": "Normal",
+      "high": "High priority",
+      "emergency": "Emergency"
+    }
+  },
+  "account": {
+    "title": "Account",
+    "password": {
+      "title": "Change password",
+      "description": "Use at least {min} characters.",
+      "currentPassword": "Current password",
+      "newPassword": "New password",
+      "confirmPassword": "Confirm new password",
+      "submit": "Change password",
+      "submitting": "Changing",
+      "done": "Password changed.",
+      "failed": "We couldn't change your password. Please try again.",
+      "errors": {
+        "currentRequired": "Enter your current password.",
+        "newTooShort": "The new password must be at least {min} characters.",
+        "confirmMismatch": "The two passwords don't match.",
+        "sameAsCurrent": "Choose a password different from the current one."
+      }
+    }
+  },
+  "notFound": {
+    "title": "Page not found",
+    "description": "This page doesn't exist or is no longer available.",
+    "home": "Go to your home page"
+  },
   "portal": {
     "shell": {
       "title": "Parent portal",
@@ -10857,59 +10926,6 @@
         "general": "General",
         "circular": "Circular",
         "event": "Event"
-      }
-    },
-    "notifications": {
-      "title": "Notifications",
-      "emptyTitle": "No notifications",
-      "emptyDescription": "You're all caught up.",
-      "loadError": "We couldn't load your notifications. Please try again.",
-      "markAllRead": "Mark all read",
-      "markingAll": "Marking",
-      "markAllFailed": "We couldn't mark everything read. Please try again.",
-      "markReadFailed": "We couldn't mark that notification read. Open it again to retry.",
-      "unreadBadge": "Unread",
-      "filter": {
-        "label": "Show",
-        "all": "All",
-        "unread": "Unread",
-        "read": "Read"
-      },
-      "categories": {
-        "attendance": "Attendance",
-        "fees": "Fees",
-        "exams": "Exams",
-        "library": "Library",
-        "transport": "Transport",
-        "inventory": "Inventory",
-        "academic": "Academic",
-        "hr": "HR",
-        "general": "General",
-        "emergency": "Emergency"
-      },
-      "priorities": {
-        "normal": "Normal",
-        "high": "High priority",
-        "emergency": "Emergency"
-      }
-    },
-    "preferences": {
-      "password": {
-        "title": "Change password",
-        "description": "Use at least {min} characters.",
-        "currentPassword": "Current password",
-        "newPassword": "New password",
-        "confirmPassword": "Confirm new password",
-        "submit": "Change password",
-        "submitting": "Changing",
-        "done": "Password changed.",
-        "failed": "We couldn't change your password. Please try again.",
-        "errors": {
-          "currentRequired": "Enter your current password.",
-          "newTooShort": "The new password must be at least {min} characters.",
-          "confirmMismatch": "The two passwords don't match.",
-          "sameAsCurrent": "Choose a password different from the current one."
-        }
       }
     },
     "leave": {

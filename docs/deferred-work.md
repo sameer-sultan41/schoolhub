@@ -11,13 +11,24 @@ either this file or `project-status.md`.
 ## Deliberately NOT done
 
 - **Student and staff actions that read the row before locking it** (found reviewing #275, which fixed staff `:exit`; lessons L203 and L217).
-  - **Audit `before`.** Staff `:invite` (`staff_management/staff/viewset.py`) and student `:withdraw` (`student_management/views.py`) serialize it before their service locks the row, so an edit committed in between is logged as part of the action.
+  - **Audit `before`.** Student `:withdraw` (`student_management/views.py`) serializes it before its service locks the row, so an edit committed in between is logged as part of the action.
   - **Record scope.** Staff `DELETE` locks the row but does not check the caller's scope again, so a staff member moved to another campus at that moment is still deleted.
   - **Contract.** Student `DELETE` can answer 409 while another module has a claim on the student, and the OpenAPI contract does not declare it.
 - **`/student-transfers` is empty for families.** It reads with `students.student.view`, which parents and
   students hold, but `StudentTransfer` does not say what `own` means, so their list is always empty. No
   screen shows it and the module doc promises families nothing here. Add the hook if a family should
   follow a transfer.
+- **Email: what must happen before the first deploy, and later.**
+  - **Choose a mail provider and verify the sending domain.** Production refuses to start without
+    `EMAIL_HOST`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD` and `DEFAULT_FROM_EMAIL`. The two secrets go in
+    Secrets Manager and their ARNs in the Terraform variables. This needs a person.
+  - **Move to Django's `MAILERS` before Django 7.0,** which removes every `EMAIL_*` setting. The two cannot
+    be mixed, so all settings move in one change.
+  - **Nothing picks up a delivery left `queued`.** If Redis is down when a retry is scheduled, its rows stay
+    `queued` and the delivery log never shows a failure. A periodic task that fails old `queued` rows closes it.
+  - **One task sends a whole audience, one message at a time.** A mail server that hangs for the 10-second
+    timeout on each message holds a worker for hours on a 1,000-person announcement. Split the ids into
+    batches in `_dispatch`.
 - **Library, what the catalogue (PR A) and the plan leave out** ([ADR-0045](decisions/0045-library-fines-and-clearance.md), plan `docs/superpowers/plans/2026-12-22-library.md`).
   - **`book_copies.supplier_id`.** The entity spec has it, and the `suppliers` table (inventory-assets) is now on `main`, but the column is not built. Add the nullable foreign key in a library migration.
   - **An invoice for a single fine.** A fine posted to finance is billed on the student's next invoice run, and invoice generation reads only active enrolments. A student who leaves first is never billed for it. This needs a finance feature that invoices one fine.
@@ -303,10 +314,11 @@ either this file or `project-status.md`.
   - **`quota_exceeded` on a school's own screens names no metric.** It shows the generic
     `errors.quota_exceeded`; `meta` carries `{metric, limit, usage}`, which `resolveErrorMessage`
     does not interpolate. A school screen that creates students or staff could say which limit.
-  - **An operator sees the vendor demo menu entries** (Dashboards, Public Profile, My Account)
-    beside the Platform entry, as every signed-in user does today; following Dashboards lands on
-    the staff shell, which sends them back to `/platform`. The console wants its own menu once
-    the demo content goes.
+  - **The sidebar still lists the vendor demo entries** (Public Profile, My Account) for every
+    signed-in user, and an operator sees them and Dashboards beside the Platform entry; following
+    Dashboards lands on the staff shell, which sends them back to `/platform`. The header, user
+    menu and footer no longer carry demo content; `config/menu-config.ts` is next, and the console
+    then wants its own menu.
   - **A signed-in operator at `/login` or `/` takes one extra hop.** The proxy can't tell who is
     signed in (an opaque cookie), so it sends them to `/dashboard`, and `AudienceGate` then
     sends them to `/platform`.
@@ -633,10 +645,22 @@ either this file or `project-status.md`.
     whether that account is still pending, so the staff sheet reads "Resend invitation" for any
     linked account and lets the API's 409 `already_active` say when it is not. A
     `portal_status`-style field on staff would let the sheet show the state up front.
-  - **Staff invites assign no roles from the dashboard.** `:invite` takes `role_ids`, but the
+  - **Staff invites assign no roles from the dashboard.** `:invite` takes `roles`, but the
     dashboard has no role picker or role-management screen yet, so it sends none: a staff member
-    invited from the sheet can sign in but holds no role until one is assigned through the API.
-    Add the picker to the invite (or the role screen) when role management is built.
+    invited from the sheet can sign in but holds no role until one is assigned through the API
+    (`POST /staff/{id}/roles`, ADR-0061). The dashboard half is the PR stacked on that one.
+  - **What the staff roles PR (ADR-0061) left out.**
+    - **Every staff member can read every staff document.** `staff.document.view` is granted to all
+      staff, at the scope of their role, while staff-management.md §11 keeps sensitive documents to
+      the person, HR, the principal and the owner. `custom_fields` is not masked either.
+    - **An exit does not protect the last owner.** `:exit` and `DELETE` on the staff record of a
+      school's only `school_owner` remove the role without the check role changes make.
+    - **Someone may verify their own qualification or document.** `:verify` does not check whose
+      record it is. A role at `assigned` now reaches its holder's own rows, so it applies there too.
+    - **A staff edit, exit or delete still writes personal values to its audit row.** `PATCH`,
+      `:exit` and `DELETE /staff/{id}` store the birth date, address, exit reason and login address
+      (lesson L166);
+      create and `:invite` no longer do.
   - **A student invite to a once-active account asks for an email the server ignores.**
     `StudentInviteRequest.email` is required on every call. A resend to an account nobody has
     activated goes to it (that is how a mistyped address is corrected), but an `inactive`
@@ -752,9 +776,9 @@ either this file or `project-status.md`.
     campus. `AcademicSessionSerializer`, `TermSerializer`, `ClassSerializer`, `SubjectSerializer`
     and `SectionSerializer` each need a validator naming the field, as `ClassSerializer` now has
     for `level`, the one the class form's brief required.
-  - A section's class teacher and default room (`class_teacher_staff_id`, `room_id`) are not on
-    the section form; an edit leaves them as stored, the same as the campus head above. They need
-    a staff picker and a room picker the form does not have yet.
+  - A section's default room (`room_id`) is not on the section form; an edit leaves it as stored.
+    Nothing reads the column yet and `SectionSerializer` does not check that the room exists, so
+    it needs a reader (the timetable grid's first pick) and that check before a picker.
   - A class's sections panel reads one page of the largest size (100) from `/sections?class_id=`;
     a class with more sections than that across every campus would show only the first 100.
   - The dashboard hides Edit on a closed or archived session, but
@@ -985,6 +1009,13 @@ either this file or `project-status.md`.
     PR A's writes are unaffected. The fix is a hook on each, resolving through the same
     teaching the exam hooks read (`examinations.models._assigned_teaching`'s shape), in
     school-organization rather than here.
+    **More lists are empty at `assigned`** (checked 2026-12-26 against every list a `teacher` or
+    `class_teacher` may read, 20 in all): campuses, departments, terms, subjects, houses,
+    designations, the curriculum, teacher allocations, rooms, periods, substitutions, promotions,
+    student transfers, announcements, and the library's titles, copies and categories. So the staff role screen does not suggest `assigned` for teachers
+    (ADR-0061), and a teacher is given scope `all` unless the school chooses otherwise. Suggest it
+    once these lists work at that scope; each needs either a hook or a stated rule that the list is
+    school-wide reference data.
   - **No archive action, and nothing sets `ongoing`.** `ExamStatus` declares `ongoing` and
     `archived`, but no endpoint moves an exam into either: `scheduled` is set by publishing
     the schedule and `marks_entry` by the first mark. The stepper shows `ongoing` as skipped,
@@ -1281,12 +1312,11 @@ either this file or `project-status.md`.
   (`_notify_decision`, `_notify_cancelled` and the assignment one), duplicated table markup between
   the queue and My timetable, `today` captured once in the substitutions table so it goes stale
   past midnight, and the propose fields' repeated placeholder ternaries. None changes behaviour.
-- **The week grid's columns are Monday to Friday, with no way to start a Saturday.** A weekend
-  column appears only once a cell already sits on it (`visibleWeekdays`,
-  `DEFAULT_VISIBLE_WEEKDAYS`), so a six-day school can never place its first Saturday period
-  from the grid, though the API accepts any weekday and a period's `weekdays` can name one.
-  Deriving the columns needs the tenant's working days, which the dashboard doesn't read yet
-  (the settings screen is not built); showing every day a period runs on is the interim.
+- **My timetable and the family's timetable start from Monday to Friday.** A Sunday to Thursday school sees
+  a Friday column marked "Free" there. Families may not read the school calendar, so `/timetables/my`
+  must send the working days.
+- **`Period.weekdays`' help text still says null means the working days.** It means every day. Correct it in
+  the next timetable migration, since changing the text needs one.
 - **The grid shows no weekly-target indicator.** `weekly_periods` on the curriculum and on an
   allocation is not checked by the conflict engine, and the grid doesn't count placed periods
   against it either; a "Mathematics 4 of 5" strip is a client-side follow-up.
@@ -2876,7 +2906,7 @@ or subject)."` in English, with no plural form, so a count of one is ungrammatic
   - **A finished import job keeps the raw file.** The lead import stores the upload, with its personal data, as `content_base64` in `BackgroundJob.payload`, and nothing clears it when the job completes. The follow-up is to drop the content from the payload once the job reaches a final state.
   - **The dashboard copies the lead stage and convert rules.** `services/modules/admissions/leads/leads-constant.ts` and `leads-helper.ts` restate which stages a PATCH may set and which rows may be edited or converted, so a server rule change leaves a button that is refused, or hides one that would work. The fix is server-side: a read-only `allowed_actions` on each lead, as admission decisions carry, kept out of the audit serializer (`LeadAuditSerializer`).
   - **`expire_pending_uploads` takes the oldest 500 per run.** `core/files/tasks.py` reads the oldest `SWEEP_BATCH_SIZE` (500) expired pending uploads per tenant per tick, and a row whose storage delete fails rolls back to pending and stays among the oldest, so 500 rows whose delete keeps failing starve newer rows of the sweep. The follow-up is to skip or back off rows that failed recently (an attempt count or last-attempt column), or to page past them within a run.
-  - **The reports screen offers the register to users who cannot read it.** `GET /reports/admissions-application-register` also needs `admissions.application.view`, but `features/admissions/reports/report-form.tsx` lists all six kinds to every holder of `admissions.report.view`, so a user without the application key picks the register and gets the 403 as a load error. The follow-up is to leave the kind out of the picker without that key.
+  - **The reports screen offers the register to users who cannot read it.** `GET /reports/admissions-application-register` also needs `admissions.application.view`, but `features/admissions/reports/report-form.tsx` lists all six kinds to every holder of `admissions.report.view`, so a user without the application key (only a custom role, since every default report reader holds it) picks the register and gets the 403 as a load error. The follow-up is to leave the kind out of the picker without that key.
 - **Reports show a cashier or approver as an 8-character user id.** The collection by cashier, the
   expense register's approver and the grant register's approver print the id prefix (the full id
   in a tooltip) because the fees screens have no read path that returns a staff member's name.

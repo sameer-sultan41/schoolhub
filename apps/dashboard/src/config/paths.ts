@@ -23,7 +23,12 @@ import { safeNextPath } from "@/lib/safe-next-path";
  * in the URL fragment.
  */
 export const Paths = {
+  /** No page of its own: the proxy sends it to the viewer's home, or to /login. */
+  ROOT: "/",
   DASHBOARD: "/dashboard",
+  /** The signed-in staff member's own inbox and account, reached from the header. */
+  NOTIFICATIONS: "/notifications",
+  ACCOUNT: "/account",
   STUDENTS: "/students",
   /** The directory searched for one student: it has no per-student route. */
   STUDENT_SEARCH: (name: string) => `/students?search=${encodeURIComponent(name)}`,

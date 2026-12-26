@@ -11,11 +11,14 @@ import { FormSelectField } from "@/components/form-select-field";
 import { FormSwitchField } from "@/components/form-switch-field";
 import { FormTextField } from "@/components/form-text-field";
 import { useStructureFormMessages } from "@/features/school/shared/use-structure-form-messages";
+import { useCurrentUser } from "@/hooks/use-current-user";
 import { useFormDialogSubmit } from "@/hooks/use-form-dialog-submit";
 import { useInvalidateModule } from "@/hooks/use-invalidate-module";
-import { useCampuses, useClasses } from "@/hooks/use-reference-data";
+import { useCampuses, useClasses, useTeachingStaffOptions } from "@/hooks/use-reference-data";
+import { hasPermission } from "@/lib/permissions";
 import { Services, type SectionRecord } from "@/services";
 import {
+  NO_CLASS_TEACHER,
   SCHOOL_ORGANIZATION_QUERY_MODULE,
   SECTION_ERROR_FIELDS,
   SECTION_NAME_MAX,
@@ -44,6 +47,9 @@ export interface SectionFormDialogProps {
  * the active ones, as the server refuses an inactive class or campus (`SectionSerializer`); an
  * edited section whose campus was since deactivated still shows it, marked inactive, rather than
  * a blank picker. A blank capacity is unlimited. A server error that names a field shows under it.
+ * The class teacher picker offers the active teaching staff the viewer may see. A stored teacher
+ * outside that list (another campus, or left) stays selected until changed, and the picker is
+ * disabled until the list is read, so a slow or failed read never looks like "no teacher".
  *
  * Mounting contract: the caller mounts this only while it is open, so every open is a fresh
  * form. An edit starts from the row the panel holds, so no prefill lands after mount.
@@ -71,6 +77,19 @@ export function SectionFormDialog({ open, onOpenChange, classId, record }: Secti
     ];
   }, [campusesQuery.data, allCampusesQuery.data, currentCampusId, t]);
 
+  const { data: currentUser } = useCurrentUser();
+  const canPickTeacher = hasPermission(currentUser, "staff.staff.view");
+  const teachersQuery = useTeachingStaffOptions({ enabled: canPickTeacher });
+  const currentTeacherId = record?.class_teacher_staff_id;
+  const teacherOptions = useMemo(() => {
+    const teachers = teachersQuery.data ?? [];
+    if (!currentTeacherId || teachers.some((teacher) => teacher.id === currentTeacherId)) {
+      return teachers;
+    }
+    const name = teachersQuery.isPending ? tCommon("loading") : t("sections.form.unlistedTeacher");
+    return [...teachers, { id: currentTeacherId, name }];
+  }, [teachersQuery.data, teachersQuery.isPending, currentTeacherId, t, tCommon]);
+
   const schema = useMemo(() => createSectionFormSchema(messages), [messages]);
   const form = useForm<SectionFormValues>({
     resolver: zodResolver(schema),
@@ -81,7 +100,7 @@ export function SectionFormDialog({ open, onOpenChange, classId, record }: Secti
     form,
     mutationFn: (values: SectionFormValues) =>
       record
-        ? Services.schoolOrganization.updateSection(record.id, buildSectionInput(values))
+        ? Services.schoolOrganization.updateSection(record.id, buildSectionInput(values, record))
         : Services.schoolOrganization.createSection(buildSectionInput(values)),
     knownFields: SECTION_ERROR_FIELDS,
     onSuccess: () => {
@@ -134,6 +153,27 @@ export function SectionFormDialog({ open, onOpenChange, classId, record }: Secti
           label={t("sections.fields.capacity")}
           description={t("sections.form.capacityHint")}
         />
+        {canPickTeacher && (
+          <FormSelectField
+            form={form}
+            name="class_teacher_staff_id"
+            label={t("sections.fields.classTeacher")}
+            placeholder={loadingOr(t("sections.fields.classTeacher"), teachersQuery.isPending)}
+            options={teacherOptions}
+            disabled={!teachersQuery.data}
+            emptyOption={
+              teachersQuery.data && {
+                value: NO_CLASS_TEACHER,
+                label: t("sections.form.noTeacher"),
+              }
+            }
+            description={
+              teachersQuery.isError && !teachersQuery.data
+                ? t("sections.form.teachersLoadError")
+                : t("sections.form.classTeacherHint")
+            }
+          />
+        )}
       </div>
       <FormSwitchField
         form={form}

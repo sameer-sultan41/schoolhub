@@ -24,7 +24,7 @@ WAITING_LOCKS = """
 
 
 class LockWaitMixin:
-    """Wait for a lock in this test's own database: `pg_locks` covers the whole server (L271)."""
+    """Wait for a lock in this test's own database: `pg_locks` covers the whole server (L272)."""
 
     def wait_until_blocked(self, contending: Future) -> None:
         deadline = time.monotonic() + LOCK_WAIT_SECONDS

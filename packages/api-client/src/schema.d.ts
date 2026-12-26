@@ -13916,6 +13916,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/staff-assignable-roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The roles a school may give its staff, each with the scopes this caller may give it at. */
+        get: operations["staff_assignable_roles_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/staff-attendance": {
         parameters: {
             query?: never;
@@ -14566,6 +14583,51 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/v1/staff/{staff_pk}/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The roles one staff member's account holds. */
+        get: operations["staff_roles_list"];
+        put?: never;
+        /**
+         * Give this staff member a role
+         * @description The roles one staff member's account holds.
+         */
+        post: operations["staff_roles_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/staff/{staff_pk}/roles/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Take a role away from this staff member
+         * @description The roles one staff member's account holds.
+         */
+        delete: operations["staff_roles_destroy"];
+        options?: never;
+        head?: never;
+        /**
+         * Change the record scope of a role this staff member holds
+         * @description The roles one staff member's account holds.
+         */
+        patch: operations["staff_roles_partial_update"];
         trace?: never;
     };
     "/api/v1/stock-adjustments": {
@@ -18987,6 +19049,23 @@ export interface components {
              */
             replace: boolean;
         };
+        /** @description A role this school may give its staff, and what this caller may do with it. */
+        AssignableRole: {
+            /** Format: uuid */
+            readonly id: string;
+            readonly slug: string;
+            readonly name: string;
+            readonly description: string;
+            /** @description The scopes the caller may give this role at; empty when they may not give it. */
+            readonly grantable_scopes: components["schemas"]["AssignableScopeEnum"][];
+        };
+        /**
+         * @description * `all` - Whole school
+         *     * `campus` - One campus
+         *     * `assigned` - Assigned classes and people
+         * @enum {string}
+         */
+        AssignableScopeEnum: "all" | "campus" | "assigned";
         /** @description `POST /application-documents`: a confirmed upload attached to an application. */
         AttachDocument: {
             /** Format: uuid */
@@ -22727,12 +22806,12 @@ export interface components {
             expires_at: string;
         };
         /**
-         * @description ``role_ids`` apply when the account is created or re-invited after an exit;
+         * @description ``roles`` apply when the account is created or re-invited after an exit;
          *
          *     a resend to a pending invitee ignores them (services/invite.py's ``invite_staff``).
          */
         InviteRequest: {
-            role_ids?: string[];
+            roles?: components["schemas"]["StaffRoleGrant"][];
         };
         /** @description `POST /students/{id}:invoice-charges`. */
         InvoiceStudentCharges: {
@@ -24598,6 +24677,17 @@ export interface components {
                 };
             };
         };
+        PaginatedAssignableRoleList: {
+            data?: components["schemas"]["AssignableRole"][];
+            meta?: {
+                pagination?: {
+                    page?: number;
+                    page_size?: number;
+                    total_count?: number;
+                    total_pages?: number;
+                };
+            };
+        };
         PaginatedAttendanceCorrectionList: {
             data?: components["schemas"]["AttendanceCorrection"][];
             meta?: {
@@ -25580,6 +25670,17 @@ export interface components {
                     next_cursor?: string | null;
                     previous_cursor?: string | null;
                     page_size?: number;
+                };
+            };
+        };
+        PaginatedStaffRoleList: {
+            data?: components["schemas"]["StaffRole"][];
+            meta?: {
+                pagination?: {
+                    page?: number;
+                    page_size?: number;
+                    total_count?: number;
+                    total_pages?: number;
                 };
             };
         };
@@ -27330,7 +27431,7 @@ export interface components {
             end_time?: string;
             /** @description Breaks are never schedulable (§5.1). */
             is_break?: boolean;
-            /** @description Applicable weekdays as 0-6; null = the tenant's working days. */
+            /** @description Applicable weekdays as 0-6; null = every day. */
             weekdays?: number[] | null;
             /** Format: date-time */
             readonly created_at?: string;
@@ -27595,6 +27696,12 @@ export interface components {
             /** Format: date-time */
             readonly updated_at?: string;
         };
+        /** @description A record scope as a request states it: always named, with a campus only for `campus`. */
+        PatchedRoleScope: {
+            scope?: components["schemas"]["AssignableScopeEnum"];
+            /** Format: uuid */
+            campus_id?: string | null;
+        };
         /** @description `rooms` — physical rooms, labs and halls (§5.4). */
         PatchedRoom: {
             /** Format: uuid */
@@ -27809,6 +27916,8 @@ export interface components {
             readonly exit_date?: string | null;
             readonly exit_reason?: string | null;
             email?: (string) | null;
+            /** @description The address the linked account signs in with, which does not follow `email`. Null with no account, or when sensitive_fields_visible is false. */
+            readonly login_email?: string | null;
             phone?: string;
             national_id?: string | null;
             /** @description Opt-in website-published bio (§10). */
@@ -27817,6 +27926,8 @@ export interface components {
             show_on_website?: boolean;
             address?: unknown;
             custom_fields?: unknown;
+            /** @description Whether national_id, date_of_birth, address and exit_reason are shown. When false they are null whatever is stored. */
+            readonly sensitive_fields_visible?: boolean;
             /** Format: date-time */
             readonly created_at?: string;
             /** Format: date-time */
@@ -28342,7 +28453,7 @@ export interface components {
             end_time: string;
             /** @description Breaks are never schedulable (§5.1). */
             is_break?: boolean;
-            /** @description Applicable weekdays as 0-6; null = the tenant's working days. */
+            /** @description Applicable weekdays as 0-6; null = every day. */
             weekdays?: number[] | null;
             /** Format: date-time */
             readonly created_at: string;
@@ -29739,6 +29850,14 @@ export interface components {
             remarks?: string;
         };
         /**
+         * @description * `own` - Own records only
+         *     * `assigned` - Assigned classes/sections/subjects
+         *     * `campus` - One campus
+         *     * `all` - Whole tenant
+         * @enum {string}
+         */
+        RecordScopeEnum: "own" | "assigned" | "campus" | "all";
+        /**
          * @description Documents ``RefreshView``'s actual response body for the OpenAPI schema.
          *
          *     Read-only and never instantiated to validate input — ``RefreshView`` builds this
@@ -30612,6 +30731,8 @@ export interface components {
             readonly exit_date: string | null;
             readonly exit_reason: string | null;
             email?: (string) | null;
+            /** @description The address the linked account signs in with, which does not follow `email`. Null with no account, or when sensitive_fields_visible is false. */
+            readonly login_email: string | null;
             phone: string;
             national_id?: string | null;
             /** @description Opt-in website-published bio (§10). */
@@ -30620,6 +30741,8 @@ export interface components {
             show_on_website?: boolean;
             address?: unknown;
             custom_fields?: unknown;
+            /** @description Whether national_id, date_of_birth, address and exit_reason are shown. When false they are null whatever is stored. */
+            readonly sensitive_fields_visible: boolean;
             /** Format: date-time */
             readonly created_at: string;
             /** Format: date-time */
@@ -31151,6 +31274,31 @@ export interface components {
             readonly record: components["schemas"]["StaffAttendance"] | null;
             /** @description Approved leave covers the date, or the record says `on_leave`. */
             readonly on_leave: boolean;
+        };
+        /** @description One role a staff member holds, with its record scope. */
+        StaffRole: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: uuid */
+            readonly role_id: string;
+            readonly role_slug: string;
+            readonly role_name: string;
+            readonly scope: components["schemas"]["RecordScopeEnum"];
+            /** Format: uuid */
+            readonly campus_id: string | null;
+            readonly campus_name: string | null;
+            /** @description Whether the caller may change or remove this role. */
+            readonly can_manage: boolean;
+            /** Format: date-time */
+            readonly created_at: string;
+        };
+        /** @description A role to give, and its record scope. */
+        StaffRoleGrant: {
+            scope: components["schemas"]["AssignableScopeEnum"];
+            /** Format: uuid */
+            campus_id?: string | null;
+            /** Format: uuid */
+            role_id: string;
         };
         /**
          * @description * `teaching` - Teaching
@@ -53038,6 +53186,34 @@ export interface operations {
             };
         };
     };
+    staff_assignable_roles_list: {
+        parameters: {
+            query?: {
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                /** @description A search term. */
+                search?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedAssignableRoleList"];
+                };
+            };
+        };
+    };
     staff_attendance_list: {
         parameters: {
             query?: {
@@ -53875,8 +54051,22 @@ export interface operations {
                     "application/json": components["schemas"]["Staff"];
                 };
             };
+            /** @description A role the caller may not give, or a student's or guardian's */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description email_in_use, already_active, or the staff member has exited */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No email address, or an unknown role */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -53995,6 +54185,175 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["StaffQualification"];
                 };
+            };
+        };
+    };
+    staff_roles_list: {
+        parameters: {
+            query?: {
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                /** @description A search term. */
+                search?: string;
+            };
+            header?: never;
+            path: {
+                staff_pk: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedStaffRoleList"];
+                };
+            };
+        };
+    };
+    staff_roles_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                staff_pk: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffRoleGrant"];
+                "application/x-www-form-urlencoded": components["schemas"]["StaffRoleGrant"];
+                "multipart/form-data": components["schemas"]["StaffRoleGrant"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffRole"];
+                };
+            };
+            /** @description A role the caller may not give, or a student's or guardian's */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description role_already_assigned, own_last_role, last_school_owner, email_in_use, or the staff member has exited */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description An unknown role, or a staff member with no account yet */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    staff_roles_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                staff_pk: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A role the caller may not give, or a student's or guardian's */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description role_already_assigned, own_last_role, last_school_owner, email_in_use, or the staff member has exited */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description An unknown role, or a staff member with no account yet */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    staff_roles_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                staff_pk: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedRoleScope"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedRoleScope"];
+                "multipart/form-data": components["schemas"]["PatchedRoleScope"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffRole"];
+                };
+            };
+            /** @description A role the caller may not give, or a student's or guardian's */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description role_already_assigned, own_last_role, last_school_owner, email_in_use, or the staff member has exited */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description An unknown role, or a staff member with no account yet */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
