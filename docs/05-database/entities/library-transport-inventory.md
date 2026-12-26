@@ -164,18 +164,22 @@ Fleet register with capacity, compliance dates, and operational status.
 
 | Column | Type | Null | Default | Notes |
 | ------ | ---- | ---- | ------- | ----- |
-| registration_no | varchar(50) | NO | — | UNIQUE `(tenant_id, registration_no)` |
+| registration_no | varchar(50) | NO | — | Unique per tenant among live, non-retired rows, ignoring case and spaces |
 | vehicle_type | varchar(15) | NO | — | Enum: `bus`, `van`, `coaster`, `car`, `other` |
 | make_model | varchar(100) | YES | — | |
-| capacity | smallint | NO | — | Seats; caps active route assignments |
+| capacity | smallint | NO | — | Seats, CHECK ≥ 1; caps active route assignments |
 | campus_id | uuid | YES | — | FK → `campuses.id` |
 | ownership | varchar(15) | NO | `'owned'` | Enum: `owned`, `leased`, `contracted` |
 | insurance_expiry | date | YES | — | Alert-driving |
 | fitness_expiry | date | YES | — | Alert-driving |
+| insurance_alert_stage | smallint | YES | — | Reminder already sent for the current date (days before expiry) |
+| fitness_alert_stage | smallint | YES | — | As above, for `fitness_expiry` |
+| registration_file_id | uuid | YES | — | FK → `files.id` (`transport.vehicle-document`) |
+| insurance_file_id | uuid | YES | — | FK → `files.id` (`transport.vehicle-document`) |
 | gps_device_id | varchar(100) | YES | — | Reserved for future tracking integration (module doc §17) |
 | status | varchar(15) | NO | `'active'` | Enum: `active`, `in_maintenance`, `retired` |
 
-Indexes: UNIQUE `(tenant_id, registration_no)`; `(tenant_id, status)`.
+Indexes: UNIQUE `(tenant_id, upper(replace(registration_no, ' ', '')))` where `deleted_at` is null and `status` is not `retired`; `(tenant_id, status)`.
 Relationships: N:1 `campuses`; 1:N `routes` (as current vehicle); 1:N `vehicle_maintenance`.
 
 ### drivers
@@ -186,13 +190,14 @@ Transport staff records (driver/conductor/attendant), linked 1:1 to `staff`.
 | ------ | ---- | ---- | ------- | ----- |
 | staff_id | uuid | NO | — | FK → `staff.id`; UNIQUE `(tenant_id, staff_id)` |
 | transport_role | varchar(10) | NO | `'driver'` | Enum: `driver`, `conductor`, `attendant` |
-| license_no | varchar(50) | NO | — | |
+| license_no | varchar(50) | NO | `''` | Non-empty when `transport_role = driver` (CHECK) |
 | license_type | varchar(50) | YES | — | |
-| license_expiry | date | NO | — | Alert-driving |
+| license_expiry | date | YES | — | Alert-driving; required when `transport_role = driver` (CHECK) |
+| license_alert_stage | smallint | YES | — | Reminder already sent for the current date (days before expiry) |
 | verification_date | date | YES | — | Background/police verification (recommendation) |
 | status | varchar(10) | NO | `'active'` | Enum: `active`, `inactive` |
 
-Indexes: UNIQUE `(tenant_id, staff_id)`; `(tenant_id, license_expiry)`.
+Indexes: UNIQUE `(tenant_id, staff_id)` where `deleted_at` is null; `(tenant_id, license_expiry)`.
 Relationships: N:1 `staff`; 1:N `routes` (as current driver/attendant).
 
 ### routes
@@ -201,17 +206,17 @@ Named routes with current vehicle/driver allocation and shift.
 
 | Column | Type | Null | Default | Notes |
 | ------ | ---- | ---- | ------- | ----- |
-| name | varchar(100) | NO | — | UNIQUE `(tenant_id, name)` |
-| code | varchar(20) | YES | — | Short label for manifests |
+| name | varchar(100) | NO | — | Unique per tenant among live rows |
+| code | varchar(20) | NO | `''` | Short label for manifests |
 | campus_id | uuid | YES | — | FK → `campuses.id` |
 | vehicle_id | uuid | YES | — | FK → `vehicles.id`; current allocation, must be `active` |
 | driver_id | uuid | YES | — | FK → `drivers.id`; current allocation |
 | attendant_id | uuid | YES | — | FK → `drivers.id` (conductor/attendant) |
 | shift | varchar(10) | NO | `'both'` | Enum: `morning`, `afternoon`, `both` |
-| default_fee_amount | numeric(12,2) | YES | — | Route-level fee tier; billed via fees-finance `fee_heads` mapping |
+| default_fee_amount | numeric(12,2) | YES | — | Per month, CHECK ≥ 0. Route-level fee tier; billed via fees-finance `fee_heads` mapping |
 | status | varchar(10) | NO | `'active'` | Enum: `active`, `inactive` |
 
-Indexes: UNIQUE `(tenant_id, name)`; `(tenant_id, vehicle_id)`.
+Indexes: UNIQUE `(tenant_id, name)` where `deleted_at` is null; `(tenant_id, vehicle_id)`.
 Relationships: N:1 `campuses`, `vehicles`, `drivers` (driver + attendant); 1:N `route_stops`; 1:N `student_transport_assignments`.
 
 ### route_stops
@@ -222,14 +227,14 @@ Ordered stops on a route with times, coordinates, and optional fee override.
 | ------ | ---- | ---- | ------- | ----- |
 | route_id | uuid | NO | — | FK → `routes.id` |
 | name | varchar(150) | NO | — | |
-| sequence | smallint | NO | — | UNIQUE `(route_id, sequence)` |
+| sequence | smallint | NO | — | Set by the server; unique per route among live rows |
 | pickup_time | time | YES | — | Local to tenant timezone |
 | drop_time | time | YES | — | |
 | latitude | numeric(9,6) | YES | — | For future tracking/route optimization |
 | longitude | numeric(9,6) | YES | — | |
-| fee_amount | numeric(12,2) | YES | — | Stop-level tier; overrides `routes.default_fee_amount` |
+| fee_amount | numeric(12,2) | YES | — | Per month, CHECK ≥ 0. Stop-level tier; overrides `routes.default_fee_amount` |
 
-Indexes: UNIQUE `(route_id, sequence)`; `(tenant_id, route_id)`.
+Indexes: UNIQUE `(route_id, sequence)` where `deleted_at` is null; `(tenant_id, route_id)`.
 Relationships: N:1 `routes`; referenced by `student_transport_assignments` (pickup/drop).
 
 ### student_transport_assignments
@@ -238,17 +243,22 @@ Session-bound assignment of a student to a route and stop(s); drives transport b
 
 | Column | Type | Null | Default | Notes |
 | ------ | ---- | ---- | ------- | ----- |
-| student_id | uuid | NO | — | FK → `students.id`; partial UNIQUE — one row per student `WHERE status = 'active'` |
+| student_id | uuid | NO | — | FK → `students.id` |
 | route_id | uuid | NO | — | FK → `routes.id` |
 | pickup_stop_id | uuid | NO | — | FK → `route_stops.id`; must belong to `route_id` |
 | drop_stop_id | uuid | YES | — | FK → `route_stops.id`; NULL = same as pickup |
 | academic_session_id | uuid | NO | — | FK → `academic_sessions.id` |
 | start_date | date | NO | — | |
-| end_date | date | YES | — | ≥ start_date; set on withdrawal/change |
-| status | varchar(10) | NO | `'active'` | Enum: `active`, `suspended`, `ended` |
+| end_date | date | YES | — | Last day ridden, CHECK ≥ start_date; NULL = until the session ends |
+| status | varchar(10) | NO | `'active'` | Enum: `pending`, `active`, `rejected`, `ended`. Who rides on a day comes from the dates |
+| replaces_id | uuid | YES | — | FK → `student_transport_assignments.id`; the ride a request takes over from once approved |
+| activated_at | timestamptz | YES | — | When approved, or created if no approval applied. Billing catches up an earlier month only if its invoice is older than this |
+| decided_by | uuid | YES | — | `users.id` of who approved or rejected |
+| decided_at | timestamptz | YES | — | |
+| decision_note | varchar(300) | NO | `''` | Staff only |
 
-Indexes: partial UNIQUE `(tenant_id, student_id) WHERE status = 'active'`; `(tenant_id, route_id, status)`.
-Relationships: N:1 `students`, `routes`, `route_stops` (×2), `academic_sessions`.
+Indexes: two partial UNIQUE on `(tenant_id, student_id, academic_session_id)` where `deleted_at` is null, one for `status` `active` and one for `pending`; `(tenant_id, route_id, status)`; `(tenant_id, student_id)`.
+Relationships: N:1 `students`, `routes`, `route_stops` (×2), `academic_sessions`; 1:N `student_charges` through `source_module = 'transport'` and `source_reference`, one live charge per month. A ride with an invoiced charge cannot be deleted.
 
 ### vehicle_maintenance
 
@@ -256,16 +266,23 @@ Scheduled and reactive maintenance events per vehicle, with cost posting to fina
 
 | Column | Type | Null | Default | Notes |
 | ------ | ---- | ---- | ------- | ----- |
-| vehicle_id | uuid | NO | — | FK → `vehicles.id` |
+| vehicle_id | uuid | NO | — | FK → `vehicles.id`; never changes |
 | maintenance_type | varchar(15) | NO | — | Enum: `service`, `repair`, `inspection`, `tires`, `other` |
-| description | text | YES | — | |
+| description | text | NO | `''` | |
 | scheduled_on | date | YES | — | |
-| performed_on | date | YES | — | |
+| performed_on | date | YES | — | Set on completion; required once `completed` |
+| down_from | date | YES | — | First day off the road; set by `:start` |
+| down_until | date | YES | — | Last day off the road; ≥ `down_from` |
 | odometer_km | integer | YES | — | Feeds cost-per-km reporting |
-| cost | numeric(12,2) | YES | — | |
+| cost | numeric(12,2) | YES | — | Net of tax; ≥ 0 |
+| tax_amount | numeric(12,2) | YES | — | ≥ 0 |
 | supplier_id | uuid | YES | — | FK → `suppliers.id` (workshop) |
-| expense_id | uuid | YES | — | FK → `expenses.id` ([`finance.md`](finance.md)); set on completion, idempotent |
-| next_due_on | date | YES | — | Computed for recurring services |
+| expense_category_id | uuid | YES | — | FK → `expense_categories.id` ([`finance.md`](finance.md)) |
+| payment_method | varchar(20) | NO | `''` | Finance's payment methods |
+| expense_id | uuid | YES | — | FK → `expenses.id` ([`finance.md`](finance.md)), UNIQUE; null when there was no cost or finance was off |
+| repeat_months | smallint | YES | — | Months to the next service |
+| next_due_on | date | YES | — | Set on completion from `repeat_months` |
+| due_notified_for | date | YES | — | The due date the manager was already reminded of |
 | status | varchar(15) | NO | `'scheduled'` | Enum: `scheduled`, `in_progress`, `completed`, `canceled` |
 
 Indexes: `(tenant_id, vehicle_id, status)`; `(tenant_id, next_due_on)`.

@@ -214,7 +214,14 @@ export function buildClassInput(values: ClassFormValues): ClassInput {
 
 /** A new section starts in the class it is added from. */
 export function defaultSectionFormValues(classId: string): SectionFormValues {
-  return { class_id: classId, campus_id: "", name: "", capacity: "", is_active: true };
+  return {
+    class_id: classId,
+    campus_id: "",
+    name: "",
+    capacity: "",
+    class_teacher_staff_id: "",
+    is_active: true,
+  };
 }
 
 export function recordToSectionFormValues(record: SectionRecord): SectionFormValues {
@@ -223,17 +230,29 @@ export function recordToSectionFormValues(record: SectionRecord): SectionFormVal
     campus_id: record.campus_id,
     name: record.name,
     capacity: record.capacity == null ? "" : String(record.capacity),
+    class_teacher_staff_id: record.class_teacher_staff_id ?? "",
     is_active: record.is_active ?? true,
   };
 }
 
-/** A blank capacity is `null`: the section takes any number of students. */
-export function buildSectionInput(values: SectionFormValues): SectionInput {
+/**
+ * A blank capacity is `null`: the section takes any number of students. The class teacher is
+ * sent only when it differs from `record`: the server refuses one who has left the school, which
+ * would otherwise block every other edit to their old section.
+ */
+export function buildSectionInput(
+  values: SectionFormValues,
+  record?: Pick<SectionRecord, "class_teacher_staff_id">,
+): SectionInput {
+  const classTeacherId = values.class_teacher_staff_id || null;
   return {
     class_id: values.class_id,
     campus_id: values.campus_id,
     name: values.name.trim(),
     capacity: values.capacity === "" ? null : Number(values.capacity),
+    ...(classTeacherId !== (record?.class_teacher_staff_id ?? null) && {
+      class_teacher_staff_id: classTeacherId,
+    }),
     is_active: values.is_active,
   };
 }

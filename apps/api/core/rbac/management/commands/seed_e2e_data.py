@@ -379,6 +379,7 @@ E2E_PRINCIPAL_PERMISSIONS = [
     "communication.notice.publish",
     # Admissions §4's decision approver. The drafter may not approve its own decision
     # (`DrafterCannotApprove`), so the live admissions journey approves as this identity.
+    "admissions.application.view",
     "admissions.decision.view",
     "admissions.decision.approve",
     # Certificates §4's approver. Nobody who prepared a document may approve it, so the live
@@ -506,6 +507,13 @@ def e2e_finance_permissions(role: str) -> list[str]:
     return registry.keys_for_role(role)
 
 
+# Transport. Each login holds exactly its default role's registry keys, at `all` scope as in
+# production: the module narrows a driver to their own routes. The fleet, the driver's staff
+# record and the fee head are `seed_e2e_transport`'s. Mirrored in e2e/src/lib/seed-constants.ts.
+E2E_DRIVER_EMAIL = "e2e-driver@schoolhub.test"
+E2E_DRIVER_NAME = ("E2E", "Driver")
+E2E_TRANSPORT_MANAGER_EMAIL = "e2e-transport-manager@schoolhub.test"
+
 E2E_STUDENT_A_NAME = ("E2E", "Student A")
 E2E_STUDENT_B_NAME = ("E2E", "Student B")
 
@@ -557,7 +565,8 @@ class Command(BaseCommand):
         "substitution) the grid and substitution specs need, the examinations "
         "fixtures (exam-staff and assigned-teacher identities, a complete default "
         "grading scale) and the parent-portal fixtures (attendance, an outstanding "
-        "invoice, a published result and a notice for the comms guardian's child), and "
+        "invoice, a published result and a notice for the comms guardian's child), "
+        "both tenants' transport fleets (with a driver and a transport manager login), and "
         "both tenants' live public websites."
     )
 
@@ -739,6 +748,26 @@ class Command(BaseCommand):
                     last_name=last_name,
                 )
 
+        for role_slug, role_name, email, (first_name, last_name) in (
+            ("transport_staff", "Transport Staff", E2E_DRIVER_EMAIL, E2E_DRIVER_NAME),
+            (
+                "transport_manager",
+                "Transport Manager",
+                E2E_TRANSPORT_MANAGER_EMAIL,
+                ("E2E", "Transport Manager"),
+            ),
+        ):
+            ensure_seed_user(
+                tenant,
+                ensure_role_with_permissions(
+                    tenant, role_slug, role_name, registry.keys_for_role(role_slug)
+                ),
+                email=email,
+                password=E2E_ADMIN_PASSWORD,
+                first_name=first_name,
+                last_name=last_name,
+            )
+
         with tenant_context(tenant.id):
             self._ensure_seven_day_week(tenant)
             campus = self._ensure_campus(tenant)
@@ -828,6 +857,7 @@ class Command(BaseCommand):
             self._ensure_admissions_enabled(tenant)
             self._ensure_certificates_enabled(tenant)
             self._ensure_inventory_enabled(tenant)
+            self._ensure_feature_enabled(tenant, "module.transport")
 
         # The grading scale is the examinations module's to write (ADR-0013: `core`
         # imports no app), so it is seeded by that module's own command, by name.
@@ -864,6 +894,8 @@ class Command(BaseCommand):
             # And for certificates: the isolation probes must reach the lookup.
             self._ensure_certificates_enabled(other_tenant)
             self._ensure_inventory_enabled(other_tenant)
+            # And for transport.
+            self._ensure_feature_enabled(other_tenant, "module.transport")
 
         # The parent portal's per-card records for the comms child (attendance, an
         # outstanding invoice, a published result, a notice). They live in the portal app's
@@ -874,6 +906,9 @@ class Command(BaseCommand):
         # The fees dashboard's fee head and draft structure; after the portal's, whose active
         # structure shares the baseline class.
         call_command("seed_e2e_fees", stdout=self.stdout)
+
+        # Both schools' fleets, the driver login's record and the fee head riders are billed under.
+        call_command("seed_e2e_transport", stdout=self.stdout)
 
         self._ensure_platform_operator()
         self._ensure_fresh_school(role)
