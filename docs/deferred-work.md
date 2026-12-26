@@ -10,6 +10,13 @@ either this file or `project-status.md`.
 
 ## Deliberately NOT done
 
+- **Staff exit and teaching, what the check leaves out.**
+  - **No reassignment from the exit screen.** §11 of the module doc asks for "guided reassignment". The
+    refusal names the subjects and sections, and the school changes them on the allocations and timetable
+    screens.
+  - **An allocation saved at the same moment as the exit is not caught.** `create_allocation` reads the
+    teacher's status without locking the staff row, so it can commit just after the exit. Lock the row
+    there, as `inventory_assets` does for an asset.
 - **Student and staff actions that read the row before locking it** (found reviewing #275, which fixed staff `:exit`; lessons L203 and L217).
   - **Audit `before`.** Staff `:invite` (`staff_management/staff/viewset.py`) and student `:withdraw` (`student_management/views.py`) serialize it before their service locks the row, so an edit committed in between is logged as part of the action.
   - **Record scope.** Staff `DELETE` locks the row but does not check the caller's scope again, so a staff member moved to another campus at that moment is still deleted.
