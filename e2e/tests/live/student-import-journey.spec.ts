@@ -99,6 +99,7 @@ test("an imported student is on the register and in an invoice run", async ({
     );
     expect(amna).toHaveLength(1);
     expect(bilal).toEqual(amna);
+    expect(urdu).toHaveLength(1);
     expect(urdu).not.toEqual(amna);
     expect(byName.get(upload.urduStudent)?.admission_number).toBe(upload.admissionNumber);
   });
