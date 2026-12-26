@@ -8,12 +8,11 @@ and receipt cases go through the API or `decide_expense`, as finance's users do.
 from __future__ import annotations
 
 import datetime
-import time
 import uuid
-from concurrent.futures import Future, ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal
 
-from django.db import IntegrityError, connection, connections, transaction
+from django.db import IntegrityError, transaction
 from django.test import TransactionTestCase
 from django.utils import timezone
 from rest_framework import status
@@ -28,6 +27,11 @@ from apps.fees_finance.models import (
     PaymentMethod,
 )
 from apps.fees_finance.tests.base import FEATURE
+from apps.fees_finance.tests.concurrency import (
+    LOCK_WAIT_SECONDS,
+    BlockingMixin,
+    call_in_thread,
+)
 from apps.fees_finance.tests.factories import (
     CampusFactory,
     ExpenseCategoryFactory,
@@ -52,8 +56,6 @@ from core.tenancy.context import tenant_atomic, tenant_context
 SOURCE_MODULE = "inventory_assets"
 # A medical note, which only attendance's own route may sign.
 GATED_PURPOSE = "attendance.leave-attachment"
-LOCK_WAIT_SECONDS = 10
-LOCK_POLL_SECONDS = 0.05
 
 
 def expense_values(**overrides) -> dict:
@@ -471,7 +473,7 @@ class ExpenseReceiptFormTests(ModuleExpenseTestCase):
         self.assertEqual(issue(self.gated.pk.hex), issue(unknown.hex))
 
 
-class SimultaneousModuleExpenseTests(TransactionTestCase):
+class SimultaneousModuleExpenseTests(BlockingMixin, TransactionTestCase):
     """Two first calls for one source, each on its own connection (L30).
 
     `TransactionTestCase`, as in `website_cms/pages/tests/test_concurrency.py`: the second
@@ -499,31 +501,13 @@ class SimultaneousModuleExpenseTests(TransactionTestCase):
             **expense_values(),
         )
 
-    def record_in_thread(self) -> Expense:
-        try:
-            with tenant_atomic(self.tenant.id):
-                return self.record(self.source)
-        finally:
-            connections.close_all()
-
-    def wait_until_blocked(self, contending: Future) -> None:
-        """Poll `pg_locks` until some backend waits on a lock, i.e. the contender is blocked."""
-        deadline = time.monotonic() + LOCK_WAIT_SECONDS
-        while time.monotonic() < deadline:
-            with connection.cursor() as cursor:
-                cursor.execute("SELECT count(*) FROM pg_locks WHERE NOT granted")
-                (waiting,) = cursor.fetchone()
-            if waiting:
-                return
-            self.assertFalse(contending.done(), "the contending call returned without waiting")
-            time.sleep(LOCK_POLL_SECONDS)
-        self.fail("the contending call never waited on a lock")
-
     def test_simultaneous_first_calls_create_one_expense_and_no_number_gap(self) -> None:
         with ThreadPoolExecutor(max_workers=1) as pool:
             with tenant_atomic(self.tenant.id):
                 first = self.record(self.source)
-                contending = pool.submit(self.record_in_thread)
+                contending = pool.submit(
+                    call_in_thread, self.tenant.id, lambda: self.record(self.source)
+                )
                 self.wait_until_blocked(contending)
             second = contending.result(timeout=LOCK_WAIT_SECONDS)
 

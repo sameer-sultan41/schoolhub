@@ -15032,6 +15032,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/student-charges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description `/student-charges`: what other modules charge students by the month (ADR-0052). */
+        get: operations["student_charges_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/student-charges/{id}:waive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description `POST /student-charges/{id}:waive` — forgive a pending charge for good. */
+        post: operations["student_charges_:waive_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/student-documents/{id}": {
         parameters: {
             query?: never;
@@ -15975,6 +16009,23 @@ export interface paths {
          * @description Student master records (module doc §5.1-2).
          */
         post: operations["students_:invite_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/students/{id}:invoice-charges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description ⚿ `POST /students/{id}:invoice-charges` — for a leaver, or after the last run. */
+        post: operations["students_:invoice_charges_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -20693,17 +20744,18 @@ export interface components {
             readonly source_type: components["schemas"]["FeeInvoiceLineSourceEnum"];
             /**
              * Format: uuid
-             * @description The fee_schedules or fines row per source_type. Null for an adjustment.
+             * @description The fee_schedules, fines or student_charges row per source_type. Null for an adjustment.
              */
             readonly source_id: string | null;
         };
         /**
          * @description * `schedule` - Fee schedule
          *     * `fine` - Fine
+         *     * `charge` - Student charge
          *     * `adjustment` - Adjustment
          * @enum {string}
          */
-        FeeInvoiceLineSourceEnum: "schedule" | "fine" | "adjustment";
+        FeeInvoiceLineSourceEnum: "schedule" | "fine" | "charge" | "adjustment";
         /**
          * @description * `draft` - Draft
          *     * `issued` - Issued
@@ -21945,6 +21997,16 @@ export interface components {
          */
         InviteRequest: {
             role_ids?: string[];
+        };
+        /** @description `POST /students/{id}:invoice-charges`. */
+        InvoiceStudentCharges: {
+            /** Format: uuid */
+            academic_session: string;
+            /**
+             * Format: date
+             * @description Any day in the last month to bill.
+             */
+            through: string;
         };
         /** @description A report with no filters. */
         IssuanceExport: {
@@ -24862,6 +24924,16 @@ export interface components {
                 };
             };
         };
+        PaginatedStudentChargeList: {
+            data?: components["schemas"]["StudentCharge"][];
+            meta?: {
+                pagination?: {
+                    next_cursor?: string | null;
+                    previous_cursor?: string | null;
+                    page_size?: number;
+                };
+            };
+        };
         PaginatedStudentDocumentList: {
             data?: components["schemas"]["StudentDocument"][];
             meta?: {
@@ -27278,6 +27350,11 @@ export interface components {
             require_approval?: boolean;
             /** Format: uuid */
             fee_head_id?: string | null;
+            /**
+             * Format: date
+             * @description Any day of the first month to bill. Set to the current month when a fee head is first set; it can be moved but not removed.
+             */
+            billing_starts_on?: string | null;
         };
         PatchedUpdateFine: {
             /** Format: decimal */
@@ -30779,6 +30856,65 @@ export interface components {
             /** Format: date-time */
             readonly updated_at: string;
         };
+        /** @description A month's charge another module raised; it changes only through `:waive` and invoicing. */
+        StudentCharge: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: uuid */
+            readonly student: string;
+            readonly student_name: string;
+            /** Format: uuid */
+            readonly academic_session: string;
+            /** Format: uuid */
+            readonly fee_head: string;
+            readonly fee_head_code: string;
+            /** @description The invoice line's text. */
+            readonly description: string;
+            /**
+             * Format: decimal
+             * @description The full-month price when it was raised.
+             */
+            readonly unit_amount: string;
+            /**
+             * Format: decimal
+             * @description What is billed. Zero when covered.
+             */
+            readonly amount: string;
+            /**
+             * Format: date
+             * @description First day of the month charged.
+             */
+            readonly period_start: string;
+            /**
+             * Format: date
+             * @description Last day charged, in the same month.
+             */
+            readonly period_end: string;
+            /** @description Module that raised this, e.g. `transport`. */
+            readonly source_module: string;
+            /**
+             * Format: uuid
+             * @description Id of the originating record in that module.
+             */
+            readonly source_reference: string;
+            readonly status: components["schemas"]["StudentChargeStatusEnum"];
+            /** Format: uuid */
+            readonly waived_by: string | null;
+            readonly waived_reason: string | null;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+        };
+        /**
+         * @description * `pending` - Pending
+         *     * `invoiced` - Invoiced
+         *     * `canceled` - Canceled
+         *     * `waived` - Waived
+         *     * `covered` - Covered by another charge
+         * @enum {string}
+         */
+        StudentChargeStatusEnum: "pending" | "invoiced" | "canceled" | "waived" | "covered";
         StudentDocument: {
             /** Format: uuid */
             readonly id: string;
@@ -31911,6 +32047,11 @@ export interface components {
              * @description The fee head transport is billed under. Null: riders are not billed.
              */
             readonly fee_head_id: string | null;
+            /**
+             * Format: date
+             * @description First of the first month riders are billed for. Null until a fee head is first set.
+             */
+            readonly billing_starts_on: string | null;
         };
         /** @description `ledger.trial_balance`: every account's debit and credit totals, and their difference. */
         TrialBalanceReportRow: {
@@ -53737,6 +53878,64 @@ export interface operations {
             };
         };
     };
+    student_charges_list: {
+        parameters: {
+            query?: {
+                /** @description The pagination cursor value. */
+                cursor?: string;
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                /** @description A search term. */
+                search?: string;
+                source_module?: string;
+                status?: string;
+                student_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedStudentChargeList"];
+                };
+            };
+        };
+    };
+    "student_charges_:waive_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Waive"];
+                "application/x-www-form-urlencoded": components["schemas"]["Waive"];
+                "multipart/form-data": components["schemas"]["Waive"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudentCharge"];
+                };
+            };
+        };
+    };
     student_documents_retrieve: {
         parameters: {
             query?: never;
@@ -54842,6 +55041,40 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    "students_:invoice_charges_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvoiceStudentCharges"];
+                "application/x-www-form-urlencoded": components["schemas"]["InvoiceStudentCharges"];
+                "multipart/form-data": components["schemas"]["InvoiceStudentCharges"];
+            };
+        };
+        responses: {
+            /** @description Nothing is owed: `data` is null. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeeInvoice"];
+                };
             };
         };
     };

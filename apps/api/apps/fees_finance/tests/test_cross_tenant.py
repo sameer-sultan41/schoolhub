@@ -44,6 +44,7 @@ from apps.fees_finance.models import (
     LedgerEntry,
     PaymentStatus,
     Receipt,
+    StudentChargeStatus,
 )
 from apps.fees_finance.services import ensure_system_accounts
 from apps.fees_finance.tests.base import FEATURE, FeesFinanceAPITestCase
@@ -63,6 +64,7 @@ from apps.fees_finance.tests.factories import (
     LedgerAccountFactory,
     PaymentFactory,
     ScholarshipFactory,
+    StudentChargeFactory,
     StudentFactory,
     TenantFactory,
     enable_feature,
@@ -324,6 +326,42 @@ class FinanceCrossTenantTests(FeesFinanceAPITestCase):
         )
 
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+    def test_cross_tenant_charge_and_student_are_404(self) -> None:
+        with tenant_context(self.other_tenant.id):
+            other_charge = StudentChargeFactory(
+                tenant=self.other_tenant,
+                student=self.other_student,
+                academic_session=self.other_session,
+                fee_head=self.other_head,
+            )
+
+        listed = self.client.get("/api/v1/student-charges")
+        waived = self.client.post(
+            f"/api/v1/student-charges/{other_charge.pk}:waive",
+            {"reason": "Not mine to waive"},
+            format="json",
+        )
+
+        self.assertEqual(listed.json()["data"], [])
+        self.assertEqual(waived.status_code, status.HTTP_404_NOT_FOUND)
+        with tenant_context(self.other_tenant.id):
+            other_charge.refresh_from_db()
+        self.assertEqual(other_charge.status, StudentChargeStatus.PENDING)
+
+        bodies = {
+            "foreign student": (self.other_student.pk, self.session.pk),
+            "foreign session": (self.student.pk, self.other_session.pk),
+        }
+        for name, (student_id, session_id) in bodies.items():
+            with self.subTest(name):
+                response = self.client.post(
+                    f"/api/v1/students/{student_id}:invoice-charges",
+                    {"academic_session": str(session_id), "through": "2026-09-30"},
+                    format="json",
+                    HTTP_IDEMPOTENCY_KEY=f"cross-tenant-{name}",
+                )
+                self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
 
     def test_billing_a_foreign_structure_is_not_found(self) -> None:
         """The structure is named in the *body*, and `:generate` resolves it
