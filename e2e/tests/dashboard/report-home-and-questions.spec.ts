@@ -292,10 +292,9 @@ test.describe("on a phone", () => {
       const question = page.locator('input[maxlength="300"]');
       await question.fill("w".repeat(300));
       await question.press("Enter");
-      const answer = page
-        .getByRole("region")
-        .filter({ has: page.locator(`a[href^="/reports/${METHOD_KEY}?"]`) });
-      await expect(answer.getByRole("alert")).toBeVisible();
+      // Found by its warning: a held-back answer has no link to its report.
+      const answer = page.getByRole("region").filter({ has: page.getByRole("alert") });
+      await expect(answer).toBeVisible();
       await expect(answer).not.toContainText(RAW_KEY, { useInnerText: true });
       if (locale === "ur") {
         for (const text of [METHOD_REPORT, "Last month", "Campus", "Run report"]) {
