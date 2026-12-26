@@ -27995,6 +27995,9 @@ paths:
       responses:
         '204':
           description: No response body
+        '409':
+          description: 'conflict: another module still has a claim on this staff member,
+            such as an unreturned library book or school asset.'
   /api/v1/staff/{id}/history:
     get:
       operationId: staff_history_list
