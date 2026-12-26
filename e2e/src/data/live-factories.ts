@@ -15,7 +15,7 @@ import { env } from "@/env";
  */
 
 /** Compact, effectively-collision-free per-call tag — no dependency on a test's worker index. */
-function uniqueTag(): string {
+export function uniqueTag(): string {
   return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 }
 

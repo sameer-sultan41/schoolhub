@@ -356,7 +356,9 @@ would do: rows ready, problems, rows worth a look and students already here, 100
 on screen and the rest in a CSV download. **Import N students** then sends the same file. Choosing
 another file needs a new check, and so does a page reload, since the file is kept only on the
 screen. A job unfinished after an hour counts as stopped, and the screen offers **Start again**
-(students already added are skipped). It is a drawer on mobile, and "Run in background" keeps the job in a
+(students already added are skipped). The live journey
+`e2e/tests/live/student-import-journey.spec.ts` imports a file, then finds those students on today's
+register and in an invoice run. It is a drawer on mobile, and "Run in background" keeps the job in a
 per-user `sessionStorage` entry so reopening reconnects to it. The directory's card toolbar adds
 a batch "Generate ID cards" action (`StudentIdCardsButton`, gated by `students.id-card.generate`)
 over the rows selected on the current page — every selected row, not only `active` ones, since
