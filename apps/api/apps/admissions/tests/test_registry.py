@@ -57,6 +57,18 @@ class PermissionKeyTests(SimpleTestCase):
             _roles("admissions.application.enroll"), {"school_admin", "admission_staff"}
         )
 
+    def test_every_role_that_works_on_or_decides_an_application_can_read_it(self) -> None:
+        expected = (
+            _roles("admissions.application.create")
+            | _roles("admissions.application.update")
+            | _roles("admissions.application.enroll")
+            | _roles("admissions.decision.approve")
+        )
+        self.assertEqual(_roles("admissions.application.view"), expected)
+        self.assertEqual(
+            _roles("admissions.application.view"), {"admission_staff", "school_admin", "principal"}
+        )
+
     def test_every_campaign_or_report_role_can_read_campaigns(self) -> None:
         expected = (
             _roles("admissions.campaign.create")

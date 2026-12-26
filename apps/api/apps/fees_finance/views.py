@@ -74,6 +74,7 @@ from apps.fees_finance.filters import (
     ReceiptFilterSet,
     RefundFilterSet,
     ScholarshipFilterSet,
+    StudentChargeFilterSet,
     VoucherImportFilterSet,
 )
 from apps.fees_finance.ledger import LedgerLine
@@ -97,6 +98,7 @@ from apps.fees_finance.models import (
     Refund,
     Scholarship,
     ScholarshipStatus,
+    StudentCharge,
     VoucherCollectionImport,
     VoucherProvider,
 )
@@ -127,6 +129,7 @@ from apps.fees_finance.serializers import (
     GenerateInvoicesSerializer,
     InitiatePaymentResultSerializer,
     InitiatePaymentSerializer,
+    InvoiceStudentChargesSerializer,
     IssueVoucherSerializer,
     LedgerAccountSerializer,
     LedgerEntrySerializer,
@@ -143,6 +146,7 @@ from apps.fees_finance.serializers import (
     SavePaymentGatewayAccountSerializer,
     ScholarshipSerializer,
     SettlementImportRequestSerializer,
+    StudentChargeSerializer,
     VoucherCollectionImportSerializer,
     WaiveSerializer,
 )
@@ -150,9 +154,10 @@ from apps.fees_finance.tasks import (
     export_finance_report_task,
     generate_invoices_task,
     import_settlement_file_task,
+    notify_invoice_issued,
     notify_refund_status,
 )
-from apps.school_organization.models import Term
+from apps.school_organization.models import AcademicSession, Term
 from apps.student_management.models import Student
 from apps.student_management.services import STUDENT_SCOPE
 from core.api.exceptions import DomainRuleViolation, ModuleDisabled
@@ -172,7 +177,7 @@ from core.files.services import (
     openly_servable_file,
     servable_file,
 )
-from core.idempotency.services import replay_or_execute
+from core.idempotency.services import replay_or_execute, require_idempotency_key
 from core.integrations.payments.base import GatewayUnavailable, InvalidSignature
 from core.jobs.services import create_job, enqueue_job
 from core.money import ZERO
@@ -894,6 +899,101 @@ class FineViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
         )
         record_audit(request, "update", waived, after={"status": waived.status})
         return ActionResponse.ok(self.get_serializer(waived).data, message="Fine waived.")
+
+
+class StudentChargeViewSet(
+    TenantScopedViewSetMixin, mixins.ListModelMixin, viewsets.GenericViewSet
+):
+    """`/student-charges`: what other modules charge students by the month (ADR-0052)."""
+
+    permission_classes = STAFF_PERMISSIONS
+    queryset = StudentCharge.objects
+    serializer_class = StudentChargeSerializer
+    filterset_class = StudentChargeFilterSet
+    search_fields = ["description", "student__first_name", "student__last_name"]
+    ordering_fields = ["created_at", "period_start", "amount"]
+    scope_campus_field = "student__campus_id"
+    required_feature = FEATURE
+    required_permission = "fees.charge.view"
+    required_permission_map = {"waive": "fees.charge.waive"}
+    http_method_names = ["get", "post", "head", "options"]
+
+    def get_queryset(self):
+        return super().get_queryset().select_related("student", "fee_head")
+
+    @extend_schema(request=WaiveSerializer, responses={200: StudentChargeSerializer})
+    def waive(self, request: Request, pk: str | None = None) -> Response:
+        """`POST /student-charges/{id}:waive` — forgive a pending charge for good."""
+        serializer = WaiveSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        charge = self.get_object()
+        before = self.get_serializer(charge).data
+
+        waived = services.waive_student_charge(
+            charge=charge,
+            reason=serializer.validated_data["reason"],
+            actor_id=request.user.pk,
+        )
+        after = self.get_serializer(waived).data
+        record_audit(request, "update", waived, before=before, after=after)
+        return ActionResponse.ok(after, message="Charge waived.")
+
+
+class StudentChargeInvoiceViewSet(TenantScopedViewSetMixin, viewsets.GenericViewSet):
+    """`/students/{id}:invoice-charges`: bill one student's charges without waiting for a run."""
+
+    permission_classes = STAFF_PERMISSIONS
+    queryset = Student.objects
+    serializer_class = InvoiceStudentChargesSerializer
+    scope_own_field = STUDENT_SCOPE["own_field"]
+    scope_campus_field = STUDENT_SCOPE["campus_field"]
+    scope_campus_allows_null = STUDENT_SCOPE["campus_allows_null"]
+    required_feature = FEATURE
+    required_permission = services.INVOICE_VIEW_KEY
+    required_permission_map = {"invoice_charges": "fees.invoice.create"}
+    http_method_names = ["post", "options"]
+
+    @extend_schema(
+        request=InvoiceStudentChargesSerializer,
+        responses={
+            200: OpenApiResponse(description="Nothing is owed: `data` is null."),
+            201: FeeInvoiceSerializer,
+        },
+    )
+    def invoice_charges(self, request: Request, pk: str | None = None) -> Response:
+        """⚿ `POST /students/{id}:invoice-charges` — for a leaver, or after the last run."""
+        key = require_idempotency_key(request)
+        serializer = InvoiceStudentChargesSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        payload = serializer.validated_data
+        student = self.get_object()
+        session = get_object_or_404(AcademicSession.objects.alive(), pk=payload["academic_session"])
+
+        def execute() -> Response:
+            invoice = services.invoice_student_charges(
+                student_id=student.pk,
+                session_id=session.pk,
+                through=payload["through"],
+                actor_id=request.user.pk,
+            )
+            if invoice is None:
+                return ActionResponse.ok(message="This student has no charges to invoice.")
+            data = FeeInvoiceSerializer(invoice).data
+            record_audit(request, "create", invoice, after=data)
+            transaction.on_commit(
+                lambda: notify_invoice_issued.delay(
+                    tenant_id=str(request.tenant.pk), invoice_id=str(invoice.pk)
+                )
+            )
+            return ActionResponse.ok(data, message="Charges invoiced.", status=201)
+
+        return replay_or_execute(
+            tenant_id=request.tenant.pk,
+            key=key,
+            endpoint=f"students:invoice-charges:{student.pk}",
+            request_data=request.data,
+            execute=execute,
+        )
 
 
 class PaymentViewSet(

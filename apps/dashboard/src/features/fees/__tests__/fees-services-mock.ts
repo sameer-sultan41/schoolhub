@@ -34,6 +34,7 @@ export function feesServicesMock() {
     discounts: ["listDiscounts", "createDiscount", "revokeDiscount"],
     scholarships: ["listScholarships", "createScholarship", "updateScholarship"],
     fines: ["listFines", "createFine", "waiveFine"],
+    studentCharges: ["listStudentCharges", "waiveStudentCharge", "invoiceStudentCharges"],
     payments: ["listPayments", "recordPayment"],
     receipts: ["listReceipts", "downloadReceipt"],
     vouchers: ["listVouchers", "downloadVoucher", "issueVoucher", "voidVoucher"],

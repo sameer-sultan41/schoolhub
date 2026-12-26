@@ -13,7 +13,7 @@ export interface PeriodPageQuery {
   isBreak?: boolean;
 }
 
-/** A null `campusId` is "every campus"; a null `weekdays` is the tenant's working days. */
+/** A null `campusId` is "every campus"; a null `weekdays` is every day. */
 export interface PeriodInput {
   campusId: string | null;
   name: string;

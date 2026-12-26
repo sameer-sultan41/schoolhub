@@ -23,7 +23,12 @@ import { safeNextPath } from "@/lib/safe-next-path";
  * in the URL fragment.
  */
 export const Paths = {
+  /** No page of its own: the proxy sends it to the viewer's home, or to /login. */
+  ROOT: "/",
   DASHBOARD: "/dashboard",
+  /** The signed-in staff member's own inbox and account, reached from the header. */
+  NOTIFICATIONS: "/notifications",
+  ACCOUNT: "/account",
   STUDENTS: "/students",
   /** The directory searched for one student: it has no per-student route. */
   STUDENT_SEARCH: (name: string) => `/students?search=${encodeURIComponent(name)}`,
@@ -101,6 +106,15 @@ export const Paths = {
   HR_SETTINGS: "/hr/settings",
   HR_REPORTS: "/hr/reports",
   HR_LOP: "/hr/lop",
+  TRANSPORT: "/transport",
+  TRANSPORT_ROUTES: "/transport/routes",
+  TRANSPORT_VEHICLES: "/transport/vehicles",
+  TRANSPORT_DRIVERS: "/transport/drivers",
+  TRANSPORT_ASSIGNMENTS: "/transport/assignments",
+  TRANSPORT_MY_ROUTE: "/transport/my-route",
+  TRANSPORT_MAINTENANCE: "/transport/maintenance",
+  TRANSPORT_REPORTS: "/transport/reports",
+  TRANSPORT_SETTINGS: "/transport/settings",
   COMMUNICATION: "/communication",
   COMMUNICATION_MESSAGES: "/communication/messages",
   COMMUNICATION_ANNOUNCEMENTS: "/communication/announcements",
@@ -123,6 +137,7 @@ export const Paths = {
     `/portal/${studentId}/fees/${invoiceId}`,
   PORTAL_RESULTS: (studentId: string) => `/portal/${studentId}/results`,
   PORTAL_TIMETABLE: (studentId: string) => `/portal/${studentId}/timetable`,
+  PORTAL_TRANSPORT: (studentId: string) => `/portal/${studentId}/transport`,
   PORTAL_LIBRARY: (studentId: string) => `/portal/${studentId}/library`,
   PORTAL_MESSAGES: "/portal/messages",
   PORTAL_NOTICES: "/portal/notices",
@@ -134,6 +149,7 @@ export const Paths = {
   FEES_COUNTER: "/fees/counter",
   FEES_PAYMENTS: "/fees/payments",
   FEES_GRANTS: "/fees/grants",
+  FEES_CHARGES: "/fees/charges",
   FEES_STRUCTURES: "/fees/structures",
   FEES_EXPENSES: "/fees/expenses",
   FEES_LEDGER: "/fees/ledger",
@@ -240,3 +256,6 @@ export const galleryAlbumPath = (albumId: string) => `${Paths.WEBSITE_GALLERY}/$
 
 /** One fee structure's page, under the structures list. */
 export const feeStructurePath = (structureId: string) => `${Paths.FEES_STRUCTURES}/${structureId}`;
+
+/** One transport route's page (its crew and stops), under the routes list. */
+export const transportRoutePath = (routeId: string) => `${Paths.TRANSPORT_ROUTES}/${routeId}`;
