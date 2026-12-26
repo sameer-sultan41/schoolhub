@@ -7,10 +7,10 @@ import { Toolbar, ToolbarHeading } from "@/app/(app)/shell/toolbar";
 import { LoadErrorCard } from "@/components/load-error-card";
 import { SCHOOL_SETTINGS_UPDATE } from "@/features/school/school-permissions";
 import { useCurrentUser } from "@/hooks/use-current-user";
+import { useHolidayCalendar } from "@/hooks/use-holiday-calendar";
 import { resolveErrorMessage } from "@/lib/error-message";
 import { hasPermission } from "@/lib/permissions";
 import { HolidaysCard } from "./holidays-card";
-import { useHolidayCalendar } from "./use-holiday-calendar";
 import { WorkingDaysCard, workingDaysKey } from "./working-days-card";
 
 /**

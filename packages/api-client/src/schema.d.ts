@@ -27431,7 +27431,7 @@ export interface components {
             end_time?: string;
             /** @description Breaks are never schedulable (§5.1). */
             is_break?: boolean;
-            /** @description Applicable weekdays as 0-6; null = the tenant's working days. */
+            /** @description Applicable weekdays as 0-6; null = every day. */
             weekdays?: number[] | null;
             /** Format: date-time */
             readonly created_at?: string;
@@ -28453,7 +28453,7 @@ export interface components {
             end_time: string;
             /** @description Breaks are never schedulable (§5.1). */
             is_break?: boolean;
-            /** @description Applicable weekdays as 0-6; null = the tenant's working days. */
+            /** @description Applicable weekdays as 0-6; null = every day. */
             weekdays?: number[] | null;
             /** Format: date-time */
             readonly created_at: string;

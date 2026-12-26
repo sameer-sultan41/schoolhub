@@ -18,6 +18,17 @@ either this file or `project-status.md`.
   students hold, but `StudentTransfer` does not say what `own` means, so their list is always empty. No
   screen shows it and the module doc promises families nothing here. Add the hook if a family should
   follow a transfer.
+- **Email: what must happen before the first deploy, and later.**
+  - **Choose a mail provider and verify the sending domain.** Production refuses to start without
+    `EMAIL_HOST`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD` and `DEFAULT_FROM_EMAIL`. The two secrets go in
+    Secrets Manager and their ARNs in the Terraform variables. This needs a person.
+  - **Move to Django's `MAILERS` before Django 7.0,** which removes every `EMAIL_*` setting. The two cannot
+    be mixed, so all settings move in one change.
+  - **Nothing picks up a delivery left `queued`.** If Redis is down when a retry is scheduled, its rows stay
+    `queued` and the delivery log never shows a failure. A periodic task that fails old `queued` rows closes it.
+  - **One task sends a whole audience, one message at a time.** A mail server that hangs for the 10-second
+    timeout on each message holds a worker for hours on a 1,000-person announcement. Split the ids into
+    batches in `_dispatch`.
 - **Library, what the catalogue (PR A) and the plan leave out** ([ADR-0045](decisions/0045-library-fines-and-clearance.md), plan `docs/superpowers/plans/2026-12-22-library.md`).
   - **`book_copies.supplier_id`.** The entity spec has it, and the `suppliers` table (inventory-assets) is now on `main`, but the column is not built. Add the nullable foreign key in a library migration.
   - **An invoice for a single fine.** A fine posted to finance is billed on the student's next invoice run, and invoice generation reads only active enrolments. A student who leaves first is never billed for it. This needs a finance feature that invoices one fine.
@@ -303,10 +314,11 @@ either this file or `project-status.md`.
   - **`quota_exceeded` on a school's own screens names no metric.** It shows the generic
     `errors.quota_exceeded`; `meta` carries `{metric, limit, usage}`, which `resolveErrorMessage`
     does not interpolate. A school screen that creates students or staff could say which limit.
-  - **An operator sees the vendor demo menu entries** (Dashboards, Public Profile, My Account)
-    beside the Platform entry, as every signed-in user does today; following Dashboards lands on
-    the staff shell, which sends them back to `/platform`. The console wants its own menu once
-    the demo content goes.
+  - **The sidebar still lists the vendor demo entries** (Public Profile, My Account) for every
+    signed-in user, and an operator sees them and Dashboards beside the Platform entry; following
+    Dashboards lands on the staff shell, which sends them back to `/platform`. The header, user
+    menu and footer no longer carry demo content; `config/menu-config.ts` is next, and the console
+    then wants its own menu.
   - **A signed-in operator at `/login` or `/` takes one extra hop.** The proxy can't tell who is
     signed in (an opaque cookie), so it sends them to `/dashboard`, and `AudienceGate` then
     sends them to `/platform`.
@@ -764,9 +776,9 @@ either this file or `project-status.md`.
     campus. `AcademicSessionSerializer`, `TermSerializer`, `ClassSerializer`, `SubjectSerializer`
     and `SectionSerializer` each need a validator naming the field, as `ClassSerializer` now has
     for `level`, the one the class form's brief required.
-  - A section's class teacher and default room (`class_teacher_staff_id`, `room_id`) are not on
-    the section form; an edit leaves them as stored, the same as the campus head above. They need
-    a staff picker and a room picker the form does not have yet.
+  - A section's default room (`room_id`) is not on the section form; an edit leaves it as stored.
+    Nothing reads the column yet and `SectionSerializer` does not check that the room exists, so
+    it needs a reader (the timetable grid's first pick) and that check before a picker.
   - A class's sections panel reads one page of the largest size (100) from `/sections?class_id=`;
     a class with more sections than that across every campus would show only the first 100.
   - The dashboard hides Edit on a closed or archived session, but
@@ -1300,12 +1312,11 @@ either this file or `project-status.md`.
   (`_notify_decision`, `_notify_cancelled` and the assignment one), duplicated table markup between
   the queue and My timetable, `today` captured once in the substitutions table so it goes stale
   past midnight, and the propose fields' repeated placeholder ternaries. None changes behaviour.
-- **The week grid's columns are Monday to Friday, with no way to start a Saturday.** A weekend
-  column appears only once a cell already sits on it (`visibleWeekdays`,
-  `DEFAULT_VISIBLE_WEEKDAYS`), so a six-day school can never place its first Saturday period
-  from the grid, though the API accepts any weekday and a period's `weekdays` can name one.
-  Deriving the columns needs the tenant's working days, which the dashboard doesn't read yet
-  (the settings screen is not built); showing every day a period runs on is the interim.
+- **My timetable and the family's timetable start from Monday to Friday.** A Sunday to Thursday school sees
+  a Friday column marked "Free" there. Families may not read the school calendar, so `/timetables/my`
+  must send the working days.
+- **`Period.weekdays`' help text still says null means the working days.** It means every day. Correct it in
+  the next timetable migration, since changing the text needs one.
 - **The grid shows no weekly-target indicator.** `weekly_periods` on the curriculum and on an
   allocation is not checked by the conflict engine, and the grid doesn't count placed periods
   against it either; a "Mathematics 4 of 5" strip is a client-side follow-up.
