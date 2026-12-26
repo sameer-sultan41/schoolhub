@@ -59,7 +59,7 @@ export function FormSelectField<TFieldValues extends FieldValues>({
           <Select
             value={field.value === "" && emptyOption ? emptyOption.value : field.value}
             onValueChange={(selected) => {
-              // Radix reports "" when the value changes before its option mounts; no item holds it.
+              // Radix reports "" when a value is set as its options arrive. No option holds "".
               if (selected === "") return;
               const value = selected === emptyOption?.value ? "" : selected;
               field.onChange(value);

@@ -167,6 +167,40 @@ describe("MENU_SIDEBAR's HR group", () => {
   });
 });
 
+describe("MENU_SIDEBAR's Transport group", () => {
+  const transportItems = (...keys: Parameters<typeof buildUser>[0]) =>
+    filterMenuByAccess(MENU_SIDEBAR, buildUser(keys))
+      .find((item) => item.title === "Transport")
+      ?.children?.map((child) => [child.title, child.path]);
+
+  it.each([
+    ["transport.vehicle.view", "Vehicles", Paths.TRANSPORT_VEHICLES],
+    ["transport.driver.view", "Drivers and attendants", Paths.TRANSPORT_DRIVERS],
+    ["transport.assignment.view", "Riders", Paths.TRANSPORT_ASSIGNMENTS],
+    ["transport.maintenance.view", "Vehicle maintenance", Paths.TRANSPORT_MAINTENANCE],
+    ["transport.report.view", "Transport reports", Paths.TRANSPORT_REPORTS],
+    ["transport.settings.view", "Transport settings", Paths.TRANSPORT_SETTINGS],
+  ] as const)("shows only the section %s opens", (key, title, path) => {
+    expect(transportItems(key)).toEqual([[title, path]]);
+  });
+
+  it("puts My route first for a crew member, and leaves it out for whoever sees every route", () => {
+    expect(transportItems("transport.route.view")).toEqual([
+      ["My route", Paths.TRANSPORT_MY_ROUTE],
+      ["Routes", Paths.TRANSPORT_ROUTES],
+    ]);
+    for (const key of ["transport.route.update", "transport.report.view"] as const) {
+      const titles = transportItems("transport.route.view", key)?.map(([title]) => title);
+      expect(titles).toContain("Routes");
+      expect(titles).not.toContain("My route");
+    }
+  });
+
+  it("shows no Transport group to a user with no transport key", () => {
+    expect(transportItems("fees.report.view")).toBeUndefined();
+  });
+});
+
 describe("MENU_SIDEBAR's Library group", () => {
   const libraryGroup = (menu: MenuConfig) => menu.find((item) => item.title === "Library");
 

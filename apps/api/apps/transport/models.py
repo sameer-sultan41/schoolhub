@@ -5,6 +5,7 @@ from __future__ import annotations
 from django.db import models
 from django.db.models.functions import Replace, Upper
 
+from apps.fees_finance.models import PaymentMethod
 from core.tenancy.models import TenantOwnedModel
 
 
@@ -148,6 +149,13 @@ class RouteShift(models.TextChoices):
     BOTH = "both", "Both"
 
 
+class TripShift(models.TextChoices):
+    """One run of a route on a day."""
+
+    MORNING = "morning", "Morning"
+    AFTERNOON = "afternoon", "Afternoon"
+
+
 class RouteStatus(models.TextChoices):
     ACTIVE = "active", "Active"
     INACTIVE = "inactive", "Inactive"
@@ -203,6 +211,9 @@ class Route(TenantOwnedModel):
     def __str__(self) -> str:
         return self.name
 
+    def runs(self, shift: str) -> bool:
+        return self.shift in (RouteShift.BOTH, shift)
+
 
 class RouteStop(TenantOwnedModel):
     """One stop of a route, in order."""
@@ -240,3 +251,193 @@ class RouteStop(TenantOwnedModel):
 
     def __str__(self) -> str:
         return self.name
+
+
+class AssignmentStatus(models.TextChoices):
+    PENDING = "pending", "Pending approval"
+    ACTIVE = "active", "Active"
+    REJECTED = "rejected", "Rejected"
+    ENDED = "ended", "Ended"
+
+
+class StudentTransportAssignment(TenantOwnedModel):
+    """One student's ride on a route for a session, or a request for one.
+
+    Who rides on a day comes from the dates, never from `status`: an ended ride may still have
+    days to run. Read it through `assignments/riders.py`.
+    """
+
+    student = models.ForeignKey(
+        "student_management.Student", on_delete=models.PROTECT, related_name="transport_assignments"
+    )
+    route = models.ForeignKey(Route, on_delete=models.PROTECT, related_name="assignments")
+    pickup_stop = models.ForeignKey(
+        RouteStop, on_delete=models.PROTECT, related_name="pickup_assignments"
+    )
+    drop_stop = models.ForeignKey(
+        RouteStop,
+        on_delete=models.PROTECT,
+        related_name="drop_assignments",
+        null=True,
+        blank=True,
+        help_text="Null: the pickup stop.",
+    )
+    academic_session = models.ForeignKey(
+        "school_organization.AcademicSession", on_delete=models.PROTECT, related_name="+"
+    )
+    start_date = models.DateField()
+    end_date = models.DateField(
+        null=True, blank=True, help_text="Last day ridden. Null: until the session ends."
+    )
+    status = models.CharField(
+        max_length=10, choices=AssignmentStatus.choices, default=AssignmentStatus.ACTIVE
+    )
+    activated_at = models.DateTimeField(
+        null=True, blank=True, help_text="When it was approved, or created if no approval applied."
+    )
+    replaces = models.ForeignKey(
+        "self",
+        on_delete=models.PROTECT,
+        related_name="replacements",
+        null=True,
+        blank=True,
+        help_text="The ride a request takes over from; it runs until the request is approved.",
+    )
+    decided_by = models.UUIDField(null=True, blank=True, help_text="users(id).")
+    decided_at = models.DateTimeField(null=True, blank=True)
+    decision_note = models.CharField(max_length=300, blank=True, default="")
+
+    class Meta:
+        db_table = "student_transport_assignments"
+        ordering = ["-start_date"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["tenant", "student", "academic_session"],
+                condition=models.Q(deleted_at__isnull=True)
+                & models.Q(status=AssignmentStatus.ACTIVE),
+                name="transport_rides_one_active_uniq",
+            ),
+            models.UniqueConstraint(
+                fields=["tenant", "student", "academic_session"],
+                condition=models.Q(deleted_at__isnull=True)
+                & models.Q(status=AssignmentStatus.PENDING),
+                name="transport_rides_one_pending_uniq",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(end_date__isnull=True)
+                | models.Q(end_date__gte=models.F("start_date")),
+                name="transport_assignments_end_after_start",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["tenant", "route", "status"], name="transport_rides_route_idx"),
+            models.Index(fields=["tenant", "student"], name="transport_rides_student_idx"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.student_id} on {self.route_id}"
+
+    @classmethod
+    def filter_owned_by_user(cls, queryset, user):
+        """Record scope `own`: a student's own rides, a guardian's children's."""
+        if user is None or not getattr(user, "is_authenticated", False):
+            return queryset.none()
+        from apps.student_management.models import Student
+
+        visible = Student.filter_owned_by_user(Student.objects.alive(), user)
+        return queryset.filter(student__in=visible)
+
+
+class MaintenanceType(models.TextChoices):
+    SERVICE = "service", "Service"
+    REPAIR = "repair", "Repair"
+    INSPECTION = "inspection", "Inspection"
+    TIRES = "tires", "Tires"
+    OTHER = "other", "Other"
+
+
+class MaintenanceStatus(models.TextChoices):
+    SCHEDULED = "scheduled", "Scheduled"
+    IN_PROGRESS = "in_progress", "In progress"
+    COMPLETED = "completed", "Completed"
+    CANCELED = "canceled", "Canceled"
+
+
+class VehicleMaintenance(TenantOwnedModel):
+    """One service or repair of a vehicle, and what it cost."""
+
+    vehicle = models.ForeignKey(Vehicle, on_delete=models.PROTECT, related_name="maintenance")
+    maintenance_type = models.CharField(max_length=15, choices=MaintenanceType.choices)
+    description = models.TextField(blank=True, default="")
+    supplier = models.ForeignKey(
+        "inventory_assets.Supplier",
+        on_delete=models.PROTECT,
+        related_name="vehicle_maintenance",
+        null=True,
+        blank=True,
+        help_text="The workshop.",
+    )
+    scheduled_on = models.DateField(null=True, blank=True)
+    performed_on = models.DateField(null=True, blank=True)
+    down_from = models.DateField(null=True, blank=True, help_text="First day off the road.")
+    down_until = models.DateField(null=True, blank=True, help_text="Last day off the road.")
+    odometer_km = models.PositiveIntegerField(null=True, blank=True)
+    cost = models.DecimalField(
+        max_digits=12, decimal_places=2, null=True, blank=True, help_text="Net of tax."
+    )
+    tax_amount = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    expense_category = models.ForeignKey(
+        "fees_finance.ExpenseCategory",
+        on_delete=models.PROTECT,
+        related_name="+",
+        null=True,
+        blank=True,
+    )
+    payment_method = models.CharField(
+        max_length=20, choices=PaymentMethod.choices, blank=True, default=""
+    )
+    expense = models.OneToOneField(
+        "fees_finance.Expense",
+        on_delete=models.PROTECT,
+        related_name="+",
+        null=True,
+        blank=True,
+        help_text="Null: no cost, or fees-finance was off when the work was completed.",
+    )
+    repeat_months = models.PositiveSmallIntegerField(
+        null=True, blank=True, help_text="Completing the work sets the next due date this far on."
+    )
+    next_due_on = models.DateField(null=True, blank=True)
+    # The due date the manager was already reminded of; null: none.
+    due_notified_for = models.DateField(null=True, blank=True)
+    status = models.CharField(
+        max_length=15, choices=MaintenanceStatus.choices, default=MaintenanceStatus.SCHEDULED
+    )
+
+    class Meta:
+        db_table = "vehicle_maintenance"
+        ordering = ["-created_at"]
+        constraints = [
+            models.CheckConstraint(
+                condition=(models.Q(cost__isnull=True) | models.Q(cost__gte=0))
+                & (models.Q(tax_amount__isnull=True) | models.Q(tax_amount__gte=0)),
+                name="vehicle_maintenance_cost_not_negative",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(down_until__isnull=True)
+                | models.Q(down_until__gte=models.F("down_from"), down_from__isnull=False),
+                name="vehicle_maintenance_down_dates_ordered",
+            ),
+            models.CheckConstraint(
+                condition=~models.Q(status=MaintenanceStatus.COMPLETED)
+                | models.Q(performed_on__isnull=False),
+                name="vehicle_maintenance_completed_has_date",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["tenant", "vehicle", "status"], name="vehicle_work_status_idx"),
+            models.Index(fields=["tenant", "next_due_on"], name="vehicle_work_next_due_idx"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.maintenance_type} {self.vehicle_id}"
