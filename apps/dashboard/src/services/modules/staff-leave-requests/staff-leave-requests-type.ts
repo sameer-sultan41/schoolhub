@@ -31,6 +31,8 @@ export type StaffLeavePageQuery = {
   ordering?: string;
   status?: StaffLeaveStatus;
   leaveTypeId?: string;
+  /** Only this staff member's requests. */
+  staffId?: string;
   /** Only the caller's own requests (`mine=true`), as My leave lists them. */
   mine?: boolean;
   /** Only the requests whose current step the caller may decide. */
