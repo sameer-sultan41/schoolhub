@@ -2,8 +2,7 @@
 
 from __future__ import annotations
 
-import time
-from concurrent.futures import Future, ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 
 from django.core import mail
@@ -41,6 +40,7 @@ from core.rbac.invitations.services import create_invited_user
 from core.rbac.models import Invitation, RecordScope, User, UserRole
 from core.rbac.tests.link_helpers import LINK_SETTINGS
 from core.tenancy.context import tenant_atomic, tenant_context
+from core.tenancy.tests.concurrency import LOCK_WAIT_SECONDS, LockWaitMixin
 
 STUDENT_VIEW = "students.student.view"
 GUARDIAN_VIEW = "students.guardian.view"
@@ -539,12 +539,8 @@ class PortalDisabledTests(StudentManagementAPITestCase):
         self.assertIsNone(student.user_id)
 
 
-LOCK_WAIT_SECONDS = 10
-LOCK_POLL_SECONDS = 0.05
-
-
 @override_settings(**LINK_SETTINGS)
-class ConcurrentPortalInviteTests(TransactionTestCase):
+class ConcurrentPortalInviteTests(LockWaitMixin, TransactionTestCase):
     """Two invites for one guardian at once (L30), as `core/rbac/tests/test_concurrency.py`.
 
     The first holds its transaction open after creating the account; the second must wait
@@ -562,18 +558,6 @@ class ConcurrentPortalInviteTests(TransactionTestCase):
             self.actor = UserFactory(tenant=self.tenant)
             campus = CampusFactory(tenant=self.tenant)
             self.guardian = linked_guardian(self.tenant, enrolled_student(self.tenant, campus))
-
-    def wait_until_blocked(self, contending: Future) -> None:
-        deadline = time.monotonic() + LOCK_WAIT_SECONDS
-        while time.monotonic() < deadline:
-            with connection.cursor() as cursor:
-                cursor.execute("SELECT count(*) FROM pg_locks WHERE NOT granted")
-                (waiting,) = cursor.fetchone()
-            if waiting:
-                return
-            self.assertFalse(contending.done(), "the contending invite returned without waiting")
-            time.sleep(LOCK_POLL_SECONDS)
-        self.fail("the contending invite never waited on a lock")
 
     def test_concurrent_invites_create_one_user(self) -> None:
         def contender() -> User:
