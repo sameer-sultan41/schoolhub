@@ -10773,7 +10773,7 @@
     "title": "Account",
     "password": {
       "title": "Change password",
-      "description": "Use at least {min} characters.",
+      "description": "Use at least {min} characters. Your other devices will be signed out.",
       "currentPassword": "Current password",
       "newPassword": "New password",
       "confirmPassword": "Confirm new password",

@@ -271,16 +271,20 @@ describe("AuthService", () => {
   });
 
   describe("changePassword", () => {
-    it("POSTs both passwords to the change-password path", async () => {
+    it("POSTs both passwords through the auth proxy, with the refresh cookie", async () => {
       const { changePassword } = await import("../auth-service");
-      mockPost.mockResolvedValueOnce({ data: undefined });
+      const { sessionProxyClient } = await import("@/lib/auth");
+      // Its own mock: the other clients share `mockPost`, and only this one refreshes on a 401.
+      const post = jest.fn().mockResolvedValueOnce({ data: undefined });
+      Object.assign(sessionProxyClient, { post });
 
       await changePassword({ current_password: "old-secret-1", new_password: "new-secret-123" });
 
-      expect(mockPost).toHaveBeenCalledWith("/auth/change-password", {
-        current_password: "old-secret-1",
-        new_password: "new-secret-123",
-      });
+      expect(post).toHaveBeenCalledWith(
+        "/change-password",
+        { current_password: "old-secret-1", new_password: "new-secret-123" },
+        { credentials: "include" },
+      );
     });
   });
 
