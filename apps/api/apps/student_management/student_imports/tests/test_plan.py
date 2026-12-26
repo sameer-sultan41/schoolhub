@@ -382,6 +382,10 @@ class CampusImporterTests(PlanTestCase):
 
 class PlanQueryTests(PlanTestCase):
     def test_planning_uses_the_same_queries_for_5_and_50_rows(self) -> None:
+        with tenant_context(self.tenant.id):
+            self.section.capacity = 50
+            self.section.save(update_fields=["capacity"])
+
         def queries(count: int) -> int:
             rows = [
                 child(f"Child{n}", guardian_first_name=f"Parent{n}", roll_number=str(n))
