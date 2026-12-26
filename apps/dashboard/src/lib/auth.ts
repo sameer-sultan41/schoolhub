@@ -16,7 +16,7 @@ import { getRuntimeConfig } from "./runtime-config";
  *   readable cookie — so an XSS bug cannot exfiltrate a long-lived credential.
  * - The **refresh token** (30 days, rotating) is an HttpOnly SameSite cookie set by the API.
  *   JavaScript never touches it; `credentials: "include"` is what sends it. Login, refresh,
- *   and logout go through this app's own `/api/auth/*` proxy (see AUTH_PROXY_BASE_URL below)
+ *   logout and change-password go through this app's own `/api/auth/*` proxy (see AUTH_PROXY_BASE_URL below)
  *   rather than calling the API directly, so the cookie is always same-origin.
  * - A 401 triggers exactly one refresh, shared across concurrent requests, then the original
  *   request replays. A refresh that comes back 401/403 means the session is over: clear
@@ -24,8 +24,8 @@ import { getRuntimeConfig } from "./runtime-config";
  *   ends it. A refresh that is throttled, 5xx or unreachable means
  *   nothing of the sort — that error propagates and the session is left intact.
  *
- * The same endpoints serve future mobile clients with secure storage instead of a cookie —
- * no web-only shortcut is introduced here.
+ * The same endpoints serve mobile clients, which send and receive the refresh token in JSON
+ * (ADR-0065). This app never does: the API keeps the cookie's token out of every body.
  *
  * This file is transport/session INFRASTRUCTURE only — the `apiClient`/`authProxyClient`
  * instances, the in-memory token store, the 401 handler hook, and the session-cookie
@@ -174,7 +174,7 @@ export function setUnauthorizedHandler(handler: UnauthorizedHandler): void {
 
 /**
  * Same-origin path this app's `proxy.ts` relays to the real API's `/auth/*`. Login, refresh,
- * and logout all read or write the refresh cookie, and must go through this proxy rather
+ * logout and change-password all read or write the refresh cookie, and must go through this proxy rather
  * than a direct cross-origin call to the API — see lib/auth-proxy.ts's header for why a
  * direct call would silently drop the cookie on a tenant subdomain.
  */
@@ -190,6 +190,18 @@ function browserApiBaseUrl(): string {
     throw new Error("apiClient is browser-only; server code calls the API with env.API_BASE_URL");
   }
   return getRuntimeConfig().apiBaseUrl;
+}
+
+/** Any session client's final 401: the session is over. */
+function handleUnauthorized(error: ApiError): void {
+  const impersonated = isImpersonating() || error.code === "impersonation_ended";
+  if (impersonated) {
+    endImpersonatedSession();
+  } else {
+    accessTokenStore.clear();
+    clearSessionCookie();
+  }
+  onUnauthorized(error, { impersonated });
 }
 
 export const apiClient: ApiClient = createApiClient({
@@ -218,16 +230,7 @@ export const apiClient: ApiClient = createApiClient({
     accessTokenStore.set(refreshed.accessToken, refreshed.expiresIn);
     return refreshed.accessToken;
   },
-  onUnauthorized: (error) => {
-    const impersonated = isImpersonating() || error.code === "impersonation_ended";
-    if (impersonated) {
-      endImpersonatedSession();
-    } else {
-      accessTokenStore.clear();
-      clearSessionCookie();
-    }
-    onUnauthorized(error, { impersonated });
-  },
+  onUnauthorized: handleUnauthorized,
 });
 
 /** Only for the cookie-bearing auth endpoints — see AUTH_PROXY_BASE_URL. */
@@ -239,3 +242,14 @@ export const authProxyClient: ApiClient = createApiClient({
 /** For the API's public endpoints: no token, no refresh and no sign-out on a 401, whoever is signed
  * in. Send its requests with `credentials: "omit"`, so no session cookie goes either. */
 export const publicApiClient: ApiClient = createApiClient({ baseUrl: browserApiBaseUrl });
+
+/**
+ * For a signed-in call that must also carry the refresh cookie (change-password): through the
+ * auth proxy, but with `apiClient`'s refresh and its handling of a session that is over.
+ */
+export const sessionProxyClient: ApiClient = createApiClient({
+  baseUrl: AUTH_PROXY_BASE_URL,
+  getAccessToken: () => accessTokenStore.get(),
+  refreshAccessToken: () => apiClient.refresh(),
+  onUnauthorized: handleUnauthorized,
+});

@@ -338,6 +338,12 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md).
 
 ## 20. Implementation notes
 
+**A leaving teacher's allocations (`clearance.py`).** While a staff member has an allocation with no end
+date in a session that is not closed or archived, `POST /staff/{id}:exit` answers 422 and
+`DELETE /staff/{id}` 409. The message counts them and names up to five. Reassigning the subject or
+setting an end date clears it. The check is registered through `staff_management/exit_hooks.py` and is
+skipped while `module.academics` is off.
+
 **File-per-action layout refactor.** `apps/academics` restructured from
 shared `views.py`/`services.py`/`serializers.py`/`filters.py` files into one
 package per resource (`curriculum/`, `teacher_allocations/`,

@@ -21,8 +21,8 @@ import {
  * approved questions only and naming every short section before any job. Whether the server
  * really does is the live lane's (`tests/live/api/exams-question-banks.spec.ts`).
  *
- * Route ownership: `examsQuestionBanksModule` also owns `GET /jobs/:jobId` and
- * `POST /files/:fileAction`, so no spec here registers `jobsModule`.
+ * Route ownership: `examsQuestionBanksModule` also owns `GET /jobs/:jobId`, so no spec here
+ * registers `jobsModule`.
  */
 
 const maths = buildSubject({ name: "Mathematics" });

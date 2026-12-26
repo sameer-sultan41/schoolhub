@@ -179,6 +179,7 @@ MODULE_APPS = [
     "apps.platform_admin",
     "apps.admissions",
     "apps.inventory_assets",
+    "apps.transport",
 ]
 
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + CORE_APPS + MODULE_APPS
@@ -410,6 +411,9 @@ SPECTACULAR_SETTINGS = {
         # The onboarding checklist's step keys, shared by the step's `key` and the PATCH body's
         # `confirm`/`skip`/`unskip`; named so it never takes a bare `KeyEnum`.
         "OnboardingStepKeyEnum": "apps.platform_admin.onboarding.services.OnboardingStepKey",
+        # A role assignment's scope as stored, and the narrower set a school may give a staff role.
+        "RecordScopeEnum": "core.rbac.models.RecordScope",
+        "AssignableScopeEnum": "core.rbac.role_assignments.AssignableScope",
         "PromotionDecisionEnum": "apps.academics.models.PromotionDecision",
         # What is unfinished before a year-end step; its field is a bare `code`.
         "UnfinishedCodeEnum": "apps.school_organization.session_readiness.UnfinishedCode",
@@ -479,6 +483,26 @@ SPECTACULAR_SETTINGS = {
         # sets. Registered as each module PR ships the enum, not all at once —
         # an override pointing at a symbol that does not exist yet fails schema
         # generation rather than deferring gracefully.
+        "VehicleOwnershipEnum": "apps.transport.models.VehicleOwnership",
+        "VehicleStatusEnum": "apps.transport.models.VehicleStatus",
+        # An asset's and a vehicle's maintenance move through the same statuses.
+        "MaintenanceStatusEnum": "apps.transport.models.MaintenanceStatus",
+        "VehicleMaintenanceTypeEnum": "apps.transport.models.MaintenanceType",
+        # A driver's, a route's and a supplier's status have the same choices, and one choice set
+        # can carry only one name.
+        "ActiveStatusEnum": "apps.transport.models.RouteStatus",
+        "RouteShiftEnum": "apps.transport.models.RouteShift",
+        "TripShiftEnum": "apps.transport.models.TripShift",
+        "RouteDelayReasonEnum": "apps.transport.routes.delays.DelayReason",
+        "TransportReconciliationStateEnum": (
+            "apps.transport.reports.reconciliation.ReconciliationState"
+        ),
+        "RouteUncoveredReasonEnum": "apps.transport.routes.allocation.UncoveredReason",
+        "RouteStopWarningEnum": "apps.transport.route_stops.services.StopWarning",
+        "TransportAssignmentStatusEnum": "apps.transport.models.AssignmentStatus",
+        "TransportBulkOutcomeEnum": "apps.transport.assignments.services.BulkResult",
+        "FamilyRideStateEnum": "apps.transport.services.FamilyRideState",
+        "TransportRefusalEnum": "apps.transport.assignments.services.Refusal",
         "ExamStatusEnum": "apps.examinations.models.ExamStatus",
         "ExamTypeEnum": "apps.examinations.models.ExamType",
         "GradingScaleTypeEnum": "apps.examinations.models.ScaleType",
@@ -523,6 +547,7 @@ SPECTACULAR_SETTINGS = {
         "ScholarshipStatusEnum": "apps.fees_finance.models.ScholarshipStatus",
         "FineTypeEnum": "apps.fees_finance.models.FineType",
         "FineStatusEnum": "apps.fees_finance.models.FineStatus",
+        "StudentChargeStatusEnum": "apps.fees_finance.models.StudentChargeStatus",
         "PaymentMethodEnum": "apps.fees_finance.models.PaymentMethod",
         "PaymentStatusEnum": "apps.fees_finance.models.PaymentStatus",
         "RefundStatusEnum": "apps.fees_finance.models.RefundStatus",
@@ -577,7 +602,6 @@ SPECTACULAR_SETTINGS = {
         "CustomDomainStatusEnum": "apps.website_cms.models.CustomDomainStatus",
         "CustomDomainTlsStatusEnum": "apps.website_cms.models.TlsStatus",
         "CustomDomainErrorCodeEnum": "apps.website_cms.models.DomainErrorCode",
-        "SupplierStatusEnum": "apps.inventory_assets.models.SupplierStatus",
         "SupplierTagEnum": "apps.inventory_assets.models.SupplierTag",
         "AssetStatusEnum": "apps.inventory_assets.models.AssetStatus",
         "AssetConditionEnum": "apps.inventory_assets.models.AssetCondition",
@@ -586,7 +610,6 @@ SPECTACULAR_SETTINGS = {
         "AssetAssignmentStatusEnum": "apps.inventory_assets.models.AssignmentStatus",
         "AssetReturnConditionEnum": "apps.inventory_assets.models.ReturnCondition",
         "AssetMaintenanceTypeEnum": "apps.inventory_assets.models.MaintenanceType",
-        "AssetMaintenanceStatusEnum": "apps.inventory_assets.models.MaintenanceStatus",
         "StockAdjustmentKindEnum": "apps.inventory_assets.models.StockAdjustmentKind",
         "StockRequestStatusEnum": "apps.inventory_assets.models.StockRequestStatus",
         "InventoryStockAuditStatusEnum": "apps.inventory_assets.models.StockAuditStatus",
@@ -655,14 +678,13 @@ def redis_settings(host: str, port: int, token: str) -> dict:
     }
 
 
-# Outbound email goes through core.notifications' EmailAdapter, which is a thin
-# wrapper over whatever EMAIL_BACKEND points at — the console backend in dev, a
-# locmem one in tests, and a real provider (SES/Postmark) in prod by configuration
-# alone. `dev.py`/`test.py` set their own backend; the default here stays the
-# console so a misconfigured environment prints mail rather than silently
-# attempting an unauthenticated SMTP connection to localhost.
+# Outbound email goes through core.notifications' EmailAdapter, a thin wrapper over
+# EMAIL_BACKEND: the console in dev, locmem in tests, and the provider's SMTP relay in
+# prod, whose settings `prod.py` requires.
 EMAIL_BACKEND = env("EMAIL_BACKEND", default="django.core.mail.backends.console.EmailBackend")
 DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="no-reply@schoolhub.local")
+# Seconds. Django's default is no limit, so a silent mail server would hold a worker for good.
+EMAIL_TIMEOUT = 10
 
 CELERY_BROKER_URL = env("CELERY_BROKER_URL", default="redis://localhost:6379/1")
 CELERY_RESULT_BACKEND = env("CELERY_RESULT_BACKEND", default="redis://localhost:6379/2")
@@ -720,6 +742,7 @@ CELERY_TASK_ROUTES = {
     # lane for the reason attendance's absence alert does.
     "apps.fees_finance.tasks.notify_payment_received": {"queue": "transactional"},
     "apps.fees_finance.tasks.notify_refund_status": {"queue": "transactional"},
+    "apps.fees_finance.tasks.notify_invoice_issued": {"queue": "transactional"},
     # The three result announcements are the opposite: a student waiting on a
     # result, and an approver blocking every downstream step.
     "apps.examinations.tasks.notify_results_pending_approval": {"queue": "transactional"},
@@ -780,6 +803,11 @@ CELERY_TASK_ROUTES = {
     "apps.admissions.tasks.notify_decision_pending": {"queue": "transactional"},
     "apps.admissions.tasks.notify_decision_outcome": {"queue": "transactional"},
     "apps.admissions.tasks.send_tracking_link": {"queue": "transactional"},
+    "apps.transport.tasks.send_ride_confirmations": {"queue": "transactional"},
+    # Families are at the stop, waiting for this bus.
+    "apps.transport.tasks.send_delay_notices": {"queue": "transactional"},
+    "apps.transport.tasks.transport_daily_notices": {"queue": "bulk"},
+    "apps.transport.tasks.export_transport_report_task": {"queue": "bulk"},
 }
 # An unrouted task goes to a queue the workers consume. Celery's own default, "celery",
 # is consumed by nothing here, so an unrouted task would wait on it forever.
@@ -830,6 +858,12 @@ CELERY_BEAT_SCHEDULE = {
         # marking service never trusts on its own (it recomputes from the date),
         # so a late or skipped tick degrades what a client shows, never the rule.
         "schedule": crontab(hour="4", minute="10"),
+    },
+    # Hourly: each school's notices go out in its own early morning (`NOTICE_HOUR`), before the
+    # morning run. A school's day has one such tick whatever its offset.
+    "transport-daily-notices": {
+        "task": "apps.transport.tasks.transport_daily_notices",
+        "schedule": crontab(minute="30"),
     },
     # Daily, UTC (beat has no per-school clock). The entitlement is computed from the policy,
     # the joining date and the adjustment, so a repeated tick changes nothing. A missed tick on

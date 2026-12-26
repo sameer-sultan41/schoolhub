@@ -36,7 +36,13 @@ OWNED = [
 ]
 
 # Secret variables whose values come from outside (no generated value, no ARN printed).
-EXTERNAL = {"sentry_dsn_arn", "payment_gateway_secret_arn", "turnstile_secret_key_arn"}
+EXTERNAL = {
+    "sentry_dsn_arn",
+    "payment_gateway_secret_arn",
+    "turnstile_secret_key_arn",
+    "email_host_user_arn",
+    "email_host_password_arn",
+}
 
 FAKE_AWS = textwrap.dedent(
     r'''

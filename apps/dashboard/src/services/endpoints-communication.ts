@@ -51,6 +51,9 @@ export const communicationEndpoints = {
     submit: (id: string) => `/notices/${id}:submit`,
     publish: (id: string) => `/notices/${id}:publish`,
     returnToDraft: (id: string) => `/notices/${id}:return-to-draft`,
+    /** The notices sent to the caller. */
+    mine: "/my-notices",
+    mineDetail: (id: string) => `/my-notices/${id}`,
     download: (id: string) => `/notices/${id}/download`,
   },
   /** `/announcements`: staff draft, edit and delete a draft, and publish (`:publish`). */

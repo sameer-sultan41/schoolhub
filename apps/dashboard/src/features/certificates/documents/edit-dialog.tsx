@@ -8,9 +8,9 @@ import { toast } from "sonner";
 import { Alert, AlertDescription, Skeleton } from "@schoolhub/ui";
 
 import { FormDialogLayout } from "@/components/form-dialog-layout";
-import { ChangedElsewhereNotice } from "@/features/certificates/shared/changed-elsewhere-notice";
+import { ChangedElsewhereNotice } from "@/components/changed-elsewhere-notice";
 import { PlainDialog } from "@/features/certificates/shared/plain-dialog";
-import { useChangedElsewhere } from "@/features/certificates/shared/use-changed-elsewhere";
+import { useChangedElsewhere } from "@/hooks/use-changed-elsewhere";
 import { useFormDialogSubmit } from "@/hooks/use-form-dialog-submit";
 import { useInvalidateModule } from "@/hooks/use-invalidate-module";
 import { resolveErrorMessage } from "@/lib/error-message";
@@ -82,6 +82,7 @@ function EditForm({
   onClose: () => void;
 }) {
   const t = useTranslations("certificates.documents");
+  const tChanged = useTranslations("certificates.changedElsewhere");
   const tCommon = useTranslations("common");
   const invalidate = useInvalidateModule(CERTIFICATES_QUERY_MODULE);
   const mergeFields = template.merge_fields;
@@ -141,6 +142,7 @@ function EditForm({
     >
       {isChangedElsewhere && !isPending && (
         <ChangedElsewhereNotice
+          message={tChanged("notice")}
           onLoad={() => {
             fill(document);
             clearFormError();

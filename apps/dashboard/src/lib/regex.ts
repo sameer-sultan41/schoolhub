@@ -30,6 +30,9 @@ export const Regex = {
   MONEY_AMOUNT: /^\d{1,10}(\.\d{1,2})?$/,
   /** A percentage from 0 to 100 with up to 2 decimals (`numeric(5,2)`). */
   PERCENT: /^(?:\d{1,2}(?:\.\d{1,2})?|100(?:\.0{1,2})?)$/,
+  /** A number typed as an answer. At most 15 whole digits: a longer one would lose digits as a
+   * JSON number. */
+  NUMBER_ANSWER: /^-?\d{1,15}(?:\.\d+)?$/,
   /** The running number in a numbering pattern, `{seq}` or zero-padded `{seq:05d}`. */
   SEQUENCE_TOKEN: /\{seq(?::0\d+d)?\}/,
   /** A combining mark (an accent after NFKD), dropped from a slug. Global: use with `replace`. */
@@ -61,6 +64,8 @@ export const Regex = {
   FIELD_PATH_SEPARATOR: /[.[]/,
   /** A lowercase letter at the start, as a manual merge field's key must have. */
   STARTS_WITH_LETTER: /^[a-z]/,
+  /** A latitude or longitude as a `numeric(9,6)` column takes it: signed, up to 6 decimals. */
+  COORDINATE: /^-?\d{1,3}(?:\.\d{1,6})?$/,
   /** What separates numbers typed in one box: Latin or Urdu commas, and spaces. */
   NUMBER_LIST_SEPARATOR: /[,،\s]+/,
   /** A library number pattern: one `{seq:0Nd}` token, N from 1 to 9, and no other braces

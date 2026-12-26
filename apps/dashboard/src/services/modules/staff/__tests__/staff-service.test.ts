@@ -541,16 +541,45 @@ describe("StaffService", () => {
   });
 
   describe("inviteStaff", () => {
-    it("posts no body to the colon-action path with an Idempotency-Key", async () => {
+    it("posts the first roles to the colon-action path with an Idempotency-Key", async () => {
       const { inviteStaff } = await import("../staff-service");
       mockPost.mockResolvedValue({ data: { id: "st-1", user_id: "u-9" } });
 
-      const result = await inviteStaff("st-1", "key-s");
+      const roles = [{ role_id: "r-1", scope: "all" as const }];
+      const result = await inviteStaff("st-1", "key-s", roles);
 
-      expect(mockPost).toHaveBeenCalledWith("/staff/st-1:invite", undefined, {
-        idempotencyKey: "key-s",
-      });
+      expect(mockPost).toHaveBeenCalledWith(
+        "/staff/st-1:invite",
+        { roles },
+        { idempotencyKey: "key-s" },
+      );
       expect(result).toEqual({ id: "st-1", user_id: "u-9" });
     });
+
+    it("sends an empty list for a resend, which changes no roles", async () => {
+      const { inviteStaff } = await import("../staff-service");
+      mockPost.mockResolvedValue({ data: { id: "st-1", user_id: "u-9" } });
+
+      await inviteStaff("st-1", "key-s");
+
+      expect(mockPost).toHaveBeenCalledWith(
+        "/staff/st-1:invite",
+        { roles: [] },
+        { idempotencyKey: "key-s" },
+      );
+    });
+  });
+
+  it("triggerStaffExport names the export's own download route", async () => {
+    const { triggerStaffExport } = await import("../staff-service");
+    mockPost.mockResolvedValueOnce({ data: { job_id: "j1", status: "queued" } });
+    mockPost.mockResolvedValueOnce({ data: { download_url: "https://files.test/x" } });
+
+    const { jobId, fetchDownloadUrl } = await triggerStaffExport();
+    const url = await fetchDownloadUrl?.({ jobId, result: null });
+
+    expect(mockPost).toHaveBeenNthCalledWith(1, "/staff-exports");
+    expect(mockPost).toHaveBeenNthCalledWith(2, "/staff-exports/j1:download");
+    expect(url).toBe("https://files.test/x");
   });
 });

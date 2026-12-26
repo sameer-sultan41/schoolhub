@@ -31,10 +31,35 @@ describe("auth", () => {
     mockClientConfigs.length = 0;
   });
 
-  it("wires three clients: one direct, one through the auth proxy, one with no session", async () => {
+  it("wires four clients: direct, auth proxy, no session, and auth proxy with session handling", async () => {
     await import("../auth");
-    expect(mockClientConfigs).toHaveLength(3);
+    expect(mockClientConfigs).toHaveLength(4);
     expect(mockClientConfigs[1]?.baseUrl).toBe("/api/auth");
+    expect(mockClientConfigs[3]?.baseUrl).toBe("/api/auth");
+  });
+
+  describe("the session proxy client", () => {
+    it("refreshes through apiClient, so the two never refresh at once", async () => {
+      const { apiClient } = await import("../auth");
+      jest.mocked(apiClient).refresh.mockResolvedValueOnce("at-new");
+
+      await expect(mockClientConfigs[3]?.refreshAccessToken?.()).resolves.toBe("at-new");
+      expect(mockRefreshAccessToken).not.toHaveBeenCalled();
+    });
+
+    it("ends the session on a final 401, as apiClient does", async () => {
+      const { ApiError } = await importApiClient();
+      const { accessTokenStore, setUnauthorizedHandler } = await import("../auth");
+      const handler = jest.fn();
+      setUnauthorizedHandler(handler);
+      accessTokenStore.set("at-1", 900);
+      const error = new ApiError({ code: "unauthenticated", message: "", status: 401, url: "/x" });
+
+      mockClientConfigs[3]?.onUnauthorized?.(error);
+
+      expect(accessTokenStore.get()).toBeNull();
+      expect(handler).toHaveBeenCalledWith(error, { impersonated: false });
+    });
   });
 
   it("the public client calls the API itself, with no token and nothing to do on a 401", async () => {

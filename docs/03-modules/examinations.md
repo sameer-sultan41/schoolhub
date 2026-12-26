@@ -248,8 +248,8 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md).
 - `POST /api/v1/exams/{id}:approve-results` · `:send-results-back` · `:publish-results` — colon-actions, permission-guarded, audited
 - `GET /api/v1/exams/{id}/schedule-conflicts` (the clash list) · `POST /api/v1/exams/{id}:publish-schedule`
 - `GET /api/v1/results` (scoped); each row carries `exam_name` and `term_name` (`null` for a session-wide exam) so a portal can group and label results without a second request · `POST /api/v1/results/{id}:withhold` · `GET/PATCH /api/v1/report-cards` (remarks only) · `POST /api/v1/report-cards/{id}:download` · `GET /api/v1/admit-cards` · `POST /api/v1/exams/{id}:generate-report-cards` · `:issue-admit-cards` (jobs) · `:publish-report-cards` · `POST /api/v1/admit-cards/{id}:revoke` · `:download`
-- `GET/POST /api/v1/reports/exam-summary` — one `kind` per report, inline rows under a ceiling, a job above it and for every export
-- `GET/POST/PATCH/DELETE /api/v1/question-banks` · `GET/POST/PATCH/DELETE /api/v1/question-banks/{id}/questions` · `POST /api/v1/question-banks/{bank}/questions/{id}:approve` · `POST /api/v1/question-banks/{id}:generate-questions` (AI, job) · `:assemble-paper` (job → paper PDF file)
+- `GET/POST /api/v1/reports/exam-summary` — one `kind` per report, inline rows under a ceiling, a job above it and for every export · `POST /api/v1/exam-report-exports/{job_id}:download` (the finished file, for the person who ran it; `exams.result.view`, plus the key the job was queued under)
+- `GET/POST/PATCH/DELETE /api/v1/question-banks` · `GET/POST/PATCH/DELETE /api/v1/question-banks/{id}/questions` · `POST /api/v1/question-banks/{bank}/questions/{id}:approve` · `POST /api/v1/question-banks/{id}:generate-questions` (AI, job) · `:assemble-paper` (job → paper PDF file) · `POST /api/v1/question-papers/{job_id}:download` (the paper, for the person who assembled it, while the bank is still in their scope; `exams.question-bank.update`)
 
 List and read shapes the dashboard depends on:
 
@@ -421,6 +421,8 @@ List and read shapes the dashboard depends on:
   with every short section in `error.meta.sections` as `{index, difficulty, topic, requested, available}`. A
   pool that shrinks between the check and the job fails the job rather than truncating the paper, and the
   job's `error` is the plain sentence naming the section, not the error's field dict.
+- **No exam file is served by `/files`** ([ADR-0060](../decisions/0060-file-purposes-closed-by-default.md)). Papers, admit
+  cards, report cards, marks imports and result exports each go through their own route above.
 - **Report rows are typed per `kind`.** `GET /reports/exam-summary` answers `ExamReportRow[]`, a `oneOf` keyed by
   each row's `kind` (`result-register`, `pass-fail-analysis`, `subject-performance`, `marks-entry-status`,
   `grade-distribution`, `question-bank-usage`), each row type mirroring its report function field for field

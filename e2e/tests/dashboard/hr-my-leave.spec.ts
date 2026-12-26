@@ -148,7 +148,6 @@ test.describe("phone-width layout", () => {
   test.use({ authUser: teacher, viewport: PHONE });
 
   test("fits a 390px screen: no sideways scroll, and the request form inside it", async ({
-    page,
     mockApi,
     hrMyLeavePage,
     signedIn: _signedIn,
@@ -160,9 +159,7 @@ test.describe("phone-width layout", () => {
     await expect(hrMyLeavePage.balance("Annual leave")).toBeVisible();
     await expect(hrMyLeavePage.table).toBeVisible();
     // The table may scroll inside its own card; the page itself never scrolls sideways.
-    const overflow = await page.evaluate(
-      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-    );
+    const overflow = await hrMyLeavePage.sidewaysOverflow();
     expect(overflow).toBeLessThanOrEqual(0);
     const card = await hrMyLeavePage.balance("Annual leave").boundingBox();
     expect(card).not.toBeNull();

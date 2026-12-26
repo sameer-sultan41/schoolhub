@@ -6,7 +6,7 @@ import { CAMPUS_ID } from "@/test-fixtures/academics";
 // UUID-shaped: the URL and the form drop an id that isn't one.
 export const PERIOD_ID = "8c9d0e1f-2a3b-4c4d-8e5f-6a7b8c9d0e1f";
 
-/** Period 1, 08:00–08:45, at every campus on the working days; override what a test needs. */
+/** Period 1, 08:00–08:45, at every campus, every day; override what a test needs. */
 export function periodRecord(overrides: Partial<PeriodRecord> = {}): PeriodRecord {
   return {
     id: PERIOD_ID,

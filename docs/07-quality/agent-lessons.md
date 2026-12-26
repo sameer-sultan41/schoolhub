@@ -50,6 +50,7 @@
 26. A badge or label next to a title sits outside the title element, so the title's accessible name is the title alone (L157).
 27. Every "today" or date of a timestamp in tenant code comes from `Tenant.local_date()` or the tenant's zone, never bare `timezone.localdate()` (L158).
 28. No class-level `queryset` in the diff matches `queryset = \w+\.objects\.` (L165).
+29. Every label or message a test looks up was read from `messages/en.json` or the component, not from memory (L250).
 
 ## 3. Lessons
 
@@ -256,7 +257,7 @@
   signed a private thread's attachments, unaudited (fixed in `12e0641d`).
 - **Check.** When a module stores file ids on a record whose readers are narrower than "all
   staff", register its purpose with `module_gated=True` (`core/files/purposes.py`) and serve the
-  download from the record's own route, resolved through the same rule that hides the record.
+  download from the record's own route, resolved through the same rule that hides the record. A generated report is such a file too: `transport.report-export` was copied from an ungated purpose (transport PR E, caught in review).
 - **Mistake (again, inventory PR A).** The new `GET /expenses/{id}/receipt` signed whatever
   `receipt_file` held, and that older field accepted any file id in the school. A finance user
   could attach a leave medical note to an expense and get the link `/files` refuses them.
@@ -456,6 +457,8 @@
 - **Check.** When a gate reads child rows and decides on them, find every writer of those rows and lock the same parent (`lock_exam`, `select_for_update()` on the parent, several parents in pk order) before it writes, as well as in the gate. When the gate also reads rows of *other* parents (a clash check across exams), lock their common ancestor instead, here a per-tenant advisory lock (`core.tenancy.locks.advisory_xact_lock`), taken before any row lock on every path. A count of rows "this run added" is then just what it inserted. Test each path with `CaptureQueriesContext`: a `FOR UPDATE` on the parent's table before the first read or write of the children.
 - **Mistake (again).** `POST /marks-imports` checked the lock, entry window and exam status once at upload, and `import_marks_task` read the exam-subject once at job start, so a `:lock-marks`, a closed window or a results approval while the job was queued or running went unseen and its rows kept writing marks into a final subject (PR #152 review). A job is the long form of this race: the gate a view asserts is stale by the time the task writes.
 - **Check (job).** For every task that writes, grep the gates its view asserted and re-check them in the task's per-row transaction under the parents' locks (`lock_subject_for_entry`); the view's check stays only as a fail-fast. Lock every parent whose state a gate reads, not just the nearest: the exam's status was read through an unlocked join until review. Use the weakest mode that still conflicts with the invalidator (`FOR KEY SHARE` against `FOR UPDATE`, `no_key=True`), because a plain `FOR UPDATE` blocks foreign-key inserts and deadlocked against sitting writes. Test by changing the parent after the upload and before the callbacks run (`captureOnCommitCallbacks`), and mid-file by wrapping the row function.
+- **Mistake (again, record scope).** Transport's vehicle writes, then its `:allocate` and stop writes, checked the caller's campus on the row read before the lock. A row moved to another campus while the request waited was still written (transport PRs #260 and #261, caught in review).
+- **Check (scope).** Check record scope again on the locked row, and lock every row whose state the gate reads (the driver being allocated, not only the route). Test it by moving the row between the read and the lock and expecting 404.
 
 ### L53. A clean merge of two stacks can still break a call whose signature one side changed
 
@@ -1020,7 +1023,7 @@
 - **Mistake.** The template editor filled its form once. A refetch brought a colleague's edit into the cache but not into the form, so the next save erased it and nothing told the user (certificates PR F review).
 - **Check.** Keep the `updated_at` the form was filled from. When a later one arrives, refill a form with nothing unsaved, and otherwise show a notice and let the user choose. Set the stored value from the user's own save, and compare with "later than", because an older read can arrive after the save. Test a clean form, a changed one and an own save.
 - **Mistake (again, certificates PR G).** The draft edit dialog filled its form once too. It also waited for `isFetchedAfterMount`, which is true after a refetch that failed, so it could open on an old cached copy.
-- **Check.** Reuse `useChangedElsewhere` (`features/certificates/shared/`). A form that must start from a fresh read waits for `isFetchedAfterMount && isSuccess`, then stays open when a later read fails (L173). Test the opening read failing over a cached copy.
+- **Check.** Reuse `useChangedElsewhere` (`hooks/use-changed-elsewhere.ts`) and `ChangedElsewhereNotice` (`components/changed-elsewhere-notice.tsx`). A field the API replaces whole (`form_data`) is built from the latest read plus the user's own changes. A form that must start from a fresh read waits for `isFetchedAfterMount && isSuccess`, then stays open when a later read fails (L173). Test the opening read failing over a cached copy.
 
 ### L175. A limit on each part does not limit the whole
 
@@ -1122,7 +1125,7 @@
 ### L194. A colon action on another package's resource goes in that resource's `urls.py`
 
 - **Mistake.** `book-copies/<uuid:pk>:issue` was declared in `apps/library/circulation/urls.py`, which `apps/library/urls.py` includes after `copies/urls.py`. The `book-copies` router's detail pattern `[^/.]+` accepts a colon, so it matched first and every issue request would have returned 405. The path still appeared in `openapi.yaml` (library PR B review).
-- **Check.** Declare the path in the `urls.py` that registers the resource's router, before `*router.urls`, importing the other package's viewset (`apps/library/copies/urls.py`). Never rely on include order. Have one test send the request to the URL: a service test or the generated contract does not show the clash.
+- **Check.** Declare the path in the `urls.py` that registers the resource's router, before `*router.urls`, importing the other package's viewset (`apps/library/copies/urls.py`). Never rely on include order. Have one test send the request to the URL: a service test or the generated contract does not show the clash. An app that student-management may not import (ADR-0013) goes before it in `config/api_v1.py`, with a comment. `RouteReachabilityTests` fails for any hidden plain path (router-generated routes are skipped).
 
 ### L195. A queue of writes keeps every failure on screen until it is resolved
 
@@ -1238,6 +1241,81 @@
 
 - **Mistake.** Staff `:exit` serialized the audit's `before`, then called a service that locked and reloaded the row. A change committed in between appeared in the audit log as part of the exit (library PR B's follow-up, caught in review).
 - **Check.** In an action whose service locks a row, take the lock first, read the row again through `get_object()` (L203), then serialize `before`. Test it with a change made between loading and locking.
+
+### L250. A test reads the real message before it asserts on it
+
+- **Mistake.** Transport PR F's vehicle and route page tests clicked a button named "Retry". `LoadErrorCard` renders `common.retry`, which reads "Try again"; the name came from the message key and the component's comment (review of PR #263).
+- **Check.** For every label, button name or message a new test or page object looks up, find the exact text in `messages/en.json` (or the API's message constant). After writing the tests, search the catalogue for each quoted string; one that is not there is test data or a mistake.
+
+### L251. A change that waits for approval leaves the present state running
+
+- **Mistake.** With approval on, asking to move a student to another route ended their current ride at once. A late or rejected request left the child with no transport (transport PR C, caught in review). The same PR approved requests without checking again that the route, campus and enrollment still allowed them.
+- **Check.** For each request that replaces something, test the state between the request and the decision, then the rejection. Test that approving re-checks every rule the request was admitted on, and that rejecting still works when one now fails.
+
+### L252. A money rule is tested through cancel, regenerate and mid-year rollout
+
+- **Mistake.** Transport billing was tested forwards only. Cancelling and regenerating the first invoice after a route change billed 3000.00 where 5000.00 was owed, a charge released by a cancelled invoice was never billed again, and switching the module on in December would have charged every month since April (transport PR D, caught in review).
+- **Check.** For each rule that prices a period, write the sequence test: bill, change, bill, cancel the first, bill again, and assert the period's total. Add one test that turns the feature on after months were already invoiced. When a second case of the same rule fails, stop fixing cases: put the rule in one pure function, state its invariants, and check them over every short sequence of events (`transport/tests/test_settle_month.py`). Never infer a past fact from amounts ("an invoiced charge exists, so the discount was given"); store it.
+
+### L256. A final record that later entries are checked against needs a correction path
+
+- **Mistake.** Completed maintenance could not change, and each new odometer reading had to fit the older ones. One mistyped reading would have refused every true one after it (transport PR E, caught in review).
+- **Check.** When a rule compares new rows with stored ones, enter a wrong row first and ask how the user recovers. Give the one field an audited correction under the same lock and rule.
+
+### L257. A daily notice about today's running reads the school calendar
+
+- **Mistake.** The uncovered-route sweep told managers about routes on weekends and holidays, and its tests would have changed result by weekday (transport PR E, caught in review).
+- **Check.** A scheduled notice about today's work skips closed days with one `working_day_map` call, by campus. Its tests set the working week, plus a holiday case and a campus-holiday case.
+
+### L258. A form select ignores an empty change, and a double-click test holds its reply
+
+- **Mistake.** The ride form set the current session at the moment the session list arrived. Radix's hidden native select did not hold that option yet, so it reported `""`, and the default was wiped. Separately, three "sent once" tests used a reply that resolved at once, so the first request had finished before the second click (PR G, first CI run).
+- **Check.** `FormSelectField` drops `""`, which no option can hold; give a raw `Select` inside a form the same guard. In a double-click test, keep the request pending until both clicks have landed (`heldReply`).
+
+### L259. A screen that states a fact checks every record the fact rests on
+
+- **Mistake.** The portal told families that a child was "Riding", with a bus and driver, on a route the school had switched off. It named someone who was no longer a driver or whose licence had expired, and said that "the current ride continues" about a ride with an early last day (transport PR H, caught in review). The code read the ride's own status and little else.
+- **Check.** For each sentence on the screen, list the records that can make it false (route, vehicle, driver, the replaced ride). Give each one a test in the state that does.
+
+### L260. A money amount goes through `formatMoney`, and a spec reads the format from the screen
+
+- **Mistake.** The portal's fee pages used `formatDecimal` ("3,500") while its ride card and the staff screens used `formatMoney` ("3,500.00"). A live spec expected one text on both, and no test read a fee amount (transport PR H, caught in review).
+- **Check.** Search the area you touch for `formatDecimal` on an amount. Before a spec expects a formatted value, open the component that prints it.
+
+### L261. A detail route's query parameter must not share a list filter's name
+
+- **Mistake.** `GET /routes/{id}/manifest?shift=morning` answered 404 for every route that runs both shifts. `get_object()` applies the viewset's list filters, and the routes list also filters by `shift` (transport PR E, caught by CI).
+- **Check.** For a detail `GET` with query parameters, compare their names with the viewset's `filterset_class`, `search` and `ordering`. Route it with `filter_backends=[]` when one matches; the tenant and role scope is in `get_queryset()`.
+
+### L262. "Was it looked at already?" asks every process that looks
+
+- **Mistake.** Transport's invoice run settles earlier months again in each later month's run, but it compared a ride only with the invoice of the month being settled. A ride that October's run had found no price for was billed by November's, and changing the part-month rule reopened every settled month (transport PR D review).
+- **Check.** When a run skips what an earlier run already decided, list every run that could have decided it, not only the one named after the period. Test three runs in a row with a price set between the second and third, and with a rule changed there.
+
+### L263. A page left open asks again when someone comes back to it
+
+- **Mistake.** "My route" read the riders once, when the card mounted. The app switches `refetchOnWindowFocus` off, so a driver who unlocked the phone the next morning saw yesterday's riders, and the page still offered yesterday's run (transport PR G review).
+- **Check.** For a screen about today, set `refetchOnWindowFocus: true` on every query it reads, and work out anything taken from the clock again at the same moment (`focusManager.subscribe`). Test it by dispatching `visibilitychange` and expecting a second read, on a client that has the app's `refetchOnWindowFocus: false` (`src/test-utils.tsx`): with the library's default the test passes without the fix.
+
+### L264. A write marks every list it changes on the server
+
+- **Mistake.** An invoice run and a cancelled invoice both change student charges, and a completed vehicle job files an expense. Each reloaded only its own module, so the other list showed old rows (transport PR G review).
+- **Check.** For each write, read the service it calls and list the tables it changes. Invalidate the query module of every list that shows one of them, and assert each module in a test.
+
+### L270. Every assignment of a restricted role names its scope
+
+- **Mistake.** The portal invite called `UserRole.objects.create` without a `scope`. The column defaults to `all`, so an invited parent could read the whole school's records through the API. Seeded accounts had `own`, so every test looked right (Phase 2 exit audit, B1).
+- **Check.** Pass `scope=` whenever you create a `UserRole`. Test the endpoint with an account made by the real flow, not one from a factory or a seed. After narrowing a scope, list every key the role holds and check that each model says what `own` means: one that does not returns an empty list, not an error.
+
+### L271. Changing where an account's link goes is giving away what the account holds
+
+- **Mistake.** Role changes were limited to roles the caller could give, but a resent invitation goes to the staff record's current email. Anyone who edits staff records could put their own address on an owner who had not accepted yet, resend, and sign in as owner (staff roles PR A, caught in review).
+- **Check.** For each rule about who may give a role, list every other way to obtain it: re-addressing an invitation, a password reset, linking an existing account. Apply the same check there, show who will receive a role given later, and test it with an account that holds more than the caller.
+
+### L253. A new file purpose is closed, and a key granted to everyone for their own record is checked against the record
+
+- **Mistake.** `/files` hid only the purposes whose module set `module_gated=True`, and three job files had no registered purpose. Any staff login could download exam papers and whole rosters. `staff.document.view` was given to all staff "for their own", with nothing limiting it to their own (audit C1 and C2, open for three months while new modules copied the default).
+- **Check.** Register each purpose with `module_gated=True` and a `:download` in its module, unless every staff member may read the files: then add it to the list in `core/files/tests/test_upload_purposes.py` and say why. For a key that all staff hold for their own record, test a second staff member's record and expect 404, at scope `all`. Before you gate a purpose that was open, search for stored references to its files, such as expense receipts, and keep them opening.
 
 ### L273. A count of enrollments leaves out deleted students
 

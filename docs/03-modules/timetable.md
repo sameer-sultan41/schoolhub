@@ -129,7 +129,8 @@ date, so once one is declined or cancelled the same period can be proposed again
 
 - Slot uniqueness: one assignment per (section, weekday, period) per active timetable version; teacher and room not double-booked at the same (weekday, period) — hard conflicts.
 - Teacher must hold a `teacher_subject_allocations` row for the slot's class/subject; room capacity ≥ section size (soft warning).
-- Periods must not overlap within a day template; substitution slot must belong to the absent teacher on that date; substitute must be free at that (date, period).
+- A slot's teacher must not have left the school or been deleted: hard conflict (`teacher_has_left`).
+- Periods must not overlap within a day template: two overlapping periods clash only when they share a weekday, and a period with no weekdays runs every day; substitution slot must belong to the absent teacher on that date; substitute must be free at that (date, period).
 - Publishing blocked while any hard conflict exists; publishing requires an active academic session/term.
 - All checks are server-side; the grid UI's live checks are UX only (RBAC doc §3).
 
@@ -223,6 +224,15 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md).
 
 ## 20. Implementation notes
 
+**A leaving teacher's lessons (`clearance.py`).** Reassigning a subject does not change published lessons,
+so the timetable has its own check: a current published slot in the person's name, in a session that is
+not closed or archived, refuses the exit with 422 and `DELETE /staff/{id}` with 409. The message gives
+the number of weekly lessons and up to five sections. Publishing a draft with another teacher, or with
+none, in those cells clears it; a new teacher needs their allocation first. The check is skipped while
+`module.timetable` is off. Drafts do not count, because the conflict engine reports a teacher who has left
+or was deleted as the hard conflict `teacher_has_left`, with or without a subject, so they cannot be
+published.
+
 **File-per-action layout refactor.** `apps/timetable` restructured from
 shared `views.py`/`services.py`/`serializers.py`/`filters.py` files into one
 package per resource (`rooms/`, `periods/`, `slots/`, `substitutions/`) —
@@ -275,7 +285,7 @@ or response shape changed anywhere in the module.
   the first section they may open. `/timetable/periods` is the bell schedule (sequence, name,
   time, kind, weekdays, campus; search, a campus filter that uses `for_campus`, and a kind
   filter, all in the URL), with add, edit and remove. The form picks weekdays with a toggle
-  group (none picked is `null`, the tenant's working days) and shows the server's overlap
+  group (none picked is `null`, every day) and shows the server's overlap
   error under the start time. `/timetable/rooms` lists rooms (code, name, type, capacity,
   location, campus, in or out of service; campus, type and status filters in the URL), with
   add, edit (including taking a room out of service) and remove. Removing either is refused
@@ -284,8 +294,9 @@ or response shape changed anywhere in the module.
   `timetable.timetable.view` every role holds would open the setup screens to everyone.
 - **PR B, the week grid.** `/timetable/grid` (the first tab, gated on `timetable.slot.view`):
   pick the session, class and section (all three in the URL), and the section's campus
-  periods become the rows and Monday to Friday the columns (a weekend day appears once it
-  holds a cell). A cell shows the draft when a draft and a published row share it, marked
+  periods become the rows and the school's working days the columns (from `/holiday-calendar`,
+  Monday to Friday for a viewer without `school.settings.view`), plus any other day a period is
+  set to run on or a cell sits on. A cell shows the draft when a draft and a published row share it, marked
   "Replaces the published period". Breaks, and periods that don't run that day, are inert.
   Clicking a cell opens its editor: a subject from the class's curriculum, a teacher (every
   teaching staff member, those allocated to the section and subject first and marked), a room

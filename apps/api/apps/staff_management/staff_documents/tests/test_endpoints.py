@@ -26,16 +26,19 @@ class StaffManagementAPITestCase(_BaseAPITestCase):
         super().setUp()
         with tenant_context(self.tenant.id):
             self.staff = StaffFactory(tenant=self.tenant, campus=self.campus)
-        # The nested route resolves its parent under `/staff`' own key as well as its
-        # own (`_NestedUnderStaffMixin.get_staff`).
-        self.allow("staff.staff.view")
+        # The view and create keys reach only the caller's own record; a colleague's also takes
+        # `/staff`' own key and a manager's one (`_StaffRecordMixin.reachable_staff`).
+        self.allow("staff.staff.view", "staff.document.manage")
 
 
 class DocumentTests(StaffManagementAPITestCase):
     def _ready_file(self):
         with tenant_context(self.tenant.id):
             return FileFactory(
-                tenant=self.tenant, purpose="staff.document", status=FileStatus.READY
+                tenant=self.tenant,
+                purpose="staff.document",
+                status=FileStatus.READY,
+                created_by=self.user.pk,
             )
 
     def test_add_a_document_and_list_it(self) -> None:
@@ -90,10 +93,13 @@ class DocumentTests(StaffManagementAPITestCase):
         self.assertEqual(second.status_code, status.HTTP_409_CONFLICT)
 
     def test_uploading_a_document_with_an_unconfirmed_file_is_rejected(self) -> None:
-        self.allow("staff.document.create")
+        self.allow("staff.document.create", "staff.document.view")
         with tenant_context(self.tenant.id):
             pending_file = FileFactory(
-                tenant=self.tenant, purpose="staff.document", status=FileStatus.PENDING
+                tenant=self.tenant,
+                purpose="staff.document",
+                status=FileStatus.PENDING,
+                created_by=self.user.pk,
             )
 
         response = self.client.post(
@@ -105,10 +111,13 @@ class DocumentTests(StaffManagementAPITestCase):
         self.assertEqual(response.status_code, status.HTTP_422_UNPROCESSABLE_ENTITY)
 
     def test_uploading_a_wrong_purpose_file_as_a_document_is_rejected(self) -> None:
-        self.allow("staff.document.create")
+        self.allow("staff.document.create", "staff.document.view")
         with tenant_context(self.tenant.id):
             wrong_purpose_file = FileFactory(
-                tenant=self.tenant, purpose="staff.qualification", status=FileStatus.READY
+                tenant=self.tenant,
+                purpose="staff.qualification",
+                status=FileStatus.READY,
+                created_by=self.user.pk,
             )
 
         response = self.client.post(
@@ -120,7 +129,7 @@ class DocumentTests(StaffManagementAPITestCase):
         self.assertEqual(response.status_code, status.HTTP_422_UNPROCESSABLE_ENTITY)
 
     def test_an_unrecognized_document_type_is_rejected(self) -> None:
-        self.allow("staff.document.create")
+        self.allow("staff.document.create", "staff.document.view")
         file = self._ready_file()
 
         response = self.client.post(
@@ -133,7 +142,7 @@ class DocumentTests(StaffManagementAPITestCase):
 
     def test_a_seeded_document_type_is_accepted(self) -> None:
         """Positive control: the rejection above is about the type name, not the field."""
-        self.allow("staff.document.create")
+        self.allow("staff.document.create", "staff.document.view")
         file = self._ready_file()
 
         response = self.client.post(
