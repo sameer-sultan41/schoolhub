@@ -1102,18 +1102,14 @@ either this file or `project-status.md`.
   caught by this CI role, since it already has them unconditionally.
 - **No `node_modules` locally.** Nothing is installed, built, linted, or tested
   locally — CI is the source of truth.
-- **No module screens beyond the dashboard home + student-management +
-  staff-management + academics + timetable + attendance + communication (#146, merged
-  with #145) + fees-finance (five stacked PRs, A–E), and examinations' five open PRs.**
-  Parent-portal, … are untouched — the gap against
-  [`01-phases/phase-2-core-build.md`](01-phases/phase-2-core-build.md) tier 2+.
+- **Which modules have dashboard screens** is in [`project-status.md`](project-status.md).
   Attendance's screens followed its API as three dashboard PRs (register, Records and
   Settings; the corrections and leave queues; staff attendance, reports and the import),
   once the dashboard shell had settled. Examinations' are five PRs (plan
-  `superpowers/plans/2026-11-01-examinations-dashboard.md`), built as a stack, all open: PR A
+  `superpowers/plans/2026-11-01-examinations-dashboard.md`), built as a stack and merged on 2026-11-06: PR A
   #147 (grading scales, exams and their subjects), PR B #149 (the Schedule and Admit cards
   tabs), PR C #152 (the Marks tab), PR D #154 (Results, Report cards and the Reports section)
-  and PR E #155 (question banks and paper assembly). Full-stack once they merge.
+  and PR E #155 (question banks and paper assembly).
 - **Tier 2's three modules are all in.** `apps/api/apps/` now also has
   `academics`, `timetable` and `attendance`, attendance with all three of its
   halves: marking, leave, and staff attendance with reports (see above).
