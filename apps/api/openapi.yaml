@@ -31689,6 +31689,365 @@ paths:
           description: ''
         '409':
           description: Already decided
+  /api/v1/student-transport-assignments:
+    get:
+      operationId: student_transport_assignments_list
+      description: |-
+        Applies tenant + record-scope narrowing and writes audit entries.
+
+        Subclasses declare::
+
+            required_feature = "module.students"   # optional; None means "core, ungated"
+            required_permission = "students.student.view"
+            required_permission_map = {"create": "students.student.create", ...}
+            scope_own_field = "user_id"      # optional, the simple `own` record scope
+            scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+
+        ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+        docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+        ahead of the feature-level (permission-key) check, and DRF evaluates
+        ``permission_classes`` in list order.
+
+        ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+        means more than one column — a guardian's own children, say — the model
+        declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+        it, the same way ``filter_assigned_to_user`` already works for
+        ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+
+        ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+        resource in a module tends to have — a child table (a student's guardians,
+        documents, …) has no such column of its own. Getting this wrong is not a
+        narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+        whatever this names, so a table without that column raises ``FieldError``
+        for every campus-scoped user the moment they hit the endpoint — override it
+        per child viewset rather than leaving the default.
+
+        A route whose declaration is not the read key (an update, a delete, a colon
+        action) is scoped by the read key and then by its own, so its target must be
+        one the caller may read as well as act on. The read key is
+        ``required_permission`` unless ``scope_read_permission`` names another, and
+        ``scope_read_exempt_actions`` lists any action with no read requirement.
+      parameters:
+      - in: query
+        name: academic_session_id
+        schema:
+          type: string
+          format: uuid
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: riding_on
+        schema:
+          type: string
+          format: date
+        description: Who rides on this day, whatever the status says. Leaves out pending
+          requests.
+      - in: query
+        name: route_id
+        schema:
+          type: string
+          format: uuid
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - active
+          - ended
+          - pending
+          - rejected
+        description: |-
+          * `pending` - Pending approval
+          * `active` - Active
+          * `rejected` - Rejected
+          * `ended` - Ended
+      - in: query
+        name: stop_id
+        schema:
+          type: string
+          format: uuid
+        description: Pickup or drop stop.
+      - in: query
+        name: student_id
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - student-transport-assignments
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedTransportAssignmentList'
+          description: ''
+  /api/v1/student-transport-assignments/{id}:
+    get:
+      operationId: student_transport_assignments_retrieve
+      description: |-
+        Applies tenant + record-scope narrowing and writes audit entries.
+
+        Subclasses declare::
+
+            required_feature = "module.students"   # optional; None means "core, ungated"
+            required_permission = "students.student.view"
+            required_permission_map = {"create": "students.student.create", ...}
+            scope_own_field = "user_id"      # optional, the simple `own` record scope
+            scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+
+        ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+        docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+        ahead of the feature-level (permission-key) check, and DRF evaluates
+        ``permission_classes`` in list order.
+
+        ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+        means more than one column — a guardian's own children, say — the model
+        declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+        it, the same way ``filter_assigned_to_user`` already works for
+        ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+
+        ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+        resource in a module tends to have — a child table (a student's guardians,
+        documents, …) has no such column of its own. Getting this wrong is not a
+        narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+        whatever this names, so a table without that column raises ``FieldError``
+        for every campus-scoped user the moment they hit the endpoint — override it
+        per child viewset rather than leaving the default.
+
+        A route whose declaration is not the read key (an update, a delete, a colon
+        action) is scoped by the read key and then by its own, so its target must be
+        one the caller may read as well as act on. The read key is
+        ``required_permission`` unless ``scope_read_permission`` names another, and
+        ``scope_read_exempt_actions`` lists any action with no read requirement.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this student transport assignment.
+        required: true
+      tags:
+      - student-transport-assignments
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransportAssignment'
+          description: ''
+    delete:
+      operationId: student_transport_assignments_destroy
+      description: |-
+        Applies tenant + record-scope narrowing and writes audit entries.
+
+        Subclasses declare::
+
+            required_feature = "module.students"   # optional; None means "core, ungated"
+            required_permission = "students.student.view"
+            required_permission_map = {"create": "students.student.create", ...}
+            scope_own_field = "user_id"      # optional, the simple `own` record scope
+            scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+
+        ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+        docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+        ahead of the feature-level (permission-key) check, and DRF evaluates
+        ``permission_classes`` in list order.
+
+        ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+        means more than one column — a guardian's own children, say — the model
+        declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+        it, the same way ``filter_assigned_to_user`` already works for
+        ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+
+        ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+        resource in a module tends to have — a child table (a student's guardians,
+        documents, …) has no such column of its own. Getting this wrong is not a
+        narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+        whatever this names, so a table without that column raises ``FieldError``
+        for every campus-scoped user the moment they hit the endpoint — override it
+        per child viewset rather than leaving the default.
+
+        A route whose declaration is not the read key (an update, a delete, a colon
+        action) is scoped by the read key and then by its own, so its target must be
+        one the caller may read as well as act on. The read key is
+        ``required_permission`` unless ``scope_read_permission`` names another, and
+        ``scope_read_exempt_actions`` lists any action with no read requirement.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this student transport assignment.
+        required: true
+      tags:
+      - student-transport-assignments
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/student-transport-assignments/{id}:approve:
+    post:
+      operationId: student_transport_assignments_:approve_create
+      description: Refused (403) for the person who asked.
+      summary: Approve a requested ride
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - student-transport-assignments
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DecideAssignment'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/DecideAssignment'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/DecideAssignment'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransportAssignment'
+          description: ''
+  /api/v1/student-transport-assignments/{id}:end:
+    post:
+      operationId: student_transport_assignments_:end_create
+      description: The seat is held until that day. An ended ride can only be cut
+        shorter.
+      summary: Set a ride's last day
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - student-transport-assignments
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EndAssignment'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/EndAssignment'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/EndAssignment'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransportAssignment'
+          description: ''
+  /api/v1/student-transport-assignments/{id}:reject:
+    post:
+      operationId: student_transport_assignments_:reject_create
+      description: Frees the seat. Refused (403) for the person who asked.
+      summary: Reject a requested ride
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - student-transport-assignments
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DecideAssignment'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/DecideAssignment'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/DecideAssignment'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransportAssignment'
+          description: ''
+  /api/v1/student-transport-assignments:bulk-assign:
+    post:
+      operationId: student_transport_assignments:bulk_assign_create
+      description: |-
+        Each student succeeds or is refused on their own, with a code. A fault shared by
+        all, such as an inactive route, refuses the request.
+      summary: Put many students on one route
+      tags:
+      - student-transport-assignments:bulk-assign
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BulkAssignTransport'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/BulkAssignTransport'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/BulkAssignTransport'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BulkAssignResult'
+          description: ''
   /api/v1/students:
     get:
       operationId: students_list
@@ -31929,6 +32288,41 @@ paths:
           description: The statement's lines in `data`, in date order, each with its
             running `balance`. `meta.closing_balance` is the last line's balance,
             or zero for no lines.
+  /api/v1/students/{id}:assign-transport:
+    post:
+      operationId: students_:assign_transport_create
+      description: '`pending` when the school approves rides, else `active` at once.'
+      summary: Put a student on a route
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - students
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssignTransport'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AssignTransport'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AssignTransport'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransportAssignment'
+          description: ''
   /api/v1/students/{id}:change-section:
     post:
       operationId: students_:change_section_create
@@ -37035,6 +37429,35 @@ components:
         * `under_maintenance` - Under maintenance
         * `disposed` - Disposed
         * `lost` - Lost
+    AssignTransport:
+      type: object
+      properties:
+        route_id:
+          type: string
+          format: uuid
+        pickup_stop_id:
+          type: string
+          format: uuid
+        drop_stop_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: 'Null: the pickup stop.'
+        academic_session_id:
+          type: string
+          format: uuid
+        start_date:
+          type: string
+          format: date
+        replace:
+          type: boolean
+          default: false
+          description: End the current ride the day before this one starts.
+      required:
+      - academic_session_id
+      - pickup_stop_id
+      - route_id
+      - start_date
     AttachDocument:
       type: object
       description: '`POST /application-documents`: a confirmed upload attached to
@@ -38295,6 +38718,78 @@ components:
       - budget-variance
       type: string
       description: '* `budget-variance` - budget-variance'
+    BulkAssignOutcome:
+      type: object
+      properties:
+        student_id:
+          type: string
+          format: uuid
+        outcome:
+          $ref: '#/components/schemas/TransportBulkOutcomeEnum'
+        code:
+          allOf:
+          - $ref: '#/components/schemas/TransportRefusalEnum'
+          nullable: true
+        message:
+          type: string
+          nullable: true
+        assignment_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+      required:
+      - assignment_id
+      - code
+      - message
+      - outcome
+      - student_id
+    BulkAssignResult:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/BulkAssignOutcome'
+      required:
+      - results
+    BulkAssignTransport:
+      type: object
+      properties:
+        route_id:
+          type: string
+          format: uuid
+        pickup_stop_id:
+          type: string
+          format: uuid
+        drop_stop_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: 'Null: the pickup stop.'
+        academic_session_id:
+          type: string
+          format: uuid
+        start_date:
+          type: string
+          format: date
+        replace:
+          type: boolean
+          default: false
+          description: End the current ride the day before this one starts.
+        student_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 100
+          minItems: 1
+      required:
+      - academic_session_id
+      - pickup_stop_id
+      - route_id
+      - start_date
+      - student_ids
     BulkMark:
       type: object
       description: |-
@@ -39751,6 +40246,13 @@ components:
         * `full` - Full day
         * `first_half` - First half
         * `second_half` - Second half
+    DecideAssignment:
+      type: object
+      properties:
+        note:
+          type: string
+          default: ''
+          maxLength: 300
     DefaultersReportRow:
       type: object
       description: '`reports.defaulters`: a summary row whose rate is below the threshold.'
@@ -40892,6 +41394,15 @@ components:
         * `part_time` - Part time
         * `contract` - Contract
         * `visiting` - Visiting
+    EndAssignment:
+      type: object
+      properties:
+        end_date:
+          type: string
+          format: date
+          description: The last day ridden.
+      required:
+      - end_date
     Enquiry:
       type: object
       properties:
@@ -51307,6 +51818,27 @@ components:
                   nullable: true
                 page_size:
                   type: integer
+    PaginatedTransportAssignmentList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/TransportAssignment'
+        meta:
+          type: object
+          properties:
+            pagination:
+              type: object
+              properties:
+                page:
+                  type: integer
+                page_size:
+                  type: integer
+                total_count:
+                  type: integer
+                total_pages:
+                  type: integer
     PaginatedVehicleList:
       type: object
       properties:
@@ -54796,6 +55328,11 @@ components:
           type: integer
           readOnly: true
           nullable: true
+        rider_count:
+          type: integer
+          readOnly: true
+          description: Seats taken on the route's busiest day from today, requests
+            included.
         driver_id:
           type: string
           format: uuid
@@ -60246,6 +60783,11 @@ components:
           type: integer
           readOnly: true
           nullable: true
+        rider_count:
+          type: integer
+          readOnly: true
+          description: Seats taken on the route's busiest day from today, requests
+            included.
         driver_id:
           type: string
           format: uuid
@@ -60288,6 +60830,7 @@ components:
       - driver_name
       - id
       - name
+      - rider_count
       - uncovered_reasons
       - updated_at
       - vehicle_capacity
@@ -65787,6 +66330,164 @@ components:
         * `inter_campus` - Inter-campus
         * `outgoing` - Outgoing
         * `incoming` - Incoming
+    TransportAssignment:
+      type: object
+      description: |-
+        A ride with the names a manifest or a family needs. `drop_*` falls back to the pickup
+        stop, so a reader never has to.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        student_id:
+          type: string
+          format: uuid
+          readOnly: true
+        student_name:
+          type: string
+          readOnly: true
+        admission_number:
+          type: string
+          readOnly: true
+        route_id:
+          type: string
+          format: uuid
+          readOnly: true
+        route_name:
+          type: string
+          readOnly: true
+        route_shift:
+          allOf:
+          - $ref: '#/components/schemas/RouteShiftEnum'
+          readOnly: true
+        pickup_stop_id:
+          type: string
+          format: uuid
+          readOnly: true
+        pickup_stop_name:
+          type: string
+          readOnly: true
+        pickup_time:
+          type: string
+          format: time
+          readOnly: true
+          nullable: true
+        drop_stop_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: 'Null: the pickup stop.'
+          readOnly: true
+        drop_stop_name:
+          type: string
+          readOnly: true
+        drop_time:
+          type: string
+          format: time
+          nullable: true
+          readOnly: true
+        academic_session_id:
+          type: string
+          format: uuid
+          readOnly: true
+        start_date:
+          type: string
+          format: date
+          readOnly: true
+        end_date:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+          description: 'Last day ridden. Null: until the session ends.'
+        status:
+          allOf:
+          - $ref: '#/components/schemas/TransportAssignmentStatusEnum'
+          readOnly: true
+        replaces_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: The ride a request takes over from; it runs until the request
+            is approved.
+          readOnly: true
+        activated_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+          description: When it was approved, or created if no approval applied.
+        decided_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        decision_note:
+          type: string
+          readOnly: true
+          description: Blank for a family.
+        created_by:
+          type: string
+          format: uuid
+          nullable: true
+          readOnly: true
+          description: Who asked, and so may not decide it. Null for a family.
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - academic_session_id
+      - activated_at
+      - admission_number
+      - created_at
+      - created_by
+      - decided_at
+      - decision_note
+      - drop_stop_id
+      - drop_stop_name
+      - drop_time
+      - end_date
+      - id
+      - pickup_stop_id
+      - pickup_stop_name
+      - pickup_time
+      - replaces_id
+      - route_id
+      - route_name
+      - route_shift
+      - start_date
+      - status
+      - student_id
+      - student_name
+      - updated_at
+    TransportAssignmentStatusEnum:
+      enum:
+      - pending
+      - active
+      - rejected
+      - ended
+      type: string
+      description: |-
+        * `pending` - Pending approval
+        * `active` - Active
+        * `rejected` - Rejected
+        * `ended` - Ended
+    TransportBulkOutcomeEnum:
+      enum:
+      - assigned
+      - refused
+      - not_found
+      type: string
+      description: |-
+        * `assigned` - Assigned
+        * `refused` - Refused
+        * `not_found` - Not found
     TransportFeeHead:
       type: object
       properties:
@@ -65804,6 +66505,26 @@ components:
       - code
       - id
       - name
+    TransportRefusalEnum:
+      enum:
+      - student_not_active
+      - not_enrolled
+      - other_campus
+      - already_riding
+      - current_ride_out_of_reach
+      - replaced_too_early
+      - overlaps
+      - route_full
+      type: string
+      description: |-
+        * `student_not_active` - This student's record is not active.
+        * `not_enrolled` - This student is not enrolled in the chosen session.
+        * `other_campus` - This route serves another campus.
+        * `already_riding` - This student already has a ride or a request for this session. Replace or end it first.
+        * `current_ride_out_of_reach` - This student's current ride is on a route you cannot change. Ask for it to be ended.
+        * `replaced_too_early` - The new ride must start after the current one did. Delete the current one if it is wrong.
+        * `overlaps` - The new ride must start after the previous one ends.
+        * `route_full` - Every seat on this route is taken.
     TransportRoleEnum:
       enum:
       - driver

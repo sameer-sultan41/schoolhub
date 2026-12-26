@@ -13,6 +13,8 @@ urlpatterns = [
     path("", include("core.notifications.urls")),
     path("", include("core.ai.urls")),
     path("", include("apps.school_organization.urls")),
+    # Before students: that router's `students/{pk}` also matches `students/{id}:assign-transport`.
+    path("", include("apps.transport.urls")),
     path("", include("apps.student_management.urls")),
     path("", include("apps.staff_management.urls")),
     path("", include("apps.academics.urls")),
