@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import datetime
 
-from django.test import TestCase
+from django.test import TestCase, TransactionTestCase
 from django.utils import timezone
 
 from apps.school_organization.tests.factories import CampusFactory, TenantFactory
@@ -12,8 +12,24 @@ from apps.student_management.models import Gender, Student
 from apps.student_management.services import allocate_admission_number, create_student
 from apps.student_management.tests.factories import DEFAULT_ADMISSION_DATE, StudentFactory
 from core.api.exceptions import DomainRuleViolation
-from core.tenancy.context import tenant_context
+from core.tenancy.context import tenant_atomic, tenant_context
 from core.tenancy.models import TenantCounter, TenantSettings
+from core.tenancy.tests.concurrency import RaceMixin
+
+
+def create_named(first_name: str, *, tenant, campus, **options) -> str:
+    """Create a student with the school bound; return the admission number."""
+    return create_student(
+        campus=campus,
+        admission_date=DEFAULT_ADMISSION_DATE,
+        date_of_birth=datetime.date(2015, 6, 1),
+        first_name=first_name,
+        last_name="Test",
+        gender=Gender.UNSPECIFIED,
+        actor_id=tenant.id,
+        tenant_id=tenant.id,
+        **options,
+    ).admission_number
 
 
 class AdmissionNumberingTests(TestCase):
@@ -44,17 +60,7 @@ class TypedAdmissionNumberTests(TestCase):
 
     def create(self, first_name: str, **options) -> str:
         with tenant_context(self.tenant.id):
-            return create_student(
-                campus=self.campus,
-                admission_date=DEFAULT_ADMISSION_DATE,
-                date_of_birth=datetime.date(2015, 6, 1),
-                first_name=first_name,
-                last_name="Test",
-                gender=Gender.UNSPECIFIED,
-                actor_id=self.tenant.id,
-                tenant_id=self.tenant.id,
-                **options,
-            ).admission_number
+            return create_named(first_name, tenant=self.tenant, campus=self.campus, **options)
 
     def set_pattern(self, pattern: str) -> None:
         with tenant_context(self.tenant.id):
@@ -145,6 +151,52 @@ class TypedAdmissionNumberTests(TestCase):
                 tenant=other, campus=CampusFactory(tenant=other), admission_number="2026-0001"
             )
 
-        self.assertEqual(self.create("One", admission_number="2026-0001"), "2026-0001")
+        self.assertEqual(self.create("One"), "2026-0001")
+        self.assertEqual(self.create("Two", admission_number="2026-0002"), "2026-0002")
         with tenant_context(self.tenant.id):
-            self.assertEqual(Student.objects.count(), 1)
+            self.assertEqual(Student.objects.count(), 2)
+
+
+class AdmissionNumberRaceTests(RaceMixin, TransactionTestCase):
+    """Two people adding students at once. The counter row exists, so the wait is on its lock."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.tenant = TenantFactory()
+        with tenant_atomic(self.tenant.id):
+            self.campus = CampusFactory(tenant=self.tenant, code="MAIN")
+            TenantCounter.objects.create(
+                tenant=self.tenant, scope="admission_number", series="2026-", next_value=5
+            )
+
+    def create(self, first_name: str, **options) -> str:
+        return create_named(first_name, tenant=self.tenant, campus=self.campus, **options)
+
+    def assert_number_in_use(self, outcome: object) -> None:
+        assert isinstance(outcome, DomainRuleViolation), outcome
+        self.assertEqual(
+            outcome.detail, {"admission_number": "This admission number is already in use."}
+        )
+
+    def test_an_automatic_number_waits_for_a_typed_one(self) -> None:
+        number = self.race(
+            lambda: self.create("One", admission_number="2026-0005"), lambda: self.create("Two")
+        )
+
+        self.assertEqual(number, "2026-0006")
+
+    def test_a_typed_number_waits_for_an_automatic_one(self) -> None:
+        self.assert_number_in_use(
+            self.race(
+                lambda: self.create("One"), lambda: self.create("Two", admission_number="2026-0005")
+            )
+        )
+
+    def test_the_same_low_number_typed_twice_is_refused_by_name(self) -> None:
+        # Below the counter, so neither write moves it: only its lock makes the second wait.
+        self.assert_number_in_use(
+            self.race(
+                lambda: self.create("One", admission_number="2026-0003"),
+                lambda: self.create("Two", admission_number="2026-0003"),
+            )
+        )

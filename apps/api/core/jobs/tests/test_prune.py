@@ -10,7 +10,7 @@ from django.utils import timezone
 
 from apps.school_organization.tests.factories import TenantFactory
 from core.jobs.models import BackgroundJob, JobStatus
-from core.jobs.services import IMPORT_FILE_KEY
+from core.jobs.services import IMPORT_FILE_KEY, claim_import_job
 from core.jobs.tasks import (
     RETENTION,
     STALE_IMPORT_AFTER,
@@ -105,7 +105,9 @@ class StaleImportFileTests(TestCase):
         super().setUp()
         self.tenant = TenantFactory()
 
-    def swept(self, *, status: str, age: datetime.timedelta) -> BackgroundJob:
+    def swept(
+        self, *, status: str, age: datetime.timedelta, claimed: bool = False
+    ) -> BackgroundJob:
         """An import job of that age, after the daily sweep."""
         with tenant_context(self.tenant.id):
             job = BackgroundJobFactory(
@@ -115,6 +117,8 @@ class StaleImportFileTests(TestCase):
             )
             # `created_at` is auto_now_add.
             BackgroundJob.objects.filter(pk=job.pk).update(created_at=timezone.now() - age)
+        if claimed:
+            self.assertIsNotNone(claim_import_job(tenant_id=self.tenant.id, job_id=job.pk))
 
         self.assertEqual(prune_background_jobs()["failed"], 0)
 
@@ -131,6 +135,12 @@ class StaleImportFileTests(TestCase):
                 self.assertEqual((job.status, job.error), (JobStatus.FAILED, STALE_IMPORT_MESSAGE))
                 self.assertIsNotNone(job.finished_at)
                 self.assertEqual(job.payload, {"filename": "students.csv"})
+
+    def test_the_sweep_fails_an_import_whose_worker_died(self) -> None:
+        job = self.swept(status=JobStatus.QUEUED, age=STALE_IMPORT_AFTER * 2, claimed=True)
+
+        self.assertEqual((job.status, job.error), (JobStatus.FAILED, STALE_IMPORT_MESSAGE))
+        self.assertIsNotNone(job.finished_at)
 
     def test_the_sweep_clears_a_finished_import_and_keeps_its_outcome(self) -> None:
         job = self.swept(status=JobStatus.SUCCEEDED, age=STALE_IMPORT_AFTER * 2)

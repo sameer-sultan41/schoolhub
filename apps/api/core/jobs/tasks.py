@@ -10,7 +10,8 @@ Queued and running jobs are never pruned regardless of age — a job stuck in
 `running` is an incident to investigate, and deleting the evidence would hide it.
 
 An uploaded import file is personal data, so it goes sooner: after `STALE_IMPORT_AFTER` it is
-removed from the payload, and a job that never finished with it is marked failed. The row stays.
+removed from the payload, and an import that never finished is marked failed. Its row then stays
+for `RETENTION`, like any finished job's.
 """
 
 from __future__ import annotations
@@ -24,7 +25,7 @@ from django.db.models.functions import Cast
 from django.utils import timezone
 
 from core.jobs.models import BackgroundJob, JobStatus
-from core.jobs.services import IMPORT_FILE_KEY
+from core.jobs.services import IMPORT_FILE_KEY, IMPORT_FILE_TAKEN_KEY
 from core.tenancy.maintenance import for_each_tenant
 
 # Long enough that a user who kicked off an export on Friday can still fetch it
@@ -47,14 +48,9 @@ def prune_tenant(tenant_id: uuid.UUID) -> int:
 
 
 def clear_stale_import_files(tenant_id: uuid.UUID) -> int:
-    """Remove every import file older than `STALE_IMPORT_AFTER`; fail its job if unfinished."""
+    """Remove import files older than `STALE_IMPORT_AFTER`; fail imports unfinished by then."""
     now = timezone.now()
-    stale = BackgroundJob.objects.filter(
-        payload__has_key=IMPORT_FILE_KEY, created_at__lt=now - STALE_IMPORT_AFTER
-    )
-    stale.exclude(status__in=TERMINAL_STATUSES).update(
-        status=JobStatus.FAILED, error=STALE_IMPORT_MESSAGE, finished_at=now, updated_at=now
-    )
+    old = BackgroundJob.objects.filter(created_at__lt=now - STALE_IMPORT_AFTER)
     # In SQL (`payload - key`), so no file is loaded to be thrown away.
     without_file = Func(
         F("payload"),
@@ -63,7 +59,21 @@ def clear_stale_import_files(tenant_id: uuid.UUID) -> int:
         arg_joiner=" - ",
         output_field=JSONField(),
     )
-    return stale.update(payload=without_file, updated_at=now)
+    failed = (
+        old.filter(payload__has_any_keys=[IMPORT_FILE_KEY, IMPORT_FILE_TAKEN_KEY])
+        .exclude(status__in=TERMINAL_STATUSES)
+        .update(
+            status=JobStatus.FAILED,
+            error=STALE_IMPORT_MESSAGE,
+            finished_at=now,
+            payload=without_file,
+            updated_at=now,
+        )
+    )
+    cleared = old.filter(payload__has_key=IMPORT_FILE_KEY).update(
+        payload=without_file, updated_at=now
+    )
+    return failed + cleared
 
 
 def _sweep_tenant(tenant_id: uuid.UUID) -> int:

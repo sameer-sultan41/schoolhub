@@ -20,6 +20,7 @@ from apps.school_organization.tests.factories import TenantFactory, UserFactory
 from core.jobs.models import BackgroundJob, JobStatus
 from core.jobs.services import (
     IMPORT_FILE_KEY,
+    IMPORT_FILE_TAKEN_KEY,
     claim_import_job,
     claim_queued_job,
     create_job,
@@ -164,7 +165,9 @@ class ClaimImportJobTests(TransactionTestCase):
 
         assert claimed is not None
         self.assertEqual(claimed[1], b"first_name\n")
-        self.assertEqual(self.stored().payload, {"filename": "students.csv"})
+        self.assertEqual(
+            self.stored().payload, {"filename": "students.csv", IMPORT_FILE_TAKEN_KEY: True}
+        )
         self.assertEqual(self.stored().status, JobStatus.RUNNING)
 
     def test_a_second_delivery_gets_nothing(self) -> None:

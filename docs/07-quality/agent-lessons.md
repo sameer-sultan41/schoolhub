@@ -1243,6 +1243,15 @@
 - **Mistake.** The portal invite called `UserRole.objects.create` without a `scope`. The column defaults to `all`, so an invited parent could read the whole school's records through the API. Seeded accounts had `own`, so every test looked right (Phase 2 exit audit, B1).
 - **Check.** Pass `scope=` whenever you create a `UserRole`. Test the endpoint with an account made by the real flow, not one from a factory or a seed. After narrowing a scope, list every key the role holds and check that each model says what `own` means: one that does not returns an empty list, not an error.
 
+### L275. A test's starting row is one the code can produce
+
+**Mistake:** The stale-import sweep (#293) found jobs by the file in their payload. Its test made a
+`running` job that still held the file, but `claim_import_job` removes the file as the job starts, so
+the sweep missed every import whose worker died and the test passed.
+
+**Check:** Bring a row to its state through the service that puts it there (`claim_import_job`), not
+by setting columns in a factory.
+
 ## 4. Adding a lesson
 
 1. Number it next (`L14`) and give it a short title that states the rule.

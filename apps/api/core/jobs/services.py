@@ -33,6 +33,8 @@ QUEUE_FAILURE_MESSAGE = "The job could not be queued. Try again."
 
 #: Where an import job's payload holds the uploaded file, base64-encoded.
 IMPORT_FILE_KEY = "content_base64"
+#: Left by `claim_import_job`, so the daily sweep still knows a started job is an import.
+IMPORT_FILE_TAKEN_KEY = "file_taken"
 
 
 def create_job(
@@ -118,6 +120,7 @@ def claim_import_job(
         if job is None:
             return None
         content = base64.b64decode(job.payload.pop(IMPORT_FILE_KEY))
+        job.payload[IMPORT_FILE_TAKEN_KEY] = True
         job.save(update_fields=["payload", "updated_at"])
     return job, content
 
