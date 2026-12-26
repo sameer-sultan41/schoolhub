@@ -12,7 +12,10 @@ export class ReportRunnerPage extends BasePage {
 
   /** A body row of `report` holding `text`. */
   row(report: string, text: string): Locator {
-    return this.table(report).getByRole("row").filter({ hasText: text });
+    return this.table(report)
+      .getByRole("row")
+      .filter({ has: this.page.getByRole("cell") })
+      .filter({ hasText: text });
   }
 
   chart(report: string): Locator {
