@@ -293,6 +293,9 @@ DATA_KEY_SITES = frozenset(
         # A leave-approval step's stored key, written by `student_leave_chain` from a
         # registered constant when the step is created.
         ("apps/attendance/services.py", "step.required_permission"),
+        # A report's own view and export keys, which
+        # `test_every_definition_names_registered_permissions_and_features` checks.
+        ("apps/reporting_analytics/deliveries/access.py", "key"),
     }
 )
 

@@ -200,6 +200,7 @@ class ErrorCodeContractTests(APITestCase):
         )
         from apps.platform_admin.usage.limits import LimitBelowUsage
         from apps.reporting_analytics.catalog.periods import NoMatchingTerm
+        from apps.reporting_analytics.deliveries.access import ReportAccessChanged
         from apps.reporting_analytics.exports.services import TooManyExports
         from apps.reporting_analytics.schedules.services import ScheduleLimitReached
         from core.ai.exceptions import AIQuotaExceeded, AIUnavailable
@@ -291,6 +292,8 @@ class ErrorCodeContractTests(APITestCase):
             TooManyExports.default_code,
             # A report schedule made or resumed past the school's limit of active ones.
             ScheduleLimitReached.default_code,
+            # A sent file whose recipient's access has changed since it was made.
+            ReportAccessChanged.default_code,
         }
         self.assertEqual(
             emitted - CLIENT_KNOWN_SERVER_CODES,
