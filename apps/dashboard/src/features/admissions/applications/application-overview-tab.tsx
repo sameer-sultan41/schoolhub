@@ -18,10 +18,11 @@ function Row({ label, value }: { label: string; value?: string }) {
   );
 }
 
-function formatAnswer(value: unknown): string {
+function formatAnswer(value: unknown, yesNo: { yes: string; no: string }): string {
   if (value === undefined || value === null) return "";
   if (typeof value === "string") return value;
-  if (typeof value === "number" || typeof value === "boolean") return String(value);
+  if (typeof value === "boolean") return value ? yesNo.yes : yesNo.no;
+  if (typeof value === "number") return String(value);
   return JSON.stringify(value);
 }
 
@@ -33,6 +34,7 @@ export interface ApplicationOverviewTabProps {
 /** The applicant, the guardian and the answers to the campaign's form. */
 export function ApplicationOverviewTab({ application, campaign }: ApplicationOverviewTabProps) {
   const t = useTranslations("admissions.applications");
+  const yesNo = { yes: t("form.yes"), no: t("form.no") };
   const locale = useLocale();
   const classes = useClasses();
   const className = classes.data?.find((item) => item.id === application.class_id)?.name;
@@ -83,7 +85,11 @@ export function ApplicationOverviewTab({ application, campaign }: ApplicationOve
           <CardContent>
             <dl className="grid grid-cols-2 gap-x-3 gap-y-4 lg:grid-cols-3">
               {fields.map((field) => (
-                <Row key={field.key} label={field.label} value={formatAnswer(answers[field.key])} />
+                <Row
+                  key={field.key}
+                  label={field.label}
+                  value={formatAnswer(answers[field.key], yesNo)}
+                />
               ))}
             </dl>
           </CardContent>
