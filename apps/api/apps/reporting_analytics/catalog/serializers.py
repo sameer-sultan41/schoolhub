@@ -124,6 +124,12 @@ class FilterOptionsQuerySerializer(serializers.Serializer):
     search = serializers.CharField(
         max_length=VALUE_MAX_LENGTH, required=False, allow_blank=True, default=""
     )
+    # Text, not a UUID field: a malformed id is answered like an unknown one.
+    id = serializers.CharField(
+        required=False,
+        allow_blank=True,
+        help_text="Return only the choice with this id, or an empty list. Not with `search`.",
+    )
 
 
 class ReportOptionSerializer(serializers.Serializer):

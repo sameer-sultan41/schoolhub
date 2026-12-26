@@ -1,11 +1,10 @@
-"""Permission keys for reporting — docs/03-modules/reporting-analytics.md §4.
-
-Each key is registered with the first route that reads it, so §4 lists more than this file.
-"""
+"""Permission keys for reporting — docs/03-modules/reporting-analytics.md §4."""
 
 from core.rbac.registry import registry
 from core.rbac.roles import ALL_TENANT_ROLES, PORTAL_ROLES, SCHOOL_OWNER
 from core.reports.access import DASHBOARD_KEY, EXPORT_KEY, RUN_KEY
+
+QUERY_KEY = "reports.nl-query.query"
 
 ALL_STAFF = tuple(role for role in ALL_TENANT_ROLES if role not in PORTAL_ROLES)
 EXPORTERS = (SCHOOL_OWNER, "school_admin", "principal", "accountant", "hr_staff")
@@ -49,3 +48,4 @@ registry.register("reports.parent-engagement.view", "View the parent-engagement 
 registry.register(
     "reports.parent-engagement.export", "Export the parent-engagement report.", LEADERS
 )
+registry.register(QUERY_KEY, "Ask for a report in everyday words (AI-RPT-01).", ALL_STAFF)

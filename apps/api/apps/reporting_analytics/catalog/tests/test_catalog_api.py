@@ -377,6 +377,43 @@ class ReportFilterTests(ReportingTestCase):
 
         self.assertEqual([row["id"] for row in response.json()["data"]], [str(north.pk)])
 
+    def test_filter_option_by_id(self) -> None:
+        with tenant_context(self.tenant.id):
+            own = CampusFactory(tenant=self.tenant, name="North")
+            out_of_scope = CampusFactory(tenant=self.tenant, name="South")
+        other = TenantFactory()
+        with tenant_context(other.id):
+            foreign = CampusFactory(tenant=other, name="Theirs")
+        self.register(filters=(CAMPUS_FILTER,))
+        self._campus_user(own)
+        for sent, expected in (
+            (str(own.pk), [{"id": str(own.pk), "label": "North"}]),
+            (str(out_of_scope.pk), []),
+            (str(foreign.pk), []),
+            ("6f0f7a52-7f0a-4b8e-9a55-0d6d6c6f3b11", []),
+            ("not-an-id", []),
+            ("x" * 200, []),
+            ("", []),
+        ):
+            with self.subTest(sent):
+                response = self.client.get(
+                    f"{BASE}/library.fake/filter-options", {"filter": "campus", "id": sent}
+                )
+                self.assertEqual(response.status_code, 200, response.content)
+                self.assertEqual(response.json()["data"], expected)
+
+    def test_filter_options_refuse_an_id_with_a_search(self) -> None:
+        with tenant_context(self.tenant.id):
+            campus = CampusFactory(tenant=self.tenant)
+        self.register(filters=(CAMPUS_FILTER,))
+        for search in ("north", ""):
+            with self.subTest(search=search):
+                response = self.client.get(
+                    f"{BASE}/library.fake/filter-options",
+                    {"filter": "campus", "id": str(campus.pk), "search": search},
+                )
+                self.assert_refused(response, "id")
+
     def test_filter_options_only_for_a_reference_filter(self) -> None:
         self.register(filters=(FilterSpec("since", "date"),))
         for name in ("since", "campus"):

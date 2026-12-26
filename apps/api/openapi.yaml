@@ -25552,7 +25552,7 @@ paths:
     get:
       operationId: reports_catalog_filter_options
       description: The first choices the caller reaches under the report's view key,
-        by search.
+        by search or by id.
       summary: List the choices of a report's reference filter
       parameters:
       - in: query
@@ -25562,6 +25562,12 @@ paths:
           maxLength: 100
           minLength: 1
         required: true
+      - in: query
+        name: id
+        schema:
+          type: string
+        description: Return only the choice with this id, or an empty list. Not with
+          `search`.
       - in: path
         name: key
         schema:
@@ -26987,6 +26993,33 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/FinanceReportSummaryResponse'
+          description: ''
+  /api/v1/reports:query:
+    post:
+      operationId: reports_query
+      description: |-
+        The report AI chose and its rows, exactly as `/reports/{key}:run` returns them.
+
+        When the question leaves something open, `resolved` holds what is known and nothing runs.
+        When AI cannot choose or cannot answer, `suggestions` names reports to pick from. 403 when
+        the feature is off for the school.
+      summary: Ask for a report in everyday words
+      tags:
+      - reports:query
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReportQuestion'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportQuestionResponse'
           description: ''
   /api/v1/results:
     get:
@@ -63580,6 +63613,42 @@ components:
             $ref: '#/components/schemas/SectionInput'
       required:
       - sections
+    ReportAnswer:
+      type: object
+      properties:
+        resolved:
+          allOf:
+          - $ref: '#/components/schemas/ResolvedReport'
+          nullable: true
+        result:
+          allOf:
+          - $ref: '#/components/schemas/ReportRun'
+          nullable: true
+          description: As `/reports/{key}:run` returns it; null when nothing ran.
+        suggestions:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReportKeyEnum'
+          description: Reports you can run, when AI could not choose one.
+          maxItems: 3
+      required:
+      - resolved
+      - result
+      - suggestions
+    ReportAnswerMeta:
+      type: object
+      properties:
+        ai_request_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: For POST /ai/requests/{id}:feedback; null when AI gave no answer.
+        budget_warning:
+          type: boolean
+          description: True when most or all of the AI allowance is used.
+      required:
+      - ai_request_id
+      - budget_warning
     ReportCard:
       type: object
       description: |-
@@ -64352,6 +64421,25 @@ components:
         * `last_term` - last_term
         * `this_session` - this_session
         * `custom` - custom
+    ReportQuestion:
+      type: object
+      properties:
+        question:
+          type: string
+          description: What you want to know, in everyday words.
+          maxLength: 300
+      required:
+      - question
+    ReportQuestionResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/ReportAnswer'
+        meta:
+          $ref: '#/components/schemas/ReportAnswerMeta'
+      required:
+      - data
+      - meta
     ReportResultReasonEnum:
       enum:
       - module_off
@@ -64707,6 +64795,34 @@ components:
           nullable: true
       required:
       - action
+    ResolvedReport:
+      type: object
+      description: What AI chose, in the shape `/reports/{key}:run` takes.
+      properties:
+        report_key:
+          $ref: '#/components/schemas/ReportKeyEnum'
+        filters:
+          type: object
+          additionalProperties:
+            type: string
+            nullable: true
+          description: Values by filter name; null is a filter you still have to fill
+            in.
+        period:
+          allOf:
+          - $ref: '#/components/schemas/ReportPeriod'
+          nullable: true
+          description: Null when the report has none, or you still have to choose
+            it.
+        compare:
+          allOf:
+          - $ref: '#/components/schemas/ReportComparisonEnum'
+          nullable: true
+      required:
+      - compare
+      - filters
+      - period
+      - report_key
     Result:
       type: object
       description: |-
