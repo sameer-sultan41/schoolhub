@@ -11,9 +11,10 @@ import {
 
 /** The school calendar (`GET /holiday-calendar`): one cache entry the working week and the
  * holidays list share, invalidated with the rest of the school-organization module. */
-export function useHolidayCalendar() {
+export function useHolidayCalendar({ enabled = true }: { enabled?: boolean } = {}) {
   return useQuery({
     queryKey: queryKeys.list(SCHOOL_ORGANIZATION_QUERY_MODULE, HOLIDAY_CALENDAR_RESOURCE),
     queryFn: () => Services.schoolOrganization.fetchHolidayCalendar(),
+    enabled,
   });
 }
