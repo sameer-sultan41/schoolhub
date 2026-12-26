@@ -12,6 +12,7 @@ from __future__ import annotations
 import hashlib
 import uuid
 from collections.abc import Iterable, Mapping
+from collections.abc import Set as AbstractSet
 from datetime import date
 from typing import Any
 
@@ -50,7 +51,7 @@ from core.rbac.permissions import ScopeKwargs
 from core.tenancy import number_patterns
 from core.tenancy.context import tenant_atomic
 from core.tenancy.quotas import QuotaExceeded, check_quota
-from core.tenancy.sequences import allocate_number
+from core.tenancy.sequences import advance_past, allocate_number
 
 # `StudentViewSet`'s record-scope settings, declared once: the viewset sets its
 # `scope_*` attributes from these, and every other read of a student row (a nested
@@ -66,6 +67,8 @@ STUDENT_SCOPE: ScopeKwargs = {
 _PATTERN_TOKENS = ("campus", "year")
 
 _DEFAULT_PATTERN = "{year}-{seq:04d}"
+
+_ADMISSION_NUMBER_SCOPE = "admission_number"
 
 
 def enrollment_roll_order() -> tuple[OrderBy | str, ...]:
@@ -111,28 +114,85 @@ def render_admission_number(
     )
 
 
+def _admission_number_pattern(tenant_id: uuid.UUID) -> str:
+    configured = _tenant_settings(tenant_id).get("admission_number_pattern") or ""
+    pattern = configured.strip() or _DEFAULT_PATTERN
+    assert_pattern_tokens_valid(pattern)
+    return pattern
+
+
 @transaction.atomic
-def allocate_admission_number(*, campus, admission_date: date, tenant_id: uuid.UUID) -> str:
+def allocate_admission_number(
+    *,
+    campus,
+    admission_date: date,
+    tenant_id: uuid.UUID,
+    reserved_numbers: AbstractSet[str] = frozenset(),
+) -> str:
     """Generate and reserve the next admission number for ``campus``/``admission_date``.
 
     Must run inside the same transaction as the Student insert — allocate_number
     asserts this — so a create that fails afterward does not burn the number
     (module doc §6: "sequence gaps never reused" reads as "never reused *once
     committed*"; a rolled-back allocation was never issued).
-    """
-    tenant_settings = _tenant_settings(tenant_id)
-    pattern = (tenant_settings.get("admission_number_pattern") or _DEFAULT_PATTERN).strip()
-    if not pattern:
-        pattern = _DEFAULT_PATTERN
-    assert_pattern_tokens_valid(pattern)
 
+    A number any student holds, deleted ones included, or that is in ``reserved_numbers``
+    (upper case) is never issued: the counter jumps past the highest one in its series.
+    """
+    pattern = _admission_number_pattern(tenant_id)
+    values = _pattern_values(campus_code=campus.code, admission_date=admission_date)
     series = admission_number_series(
         pattern=pattern, campus_code=campus.code, admission_date=admission_date
     )
-    sequence = allocate_number(scope="admission_number", series=series, tenant_id=tenant_id)
-    return render_admission_number(
-        pattern=pattern, campus_code=campus.code, admission_date=admission_date, sequence=sequence
+
+    def allocate(at_least: int = 1) -> str:
+        sequence = allocate_number(
+            scope=_ADMISSION_NUMBER_SCOPE, series=series, tenant_id=tenant_id, at_least=at_least
+        )
+        return render_admission_number(
+            pattern=pattern,
+            campus_code=campus.code,
+            admission_date=admission_date,
+            sequence=sequence,
+        )
+
+    number = allocate()
+    taken = Student.objects.filter(admission_number__iexact=number).exists()
+    around = number_patterns.affixes(pattern, values=values)
+    # A pattern without one {seq} has no next number to move to; the unique constraint refuses it.
+    if around is None or not (taken or number.upper() in reserved_numbers):
+        return number
+
+    prefix, suffix = around
+    issued = Student.objects.filter(
+        admission_number__istartswith=prefix, admission_number__iendswith=suffix
+    ).values_list("admission_number", flat=True)
+    sequences = (
+        number_patterns.sequence_in(pattern, values=values, number=used)
+        for used in (*issued, *reserved_numbers)
     )
+    return allocate(at_least=max(sequence or 0 for sequence in sequences) + 1)
+
+
+def _claim_typed_admission_number(
+    number: str, *, campus, admission_date: date, tenant_id: uuid.UUID
+) -> None:
+    """Refuse a typed number a current student holds, and keep automatic numbers past it."""
+    pattern = _admission_number_pattern(tenant_id)
+    values = _pattern_values(campus_code=campus.code, admission_date=admission_date)
+    sequence = number_patterns.sequence_in(pattern, values=values, number=number)
+    if sequence is not None:
+        # First, so its row lock is held when the number is looked up.
+        advance_past(
+            scope=_ADMISSION_NUMBER_SCOPE,
+            series=admission_number_series(
+                pattern=pattern, campus_code=campus.code, admission_date=admission_date
+            ),
+            tenant_id=tenant_id,
+            value=sequence,
+        )
+    if Student.objects.alive().filter(admission_number__iexact=number).exists():
+        raise DomainRuleViolation({"admission_number": "This admission number is already in use."})
 
 
 def _tenant_settings(tenant_id: uuid.UUID) -> dict:
@@ -244,10 +304,15 @@ def create_student(
     address: dict | None = None,
     custom_fields: dict | None = None,
     duplicate_override_reason: str | None = None,
+    admission_number: str | None = None,
+    reserved_numbers: AbstractSet[str] = frozenset(),
     actor_id: uuid.UUID,
     tenant_id: uuid.UUID,
 ) -> Student:
     """Create a student, allocating its admission number in the same transaction.
+
+    ``admission_number`` keeps the number an existing student already has. ``reserved_numbers``
+    (upper case) are those an import will give to later rows, never issued here.
 
     The order matters: duplicate check -> plan quota -> number allocation -> insert. Number
     allocation happens last among the checks so a rejected create never consumes a
@@ -265,9 +330,17 @@ def create_student(
     # Last check before the number: a refused create consumes no sequence value.
     check_quota(tenant_id, "students")
 
-    admission_number = allocate_admission_number(
-        campus=campus, admission_date=admission_date, tenant_id=tenant_id
-    )
+    if admission_number is None:
+        admission_number = allocate_admission_number(
+            campus=campus,
+            admission_date=admission_date,
+            tenant_id=tenant_id,
+            reserved_numbers=reserved_numbers,
+        )
+    else:
+        _claim_typed_admission_number(
+            admission_number, campus=campus, admission_date=admission_date, tenant_id=tenant_id
+        )
 
     return Student.objects.create(
         tenant_id=tenant_id,

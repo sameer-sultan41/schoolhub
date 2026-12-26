@@ -134,7 +134,7 @@ Transfers follow the same shape (`requested → approved/rejected → completed`
 
 ## 11. Validations
 
-- `admission_number` unique per tenant; auto-generated per pattern; immutable after creation.
+- `admission_number` unique per tenant; auto-generated per pattern; immutable after creation. Automatic numbering never issues a number any student holds or held: it moves past the highest one in its series. A number brought in with an existing student that fits the pattern moves the counter past it (`create_student(admission_number=...)`; `POST /students` does not accept one).
 - One active enrollment per (student, academic_session); roll number unique within section; section capacity enforced (override requires `school_admin` + reason, audited; the override key `students.student.update` must be held with a record scope reaching both the student and the target section, not merely held for some other campus); age-vs-class policy check (tenant-configurable) as a warning, hard block optional *(recommendation)*.
 - At least one guardian link and one emergency contact required to complete enrollment; exactly one `is_primary` guardian per student.
 - Transfers/withdrawals: only `active` students; effective date within the active session; approver ≠ initiator (RBAC §2.4); withdrawal blocked until cross-module clearance passes unless owner explicitly waives (audited).
