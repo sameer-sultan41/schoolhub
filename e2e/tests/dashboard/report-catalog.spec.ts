@@ -124,6 +124,31 @@ test.describe("someone who may run and export reports", () => {
     await expect(reportRunnerPage.row("Grade distribution", "A")).toBeVisible();
   });
 
+  test("a link to an exam that is gone says so under the exam, and another one runs", async ({
+    page,
+    mockApi,
+    signedIn: _signedIn,
+    reportRunnerPage,
+  }) => {
+    const gone = uuid();
+    const state = stubCatalog(mockApi);
+    await reportRunnerPage.goto({ path: `/reports/exams.grade-distribution?f_exam=${gone}` });
+
+    await expect(page.getByText("The report hasn't run")).toBeVisible();
+    const exam = page.getByRole("button", { name: "Change: Exam (required)", exact: true });
+    await expect(exam).toHaveAccessibleDescription("This choice is not available.");
+    await expect(page.getByRole("button", { name: "Run again", exact: true })).toBeEnabled();
+    expect(state.runs).toEqual([
+      { report: "exams.grade-distribution", config: { filters: { exam: gone } } },
+    ]);
+
+    await exam.click();
+    await reportRunnerPage.referenceOption(EXAM.label).click();
+
+    await expect(reportRunnerPage.row("Grade distribution", "A")).toContainText("7");
+    await expect(page.getByText("This choice is not available.")).toHaveCount(0);
+  });
+
   test("compares with the previous period in the chart and the table", async ({
     page,
     mockApi,

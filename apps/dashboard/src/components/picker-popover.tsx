@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, type ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 import { useTranslations } from "next-intl";
 import { Button, Input, Popover, PopoverContent, PopoverTrigger } from "@schoolhub/ui";
 
@@ -33,6 +33,11 @@ export interface PickerPopoverProps {
   /** Said when there is nothing to pick; "no results" unless the caller knows better. */
   emptyLabel?: string;
   disabled?: boolean;
+  /** For a caller that moves the focus to the trigger. */
+  triggerRef?: Ref<HTMLButtonElement>;
+  /** Marks the trigger as holding a refused value, and names the reason's element. */
+  "aria-invalid"?: boolean;
+  "aria-describedby"?: string;
   /** Shown above the trigger: what is already chosen. */
   children?: ReactNode;
   /** Set by a surrounding `FormControl` (`Slot`): ties the field's label and error to the trigger. */
@@ -46,7 +51,7 @@ export interface PickerPopoverProps {
 /**
  * A search-as-you-type picker: a trigger opening a popover with a search box and the matches.
  * The caller owns the open state, the query (and its debounce) and what a pick does; this is
- * only the shell the recipient and student pickers share.
+ * only the shell the pickers share.
  */
 export function PickerPopover({
   triggerLabel,
@@ -63,14 +68,16 @@ export function PickerPopover({
   closeOnPick,
   emptyLabel,
   disabled,
+  triggerRef,
+  "aria-invalid": ariaInvalid,
+  "aria-describedby": ariaDescribedBy,
   children,
   id,
   "aria-labelledby": labelId,
   "aria-describedby": ariaDescribedBy,
   "aria-invalid": ariaInvalid,
 }: PickerPopoverProps) {
-  const t = useTranslations("communication.messages.picker");
-  const triggerTextId = useId();
+  const t = useTranslations("common.picker");
 
   return (
     <div className="flex flex-col gap-2">
@@ -78,14 +85,13 @@ export function PickerPopover({
       <Popover open={open} onOpenChange={onOpenChange}>
         <PopoverTrigger asChild>
           <Button
-            id={id}
-            aria-labelledby={labelId ? `${labelId} ${triggerTextId}` : undefined}
-            aria-describedby={ariaDescribedBy}
-            aria-invalid={ariaInvalid}
+            ref={triggerRef}
             type="button"
             variant="outline"
             className="w-full justify-start"
             disabled={disabled}
+            aria-invalid={ariaInvalid}
+            aria-describedby={ariaDescribedBy}
           >
             <span id={triggerTextId}>{triggerLabel}</span>
           </Button>

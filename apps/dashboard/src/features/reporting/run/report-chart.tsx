@@ -27,8 +27,12 @@ const COLORS = [
   "var(--sh-color-chart-6)",
 ] as const;
 
-/** More categories than this cannot be read; the table shows them. */
-export const CHART_MAX_ROWS = 40;
+/** More bars than this cannot be read; the table shows them. */
+const BAR_MAX_ROWS = 40;
+/** A line reads as a shape, so it takes a point for each day of the longest range. */
+const LINE_MAX_ROWS = 366;
+/** Up to here a line's points are marked and spaced like bars. */
+const LINE_MARKED_MAX_ROWS = 40;
 const ROW_MIN_WIDTH_REM = 4;
 const TICK_MAX_LENGTH = 14;
 const BAR_MAX_WIDTH = 32;
@@ -68,11 +72,12 @@ export function ReportChart({ title, chart, axis, series, rows, format }: Report
   const t = useTranslations("reporting.chart");
   const locale = useLocale();
 
-  if (rows.length > CHART_MAX_ROWS) {
-    return (
-      <p className="text-sm text-muted-foreground">{t("tooMany", { limit: CHART_MAX_ROWS })}</p>
-    );
+  const isLine = chart.kind === "line";
+  const limit = isLine ? LINE_MAX_ROWS : BAR_MAX_ROWS;
+  if (rows.length > limit) {
+    return <p className="text-sm text-muted-foreground">{t("tooMany", { limit })}</p>;
   }
+  const isLongLine = isLine && rows.length > LINE_MARKED_MAX_ROWS;
 
   const first = series[0];
   const names = series.map((_, index) => `s${String(index)}`);
@@ -135,9 +140,11 @@ export function ReportChart({ title, chart, axis, series, rows, format }: Report
               series: new Intl.ListFormat(locale).format(series.map(({ label }) => label)),
             })}
             className="aspect-auto h-72 w-full"
-            style={{ minWidth: `${String(rows.length * ROW_MIN_WIDTH_REM)}rem` }}
+            style={
+              isLongLine ? undefined : { minWidth: `${String(rows.length * ROW_MIN_WIDTH_REM)}rem` }
+            }
           >
-            {chart.kind === "line" ? (
+            {isLine ? (
               // No focusable plot inside `role="img"`: keyboard readers have the table.
               <LineChart data={data} accessibilityLayer={false}>
                 {parts}
@@ -148,7 +155,7 @@ export function ReportChart({ title, chart, axis, series, rows, format }: Report
                     type="linear"
                     stroke={`var(--color-${name})`}
                     strokeWidth={2}
-                    dot={{ r: 4, fill: `var(--color-${name})` }}
+                    dot={isLongLine ? false : { r: 4, fill: `var(--color-${name})` }}
                   />
                 ))}
               </LineChart>

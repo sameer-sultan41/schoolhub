@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 
+import { PickerPopover } from "@/components/picker-popover";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { SEARCH_DEBOUNCE_MS } from "@/lib/constants";
 import { resolveErrorMessage } from "@/lib/error-message";
@@ -12,7 +13,6 @@ import { Services } from "@/services";
 import { MESSAGE_THREADS_QUERY_MODULE } from "@/services/modules/message-threads/message-threads-constant";
 import type { ThreadRecipient } from "@/services/modules/message-threads/message-threads-type";
 
-import { PickerPopover } from "./picker-popover";
 import { RemovableChip } from "./removable-chip";
 
 export interface RecipientPickerProps {

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { ReportFilterForm } from "@/features/reporting/form/report-filter-form";
@@ -38,6 +38,7 @@ const BLANK: CatalogFormValues = {
   filters: {},
   period: { name: "this_month", from: "", to: "", date: "" },
   compare: "",
+  unreadable: [],
 };
 
 /** The form as a page holds it: values in state, nothing in the address. */
@@ -129,6 +130,7 @@ describe("ReportFilterForm", () => {
 
     expect(screen.getByRole("alert")).toHaveTextContent(message);
     expect(input).toBeInvalid();
+    expect(input).toHaveAccessibleDescription(message);
     expect(input).toHaveValue(typed);
   });
 
@@ -144,9 +146,45 @@ describe("ReportFilterForm", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(message);
   });
 
-  it("shows a date input for a date filter", () => {
-    renderForm(byMethod({ filters: [reportFilter("since", { kind: "date" })] }));
-    expect(screen.getByLabelText("Since")).toHaveAttribute("type", "date");
+  describe("a date filter", () => {
+    const since = byMethod({ filters: [reportFilter("since", { kind: "date" })] });
+
+    it("takes a date, and refuses a five-digit year", () => {
+      renderForm(since);
+      const input = screen.getByLabelText("Since");
+      expect(input).toHaveAttribute("type", "date");
+      expect(input).toHaveAttribute("max", "9999-12-31");
+      expect(input).toBeValid();
+
+      fireEvent.change(input, { target: { value: "20266-12-01" } });
+
+      expect(input).toBeInvalid();
+      expect(input).toHaveAccessibleDescription("Enter a date with a four-digit year.");
+    });
+
+    it("can be cleared of a date the link did not spell", async () => {
+      const user = renderForm(since, { initial: { ...BLANK, unreadable: ["filters.since"] } });
+
+      await user.click(screen.getByRole("button", { name: "Clear: Since" }));
+
+      expect(lastArg(onChange)).toEqual({ ...BLANK, filters: { since: "" } });
+      expect(screen.getByLabelText("Since")).toHaveFocus();
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    });
+  });
+
+  it("takes All in place of a choice the link did not spell", async () => {
+    const user = renderForm(everyFilter(), {
+      initial: { ...BLANK, unreadable: ["filters.member_type", "period"] },
+    });
+
+    await pick(user, "Member type", "All");
+
+    expect(lastArg(onChange)).toEqual({
+      ...BLANK,
+      filters: { member_type: "" },
+      unreadable: ["period"],
+    });
   });
 
   it("starts custom dates at the school's month and day", async () => {
@@ -164,6 +202,11 @@ describe("ReportFilterForm", () => {
     await pick(user, "Period", "Custom dates");
 
     expect(screen.getByRole("alert")).toHaveTextContent("Choose both dates.");
+    for (const name of ["From", "To"]) {
+      expect(screen.getByLabelText(name)).toHaveAccessibleDescription("Choose both dates.");
+      expect(screen.getByLabelText(name)).toHaveAttribute("max", "9999-12-31");
+    }
+    expect(screen.getByRole("combobox", { name: "Period" })).toBeValid();
   });
 
   it("offers one day for a report as of a day", async () => {
@@ -181,8 +224,10 @@ describe("ReportFilterForm", () => {
     await user.click(screen.getByRole("option", { name: "Custom dates" }));
     const day = screen.getByLabelText("Date");
     expect(day).toHaveValue("2026-12-21");
+    expect(day).toHaveAttribute("max", "9999-12-31");
     await user.clear(day);
     expect(screen.getByRole("alert")).toHaveTextContent("Choose a date.");
+    expect(day).toHaveAccessibleDescription("Choose a date.");
   });
 
   it("offers a comparison only where the report has one", async () => {
@@ -202,6 +247,13 @@ describe("ReportFilterForm", () => {
       "Too long.",
       "No.",
     ]);
+    const campus = screen.getByRole("button", { name: "Choose: Campus" });
+    const period = screen.getByRole("combobox", { name: "Period" });
+    const compare = screen.getByRole("combobox", { name: "Compare with" });
+    expect(campus).toHaveAccessibleDescription("Not available.");
+    expect(period).toHaveAccessibleDescription("Too long.");
+    expect(compare).toHaveAccessibleDescription("No.");
+    for (const control of [campus, period, compare]) expect(control).toBeInvalid();
   });
 
   describe("a filter on another record", () => {
@@ -228,6 +280,7 @@ describe("ReportFilterForm", () => {
       await user.click(screen.getByRole("button", { name: "Clear: Exam (required)" }));
       expect(lastArg(onChange)).toMatchObject({ filters: { exam: "" } });
       expect(screen.queryByText("Midterm 2026")).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Choose: Exam (required)" })).toHaveFocus();
     });
 
     it("cuts a pasted search to what the API takes", async () => {

@@ -35,8 +35,8 @@ export function reportArea(key: string): ReportArea | null {
   return REPORT_AREAS.find((area) => key.startsWith(`${area}.`)) ?? null;
 }
 
-/** Whether `value` can be shown by the filter's control. A decimal keeps what was typed, so the
- * form can say what is wrong with it. */
+/** Whether `value` can be shown by the filter's control. A decimal always can: the form keeps what
+ * was typed and says what is wrong with it. */
 function fitsFilter(filter: ReportFilterDefinition, value: string): boolean {
   switch (filter.kind) {
     case "reference":
@@ -57,35 +57,48 @@ export interface ReportValuesSource {
   compare: string | null;
 }
 
-/** The form's values from an untrusted source. A value the report cannot take is left out. */
+/** The custom dates each kind of period takes. */
+const PERIOD_DAYS: Record<ReportDefinition["period"], readonly ("from" | "to" | "date")[]> = {
+  range: ["from", "to"],
+  as_of: ["date"],
+  none: [],
+};
+
+/** The form's values from an untrusted source. A value the report cannot take is blank, and its
+ * field is named in `unreadable`; a missing one is only blank. */
 export function readReportFormValues(
   definition: ReportDefinition,
   source: ReportValuesSource,
 ): CatalogFormValues {
+  const unreadable: string[] = [];
   const filters: Record<string, string> = {};
   for (const filter of definition.filters) {
     const value = source.filter(filter.name)?.trim() ?? "";
-    if (value !== "" && fitsFilter(filter, value)) filters[filter.name] = value;
+    if (value === "") continue;
+    if (fitsFilter(filter, value)) filters[filter.name] = value;
+    else unreadable.push(reportFilterField(filter.name));
   }
-  const name = REPORT_PERIOD_NAMES[definition.period].find(
-    (known) => known === source.period("name"),
-  );
-  const day = (part: "from" | "to" | "date") => {
+
+  const sentName = source.period("name") ?? "";
+  const name = REPORT_PERIOD_NAMES[definition.period].find((known) => known === sentName);
+  const days = { from: "", to: "", date: "" };
+  let isPeriodRead = definition.period === "none" || sentName === "" || name !== undefined;
+  for (const part of PERIOD_DAYS[definition.period]) {
     const value = source.period(part) ?? "";
-    return isIsoDate(value) ? value : "";
-  };
+    if (isIsoDate(value)) days[part] = value;
+    else if (value !== "") isPeriodRead = false;
+  }
+  if (!isPeriodRead) unreadable.push(REPORT_PERIOD_FIELD);
+
+  const sentCompare = definition.compare_on === null ? "" : (source.compare ?? "");
+  const compare = REPORT_COMPARISONS.find((known) => known === sentCompare) ?? "";
+  if (compare !== sentCompare) unreadable.push(REPORT_COMPARE_FIELD);
+
   return {
     filters,
-    period: {
-      name: name ?? DEFAULT_REPORT_PERIOD[definition.period],
-      from: day("from"),
-      to: day("to"),
-      date: day("date"),
-    },
-    compare:
-      (definition.compare_on !== null &&
-        REPORT_COMPARISONS.find((known) => known === source.compare)) ||
-      "",
+    period: { name: name ?? DEFAULT_REPORT_PERIOD[definition.period], ...days },
+    compare,
+    unreadable,
   };
 }
 
@@ -111,9 +124,13 @@ function periodIssue(
   period: ReportPeriodValues,
 ): ReportFormIssue | null {
   if (definition.period === "none" || period.name !== "custom") return null;
-  if (definition.period === "as_of") return period.date === "" ? { code: "dateMissing" } : null;
+  if (definition.period === "as_of") {
+    if (period.date === "") return { code: "dateMissing" };
+    return isIsoDate(period.date) ? null : { code: "dateInvalid" };
+  }
   const { from, to } = period;
   if (from === "" || to === "") return { code: "datesMissing" };
+  if (!isIsoDate(from) || !isIsoDate(to)) return { code: "dateInvalid" };
   if (to < from) return { code: "datesReversed" };
   // Both days are part of the period.
   const days = (Date.parse(to) - Date.parse(from)) / DAY_MS + 1;
@@ -131,10 +148,13 @@ export function reportFormIssues(
     let issue: ReportFormIssue | null = null;
     if (value === "") issue = filter.required ? { code: "required" } : null;
     else if (filter.kind === "decimal") issue = decimalIssue(filter, value);
+    else if (filter.kind === "date" && !isIsoDate(value)) issue = { code: "dateInvalid" };
     if (issue) issues[reportFilterField(filter.name)] = issue;
   }
   const issue = periodIssue(definition, values.period);
   if (issue) issues[REPORT_PERIOD_FIELD] = issue;
+  // Last: a blank left by a value nobody could read is not a blank the person chose.
+  for (const field of values.unreadable) issues[field] = { code: "unreadable" };
   return issues;
 }
 

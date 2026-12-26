@@ -18,6 +18,9 @@ export const REPORT_ROW_LIMIT = 1000;
 export const REPORT_OPTION_LIMIT = 50;
 export const REPORT_SEARCH_MAX_LENGTH = 100;
 
+/** The last day a date can name in the API's `YYYY-MM-DD`. */
+export const REPORT_MAX_DATE = "9999-12-31";
+
 const AREAS: Record<ReportArea, true> = {
   admissions: true,
   attendance: true,

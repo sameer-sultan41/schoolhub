@@ -21,9 +21,10 @@ import {
   reportFilterField,
   reportFormIssues,
 } from "@/services/modules/reporting/catalog/catalog-helper";
+import { DateFilter } from "./date-filter";
 import { PeriodPicker } from "./period-picker";
 import { ReferenceFilter } from "./reference-filter";
-import { ReportField } from "./report-field";
+import { ReportField, type ReportFieldErrorProps } from "./report-field";
 
 export interface ReportFilterFormProps {
   definition: ReportDefinition;
@@ -57,43 +58,71 @@ export function ReportFilterForm({
     return t(`issues.${issue.code}`, { ...issue });
   }
   const errorOf = (field: string) => issueText(issues[field]) ?? errors[field];
+  const isUnreadable = (field: string) => value.unreadable.includes(field);
 
-  function control(filter: ReportFilterDefinition, label: string) {
+  /** A field the person has set, or cleared, no longer holds what the link said. */
+  function changeField(field: string, next: Partial<CatalogFormValues>) {
+    onChange({
+      ...value,
+      ...next,
+      unreadable: value.unreadable.filter((name) => name !== field),
+    });
+  }
+
+  function control(
+    filter: ReportFilterDefinition,
+    label: string,
+    errorProps: ReportFieldErrorProps,
+  ) {
+    const field = reportFilterField(filter.name);
     const current = value.filters[filter.name] ?? "";
     const change = (next: string) => {
-      onChange({ ...value, filters: { ...value.filters, [filter.name]: next } });
+      changeField(field, { filters: { ...value.filters, [filter.name]: next } });
     };
     switch (filter.kind) {
       case "reference":
         return (
           <ReferenceFilter
+            {...errorProps}
             reportKey={definition.key}
             filter={filter.name}
             label={label}
             value={current}
+            isUnreadable={isUnreadable(field)}
             onChange={change}
           />
         );
       case "enum":
         return (
           <FilterSelect
+            {...errorProps}
             label={label}
             allLabel={filter.required ? undefined : labels.blank(filter.name)}
             value={current}
+            isUnreadable={isUnreadable(field)}
             onChange={change}
             options={filter.choices.map((id) => ({ id, name: labels.value(id) }))}
           />
         );
       case "date":
+        return (
+          <DateFilter
+            {...errorProps}
+            label={label}
+            value={current}
+            isUnreadable={isUnreadable(field)}
+            onChange={change}
+          />
+        );
       case "decimal":
         return (
           <Input
-            type={filter.kind === "date" ? "date" : "text"}
-            inputMode={filter.kind === "date" ? undefined : "decimal"}
+            {...errorProps}
+            type="text"
+            inputMode="decimal"
             maxLength={REPORT_SEARCH_MAX_LENGTH}
             className="w-full sm:w-40"
             aria-label={label}
-            aria-invalid={errorOf(reportFilterField(filter.name)) !== undefined}
             value={current}
             onChange={(event) => {
               change(event.target.value);
@@ -126,7 +155,7 @@ export function ReportFilterForm({
                 label={label}
                 error={errorOf(reportFilterField(filter.name))}
               >
-                {control(filter, label)}
+                {(errorProps) => control(filter, label, errorProps)}
               </ReportField>
             );
           })}
@@ -134,25 +163,29 @@ export function ReportFilterForm({
             kind={definition.period}
             value={value.period}
             onChange={(period) => {
-              onChange({ ...value, period });
+              changeField(REPORT_PERIOD_FIELD, { period });
             }}
             error={errorOf(REPORT_PERIOD_FIELD)}
+            isUnreadable={isUnreadable(REPORT_PERIOD_FIELD)}
             today={today}
           />
           {definition.compare_on !== null && (
-            <ReportField label={t("form.compare")} error={errors[REPORT_COMPARE_FIELD]}>
-              <FilterSelect
-                label={t("form.compare")}
-                allLabel={t("comparisons.none")}
-                value={value.compare}
-                onChange={(picked) => {
-                  onChange({
-                    ...value,
-                    compare: REPORT_COMPARISONS.find((known) => known === picked) ?? "",
-                  });
-                }}
-                options={REPORT_COMPARISONS.map((id) => ({ id, name: t(`comparisons.${id}`) }))}
-              />
+            <ReportField label={t("form.compare")} error={errorOf(REPORT_COMPARE_FIELD)}>
+              {(errorProps) => (
+                <FilterSelect
+                  {...errorProps}
+                  label={t("form.compare")}
+                  allLabel={t("comparisons.none")}
+                  value={value.compare}
+                  isUnreadable={isUnreadable(REPORT_COMPARE_FIELD)}
+                  onChange={(picked) => {
+                    changeField(REPORT_COMPARE_FIELD, {
+                      compare: REPORT_COMPARISONS.find((known) => known === picked) ?? "",
+                    });
+                  }}
+                  options={REPORT_COMPARISONS.map((id) => ({ id, name: t(`comparisons.${id}`) }))}
+                />
+              )}
             </ReportField>
           )}
         </div>

@@ -24,6 +24,7 @@ function formValues(overrides: Partial<CatalogFormValues> = {}): CatalogFormValu
     filters: {},
     period: { name: "this_month", from: "", to: "", date: "" },
     compare: "",
+    unreadable: [],
     ...overrides,
   };
 }
@@ -60,19 +61,44 @@ describe("readReportFormValues", () => {
       filters: { campus: CAMPUS_ID },
       period: { name: "custom", from: "2026-12-01", to: "2026-12-05", date: "" },
       compare: "previous_year",
+      unreadable: [],
     });
   });
 
-  it("leaves out malformed values and falls back to the default period", () => {
-    expect(
-      read(byMethod(), { campus: "not-an-id", name: "someday", from: "2026-02-30", compare: "x" }),
-    ).toEqual(formValues());
-    expect(read(everyFilter(), { member_type: "alien" }).filters).toEqual({});
+  it("takes a missing or blank value as not set", () => {
+    expect(read(byMethod(), {})).toEqual(formValues());
+    expect(read(byMethod(), { campus: " ", name: "", from: "", compare: "" })).toEqual(
+      formValues(),
+    );
   });
 
-  it("takes no comparison and no range period where the report has none", () => {
-    expect(read(gradeDistribution(), { compare: "previous_year" }).compare).toBe("");
-    expect(read(byMethod({ period: "as_of" }), { name: "last_month" }).period.name).toBe("today");
+  it("names each value it could not read, and leaves its field blank", () => {
+    expect(read(byMethod(), { campus: "not-an-id", name: "someday", compare: "x" })).toEqual(
+      formValues({ unreadable: ["filters.campus", "period", "compare"] }),
+    );
+    expect(read(byMethod(), { name: "custom", from: "2026-02-30", to: "2026-03-01" })).toEqual({
+      ...custom({ to: "2026-03-01" }),
+      unreadable: ["period"],
+    });
+    expect(read(everyFilter(), { member_type: "alien" })).toEqual(
+      formValues({ unreadable: ["filters.member_type"] }),
+    );
+  });
+
+  it("does not take a period of another kind of report", () => {
+    const { period, unreadable } = read(byMethod({ period: "as_of" }), { name: "last_month" });
+    expect(period.name).toBe("today");
+    expect(unreadable).toEqual(["period"]);
+  });
+
+  it("passes over a period and a comparison where the report has none", () => {
+    const { compare, unreadable } = read(gradeDistribution(), {
+      name: "someday",
+      from: "nope",
+      compare: "previous_year",
+    });
+    expect(compare).toBe("");
+    expect(unreadable).toEqual([]);
   });
 
   it("keeps a mistyped number, so the form can say what is wrong with it", () => {
@@ -82,7 +108,9 @@ describe("readReportFormValues", () => {
   it("checks a date filter", () => {
     const definition = byMethod({ filters: [reportFilter("since", { kind: "date" })] });
     expect(read(definition, { since: "2026-12-01" }).filters).toEqual({ since: "2026-12-01" });
-    expect(read(definition, { since: "2026-13-01" }).filters).toEqual({});
+    expect(read(definition, { since: "2026-13-01" })).toEqual(
+      formValues({ unreadable: ["filters.since"] }),
+    );
   });
 });
 
@@ -149,6 +177,26 @@ describe("reportFormIssues", () => {
     const asOf = byMethod({ period: "as_of" });
     expect(reportFormIssues(asOf, custom({}))["period"]).toEqual({ code: "dateMissing" });
     expect(reportFormIssues(asOf, custom({ date: "2026-12-01" }))).toEqual({});
+  });
+
+  it("refuses a date the address could not give back", () => {
+    const invalid = { code: "dateInvalid" };
+    expect(
+      reportFormIssues(byMethod(), custom({ from: "2026-12-01", to: "20266-12-05" }))["period"],
+    ).toEqual(invalid);
+    expect(
+      reportFormIssues(byMethod({ period: "as_of" }), custom({ date: "20266-12-05" }))["period"],
+    ).toEqual(invalid);
+    const since = byMethod({ filters: [reportFilter("since", { kind: "date" })] });
+    expect(reportFormIssues(since, formValues({ filters: { since: "20266-12-05" } }))).toEqual({
+      "filters.since": invalid,
+    });
+  });
+
+  it("keeps the report from running while a value could not be read", () => {
+    expect(
+      reportFormIssues(gradeDistribution(), formValues({ unreadable: ["filters.exam"] })),
+    ).toEqual({ "filters.exam": { code: "unreadable" } });
   });
 });
 

@@ -84,7 +84,7 @@ flowchart TD
     J -- temporary error --> I[Retry after 5, then 30 min<br/>→ notify owner on final failure]
 ```
 
-On the dashboard, `/reports` lists the reports the person can run, by area, with a search. `/reports/{key}` runs one. The report runs by itself once its required filters are set, and again after each change; until then the page names what is missing. The filters, period and comparison are in the address, so a link opens the same report.
+On the dashboard, `/reports` lists the reports the person can run, by area, with a search. `/reports/{key}` runs one. The report runs by itself once its required filters are set, and again after each change; until then the page names what is missing. The filters, period and comparison are in the address, so a link opens the same report. A link value that cannot be read (a cut-off id, an unknown period) stops the report: the page says so on that field, and nothing runs until the person changes or clears it.
 
 ### 7.2 Natural-language query (AI-RPT-01)
 
@@ -363,8 +363,10 @@ A tile is one or two figures, and opens the report behind them. Each module regi
 
 `apps/dashboard/src/features/reporting/`, with the API calls in `src/services/modules/reporting/catalog/`. The "Reports" menu group needs `reports.report.run`. When `module.reports` is off, the pages say so from the API's 403 `module_disabled`; the menu entry still shows, because the dashboard is not told which modules are on.
 
-- **Form.** `ReportFilterForm` is built from the report's definition alone and holds no page state, so another screen can use it with its own values. A number's limits and decimal places come from the definition. Custom dates start from the school's own date.
-- **Result.** The covered dates, the server's totals, a chart where the report declares one, and the table. Times are on the school's clock. A chart of more than 40 rows is left out, with a note; the table always has the same figures.
+- **Form.** `ReportFilterForm` is built from the report's definition alone and holds no page state, so another screen can use it with its own values. A number's limits and decimal places come from the definition. Custom dates start from the school's own date; when it cannot be read, the page asks for both dates.
+- **Values from an address.** `readReportFormValues` returns the values and, in `unreadable`, the fields it could not read. Each is an issue on its own field, and the address keeps the link's text until that field changes, so a reload does not run a wider report. A missing value is not an issue. A wrong table page falls back to page 1. A date the address could not give back (a five-digit year) stays in the form until it is corrected.
+- **Refused by the server.** The reason is shown on its field, with a "Run again" button. An issue the form itself found has no such button.
+- **Result.** The covered dates, the server's totals, a chart where the report declares one, and the table. Times are on the school's clock. A bar chart of more than 40 rows, or a line of more than 366, is left out, with a note; the table always has the same figures.
 - **Comparison.** Rows of the two periods are matched on the report's `compare_on` column, and each figure gets a second column for the earlier period. Rows only the earlier period has come last.
 - **A cut-off list.** The page says that the list stops at 1,000 rows and shows no totals, chart or comparison. It points at the export only when the person may export.
 - **Export.** One request for each press, with a new `Idempotency-Key`. The file is named after the report and dates it was asked for, also when the person has opened another report since. An export never holds the comparison. `too_many_exports` is shown and not tried again.

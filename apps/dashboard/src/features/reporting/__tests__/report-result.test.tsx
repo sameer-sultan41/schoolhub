@@ -67,6 +67,22 @@ function oneCell(column: ReportColumn, value: unknown): [ReportDefinition, Catal
   ];
 }
 
+/** `fees.collection-by-day` over `count` days; the last has no figure. */
+function byDay(count: number): [ReportDefinition, CatalogRun] {
+  const columns: ReportColumn[] = [
+    { key: "day", kind: "date" },
+    { key: "total", kind: "money" },
+  ];
+  const rows = Array.from({ length: count }, (_, index) => ({
+    day: new Date(Date.UTC(2026, 0, 1 + index)).toISOString().slice(0, 10),
+    total: index === count - 1 ? null : "10.00",
+  }));
+  return [
+    byMethod({ columns, chart: { kind: "line", x: "day", series: ["total"] }, compare_on: null }),
+    byMethodRun({ columns, rows }),
+  ];
+}
+
 describe("a finished run", () => {
   beforeEach(() => {
     stubReporting("/reports/fees.collection-by-method");
@@ -83,29 +99,34 @@ describe("a finished run", () => {
   });
 
   it("draws a line for a report over days", async () => {
-    stubReport(
-      byMethod({
-        columns: [
-          { key: "day", kind: "date" },
-          { key: "total", kind: "money" },
-        ],
-        chart: { kind: "line", x: "day", series: ["total"] },
-      }),
-      byMethodRun({
-        columns: [
-          { key: "day", kind: "date" },
-          { key: "total", kind: "money" },
-        ],
-        rows: [
-          { day: "2026-12-01", total: "10.00" },
-          { day: "2026-12-02", total: null },
-        ],
-      }),
-    );
+    stubReport(...byDay(2));
     renderRunner();
     await findReportTable();
 
     expect(chart()?.querySelectorAll(".recharts-line")).toHaveLength(1);
+    await waitFor(() => {
+      expect(chart()?.querySelector(".recharts-line-dot")).toBeInTheDocument();
+    });
+    expect(chart()?.style.minWidth).toBe("8rem");
+  });
+
+  it("draws a year of days as a plain line that fits the page", async () => {
+    stubReport(...byDay(366));
+    renderRunner();
+    await findReportTable();
+
+    expect(chart()?.querySelectorAll(".recharts-line")).toHaveLength(1);
+    expect(chart()?.querySelector(".recharts-line-dot")).not.toBeInTheDocument();
+    expect(chart()?.style.minWidth).toBe("");
+  });
+
+  it("leaves out a line longer than the longest range", async () => {
+    stubReport(...byDay(367));
+    renderRunner();
+    await findReportTable();
+
+    expect(chart()).not.toBeInTheDocument();
+    expect(screen.getByText(/it can show at most 366 rows/)).toBeInTheDocument();
   });
 
   it("comparison draws two series", async () => {
@@ -139,7 +160,7 @@ describe("a finished run", () => {
     ]);
   });
 
-  it("leaves the chart out when it could not be read", async () => {
+  it("leaves out bars that could not be read", async () => {
     const rows = Array.from({ length: 41 }, () => ({ method: "cash", count: 1, total: "1.00" }));
     stubReport(byMethod(), byMethodRun({ rows }));
     renderRunner();

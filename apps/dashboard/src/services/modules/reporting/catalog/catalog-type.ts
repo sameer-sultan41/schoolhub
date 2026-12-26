@@ -32,11 +32,16 @@ export interface CatalogFormValues {
   filters: Record<string, string>;
   period: ReportPeriodValues;
   compare: ReportComparisonName | "";
+  /** The fields whose value the source held but could not be read, named as `ReportFormIssues`
+   * names them. The report does not run until each is changed or cleared. */
+  unreadable: readonly string[];
 }
 
 /** Why a value cannot be sent yet. The form words it. */
 export type ReportFormIssue =
   | { code: "required" }
+  | { code: "unreadable" }
+  | { code: "dateInvalid" }
   | { code: "number" }
   | { code: "numberRange"; min: string; max: string }
   | { code: "numberMin"; min: string }
@@ -47,5 +52,5 @@ export type ReportFormIssue =
   | { code: "datesReversed" }
   | { code: "rangeTooLong"; count: number };
 
-/** Issues under the names the API's 422 uses: `filters.<name>` and `period`. */
+/** Issues under the names the API's 422 uses: `filters.<name>`, `period` and `compare`. */
 export type ReportFormIssues = Record<string, ReportFormIssue>;

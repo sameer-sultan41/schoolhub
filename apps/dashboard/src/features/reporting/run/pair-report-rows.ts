@@ -8,8 +8,9 @@ export interface PairedReportRow {
 }
 
 /** Pairs two periods' rows on the column the report compares by, in the current period's order;
- * what only the earlier period has follows. Rows that share a name (two campuses' "Grade 5") pair
- * in the order they come. */
+ * what only the earlier period has follows. That column must name each row once. Rows that share a
+ * name pair in the order they come, which is a guess: when one of them is missing from a period,
+ * the rest pair with the wrong row. */
 export function pairReportRows(
   rows: readonly ReportRow[],
   earlierRows: readonly ReportRow[],

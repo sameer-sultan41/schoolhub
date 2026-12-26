@@ -1,5 +1,6 @@
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 
+import { SEARCH_DEBOUNCE_MS } from "@/lib/constants";
 import type { CatalogRun } from "@/services";
 import {
   byMethod,
@@ -10,8 +11,9 @@ import {
   gradeDistribution,
 } from "@/services/modules/reporting/catalog/__tests__/catalog-fixtures";
 import { pick, urlParam } from "@/test-fixtures/list-screen";
-import { renderWithClient, setUrl } from "@/test-utils";
+import { buildUser, renderWithClient, setUrl } from "@/test-utils";
 import {
+  fetchCurrentUser,
   fetchFilterOptions,
   fetchReport,
   findReportTable,
@@ -36,6 +38,7 @@ jest.mock("@/services", () =>
 
 const PAGE = "/reports/fees.collection-by-method";
 const DEFAULT_CONFIG = { filters: {}, period: { name: "this_month" } };
+const UNREADABLE = "The link's value could not be read. Choose one.";
 
 describe("ReportRunnerScreen", () => {
   beforeEach(() => {
@@ -90,12 +93,128 @@ describe("ReportRunnerScreen", () => {
     });
   });
 
-  it("ignores malformed values in the address, page included", async () => {
-    setUrl(`${PAGE}?f_campus=x&period=someday&from=nope&compare=x&page=99`);
+  it.each(["x", "99"])("shows the rows for the table page %s in the address", async (page) => {
+    setUrl(`${PAGE}?page=${page}`);
     renderRunner();
 
     expect(within(await findReportTable()).getByText("Cash")).toBeInTheDocument();
     expect(runReport).toHaveBeenCalledWith("fees.collection-by-method", DEFAULT_CONFIG);
+  });
+
+  describe("a value in the address that cannot be read", () => {
+    it.each([
+      ["f_campus=x", () => screen.getByRole("button", { name: "Choose: Campus" })],
+      ["period=someday", () => screen.getByRole("combobox", { name: "Period" })],
+      ["period=custom&from=2026-12-01&to=nope", () => screen.getByLabelText("To")],
+      ["compare=x", () => screen.getByRole("combobox", { name: "Compare with" })],
+    ])("stops the report and says so on its own field: %s", async (query, control) => {
+      setUrl(`${PAGE}?${query}`);
+      renderRunner();
+
+      expect(await screen.findByText("The report hasn't run")).toBeInTheDocument();
+      expect(screen.getAllByRole("alert").map((alert) => alert.textContent)).toEqual([UNREADABLE]);
+      expect(control()).toBeInvalid();
+      expect(control()).toHaveAccessibleDescription(UNREADABLE);
+      expect(runReport).not.toHaveBeenCalled();
+    });
+
+    it("still stops the report after another field changes", async () => {
+      setUrl(`${PAGE}?f_campus=x`);
+      const user = renderRunner();
+      await screen.findByText("The report hasn't run");
+
+      await pick(user, "Period", "Last month");
+
+      await waitFor(() => {
+        expect(urlParam("period")).toBe("last_month");
+      });
+      expect(urlParam("f_campus")).toBe("x");
+      expect(screen.getByRole("alert")).toHaveTextContent(UNREADABLE);
+      expect(runReport).not.toHaveBeenCalled();
+    });
+
+    it("runs once the filter is cleared", async () => {
+      setUrl(`${PAGE}?f_campus=x`);
+      const user = renderRunner();
+
+      await user.click(await screen.findByRole("button", { name: "Clear: Campus" }));
+
+      expect(screen.getByRole("button", { name: "Choose: Campus" })).toHaveFocus();
+      await findReportTable();
+      expect(urlParam("f_campus")).toBeNull();
+      expect(runReport).toHaveBeenCalledWith("fees.collection-by-method", DEFAULT_CONFIG);
+    });
+
+    it.each([
+      ["period=someday", "Period", "This month"],
+      ["compare=x", "Compare with", "No comparison"],
+    ])("runs once %s is replaced, also by the usual choice", async (query, name, choice) => {
+      setUrl(`${PAGE}?${query}`);
+      const user = renderRunner();
+      await screen.findByText("The report hasn't run");
+      expect(screen.getByRole("combobox", { name })).not.toHaveTextContent(choice);
+
+      await pick(user, name, choice);
+
+      await findReportTable();
+      expect(window.location.search).toBe("");
+      expect(runReport).toHaveBeenCalledWith("fees.collection-by-method", DEFAULT_CONFIG);
+    });
+  });
+
+  describe("custom dates", () => {
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it("keeps a five-digit year in the form until it is corrected, and says so", async () => {
+      jest.useFakeTimers({ advanceTimers: true });
+      setUrl(`${PAGE}?period=custom&from=2026-12-01&to=2026-12-05`);
+      renderRunner();
+      await findReportTable();
+      const to = screen.getByLabelText("To");
+
+      fireEvent.change(to, { target: { value: "20266-12-05" } });
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(SEARCH_DEBOUNCE_MS);
+      });
+
+      expect(screen.getByRole("alert")).toHaveTextContent("Enter a date with a four-digit year.");
+      expect(screen.getByText("The report hasn't run")).toBeInTheDocument();
+      expect(to).toHaveValue("20266-12-05");
+      expect(urlParam("to")).toBe("2026-12-05");
+      expect(runReport).toHaveBeenCalledTimes(1);
+
+      fireEvent.change(to, { target: { value: "2026-12-09" } });
+      await waitFor(() => {
+        expect(runReport).toHaveBeenLastCalledWith("fees.collection-by-method", {
+          filters: {},
+          period: { name: "custom", start_date: "2026-12-01", end_date: "2026-12-09" },
+        });
+      });
+    });
+
+    it("start from the school's day, not the viewer's or UTC's", async () => {
+      jest.useFakeTimers({ advanceTimers: true, now: new Date("2026-12-31T20:30:00Z") });
+      const user = renderRunner();
+      await findReportTable();
+
+      await pick(user, "Period", "Custom dates");
+
+      expect(screen.getByLabelText("From")).toHaveValue("2027-01-01");
+      expect(screen.getByLabelText("To")).toHaveValue("2027-01-01");
+    });
+
+    it("are asked for when the school's day cannot be read", async () => {
+      fetchCurrentUser.mockResolvedValue(buildUser(["reports.report.run"]));
+      const user = renderRunner();
+      await findReportTable();
+
+      await pick(user, "Period", "Custom dates");
+
+      expect(screen.getByLabelText("To")).toHaveValue("");
+      expect(screen.getByRole("alert")).toHaveTextContent("Choose both dates.");
+    });
   });
 
   it("writes a change to the address, back at page 1, and runs it", async () => {
@@ -140,6 +259,7 @@ describe("ReportRunnerScreen", () => {
 
     expect(await screen.findByText("The report hasn't run")).toBeInTheDocument();
     expect(screen.getByText("Enter a number from 0 to 100.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Run again" })).not.toBeInTheDocument();
     expect(runReport).not.toHaveBeenCalled();
   });
 
@@ -249,6 +369,18 @@ describe("ReportRunnerScreen", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "There is no term or session in the school calendar for this period.",
     );
+  });
+
+  it("runs a refused report again on request", async () => {
+    runReport.mockRejectedValueOnce(refusal(422, "no_matching_term"));
+    setUrl(`${PAGE}?period=last_term`);
+    const user = renderRunner();
+
+    await user.click(await screen.findByRole("button", { name: "Run again" }));
+
+    expect(await findReportTable()).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(runReport).toHaveBeenCalledTimes(2);
   });
 
   it.each(["definition", "run"])("retries a %s that did not reach the server", async (step) => {

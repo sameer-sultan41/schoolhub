@@ -13,9 +13,10 @@ export type CatalogReportRun = ApiSchemas["ReportRun"];
 type ReportConfig = ApiSchemas["ReportConfig"];
 
 /** The server's sentences, copied verbatim (L5): `core/api/permissions.py`,
- * `reporting_analytics/exports/services.py`. */
+ * `reporting_analytics/exports/services.py`, `reporting_analytics/catalog/engine.py`. */
 const MODULE_OFF = "This module is not enabled for your school.";
 const OWN_LIMIT_REACHED = "You have too many exports being made. Try again when one is ready.";
+const CHOICE_UNAVAILABLE = "This choice is not available.";
 
 /** `fees.collection-by-method`: a period, a chart and a comparison. */
 export function buildCatalogReport(overrides: Partial<CatalogReport> = {}): CatalogReport {
@@ -47,7 +48,7 @@ export interface CatalogReportStub {
   /** The earlier period's rows, sent when a run asks for a comparison. */
   earlierRows?: CatalogReportRun["rows"];
   truncated?: boolean;
-  /** Each reference filter's choices, by its name. */
+  /** Each reference filter's choices, by its name; a run refuses any other id. */
   options?: Record<string, ApiSchemas["ReportOption"][]>;
 }
 
@@ -96,8 +97,20 @@ export function reportCatalogModule(state: ReportCatalogState): MockModule {
     reports.find(({ definition }) => definition.key === key);
 
   function run(stub: CatalogReportStub, config: ReportConfig): MockResponse {
-    const { definition, rows, earlierRows = [], truncated = false } = stub;
+    const { definition, rows, earlierRows = [], truncated = false, options = {} } = stub;
     state.runs.push({ report: definition.key, config });
+    const details = definition.filters
+      .filter(({ name, kind }) => {
+        const id = config.filters?.[name];
+        if (kind !== "reference" || id === undefined || id === null) return false;
+        return !options[name]?.some((option) => option.id === id);
+      })
+      .map(({ name }) => ({ field: `filters.${name}`, issue: CHOICE_UNAVAILABLE }));
+    if (details.length > 0) {
+      // As `envelope_exception_handler` words it: the one reason itself, or the status's code.
+      const message = details.length === 1 ? CHOICE_UNAVAILABLE : "unprocessable";
+      return fail(422, message, { code: "domain_rule_violation", details });
+    }
     const answer: CatalogReportRun = {
       columns: definition.columns,
       rows,

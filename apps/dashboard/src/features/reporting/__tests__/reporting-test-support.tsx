@@ -25,6 +25,7 @@ export const runReport = mocked(Services.reportCatalog.runReport);
 export const exportReport = mocked(Services.reportCatalog.exportReport);
 export const fetchExportDownloadUrl = mocked(Services.reportCatalog.fetchExportDownloadUrl);
 export const fetchJob = mocked(Services.jobs.fetchJob);
+export const fetchCurrentUser = mocked(Services.auth.fetchCurrentUser);
 
 const RUNNER: PermissionKey[] = ["reports.report.run", "school.settings.view"];
 
@@ -32,7 +33,7 @@ const RUNNER: PermissionKey[] = ["reports.report.run", "school.settings.view"];
 export function stubReporting(url: string) {
   jest.clearAllMocks();
   setUrl(url);
-  mocked(Services.auth.fetchCurrentUser).mockResolvedValue(buildUser(RUNNER));
+  fetchCurrentUser.mockResolvedValue(buildUser(RUNNER));
   mocked(Services.schoolSettings.fetchSchoolSettings).mockResolvedValue(schoolSettingsRecord());
   fetchReport.mockResolvedValue(byMethod());
   fetchFilterOptions.mockResolvedValue([]);
@@ -54,7 +55,7 @@ export function refusal(
   return new ApiError({ code, message, status, url: "/reports", details });
 }
 
-/** An export job at `status`; a succeeded one carries the file. */
+/** An export job at `status`; a succeeded one names its file, as the server does. */
 export function exportJob(status: JobStatus): BackgroundJobRecord {
   return {
     id: EXPORT_JOB_ID,
@@ -63,7 +64,10 @@ export function exportJob(status: JobStatus): BackgroundJobRecord {
     started_at: "2026-12-20T09:00:01Z",
     status,
     progress: status === "succeeded" ? 100 : 40,
-    result: status === "succeeded" ? { format: "csv" } : null,
+    result:
+      status === "succeeded"
+        ? { result_file_id: "77777777-7777-4777-8777-777777777777", rows: 2, format: "csv" }
+        : null,
     error: null,
   };
 }

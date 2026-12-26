@@ -2,7 +2,7 @@
 
 import { skipToken, useQuery } from "@tanstack/react-query";
 import { useLocale, useTranslations } from "next-intl";
-import { Card, CardContent, EmptyState } from "@schoolhub/ui";
+import { Button, Card, CardContent, EmptyState } from "@schoolhub/ui";
 import { CircleAlert, ListFilter } from "lucide-react";
 
 import { ReportFilterForm } from "@/features/reporting/form/report-filter-form";
@@ -11,8 +11,8 @@ import { ReportLoading } from "@/features/reporting/shared/report-loading";
 import { useReportLabels } from "@/features/reporting/shared/use-report-labels";
 import { useDataGridUrlState } from "@/hooks/use-data-grid-url-state";
 import { useSchoolTimeZone } from "@/hooks/use-school-time-zone";
+import { useSchoolToday } from "@/hooks/use-school-today";
 import { queryKeys } from "@/lib/query-client";
-import { todayInZone } from "@/lib/school-day";
 import { Services, type ReportDefinition } from "@/services";
 import {
   REPORT_RUN_RESOURCE,
@@ -42,7 +42,8 @@ export function ReportRunner({ definition }: { definition: ReportDefinition }) {
   const tErrors = useTranslations("errors");
   const locale = useLocale();
   const labels = useReportLabels();
-  const { timeZone, isLoading: isZoneLoading } = useSchoolTimeZone();
+  const { isLoading: isZoneLoading } = useSchoolTimeZone();
+  const today = useSchoolToday();
   const { values, setValues, applied, isSettling } = useReportUrlState(definition);
   const { pagination, onPaginationChange } = useDataGridUrlState(PAGE_STATE);
 
@@ -79,7 +80,8 @@ export function ReportRunner({ definition }: { definition: ReportDefinition }) {
         </Card>
       );
     }
-    if (Object.keys(issues).length > 0 || Object.keys(refusals).length > 0) {
+    const hasIssues = Object.keys(issues).length > 0;
+    if (hasIssues || Object.keys(refusals).length > 0) {
       return (
         <Card>
           <CardContent>
@@ -87,6 +89,20 @@ export function ReportRunner({ definition }: { definition: ReportDefinition }) {
               icon={CircleAlert}
               title={t("runner.invalidTitle")}
               description={t("runner.invalidDescription")}
+              // A refusal can pass later (a term added to the calendar); a mistake here cannot.
+              action={
+                hasIssues ? undefined : (
+                  <Button
+                    variant="outline"
+                    disabled={run.isFetching}
+                    onClick={() => {
+                      void run.refetch();
+                    }}
+                  >
+                    {t(run.isFetching ? "runner.running" : "runner.runAgain")}
+                  </Button>
+                )
+              }
             />
           </CardContent>
         </Card>
@@ -130,7 +146,7 @@ export function ReportRunner({ definition }: { definition: ReportDefinition }) {
         value={values}
         onChange={setValues}
         errors={refusals}
-        today={isZoneLoading ? undefined : todayInZone(timeZone)}
+        today={today}
       />
       {results()}
     </div>

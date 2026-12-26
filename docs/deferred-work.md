@@ -2974,7 +2974,7 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
 - **No flag read for the AI panels.** The API does not tell the dashboard whether `ai.hr-report-summary` or the anomaly detector is on, so each panel hides when its endpoint answers 403 `module_disabled`. The anomaly panel learns this on load. The summary panel offers "Summarize report" once and hides after the first refusal. Revisit when `/auth/me` or `/hr-settings` exposes the school's AI flags: then hide both before any request.
 - **Other job screens still show a raw `job.error` (L153).** PR G fixed the shared `ReportJobPanel` and `useJobFileDownload`. `bulk-import-dialog.tsx`, `broadcast-job-panel.tsx`, the fees settlement and invoice-generation results, `tenant-export-panel.tsx`, and the exams admit-card, report-card and process-results buttons still render `job.error ?? <fixed>`. Some producers write a sentence on purpose (`examinations/tasks._job_error` for an API error), but each falls back to `str(exc)` for any other exception. Revisit with a typed error code on the job that the dashboard maps to a translated message.
 - **The paper dialog lost its shortfall sentence.** `useJobFileDownload` now toasts `questionBanks.paper.failed` for every failed paper job, so the rare "the bank changed after the blueprint was accepted" case reads as a generic failure. The typed error code above would bring the specific message back.
-- **Hoist `PickerPopover` and `RemovableChip` into `components/`.** Both live in `features/communication/messages/`, and `student-picker.tsx`, `staff-picker.tsx` and `staff-account-picker.tsx` in `components/`, plus some feature screens, import them from there. Move them to `components/` and update the importers.
+- **Hoist `RemovableChip` into `components/`.** It lives in `features/communication/messages/`, and `student-picker.tsx`, `staff-picker.tsx` and `staff-account-picker.tsx` in `components/` import it from there. Move it beside `picker-popover.tsx` and update the importers.
 
 ### Review follow-ups (PR #224, ADR-0051)
 
@@ -3310,8 +3310,8 @@ What the module leaves out. The first items were decided in the plan (`docs/supe
 - **An asset's purchase order number and who disposed of it.** The API sends only their ids, so the
   asset page says "Received on a purchase order" and shows a disposal's date and reason. The
   sentence links to the order for a user who can open it.
-- **Shared pickers in feature folders.** The staff picker uses `PickerPopover` and `RemovableChip`
-  from `features/communication/messages`. Move them to `components/` with `RowIconButton`.
+- **`RemovableChip` in a feature folder.** The staff picker uses it from
+  `features/communication/messages`. Move it to `components/` with `RowIconButton`.
 - **`ReasonDialog` belongs in `components/`.** The asset actions, the fault report and the purchase
   order page import it from `features/fees/shared`. Move it with the shared pickers. The order page
   also imports the expense labels from fees and `PortalDownloadButton` from the portal.
@@ -3387,8 +3387,12 @@ What the module leaves out. The first items were decided in the plan (`docs/supe
   modules a school has on, so no menu group can hide for it; the page explains the refusal.
   Sending the module flags with the signed-in user would fix it for every module.
 - **Some English shows in an Urdu report page.** The API's 422 sentence for one filter, and the
-  text of the `approvals` column of `fees.grant-register`, are written by the server in English.
+  text of the `approvals` column of `hr.leave-register`, are written by the server in English.
   Codes in place of sentences would let the dashboard translate them.
 - **A PDF of a cut-off list can fail after it was asked for.** The run does not say how many rows
   there are, so the page cannot turn Export PDF off above 2,000 rows as the older report screens
   do; the job fails instead. A row count in the run's answer would allow it.
+- **Comparing a report whose rows can share a name.** The page pairs the two periods' rows on the
+  `compare_on` column, so that column must name each row once, as the three reports that have one
+  do. A report with repeating names (a section, a person) needs a stable row id in its rows, and the
+  page has to pair on it, before the report gets a `compare_on`.

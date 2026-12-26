@@ -2839,9 +2839,6 @@
         "attachments": "Attachments"
       },
       "picker": {
-        "search": "Search",
-        "loading": "Searching…",
-        "noResults": "No matches.",
         "failed": "The search failed.",
         "remove": "Remove {name}",
         "chooseStudent": "Choose a student",
@@ -10752,6 +10749,8 @@
       "numberMin": "Enter {min} or more.",
       "numberMax": "Enter {max} or less.",
       "decimalPlaces": "{count, plural, =0 {Enter a whole number.} one {Use at most # decimal place.} other {Use at most # decimal places.}}",
+      "unreadable": "The link's value could not be read. Choose one.",
+      "dateInvalid": "Enter a date with a four-digit year.",
       "datesMissing": "Choose both dates.",
       "dateMissing": "Choose a date.",
       "datesReversed": "The end date is before the start date.",
@@ -11422,6 +11421,11 @@
       "tooLarge": "{name} is larger than {max} MB.",
       "uploadFailed": "The file could not be uploaded.",
       "limitReached": "You can attach at most {max} files."
+    },
+    "picker": {
+      "search": "Search",
+      "loading": "Searching…",
+      "noResults": "No matches."
     },
     "copy": {
       "done": "Copied.",

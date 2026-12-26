@@ -1,12 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { skipToken, useQuery } from "@tanstack/react-query";
-import { X } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { Button } from "@schoolhub/ui";
 
-import { PickerPopover } from "@/features/communication/messages/picker-popover";
+import { PickerPopover } from "@/components/picker-popover";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { SEARCH_DEBOUNCE_MS } from "@/lib/constants";
 import { resolveErrorMessage } from "@/lib/error-message";
@@ -18,8 +16,10 @@ import {
   REPORT_SEARCH_MAX_LENGTH,
   REPORTING_QUERY_MODULE,
 } from "@/services/modules/reporting/catalog/catalog-constant";
+import { ClearFilterButton } from "./clear-filter-button";
+import type { ReportFieldErrorProps } from "./report-field";
 
-export interface ReferenceFilterProps {
+export interface ReferenceFilterProps extends ReportFieldErrorProps {
   reportKey: string;
   /** The filter's name in the report's definition. */
   filter: string;
@@ -27,6 +27,8 @@ export interface ReferenceFilterProps {
   label: string;
   /** The chosen record's id, or `""`. */
   value: string;
+  /** The link held an id that could not be read: nothing to name, but it can be cleared. */
+  isUnreadable: boolean;
   onChange: (value: string) => void;
 }
 
@@ -37,10 +39,13 @@ export function ReferenceFilter({
   filter,
   label,
   value,
+  isUnreadable,
   onChange,
+  ...errorProps
 }: ReferenceFilterProps) {
   const t = useTranslations("reporting.form");
   const tErrors = useTranslations("errors");
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState("");
   const [picked, setPicked] = useState<ReportOption | null>(null);
@@ -78,6 +83,8 @@ export function ReferenceFilter({
   const found = options.data ?? [];
   return (
     <PickerPopover
+      {...errorProps}
+      triggerRef={triggerRef}
       triggerLabel={t(value === "" ? "choose" : "change", { filter: label })}
       open={open}
       onOpenChange={(next) => {
@@ -107,21 +114,18 @@ export function ReferenceFilter({
       }}
       closeOnPick
     >
-      {value !== "" && (
+      {(value !== "" || isUnreadable) && (
         <div className="flex min-w-0 items-center gap-1">
-          <span className="min-w-0 text-sm break-words text-foreground">{chosenLabel()}</span>
-          <Button
-            type="button"
-            variant="ghost"
-            mode="icon"
-            size="sm"
-            aria-label={t("clear", { filter: label })}
-            onClick={() => {
+          {value !== "" && (
+            <span className="min-w-0 text-sm break-words text-foreground">{chosenLabel()}</span>
+          )}
+          <ClearFilterButton
+            label={label}
+            onClear={() => {
               onChange("");
+              triggerRef.current?.focus();
             }}
-          >
-            <X aria-hidden="true" />
-          </Button>
+          />
         </div>
       )}
     </PickerPopover>
