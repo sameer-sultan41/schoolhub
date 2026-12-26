@@ -17,7 +17,7 @@ export class LoginPage extends BasePage {
   // not, so `getByLabel("Password", { exact: true })` matches nothing — confirmed via
   // Chromium's own accessibility tree, not assumed.
   get identifier(): Locator {
-    return this.page.getByRole("textbox", { name: "Email, phone, or username", exact: true });
+    return this.page.getByRole("textbox", { name: "Email or username", exact: true });
   }
 
   get password(): Locator {

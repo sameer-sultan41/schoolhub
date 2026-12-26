@@ -72,7 +72,7 @@ const mockParseTenantSlug = parseTenantSlug as jest.MockedFunction<typeof parseT
 
 async function fillAndSubmit(identifier: string, password: string) {
   const user = userEvent.setup();
-  await user.type(screen.getByLabelText(/email, phone, or username/i), identifier);
+  await user.type(screen.getByLabelText(/email or username/i), identifier);
   await user.type(screen.getByLabelText(/^password/i), password);
   await user.click(screen.getByRole("button", { name: /sign in/i }));
 }
@@ -88,7 +88,7 @@ describe("LoginForm", () => {
   it("renders the sign-in fields", () => {
     renderLoginForm();
 
-    expect(screen.getByLabelText(/email, phone, or username/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/email or username/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/^password/i)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /sign in/i })).toBeInTheDocument();
   });

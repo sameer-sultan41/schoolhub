@@ -94,8 +94,8 @@
     "login": {
       "title": "Sign in",
       "subtitle": "Use the account your school issued you.",
-      "identifier": "Email, phone, or username",
-      "identifierHint": "Students sign in with the username printed on their ID card.",
+      "identifier": "Email or username",
+      "identifierHint": "Use the email address your school invited you with, or your username if you were given one.",
       "password": "Password",
       "submit": "Sign in",
       "submitting": "Signing in",
