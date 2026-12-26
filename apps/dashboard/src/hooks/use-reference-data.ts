@@ -124,12 +124,14 @@ export function useActiveSections({ enabled = true }: ReferenceDataOptions = {})
   });
 }
 
-/** The active teachers a picker offers (allocations, the timetable grid); one cache entry. */
-export function useTeachingStaffOptions() {
+/** The active teachers a picker offers (allocations, the timetable grid, a section's class
+ * teacher); one cache entry. */
+export function useTeachingStaffOptions({ enabled = true }: ReferenceDataOptions = {}) {
   return useQuery({
     queryKey: queryKeys.list(STAFF_QUERY_MODULE, TEACHING_OPTIONS_RESOURCE),
     queryFn: () => Services.staff.fetchTeachingStaffOptions(),
     select: toStaffOptions,
+    enabled,
   });
 }
 

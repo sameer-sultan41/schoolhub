@@ -13173,6 +13173,59 @@ export interface paths {
         patch: operations["routes_partial_update"];
         trace?: never;
     };
+    "/api/v1/routes/{id}/manifest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Who rides one run of a route on a day
+         * @description Applies tenant + record-scope narrowing and writes audit entries.
+         *
+         *     Subclasses declare::
+         *
+         *         required_feature = "module.students"   # optional; None means "core, ungated"
+         *         required_permission = "students.student.view"
+         *         required_permission_map = {"create": "students.student.create", ...}
+         *         scope_own_field = "user_id"      # optional, the simple `own` record scope
+         *         scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+         *
+         *     ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+         *     docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+         *     ahead of the feature-level (permission-key) check, and DRF evaluates
+         *     ``permission_classes`` in list order.
+         *
+         *     ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+         *     means more than one column — a guardian's own children, say — the model
+         *     declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+         *     it, the same way ``filter_assigned_to_user`` already works for
+         *     ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+         *
+         *     ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+         *     resource in a module tends to have — a child table (a student's guardians,
+         *     documents, …) has no such column of its own. Getting this wrong is not a
+         *     narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+         *     whatever this names, so a table without that column raises ``FieldError``
+         *     for every campus-scoped user the moment they hit the endpoint — override it
+         *     per child viewset rather than leaving the default.
+         *
+         *     A route whose declaration is not the read key (an update, a delete, a colon
+         *     action) is scoped by the read key and then by its own, so its target must be
+         *     one the caller may read as well as act on. The read key is
+         *     ``required_permission`` unless ``scope_read_permission`` names another, and
+         *     ``scope_read_exempt_actions`` lists any action with no read requirement.
+         */
+        get: operations["routes_manifest_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/routes/{id}:allocate": {
         parameters: {
             query?: never;
@@ -13220,6 +13273,59 @@ export interface paths {
          *     ``scope_read_exempt_actions`` lists any action with no read requirement.
          */
         post: operations["routes_:allocate_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/routes/{id}:report-delay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Tell today's riders that a route is running late
+         * @description Applies tenant + record-scope narrowing and writes audit entries.
+         *
+         *     Subclasses declare::
+         *
+         *         required_feature = "module.students"   # optional; None means "core, ungated"
+         *         required_permission = "students.student.view"
+         *         required_permission_map = {"create": "students.student.create", ...}
+         *         scope_own_field = "user_id"      # optional, the simple `own` record scope
+         *         scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+         *
+         *     ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+         *     docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+         *     ahead of the feature-level (permission-key) check, and DRF evaluates
+         *     ``permission_classes`` in list order.
+         *
+         *     ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+         *     means more than one column — a guardian's own children, say — the model
+         *     declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+         *     it, the same way ``filter_assigned_to_user`` already works for
+         *     ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+         *
+         *     ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+         *     resource in a module tends to have — a child table (a student's guardians,
+         *     documents, …) has no such column of its own. Getting this wrong is not a
+         *     narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+         *     whatever this names, so a table without that column raises ``FieldError``
+         *     for every campus-scoped user the moment they hit the endpoint — override it
+         *     per child viewset rather than leaving the default.
+         *
+         *     A route whose declaration is not the read key (an update, a delete, a colon
+         *     action) is scoped by the read key and then by its own, so its target must be
+         *     one the caller may read as well as act on. The read key is
+         *     ``required_permission`` unless ``scope_read_permission`` names another, and
+         *     ``scope_read_exempt_actions`` lists any action with no read requirement.
+         */
+        post: operations["routes_:report_delay_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -13804,6 +13910,23 @@ export interface paths {
         put?: never;
         /** @description Staff master records (module doc §5.1). */
         post: operations["staff_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/staff-assignable-roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The roles a school may give its staff, each with the scopes this caller may give it at. */
+        get: operations["staff_assignable_roles_list"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -14462,6 +14585,51 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/staff/{staff_pk}/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The roles one staff member's account holds. */
+        get: operations["staff_roles_list"];
+        put?: never;
+        /**
+         * Give this staff member a role
+         * @description The roles one staff member's account holds.
+         */
+        post: operations["staff_roles_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/staff/{staff_pk}/roles/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Take a role away from this staff member
+         * @description The roles one staff member's account holds.
+         */
+        delete: operations["staff_roles_destroy"];
+        options?: never;
+        head?: never;
+        /**
+         * Change the record scope of a role this staff member holds
+         * @description The roles one staff member's account holds.
+         */
+        patch: operations["staff_roles_partial_update"];
+        trace?: never;
+    };
     "/api/v1/stock-adjustments": {
         parameters: {
             query?: never;
@@ -15026,6 +15194,40 @@ export interface paths {
          *     makes it *identical*, which is what a client comparing counts needs.
          */
         post: operations["student_attendance:bulk_mark_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/student-charges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description `/student-charges`: what other modules charge students by the month (ADR-0052). */
+        get: operations["student_charges_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/student-charges/{id}:waive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description `POST /student-charges/{id}:waive` — forgive a pending charge for good. */
+        post: operations["student_charges_:waive_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -15598,6 +15800,227 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/student-transport-assignments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Applies tenant + record-scope narrowing and writes audit entries.
+         *
+         *     Subclasses declare::
+         *
+         *         required_feature = "module.students"   # optional; None means "core, ungated"
+         *         required_permission = "students.student.view"
+         *         required_permission_map = {"create": "students.student.create", ...}
+         *         scope_own_field = "user_id"      # optional, the simple `own` record scope
+         *         scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+         *
+         *     ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+         *     docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+         *     ahead of the feature-level (permission-key) check, and DRF evaluates
+         *     ``permission_classes`` in list order.
+         *
+         *     ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+         *     means more than one column — a guardian's own children, say — the model
+         *     declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+         *     it, the same way ``filter_assigned_to_user`` already works for
+         *     ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+         *
+         *     ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+         *     resource in a module tends to have — a child table (a student's guardians,
+         *     documents, …) has no such column of its own. Getting this wrong is not a
+         *     narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+         *     whatever this names, so a table without that column raises ``FieldError``
+         *     for every campus-scoped user the moment they hit the endpoint — override it
+         *     per child viewset rather than leaving the default.
+         *
+         *     A route whose declaration is not the read key (an update, a delete, a colon
+         *     action) is scoped by the read key and then by its own, so its target must be
+         *     one the caller may read as well as act on. The read key is
+         *     ``required_permission`` unless ``scope_read_permission`` names another, and
+         *     ``scope_read_exempt_actions`` lists any action with no read requirement.
+         */
+        get: operations["student_transport_assignments_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/student-transport-assignments/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Applies tenant + record-scope narrowing and writes audit entries.
+         *
+         *     Subclasses declare::
+         *
+         *         required_feature = "module.students"   # optional; None means "core, ungated"
+         *         required_permission = "students.student.view"
+         *         required_permission_map = {"create": "students.student.create", ...}
+         *         scope_own_field = "user_id"      # optional, the simple `own` record scope
+         *         scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+         *
+         *     ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+         *     docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+         *     ahead of the feature-level (permission-key) check, and DRF evaluates
+         *     ``permission_classes`` in list order.
+         *
+         *     ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+         *     means more than one column — a guardian's own children, say — the model
+         *     declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+         *     it, the same way ``filter_assigned_to_user`` already works for
+         *     ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+         *
+         *     ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+         *     resource in a module tends to have — a child table (a student's guardians,
+         *     documents, …) has no such column of its own. Getting this wrong is not a
+         *     narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+         *     whatever this names, so a table without that column raises ``FieldError``
+         *     for every campus-scoped user the moment they hit the endpoint — override it
+         *     per child viewset rather than leaving the default.
+         *
+         *     A route whose declaration is not the read key (an update, a delete, a colon
+         *     action) is scoped by the read key and then by its own, so its target must be
+         *     one the caller may read as well as act on. The read key is
+         *     ``required_permission`` unless ``scope_read_permission`` names another, and
+         *     ``scope_read_exempt_actions`` lists any action with no read requirement.
+         */
+        get: operations["student_transport_assignments_retrieve"];
+        put?: never;
+        post?: never;
+        /**
+         * @description Applies tenant + record-scope narrowing and writes audit entries.
+         *
+         *     Subclasses declare::
+         *
+         *         required_feature = "module.students"   # optional; None means "core, ungated"
+         *         required_permission = "students.student.view"
+         *         required_permission_map = {"create": "students.student.create", ...}
+         *         scope_own_field = "user_id"      # optional, the simple `own` record scope
+         *         scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+         *
+         *     ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+         *     docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+         *     ahead of the feature-level (permission-key) check, and DRF evaluates
+         *     ``permission_classes`` in list order.
+         *
+         *     ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+         *     means more than one column — a guardian's own children, say — the model
+         *     declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+         *     it, the same way ``filter_assigned_to_user`` already works for
+         *     ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+         *
+         *     ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+         *     resource in a module tends to have — a child table (a student's guardians,
+         *     documents, …) has no such column of its own. Getting this wrong is not a
+         *     narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+         *     whatever this names, so a table without that column raises ``FieldError``
+         *     for every campus-scoped user the moment they hit the endpoint — override it
+         *     per child viewset rather than leaving the default.
+         *
+         *     A route whose declaration is not the read key (an update, a delete, a colon
+         *     action) is scoped by the read key and then by its own, so its target must be
+         *     one the caller may read as well as act on. The read key is
+         *     ``required_permission`` unless ``scope_read_permission`` names another, and
+         *     ``scope_read_exempt_actions`` lists any action with no read requirement.
+         */
+        delete: operations["student_transport_assignments_destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/student-transport-assignments/{id}:approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve a requested ride
+         * @description Refused (403) for the person who asked.
+         */
+        post: operations["student_transport_assignments_:approve_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/student-transport-assignments/{id}:end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set a ride's last day
+         * @description The seat is held until that day. An ended ride can only be cut shorter.
+         */
+        post: operations["student_transport_assignments_:end_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/student-transport-assignments/{id}:reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject a requested ride
+         * @description Frees the seat. Refused (403) for the person who asked.
+         */
+        post: operations["student_transport_assignments_:reject_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/student-transport-assignments:bulk-assign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Put many students on one route
+         * @description Each student succeeds or is refused on their own, with a code. A fault shared by
+         *     all, such as an inactive route, refuses the request.
+         */
+        post: operations["student_transport_assignments:bulk_assign_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/students": {
         parameters: {
             query?: never;
@@ -15680,6 +16103,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/students/{id}:assign-transport": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Put a student on a route
+         * @description `pending` when the school approves rides, else `active` at once.
+         */
+        post: operations["students_:assign_transport_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/students/{id}:change-section": {
         parameters: {
             query?: never;
@@ -15734,6 +16177,23 @@ export interface paths {
          * @description Student master records (module doc §5.1-2).
          */
         post: operations["students_:invite_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/students/{id}:invoice-charges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description ⚿ `POST /students/{id}:invoice-charges` — for a leaver, or after the last run. */
+        post: operations["students_:invoice_charges_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -16373,6 +16833,99 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/transport-reports/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Run a transport report
+         * @description Applies tenant + record-scope narrowing and writes audit entries.
+         *
+         *     Subclasses declare::
+         *
+         *         required_feature = "module.students"   # optional; None means "core, ungated"
+         *         required_permission = "students.student.view"
+         *         required_permission_map = {"create": "students.student.create", ...}
+         *         scope_own_field = "user_id"      # optional, the simple `own` record scope
+         *         scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+         *
+         *     ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+         *     docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+         *     ahead of the feature-level (permission-key) check, and DRF evaluates
+         *     ``permission_classes`` in list order.
+         *
+         *     ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+         *     means more than one column — a guardian's own children, say — the model
+         *     declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+         *     it, the same way ``filter_assigned_to_user`` already works for
+         *     ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+         *
+         *     ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+         *     resource in a module tends to have — a child table (a student's guardians,
+         *     documents, …) has no such column of its own. Getting this wrong is not a
+         *     narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+         *     whatever this names, so a table without that column raises ``FieldError``
+         *     for every campus-scoped user the moment they hit the endpoint — override it
+         *     per child viewset rather than leaving the default.
+         *
+         *     A route whose declaration is not the read key (an update, a delete, a colon
+         *     action) is scoped by the read key and then by its own, so its target must be
+         *     one the caller may read as well as act on. The read key is
+         *     ``required_permission`` unless ``scope_read_permission`` names another, and
+         *     ``scope_read_exempt_actions`` lists any action with no read requirement.
+         */
+        get: operations["transport_reports_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/transport-reports/{kind}:export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Export a transport report as CSV, XLSX or PDF
+         * @description Always a job, however small.
+         */
+        post: operations["transport_reports_:export_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/transport-reports/exports/{job_id}:download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A signed link to your finished report export
+         * @description The requester's own export only: another one's may cover campuses this caller cannot read.
+         */
+        post: operations["transport_reports_exports_:download_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/transport-settings": {
         parameters: {
             query?: never;
@@ -16463,6 +17016,26 @@ export interface paths {
         patch: operations["transport_settings_partial_update"];
         trace?: never;
     };
+    "/api/v1/transport-settings/expense-categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the expense categories maintenance costs can default to
+         * @description The same options as the maintenance form's; whoever edits the settings may lack its key.
+         */
+        get: operations["transport_settings_expense_categories_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/transport-settings/fee-heads": {
         parameters: {
             query?: never;
@@ -16475,6 +17048,414 @@ export interface paths {
          * @description The settings form's options: a transport manager cannot read `/fee-heads`.
          */
         get: operations["transport_settings_fee_heads_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/vehicle-maintenance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Applies tenant + record-scope narrowing and writes audit entries.
+         *
+         *     Subclasses declare::
+         *
+         *         required_feature = "module.students"   # optional; None means "core, ungated"
+         *         required_permission = "students.student.view"
+         *         required_permission_map = {"create": "students.student.create", ...}
+         *         scope_own_field = "user_id"      # optional, the simple `own` record scope
+         *         scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+         *
+         *     ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+         *     docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+         *     ahead of the feature-level (permission-key) check, and DRF evaluates
+         *     ``permission_classes`` in list order.
+         *
+         *     ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+         *     means more than one column — a guardian's own children, say — the model
+         *     declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+         *     it, the same way ``filter_assigned_to_user`` already works for
+         *     ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+         *
+         *     ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+         *     resource in a module tends to have — a child table (a student's guardians,
+         *     documents, …) has no such column of its own. Getting this wrong is not a
+         *     narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+         *     whatever this names, so a table without that column raises ``FieldError``
+         *     for every campus-scoped user the moment they hit the endpoint — override it
+         *     per child viewset rather than leaving the default.
+         *
+         *     A route whose declaration is not the read key (an update, a delete, a colon
+         *     action) is scoped by the read key and then by its own, so its target must be
+         *     one the caller may read as well as act on. The read key is
+         *     ``required_permission`` unless ``scope_read_permission`` names another, and
+         *     ``scope_read_exempt_actions`` lists any action with no read requirement.
+         */
+        get: operations["vehicle_maintenance_list"];
+        put?: never;
+        /**
+         * @description Applies tenant + record-scope narrowing and writes audit entries.
+         *
+         *     Subclasses declare::
+         *
+         *         required_feature = "module.students"   # optional; None means "core, ungated"
+         *         required_permission = "students.student.view"
+         *         required_permission_map = {"create": "students.student.create", ...}
+         *         scope_own_field = "user_id"      # optional, the simple `own` record scope
+         *         scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+         *
+         *     ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+         *     docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+         *     ahead of the feature-level (permission-key) check, and DRF evaluates
+         *     ``permission_classes`` in list order.
+         *
+         *     ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+         *     means more than one column — a guardian's own children, say — the model
+         *     declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+         *     it, the same way ``filter_assigned_to_user`` already works for
+         *     ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+         *
+         *     ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+         *     resource in a module tends to have — a child table (a student's guardians,
+         *     documents, …) has no such column of its own. Getting this wrong is not a
+         *     narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+         *     whatever this names, so a table without that column raises ``FieldError``
+         *     for every campus-scoped user the moment they hit the endpoint — override it
+         *     per child viewset rather than leaving the default.
+         *
+         *     A route whose declaration is not the read key (an update, a delete, a colon
+         *     action) is scoped by the read key and then by its own, so its target must be
+         *     one the caller may read as well as act on. The read key is
+         *     ``required_permission`` unless ``scope_read_permission`` names another, and
+         *     ``scope_read_exempt_actions`` lists any action with no read requirement.
+         */
+        post: operations["vehicle_maintenance_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/vehicle-maintenance/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Applies tenant + record-scope narrowing and writes audit entries.
+         *
+         *     Subclasses declare::
+         *
+         *         required_feature = "module.students"   # optional; None means "core, ungated"
+         *         required_permission = "students.student.view"
+         *         required_permission_map = {"create": "students.student.create", ...}
+         *         scope_own_field = "user_id"      # optional, the simple `own` record scope
+         *         scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+         *
+         *     ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+         *     docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+         *     ahead of the feature-level (permission-key) check, and DRF evaluates
+         *     ``permission_classes`` in list order.
+         *
+         *     ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+         *     means more than one column — a guardian's own children, say — the model
+         *     declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+         *     it, the same way ``filter_assigned_to_user`` already works for
+         *     ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+         *
+         *     ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+         *     resource in a module tends to have — a child table (a student's guardians,
+         *     documents, …) has no such column of its own. Getting this wrong is not a
+         *     narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+         *     whatever this names, so a table without that column raises ``FieldError``
+         *     for every campus-scoped user the moment they hit the endpoint — override it
+         *     per child viewset rather than leaving the default.
+         *
+         *     A route whose declaration is not the read key (an update, a delete, a colon
+         *     action) is scoped by the read key and then by its own, so its target must be
+         *     one the caller may read as well as act on. The read key is
+         *     ``required_permission`` unless ``scope_read_permission`` names another, and
+         *     ``scope_read_exempt_actions`` lists any action with no read requirement.
+         */
+        get: operations["vehicle_maintenance_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * @description Applies tenant + record-scope narrowing and writes audit entries.
+         *
+         *     Subclasses declare::
+         *
+         *         required_feature = "module.students"   # optional; None means "core, ungated"
+         *         required_permission = "students.student.view"
+         *         required_permission_map = {"create": "students.student.create", ...}
+         *         scope_own_field = "user_id"      # optional, the simple `own` record scope
+         *         scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+         *
+         *     ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+         *     docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+         *     ahead of the feature-level (permission-key) check, and DRF evaluates
+         *     ``permission_classes`` in list order.
+         *
+         *     ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+         *     means more than one column — a guardian's own children, say — the model
+         *     declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+         *     it, the same way ``filter_assigned_to_user`` already works for
+         *     ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+         *
+         *     ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+         *     resource in a module tends to have — a child table (a student's guardians,
+         *     documents, …) has no such column of its own. Getting this wrong is not a
+         *     narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+         *     whatever this names, so a table without that column raises ``FieldError``
+         *     for every campus-scoped user the moment they hit the endpoint — override it
+         *     per child viewset rather than leaving the default.
+         *
+         *     A route whose declaration is not the read key (an update, a delete, a colon
+         *     action) is scoped by the read key and then by its own, so its target must be
+         *     one the caller may read as well as act on. The read key is
+         *     ``required_permission`` unless ``scope_read_permission`` names another, and
+         *     ``scope_read_exempt_actions`` lists any action with no read requirement.
+         */
+        patch: operations["vehicle_maintenance_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/vehicle-maintenance/{id}:cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Call maintenance off
+         * @description Applies tenant + record-scope narrowing and writes audit entries.
+         *
+         *     Subclasses declare::
+         *
+         *         required_feature = "module.students"   # optional; None means "core, ungated"
+         *         required_permission = "students.student.view"
+         *         required_permission_map = {"create": "students.student.create", ...}
+         *         scope_own_field = "user_id"      # optional, the simple `own` record scope
+         *         scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+         *
+         *     ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+         *     docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+         *     ahead of the feature-level (permission-key) check, and DRF evaluates
+         *     ``permission_classes`` in list order.
+         *
+         *     ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+         *     means more than one column — a guardian's own children, say — the model
+         *     declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+         *     it, the same way ``filter_assigned_to_user`` already works for
+         *     ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+         *
+         *     ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+         *     resource in a module tends to have — a child table (a student's guardians,
+         *     documents, …) has no such column of its own. Getting this wrong is not a
+         *     narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+         *     whatever this names, so a table without that column raises ``FieldError``
+         *     for every campus-scoped user the moment they hit the endpoint — override it
+         *     per child viewset rather than leaving the default.
+         *
+         *     A route whose declaration is not the read key (an update, a delete, a colon
+         *     action) is scoped by the read key and then by its own, so its target must be
+         *     one the caller may read as well as act on. The read key is
+         *     ``required_permission`` unless ``scope_read_permission`` names another, and
+         *     ``scope_read_exempt_actions`` lists any action with no read requirement.
+         */
+        post: operations["vehicle_maintenance_:cancel_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/vehicle-maintenance/{id}:complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record the work done and send its cost to finance
+         * @description Applies tenant + record-scope narrowing and writes audit entries.
+         *
+         *     Subclasses declare::
+         *
+         *         required_feature = "module.students"   # optional; None means "core, ungated"
+         *         required_permission = "students.student.view"
+         *         required_permission_map = {"create": "students.student.create", ...}
+         *         scope_own_field = "user_id"      # optional, the simple `own` record scope
+         *         scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+         *
+         *     ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+         *     docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+         *     ahead of the feature-level (permission-key) check, and DRF evaluates
+         *     ``permission_classes`` in list order.
+         *
+         *     ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+         *     means more than one column — a guardian's own children, say — the model
+         *     declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+         *     it, the same way ``filter_assigned_to_user`` already works for
+         *     ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+         *
+         *     ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+         *     resource in a module tends to have — a child table (a student's guardians,
+         *     documents, …) has no such column of its own. Getting this wrong is not a
+         *     narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+         *     whatever this names, so a table without that column raises ``FieldError``
+         *     for every campus-scoped user the moment they hit the endpoint — override it
+         *     per child viewset rather than leaving the default.
+         *
+         *     A route whose declaration is not the read key (an update, a delete, a colon
+         *     action) is scoped by the read key and then by its own, so its target must be
+         *     one the caller may read as well as act on. The read key is
+         *     ``required_permission`` unless ``scope_read_permission`` names another, and
+         *     ``scope_read_exempt_actions`` lists any action with no read requirement.
+         */
+        post: operations["vehicle_maintenance_:complete_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/vehicle-maintenance/{id}:correct-odometer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Correct the odometer reading of completed work
+         * @description Applies tenant + record-scope narrowing and writes audit entries.
+         *
+         *     Subclasses declare::
+         *
+         *         required_feature = "module.students"   # optional; None means "core, ungated"
+         *         required_permission = "students.student.view"
+         *         required_permission_map = {"create": "students.student.create", ...}
+         *         scope_own_field = "user_id"      # optional, the simple `own` record scope
+         *         scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+         *
+         *     ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+         *     docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+         *     ahead of the feature-level (permission-key) check, and DRF evaluates
+         *     ``permission_classes`` in list order.
+         *
+         *     ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+         *     means more than one column — a guardian's own children, say — the model
+         *     declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+         *     it, the same way ``filter_assigned_to_user`` already works for
+         *     ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+         *
+         *     ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+         *     resource in a module tends to have — a child table (a student's guardians,
+         *     documents, …) has no such column of its own. Getting this wrong is not a
+         *     narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+         *     whatever this names, so a table without that column raises ``FieldError``
+         *     for every campus-scoped user the moment they hit the endpoint — override it
+         *     per child viewset rather than leaving the default.
+         *
+         *     A route whose declaration is not the read key (an update, a delete, a colon
+         *     action) is scoped by the read key and then by its own, so its target must be
+         *     one the caller may read as well as act on. The read key is
+         *     ``required_permission`` unless ``scope_read_permission`` names another, and
+         *     ``scope_read_exempt_actions`` lists any action with no read requirement.
+         */
+        post: operations["vehicle_maintenance_:correct_odometer_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/vehicle-maintenance/{id}:start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take the vehicle off the road and start the work
+         * @description Applies tenant + record-scope narrowing and writes audit entries.
+         *
+         *     Subclasses declare::
+         *
+         *         required_feature = "module.students"   # optional; None means "core, ungated"
+         *         required_permission = "students.student.view"
+         *         required_permission_map = {"create": "students.student.create", ...}
+         *         scope_own_field = "user_id"      # optional, the simple `own` record scope
+         *         scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+         *
+         *     ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+         *     docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+         *     ahead of the feature-level (permission-key) check, and DRF evaluates
+         *     ``permission_classes`` in list order.
+         *
+         *     ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+         *     means more than one column — a guardian's own children, say — the model
+         *     declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+         *     it, the same way ``filter_assigned_to_user`` already works for
+         *     ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+         *
+         *     ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+         *     resource in a module tends to have — a child table (a student's guardians,
+         *     documents, …) has no such column of its own. Getting this wrong is not a
+         *     narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+         *     whatever this names, so a table without that column raises ``FieldError``
+         *     for every campus-scoped user the moment they hit the endpoint — override it
+         *     per child viewset rather than leaving the default.
+         *
+         *     A route whose declaration is not the read key (an update, a delete, a colon
+         *     action) is scoped by the read key and then by its own, so its target must be
+         *     one the caller may read as well as act on. The read key is
+         *     ``required_permission`` unless ``scope_read_permission`` names another, and
+         *     ``scope_read_exempt_actions`` lists any action with no read requirement.
+         */
+        post: operations["vehicle_maintenance_:start_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/vehicle-maintenance/expense-categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the expense categories a maintenance cost can be filed under
+         * @description The completion form's options: a transport manager cannot read `/expense-categories`.
+         */
+        get: operations["vehicle_maintenance_expense_categories_retrieve"];
         put?: never;
         post?: never;
         delete?: never;
@@ -17917,7 +18898,7 @@ export interface components {
             readonly asset_name: string;
             maintenance_type: components["schemas"]["AssetMaintenanceTypeEnum"];
             description?: string;
-            readonly status: components["schemas"]["AssetMaintenanceStatusEnum"];
+            readonly status: components["schemas"]["MaintenanceStatusEnum"];
             /** Format: date */
             scheduled_on?: string | null;
             /** Format: date */
@@ -17991,14 +18972,6 @@ export interface components {
             next_due_on?: string | null;
         };
         /**
-         * @description * `scheduled` - Scheduled
-         *     * `in_progress` - In progress
-         *     * `completed` - Completed
-         *     * `canceled` - Canceled
-         * @enum {string}
-         */
-        AssetMaintenanceStatusEnum: "scheduled" | "in_progress" | "completed" | "canceled";
-        /**
          * @description * `repair` - Repair
          *     * `service` - Service
          *     * `inspection` - Inspection
@@ -18056,6 +19029,43 @@ export interface components {
          * @enum {string}
          */
         AssetStatusEnum: "in_store" | "assigned" | "under_maintenance" | "disposed" | "lost";
+        AssignTransport: {
+            /** Format: uuid */
+            route_id: string;
+            /** Format: uuid */
+            pickup_stop_id: string;
+            /**
+             * Format: uuid
+             * @description Null: the pickup stop.
+             */
+            drop_stop_id?: string | null;
+            /** Format: uuid */
+            academic_session_id: string;
+            /** Format: date */
+            start_date: string;
+            /**
+             * @description End the current ride the day before this one starts.
+             * @default false
+             */
+            replace: boolean;
+        };
+        /** @description A role this school may give its staff, and what this caller may do with it. */
+        AssignableRole: {
+            /** Format: uuid */
+            readonly id: string;
+            readonly slug: string;
+            readonly name: string;
+            readonly description: string;
+            /** @description The scopes the caller may give this role at; empty when they may not give it. */
+            readonly grantable_scopes: components["schemas"]["AssignableScopeEnum"][];
+        };
+        /**
+         * @description * `all` - Whole school
+         *     * `campus` - One campus
+         *     * `assigned` - Assigned classes and people
+         * @enum {string}
+         */
+        AssignableScopeEnum: "all" | "campus" | "assigned";
         /** @description `POST /application-documents`: a confirmed upload attached to an application. */
         AttachDocument: {
             /** Format: uuid */
@@ -18351,6 +19361,50 @@ export interface components {
          * @enum {string}
          */
         BillingPeriodEnum: "annual" | "monthly";
+        BillingReconciliationRow: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "billing-reconciliation";
+            /** Format: uuid */
+            readonly student_id: string;
+            readonly admission_number: string;
+            readonly student_name: string;
+            readonly session_name: string;
+            /**
+             * Format: date
+             * @description First of the month.
+             */
+            readonly month: string;
+            /** @description Comma-separated route names. */
+            readonly routes: string;
+            readonly state: components["schemas"]["TransportReconciliationStateEnum"];
+            /**
+             * Format: decimal
+             * @description What the month's rides come to, before discounts. Leaves out rides with no price.
+             */
+            readonly expected_amount: string;
+            /**
+             * Format: decimal
+             * @description Transport charges on live invoices, before discounts.
+             */
+            readonly invoiced_amount: string;
+            /** Format: decimal */
+            readonly waived_amount: string;
+            /** Format: decimal */
+            readonly unbilled_amount: string;
+            /**
+             * Format: decimal
+             * @description Null: a ride has no price yet.
+             */
+            readonly over_billed_amount: string | null;
+        };
+        /**
+         * @description * `billing-reconciliation` - billing-reconciliation
+         * @enum {string}
+         */
+        BillingReconciliationRowKindEnum: "billing-reconciliation";
         BookCategory: {
             /** Format: uuid */
             readonly id: string;
@@ -18626,6 +19680,39 @@ export interface components {
          * @enum {string}
          */
         BudgetVarianceReportRowKindEnum: "budget-variance";
+        BulkAssignOutcome: {
+            /** Format: uuid */
+            student_id: string;
+            outcome: components["schemas"]["TransportBulkOutcomeEnum"];
+            code: components["schemas"]["TransportRefusalEnum"] | null;
+            message: string | null;
+            /** Format: uuid */
+            readonly assignment_id: string | null;
+        };
+        BulkAssignResult: {
+            results: components["schemas"]["BulkAssignOutcome"][];
+        };
+        BulkAssignTransport: {
+            /** Format: uuid */
+            route_id: string;
+            /** Format: uuid */
+            pickup_stop_id: string;
+            /**
+             * Format: uuid
+             * @description Null: the pickup stop.
+             */
+            drop_stop_id?: string | null;
+            /** Format: uuid */
+            academic_session_id: string;
+            /** Format: date */
+            start_date: string;
+            /**
+             * @description End the current ride the day before this one starts.
+             * @default false
+             */
+            replace: boolean;
+            student_ids: string[];
+        };
         /**
          * @description `POST /student-attendance:bulk-mark` — one section, one date, one period.
          *
@@ -19089,6 +20176,37 @@ export interface components {
          */
         CommunicationAudienceTypeEnum: "all" | "staff" | "students" | "guardians" | "class" | "section" | "custom";
         /**
+         * @description `POST /vehicle-maintenance/{id}:complete`.
+         *
+         *     With a cost and fees-finance on, the category (or its default in the settings), the
+         *     payment method and the tax are required.
+         */
+        CompleteMaintenance: {
+            /**
+             * Format: date
+             * @description Today when left out.
+             */
+            performed_on?: string;
+            /** Format: date */
+            down_from?: string;
+            /**
+             * Format: date
+             * @description Last day off the road; the day of the work when left out.
+             */
+            down_until?: string;
+            odometer_km?: number;
+            /**
+             * Format: decimal
+             * @description Net of tax.
+             */
+            cost?: string;
+            /** Format: decimal */
+            tax_amount?: string;
+            /** Format: uuid */
+            expense_category_id?: string;
+            payment_method?: components["schemas"]["PaymentMethodEnum"];
+        };
+        /**
          * @description * `hard` - hard
          *     * `soft` - soft
          * @enum {string}
@@ -19162,6 +20280,10 @@ export interface components {
         };
         CopyLabels: {
             copy_ids: string[];
+        };
+        /** @description `POST /vehicle-maintenance/{id}:correct-odometer`. */
+        CorrectOdometer: {
+            odometer_km: number;
         };
         /**
          * @description Body for `:approve` / `:reject` — an optional note, nothing else.
@@ -19324,6 +20446,10 @@ export interface components {
          * @enum {string}
          */
         DayPartEnum: "full" | "first_half" | "second_half";
+        DecideAssignment: {
+            /** @default  */
+            note: string;
+        };
         /** @description `reports.defaulters`: a summary row whose rate is below the threshold. */
         DefaultersReportRow: {
             /** Format: uuid */
@@ -19349,6 +20475,10 @@ export interface components {
          * @enum {string}
          */
         DefaultersReportRowKindEnum: "defaulters";
+        DelayReported: {
+            /** @description Students riding today; their families are being told. */
+            readonly riders: number;
+        };
         /** @description `:suspend` and `:restore`: a reason is required (§11), and audited. */
         Delete: {
             reason: string;
@@ -19814,6 +20944,13 @@ export interface components {
          * @enum {string}
          */
         EmploymentTypeEnum: "full_time" | "part_time" | "contract" | "visiting";
+        EndAssignment: {
+            /**
+             * Format: date
+             * @description The last day ridden.
+             */
+            end_date: string;
+        };
         Enquiry: {
             /** Format: uuid */
             readonly id: string;
@@ -20257,6 +21394,14 @@ export interface components {
             /** @description Seconds the link stays valid. */
             expires_in: number;
         };
+        /**
+         * @description * `active` - Riding
+         *     * `ending` - Riding until a set last day
+         *     * `upcoming` - Starts later
+         *     * `pending` - Waiting for the school's approval
+         * @enum {string}
+         */
+        FamilyRideStateEnum: "active" | "ending" | "upcoming" | "pending";
         FaultReport: {
             /** @description What is wrong. Not blank. */
             description: string;
@@ -20388,17 +21533,18 @@ export interface components {
             readonly source_type: components["schemas"]["FeeInvoiceLineSourceEnum"];
             /**
              * Format: uuid
-             * @description The fee_schedules or fines row per source_type. Null for an adjustment.
+             * @description The fee_schedules, fines or student_charges row per source_type. Null for an adjustment.
              */
             readonly source_id: string | null;
         };
         /**
          * @description * `schedule` - Fee schedule
          *     * `fine` - Fine
+         *     * `charge` - Student charge
          *     * `adjustment` - Adjustment
          * @enum {string}
          */
-        FeeInvoiceLineSourceEnum: "schedule" | "fine" | "adjustment";
+        FeeInvoiceLineSourceEnum: "schedule" | "fine" | "charge" | "adjustment";
         /**
          * @description * `draft` - Draft
          *     * `issued` - Issued
@@ -20676,6 +21822,32 @@ export interface components {
          * @enum {string}
          */
         FineTypeEnum: "late_fee" | "library" | "transport" | "damage" | "discipline" | "other";
+        FleetRegisterRow: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "fleet-register";
+            /** Format: uuid */
+            readonly vehicle_id: string;
+            readonly registration_no: string;
+            readonly vehicle_type: components["schemas"]["VehicleTypeEnum"];
+            readonly make_model: string;
+            readonly capacity: number;
+            /** @description Null: shared by every campus. */
+            readonly campus_name: string | null;
+            readonly ownership: components["schemas"]["VehicleOwnershipEnum"];
+            readonly status: components["schemas"]["VehicleStatusEnum"];
+            /** Format: date */
+            readonly insurance_expiry: string | null;
+            /** Format: date */
+            readonly fitness_expiry: string | null;
+        };
+        /**
+         * @description * `fleet-register` - fleet-register
+         * @enum {string}
+         */
+        FleetRegisterRowKindEnum: "fleet-register";
         /**
          * @description * `csv` - csv
          *     * `xlsx` - xlsx
@@ -21634,12 +22806,22 @@ export interface components {
             expires_at: string;
         };
         /**
-         * @description ``role_ids`` apply when the account is created or re-invited after an exit;
+         * @description ``roles`` apply when the account is created or re-invited after an exit;
          *
          *     a resend to a pending invitee ignores them (services/invite.py's ``invite_staff``).
          */
         InviteRequest: {
-            role_ids?: string[];
+            roles?: components["schemas"]["StaffRoleGrant"][];
+        };
+        /** @description `POST /students/{id}:invoice-charges`. */
+        InvoiceStudentCharges: {
+            /** Format: uuid */
+            academic_session: string;
+            /**
+             * Format: date
+             * @description Any day in the last month to bill.
+             */
+            through: string;
         };
         /** @description A report with no filters. */
         IssuanceExport: {
@@ -22546,6 +23728,32 @@ export interface components {
              * @description Repair cost over purchase cost. Null without a purchase cost above 0.
              */
             repair_cost_ratio: string | null;
+        };
+        /**
+         * @description * `scheduled` - Scheduled
+         *     * `in_progress` - In progress
+         *     * `completed` - Completed
+         *     * `canceled` - Canceled
+         * @enum {string}
+         */
+        MaintenanceStatusEnum: "scheduled" | "in_progress" | "completed" | "canceled";
+        Manifest: {
+            /** Format: uuid */
+            readonly route_id: string;
+            readonly route_name: string;
+            /** Format: date */
+            readonly date: string;
+            readonly shift: components["schemas"]["TripShiftEnum"];
+            readonly riders: components["schemas"]["ManifestRow"][];
+        };
+        ManifestRow: {
+            readonly student_name: string;
+            readonly class_name: string | null;
+            readonly section_name: string | null;
+            readonly stop_name: string;
+            /** Format: time */
+            readonly time: string | null;
+            readonly emergency_phone: string | null;
         };
         /** @description `POST /ledger-entries:post-journal` — §8's hand-written journal entry. */
         ManualJournal: {
@@ -23460,6 +24668,17 @@ export interface components {
         };
         PaginatedAssetMaintenanceList: {
             data?: components["schemas"]["AssetMaintenance"][];
+            meta?: {
+                pagination?: {
+                    page?: number;
+                    page_size?: number;
+                    total_count?: number;
+                    total_pages?: number;
+                };
+            };
+        };
+        PaginatedAssignableRoleList: {
+            data?: components["schemas"]["AssignableRole"][];
             meta?: {
                 pagination?: {
                     page?: number;
@@ -24454,6 +25673,17 @@ export interface components {
                 };
             };
         };
+        PaginatedStaffRoleList: {
+            data?: components["schemas"]["StaffRole"][];
+            meta?: {
+                pagination?: {
+                    page?: number;
+                    page_size?: number;
+                    total_count?: number;
+                    total_pages?: number;
+                };
+            };
+        };
         PaginatedStockAdjustmentList: {
             data?: components["schemas"]["StockAdjustment"][];
             meta?: {
@@ -24549,6 +25779,16 @@ export interface components {
         };
         PaginatedStudentAttendanceList: {
             data?: components["schemas"]["StudentAttendance"][];
+            meta?: {
+                pagination?: {
+                    next_cursor?: string | null;
+                    previous_cursor?: string | null;
+                    page_size?: number;
+                };
+            };
+        };
+        PaginatedStudentChargeList: {
+            data?: components["schemas"]["StudentCharge"][];
             meta?: {
                 pagination?: {
                     next_cursor?: string | null;
@@ -24694,8 +25934,30 @@ export interface components {
                 };
             };
         };
+        PaginatedTransportAssignmentList: {
+            data?: components["schemas"]["TransportAssignment"][];
+            meta?: {
+                pagination?: {
+                    page?: number;
+                    page_size?: number;
+                    total_count?: number;
+                    total_pages?: number;
+                };
+            };
+        };
         PaginatedVehicleList: {
             data?: components["schemas"]["Vehicle"][];
+            meta?: {
+                pagination?: {
+                    page?: number;
+                    page_size?: number;
+                    total_count?: number;
+                    total_pages?: number;
+                };
+            };
+        };
+        PaginatedVehicleMaintenanceList: {
+            data?: components["schemas"]["VehicleMaintenance"][];
             meta?: {
                 pagination?: {
                     page?: number;
@@ -25000,7 +26262,7 @@ export interface components {
             readonly asset_name?: string;
             maintenance_type?: components["schemas"]["AssetMaintenanceTypeEnum"];
             description?: string;
-            readonly status?: components["schemas"]["AssetMaintenanceStatusEnum"];
+            readonly status?: components["schemas"]["MaintenanceStatusEnum"];
             /** Format: date */
             scheduled_on?: string | null;
             /** Format: date */
@@ -26169,7 +27431,7 @@ export interface components {
             end_time?: string;
             /** @description Breaks are never schedulable (§5.1). */
             is_break?: boolean;
-            /** @description Applicable weekdays as 0-6; null = the tenant's working days. */
+            /** @description Applicable weekdays as 0-6; null = every day. */
             weekdays?: number[] | null;
             /** Format: date-time */
             readonly created_at?: string;
@@ -26434,6 +27696,12 @@ export interface components {
             /** Format: date-time */
             readonly updated_at?: string;
         };
+        /** @description A record scope as a request states it: always named, with a campus only for `campus`. */
+        PatchedRoleScope: {
+            scope?: components["schemas"]["AssignableScopeEnum"];
+            /** Format: uuid */
+            campus_id?: string | null;
+        };
         /** @description `rooms` — physical rooms, labs and halls (§5.4). */
         PatchedRoom: {
             /** Format: uuid */
@@ -26468,6 +27736,8 @@ export interface components {
             readonly vehicle_id?: string | null;
             readonly vehicle_registration_no?: string | null;
             readonly vehicle_capacity?: number | null;
+            /** @description Seats taken on the route's busiest day from today, requests included. */
+            readonly rider_count?: number;
             /** Format: uuid */
             readonly driver_id?: string | null;
             readonly driver_name?: string | null;
@@ -26646,6 +27916,8 @@ export interface components {
             readonly exit_date?: string | null;
             readonly exit_reason?: string | null;
             email?: (string) | null;
+            /** @description The address the linked account signs in with, which does not follow `email`. Null with no account, or when sensitive_fields_visible is false. */
+            readonly login_email?: string | null;
             phone?: string;
             national_id?: string | null;
             /** @description Opt-in website-published bio (§10). */
@@ -26654,6 +27926,8 @@ export interface components {
             show_on_website?: boolean;
             address?: unknown;
             custom_fields?: unknown;
+            /** @description Whether national_id, date_of_birth, address and exit_reason are shown. When false they are null whatever is stored. */
+            readonly sensitive_fields_visible?: boolean;
             /** Format: date-time */
             readonly created_at?: string;
             /** Format: date-time */
@@ -26960,6 +28234,13 @@ export interface components {
             require_approval?: boolean;
             /** Format: uuid */
             fee_head_id?: string | null;
+            /** Format: uuid */
+            default_expense_category_id?: string | null;
+            /**
+             * Format: date
+             * @description Any day of the first month to bill. Set to the current month when a fee head is first set; it can be moved but not removed.
+             */
+            billing_starts_on?: string | null;
         };
         PatchedUpdateFine: {
             /** Format: decimal */
@@ -26986,6 +28267,60 @@ export interface components {
             /** @description Reserved for live tracking (§17). */
             gps_device_id?: string;
             readonly status?: components["schemas"]["VehicleStatusEnum"];
+            /** Format: date-time */
+            readonly created_at?: string;
+            /** Format: date-time */
+            readonly updated_at?: string;
+        };
+        PatchedVehicleMaintenance: {
+            /** Format: uuid */
+            readonly id?: string;
+            /** Format: uuid */
+            vehicle_id?: string;
+            readonly vehicle_registration_no?: string;
+            maintenance_type?: components["schemas"]["VehicleMaintenanceTypeEnum"];
+            description?: string;
+            /**
+             * Format: uuid
+             * @description The workshop. Null while the inventory module is off, and then a null keeps it.
+             */
+            supplier_id?: string | null;
+            readonly supplier_name?: string | null;
+            /** Format: date */
+            scheduled_on?: string | null;
+            /** Format: date */
+            readonly performed_on?: string | null;
+            /**
+             * Format: date
+             * @description First day off the road.
+             */
+            readonly down_from?: string | null;
+            /**
+             * Format: date
+             * @description Last day off the road.
+             */
+            readonly down_until?: string | null;
+            readonly odometer_km?: number | null;
+            /**
+             * Format: decimal
+             * @description Net of tax.
+             */
+            readonly cost?: string | null;
+            /** Format: decimal */
+            readonly tax_amount?: string | null;
+            /** Format: uuid */
+            readonly expense_category_id?: string | null;
+            /** @description Null until a cost is recorded. */
+            readonly payment_method?: components["schemas"]["PaymentMethodEnum"] | null;
+            /**
+             * Format: uuid
+             * @description Null: no cost, or fees-finance was off when the work was completed.
+             */
+            readonly expense_id?: string | null;
+            repeat_months?: number | null;
+            /** Format: date */
+            readonly next_due_on?: string | null;
+            readonly status?: components["schemas"]["MaintenanceStatusEnum"];
             /** Format: date-time */
             readonly created_at?: string;
             /** Format: date-time */
@@ -27118,7 +28453,7 @@ export interface components {
             end_time: string;
             /** @description Breaks are never schedulable (§5.1). */
             is_break?: boolean;
-            /** @description Applicable weekdays as 0-6; null = the tenant's working days. */
+            /** @description Applicable weekdays as 0-6; null = every day. */
             weekdays?: number[] | null;
             /** Format: date-time */
             readonly created_at: string;
@@ -27237,6 +28572,7 @@ export interface components {
             attendance: components["schemas"]["AttendanceCard"] | null;
             fees: components["schemas"]["FeesCard"] | null;
             latest_result: components["schemas"]["LatestResultCard"] | null;
+            transport: components["schemas"]["TransportCard"] | null;
         };
         PortalDashboard: {
             /** Format: date */
@@ -27288,6 +28624,7 @@ export interface components {
             examinations: boolean;
             communication: boolean;
             timetable: boolean;
+            transport: boolean;
             library: boolean;
             certificates: boolean;
         };
@@ -27312,6 +28649,43 @@ export interface components {
             readonly requires_acknowledgment: boolean;
             /** Format: date-time */
             readonly acknowledged_at: string | null;
+        };
+        /** @description One ride or request. No phone number, decision note or requester reaches a family. */
+        PortalRide: {
+            /** Format: uuid */
+            id: string;
+            state: components["schemas"]["FamilyRideStateEnum"];
+            /** @description A request to replace a ride under way that runs on until the decision. */
+            replaces_current: boolean;
+            route_name: string;
+            route_shift: components["schemas"]["RouteShiftEnum"];
+            /** @description False: the school has switched the route off, so no vehicle or driver is named. */
+            route_running: boolean;
+            pickup_stop_name: string;
+            /** Format: time */
+            pickup_time: string | null;
+            drop_stop_name: string;
+            /** Format: time */
+            drop_time: string | null;
+            /** @description Null: no vehicle in service, the route is off, or it is only a request. */
+            vehicle_registration_no: string | null;
+            /** @description Null: no licensed driver, the route is off, or it is only a request. */
+            driver_name: string | null;
+            /**
+             * Format: decimal
+             * @description Null: no fee is set.
+             */
+            monthly_fee: string | null;
+            /**
+             * Format: date
+             * @description For a request, the first day asked for.
+             */
+            start_date: string;
+            /**
+             * Format: date
+             * @description The last day. Null: until the session ends.
+             */
+            end_date: string | null;
         };
         /**
          * @description * `none` - No account
@@ -28476,6 +29850,14 @@ export interface components {
             remarks?: string;
         };
         /**
+         * @description * `own` - Own records only
+         *     * `assigned` - Assigned classes/sections/subjects
+         *     * `campus` - One campus
+         *     * `all` - Whole tenant
+         * @enum {string}
+         */
+        RecordScopeEnum: "own" | "assigned" | "campus" | "all";
+        /**
          * @description Documents ``RefreshView``'s actual response body for the OpenAPI schema.
          *
          *     Read-only and never instantiated to validate input — ``RefreshView`` builds this
@@ -28658,6 +30040,12 @@ export interface components {
         ReportCardsPublished: {
             published: number;
             published_ids: string[];
+        };
+        /** @description `POST /routes/{id}:report-delay`. */
+        ReportDelay: {
+            shift: components["schemas"]["TripShiftEnum"];
+            minutes: number;
+            reason: components["schemas"]["RouteDelayReasonEnum"];
         };
         /** @description A report with no filters. */
         ReportExport: {
@@ -28901,6 +30289,8 @@ export interface components {
             readonly vehicle_id: string | null;
             readonly vehicle_registration_no: string | null;
             readonly vehicle_capacity: number | null;
+            /** @description Seats taken on the route's busiest day from today, requests included. */
+            readonly rider_count: number;
             /** Format: uuid */
             readonly driver_id: string | null;
             readonly driver_name: string | null;
@@ -28914,6 +30304,16 @@ export interface components {
             /** Format: date-time */
             readonly updated_at: string;
         };
+        /**
+         * @description * `traffic` - Traffic
+         *     * `vehicle_problem` - A problem with the vehicle
+         *     * `weather` - Bad weather
+         *     * `road_closed` - A closed road
+         *     * `late_start` - A late start
+         *     * `other` - Other
+         * @enum {string}
+         */
+        RouteDelayReasonEnum: "traffic" | "vehicle_problem" | "weather" | "road_closed" | "late_start" | "other";
         /**
          * @description * `morning` - Morning
          *     * `afternoon` - Afternoon
@@ -28966,6 +30366,33 @@ export interface components {
          * @enum {string}
          */
         RouteUncoveredReasonEnum: "no_vehicle" | "vehicle_in_maintenance" | "vehicle_retired" | "no_driver" | "driver_wrong_role" | "driver_inactive" | "driver_staff_exited" | "driver_license_expired" | "driver_on_leave" | "driver_unavailable";
+        RouteUtilizationRow: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "route-utilization";
+            /** Format: uuid */
+            readonly route_id: string;
+            readonly route_name: string;
+            /** @description Null: shared by every campus. */
+            readonly campus_name: string | null;
+            readonly shift: components["schemas"]["RouteShiftEnum"];
+            readonly status: components["schemas"]["ActiveStatusEnum"];
+            readonly registration_no: string | null;
+            /** @description Null: the route has no vehicle. */
+            readonly seats: number | null;
+            /** @description Riders on the day, requests included. */
+            readonly seats_taken: number;
+            readonly seats_free: number | null;
+            /** Format: decimal */
+            readonly utilization_percent: string | null;
+        };
+        /**
+         * @description * `route-utilization` - route-utilization
+         * @enum {string}
+         */
+        RouteUtilizationRowKindEnum: "route-utilization";
         /**
          * @description `PUT /payment-gateway-accounts/current`. Credentials are write-only.
          *
@@ -29304,6 +30731,8 @@ export interface components {
             readonly exit_date: string | null;
             readonly exit_reason: string | null;
             email?: (string) | null;
+            /** @description The address the linked account signs in with, which does not follow `email`. Null with no account, or when sensitive_fields_visible is false. */
+            readonly login_email: string | null;
             phone: string;
             national_id?: string | null;
             /** @description Opt-in website-published bio (§10). */
@@ -29312,6 +30741,8 @@ export interface components {
             show_on_website?: boolean;
             address?: unknown;
             custom_fields?: unknown;
+            /** @description Whether national_id, date_of_birth, address and exit_reason are shown. When false they are null whatever is stored. */
+            readonly sensitive_fields_visible: boolean;
             /** Format: date-time */
             readonly created_at: string;
             /** Format: date-time */
@@ -29844,6 +31275,31 @@ export interface components {
             /** @description Approved leave covers the date, or the record says `on_leave`. */
             readonly on_leave: boolean;
         };
+        /** @description One role a staff member holds, with its record scope. */
+        StaffRole: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: uuid */
+            readonly role_id: string;
+            readonly role_slug: string;
+            readonly role_name: string;
+            readonly scope: components["schemas"]["RecordScopeEnum"];
+            /** Format: uuid */
+            readonly campus_id: string | null;
+            readonly campus_name: string | null;
+            /** @description Whether the caller may change or remove this role. */
+            readonly can_manage: boolean;
+            /** Format: date-time */
+            readonly created_at: string;
+        };
+        /** @description A role to give, and its record scope. */
+        StaffRoleGrant: {
+            scope: components["schemas"]["AssignableScopeEnum"];
+            /** Format: uuid */
+            campus_id?: string | null;
+            /** Format: uuid */
+            role_id: string;
+        };
         /**
          * @description * `teaching` - Teaching
          *     * `non_teaching` - Non-teaching
@@ -29860,6 +31316,14 @@ export interface components {
          * @enum {string}
          */
         StageEnum: "new" | "contacted" | "engaged" | "application_started" | "converted" | "lost";
+        /** @description `POST /vehicle-maintenance/{id}:start`. */
+        StartMaintenance: {
+            /**
+             * Format: date
+             * @description First day off the road; today when left out.
+             */
+            down_from?: string;
+        };
         StockAdjustment: {
             /** Format: uuid */
             readonly id: string;
@@ -30459,6 +31923,65 @@ export interface components {
             /** Format: date-time */
             readonly updated_at: string;
         };
+        /** @description A month's charge another module raised; it changes only through `:waive` and invoicing. */
+        StudentCharge: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: uuid */
+            readonly student: string;
+            readonly student_name: string;
+            /** Format: uuid */
+            readonly academic_session: string;
+            /** Format: uuid */
+            readonly fee_head: string;
+            readonly fee_head_code: string;
+            /** @description The invoice line's text. */
+            readonly description: string;
+            /**
+             * Format: decimal
+             * @description The full-month price when it was raised.
+             */
+            readonly unit_amount: string;
+            /**
+             * Format: decimal
+             * @description What is billed. Zero when covered.
+             */
+            readonly amount: string;
+            /**
+             * Format: date
+             * @description First day of the month charged.
+             */
+            readonly period_start: string;
+            /**
+             * Format: date
+             * @description Last day charged, in the same month.
+             */
+            readonly period_end: string;
+            /** @description Module that raised this, e.g. `transport`. */
+            readonly source_module: string;
+            /**
+             * Format: uuid
+             * @description Id of the originating record in that module.
+             */
+            readonly source_reference: string;
+            readonly status: components["schemas"]["StudentChargeStatusEnum"];
+            /** Format: uuid */
+            readonly waived_by: string | null;
+            readonly waived_reason: string | null;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+        };
+        /**
+         * @description * `pending` - Pending
+         *     * `invoiced` - Invoiced
+         *     * `canceled` - Canceled
+         *     * `waived` - Waived
+         *     * `covered` - Covered by another charge
+         * @enum {string}
+         */
+        StudentChargeStatusEnum: "pending" | "invoiced" | "canceled" | "waived" | "covered";
         StudentDocument: {
             /** Format: uuid */
             readonly id: string;
@@ -31480,12 +33003,163 @@ export interface components {
          * @enum {string}
          */
         TransferTypeEnum: "inter_campus" | "outgoing" | "incoming";
+        /**
+         * @description A ride with the names a manifest or a family needs. `drop_*` falls back to the pickup
+         *     stop, so a reader never has to.
+         */
+        TransportAssignment: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: uuid */
+            readonly student_id: string;
+            readonly student_name: string;
+            readonly admission_number: string;
+            /** Format: uuid */
+            readonly route_id: string;
+            readonly route_name: string;
+            readonly route_shift: components["schemas"]["RouteShiftEnum"];
+            /** Format: uuid */
+            readonly pickup_stop_id: string;
+            readonly pickup_stop_name: string;
+            /** Format: time */
+            readonly pickup_time: string | null;
+            /**
+             * Format: uuid
+             * @description Null: the pickup stop.
+             */
+            readonly drop_stop_id: string | null;
+            readonly drop_stop_name: string;
+            /** Format: time */
+            readonly drop_time: string | null;
+            /** Format: uuid */
+            readonly academic_session_id: string;
+            /** Format: date */
+            readonly start_date: string;
+            /**
+             * Format: date
+             * @description Last day ridden. Null: until the session ends.
+             */
+            readonly end_date: string | null;
+            readonly status: components["schemas"]["TransportAssignmentStatusEnum"];
+            /**
+             * Format: uuid
+             * @description The ride a request takes over from; it runs until the request is approved.
+             */
+            readonly replaces_id: string | null;
+            /**
+             * Format: date-time
+             * @description When it was approved, or created if no approval applied.
+             */
+            readonly activated_at: string | null;
+            /** Format: date-time */
+            readonly decided_at: string | null;
+            /** @description Blank for a family. */
+            readonly decision_note: string;
+            /**
+             * Format: uuid
+             * @description Who asked, and so may not decide it. Null for a family.
+             */
+            readonly created_by: string | null;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+        };
+        /**
+         * @description * `pending` - Pending approval
+         *     * `active` - Active
+         *     * `rejected` - Rejected
+         *     * `ended` - Ended
+         * @enum {string}
+         */
+        TransportAssignmentStatusEnum: "pending" | "active" | "rejected" | "ended";
+        /**
+         * @description * `assigned` - Assigned
+         *     * `refused` - Refused
+         *     * `not_found` - Not found
+         * @enum {string}
+         */
+        TransportBulkOutcomeEnum: "assigned" | "refused" | "not_found";
+        TransportCard: {
+            rides: components["schemas"]["PortalRide"][];
+        };
+        TransportExpenseCategory: {
+            /** Format: uuid */
+            readonly id: string;
+            readonly code: string;
+            readonly name: string;
+        };
+        /** @description The documented envelope of both expense category lists; the view builds it itself. */
+        TransportExpenseCategoryList: {
+            data: components["schemas"]["TransportExpenseCategory"][];
+            meta: components["schemas"]["TransportExpenseCategoryMeta"];
+        };
+        TransportExpenseCategoryMeta: {
+            /** @description False: finance is off. True with an empty list: it has no active category. */
+            finance_enabled: boolean;
+        };
         TransportFeeHead: {
             /** Format: uuid */
             readonly id: string;
             readonly code: string;
             readonly name: string;
         };
+        /**
+         * @description * `billed` - Billed
+         *     * `not_yet_invoiced` - Not yet invoiced
+         *     * `needs_bill_now` - Needs Bill now
+         *     * `no_fee_set` - No fee set
+         *     * `waived` - Waived
+         *     * `over_billed` - Over-billed
+         * @enum {string}
+         */
+        TransportReconciliationStateEnum: "billed" | "not_yet_invoiced" | "needs_bill_now" | "no_fee_set" | "waived" | "over_billed";
+        /**
+         * @description * `student_not_active` - This student's record is not active.
+         *     * `not_enrolled` - This student is not enrolled in the chosen session.
+         *     * `other_campus` - This route serves another campus.
+         *     * `already_riding` - This student already has a ride or a request for this session. Replace or end it first.
+         *     * `current_ride_out_of_reach` - This student's current ride is on a route you cannot change. Ask for it to be ended.
+         *     * `replaced_too_early` - The new ride must start after the current one did. Delete the current one if it is wrong.
+         *     * `overlaps` - The new ride must start after the previous one ends.
+         *     * `route_full` - Every seat on this route is taken.
+         * @enum {string}
+         */
+        TransportRefusalEnum: "student_not_active" | "not_enrolled" | "other_campus" | "already_riding" | "current_ride_out_of_reach" | "replaced_too_early" | "overlaps" | "route_full";
+        /** @description `POST /transport-reports/{kind}:export`: the same filters, and the file format. */
+        TransportReportExport: {
+            /**
+             * Format: date
+             * @description Required for maintenance-cost and billing-reconciliation.
+             */
+            start_date?: string;
+            /**
+             * Format: date
+             * @description Required for maintenance-cost and billing-reconciliation, which covers every month the two dates touch.
+             */
+            end_date?: string;
+            /**
+             * Format: date
+             * @description route-utilization only: the day. Today when left out.
+             */
+            on?: string;
+            /**
+             * Format: uuid
+             * @description The vehicle's or route's campus; the student's in billing-reconciliation.
+             */
+            campus?: string;
+            /**
+             * @description fleet-register only.
+             *
+             *     * `active` - Active
+             *     * `in_maintenance` - In maintenance
+             *     * `retired` - Retired
+             */
+            status?: components["schemas"]["VehicleStatusEnum"];
+            /** @default csv */
+            format: components["schemas"]["FormatEnum"];
+        };
+        TransportReportRow: components["schemas"]["FleetRegisterRow"] | components["schemas"]["RouteUtilizationRow"] | components["schemas"]["VehicleMaintenanceCostRow"] | components["schemas"]["BillingReconciliationRow"];
         /**
          * @description * `driver` - Driver
          *     * `conductor` - Conductor
@@ -31502,6 +33176,16 @@ export interface components {
              * @description The fee head transport is billed under. Null: riders are not billed.
              */
             readonly fee_head_id: string | null;
+            /**
+             * Format: uuid
+             * @description The expense category a maintenance cost is filed under when none is chosen.
+             */
+            readonly default_expense_category_id: string | null;
+            /**
+             * Format: date
+             * @description First of the first month riders are billed for. Null until a fee head is first set.
+             */
+            readonly billing_starts_on: string | null;
         };
         /** @description `ledger.trial_balance`: every account's debit and credit totals, and their difference. */
         TrialBalanceReportRow: {
@@ -31527,6 +33211,12 @@ export interface components {
          * @enum {string}
          */
         TrialBalanceReportRowKindEnum: "trial-balance";
+        /**
+         * @description * `morning` - Morning
+         *     * `afternoon` - Afternoon
+         * @enum {string}
+         */
+        TripShiftEnum: "morning" | "afternoon";
         UnreadCount: {
             unread: number;
         };
@@ -31638,6 +33328,105 @@ export interface components {
             /** Format: date-time */
             readonly updated_at: string;
         };
+        VehicleMaintenance: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: uuid */
+            vehicle_id: string;
+            readonly vehicle_registration_no: string;
+            maintenance_type: components["schemas"]["VehicleMaintenanceTypeEnum"];
+            description?: string;
+            /**
+             * Format: uuid
+             * @description The workshop. Null while the inventory module is off, and then a null keeps it.
+             */
+            supplier_id?: string | null;
+            readonly supplier_name: string | null;
+            /** Format: date */
+            scheduled_on?: string | null;
+            /** Format: date */
+            readonly performed_on: string | null;
+            /**
+             * Format: date
+             * @description First day off the road.
+             */
+            readonly down_from: string | null;
+            /**
+             * Format: date
+             * @description Last day off the road.
+             */
+            readonly down_until: string | null;
+            readonly odometer_km: number | null;
+            /**
+             * Format: decimal
+             * @description Net of tax.
+             */
+            readonly cost: string | null;
+            /** Format: decimal */
+            readonly tax_amount: string | null;
+            /** Format: uuid */
+            readonly expense_category_id: string | null;
+            /** @description Null until a cost is recorded. */
+            readonly payment_method: components["schemas"]["PaymentMethodEnum"] | null;
+            /**
+             * Format: uuid
+             * @description Null: no cost, or fees-finance was off when the work was completed.
+             */
+            readonly expense_id: string | null;
+            repeat_months?: number | null;
+            /** Format: date */
+            readonly next_due_on: string | null;
+            readonly status: components["schemas"]["MaintenanceStatusEnum"];
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+        };
+        VehicleMaintenanceCostRow: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "maintenance-cost";
+            /** Format: uuid */
+            readonly vehicle_id: string;
+            readonly registration_no: string;
+            /** @description Null: shared by every campus. */
+            readonly campus_name: string | null;
+            /** @description Work completed in the period. */
+            readonly jobs: number;
+            /**
+             * Format: decimal
+             * @description Net of tax.
+             */
+            readonly cost: string;
+            /** Format: decimal */
+            readonly tax_amount: string;
+            /** Format: decimal */
+            readonly total: string;
+            /** @description Between the period's first and last readings; null with fewer than two. */
+            readonly distance_km: number | null;
+            /**
+             * Format: decimal
+             * @description `total` over `distance_km`.
+             */
+            readonly cost_per_km: string | null;
+            readonly downtime_days: number;
+        };
+        /**
+         * @description * `maintenance-cost` - maintenance-cost
+         * @enum {string}
+         */
+        VehicleMaintenanceCostRowKindEnum: "maintenance-cost";
+        /**
+         * @description * `service` - Service
+         *     * `repair` - Repair
+         *     * `inspection` - Inspection
+         *     * `tires` - Tires
+         *     * `other` - Other
+         * @enum {string}
+         */
+        VehicleMaintenanceTypeEnum: "service" | "repair" | "inspection" | "tires" | "other";
         /**
          * @description * `owned` - Owned
          *     * `leased` - Leased
@@ -50554,6 +52343,41 @@ export interface operations {
             };
         };
     };
+    routes_manifest_retrieve: {
+        parameters: {
+            query: {
+                /** @description Today when left out. */
+                date?: string;
+                /**
+                 * @description * `json` - json
+                 *     * `pdf` - pdf
+                 */
+                format?: "json" | "pdf";
+                /**
+                 * @description * `morning` - Morning
+                 *     * `afternoon` - Afternoon
+                 */
+                shift: "morning" | "afternoon";
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The riders in stop order. With `format=pdf`, a PDF to print. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Manifest"];
+                };
+            };
+        };
+    };
     "routes_:allocate_create": {
         parameters: {
             query?: never;
@@ -50577,6 +52401,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Route"];
+                };
+            };
+        };
+    };
+    "routes_:report_delay_create": {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportDelay"];
+                "application/x-www-form-urlencoded": components["schemas"]["ReportDelay"];
+                "multipart/form-data": components["schemas"]["ReportDelay"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DelayReported"];
                 };
             };
         };
@@ -51330,6 +53183,34 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    staff_assignable_roles_list: {
+        parameters: {
+            query?: {
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                /** @description A search term. */
+                search?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedAssignableRoleList"];
+                };
             };
         };
     };
@@ -52170,8 +54051,22 @@ export interface operations {
                     "application/json": components["schemas"]["Staff"];
                 };
             };
+            /** @description A role the caller may not give, or a student's or guardian's */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description email_in_use, already_active, or the staff member has exited */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No email address, or an unknown role */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -52290,6 +54185,175 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["StaffQualification"];
                 };
+            };
+        };
+    };
+    staff_roles_list: {
+        parameters: {
+            query?: {
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                /** @description A search term. */
+                search?: string;
+            };
+            header?: never;
+            path: {
+                staff_pk: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedStaffRoleList"];
+                };
+            };
+        };
+    };
+    staff_roles_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                staff_pk: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffRoleGrant"];
+                "application/x-www-form-urlencoded": components["schemas"]["StaffRoleGrant"];
+                "multipart/form-data": components["schemas"]["StaffRoleGrant"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffRole"];
+                };
+            };
+            /** @description A role the caller may not give, or a student's or guardian's */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description role_already_assigned, own_last_role, last_school_owner, email_in_use, or the staff member has exited */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description An unknown role, or a staff member with no account yet */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    staff_roles_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                staff_pk: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A role the caller may not give, or a student's or guardian's */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description role_already_assigned, own_last_role, last_school_owner, email_in_use, or the staff member has exited */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description An unknown role, or a staff member with no account yet */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    staff_roles_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                staff_pk: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedRoleScope"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedRoleScope"];
+                "multipart/form-data": components["schemas"]["PatchedRoleScope"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffRole"];
+                };
+            };
+            /** @description A role the caller may not give, or a student's or guardian's */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description role_already_assigned, own_last_role, last_school_owner, email_in_use, or the staff member has exited */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description An unknown role, or a staff member with no account yet */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -53328,6 +55392,64 @@ export interface operations {
             };
         };
     };
+    student_charges_list: {
+        parameters: {
+            query?: {
+                /** @description The pagination cursor value. */
+                cursor?: string;
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                /** @description A search term. */
+                search?: string;
+                source_module?: string;
+                status?: string;
+                student_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedStudentChargeList"];
+                };
+            };
+        };
+    };
+    "student_charges_:waive_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Waive"];
+                "application/x-www-form-urlencoded": components["schemas"]["Waive"];
+                "multipart/form-data": components["schemas"]["Waive"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudentCharge"];
+                };
+            };
+        };
+    };
     student_documents_retrieve: {
         parameters: {
             query?: never;
@@ -53943,6 +56065,197 @@ export interface operations {
             };
         };
     };
+    student_transport_assignments_list: {
+        parameters: {
+            query?: {
+                academic_session_id?: string;
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                /** @description Who rides on this day, whatever the status says. Leaves out pending requests. */
+                riding_on?: string;
+                route_id?: string;
+                /** @description A search term. */
+                search?: string;
+                /**
+                 * @description * `pending` - Pending approval
+                 *     * `active` - Active
+                 *     * `rejected` - Rejected
+                 *     * `ended` - Ended
+                 */
+                status?: "active" | "ended" | "pending" | "rejected";
+                /** @description Pickup or drop stop. */
+                stop_id?: string;
+                student_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedTransportAssignmentList"];
+                };
+            };
+        };
+    };
+    student_transport_assignments_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this student transport assignment. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransportAssignment"];
+                };
+            };
+        };
+    };
+    student_transport_assignments_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this student transport assignment. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "student_transport_assignments_:approve_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["DecideAssignment"];
+                "application/x-www-form-urlencoded": components["schemas"]["DecideAssignment"];
+                "multipart/form-data": components["schemas"]["DecideAssignment"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransportAssignment"];
+                };
+            };
+        };
+    };
+    "student_transport_assignments_:end_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EndAssignment"];
+                "application/x-www-form-urlencoded": components["schemas"]["EndAssignment"];
+                "multipart/form-data": components["schemas"]["EndAssignment"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransportAssignment"];
+                };
+            };
+        };
+    };
+    "student_transport_assignments_:reject_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["DecideAssignment"];
+                "application/x-www-form-urlencoded": components["schemas"]["DecideAssignment"];
+                "multipart/form-data": components["schemas"]["DecideAssignment"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransportAssignment"];
+                };
+            };
+        };
+    };
+    "student_transport_assignments:bulk_assign_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkAssignTransport"];
+                "application/x-www-form-urlencoded": components["schemas"]["BulkAssignTransport"];
+                "multipart/form-data": components["schemas"]["BulkAssignTransport"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkAssignResult"];
+                };
+            };
+        };
+    };
     students_list: {
         parameters: {
             query?: {
@@ -54130,6 +56443,33 @@ export interface operations {
             };
         };
     };
+    "students_:assign_transport_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssignTransport"];
+                "application/x-www-form-urlencoded": components["schemas"]["AssignTransport"];
+                "multipart/form-data": components["schemas"]["AssignTransport"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransportAssignment"];
+                };
+            };
+        };
+    };
     "students_:change_section_create": {
         parameters: {
             query?: never;
@@ -54215,6 +56555,40 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    "students_:invoice_charges_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvoiceStudentCharges"];
+                "application/x-www-form-urlencoded": components["schemas"]["InvoiceStudentCharges"];
+                "multipart/form-data": components["schemas"]["InvoiceStudentCharges"];
+            };
+        };
+        responses: {
+            /** @description Nothing is owed: `data` is null. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeeInvoice"];
+                };
             };
         };
     };
@@ -55469,6 +57843,104 @@ export interface operations {
             };
         };
     };
+    transport_reports_retrieve: {
+        parameters: {
+            query?: {
+                /** @description The vehicle's or route's campus; the student's in billing-reconciliation. */
+                campus?: string;
+                /** @description Required for maintenance-cost and billing-reconciliation, which covers every month the two dates touch. */
+                end_date?: string;
+                /** @description route-utilization only: the day. Today when left out. */
+                on?: string;
+                /** @description Required for maintenance-cost and billing-reconciliation. */
+                start_date?: string;
+                /**
+                 * @description fleet-register only.
+                 *
+                 *     * `active` - Active
+                 *     * `in_maintenance` - In maintenance
+                 *     * `retired` - Retired
+                 */
+                status?: "active" | "in_maintenance" | "retired";
+            };
+            header?: never;
+            path: {
+                kind: "billing-reconciliation" | "fleet-register" | "maintenance-cost" | "route-utilization";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The report's rows, each carrying the report's `kind`; `meta.kind` and `meta.row_count`. Over the inline ceiling, a 202 and a CSV job instead. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransportReportRow"][];
+                };
+            };
+            /** @description A job resource; poll GET /jobs/{id}. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "transport_reports_:export_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "billing-reconciliation" | "fleet-register" | "maintenance-cost" | "route-utilization";
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["TransportReportExport"];
+            };
+        };
+        responses: {
+            /** @description A job resource; poll GET /jobs/{id}. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "transport_reports_exports_:download_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttachmentDownload"];
+                };
+            };
+            /** @description conflict: the export has not succeeded. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     transport_settings_retrieve: {
         parameters: {
             query?: never;
@@ -55511,6 +57983,25 @@ export interface operations {
             };
         };
     };
+    transport_settings_expense_categories_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransportExpenseCategoryList"];
+                };
+            };
+        };
+    };
     transport_settings_fee_heads_list: {
         parameters: {
             query?: never;
@@ -55526,6 +58017,253 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TransportFeeHead"][];
+                };
+            };
+        };
+    };
+    vehicle_maintenance_list: {
+        parameters: {
+            query?: {
+                campus_id?: string;
+                /** @description Work due again by this date and not done since, on vehicles in use. */
+                due_by?: string;
+                /**
+                 * @description * `service` - Service
+                 *     * `repair` - Repair
+                 *     * `inspection` - Inspection
+                 *     * `tires` - Tires
+                 *     * `other` - Other
+                 */
+                maintenance_type?: "inspection" | "other" | "repair" | "service" | "tires";
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                performed_on__gte?: string;
+                performed_on__lte?: string;
+                /** @description A search term. */
+                search?: string;
+                /**
+                 * @description * `scheduled` - Scheduled
+                 *     * `in_progress` - In progress
+                 *     * `completed` - Completed
+                 *     * `canceled` - Canceled
+                 */
+                status?: "canceled" | "completed" | "in_progress" | "scheduled";
+                vehicle_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedVehicleMaintenanceList"];
+                };
+            };
+        };
+    };
+    vehicle_maintenance_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VehicleMaintenance"];
+                "application/x-www-form-urlencoded": components["schemas"]["VehicleMaintenance"];
+                "multipart/form-data": components["schemas"]["VehicleMaintenance"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleMaintenance"];
+                };
+            };
+        };
+    };
+    vehicle_maintenance_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this vehicle maintenance. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleMaintenance"];
+                };
+            };
+        };
+    };
+    vehicle_maintenance_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this vehicle maintenance. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedVehicleMaintenance"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedVehicleMaintenance"];
+                "multipart/form-data": components["schemas"]["PatchedVehicleMaintenance"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleMaintenance"];
+                };
+            };
+        };
+    };
+    "vehicle_maintenance_:cancel_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleMaintenance"];
+                };
+            };
+        };
+    };
+    "vehicle_maintenance_:complete_create": {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CompleteMaintenance"];
+                "application/x-www-form-urlencoded": components["schemas"]["CompleteMaintenance"];
+                "multipart/form-data": components["schemas"]["CompleteMaintenance"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleMaintenance"];
+                };
+            };
+        };
+    };
+    "vehicle_maintenance_:correct_odometer_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CorrectOdometer"];
+                "application/x-www-form-urlencoded": components["schemas"]["CorrectOdometer"];
+                "multipart/form-data": components["schemas"]["CorrectOdometer"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleMaintenance"];
+                };
+            };
+        };
+    };
+    "vehicle_maintenance_:start_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["StartMaintenance"];
+                "application/x-www-form-urlencoded": components["schemas"]["StartMaintenance"];
+                "multipart/form-data": components["schemas"]["StartMaintenance"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleMaintenance"];
+                };
+            };
+        };
+    };
+    vehicle_maintenance_expense_categories_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransportExpenseCategoryList"];
                 };
             };
         };
