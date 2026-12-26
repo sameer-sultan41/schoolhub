@@ -20,18 +20,21 @@ from apps.student_management.models import (
 )
 from apps.student_management.student_imports import report, rows
 from apps.student_management.student_imports import tasks as import_tasks
+from apps.student_management.student_imports.columns import IMPORT_JOB
 from apps.student_management.student_imports.tests.base import (
     ROW,
     SECOND_GUARDIAN,
+    URL,
     StudentImportTestCase,
     child,
     csv_file,
 )
-from apps.student_management.student_imports.viewset import CHECK_ONLY_FOR_NOW
+from apps.student_management.tasks import import_students_task
 from apps.student_management.tests.factories import StudentFactory
 from core.audit.models import AuditLog
+from core.imports import tabular
 from core.jobs.models import BackgroundJob, JobStatus
-from core.jobs.services import IMPORT_FILE_KEY
+from core.jobs.services import IMPORT_FILE_KEY, create_job
 from core.jobs.tests.base import assert_sent_on_commit
 from core.tenancy.context import tenant_context
 from core.tenancy.models import TenantCounter, TenantFeatureOverride
@@ -79,18 +82,20 @@ class CheckRunTests(StudentImportTestCase):
                 with self.subTest(model=model.__name__):
                     self.assertFalse(model.objects.exists())
 
-    def test_the_check_is_sent_only_after_its_job_commits(self) -> None:
-        assert_sent_on_commit(
-            self,
-            import_tasks.check_student_import_task,
-            lambda: self.client.post(
-                "/api/v1/student-imports",
-                {"file": self.file(csv_file({})), "mode": "check"},
-                format="multipart",
-            ),
-            tenant_id=self.tenant.pk,
-            actor_id=self.user.pk,
-        )
+    def test_each_mode_is_sent_only_after_its_job_commits(self) -> None:
+        for mode, task in (
+            ("check", import_tasks.check_student_import_task),
+            ("save", import_tasks.save_student_import_task),
+        ):
+            with self.subTest(mode=mode):
+                upload = {"file": self.file(csv_file({})), "mode": mode}
+                assert_sent_on_commit(
+                    self,
+                    task,
+                    lambda upload=upload: self.client.post(URL, upload, format="multipart"),
+                    tenant_id=self.tenant.pk,
+                    actor_id=self.user.pk,
+                )
 
     def test_the_finished_job_holds_no_file(self) -> None:
         job = self.job(csv_file({}), name="Zara Khan.csv")
@@ -130,6 +135,10 @@ class CheckRunTests(StudentImportTestCase):
         self.assertEqual(accepted.status_code, 202, accepted.content)
         refused = self.upload(csv_file({}, child("Bilal"), child("Sana")))
         self.assertEqual(refused.status_code, 409, refused.content)
+        self.assertEqual(
+            refused.json()["error"]["meta"],
+            {"metric": "students", "limit": 2, "usage": 1, "adding": 2},
+        )
 
     def test_a_repeat_upload_at_the_limit_is_accepted(self) -> None:
         on_plan(self.tenant, students=1)
@@ -142,10 +151,30 @@ class CheckRunTests(StudentImportTestCase):
 
                 self.assertEqual((job.result["skipped"], job.result["succeeded"]), (1, 0))
 
-    def test_saving_the_new_file_is_refused_until_the_new_importer(self) -> None:
-        self.assert_refused(
-            self.upload(csv_file({}), mode="save"), status=422, text=CHECK_ONLY_FOR_NOW
+    def test_a_file_over_the_size_limit_is_refused(self) -> None:
+        with mock.patch.object(tabular, "MAX_IMPORT_FILE_BYTES", 10):
+            response = self.upload(csv_file({}))
+
+        self.assert_refused(response, status=422, text="limit")
+
+    def test_a_job_of_the_older_import_asks_for_the_file_again(self) -> None:
+        with tenant_context(self.tenant.id):
+            job = create_job(
+                tenant_id=self.tenant.pk,
+                job_type=IMPORT_JOB,
+                payload={"filename": "students.csv", IMPORT_FILE_KEY: "WmFyYQ=="},
+                actor_id=self.user.pk,
+            )
+
+        import_students_task(
+            tenant_id=str(self.tenant.pk), job_id=str(job.pk), actor_id=str(self.user.pk)
         )
+
+        with tenant_context(self.tenant.id):
+            job.refresh_from_db()
+        self.assertEqual(job.status, JobStatus.FAILED)
+        self.assertIn("Upload the file again", job.error)
+        self.assertNotIn(IMPORT_FILE_KEY, job.payload)
 
     def test_too_many_rows_is_refused(self) -> None:
         with mock.patch.object(rows, "MAX_IMPORT_ROWS", 1):
@@ -212,7 +241,7 @@ class CheckRunTests(StudentImportTestCase):
         ):
             job = self.job(csv_file({}))
 
-        self.assertEqual((job.status, job.error), (JobStatus.FAILED, import_tasks.IMPORT_FAILED))
+        self.assertEqual((job.status, job.error), (JobStatus.FAILED, import_tasks.CHECK_FAILED))
         (line,) = logged.output
         self.assertIn(str(job.pk), line)
         self.assertIn("RuntimeError: ValueError", line)

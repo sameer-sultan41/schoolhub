@@ -88,10 +88,8 @@ class FilePlan:
     skipped: list[Issue] = field(default_factory=list)
     issues: list[Issue] = field(default_factory=list)
     notes: list[Issue] = field(default_factory=list)
-
-    @property
-    def refused_rows(self) -> int:
-        return len({issue.row for issue in self.issues})
+    #: Upper case. No automatic number may be one of these.
+    typed_numbers: set[str] = field(default_factory=set)
 
 
 @dataclass
@@ -207,6 +205,8 @@ class _Planner:
         if known is not None and "admission_number" not in found:
             self.plan.skipped.append(skipped_row(values, known, reachable_campus_ids=reachable))
             return
+        if number := _number(values.student):
+            self.plan.typed_numbers.add(number)
         notes: dict[str, str] = {}
 
         self._check_identity(values, found)

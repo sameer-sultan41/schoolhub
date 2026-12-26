@@ -389,7 +389,7 @@ class PlanQueryTests(PlanTestCase):
             ]
             with CaptureQueriesContext(connection) as captured:
                 plan = self.plan(*rows)
-            self.assertEqual(len(plan.ready) + plan.refused_rows, count)
+            self.assertEqual(len(plan.ready), count)
             return len(captured)
 
         queries(1)  # Fills the permission cache.

@@ -124,14 +124,18 @@ Transfers follow the same shape (`requested → approved/rejected → completed`
 - Admissions handoff payload (application snapshot) — API-internal.
 - Bulk imports: students, guardians, enrollments (CSV/Excel templates; background jobs with row-level error reports).
 
-**Implementation note (as shipped):** `mode=check` reads the complete file (one row per student, with guardian, emergency contact, class and section columns) and reports what an import would do. It creates nothing. The columns are declared once in `student_imports/columns.py`, and the template is built from them with the school's own campuses, classes and sections to pick from.
+**Implementation note (as shipped):** one row per student brings the student, one or two guardians, an emergency contact, and the class and section they join ([ADR-0066](../decisions/0066-student-import-one-row-per-student.md)). The columns are declared once in `student_imports/columns.py`, and the template is built from them with the school's own campuses, classes and sections to pick from.
 
-- **Report:** each refused cell is listed by row and column, without the cell's text. `succeeded` is the number of rows ready to import, `failed` counts rows, and `errors` has one entry per cell. Each list holds at most 500 entries beside its true total.
-- **Guardians:** the same national ID and name is one person. Without an ID on both sides, the same name and phone is one person, with a note. A shared phone alone never matches. An ID one row gives counts for the rows after it, and a filler such as `N/A` is refused as an ID. One ID with two names, or one name and phone with two IDs, is refused.
-- **Students:** a row whose student is already at the school is skipped (same admission number, name and birth date; or, without a number, same name and birth date). A student at a campus the importer cannot reach gets one message whatever number the row has.
+- **Check, then save:** `mode=check` reports what an import would do and creates nothing. `mode=save` plans the file again and saves each good row in its own transaction, through the same services as the forms. A refused row leaves nothing behind, and the other rows are kept.
+- **Report:** each refused cell is listed by row and column, without the cell's text. `succeeded` is the number of rows imported (in a check, ready to import), `failed` counts rows, and `errors` has one entry per cell. Each list holds at most 500 entries beside its true total.
+- **Guardians:** the same national ID and name is one person. Without an ID on both sides, the same name and phone is one person, with a note. A shared phone alone never matches. An ID one row gives counts for the rows after it, and a filler such as `N/A` is refused as an ID. One ID with two names, or one name and phone with two IDs, is refused. A guardian already at the school is linked, never edited.
+- **Students:** a row whose student is already at the school is skipped (same admission number, name and birth date; or, without a number, same name and birth date), so importing a file again adds nobody. A student at a campus the importer cannot reach gets one message whatever number the row has.
+- **Admission numbers:** a typed number is kept, and automatic numbers continue after it. A number typed anywhere in the file is never given to another row.
+- **Class and section:** the student joins the chosen academic year (default: the current one, or the only open one) on the admission date, or on the year's first day if that is later. A full or unknown section refuses the row; the import never creates sections or overrides capacity.
+- **Invitations:** none are sent. Guardians are invited one at a time after review (§7).
 - **Limits:** 5 MB and 5,000 rows a file. The plan limit leaves out rows with a bad cell, students already at the school and repeats within the file.
 - **Headings:** an unknown heading is a note on row 1, and its column is ignored.
-- **Not yet:** `mode=save` still runs the older student-only import, and refuses a file with guardian columns.
+
 - File uploads: photos, documents (two-step presigned flow per [`api-architecture.md`](../02-architecture/api-architecture.md) §2.8); promotion batch execution payloads from the academics module.
 
 ## 10. Outputs
@@ -149,7 +153,7 @@ Transfers follow the same shape (`requested → approved/rejected → completed`
 - Transfers/withdrawals: only `active` students; effective date within the active session; approver ≠ initiator (RBAC §2.4); withdrawal blocked until cross-module clearance passes unless owner explicitly waives (audited).
 - Document uploads: type/size whitelist, AV scan; verification only by users holding `students.document.verify`.
 - Cross-tenant references (section, house, campus IDs) re-validated per [`multi-tenancy.md`](../02-architecture/multi-tenancy.md) §3.
-- **Plan quota** ([`platform-admin.md`](platform-admin.md) §7.8): a create that would take the school past its plan's `students` limit is refused 409 `quota_exceeded` (`error.meta` `{metric, limit, usage, adding}`); a create from 80 % of the limit (`PLATFORM_QUOTA_WARN_RATIO`) succeeds with a `quota_warning` in `meta.warnings`. `POST /student-imports` counts the file's rows and is refused before any job is created when they exceed the places left (`adding` is the row count; an accepted upload carries no warning, which comes from the job's creates); a row the job cannot create because the limit was reached meanwhile is reported as that row's error. A school with no plan, or no limit on `students`, is unlimited.
+- **Plan quota** ([`platform-admin.md`](platform-admin.md) §7.8): a create that would take the school past its plan's `students` limit is refused 409 `quota_exceeded` (`error.meta` `{metric, limit, usage, adding}`); a create from 80 % of the limit (`PLATFORM_QUOTA_WARN_RATIO`) succeeds with a `quota_warning` in `meta.warnings`. `POST /student-imports` counts the students the file would add (§9) and is refused before any job is created when they exceed the places left (`adding` is that count; an accepted upload carries no warning, which comes from the job's creates); a row the job cannot create because the limit was reached meanwhile is reported as that row's error. A school with no plan, or no limit on `students`, is unlimited.
 
 ## 12. Notifications
 
@@ -361,7 +365,7 @@ screen. Backend changes behind this: the parser every importer reads its file wi
 student, staff, attendance and exam-marks importers — real row numbers that a blank line no
 longer shifts, Excel date cells read as ISO dates (a datetime cell keeps only its date), short xlsx
 rows padded like CSV, and a missing or misspelled required header failing the job with one readable
-sentence in all four importers; `import_student_row` and `import_staff_row` validate gender, each
+sentence in all four importers; the student and staff importers validate gender, each
 date, over-length values and the campus code per row, reporting each against its own field (the
 task resolves the file's campuses in one query, and writes job progress in 5-point steps rather
 than per row); and both roster exports pass every cell through

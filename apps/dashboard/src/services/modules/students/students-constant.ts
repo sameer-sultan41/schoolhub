@@ -102,24 +102,44 @@ export const DOCUMENT_TYPES = [
 ] as const;
 export type DocumentType = (typeof DOCUMENT_TYPES)[number];
 
-/** Mirror `REQUIRED_IMPORT_COLUMNS`/`IMPORT_COLUMNS`
- * (`apps/api/apps/student_management/services.py`) verbatim — shown so the person picking a
- * file knows the header row's exact contract before they upload it. `campus_code` (not an
- * id) is what the importer resolves to a campus. */
+/** Mirror `COLUMNS` (`apps/api/apps/student_management/student_imports/columns.py`), so the person
+ * picking a file sees the headings it needs before they upload it. */
 export const STUDENT_IMPORT_REQUIRED_COLUMNS = [
   "first_name",
   "last_name",
   "date_of_birth",
   "gender",
-  "campus_code",
   "admission_date",
+  "campus_code",
+  "class",
+  "section",
+  "guardian_relationship",
+  "guardian_first_name",
+  "guardian_last_name",
+  "guardian_phone",
 ] as const;
 export const STUDENT_IMPORT_OPTIONAL_COLUMNS = [
+  "admission_number",
   "preferred_name",
   "blood_group",
   "nationality",
   "religion",
   "previous_school",
+  "same_name_reason",
+  "roll_number",
+  "guardian_national_id",
+  "guardian_email",
+  "guardian_occupation",
+  "guardian2_relationship",
+  "guardian2_first_name",
+  "guardian2_last_name",
+  "guardian2_phone",
+  "guardian2_national_id",
+  "guardian2_email",
+  "guardian2_occupation",
+  "emergency_contact_name",
+  "emergency_contact_relationship",
+  "emergency_contact_phone",
 ] as const;
 
 /** Per user as well as per tab: a different sign-in in the same tab never reconnects to

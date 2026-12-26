@@ -182,10 +182,17 @@ test("a new school's owner sets the school up from nothing and goes live", async
       mimeType: "text/csv",
       buffer: Buffer.from(
         [
-          "first_name,last_name,date_of_birth,gender,campus_code,admission_date",
-          `Amna,${tag},2015-02-14,female,${campus.code},${session.start}`,
-          `Bilal,${tag},2014-07-09,male,${campus.code},${session.start}`,
-          `Sara,${tag},2015-11-21,female,${campus.code},${session.start}`,
+          "first_name,last_name,date_of_birth,gender,campus_code,admission_date," +
+            "class,section,guardian_relationship,guardian_first_name,guardian_last_name,guardian_phone",
+          ...["Amna,2015-02-14,female", "Bilal,2014-07-09,male", "Sara,2015-11-21,female"].map(
+            (child) => {
+              const [name, born, gender] = child.split(",");
+              return (
+                `${name},${tag},${born},${gender},${campus.code},${session.start},` +
+                `${className},A,father,Omar,${tag},0300 1234567`
+              );
+            },
+          ),
         ].join("\n"),
       ),
     });

@@ -73,7 +73,7 @@ def import_staff_row(
 
     Returns ``None`` on success, or ``{"row", "field", "issue"}`` on failure.
     Each row commits (or rolls back) independently — one bad row must not
-    abort the whole batch. Like import_student_row it checks gender, each date
+    abort the whole batch. It checks gender, each date
     (reported against its own column) and text-column lengths before the insert.
 
     ``campuses_by_code`` is resolved once per file by the task, so a row costs no

@@ -37,8 +37,7 @@ class StudentImportRequestSerializer(serializers.Serializer):
     )
 
     def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
-        if attrs["mode"] == ImportMode.CHECK:
-            attrs["academic_session"] = self._session(attrs.get("academic_session_id"))
+        attrs["academic_session"] = self._session(attrs.get("academic_session_id"))
         return attrs
 
     def _session(self, session_id: Any) -> AcademicSession:

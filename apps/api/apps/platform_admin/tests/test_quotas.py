@@ -36,8 +36,7 @@ from apps.staff_management.staff.services.create import create_staff
 from apps.staff_management.staff.services.import_staff import import_staff_row
 from apps.staff_management.tests.factories import StaffFactory
 from apps.student_management.models import Student
-from apps.student_management.services import create_student, import_student_row
-from apps.student_management.tasks import import_students_task
+from apps.student_management.services import create_student
 from apps.student_management.tests.factories import StudentFactory, enable_feature
 from core.files.services import create_upload
 from core.files.tests.factories import FileFactory
@@ -53,7 +52,6 @@ GIB = 1024**3
 MODULES = ["module.students", "module.staff"]
 DOB = "2015-03-04"
 ADMITTED = "2026-04-01"
-STUDENT_HEADER = "first_name,last_name,date_of_birth,gender,campus_code,admission_date\n"
 STAFF_HEADER = "first_name,last_name,staff_type,campus_code,joining_date,phone\n"
 LOCK_WAIT_SECONDS = 10
 LOCK_POLL_SECONDS = 0.05
@@ -63,12 +61,6 @@ def on_plan(tenant, **limits):
     """``tenant`` on a trial of a plan with ``limits`` (absent metrics are unlimited)."""
     return subscriptions.start_trial(
         tenant, make_plan(limits=limits, enabled_modules=MODULES), actor_id=None
-    )
-
-
-def student_rows(count: int) -> str:
-    return STUDENT_HEADER + "".join(
-        f"Pupil{n},Khan,{DOB},female,MAIN,{ADMITTED}\n" for n in range(count)
     )
 
 
@@ -201,45 +193,6 @@ class QuotaRefusalTests(QuotaTestCase):
         self.assertEqual(refused.exception.meta["metric"], "storage_gb")
         self.assertEqual(refused.exception.meta["limit"], 1)
 
-    def test_import_over_remaining_refused_at_upload(self) -> None:
-        on_plan(self.tenant, students=5)
-        self.students(3)
-
-        response = self.upload(
-            "/api/v1/student-imports", "students.student.import", student_rows(3)
-        )
-
-        self.assert_quota_exceeded(response, metric="students", limit=5, usage=3, adding=3)
-        with tenant_context(self.tenant.pk):
-            self.assertFalse(BackgroundJob.objects.exists())
-        self.assertEqual(self.student_count(), 3)
-
-    def test_import_within_remaining_is_queued(self) -> None:
-        on_plan(self.tenant, students=5)
-        self.students(3)
-
-        response = self.upload(
-            "/api/v1/student-imports", "students.student.import", student_rows(2)
-        )
-
-        self.assertEqual(response.status_code, status.HTTP_202_ACCEPTED, response.content)
-        self.assertEqual(self.student_count(), 5)
-
-    def test_an_accepted_upload_sends_no_notice_and_no_warning(self) -> None:
-        # The upload only refuses: its rows may never exist, so only the job's creates count.
-        owner_of(self.tenant)
-        on_plan(self.tenant, students=10)
-        self.students(6)
-
-        with mock.patch.object(import_students_task, "apply_async"):
-            response = self.upload(
-                "/api/v1/student-imports", "students.student.import", student_rows(4)
-            )
-
-        self.assertEqual(response.status_code, status.HTTP_202_ACCEPTED, response.content)
-        self.assertNotIn("warnings", response.json().get("meta", {}))
-        self.assertEqual(self.threshold_notices(), 0)
-
     def test_staff_import_over_remaining_refused_at_upload(self) -> None:
         on_plan(self.tenant, staff=1)
 
@@ -249,21 +202,11 @@ class QuotaRefusalTests(QuotaTestCase):
         with tenant_context(self.tenant.pk):
             self.assertFalse(BackgroundJob.objects.exists())
 
-    def test_an_import_row_past_the_limit_is_a_row_error(self) -> None:
+    def test_a_staff_import_row_past_the_limit_is_a_row_error(self) -> None:
         # Another create can land between the upload's check and the job's rows.
-        on_plan(self.tenant, students=1, staff=1)
-        self.students(1)
+        on_plan(self.tenant, staff=1)
         with tenant_context(self.tenant.pk):
             StaffFactory(tenant=self.tenant, campus=self.campus)
-        student_row = {
-            ROW_NUMBER_KEY: "2",
-            "first_name": "Amina",
-            "last_name": "Khan",
-            "date_of_birth": DOB,
-            "gender": "female",
-            "campus_code": "MAIN",
-            "admission_date": ADMITTED,
-        }
         staff_row = {
             ROW_NUMBER_KEY: "2",
             "first_name": "Bilal",
@@ -274,12 +217,6 @@ class QuotaRefusalTests(QuotaTestCase):
             "phone": "+923001234567",
         }
 
-        student_error = import_student_row(
-            row=student_row,
-            tenant_id=self.tenant.pk,
-            actor_id=self.user.pk,
-            campuses_by_code={"MAIN": self.campus},
-        )
         staff_error = import_staff_row(
             row=staff_row,
             tenant_id=self.tenant.pk,
@@ -287,9 +224,8 @@ class QuotaRefusalTests(QuotaTestCase):
             campuses_by_code={"MAIN": self.campus},
         )
 
-        self.assertEqual(student_error["field"], "non_field")
-        self.assertIn("limit", student_error["issue"])
         self.assertEqual(staff_error["field"], "non_field")
+        self.assertIn("limit", staff_error["issue"])
 
 
 class QuotaWarningTests(QuotaTestCase):

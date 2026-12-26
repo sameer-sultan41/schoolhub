@@ -9,9 +9,6 @@ MAX_IMPORT_ROWS = 5000
 IMPORT_PERMISSION = "students.student.import"
 IMPORT_JOB = "import.students"
 
-#: Tells the complete file from the older student-only one.
-GUARDIAN_PHONE = "guardian_phone"
-
 
 @dataclass(frozen=True)
 class Column:

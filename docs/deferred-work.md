@@ -2318,18 +2318,23 @@ ${guardian.last_name}` `` in `student-guardians-tab.tsx:237` (and the identical
     `Intl` using the active locale directly (relative times want `Intl.RelativeTimeFormat`,
     in one pass over every caller) — a larger change than this phase's scope.
 
-- **No import template download.** `BulkImportDialog` lists a module's required and optional
-  column names as badges and nothing more; a registrar still builds the header row by hand,
-  although module doc §8's migration journey starts from "downloads the import template". A
-  downloadable blank template is a small follow-up per importer, fed from the same column
-  lists the dialog already takes as props.
+- **Only the student import has a template to download.** `BulkImportDialog` lists the other
+  importers' column names and nothing more, so a clerk builds the heading row by hand.
+  `student_imports/template.py` is the example to follow: build the file from the columns the
+  importer already declares.
 
-- **Students import covers students only, not guardians or enrollment.** The importer
-  (`import_student_row`) creates `Student` rows only. Module doc §9 lists guardians and
-  enrollments as bulk-import inputs too, and §8's migration journey uploads "students +
-  guardians"; a school moving a whole register still adds those by hand. Both need a row format
-  that links several records (a guardian shared by siblings, a section chosen by code) — a
-  design of its own, not a column added to this one.
+- **Guardians cannot be invited to the portal in bulk.** The student import sends no invitation
+  (ADR-0066), so after importing 500 students staff invite each guardian from their profile. A
+  bulk action needs a list to review first (who has an email, who is already invited), because a
+  wrong address opens a child's record to a stranger.
+
+- **A person with one name cannot be imported or registered.** `first_name` and `last_name` are both
+  required for students and guardians. Allowing one name touches every screen and document that
+  prints the two together.
+
+- **Only imports check for a repeated guardian.** The guardian form and the admissions handoff
+  create a new guardian even when one with the same national ID exists. The import's matching rules
+  (`student_imports/guardian_matching.py`) are the ones to reuse.
 
 - **ID cards print no photo, school name or logo.** `render_id_cards_pdf` renders the student's
   name, admission number, campus name and a QR code only, although `uploads.py` describes the
@@ -2345,7 +2350,7 @@ ${guardian.last_name}` `` in `student-guardians-tab.tsx:237` (and the identical
 
 - **The `students.import-result` notification (§12) is not emitted.** The module doc lists
   "Import completed/failed" to the importing user, in-app. Nothing calls `notify()` from
-  `import_students_task`, so the importer learns the outcome only by keeping the dialog (or its
+  `save_student_import_task`, so the importer learns the outcome only by keeping the dialog (or its
   background job) open — the dashboard's "Run in background" reconnects, but nothing pushes.
 
 - **No live-lane journey for import, export or ID cards.** Students Phase 4's coverage is

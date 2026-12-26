@@ -8,7 +8,7 @@ from collections import defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 
-from django.db.models import Count, Exists, OuterRef
+from django.db.models import Count, Exists, Max, OuterRef, Q
 
 from apps.school_organization.models import AcademicSession, Campus, Class, Section
 from apps.school_organization.services import assert_session_writable, section_seats_remaining
@@ -29,6 +29,9 @@ from core.rbac.models import User
 from core.rbac.permissions import scope_queryset
 
 type Identity = tuple[str, datetime.date]
+type GuardianVersion = tuple[int, datetime.datetime | None]
+
+_EVERYONE = Q()
 
 
 @dataclass(frozen=True)
@@ -39,9 +42,9 @@ class KnownStudent:
 
 
 class StudentIndex:
-    """Every current student of the school, by admission number and by name and birth date."""
+    """Current students, by admission number and by name and birth date."""
 
-    def __init__(self) -> None:
+    def __init__(self, matching: Q = _EVERYONE) -> None:
         self.by_number: dict[str, KnownStudent] = {}
         self.by_identity: dict[Identity, KnownStudent] = {}
         in_a_class = StudentEnrollment.objects.alive().filter(
@@ -49,6 +52,7 @@ class StudentIndex:
         )
         rows = (
             Student.objects.alive()
+            .filter(matching)
             .annotate(is_in_a_class=Exists(in_a_class))
             .values_list(
                 "admission_number",
@@ -90,6 +94,7 @@ class Lookups:
     sections: dict[tuple[uuid.UUID, uuid.UUID, str], list[SectionSeats]]
     students: StudentIndex
     guardians: GuardianDirectory
+    guardian_version: GuardianVersion
     reachable_campus_ids: frozenset[uuid.UUID]
 
 
@@ -115,6 +120,12 @@ def active_sections(campuses: Iterable[Campus]) -> list[Section]:
 
 def active_classes() -> list[Class]:
     return list(Class.objects.alive().filter(is_active=True).order_by("level"))
+
+
+def read_guardian_version() -> GuardianVersion:
+    """Changes whenever a guardian of the school is added, edited or deleted."""
+    found = Guardian.objects.alive().aggregate(count=Count("pk"), latest=Max("updated_at"))
+    return found["count"], found["latest"]
 
 
 def load_guardians(user: User) -> GuardianDirectory:
@@ -150,6 +161,8 @@ def load_lookups(*, actor_id: uuid.UUID, session_id: uuid.UUID) -> Lookups:
     for school_class in active_classes():
         for key in {name_key(school_class.name), name_key(school_class.code or "")} - {""}:
             classes[key].append(school_class)
+    # Before the guardians, so a change between the two reads is noticed later.
+    guardian_version = read_guardian_version()
     return Lookups(
         session=session,
         campuses=dict(by_code),
@@ -157,6 +170,7 @@ def load_lookups(*, actor_id: uuid.UUID, session_id: uuid.UUID) -> Lookups:
         sections=_sections(campuses),
         students=StudentIndex(),
         guardians=load_guardians(user),
+        guardian_version=guardian_version,
         reachable_campus_ids=frozenset(campus.pk for campus in campuses),
     )
 

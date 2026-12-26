@@ -15,13 +15,14 @@ from apps.school_organization.tests.factories import (
     SectionFactory,
 )
 from apps.student_management.student_imports.columns import COLUMNS, IMPORT_PERMISSION
-from apps.student_management.student_imports.lookups import load_lookups
+from apps.student_management.student_imports.lookups import Lookups, load_lookups
 from apps.student_management.student_imports.plan import FilePlan, plan_file
 from apps.student_management.student_imports.rows import read_file
+from apps.student_management.student_imports.save import RowSaver
 from apps.student_management.tests.base import StudentManagementAPITestCase
 from core.jobs.models import BackgroundJob
 from core.jobs.tests.base import run_on_commit
-from core.tenancy.context import tenant_context
+from core.tenancy.context import tenant_atomic, tenant_context
 
 URL = "/api/v1/student-imports"
 
@@ -62,10 +63,13 @@ def child(first_name: str, **cells: str) -> dict[str, str]:
     return {"first_name": first_name, **cells}
 
 
-class StudentImportTestCase(StudentManagementAPITestCase):
-    def setUp(self) -> None:
-        super().setUp()
-        with tenant_context(self.tenant.id):
+class ImportSchoolMixin:
+    """For a test case whose `setUp` makes `self.tenant`, `self.user` and `self.campus`."""
+
+    lookups: Lookups  # what the last `plan` was made from
+
+    def build_school(self) -> None:
+        with tenant_atomic(self.tenant.id):
             self.campus.code = "MAIN"
             self.campus.save(update_fields=["code"])
             self.session = AcademicSessionFactory(
@@ -77,12 +81,28 @@ class StudentImportTestCase(StudentManagementAPITestCase):
             )
 
     def plan(self, *rows: dict[str, str], date_format: str = "iso") -> FilePlan:
-        with tenant_context(self.tenant.id):
+        with tenant_atomic(self.tenant.id):
+            self.lookups = load_lookups(actor_id=self.user.pk, session_id=self.session.pk)
             return plan_file(
                 read_file(filename="students.csv", data=csv_file(*rows)),
-                lookups=load_lookups(actor_id=self.user.pk, session_id=self.session.pk),
+                lookups=self.lookups,
                 date_format=date_format,
             )
+
+    def saver(self, plan: FilePlan) -> RowSaver:
+        """For the plan just made."""
+        return RowSaver(
+            tenant_id=self.tenant.id,
+            actor_id=self.user.pk,
+            lookups=self.lookups,
+            reserved_numbers=plan.typed_numbers,
+        )
+
+
+class StudentImportTestCase(ImportSchoolMixin, StudentManagementAPITestCase):
+    def setUp(self) -> None:
+        super().setUp()
+        self.build_school()
 
     def assert_issues(self, plan: FilePlan, *expected: tuple[str, str]) -> None:
         """The refused cells, as (row in the file, column)."""
