@@ -1,6 +1,7 @@
 import type { AuthenticatedUser } from "@schoolhub/types";
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { toast } from "sonner";
 
 import { toCsvBlob } from "@/lib/csv";
 import { saveBlob } from "@/lib/helpers";
@@ -14,7 +15,7 @@ import {
   SESSION_ID,
   SESSIONS,
 } from "@/test-fixtures/academics";
-import { renderWithProviders } from "@/test-utils";
+import { refetchAll, renderWithClient } from "@/test-utils";
 
 import { StudentImportDialog } from "../student-import-dialog";
 
@@ -84,8 +85,12 @@ function finished(result: ImportJobResult): BackgroundJobRecord {
 }
 
 function render() {
-  renderWithProviders(<StudentImportDialog open onOpenChange={jest.fn()} />);
+  renderWithClient(<StudentImportDialog open onOpenChange={jest.fn()} />);
   return userEvent.setup();
+}
+
+function unavailable(status: number) {
+  return new ApiError({ code: "error", message: "No.", status, url: "/jobs/save-1" });
 }
 
 const FILE = new File(["first_name"], "students.csv", { type: "text/csv" });
@@ -125,11 +130,99 @@ describe("StudentImportDialog", () => {
 
     expect(await screen.findByText("3 imported")).toBeInTheDocument();
     const answers = { dateFormat: "dmy", academicSessionId: SESSION_ID };
-    expect(start.mock.calls).toEqual([
-      [FILE, { mode: "check", ...answers }],
-      [FILE, { mode: "save", ...answers }],
+    expect(start.mock.calls.map(([, options]) => options)).toEqual([
+      { mode: "check", ...answers },
+      { mode: "save", ...answers },
     ]);
+    const [checked, saved] = start.mock.calls.map(([file]) => file);
+    expect(checked?.name).toBe(FILE.name);
+    expect(saved).toBe(checked);
+    // A copy: the file on disk may be edited between the two.
+    expect(checked).not.toBe(FILE);
     expect(screen.queryByRole("button", { name: /^Import \d/ })).not.toBeInTheDocument();
+  });
+
+  it("imports into the year the file was checked for, though the current year has moved", async () => {
+    fetchJob.mockResolvedValue(finished(report()));
+    const { queryClient } = renderWithClient(<StudentImportDialog open onOpenChange={jest.fn()} />);
+    const user = userEvent.setup();
+    await checkFile(user);
+    await screen.findByText("3 ready to import");
+    fetchSessions.mockResolvedValue([
+      { ...CURRENT_SESSION, is_current: false },
+      { ...PLANNED_SESSION, is_current: true },
+    ]);
+    await refetchAll(queryClient);
+
+    expect(screen.getByRole("combobox", { name: "Academic session" })).toHaveTextContent(
+      CURRENT_SESSION.name,
+    );
+    await user.click(screen.getByRole("button", { name: "Import 3 students" }));
+
+    expect(start).toHaveBeenLastCalledWith(
+      expect.any(File),
+      expect.objectContaining({ mode: "save", academicSessionId: SESSION_ID }),
+    );
+  });
+
+  it("never offers to import a file under another file's check", async () => {
+    let accept: (value: { jobId: string }) => void = () => undefined;
+    start.mockReturnValueOnce(
+      new Promise((resolve) => {
+        accept = resolve;
+      }),
+    );
+    fetchJob.mockResolvedValue(finished(report()));
+    const first = renderWithClient(<StudentImportDialog open onOpenChange={jest.fn()} />);
+    await checkFile(userEvent.setup());
+    await waitFor(() => {
+      expect(start).toHaveBeenCalledTimes(1);
+    });
+    first.unmount();
+
+    const user = render();
+    await user.upload(screen.getByLabelText("File"), new File(["x"], "other.csv"));
+    act(() => {
+      accept({ jobId: "check-1" });
+    });
+
+    expect(await screen.findByText("3 ready to import")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Import \d/ })).not.toBeInTheDocument();
+  });
+
+  it("starts again after a failed import with an empty file field", async () => {
+    fetchJob.mockImplementation((id) =>
+      Promise.resolve(id === "check-1" ? finished(report()) : job({ status: "failed" })),
+    );
+    const user = render();
+    await checkFile(user);
+    await user.click(await screen.findByRole("button", { name: "Import 3 students" }));
+    await user.click(await screen.findByRole("button", { name: "Start again" }));
+
+    expect(screen.getByLabelText<HTMLInputElement>("File").files).toHaveLength(0);
+    await checkFile(user);
+    expect(start).toHaveBeenCalledTimes(3);
+  });
+
+  it("keeps the checked file while the check runs in the background", async () => {
+    fetchJob.mockResolvedValue(job());
+    const view = renderWithClient(<StudentImportDialog open onOpenChange={jest.fn()} />);
+    const user = userEvent.setup();
+    await checkFile(user);
+    await user.click(await screen.findByRole("button", { name: "Run in background" }));
+    view.rerender(<StudentImportDialog open={false} onOpenChange={jest.fn()} />);
+    fetchJob.mockResolvedValue(finished(report()));
+    view.rerender(<StudentImportDialog open onOpenChange={jest.fn()} />);
+
+    expect(await screen.findByRole("button", { name: "Import 3 students" })).toBeEnabled();
+  });
+
+  it("says nobody is new when every student is already there", async () => {
+    fetchJob.mockResolvedValue(finished(report({ succeeded: 0, skipped: 3 })));
+    await checkFile(render());
+
+    expect(await screen.findByText(/^Every student in this file is already/)).toBeInTheDocument();
+    expect(screen.queryByText(/^No row is ready/)).not.toBeInTheDocument();
   });
 
   it("offers no import when no row is ready", async () => {
@@ -248,13 +341,38 @@ describe("StudentImportDialog", () => {
 
   it("offers Start again when the job can't be read any more", async () => {
     window.sessionStorage.setItem(STORED_JOB, "save-1");
-    fetchJob.mockRejectedValue(
-      new ApiError({ code: "permission_denied", message: "No.", status: 403, url: "/jobs/save-1" }),
-    );
+    fetchJob.mockRejectedValue(unavailable(403));
     render();
 
     expect(await screen.findByRole("button", { name: "Start again" })).toBeInTheDocument();
+    expect(screen.getByText(/^This import can no longer be followed\./)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Run in background" })).not.toBeInTheDocument();
+  });
+
+  it("does not call a job stopped because one poll failed", async () => {
+    window.sessionStorage.setItem(STORED_JOB, "save-1");
+    fetchJob.mockRejectedValue(unavailable(503));
+    render();
+
+    expect(await screen.findByText(/^The progress could not be read\./)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Start again" })).not.toBeInTheDocument();
+  });
+
+  it("follows a long import past the usual two minutes", async () => {
+    window.sessionStorage.setItem(STORED_JOB, "save-1");
+    fetchJob.mockResolvedValue(job());
+    jest.useFakeTimers({ advanceTimers: true });
+    try {
+      render();
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(180_000);
+      });
+
+      expect(screen.getByText("Working through the file — 40%")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Start again" })).not.toBeInTheDocument();
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it("keeps following a job that is still at work", async () => {
@@ -288,7 +406,7 @@ describe("StudentImportDialog", () => {
     await checkFile(user);
 
     expect(start).toHaveBeenCalledWith(
-      FILE,
+      expect.any(File),
       expect.objectContaining({ academicSessionId: PLANNED_SESSION_ID }),
     );
   });
@@ -299,7 +417,7 @@ describe("StudentImportDialog", () => {
     await checkFile(render());
 
     expect(start).toHaveBeenCalledWith(
-      FILE,
+      expect.any(File),
       expect.objectContaining({ academicSessionId: PLANNED_SESSION_ID }),
     );
   });
@@ -311,6 +429,30 @@ describe("StudentImportDialog", () => {
     expect(await screen.findByText(/^Open an academic year first\./)).toBeInTheDocument();
     await user.upload(screen.getByLabelText("File"), FILE);
     expect(screen.getByRole("button", { name: "Check file" })).toBeDisabled();
+  });
+
+  it("says the years could not be loaded, and tries again", async () => {
+    fetchSessions.mockRejectedValueOnce(unavailable(500));
+    const user = render();
+
+    expect(await screen.findByText("The academic years could not be loaded.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+
+    expect(await screen.findByRole("combobox", { name: "Academic session" })).toHaveTextContent(
+      CURRENT_SESSION.name,
+    );
+  });
+
+  it("says so when the template can't be downloaded", async () => {
+    jest
+      .mocked(Services.students.downloadStudentImportTemplate)
+      .mockRejectedValue(unavailable(500));
+
+    await render().click(screen.getByRole("button", { name: "Download template" }));
+
+    await waitFor(() => {
+      expect(toast.error).toHaveBeenCalledWith("The template could not be downloaded.");
+    });
   });
 
   it("downloads the template", async () => {

@@ -1,7 +1,7 @@
 import { LOCALE_COOKIE_NAME } from "@/constants";
 import { env } from "@/env";
 import { expect, test } from "@/fixtures";
-import { pageOverflow } from "@/lib/overflow";
+import { dialogOverflow } from "@/lib/overflow";
 import { buildUser, ORG_IDS, SCHOOL_ADMIN_PERMISSIONS } from "@/data/factories";
 import {
   buildAcademicSession,
@@ -129,7 +129,7 @@ test.describe("students bulk operations", () => {
     const session = buildAcademicSession();
 
     /** The mocked API of an import whose check finds two rows ready and one with a problem. */
-    function importApi(uploads: string[]) {
+    function importApi(uploads: string[], check: Record<string, unknown> = checked) {
       return [
         schoolOrganizationModule({ campuses, houses: [], academicSessions: [session] }),
         studentsModule({
@@ -138,9 +138,7 @@ test.describe("students bulk operations", () => {
         }),
         jobsModule({
           jobs: {
-            [STUDENT_IMPORT_CHECK_JOB_ID]: [
-              { status: "succeeded", progress: 100, result: checked },
-            ],
+            [STUDENT_IMPORT_CHECK_JOB_ID]: [{ status: "succeeded", progress: 100, result: check }],
             [STUDENT_IMPORT_JOB_ID]: [
               { status: "succeeded", progress: 100, result: { ...checked, check_only: false } },
             ],
@@ -188,6 +186,26 @@ test.describe("students bulk operations", () => {
       }
     });
 
+    test("a long report leaves the Import button on the screen", async ({
+      mockApi,
+      signedIn: _signedIn,
+      studentsPage,
+    }) => {
+      const errors = Array.from({ length: 100 }, (_, index) => ({
+        row: String(index + 2),
+        field: "section",
+        issue: problem,
+      }));
+      mockApi.use(...importApi([], { ...checked, failed: 100, errors, errors_total: 100 }));
+      await studentsPage.goto();
+      await studentsPage.importCsvButton.click();
+      await studentsPage.importFileInput.setInputFiles(importFile);
+      await studentsPage.importSubmit.click();
+
+      await expect(studentsPage.importDialog.getByRole("row")).toHaveCount(101);
+      await expect(studentsPage.importConfirm).toBeInViewport({ ratio: 1 });
+    });
+
     test("the import fits a phone, in Urdu and right to left", async ({
       page,
       mockApi,
@@ -213,7 +231,7 @@ test.describe("students bulk operations", () => {
       await expect(dialog.getByText(problem)).toBeVisible();
       const confirm = dialog.getByRole("button", { name: /2/ });
       await expect(confirm).toBeInViewport({ ratio: 1 });
-      expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+      expect(await dialogOverflow(dialog)).toBeLessThanOrEqual(0);
 
       await confirm.click();
       await expect(confirm).toHaveCount(0);

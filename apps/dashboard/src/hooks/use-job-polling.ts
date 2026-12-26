@@ -46,7 +46,7 @@ export interface JobPollingCallbacks {
 /**
  * Polls `GET /jobs/{id}` (via `Services.jobs.fetchJob`) at `POLL_INTERVAL_MS` until the
  * job reaches `succeeded`/`failed`, the poll request itself errors, or
- * `MAX_POLL_DURATION_MS` elapses first. `module` namespaces the query key (e.g.
+ * `maxDurationMs` (default `MAX_POLL_DURATION_MS`) elapses first. `module` namespaces the query key (e.g.
  * `"staff"`) so two features polling different jobs never collide on one cache entry.
  *
  * Every watch — a new `jobId`, the same `jobId` again after being `null` (a dialog

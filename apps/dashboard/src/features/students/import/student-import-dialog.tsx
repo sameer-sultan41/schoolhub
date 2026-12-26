@@ -72,7 +72,11 @@ export function StudentImportDialog({
       storageKeyPrefix={STUDENT_IMPORT_JOB_STORAGE_PREFIX}
       start={start("save")}
       checkFirst={{
-        start: start("check"),
+        start: (file) => {
+          // The year shown stays the one checked, even if the school's current year moves.
+          setPickedSessionId(session?.id ?? "");
+          return start("check")(file);
+        },
         importLabel: (count) => t("importReady", { count }),
       }}
       onDownloadTemplate={async () => {

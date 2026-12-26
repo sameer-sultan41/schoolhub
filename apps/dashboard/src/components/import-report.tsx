@@ -31,8 +31,9 @@ export function ImportReport({
   const limit = detailed ? ROWS_SHOWN : undefined;
   const isCheck = result.check_only === true;
   // The API cuts each list too, and sends how many there were.
+  const areProblemsCut = (result.errors_total ?? 0) > result.errors.length;
   const isCut =
-    (result.errors_total ?? 0) > result.errors.length ||
+    areProblemsCut ||
     (result.notes_total ?? 0) > notes.length ||
     (detailed && (result.skipped ?? 0) > skippedRows.length);
 
@@ -102,6 +103,7 @@ export function ImportReport({
         </div>
       ) : null}
       {isCut ? <p className="text-sm text-muted-foreground">{t("listsCut")}</p> : null}
+      {areProblemsCut ? <p className="text-sm text-muted-foreground">{t("problemsCut")}</p> : null}
       {detailed && result.errors.length + notes.length + skippedRows.length > 0 ? (
         <Button variant="outline" size="sm" onClick={download}>
           <Download aria-hidden="true" />

@@ -52,6 +52,20 @@ if (typeof window !== "undefined") {
   window.HTMLElement.prototype.releasePointerCapture ??= () => undefined;
   window.HTMLElement.prototype.scrollIntoView ??= () => undefined;
 
+  // jsdom's `Blob` has no `arrayBuffer()`, which every browser has.
+  window.Blob.prototype.arrayBuffer ??= function (this: Blob) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        resolve(reader.result as ArrayBuffer);
+      };
+      reader.onerror = () => {
+        reject(new Error("The file could not be read."));
+      };
+      reader.readAsArrayBuffer(this);
+    });
+  };
+
   // Recharts sizes every chart from ResizeObserver plus getBoundingClientRect, and jsdom
   // has neither (the first is absent, the second always returns zeroes). A chart in a
   // zero-size container renders no marks at all, so without these a chart test fails for
