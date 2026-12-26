@@ -10,8 +10,12 @@ either this file or `project-status.md`.
 
 ## Deliberately NOT done
 
+- **Student and staff actions that read the row before locking it** (found reviewing #275, which fixed staff `:exit`; lessons L203 and L217).
+  - **Audit `before`.** Staff `:invite` (`staff_management/staff/viewset.py`) and student `:withdraw` (`student_management/views.py`) serialize it before their service locks the row, so an edit committed in between is logged as part of the action.
+  - **Record scope.** Staff `DELETE` locks the row but does not check the caller's scope again, so a staff member moved to another campus at that moment is still deleted.
+  - **Contract.** Student `DELETE` can answer 409 while another module has a claim on the student, and the OpenAPI contract does not declare it.
 - **Library, what the catalogue (PR A) and the plan leave out** ([ADR-0045](decisions/0045-library-fines-and-clearance.md), plan `docs/superpowers/plans/2026-12-22-library.md`).
-  - **`book_copies.supplier_id`.** The entity spec has it, but the `suppliers` table belongs to inventory-assets and does not exist. Add the nullable foreign key in a library migration once that table is on `main`.
+  - **`book_copies.supplier_id`.** The entity spec has it, and the `suppliers` table (inventory-assets) is now on `main`, but the column is not built. Add the nullable foreign key in a library migration.
   - **An invoice for a single fine.** A fine posted to finance is billed on the student's next invoice run, and invoice generation reads only active enrolments. A student who leaves first is never billed for it. This needs a finance feature that invoices one fine.
   - **Loan notices by push and SMS.** The module doc planned them, but neither adapter exists. `library.book-issued`, `library.due-reminder`, `library.overdue-fine` and `library.fine-posted` go in-app and by email; add the channels when the adapters ship.
   - **Campus deletion does not look at library copies.** Deleting a campus is a soft delete, so its copies keep pointing at it. School-organization needs a check it can ask other modules to answer.
@@ -2972,7 +2976,13 @@ What the module leaves out. The first items were decided in the plan (`docs/supe
 - **What became of the ride a request replaces.** "Change route" on such a request says that the current ride continues or ends the day before, even when that ride has since ended or been deleted: the row carries `replaces_id` only. Needs the replaced ride's state on `/student-transport-assignments`.
 - **Webhooks for the §10 events.** There is no event bus yet; notices carry them.
 - **Assigning a ride waits for an invoice run.** Assign, bulk assign and approve wait until a run in progress commits. So does an edit to a student the run bills, in a school that bills transport, and so does a second invoice run. A run longer than the database's 60-second `statement_timeout` would fail whichever is waiting: the user has to try again, or start the second run again. Revisit when a real run takes that long.
-- **A deleted ride can leave its month under-billed.** After a route change, the first ride's charge may hold part of what the second one owes. If the first invoice is cancelled and that ride is then deleted, only the second ride's invoiced charge is left, and it is not edited. Workaround: cancel the invoice that holds it and run it again. With `full_month` pricing the whole month can be missed, because a later ride owes nothing while the first one stands, so it gets no covered charge. September is invoiced, ride A is caught up on October's invoice, the student changes to ride B, a second structure is run for September, October's invoice is cancelled, A is deleted and October is run again: 0 is billed for September where B's full 3000.00 is owed. Workaround: `POST /students/{id}:invoice-charges` with `through` in that month.
+- **A deleted ride can leave its month under-billed.** After a route change, the first ride's charge may hold part of what the second one owes. If the first invoice is cancelled and that ride is then deleted, only the second ride's invoiced charge is left, and it is not edited. Workaround: cancel the invoice that holds it and run it again. With `full_month` pricing the whole month can be missed, because a later ride owes nothing while the first one stands, so it gets no covered charge. September is invoiced, ride A is caught up on October's invoice, the student changes to ride B, a second structure is run for September or the normal run for November, October's invoice is cancelled, A is deleted and October is run again: 0 is billed for September where B's full 3000.00 is owed. Workaround: `POST /students/{id}:invoice-charges` with `through` in that month.
+- **A run judges an earlier month by its invoices, not by a record of its own.** A run counts as having looked at a month when a newer invoice exists. Two rare cases go wrong (review of PR D):
+  - Transport was off, or its fee head inactive, when a later month was invoiced for tuition. A ride assigned between the two invoices is then never caught up for the earlier month. The reconciliation report shows it. Workaround: `POST /students/{id}:invoice-charges` with `through` in each month missed.
+  - A run found no price and had nothing else to bill, so it left no invoice. If a price is set before the next run, that run bills the earlier month too. Workaround: cancel that invoice, `:waive` the charge it releases, and run again.
+
+  Fix for both: store when the source last settled each student's month, and say what cancelling that run's invoice does to it. Revisit if a school reports either case.
+- **A new part-month rule can reopen a covered ride's month.** It needs a waived charge on a ride that was then deleted, a second ride covered by it, and a change from `daily` to `full_month`. Workaround: the same.
 - **Moving `billing_starts_on` back does not catch up every ride.** The next run bills the earlier months only for rides newer than every invoice of those months and later ones. Workaround: `POST /students/{id}:invoice-charges` with `through` in each month bills the rest.
 - **An old export keeps the scope it was made with.** Someone whose role was later narrowed to one campus can still download a wider transport report they exported before, while they hold `transport.report.view`. Admissions exports behave the same way. Checking the scope again at download would fix both.
 - **A deleted student's unbilled ride cannot be billed.** The reconciliation report shows a student who was withdrawn and then deleted as `needs_bill_now`, but `POST /students/{id}:invoice-charges` answers 404, because it finds only students who are not deleted. Bill a leaver before deleting the record.
@@ -3157,10 +3167,6 @@ What the module leaves out. The first items were decided in the plan (`docs/supe
 - **Turning a stock request into a purchase order.** The store keeper drafts the order by hand.
 - **Barcodes.** Asset labels will carry a QR code only.
 - **Printed handover and receipt slips.** The assignment and receipt records hold the same facts.
-- **One sentence in the exit code to correct.** The docstring of `clearance_blockers`
-  (`staff_management/staff/services/exit.py`) says library registers a check and assets have none.
-  The file is a copy of library's, kept identical so both stacks merge cleanly. Whichever stack
-  merges second corrects it.
 - **More than one document per asset.** An asset holds one photo.
 - **Who reported a fault.** The maintenance API returns the reporter's id and no name, so the screen
   shows the description alone.

@@ -54,6 +54,7 @@ export interface MaintenanceFormDialogProps {
  * workshop is offered only while inventory is on. Mounted only while open. */
 export function MaintenanceFormDialog({ open, onOpenChange, record }: MaintenanceFormDialogProps) {
   const t = useTranslations("transport");
+  const tInventory = useTranslations("inventory.assets");
   const tCommon = useTranslations("common");
   const tErrors = useTranslations("errors");
   const invalidate = useInvalidateModule(TRANSPORT_QUERY_MODULE);
@@ -169,6 +170,11 @@ export function MaintenanceFormDialog({ open, onOpenChange, record }: Maintenanc
           )}
           emptyOption={{ value: NO_PICK, label: t("maintenance.noWorkshop") }}
           disabled={workshops.error !== null}
+          description={
+            workshops.truncatedAt === null
+              ? undefined
+              : tInventory("form.suppliersTruncated", { count: workshops.truncatedAt })
+          }
         />
       )}
       {workshops.isShown && workshops.error && (

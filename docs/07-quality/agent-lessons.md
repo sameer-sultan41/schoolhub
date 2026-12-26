@@ -1236,6 +1236,11 @@
 - **Mistake.** Inventory and library both registered `/stock-audits`. Django serves the first match, so one module's list would have answered for the other. Only the equal schema name `StockAudit` stopped the OpenAPI generator; two paths alone raise nothing (inventory's merge of `main`).
 - **Check.** Search `router.register("<path>"` in all of `apps/api/apps`, and in the open pull requests of parallel modules. Put the module's name in front of a general word: `library-members`, `inventory-stock-audits`.
 
+### L217. An audit `before` is read after the row is locked
+
+- **Mistake.** Staff `:exit` serialized the audit's `before`, then called a service that locked and reloaded the row. A change committed in between appeared in the audit log as part of the exit (library PR B's follow-up, caught in review).
+- **Check.** In an action whose service locks a row, take the lock first, read the row again through `get_object()` (L203), then serialize `before`. Test it with a change made between loading and locking.
+
 ### L250. A test reads the real message before it asserts on it
 
 - **Mistake.** Transport PR F's vehicle and route page tests clicked a button named "Retry". `LoadErrorCard` renders `common.retry`, which reads "Try again"; the name came from the message key and the component's comment (review of PR #263).
@@ -1289,12 +1294,13 @@
 ### L263. A page left open asks again when someone comes back to it
 
 - **Mistake.** "My route" read the riders once, when the card mounted. The app switches `refetchOnWindowFocus` off, so a driver who unlocked the phone the next morning saw yesterday's riders, and the page still offered yesterday's run (transport PR G review).
-- **Check.** For a screen about today, set `refetchOnWindowFocus: true` on every query it reads, and work out anything taken from the clock again at the same moment (`focusManager.subscribe`). Test it by dispatching `visibilitychange` and expecting a second read.
+- **Check.** For a screen about today, set `refetchOnWindowFocus: true` on every query it reads, and work out anything taken from the clock again at the same moment (`focusManager.subscribe`). Test it by dispatching `visibilitychange` and expecting a second read, on a client that has the app's `refetchOnWindowFocus: false` (`src/test-utils.tsx`): with the library's default the test passes without the fix.
 
 ### L264. A write marks every list it changes on the server
 
 - **Mistake.** An invoice run and a cancelled invoice both change student charges, and a completed vehicle job files an expense. Each reloaded only its own module, so the other list showed old rows (transport PR G review).
 - **Check.** For each write, read the service it calls and list the tables it changes. Invalidate the query module of every list that shows one of them, and assert each module in a test.
+
 
 ## 4. Adding a lesson
 

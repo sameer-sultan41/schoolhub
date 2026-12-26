@@ -110,15 +110,20 @@ function TestProviders({ client, children }: { client: QueryClient; children: Re
   );
 }
 
-/** Shared render wrapper: a retry-disabled QueryClient inside `TestProviders`. */
+/** No retries, and no refetch on focus: the app's client switches that off too, so a test sees a
+ * refetch only where the screen asks for one. */
+const createTestClient = () =>
+  new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } } });
+
+/** Shared render wrapper: a test `QueryClient` inside `TestProviders`. */
 export function renderWithProviders(ui: ReactElement, options?: RenderOptions) {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const queryClient = createTestClient();
   return render(<TestProviders client={queryClient}>{ui}</TestProviders>, options);
 }
 
 /** A fresh retry-disabled `QueryClient` and the provider tree (English messages) around it. */
 function createClientWrapper() {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const queryClient = createTestClient();
   function Wrapper({ children }: { children: ReactNode }) {
     return <TestProviders client={queryClient}>{children}</TestProviders>;
   }

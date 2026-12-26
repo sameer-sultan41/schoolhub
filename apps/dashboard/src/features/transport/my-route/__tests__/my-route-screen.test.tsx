@@ -202,6 +202,28 @@ describe("my route", () => {
       comeBack();
       expect(await screen.findByText(/^Morning, /)).toBeInTheDocument();
     });
+
+    it("ends the day of a pick at the device's midnight, not at UTC's", async () => {
+      // Already the 22nd in UTC (jest runs in New York).
+      setClock("2026-12-21T20:30:00");
+      const user = await openMyRoute();
+      await user.click(await screen.findByRole("radio", { name: "Morning" }));
+      await user.click(screen.getByRole("radio", { name: "Afternoon" }));
+
+      setClock("2026-12-22T06:00:00");
+      comeBack();
+      expect(await screen.findByText(/^Morning, /)).toBeInTheDocument();
+    });
+
+    it("counts a pick for the day it was made on a page left on screen overnight", async () => {
+      const user = await openMyRoute();
+      await screen.findByText(/^Morning, /);
+
+      setClock("2026-12-22T06:00:00");
+      await user.click(screen.getByRole("radio", { name: "Afternoon" }));
+      comeBack();
+      expect(await screen.findByText(/^Afternoon, /)).toBeInTheDocument();
+    });
   });
 
   it("keeps two routes apart, one of them with no rider today", async () => {

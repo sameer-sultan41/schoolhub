@@ -63,7 +63,8 @@ short sequence of runs, route changes, cancellations and waivers:
 - The month's live charges never exceed what its records add up to, unless they already did.
 - A later month's run never bills a record that an earlier run passed over, because it had no price
   then or owed nothing by the rule then in force. Every run settles the invoiced months before its
-  own, so the newest invoice of the month or a later one says when it was last looked at.
+  own, so the newest invoice of the month or a later one says when it was last looked at. Two rare
+  cases break this, because a run is known only by its invoice; `docs/deferred-work.md` has both.
 - Cancelling every invoice of the month and running it again charges exactly what is owed, or what
   was waived if that is more.
 - Running again with nothing changed charges nothing.
