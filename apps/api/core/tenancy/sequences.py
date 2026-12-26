@@ -24,7 +24,7 @@ from django.db import IntegrityError, transaction
 
 
 def allocate_number(*, scope: str, series: str, tenant_id: uuid.UUID, at_least: int = 1) -> int:
-    """Return the next value for (tenant, scope, series), starting at 1 (`allocate_numbers`)."""
+    """Return the next value for (tenant, scope, series), starting at 1. See `allocate_numbers`."""
     return allocate_numbers(
         scope=scope, series=series, tenant_id=tenant_id, count=1, at_least=at_least
     )[0]

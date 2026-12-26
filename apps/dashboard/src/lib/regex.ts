@@ -28,6 +28,10 @@ export const Regex = {
   WEBSITE_CONTENT_SLUG: /^[a-z0-9]+(?:-[a-z0-9]+)*$/,
   /** A money amount as a `numeric(12,2)` column takes it: up to 10 whole digits and 2 decimals. */
   MONEY_AMOUNT: /^\d{1,10}(\.\d{1,2})?$/,
+  /** A percentage from 0 to 100 with up to 2 decimals (`numeric(5,2)`). */
+  PERCENT: /^(?:\d{1,2}(?:\.\d{1,2})?|100(?:\.0{1,2})?)$/,
+  /** The running number in a numbering pattern, `{seq}` or zero-padded `{seq:05d}`. */
+  SEQUENCE_TOKEN: /\{seq(?::0\d+d)?\}/,
   /** A combining mark (an accent after NFKD), dropped from a slug. Global: use with `replace`. */
   COMBINING_MARKS: /\p{M}/gu,
   /** Every run of characters a slug cannot hold. Global: use with `replace`. */
@@ -47,6 +51,16 @@ export const Regex = {
   HALF_DAYS: /^\d+(?:\.[05])?$/,
   /** Days in whole or half steps, optionally negative (`-1.5`) — a balance adjustment. */
   SIGNED_HALF_DAYS: /^-?\d+(?:\.[05])?$/,
+  /** A certificate template's code: lowercase letters and digits joined by single hyphens or
+   * underscores (`certificates_documents/templates/serializers.py`). */
+  CERTIFICATE_CODE: /^[a-z0-9]+(?:[-_][a-z0-9]+)*$/,
+  /** A merge field's placeholder in a template body, `{{student.full_name}}`, capturing its key.
+   * Global: use with `matchAll`. */
+  MERGE_PLACEHOLDER: /\{\{\s*([\w.]+)\s*\}\}/g,
+  /** Where a nested API field name (`merge_fields[0].label`) steps below its top field. */
+  FIELD_PATH_SEPARATOR: /[.[]/,
+  /** A lowercase letter at the start, as a manual merge field's key must have. */
+  STARTS_WITH_LETTER: /^[a-z]/,
   /** A latitude or longitude as a `numeric(9,6)` column takes it: signed, up to 6 decimals. */
   COORDINATE: /^-?\d{1,3}(?:\.\d{1,6})?$/,
   /** What separates numbers typed in one box: Latin or Urdu commas, and spaces. */

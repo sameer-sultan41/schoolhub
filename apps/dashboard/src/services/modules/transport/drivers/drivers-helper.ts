@@ -1,6 +1,6 @@
 import type { QueryParams } from "@schoolhub/api-client";
 
-import { copyMappedFields } from "@/lib/helpers";
+import { changedFields, copyMappedFields } from "@/lib/helpers";
 import { blankToNull, enumFilter, expiryWarningLimit } from "@/services/shared/transport";
 import {
   DRIVERS_QUERY_FIELDS,
@@ -9,7 +9,7 @@ import {
   TRANSPORT_ROLES,
   TRANSPORT_STATUS_ACTIVE,
 } from "./drivers-constant";
-import type { DriverRecord, DriversQuery, DriverUpdateInput } from "./drivers-type";
+import type { DriverFields, DriverRecord, DriversQuery, DriverUpdateInput } from "./drivers-type";
 import type { DriverFormValues } from "./drivers.schema";
 
 /** The drivers module's pure helpers. */
@@ -56,8 +56,8 @@ export function driverToFormValues(record?: DriverRecord): DriverFormValues {
   };
 }
 
-/** The body for an edit; a create adds `staff_id`. */
-export function buildDriverInput(values: DriverFormValues): DriverUpdateInput {
+/** The form's fields as the API takes them; a create adds `staff_id`. */
+export function buildDriverInput(values: DriverFormValues): DriverFields {
   return {
     transport_role: values.transport_role,
     license_no: values.license_no,
@@ -66,4 +66,12 @@ export function buildDriverInput(values: DriverFormValues): DriverUpdateInput {
     verification_date: blankToNull(values.verification_date),
     status: values.status,
   };
+}
+
+/** An edit's body: only what differs from `initial`, the values the form was filled from. */
+export function buildDriverUpdate(
+  values: DriverFormValues,
+  initial: DriverFormValues,
+): DriverUpdateInput {
+  return changedFields(buildDriverInput(values), buildDriverInput(initial));
 }

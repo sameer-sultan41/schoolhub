@@ -24,6 +24,7 @@ import csv
 import datetime
 import io
 from collections.abc import Iterable
+from decimal import Decimal
 
 from core.documents import html as document_html
 from core.documents.pdf import render_pdf
@@ -116,6 +117,10 @@ def spreadsheet_safe(text: str) -> str:
     A trigger behind leading spaces counts too: some spreadsheets skip leading
     whitespace before deciding a cell is a formula, so ``" =1+1"`` is neutralised
     just like ``"=1+1"``. The apostrophe always goes in front of the original text.
+
+    It sees only text, so it cannot tell a typed ``-2`` from a negative number:
+    `render` leaves numbers out of it, through `_spreadsheet_cell` for CSV and
+    `_xlsx_value` for XLSX.
     """
     if text.startswith(_FORMULA_TRIGGERS) or text.lstrip().startswith(_FORMULA_TRIGGERS):
         return f"'{text}"
@@ -142,6 +147,32 @@ def spreadsheet_safe_row(values: Iterable[object]) -> list[str]:
     return [spreadsheet_safe(str(value)) for value in values]
 
 
+def _spreadsheet_cell(value: object) -> str:
+    """One cell as text: typed text is neutralised, a number is not.
+
+    An `int` or `Decimal` cannot hold a formula, and an apostrophe in front of
+    `-2.00` would turn it into text that a SUM skips. The original value decides,
+    so a string that only looks like a number is still neutralised.
+    """
+    text = _cell(value)
+    return text if isinstance(value, int | Decimal) else spreadsheet_safe(text)
+
+
+def _xlsx_value(value: object) -> str | int | Decimal:
+    """A number as itself, since a SUM skips a number stored as text; the rest as text."""
+    if isinstance(value, Decimal) and value.is_finite():
+        return value
+    if isinstance(value, int) and not isinstance(value, bool):
+        return value
+    return _spreadsheet_cell(value)
+
+
+def _decimal_format(value: Decimal) -> str:
+    """The number format that shows the decimals the value carries: 5.00, not 5."""
+    places = -int(value.as_tuple().exponent)
+    return f"0.{'0' * places}" if places > 0 else "0"
+
+
 def _csv(rows: list[dict]) -> bytes:
     buffer = io.StringIO()
     if not rows:
@@ -152,9 +183,7 @@ def _csv(rows: list[dict]) -> bytes:
 
     writer = csv.DictWriter(buffer, fieldnames=_headers(rows))
     writer.writeheader()
-    writer.writerows(
-        {key: spreadsheet_safe(_cell(value)) for key, value in row.items()} for row in rows
-    )
+    writer.writerows({key: _spreadsheet_cell(value) for key, value in row.items()} for row in rows)
     return buffer.getvalue().encode()
 
 
@@ -187,11 +216,18 @@ def _xlsx(rows: list[dict], *, title: str) -> bytes:
     # — the one affordance that makes a wide export usable at all.
     sheet.freeze_panes = "A2"
 
-    for row in rows:
-        # openpyxl writes a string beginning `=` as a *formula*, so this is
-        # not merely defence against the reader's spreadsheet — it is what
-        # stops us writing one ourselves. Removal comes first: it can expose a `=`.
-        sheet.append([spreadsheet_safe(writable(_cell(row.get(header)))) for header in headers])
+    for row_index, row in enumerate(rows, start=2):
+        for column_index, header in enumerate(headers, start=1):
+            value = row.get(header)
+            if not isinstance(value, int | Decimal):
+                value = writable(_cell(value))
+            # openpyxl writes a string beginning `=` as a *formula*, so this is
+            # not merely defence against the reader's spreadsheet — it is what
+            # stops us writing one ourselves. Removal comes first: it can expose a `=`.
+            value = _xlsx_value(value)
+            cell = sheet.cell(row=row_index, column=column_index, value=value)
+            if isinstance(value, Decimal):
+                cell.number_format = _decimal_format(value)
 
     for index, header in enumerate(headers, start=1):
         widest = max((len(_cell(row.get(header))) for row in rows), default=0)
@@ -211,7 +247,8 @@ def _workbook_bytes(workbook) -> bytes:
 def _sheet_name(title: str) -> str:
     for character in "[]:*?/\\":
         title = title.replace(character, "-")
-    return title[:31] or "Report"
+    # Excel also refuses an apostrophe at either end, and the cut can leave one there.
+    return title[:31].strip("'") or "Report"
 
 
 def _pdf(rows: list[dict], *, title: str) -> bytes:

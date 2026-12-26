@@ -25,11 +25,11 @@ export interface ReportJobPanelProps {
   /** Told the finished job's `result`, once: for a module that reads more than the file from it
    * (attendance's `attendance_mode`). */
   onSucceeded?: (result: Record<string, unknown> | null) => void;
-  /** Runs the report again: for a job the server no longer answers for. */
-  onRestart: () => void;
   /** Fetches the finished file's link from the report's own route; left out, the generic file
    * link is used. */
   fetchDownloadUrl?: (job: FinishedFileJob) => Promise<string>;
+  /** Runs the report again: for a job the server no longer answers for. */
+  onRestart: () => void;
 }
 
 /**
@@ -46,8 +46,8 @@ export function ReportJobPanel({
   filename,
   rowLimit,
   onSucceeded,
-  onRestart,
   fetchDownloadUrl,
+  onRestart,
 }: ReportJobPanelProps) {
   const t = useTranslations("reports");
   const tErrors = useTranslations("errors");

@@ -3,7 +3,7 @@ import type { ApiSchemas } from "@schoolhub/api-client";
 /** One maintenance job on a vehicle. */
 export type MaintenanceRecord = ApiSchemas["VehicleMaintenance"];
 export type MaintenanceType = ApiSchemas["VehicleMaintenanceTypeEnum"];
-export type MaintenanceStatus = ApiSchemas["VehicleMaintenanceStatusEnum"];
+export type MaintenanceStatus = ApiSchemas["MaintenanceStatusEnum"];
 
 /** One page of jobs, narrowed by search and filters. */
 export type MaintenanceQuery = {
@@ -15,7 +15,7 @@ export type MaintenanceQuery = {
   maintenanceType?: MaintenanceType;
   vehicleId?: string;
   campusId?: string;
-  nextDueOnLte?: string;
+  dueBy?: string;
   performedOnGte?: string;
   performedOnLte?: string;
 };

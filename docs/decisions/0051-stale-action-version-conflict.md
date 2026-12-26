@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-25
-- **Enforced by:** `hr_leave/leave_requests/tests/test_endpoints.py` (a stale `level` on `:approve`, `:decide-as-admin`, `:reassign` and `:bulk-approve` is refused with 409 and changes nothing), `attendance/tests/test_leave_api.py` (a stale `level` on student `:approve` and `:reject` is refused with 409 and changes nothing)
+- **Enforced by:** `hr_leave/leave_requests/tests/test_endpoints.py` (a stale `level` on `:approve`, `:decide-as-admin`, `:reassign` and `:bulk-approve` is refused with 409 and changes nothing), `attendance/tests/test_leave_api.py` (a stale `level` on student `:approve` and `:reject` is refused with 409 and changes nothing), `certificates_documents/approvals/tests/` (the same for `:approve`, `:reject`, `:reassign` and `:bulk-approve` on a certificate), `inventory_assets/stock_requests/tests/test_endpoints.py` (a stale `updated_at` on a stock request's `:issue` is refused with 409 and changes nothing), `inventory_assets/purchase_orders/tests/` (the same on a purchase order's `:submit`, `:approve`, `:reject` and `:receive`)
 
 ## Context
 
@@ -38,7 +38,11 @@ had not changed. Found in review of PR #224. Plan:
 
 ## Consequences
 
+- A stock request's `:issue` sends `updated_at`, because its status stays `partially_issued` from one
+  partial issue to the next. An `Idempotency-Key` that already succeeded is answered first, so a
+  true retry still gets its first answer.
 - Student leave sends `level` too: its `:approve` and `:reject` pass it to the same step engine
   (`attendance.services.decide_leave_step`, as `expected_level`).
+- Certificate approvals keep their own steps, and send `level` the same way.
 - `docs/deferred-work.md` already proposes `If-Match` / `expected_updated_at` for concurrent
   settings saves; that work should follow this ADR (a body version, 409).

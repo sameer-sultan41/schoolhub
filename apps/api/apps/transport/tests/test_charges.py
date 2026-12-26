@@ -325,6 +325,18 @@ class CatchUpTests(RiderBillingTestCase):
 
         self.assertEqual(self.lines_on(OCT), {OCT: MONTHLY})
 
+    def test_fee_set_after_a_catch_up_run_does_not_back_bill(self) -> None:
+        """October's run looked at September too, and found no price."""
+        self.reprice(None)
+        self.generate(self.structure, SEP)
+        self.ride(start=datetime.date(2026, 9, 10))
+        self.generate(self.structure, OCT)
+        self.reprice(MONTHLY)
+
+        self.generate(self.structure, NOV)
+
+        self.assertEqual(self.months_billed(), {NOV: MONTHLY})
+
     def test_uninvoiced_holiday_month_is_not_caught_up(self) -> None:
         self.generate(self.structure, JUNE)
         self.ride(start=JUNE)
@@ -382,11 +394,18 @@ class BillingStartTests(RiderBillingTestCase):
 
         self.assertEqual(self.lines_on(DEC), {DEC: MONTHLY})
 
+        # Moved back, it reaches the earlier months only for a ride newer than every invoice.
         self.configure(billing_starts_on=SESSION_START.isoformat())
+        self.ride(self.students[1])
         january = datetime.date(2027, 1, 1)
         self.generate(self.structure, january)
 
-        self.assertEqual(self.lines_on(january), dict.fromkeys([*invoiced, january], MONTHLY))
+        self.assertEqual(self.lines_on(january), {january: MONTHLY})
+        late = self.invoice(student=self.students[1], period_label="2027-01")
+        self.assertEqual(
+            self.months_billed(fee_invoice=late),
+            dict.fromkeys([*invoiced, DEC, january], MONTHLY),
+        )
 
     def test_a_term_run_and_billing_now_start_there_too(self) -> None:
         self.configure(billing_starts_on=JULY.isoformat())
@@ -435,6 +454,21 @@ class ChangedRideTests(RiderBillingTestCase):
 
         # September adds up to 1000.00 + 4000.00, and 3000.00 of it is billed already.
         self.assertEqual(self.lines_on(OCT), {SEP: Decimal("2000.00"), OCT: Decimal("6000.00")})
+
+    def test_a_new_part_month_rule_does_not_reopen_a_settled_month(self) -> None:
+        self.configure(part_month="full_month")
+        ride = self.ride()
+        self.generate(self.structure, SEP)
+        self.move_on_the_eleventh(ride)
+        self.generate(self.structure, OCT)
+        self.configure(part_month="daily")
+
+        self.generate(self.structure, NOV)
+
+        # By days, September would owe 5000.00. It was settled at the first ride's 3000.00.
+        self.assertEqual(self.lines_on(SEP), {SEP: MONTHLY})
+        self.assertEqual(self.lines_on(OCT), {OCT: Decimal("6000.00")})
+        self.assertEqual(self.lines_on(NOV), {NOV: Decimal("6000.00")})
 
     def test_regenerating_the_first_month_bills_what_the_route_change_left(self) -> None:
         ride = self.ride()

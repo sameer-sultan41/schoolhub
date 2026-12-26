@@ -34,5 +34,6 @@ export type {
   RouteShift,
   RoutesQuery,
   RouteUncoveredReason,
+  RouteUpdateInput,
   TripShift,
 } from "./routes-type";

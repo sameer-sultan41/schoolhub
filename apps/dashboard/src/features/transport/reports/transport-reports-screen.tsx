@@ -116,9 +116,16 @@ export function TransportReportsScreen({ kind }: { kind: TransportReportKind }) 
     const exportButtons = (
       <ReportExportButtons
         module={TRANSPORT_REPORTS_QUERY_MODULE}
+        report={applied}
+        label={{
+          title: t(`kinds.${applied.kind}`),
+          from: applied.startDate,
+          to: applied.endDate ?? applied.on,
+        }}
         start={(format) => Services.transportReports.exportTransportReport(applied, format)}
         filenameFor={(format) => transportReportFilename(applied, format)}
         disabledReason={exportDisabledReason}
+        exceedsPdfLimit={"jobId" in report.data}
         fetchDownloadUrl={fetchDownloadUrl}
       />
     );

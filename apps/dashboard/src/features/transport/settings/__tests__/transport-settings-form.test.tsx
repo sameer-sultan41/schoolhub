@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { Services } from "@/services";
 import { mocked, pick } from "@/test-fixtures/list-screen";
 import { EXPENSE_CATEGORY_ID, FEE_HEAD_ID, transportSettings } from "@/test-fixtures/transport";
+import { refetchAll } from "@/test-utils";
 
 import {
   forbidden,
@@ -12,6 +13,7 @@ import {
   NO_PERMISSION,
   refusal,
   renderTransport,
+  renderTransportWithClient,
   stubTransport,
 } from "../../__tests__/transport-test-support";
 import { TransportSettingsForm } from "../transport-settings-form";
@@ -96,6 +98,60 @@ describe("transport settings", () => {
     });
     expect(updateSettings).toHaveBeenCalledWith({ fee_head_id: FEE_HEAD_ID });
     expect(save).toBeDisabled();
+  });
+
+  it.each([
+    ["an untouched form", ["transport.settings.update", "school.settings.update"] as const],
+    ["the read-only view", [] as const],
+  ])("shows another manager's save in %s", async (_case, keys) => {
+    stubTransport("/transport/settings", "transport.settings.view", ...keys);
+    fetchSettings.mockResolvedValue(transportSettings());
+    fetchFeeHeads.mockResolvedValue([{ id: FEE_HEAD_ID, code: "TRN", name: "Transport fee" }]);
+    const { queryClient } = await renderTransportWithClient(<TransportSettingsForm />);
+    expect(await approval()).not.toBeChecked();
+
+    fetchSettings.mockResolvedValue(
+      transportSettings({
+        part_month: "full_month",
+        require_approval: true,
+        fee_head_id: FEE_HEAD_ID,
+      }),
+    );
+    await refetchAll(queryClient);
+
+    await waitFor(() => {
+      expect(screen.getByRole("switch")).toBeChecked();
+    });
+    expect(screen.getByRole("combobox", { name: "Charge for a part month" })).toHaveTextContent(
+      "The full month",
+    );
+    expect(screen.getByRole("combobox", { name: "Fee head" })).toHaveTextContent("Transport fee");
+    // The read-only view has no Save.
+    for (const save of screen.queryAllByRole("button", { name: "Save" })) {
+      expect(save).toBeDisabled();
+    }
+  });
+
+  it("keeps an edit through a refetch, and doesn't undo what that brought", async () => {
+    updateSettings.mockResolvedValue(
+      transportSettings({ part_month: "full_month", require_approval: true }),
+    );
+    const { user, queryClient } = await renderTransportWithClient(<TransportSettingsForm />);
+    await user.click(await approval());
+
+    fetchSettings.mockResolvedValue(transportSettings({ part_month: "full_month" }));
+    await refetchAll(queryClient);
+
+    const partMonth = screen.getByRole("combobox", { name: "Charge for a part month" });
+    await waitFor(() => {
+      expect(partMonth).toHaveTextContent("The full month");
+    });
+    expect(screen.getByRole("switch")).toBeChecked();
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => {
+      expect(updateSettings).toHaveBeenCalledWith({ require_approval: true });
+    });
   });
 
   it("locks the approval rule without the school settings key, and still saves the rest", async () => {

@@ -144,6 +144,66 @@ describe("my route", () => {
     expect(fetchManifest).toHaveBeenCalledWith(ROUTE_ID, "afternoon");
   });
 
+  describe("on a page left open", () => {
+    const comeBack = () => {
+      act(() => {
+        document.dispatchEvent(new Event("visibilitychange", { bubbles: true }));
+      });
+    };
+    const setClock = (iso: string) => {
+      jest.setSystemTime(new Date(iso));
+    };
+
+    beforeEach(() => {
+      jest.useFakeTimers({ advanceTimers: true, now: new Date("2026-12-21T06:00:00") });
+      fetchRoutes.mockResolvedValue([routeRecord({ shift: "both" })]);
+    });
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it("reads today's routes and riders again when the driver comes back", async () => {
+      await openMyRoute();
+      await screen.findByText("Ayesha Khan");
+      const [rider] = routeManifest().riders;
+      if (!rider) throw new Error("the fixture has a rider");
+      fetchManifest.mockResolvedValue(
+        routeManifest({ riders: [{ ...rider, student_name: "Bilal Raza" }] }),
+      );
+      const routeReads = fetchRoutes.mock.calls.length;
+
+      setClock("2026-12-22T06:00:00");
+      comeBack();
+
+      expect(await screen.findByText("Bilal Raza")).toBeInTheDocument();
+      expect(screen.queryByText("Ayesha Khan")).not.toBeInTheDocument();
+      expect(fetchRoutes.mock.calls.length).toBeGreaterThan(routeReads);
+    });
+
+    it("moves on to the next run by the clock", async () => {
+      await openMyRoute();
+      expect(await screen.findByText(/^Morning, /)).toBeInTheDocument();
+
+      setClock("2026-12-21T13:00:00");
+      comeBack();
+
+      expect(await screen.findByText(/^Afternoon, /)).toBeInTheDocument();
+    });
+
+    it("keeps a picked run for the day, not for the next one", async () => {
+      const user = await openMyRoute();
+      await user.click(await screen.findByRole("radio", { name: "Afternoon" }));
+
+      setClock("2026-12-21T07:00:00");
+      comeBack();
+      expect(await screen.findByText(/^Afternoon, /)).toBeInTheDocument();
+
+      setClock("2026-12-22T06:00:00");
+      comeBack();
+      expect(await screen.findByText(/^Morning, /)).toBeInTheDocument();
+    });
+  });
+
   it("keeps two routes apart, one of them with no rider today", async () => {
     fetchRoutes.mockResolvedValue([
       routeRecord({ shift: "morning" }),

@@ -90,7 +90,7 @@ export const MAINTENANCE_QUERY_FIELDS: ReadonlyArray<readonly [keyof Maintenance
   ["maintenanceType", "maintenance_type"],
   ["vehicleId", "vehicle_id"],
   ["campusId", "campus_id"],
-  ["nextDueOnLte", "next_due_on__lte"],
+  ["dueBy", "due_by"],
   ["performedOnGte", "performed_on__gte"],
   ["performedOnLte", "performed_on__lte"],
 ];

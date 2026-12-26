@@ -25,4 +25,5 @@ export type {
   VehiclesQuery,
   VehicleStatus,
   VehicleType,
+  VehicleUpdateInput,
 } from "./vehicles-type";

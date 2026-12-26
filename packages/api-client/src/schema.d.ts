@@ -1265,6 +1265,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/asset-assignments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Who holds, and has held, each asset. `POST /assets/{id}:assign` adds a row. */
+        get: operations["asset_assignments_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/asset-assignments/{id}:return": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Return an asset
+         * @description `POST /asset-assignments/{id}:return` — the item is back, in this condition.
+         */
+        post: operations["asset_assignments_:return_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/asset-categories": {
         parameters: {
             query?: never;
@@ -1299,6 +1336,318 @@ export interface paths {
         head?: never;
         /** @description The tree of asset categories, listed flat; `parent_id` links each to its parent. */
         patch: operations["asset_categories_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/asset-maintenance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Repairs and services of tagged assets, from scheduling to the expense in finance. */
+        get: operations["asset_maintenance_list"];
+        put?: never;
+        /** @description Repairs and services of tagged assets, from scheduling to the expense in finance. */
+        post: operations["asset_maintenance_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/asset-maintenance/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Repairs and services of tagged assets, from scheduling to the expense in finance. */
+        get: operations["asset_maintenance_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** @description Repairs and services of tagged assets, from scheduling to the expense in finance. */
+        patch: operations["asset_maintenance_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/asset-maintenance/{id}:cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel maintenance
+         * @description `POST /asset-maintenance/{id}:cancel` — before the work is completed.
+         */
+        post: operations["asset_maintenance_:cancel_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/asset-maintenance/{id}:complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Complete maintenance
+         * @description `POST /asset-maintenance/{id}:complete` — a cost becomes a submitted expense.
+         */
+        post: operations["asset_maintenance_:complete_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/asset-maintenance/{id}:post-expense": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record the cost in finance
+         * @description `POST /asset-maintenance/{id}:post-expense` — safe to repeat.
+         */
+        post: operations["asset_maintenance_:post_expense_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/asset-maintenance/{id}:start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start maintenance
+         * @description `POST /asset-maintenance/{id}:start` — the asset goes out of service.
+         */
+        post: operations["asset_maintenance_:start_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The school's tagged assets. One leaves the register by disposal, never by deletion. */
+        get: operations["assets_list"];
+        put?: never;
+        /** @description The school's tagged assets. One leaves the register by disposal, never by deletion. */
+        post: operations["assets_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assets/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The school's tagged assets. One leaves the register by disposal, never by deletion. */
+        get: operations["assets_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** @description The school's tagged assets. One leaves the register by disposal, never by deletion. */
+        patch: operations["assets_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/assets/{id}/photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download an asset's photo
+         * @description `GET /assets/{id}/photo` — a short-lived link to the asset's photo.
+         */
+        get: operations["assets_photo_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assets/{id}:assign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Assign an asset to a staff member or a room
+         * @description `POST /assets/{id}:assign` — the holder's custody starts.
+         */
+        post: operations["assets_:assign_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assets/{id}:dispose": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dispose of an asset, or record it as lost
+         * @description `POST /assets/{id}:dispose` — disposal is final; a lost asset can be recovered.
+         */
+        post: operations["assets_:dispose_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assets/{id}:recover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Put a lost asset back in store
+         * @description `POST /assets/{id}:recover` — the audit entry keeps the reason.
+         */
+        post: operations["assets_:recover_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assets/label-jobs/{job_id}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download a finished label sheet
+         * @description `GET /assets/label-jobs/{job_id}/file` — only for the user who printed the labels.
+         */
+        get: operations["assets_label_jobs_file_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assets:bulk-assign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Assign up to 100 assets to one staff member or room
+         * @description `POST /assets:bulk-assign` — every asset is assigned, or none is.
+         */
+        post: operations["assets:bulk_assign_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assets:import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import assets from a CSV or .xlsx file
+         * @description `POST /assets:import` — the job's result lists the rows that were refused.
+         */
+        post: operations["assets:import_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assets:print-labels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Print QR labels for up to 500 assets
+         * @description `POST /assets:print-labels` — the job skips and counts ids the caller cannot reach.
+         */
+        post: operations["assets:print_labels_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/attendance-corrections": {
@@ -2815,6 +3164,612 @@ export interface paths {
         patch: operations["campuses_partial_update"];
         trace?: never;
     };
+    "/api/v1/certificate-approvals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Rows come from the step rule and not the record scope: a manager's staff may be anywhere. */
+        get: operations["certificate_approvals_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/certificate-approvals/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Rows come from the step rule and not the record scope: a manager's staff may be anywhere. */
+        get: operations["certificate_approvals_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/certificate-approvals/{id}:preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Render a document waiting for the caller as a PDF marked as a draft
+         * @description Rows come from the step rule and not the record scope: a manager's staff may be anywhere.
+         */
+        get: operations["certificate_approvals_:preview_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/certificate-merge-fields": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the merge fields
+         * @description The record fields a template may print; a manual field is declared by the template.
+         */
+        get: operations["certificate_merge_fields_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/certificate-reports/issuance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the issuance register
+         * @description Applies tenant + record-scope narrowing and writes audit entries.
+         *
+         *     Subclasses declare::
+         *
+         *         required_feature = "module.students"   # optional; None means "core, ungated"
+         *         required_permission = "students.student.view"
+         *         required_permission_map = {"create": "students.student.create", ...}
+         *         scope_own_field = "user_id"      # optional, the simple `own` record scope
+         *         scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+         *
+         *     ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+         *     docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+         *     ahead of the feature-level (permission-key) check, and DRF evaluates
+         *     ``permission_classes`` in list order.
+         *
+         *     ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+         *     means more than one column — a guardian's own children, say — the model
+         *     declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+         *     it, the same way ``filter_assigned_to_user`` already works for
+         *     ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+         *
+         *     ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+         *     resource in a module tends to have — a child table (a student's guardians,
+         *     documents, …) has no such column of its own. Getting this wrong is not a
+         *     narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+         *     whatever this names, so a table without that column raises ``FieldError``
+         *     for every campus-scoped user the moment they hit the endpoint — override it
+         *     per child viewset rather than leaving the default.
+         *
+         *     A route whose declaration is not the read key (an update, a delete, a colon
+         *     action) is scoped by the read key and then by its own, so its target must be
+         *     one the caller may read as well as act on. The read key is
+         *     ``required_permission`` unless ``scope_read_permission`` names another, and
+         *     ``scope_read_exempt_actions`` lists any action with no read requirement.
+         */
+        get: operations["certificate_reports_issuance_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/certificate-reports/issuance/exports/{job_id}:download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a download link for an export of the issuance register
+         * @description Only the person who asked for an export gets its file, with the report's key and for 24
+         *     hours after it was made.
+         */
+        get: operations["certificate_reports_issuance_exports_:download_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/certificate-reports/issuance:export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Export the issuance register as CSV, Excel or PDF
+         * @description Applies tenant + record-scope narrowing and writes audit entries.
+         *
+         *     Subclasses declare::
+         *
+         *         required_feature = "module.students"   # optional; None means "core, ungated"
+         *         required_permission = "students.student.view"
+         *         required_permission_map = {"create": "students.student.create", ...}
+         *         scope_own_field = "user_id"      # optional, the simple `own` record scope
+         *         scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+         *
+         *     ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+         *     docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+         *     ahead of the feature-level (permission-key) check, and DRF evaluates
+         *     ``permission_classes`` in list order.
+         *
+         *     ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+         *     means more than one column — a guardian's own children, say — the model
+         *     declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+         *     it, the same way ``filter_assigned_to_user`` already works for
+         *     ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+         *
+         *     ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+         *     resource in a module tends to have — a child table (a student's guardians,
+         *     documents, …) has no such column of its own. Getting this wrong is not a
+         *     narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+         *     whatever this names, so a table without that column raises ``FieldError``
+         *     for every campus-scoped user the moment they hit the endpoint — override it
+         *     per child viewset rather than leaving the default.
+         *
+         *     A route whose declaration is not the read key (an update, a delete, a colon
+         *     action) is scoped by the read key and then by its own, so its target must be
+         *     one the caller may read as well as act on. The read key is
+         *     ``required_permission`` unless ``scope_read_permission`` names another, and
+         *     ``scope_read_exempt_actions`` lists any action with no read requirement.
+         */
+        post: operations["certificate_reports_issuance:export_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/certificate-reports/pending-ageing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the pending approvals by age
+         * @description Applies tenant + record-scope narrowing and writes audit entries.
+         *
+         *     Subclasses declare::
+         *
+         *         required_feature = "module.students"   # optional; None means "core, ungated"
+         *         required_permission = "students.student.view"
+         *         required_permission_map = {"create": "students.student.create", ...}
+         *         scope_own_field = "user_id"      # optional, the simple `own` record scope
+         *         scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+         *
+         *     ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+         *     docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+         *     ahead of the feature-level (permission-key) check, and DRF evaluates
+         *     ``permission_classes`` in list order.
+         *
+         *     ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+         *     means more than one column — a guardian's own children, say — the model
+         *     declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+         *     it, the same way ``filter_assigned_to_user`` already works for
+         *     ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+         *
+         *     ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+         *     resource in a module tends to have — a child table (a student's guardians,
+         *     documents, …) has no such column of its own. Getting this wrong is not a
+         *     narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+         *     whatever this names, so a table without that column raises ``FieldError``
+         *     for every campus-scoped user the moment they hit the endpoint — override it
+         *     per child viewset rather than leaving the default.
+         *
+         *     A route whose declaration is not the read key (an update, a delete, a colon
+         *     action) is scoped by the read key and then by its own, so its target must be
+         *     one the caller may read as well as act on. The read key is
+         *     ``required_permission`` unless ``scope_read_permission`` names another, and
+         *     ``scope_read_exempt_actions`` lists any action with no read requirement.
+         */
+        get: operations["certificate_reports_pending_ageing_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/certificate-reports/pending-ageing/exports/{job_id}:download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a download link for an export of the pending approvals by age
+         * @description Only the person who asked for an export gets its file, with the report's key and for 24
+         *     hours after it was made.
+         */
+        get: operations["certificate_reports_pending_ageing_exports_:download_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/certificate-reports/pending-ageing:export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Export the pending approvals by age as CSV, Excel or PDF
+         * @description Applies tenant + record-scope narrowing and writes audit entries.
+         *
+         *     Subclasses declare::
+         *
+         *         required_feature = "module.students"   # optional; None means "core, ungated"
+         *         required_permission = "students.student.view"
+         *         required_permission_map = {"create": "students.student.create", ...}
+         *         scope_own_field = "user_id"      # optional, the simple `own` record scope
+         *         scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+         *
+         *     ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+         *     docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+         *     ahead of the feature-level (permission-key) check, and DRF evaluates
+         *     ``permission_classes`` in list order.
+         *
+         *     ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+         *     means more than one column — a guardian's own children, say — the model
+         *     declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+         *     it, the same way ``filter_assigned_to_user`` already works for
+         *     ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+         *
+         *     ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+         *     resource in a module tends to have — a child table (a student's guardians,
+         *     documents, …) has no such column of its own. Getting this wrong is not a
+         *     narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+         *     whatever this names, so a table without that column raises ``FieldError``
+         *     for every campus-scoped user the moment they hit the endpoint — override it
+         *     per child viewset rather than leaving the default.
+         *
+         *     A route whose declaration is not the read key (an update, a delete, a colon
+         *     action) is scoped by the read key and then by its own, so its target must be
+         *     one the caller may read as well as act on. The read key is
+         *     ``required_permission`` unless ``scope_read_permission`` names another, and
+         *     ``scope_read_exempt_actions`` lists any action with no read requirement.
+         */
+        post: operations["certificate_reports_pending_ageing:export_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/certificate-reports/revocations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the revocation log
+         * @description Applies tenant + record-scope narrowing and writes audit entries.
+         *
+         *     Subclasses declare::
+         *
+         *         required_feature = "module.students"   # optional; None means "core, ungated"
+         *         required_permission = "students.student.view"
+         *         required_permission_map = {"create": "students.student.create", ...}
+         *         scope_own_field = "user_id"      # optional, the simple `own` record scope
+         *         scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+         *
+         *     ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+         *     docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+         *     ahead of the feature-level (permission-key) check, and DRF evaluates
+         *     ``permission_classes`` in list order.
+         *
+         *     ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+         *     means more than one column — a guardian's own children, say — the model
+         *     declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+         *     it, the same way ``filter_assigned_to_user`` already works for
+         *     ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+         *
+         *     ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+         *     resource in a module tends to have — a child table (a student's guardians,
+         *     documents, …) has no such column of its own. Getting this wrong is not a
+         *     narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+         *     whatever this names, so a table without that column raises ``FieldError``
+         *     for every campus-scoped user the moment they hit the endpoint — override it
+         *     per child viewset rather than leaving the default.
+         *
+         *     A route whose declaration is not the read key (an update, a delete, a colon
+         *     action) is scoped by the read key and then by its own, so its target must be
+         *     one the caller may read as well as act on. The read key is
+         *     ``required_permission`` unless ``scope_read_permission`` names another, and
+         *     ``scope_read_exempt_actions`` lists any action with no read requirement.
+         */
+        get: operations["certificate_reports_revocations_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/certificate-reports/revocations/exports/{job_id}:download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a download link for an export of the revocation log
+         * @description Only the person who asked for an export gets its file, with the report's key and for 24
+         *     hours after it was made.
+         */
+        get: operations["certificate_reports_revocations_exports_:download_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/certificate-reports/revocations:export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Export the revocation log as CSV, Excel or PDF
+         * @description Applies tenant + record-scope narrowing and writes audit entries.
+         *
+         *     Subclasses declare::
+         *
+         *         required_feature = "module.students"   # optional; None means "core, ungated"
+         *         required_permission = "students.student.view"
+         *         required_permission_map = {"create": "students.student.create", ...}
+         *         scope_own_field = "user_id"      # optional, the simple `own` record scope
+         *         scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+         *
+         *     ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+         *     docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+         *     ahead of the feature-level (permission-key) check, and DRF evaluates
+         *     ``permission_classes`` in list order.
+         *
+         *     ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+         *     means more than one column — a guardian's own children, say — the model
+         *     declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+         *     it, the same way ``filter_assigned_to_user`` already works for
+         *     ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+         *
+         *     ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+         *     resource in a module tends to have — a child table (a student's guardians,
+         *     documents, …) has no such column of its own. Getting this wrong is not a
+         *     narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+         *     whatever this names, so a table without that column raises ``FieldError``
+         *     for every campus-scoped user the moment they hit the endpoint — override it
+         *     per child viewset rather than leaving the default.
+         *
+         *     A route whose declaration is not the read key (an update, a delete, a colon
+         *     action) is scoped by the read key and then by its own, so its target must be
+         *     one the caller may read as well as act on. The read key is
+         *     ``required_permission`` unless ``scope_read_permission`` names another, and
+         *     ``scope_read_exempt_actions`` lists any action with no read requirement.
+         */
+        post: operations["certificate_reports_revocations:export_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/certificate-reports/template-usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the template usage report
+         * @description Applies tenant + record-scope narrowing and writes audit entries.
+         *
+         *     Subclasses declare::
+         *
+         *         required_feature = "module.students"   # optional; None means "core, ungated"
+         *         required_permission = "students.student.view"
+         *         required_permission_map = {"create": "students.student.create", ...}
+         *         scope_own_field = "user_id"      # optional, the simple `own` record scope
+         *         scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+         *
+         *     ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+         *     docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+         *     ahead of the feature-level (permission-key) check, and DRF evaluates
+         *     ``permission_classes`` in list order.
+         *
+         *     ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+         *     means more than one column — a guardian's own children, say — the model
+         *     declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+         *     it, the same way ``filter_assigned_to_user`` already works for
+         *     ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+         *
+         *     ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+         *     resource in a module tends to have — a child table (a student's guardians,
+         *     documents, …) has no such column of its own. Getting this wrong is not a
+         *     narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+         *     whatever this names, so a table without that column raises ``FieldError``
+         *     for every campus-scoped user the moment they hit the endpoint — override it
+         *     per child viewset rather than leaving the default.
+         *
+         *     A route whose declaration is not the read key (an update, a delete, a colon
+         *     action) is scoped by the read key and then by its own, so its target must be
+         *     one the caller may read as well as act on. The read key is
+         *     ``required_permission`` unless ``scope_read_permission`` names another, and
+         *     ``scope_read_exempt_actions`` lists any action with no read requirement.
+         */
+        get: operations["certificate_reports_template_usage_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/certificate-reports/template-usage/exports/{job_id}:download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a download link for an export of the template usage report
+         * @description Only the person who asked for an export gets its file, with the report's key and for 24
+         *     hours after it was made.
+         */
+        get: operations["certificate_reports_template_usage_exports_:download_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/certificate-reports/template-usage:export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Export the template usage report as CSV, Excel or PDF
+         * @description Applies tenant + record-scope narrowing and writes audit entries.
+         *
+         *     Subclasses declare::
+         *
+         *         required_feature = "module.students"   # optional; None means "core, ungated"
+         *         required_permission = "students.student.view"
+         *         required_permission_map = {"create": "students.student.create", ...}
+         *         scope_own_field = "user_id"      # optional, the simple `own` record scope
+         *         scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+         *
+         *     ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+         *     docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+         *     ahead of the feature-level (permission-key) check, and DRF evaluates
+         *     ``permission_classes`` in list order.
+         *
+         *     ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+         *     means more than one column — a guardian's own children, say — the model
+         *     declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+         *     it, the same way ``filter_assigned_to_user`` already works for
+         *     ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+         *
+         *     ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+         *     resource in a module tends to have — a child table (a student's guardians,
+         *     documents, …) has no such column of its own. Getting this wrong is not a
+         *     narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+         *     whatever this names, so a table without that column raises ``FieldError``
+         *     for every campus-scoped user the moment they hit the endpoint — override it
+         *     per child viewset rather than leaving the default.
+         *
+         *     A route whose declaration is not the read key (an update, a delete, a colon
+         *     action) is scoped by the read key and then by its own, so its target must be
+         *     one the caller may read as well as act on. The read key is
+         *     ``required_permission`` unless ``scope_read_permission`` names another, and
+         *     ``scope_read_exempt_actions`` lists any action with no read requirement.
+         */
+        post: operations["certificate_reports_template_usage:export_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/certificate-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the certificate settings
+         * @description The school's default approval chain and transfer certificate rule.
+         */
+        get: operations["certificate_settings_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change the certificate settings
+         * @description The school's default approval chain and transfer certificate rule.
+         */
+        patch: operations["certificate_settings_partial_update"];
+        trace?: never;
+    };
     "/api/v1/class-subjects": {
         parameters: {
             query?: never;
@@ -3215,6 +4170,169 @@ export interface paths {
          *     rewrite.
          */
         post: operations["discounts_:revoke_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/document-template-starters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the starter templates
+         * @description The built-in templates a school can copy into a draft.
+         */
+        get: operations["document_template_starters_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/document-templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Full CRUD for a tenant-owned resource. */
+        get: operations["document_templates_list"];
+        put?: never;
+        /** @description Full CRUD for a tenant-owned resource. */
+        post: operations["document_templates_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/document-templates/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Full CRUD for a tenant-owned resource. */
+        get: operations["document_templates_retrieve"];
+        put?: never;
+        post?: never;
+        /**
+         * Deactivate a template
+         * @description Full CRUD for a tenant-owned resource.
+         */
+        delete: operations["document_templates_destroy"];
+        options?: never;
+        head?: never;
+        /**
+         * Edit a draft template
+         * @description Full CRUD for a tenant-owned resource.
+         */
+        patch: operations["document_templates_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/document-templates/{id}:activate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Put a draft template into use
+         * @description Full CRUD for a tenant-owned resource.
+         */
+        post: operations["document_templates_:activate_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/document-templates/{id}:new-version": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Copy a template into a new draft version
+         * @description Full CRUD for a tenant-owned resource.
+         */
+        post: operations["document_templates_:new_version_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/document-templates/{id}:preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Render a template as a PDF with sample data
+         * @description Full CRUD for a tenant-owned resource.
+         */
+        post: operations["document_templates_:preview_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/document-templates/approver-roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The roles a certificate approval chain may name
+         * @description Every role the chain validator accepts, by name, paged like every list.
+         */
+        get: operations["document_templates_approver_roles_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/document-templates:draft-with-ai": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Draft template wording with AI
+         * @description Wording for the editor. Nothing is saved: a person reviews, saves and activates it.
+         */
+        post: operations["document_templates:draft_with_ai_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4958,6 +6076,295 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/generated-documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Record scope comes from the document's student or staff member (`SubjectScopedModel`). */
+        get: operations["generated_documents_list"];
+        put?: never;
+        /**
+         * Prepare a document from the live record
+         * @description Record scope comes from the document's student or staff member (`SubjectScopedModel`).
+         */
+        post: operations["generated_documents_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/generated-documents/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Record scope comes from the document's student or staff member (`SubjectScopedModel`). */
+        get: operations["generated_documents_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Edit a draft and read its record again
+         * @description Record scope comes from the document's student or staff member (`SubjectScopedModel`).
+         */
+        patch: operations["generated_documents_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/generated-documents/{id}/eligible-approvers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Who a document's current step may be given to
+         * @description Empty when the document is not waiting for approval, or when nobody is left who could
+         *     decide it; such a document can still be cancelled.
+         */
+        get: operations["generated_documents_eligible_approvers_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/generated-documents/{id}:approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve a document's current step
+         * @description Record scope comes from the document's student or staff member (`SubjectScopedModel`).
+         */
+        post: operations["generated_documents_:approve_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/generated-documents/{id}:cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel a document that is not issued yet
+         * @description Record scope comes from the document's student or staff member (`SubjectScopedModel`).
+         */
+        post: operations["generated_documents_:cancel_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/generated-documents/{id}:issue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Issue an approved document as a numbered certificate
+         * @description Record scope comes from the document's student or staff member (`SubjectScopedModel`).
+         */
+        post: operations["generated_documents_:issue_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/generated-documents/{id}:preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Render a document as a PDF marked as a draft
+         * @description Record scope comes from the document's student or staff member (`SubjectScopedModel`).
+         */
+        get: operations["generated_documents_:preview_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/generated-documents/{id}:reassign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Give a document's current step to one person
+         * @description Record scope comes from the document's student or staff member (`SubjectScopedModel`).
+         */
+        post: operations["generated_documents_:reassign_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/generated-documents/{id}:reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject a document for good
+         * @description Record scope comes from the document's student or staff member (`SubjectScopedModel`).
+         */
+        post: operations["generated_documents_:reject_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/generated-documents/{id}:submit-for-approval": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a draft for approval
+         * @description Reads the record a last time and freezes the values. A bonafide certificate whose
+         *     template needs no approval is approved at once.
+         */
+        post: operations["generated_documents_:submit_for_approval_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/generated-documents:bulk-approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve the current step of up to 100 documents
+         * @description Each item is decided on its own and reports its own outcome, in the order sent. An id the
+         *     caller cannot see is `not_found`, as an unknown one is; a stale level is `refused` with the
+         *     code `conflict`. A repeated id keeps its first level.
+         */
+        post: operations["generated_documents:bulk_approve_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/generated-documents:bulk-generate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Prepare one draft for each person of a section, class, department or list
+         * @description Runs in the background with the caller's access at that time. A person who cannot have
+         *     the document is listed in the job's result and does not stop the others.
+         */
+        post: operations["generated_documents:bulk_generate_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/generated-documents:bulk-issue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Issue up to 100 approved documents as numbered certificates
+         * @description Each id reports its own outcome, in the order sent. A refused document uses no serial
+         *     number. One job makes the PDFs of everything issued.
+         */
+        post: operations["generated_documents:bulk_issue_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/generated-documents:bulk-submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send up to 100 drafts for approval
+         * @description Each id is submitted on its own and reports its own outcome, in the order sent. An id
+         *     the caller cannot see is `not_found`, as an unknown one is.
+         */
+        post: operations["generated_documents:bulk_submit_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/grading-scales": {
         parameters: {
             query?: never;
@@ -5670,6 +7077,465 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/inventory-stock-audits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Stock audits of the campuses in reach, each with how far its count is. */
+        get: operations["inventory_stock_audits_list"];
+        put?: never;
+        /**
+         * Start a stock audit
+         * @description Stock audits of the campuses in reach, each with how far its count is.
+         */
+        post: operations["inventory_stock_audits_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inventory-stock-audits/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Stock audits of the campuses in reach, each with how far its count is. */
+        get: operations["inventory_stock_audits_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inventory-stock-audits/{id}/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the items of a stock audit
+         * @description The count sheet of the audit in the URL.
+         */
+        get: operations["inventory_stock_audits_items_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Enter counts
+         * @description The count sheet of the audit in the URL.
+         */
+        patch: operations["inventory_stock_audits_items_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/inventory-stock-audits/{id}:cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel a stock audit
+         * @description Stock audits of the campuses in reach, each with how far its count is.
+         */
+        post: operations["inventory_stock_audits_:cancel_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inventory-stock-audits/{id}:close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Close a stock audit and request an adjustment per difference
+         * @description Stock audits of the campuses in reach, each with how far its count is.
+         */
+        post: operations["inventory_stock_audits_:close_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inventory/approver-roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The roles an approval tier may name. */
+        get: operations["inventory_approver_roles_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inventory/insights/maintenance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Assets repaired often, or for much of what they cost
+         * @description A list of advice, behind the module's flag, the AI gateway's and the insight's own.
+         */
+        get: operations["inventory_insights_maintenance_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inventory/insights/reorder": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Stock items by when they run out, with a quantity to order
+         * @description A list of advice, behind the module's flag, the AI gateway's and the insight's own.
+         */
+        get: operations["inventory_insights_reorder_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inventory/report-exports/{job_id}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download a finished report export
+         * @description `GET /inventory/report-exports/{job_id}/file` — only for the user who exported it.
+         */
+        get: operations["inventory_report_exports_file_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inventory/reports/asset-register": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Asset register
+         * @description Takes `asset_category_id`, `campus_id`, `holder_staff_id`, `status`; any other filter is refused.
+         */
+        get: operations["inventory_reports_asset_register_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inventory/reports/asset-register:export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Export: Asset register
+         * @description Takes `asset_category_id`, `campus_id`, `holder_staff_id`, `status`; any other filter is refused.
+         */
+        post: operations["inventory_reports_asset_register_export"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inventory/reports/audit-variance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Stock audit variance
+         * @description Takes `campus_id`, `date_from`, `date_to`; any other filter is refused.
+         */
+        get: operations["inventory_reports_audit_variance_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inventory/reports/audit-variance:export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Export: Stock audit variance
+         * @description Takes `campus_id`, `date_from`, `date_to`; any other filter is refused.
+         */
+        post: operations["inventory_reports_audit_variance_export"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inventory/reports/maintenance-cost": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Maintenance cost and time out of service by asset
+         * @description Takes `campus_id`, `date_from`, `date_to`; any other filter is refused.
+         */
+        get: operations["inventory_reports_maintenance_cost_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inventory/reports/maintenance-cost:export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Export: Maintenance cost and time out of service by asset
+         * @description Takes `campus_id`, `date_from`, `date_to`; any other filter is refused.
+         */
+        post: operations["inventory_reports_maintenance_cost_export"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inventory/reports/procurement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Purchase orders by supplier and status
+         * @description Takes `campus_id`, `date_from`, `date_to`; any other filter is refused.
+         */
+        get: operations["inventory_reports_procurement_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inventory/reports/procurement-spend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Procurement spend by expense category
+         * @description Takes `campus_id`, `date_from`, `date_to`; any other filter is refused.
+         */
+        get: operations["inventory_reports_procurement_spend_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inventory/reports/procurement-spend:export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Export: Procurement spend by expense category
+         * @description Takes `campus_id`, `date_from`, `date_to`; any other filter is refused.
+         */
+        post: operations["inventory_reports_procurement_spend_export"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inventory/reports/procurement:export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Export: Purchase orders by supplier and status
+         * @description Takes `campus_id`, `date_from`, `date_to`; any other filter is refused.
+         */
+        post: operations["inventory_reports_procurement_export"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inventory/reports/stock-consumption": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Stock consumption by department and item
+         * @description Takes `campus_id`, `date_from`, `date_to`; any other filter is refused.
+         */
+        get: operations["inventory_reports_stock_consumption_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inventory/reports/stock-consumption:export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Export: Stock consumption by department and item
+         * @description Takes `campus_id`, `date_from`, `date_to`; any other filter is refused.
+         */
+        post: operations["inventory_reports_stock_consumption_export"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inventory/reports/stock-valuation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Stock valuation on a date
+         * @description Takes `as_of`, `campus_id`; any other filter is refused.
+         */
+        get: operations["inventory_reports_stock_valuation_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inventory/reports/stock-valuation:export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Export: Stock valuation on a date
+         * @description Takes `as_of`, `campus_id`; any other filter is refused.
+         */
+        post: operations["inventory_reports_stock_valuation_export"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/inventory/settings": {
         parameters: {
             query?: never;
@@ -5692,6 +7558,120 @@ export interface paths {
          * @description The school's inventory settings, one set for the whole school.
          */
         patch: operations["inventory_settings_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/issued-certificates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Record scope comes from the holder, a student or staff member (`SubjectScopedModel`). */
+        get: operations["issued_certificates_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/issued-certificates/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Record scope comes from the holder, a student or staff member (`SubjectScopedModel`). */
+        get: operations["issued_certificates_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/issued-certificates/{id}:download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A signed link to a certificate's PDF
+         * @description A revoked certificate stays downloadable: the office keeps the record.
+         */
+        get: operations["issued_certificates_:download_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/issued-certificates/{id}:issue-duplicate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Issue a duplicate of a certificate
+         * @description Record scope comes from the holder, a student or staff member (`SubjectScopedModel`).
+         */
+        post: operations["issued_certificates_:issue_duplicate_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/issued-certificates/{id}:render": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Render the PDF of a certificate that has none
+         * @description Record scope comes from the holder, a student or staff member (`SubjectScopedModel`).
+         */
+        post: operations["issued_certificates_:render_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/issued-certificates/{id}:revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Revoke a certificate and its duplicates
+         * @description Record scope comes from the holder, a student or staff member (`SubjectScopedModel`).
+         */
+        post: operations["issued_certificates_:revoke_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/jobs/{id}": {
@@ -7500,6 +9480,141 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/my-assets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The school assets the caller holds, one row per active assignment. */
+        get: operations["my_assets_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/my-assets/{asset_id}:report-fault": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Report a fault on an asset you hold
+         * @description `POST /my-assets/{asset_id}:report-fault` — the asset leaves service at once.
+         */
+        post: operations["my_assets_:report_fault_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/my-certificates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Always the caller's own students, however wide the scope their key was granted at. */
+        get: operations["my_certificates_list"];
+        put?: never;
+        /**
+         * Ask the school for a certificate
+         * @description Always the caller's own students, however wide the scope their key was granted at.
+         */
+        post: operations["my_certificates_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/my-certificates/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Always the caller's own students, however wide the scope their key was granted at. */
+        get: operations["my_certificates_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/my-certificates/{id}:cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel an own request the office has not sent for approval
+         * @description Always the caller's own students, however wide the scope their key was granted at.
+         */
+        post: operations["my_certificates_:cancel_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/my-certificates/{id}:download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A signed link to an issued certificate's PDF
+         * @description Always the caller's own students, however wide the scope their key was granted at.
+         */
+        get: operations["my_certificates_:download_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/my-certificates:options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The certificates that can be asked for
+         * @description Only for a student the caller may ask for, paged like every list.
+         */
+        get: operations["my_certificates:options_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/navigation-menus": {
         parameters: {
             query?: never;
@@ -9063,6 +11178,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/public/certificates:verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Check a certificate by the code printed on it */
+        get: operations["public_certificates:verify_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/public/classes": {
         parameters: {
             query?: never;
@@ -9410,6 +11542,330 @@ export interface paths {
         get: operations["public_tenants_by_host"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/purchase-invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description What suppliers billed for received orders, each a submitted expense in finance. */
+        get: operations["purchase_invoices_list"];
+        put?: never;
+        /**
+         * Record a supplier invoice
+         * @description `POST /purchase-invoices` — with finance on, it becomes a submitted expense.
+         */
+        post: operations["purchase_invoices_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/purchase-invoices/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description What suppliers billed for received orders, each a submitted expense in finance. */
+        get: operations["purchase_invoices_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Correct a supplier invoice
+         * @description `PATCH /purchase-invoices/{id}` — never records an expense; `:post-expense` does.
+         */
+        patch: operations["purchase_invoices_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/purchase-invoices/{id}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Open the file of a supplier invoice
+         * @description `GET /purchase-invoices/{id}/file` — a short-lived link to the supplier's bill.
+         */
+        get: operations["purchase_invoices_file_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/purchase-invoices/{id}:post-expense": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record the invoice in finance
+         * @description `POST /purchase-invoices/{id}:post-expense` — safe to repeat.
+         */
+        post: operations["purchase_invoices_:post_expense_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/purchase-orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Orders to suppliers for stock items and new assets. */
+        get: operations["purchase_orders_list"];
+        put?: never;
+        /**
+         * Draft a purchase order
+         * @description `POST /purchase-orders` — the number and the totals are the server's.
+         */
+        post: operations["purchase_orders_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/purchase-orders/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Orders to suppliers for stock items and new assets. */
+        get: operations["purchase_orders_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Edit a draft purchase order
+         * @description `PATCH /purchase-orders/{id}` — `lines`, when sent, replaces every line.
+         */
+        patch: operations["purchase_orders_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/purchase-orders/{id}/match": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Compare what was ordered, received and billed
+         * @description `GET /purchase-orders/{id}/match` — quantities by line, billing as a total.
+         */
+        get: operations["purchase_orders_match_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/purchase-orders/{id}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Print a purchase order for the supplier
+         * @description `GET /purchase-orders/{id}/pdf` — only an approved order prints.
+         */
+        get: operations["purchase_orders_pdf_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/purchase-orders/{id}/receipts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the receipts of a purchase order
+         * @description The deliveries of the order in the URL, newest first.
+         */
+        get: operations["purchase_orders_receipts_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/purchase-orders/{id}:approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve a submitted purchase order
+         * @description `POST /purchase-orders/{id}:approve` — needs a role of the order's tier.
+         */
+        post: operations["purchase_orders_:approve_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/purchase-orders/{id}:cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel a purchase order
+         * @description `POST /purchase-orders/{id}:cancel` — until the first receipt.
+         */
+        post: operations["purchase_orders_:cancel_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/purchase-orders/{id}:close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Close a partially received purchase order
+         * @description `POST /purchase-orders/{id}:close` — the rest will not arrive.
+         */
+        post: operations["purchase_orders_:close_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/purchase-orders/{id}:order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Place an approved purchase order
+         * @description `POST /purchase-orders/{id}:order` — sent to the supplier today.
+         */
+        post: operations["purchase_orders_:order_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/purchase-orders/{id}:receive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Receive goods on a purchase order
+         * @description `POST /purchase-orders/{id}:receive` — posts the stock and registers the assets.
+         */
+        post: operations["purchase_orders_:receive_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/purchase-orders/{id}:reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject a submitted purchase order
+         * @description `POST /purchase-orders/{id}:reject` — back to draft, with the note.
+         */
+        post: operations["purchase_orders_:reject_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/purchase-orders/{id}:submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Submit a draft purchase order
+         * @description `POST /purchase-orders/{id}:submit` — approved at once within the auto-approve limit.
+         */
+        post: operations["purchase_orders_:submit_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -12112,6 +14568,84 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/stock-adjustments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Changes of a stock balance that need a second user's approval. */
+        get: operations["stock_adjustments_list"];
+        put?: never;
+        /**
+         * Request a stock adjustment or write-off
+         * @description `POST /stock-adjustments` — moves nothing until another user approves it.
+         */
+        post: operations["stock_adjustments_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stock-adjustments/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Changes of a stock balance that need a second user's approval. */
+        get: operations["stock_adjustments_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stock-adjustments/{id}:approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve a stock adjustment
+         * @description `POST /stock-adjustments/{id}:approve` — posts the movement.
+         */
+        post: operations["stock_adjustments_:approve_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stock-adjustments/{id}:reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject a stock adjustment
+         * @description `POST /stock-adjustments/{id}:reject` — moves nothing.
+         */
+        post: operations["stock_adjustments_:reject_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/stock-audits": {
         parameters: {
             query?: never;
@@ -12192,6 +14726,255 @@ export interface paths {
         put?: never;
         /** @description Record a copy found on the shelf. Scanning it again answers 200 and counts once. */
         post: operations["stock_audits_:scan_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stock-catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The stock items a staff member can request. */
+        get: operations["stock_catalog_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stock-catalog/campuses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The active campuses the caller can request stock at, by name. */
+        get: operations["stock_catalog_campuses_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stock-items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The consumables of each campus. One is deactivated through `status`, never deleted. */
+        get: operations["stock_items_list"];
+        put?: never;
+        /** @description The consumables of each campus. One is deactivated through `status`, never deleted. */
+        post: operations["stock_items_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stock-items/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The consumables of each campus. One is deactivated through `status`, never deleted. */
+        get: operations["stock_items_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** @description The consumables of each campus. One is deactivated through `status`, never deleted. */
+        patch: operations["stock_items_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/stock-items/{id}/purchase-history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the purchases of a stock item
+         * @description What was received of the item in the URL, from whom and at which price, newest first.
+         */
+        get: operations["stock_items_purchase_history_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stock-movements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The stock ledger. A row is never edited or deleted; another movement corrects it. */
+        get: operations["stock_movements_list"];
+        put?: never;
+        /**
+         * Issue stock or take it back
+         * @description `POST /stock-movements` — issue to a staff member or take a return.
+         */
+        post: operations["stock_movements_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stock-movements:transfer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Transfer stock to another campus
+         * @description `POST /stock-movements:transfer` — out of one campus's item, into another's.
+         */
+        post: operations["stock_movements:transfer_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stock-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Requests for consumables: staff read their own, the store and approvers a campus's. */
+        get: operations["stock_requests_list"];
+        put?: never;
+        /**
+         * Request stock
+         * @description `POST /stock-requests` — for the caller's own staff record; reserves no stock.
+         */
+        post: operations["stock_requests_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stock-requests/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Requests for consumables: staff read their own, the store and approvers a campus's. */
+        get: operations["stock_requests_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stock-requests/{id}:approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve a stock request
+         * @description `POST /stock-requests/{id}:approve` — lets the store issue it.
+         */
+        post: operations["stock_requests_:approve_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stock-requests/{id}:cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel your own stock request
+         * @description `POST /stock-requests/{id}:cancel` — by the requester, before the first issue.
+         */
+        post: operations["stock_requests_:cancel_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stock-requests/{id}:issue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Issue items of a stock request
+         * @description `POST /stock-requests/{id}:issue` — hands over every listed line, or none.
+         */
+        post: operations["stock_requests_:issue_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stock-requests/{id}:reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject a stock request
+         * @description `POST /stock-requests/{id}:reject` — closes it with a reason.
+         */
+        post: operations["stock_requests_:reject_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -15816,6 +18599,13 @@ export interface components {
          * @enum {string}
          */
         AppliesToEnum: "staff" | "student" | "both";
+        /**
+         * @description * `reports_to` - The subject's manager
+         *     * `role` - A holder of a role
+         *     * `any` - Any holder of the approve key
+         * @enum {string}
+         */
+        ApprovalStepKindEnum: "reports_to" | "role" | "any";
         ApprovalTier: {
             /**
              * Format: decimal
@@ -15853,6 +18643,136 @@ export interface components {
             /** Format: decimal */
             amount: string;
         };
+        Asset: {
+            /** Format: uuid */
+            readonly id: string;
+            /** @description Leave blank on create to take the next tag of the school's pattern. */
+            asset_tag?: string;
+            name: string;
+            /** Format: uuid */
+            asset_category_id?: string | null;
+            serial_no?: string;
+            /**
+             * Format: uuid
+             * @description Changes only while the asset is in store.
+             */
+            campus_id: string;
+            /** Format: uuid */
+            supplier_id?: string | null;
+            /** Format: uuid */
+            readonly purchase_order_id: string | null;
+            /** Format: date */
+            purchase_date?: string | null;
+            /** Format: decimal */
+            purchase_cost?: string | null;
+            /** Format: date */
+            warranty_expiry?: string | null;
+            /**
+             * Format: uuid
+             * @description An `inventory.asset-photo` upload.
+             */
+            photo_file_id?: string | null;
+            condition?: components["schemas"]["AssetConditionEnum"];
+            readonly status: components["schemas"]["AssetStatusEnum"];
+            /** Format: uuid */
+            readonly holder_staff_id: string | null;
+            /** Format: uuid */
+            readonly holder_room_id: string | null;
+            /** @description The staff member or room holding the asset now. */
+            readonly holder_name: string | null;
+            /** Format: date */
+            readonly disposed_on: string | null;
+            /**
+             * Format: uuid
+             * @description users(id).
+             */
+            readonly disposed_by: string | null;
+            readonly disposal_reason: string;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+        };
+        /** @description The holder and dates of a handover; `services` checks them. */
+        AssetAssign: {
+            /**
+             * Format: uuid
+             * @description Give either this or `room_id`.
+             */
+            staff_id?: string | null;
+            /**
+             * Format: uuid
+             * @description A room on the asset's campus.
+             */
+            room_id?: string | null;
+            /**
+             * Format: date
+             * @description Not in the future.
+             */
+            assigned_on: string;
+            /** Format: date */
+            due_back_on?: string | null;
+        };
+        /**
+         * @description * `staff` - Staff
+         *     * `room` - Room
+         * @enum {string}
+         */
+        AssetAssigneeTypeEnum: "staff" | "room";
+        AssetAssignment: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: uuid */
+            readonly asset_id: string;
+            readonly asset_tag: string;
+            readonly asset_name: string;
+            readonly assignee_type: components["schemas"]["AssetAssigneeTypeEnum"];
+            /** Format: uuid */
+            readonly staff_id: string | null;
+            /** Format: uuid */
+            readonly room_id: string | null;
+            /** @description The staff member or room. */
+            readonly holder_name: string;
+            /** Format: date */
+            readonly assigned_on: string;
+            /** Format: date */
+            readonly due_back_on: string | null;
+            /** Format: date */
+            readonly returned_on: string | null;
+            readonly condition_on_return: components["schemas"]["AssetReturnConditionEnum"] | null;
+            readonly status: components["schemas"]["AssetAssignmentStatusEnum"];
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+        };
+        /**
+         * @description * `active` - Active
+         *     * `returned` - Returned
+         * @enum {string}
+         */
+        AssetAssignmentStatusEnum: "active" | "returned";
+        /** @description The holder and dates of a handover; `services` checks them. */
+        AssetBulkAssign: {
+            /**
+             * Format: uuid
+             * @description Give either this or `room_id`.
+             */
+            staff_id?: string | null;
+            /**
+             * Format: uuid
+             * @description A room on the asset's campus.
+             */
+            room_id?: string | null;
+            /**
+             * Format: date
+             * @description Not in the future.
+             */
+            assigned_on: string;
+            /** Format: date */
+            due_back_on?: string | null;
+            asset_ids: string[];
+        };
         AssetCategory: {
             /** Format: uuid */
             readonly id: string;
@@ -15872,6 +18792,181 @@ export interface components {
             /** Format: date-time */
             readonly updated_at: string;
         };
+        /**
+         * @description * `new` - New
+         *     * `good` - Good
+         *     * `fair` - Fair
+         *     * `poor` - Poor
+         *     * `broken` - Broken
+         * @enum {string}
+         */
+        AssetConditionEnum: "new" | "good" | "fair" | "poor" | "broken";
+        /**
+         * @description * `disposed` - Disposed
+         *     * `lost` - Lost
+         * @enum {string}
+         */
+        AssetDisposalOutcomeEnum: "disposed" | "lost";
+        AssetDispose: {
+            outcome: components["schemas"]["AssetDisposalOutcomeEnum"];
+            reason: string;
+        };
+        /** @description `POST /assets:import` (multipart): the file is read once, by the job, and not stored. */
+        AssetImport: {
+            /**
+             * Format: uri
+             * @description CSV (UTF-8) or .xlsx, at most 1,000 rows.
+             */
+            file: string;
+        };
+        AssetLabels: {
+            /** @description At most 500 different assets; a repeated id prints one label. */
+            asset_ids: string[];
+        };
+        /** @description What finance is sent; `:complete` takes these fields as the record itself does. */
+        AssetMaintenance: {
+            /** Format: uuid */
+            readonly id: string;
+            /**
+             * Format: uuid
+             * @description Cannot be changed later.
+             */
+            asset_id: string;
+            readonly asset_tag: string;
+            readonly asset_name: string;
+            maintenance_type: components["schemas"]["AssetMaintenanceTypeEnum"];
+            description?: string;
+            readonly status: components["schemas"]["MaintenanceStatusEnum"];
+            /** Format: date */
+            scheduled_on?: string | null;
+            /** Format: date */
+            performed_on?: string | null;
+            /** Format: date */
+            next_due_on?: string | null;
+            /** Format: date-time */
+            readonly started_at: string | null;
+            /** Format: date-time */
+            readonly finished_at: string | null;
+            /**
+             * Format: uuid
+             * @description users(id).
+             */
+            readonly completed_by: string | null;
+            /**
+             * Format: uuid
+             * @description users(id).
+             */
+            readonly reported_by: string | null;
+            readonly fault_description: string;
+            /** Format: uuid */
+            supplier_id?: string | null;
+            readonly supplier_name: string | null;
+            /**
+             * Format: decimal
+             * @description Net of tax.
+             */
+            cost?: string | null;
+            /** Format: decimal */
+            tax_amount?: string | null;
+            /**
+             * Format: uuid
+             * @description Without one, the default category of the inventory settings is used.
+             */
+            expense_category_id?: string | null;
+            payment_method?: components["schemas"]["PaymentMethodEnum"] | null;
+            /** Format: uuid */
+            readonly expense_id: string | null;
+            /** @description Finance's decision on the recorded expense; null when none is recorded. */
+            readonly expense_status: components["schemas"]["ExpenseStatusEnum"] | null;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+        };
+        /** @description What is known once the work is done; a field left out keeps the record's value. */
+        AssetMaintenanceComplete: {
+            /**
+             * Format: decimal
+             * @description Net of tax.
+             */
+            cost?: string | null;
+            /** Format: decimal */
+            tax_amount?: string | null;
+            /**
+             * Format: uuid
+             * @description Without one, the default category of the inventory settings is used.
+             */
+            expense_category_id?: string | null;
+            payment_method?: components["schemas"]["PaymentMethodEnum"] | null;
+            /**
+             * Format: date
+             * @description Today when left out. Not in the future.
+             */
+            performed_on?: string | null;
+            /**
+             * Format: date
+             * @description After `performed_on`.
+             */
+            next_due_on?: string | null;
+        };
+        /**
+         * @description * `repair` - Repair
+         *     * `service` - Service
+         *     * `inspection` - Inspection
+         *     * `calibration` - Calibration
+         * @enum {string}
+         */
+        AssetMaintenanceTypeEnum: "repair" | "service" | "inspection" | "calibration";
+        AssetRecover: {
+            reason: string;
+        };
+        AssetRegisterRow: {
+            asset_tag: string;
+            name: string;
+            /** @description Blank without a category. */
+            category: string;
+            campus: string;
+            status: components["schemas"]["AssetStatusEnum"];
+            condition: components["schemas"]["AssetConditionEnum"];
+            /** @description The staff member or room, blank when with nobody. */
+            holder: string;
+            /** @description Blank without a supplier. */
+            supplier: string;
+            /** Format: date */
+            purchase_date: string | null;
+            /** Format: decimal */
+            purchase_cost: string | null;
+            /**
+             * Format: decimal
+             * @description The purchase cost, 0 for a disposed or lost asset. Null without a cost.
+             */
+            value: string | null;
+        };
+        AssetReturn: {
+            /**
+             * Format: date
+             * @description Not in the future.
+             */
+            returned_on: string;
+            condition: components["schemas"]["AssetReturnConditionEnum"];
+        };
+        /**
+         * @description * `good` - Good
+         *     * `fair` - Fair
+         *     * `poor` - Poor
+         *     * `broken` - Broken
+         * @enum {string}
+         */
+        AssetReturnConditionEnum: "good" | "fair" | "poor" | "broken";
+        /**
+         * @description * `in_store` - In store
+         *     * `assigned` - Assigned
+         *     * `under_maintenance` - Under maintenance
+         *     * `disposed` - Disposed
+         *     * `lost` - Lost
+         * @enum {string}
+         */
+        AssetStatusEnum: "in_store" | "assigned" | "under_maintenance" | "disposed" | "lost";
         AssignTransport: {
             /** Format: uuid */
             route_id: string;
@@ -16108,6 +19203,33 @@ export interface components {
             campus_ids?: string[];
             user_ids?: string[];
             role_slugs?: string[];
+        };
+        AuditVarianceRow: {
+            /** Format: uuid */
+            stock_audit_id: string;
+            /** Format: date */
+            closed_on: string;
+            campus: string;
+            /** Format: uuid */
+            stock_item_id: string;
+            sku: string;
+            item: string;
+            /** Format: decimal */
+            expected_quantity: string;
+            /** Format: decimal */
+            counted_quantity: string;
+            /**
+             * Format: decimal
+             * @description Counted less expected.
+             */
+            variance: string;
+            /**
+             * Format: decimal
+             * @description The item's average cost when it was counted.
+             */
+            unit_cost: string | null;
+            /** Format: decimal */
+            variance_value: string | null;
         };
         BackgroundJob: {
             /** Format: uuid */
@@ -16621,8 +19743,200 @@ export interface components {
          * @enum {string}
          */
         CatalogueExportFormatEnum: "csv" | "xlsx";
+        /** @description One step of the chain: who it waits for, and its decision. */
+        CertificateApproval: {
+            /** Format: uuid */
+            readonly id: string;
+            /** @description 1-based step order. */
+            readonly level: number;
+            readonly step_kind: components["schemas"]["ApprovalStepKindEnum"];
+            /**
+             * Format: uuid
+             * @description roles(id) for a `role` step; copied from the chain.
+             */
+            readonly assignee_role_id: string | null;
+            /**
+             * Format: uuid
+             * @description users(id); filled when the step becomes current.
+             */
+            readonly assignee_user_id: string | null;
+            readonly assignee_name: string | null;
+            /**
+             * Format: uuid
+             * @description users(id); set on decision, never a preparer.
+             */
+            readonly approver_id: string | null;
+            readonly approver_name: string | null;
+            readonly decision: components["schemas"]["LeaveApprovalDecisionEnum"];
+            /** Format: date-time */
+            readonly decided_at: string | null;
+            readonly note: string;
+            /** @description True when a rejection or a cancellation ended the step before anybody decided it. False on a step skipped because nobody could decide it. */
+            readonly is_closed: boolean;
+        };
+        /** @description A document waiting for the caller, and which of its steps is theirs. */
+        CertificateApprovalQueue: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: uuid */
+            readonly document_template_id: string;
+            readonly template_name: string;
+            readonly template_code: string;
+            readonly category: components["schemas"]["CertificateCategoryEnum"];
+            readonly subject_type: components["schemas"]["CertificateSubjectTypeEnum"];
+            /** Format: uuid */
+            readonly student_id: string | null;
+            /** Format: uuid */
+            readonly staff_id: string | null;
+            /** @description Blank for a document about neither a student nor a staff member. */
+            readonly subject_name: string;
+            readonly purpose: string;
+            readonly status: components["schemas"]["GeneratedDocumentStatusEnum"];
+            /** @description A student or guardian (`created_by`) asked for it through the portal. */
+            readonly requested_in_portal: boolean;
+            /** @description Keys of the required fields that are still blank, as on a new portal request. */
+            readonly missing_fields: string[];
+            readonly rejection_reason: string;
+            /** @description Required once the document was submitted. */
+            readonly cancel_reason: string;
+            /**
+             * Format: uuid
+             * @description users(id) of the final approver; never a preparer.
+             */
+            readonly approved_by: string | null;
+            /** Format: date-time */
+            readonly approved_at: string | null;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+            /** @description 1-based level of the open step. */
+            readonly current_level: number | null;
+            /** @description How many steps the chain has. */
+            readonly level_count: number;
+        };
+        /** @description A role an approval chain step may name. */
+        CertificateApproverRole: {
+            /** Format: uuid */
+            readonly id: string;
+            readonly name: string;
+        };
+        CertificateBulkApproveResult: {
+            results: components["schemas"]["DocumentBulkOutcome"][];
+        };
+        /**
+         * @description * `approved` - approved
+         *     * `pending_approval` - waiting for its next step
+         *     * `issued` - issued
+         *     * `refused` - refused
+         *     * `not_found` - not found
+         *     * `failed` - failed
+         * @enum {string}
+         */
+        CertificateBulkOutcomeEnum: "approved" | "pending_approval" | "issued" | "refused" | "not_found" | "failed";
+        CertificateBulkSubmitResult: {
+            results: components["schemas"]["DocumentBulkOutcome"][];
+        };
+        /**
+         * @description * `bonafide` - Bonafide certificate
+         *     * `transfer_certificate` - Transfer certificate
+         *     * `character_certificate` - Character certificate
+         *     * `staff_experience_letter` - Experience letter
+         *     * `staff_appointment_letter` - Appointment letter
+         *     * `staff_noc` - No objection certificate
+         *     * `custom` - Custom
+         * @enum {string}
+         */
+        CertificateCategoryEnum: "bonafide" | "transfer_certificate" | "character_certificate" | "staff_experience_letter" | "staff_appointment_letter" | "staff_noc" | "custom";
+        CertificateDownload: {
+            /** Format: uri */
+            download_url: string;
+        };
+        /**
+         * @description * `start` - Start
+         *     * `center` - Centre
+         *     * `end` - End
+         * @enum {string}
+         */
+        CertificateHeaderAlignEnum: "start" | "center" | "end";
+        CertificateIssue: {
+            /** Format: date-time */
+            expires_at?: string | null;
+        };
+        CertificateMergeField: {
+            readonly key: string;
+            readonly label: string;
+            /**
+             * @description Null: usable on every template.
+             *
+             *     * `student` - Student
+             *     * `staff` - Staff
+             *     * `other` - Other
+             */
+            readonly subject_type: components["schemas"]["CertificateSubjectTypeEnum"] | null;
+            readonly sample: string;
+        };
+        /**
+         * @description * `record` - Record
+         *     * `manual` - Manual
+         * @enum {string}
+         */
+        CertificateMergeFieldSourceEnum: "record" | "manual";
+        /**
+         * @description * `approver` - The approver's name
+         *     * `fixed` - A fixed name
+         * @enum {string}
+         */
+        CertificateNameSourceEnum: "approver" | "fixed";
+        /**
+         * @description * `portrait` - Portrait
+         *     * `landscape` - Landscape
+         * @enum {string}
+         */
+        CertificateOrientationEnum: "portrait" | "landscape";
+        /**
+         * @description * `A4` - A4
+         *     * `Letter` - Letter
+         * @enum {string}
+         */
+        CertificatePaperSizeEnum: "A4" | "Letter";
+        /** @description 202: the certificate exists, and `GET /jobs/{job_id}` follows its PDF. */
+        CertificateRenderAccepted: {
+            /** Format: uuid */
+            job_id: string;
+            status: string;
+            certificate: components["schemas"]["IssuedCertificate"];
+        };
+        CertificateRevoke: {
+            /**
+             * @description Required. Shown only to holders of `certificates.revocation.view`.
+             * @default
+             */
+            reason: string;
+        };
+        /** @description `GET /certificate-settings`: the effective values, defaults applied. */
+        CertificateSettings: {
+            readonly default_approval_chain: components["schemas"]["ChainStep"][];
+            /** @description True: a transfer certificate is refused while the student owes fees. */
+            readonly tc_requires_clear_dues: boolean;
+        };
+        /**
+         * @description * `student` - Student
+         *     * `staff` - Staff
+         *     * `other` - Other
+         * @enum {string}
+         */
+        CertificateSubjectTypeEnum: "student" | "staff" | "other";
+        /**
+         * @description * `draft` - Draft
+         *     * `active` - Active
+         *     * `superseded` - Superseded
+         *     * `deactivated` - Deactivated
+         * @enum {string}
+         */
+        CertificateTemplateStatusEnum: "draft" | "active" | "superseded" | "deactivated";
         ChainStep: {
-            kind: components["schemas"]["LeaveApprovalStepKindEnum"];
+            kind: components["schemas"]["ApprovalStepKindEnum"];
             /** Format: uuid */
             role_id?: string;
         };
@@ -17262,6 +20576,73 @@ export interface components {
             value: string;
             keep_after_verification: boolean;
         };
+        DocumentApprove: {
+            /** @description The step the user saw. A document that has moved to another step is a 409. */
+            level: number;
+            /** @default  */
+            note: string;
+        };
+        DocumentBulkApprove: {
+            items: components["schemas"]["DocumentBulkApproveItem"][];
+            /** @default  */
+            note: string;
+        };
+        /** @description One document to approve, with the step the user saw. */
+        DocumentBulkApproveItem: {
+            /** Format: uuid */
+            id: string;
+            /** @description The step the user saw. A document that has moved to another step is a 409. */
+            level: number;
+        };
+        /**
+         * @description `section_id`, `class_id` or `student_ids` for a student template, `department_id` or
+         *     `staff_ids` for a staff one. The typed values are the same for everybody.
+         */
+        DocumentBulkGenerate: {
+            purpose?: string;
+            /** @description Values of the template's manual fields, by key, such as manual.conduct. */
+            manual?: {
+                [key: string]: string;
+            };
+            /** Format: uuid */
+            document_template_id: string;
+            /** Format: uuid */
+            section_id?: string;
+            /** Format: uuid */
+            class_id?: string;
+            /** Format: uuid */
+            department_id?: string;
+            student_ids?: string[];
+            staff_ids?: string[];
+        };
+        /**
+         * @description 202: `GET /jobs/{job_id}` follows it. Its result counts the drafts made and lists each
+         *     person without one under `failures`, with `subject_id`, `code` and `message`. A job that stops
+         *     part-way fails, and its result then holds only `total` and `generated`.
+         */
+        DocumentBulkGenerateAccepted: {
+            /** Format: uuid */
+            job_id: string;
+            status: string;
+        };
+        DocumentBulkIds: {
+            ids: string[];
+        };
+        DocumentBulkIssueResult: {
+            results: components["schemas"]["DocumentBulkOutcome"][];
+            /**
+             * Format: uuid
+             * @description `GET /jobs/{render_job_id}` follows the PDFs. Null when nothing was issued.
+             */
+            render_job_id: string | null;
+        };
+        DocumentBulkOutcome: {
+            /** Format: uuid */
+            id: string;
+            outcome: components["schemas"]["CertificateBulkOutcomeEnum"];
+            code: string | null;
+            message: string | null;
+        };
         DocumentDetail: {
             /** Format: uuid */
             document_id: string;
@@ -17269,6 +20650,85 @@ export interface components {
             document_type: string;
             /** Format: date */
             expires_at: string | null;
+        };
+        DocumentReassign: {
+            /** @description The step the user saw. A document that has moved to another step is a 409. */
+            level: number;
+            /** Format: uuid */
+            assignee_user_id: string;
+            /** @default  */
+            reason: string;
+        };
+        DocumentReject: {
+            /** @description The step the user saw. A document that has moved to another step is a 409. */
+            level: number;
+            /** @description Shown to whoever asked for the document. A rejection is final. */
+            reason: string;
+        };
+        DocumentTemplate: {
+            /** Format: uuid */
+            readonly id: string;
+            name: string;
+            code: string;
+            category: components["schemas"]["CertificateCategoryEnum"];
+            subject_type: components["schemas"]["CertificateSubjectTypeEnum"];
+            /** @description HTML with {{merge.field}} placeholders; disallowed markup is removed. */
+            body_html: string;
+            merge_fields?: components["schemas"]["TemplateMergeField"][];
+            paper_size?: components["schemas"]["CertificatePaperSizeEnum"];
+            orientation?: components["schemas"]["CertificateOrientationEnum"];
+            header_config?: components["schemas"]["TemplateHeader"];
+            signatory_config?: components["schemas"]["TemplateSignatory"][];
+            /** @description Blank: the school's default language. */
+            locale?: string;
+            readonly version: number;
+            readonly status: components["schemas"]["CertificateTemplateStatusEnum"];
+            /** @description False is allowed for bonafide certificates only. */
+            requires_approval?: boolean;
+            /** @description Null: the school's default chain. */
+            approval_chain?: components["schemas"]["ChainStep"][] | null;
+            /** @description Student templates: one active certificate per student and session. */
+            one_per_session?: boolean;
+            /** @description Students and guardians may ask for it. */
+            requestable_in_portal?: boolean;
+            /** @description Blank: the default serial format. */
+            serial_format?: string;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+        };
+        /** @description A list row: everything but the body, which can be 100 KB. */
+        DocumentTemplateList: {
+            /** Format: uuid */
+            readonly id: string;
+            name: string;
+            code: string;
+            category: components["schemas"]["CertificateCategoryEnum"];
+            subject_type: components["schemas"]["CertificateSubjectTypeEnum"];
+            merge_fields?: components["schemas"]["TemplateMergeField"][];
+            paper_size?: components["schemas"]["CertificatePaperSizeEnum"];
+            orientation?: components["schemas"]["CertificateOrientationEnum"];
+            header_config?: components["schemas"]["TemplateHeader"];
+            signatory_config?: components["schemas"]["TemplateSignatory"][];
+            /** @description Blank: the school's default language. */
+            locale?: string;
+            readonly version: number;
+            readonly status: components["schemas"]["CertificateTemplateStatusEnum"];
+            /** @description False is allowed for bonafide certificates only. */
+            requires_approval?: boolean;
+            /** @description Null: the school's default chain. */
+            approval_chain?: components["schemas"]["ChainStep"][] | null;
+            /** @description Student templates: one active certificate per student and session. */
+            one_per_session?: boolean;
+            /** @description Students and guardians may ask for it. */
+            requestable_in_portal?: boolean;
+            /** @description Blank: the default serial format. */
+            serial_format?: string;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
         };
         /**
          * @description * `birth_certificate` - Birth certificate
@@ -17364,6 +20824,11 @@ export interface components {
             /** @description Per-cell note, e.g. "double period". */
             notes?: string | null;
             readonly substitution: components["schemas"]["SlotSubstitution"] | null;
+        };
+        EligibleApprover: {
+            /** Format: uuid */
+            id: string;
+            name: string | null;
         };
         EmergencyContact: {
             /** Format: uuid */
@@ -17833,15 +21298,7 @@ export interface components {
          * @enum {string}
          */
         ExpenseRegisterReportRowKindEnum: "expense-register";
-        /**
-         * @description * `draft` - Draft
-         *     * `submitted` - Submitted
-         *     * `approved` - Approved
-         *     * `paid` - Paid
-         *     * `rejected` - Rejected
-         *     * `reversed` - Reversed
-         * @enum {string}
-         */
+        /** @enum {string} */
         ExpenseStatusEnum: "draft" | "submitted" | "approved" | "paid" | "rejected" | "reversed";
         ExportAccepted: {
             /**
@@ -17857,6 +21314,10 @@ export interface components {
             download_url: string;
             /** @description Seconds the link stays valid. */
             expires_in: number;
+        };
+        FaultReport: {
+            /** @description What is wrong. Not blank. */
+            description: string;
         };
         FeatureFlag: {
             /** Format: uuid */
@@ -18452,6 +21913,119 @@ export interface components {
             /** Format: uuid */
             term?: string | null;
         };
+        /** @description One document. The queryset joins its template, student and staff member. */
+        GeneratedDocument: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: uuid */
+            readonly document_template_id: string;
+            readonly template_name: string;
+            readonly template_code: string;
+            readonly category: components["schemas"]["CertificateCategoryEnum"];
+            readonly subject_type: components["schemas"]["CertificateSubjectTypeEnum"];
+            /** Format: uuid */
+            readonly student_id: string | null;
+            /** Format: uuid */
+            readonly staff_id: string | null;
+            /** @description Blank for a document about neither a student nor a staff member. */
+            readonly subject_name: string;
+            readonly purpose: string;
+            readonly status: components["schemas"]["GeneratedDocumentStatusEnum"];
+            /** @description A student or guardian (`created_by`) asked for it through the portal. */
+            readonly requested_in_portal: boolean;
+            /** @description Keys of the required fields that are still blank, as on a new portal request. */
+            readonly missing_fields: string[];
+            readonly rejection_reason: string;
+            /** @description Required once the document was submitted. */
+            readonly cancel_reason: string;
+            /** @description The value of each merge field. The document's date is set when it is issued. */
+            readonly merge_data: {
+                [key: string]: string;
+            };
+            /** @description users(id) of everyone who created or edited it; append-only. */
+            readonly preparer_ids: string[];
+            /** @description The approval steps in order; none on a draft. */
+            readonly approvals: components["schemas"]["CertificateApproval"][];
+            /**
+             * Format: uuid
+             * @description users(id) of the final approver; never a preparer.
+             */
+            readonly approved_by: string | null;
+            /** Format: date-time */
+            readonly approved_at: string | null;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+        };
+        GeneratedDocumentCancel: {
+            /**
+             * @description Required once the document was sent for approval, and for a portal request that someone other than its requester cancels, whose family sees it.
+             * @default
+             */
+            reason: string;
+        };
+        /** @description `student_id` for a student template, `staff_id` for a staff one, neither for any other. */
+        GeneratedDocumentCreate: {
+            purpose?: string;
+            /** @description Values of the template's manual fields, by key, such as manual.conduct. */
+            manual?: {
+                [key: string]: string;
+            };
+            /** Format: uuid */
+            document_template_id: string;
+            /** Format: uuid */
+            student_id?: string | null;
+            /** Format: uuid */
+            staff_id?: string | null;
+        };
+        /** @description A list row: no printed values, which hold personal details, and no approval steps. */
+        GeneratedDocumentList: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: uuid */
+            readonly document_template_id: string;
+            readonly template_name: string;
+            readonly template_code: string;
+            readonly category: components["schemas"]["CertificateCategoryEnum"];
+            readonly subject_type: components["schemas"]["CertificateSubjectTypeEnum"];
+            /** Format: uuid */
+            readonly student_id: string | null;
+            /** Format: uuid */
+            readonly staff_id: string | null;
+            /** @description Blank for a document about neither a student nor a staff member. */
+            readonly subject_name: string;
+            readonly purpose: string;
+            readonly status: components["schemas"]["GeneratedDocumentStatusEnum"];
+            /** @description A student or guardian (`created_by`) asked for it through the portal. */
+            readonly requested_in_portal: boolean;
+            /** @description Keys of the required fields that are still blank, as on a new portal request. */
+            readonly missing_fields: string[];
+            readonly rejection_reason: string;
+            /** @description Required once the document was submitted. */
+            readonly cancel_reason: string;
+            /**
+             * Format: uuid
+             * @description users(id) of the final approver; never a preparer.
+             */
+            readonly approved_by: string | null;
+            /** Format: date-time */
+            readonly approved_at: string | null;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+        };
+        /**
+         * @description * `draft` - Draft
+         *     * `pending_approval` - Pending approval
+         *     * `approved` - Approved
+         *     * `rejected` - Rejected
+         *     * `cancelled` - Cancelled
+         *     * `issued` - Issued
+         * @enum {string}
+         */
+        GeneratedDocumentStatusEnum: "draft" | "pending_approval" | "approved" | "rejected" | "cancelled" | "issued";
         /**
          * @description `grade_bands` — one band of a grading scale (§5.5).
          *
@@ -19032,6 +22606,48 @@ export interface components {
             readonly updated_at: string;
             readonly allowed_actions: string[];
         };
+        /** @description The filters of every report; one a report does not take is refused by name. */
+        InventoryReportExport: {
+            /** Format: uuid */
+            campus_id?: string;
+            /**
+             * Format: uuid
+             * @description Only for the asset register.
+             */
+            asset_category_id?: string;
+            /**
+             * @description Only for the asset register.
+             *
+             *     * `in_store` - In store
+             *     * `assigned` - Assigned
+             *     * `under_maintenance` - Under maintenance
+             *     * `disposed` - Disposed
+             *     * `lost` - Lost
+             */
+            status?: components["schemas"]["AssetStatusEnum"];
+            /**
+             * Format: uuid
+             * @description Only for the asset register: the staff member who holds the asset now.
+             */
+            holder_staff_id?: string;
+            /**
+             * Format: date
+             * @description First day of the period, in the school's time zone.
+             */
+            date_from?: string;
+            /**
+             * Format: date
+             * @description Last day of the period, included, in the school's time zone.
+             */
+            date_to?: string;
+            /**
+             * Format: date
+             * @description Only for the stock valuation: the end of this local day. Blank means now.
+             */
+            as_of?: string;
+            /** @default csv */
+            format: components["schemas"]["FormatEnum"];
+        };
         /** @description `GET /inventory/settings`: the effective values, defaults applied. */
         InventorySettings: {
             readonly asset_tag_pattern: string;
@@ -19039,10 +22655,49 @@ export interface components {
             /** Format: decimal */
             readonly po_auto_approve_limit: string;
             readonly po_approval_tiers: components["schemas"]["ApprovalTier"][];
+            /** @description The stored approval tiers cannot be used. Orders above the auto-approve limit are refused until valid tiers are saved. */
+            readonly po_approval_tiers_malformed: boolean;
             readonly stock_requests_need_approval: boolean;
             /** Format: uuid */
             readonly default_expense_category_id: string | null;
         };
+        /** @description Reads the counts `services.with_progress` adds. */
+        InventoryStockAudit: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: uuid */
+            readonly campus_id: string;
+            readonly campus_name: string;
+            /**
+             * Format: uuid
+             * @description Null when the audit covers every category.
+             */
+            readonly asset_category_id: string | null;
+            readonly asset_category_name: string | null;
+            readonly status: components["schemas"]["InventoryStockAuditStatusEnum"];
+            /** Format: date-time */
+            readonly started_at: string;
+            /** Format: date-time */
+            readonly closed_at: string | null;
+            /**
+             * Format: uuid
+             * @description users(id).
+             */
+            readonly closed_by: string | null;
+            readonly item_count: number;
+            readonly counted_count: number;
+            /** @description Counted items whose count differs from the balance. */
+            readonly variance_count: number;
+            /** Format: date-time */
+            readonly created_at: string;
+        };
+        /**
+         * @description * `counting` - Counting
+         *     * `closed` - Closed
+         *     * `canceled` - Canceled
+         * @enum {string}
+         */
+        InventoryStockAuditStatusEnum: "counting" | "closed" | "canceled";
         InvitationAccept: {
             /** @description Tenant slug, from the link's `school` fragment. */
             school: string;
@@ -19081,6 +22736,47 @@ export interface components {
              */
             through: string;
         };
+        /** @description A report with no filters. */
+        IssuanceExport: {
+            /**
+             * Format: date
+             * @description First day, in the school's time zone.
+             */
+            start_date: string;
+            /**
+             * Format: date
+             * @description Last day, included.
+             */
+            end_date: string;
+            certificate_type?: components["schemas"]["CertificateCategoryEnum"];
+            /**
+             * Format: uuid
+             * @description Holders in this class in the certificate's session.
+             */
+            class_id?: string;
+            /**
+             * Format: uuid
+             * @description Holders in this section in the certificate's session.
+             */
+            section_id?: string;
+            /**
+             * Format: uuid
+             * @description The user who issued the certificate.
+             */
+            issued_by?: string;
+            /** @default csv */
+            format: components["schemas"]["FormatEnum"];
+        };
+        IssuanceReportRow: {
+            serial_number: string;
+            certificate_type: components["schemas"]["CertificateCategoryEnum"];
+            holder_name: string;
+            /** Format: date */
+            issued_on: string;
+            issued_by: string | null;
+            is_duplicate: boolean;
+            status: components["schemas"]["IssuedCertificateStatusEnum"];
+        };
         IssueCopy: {
             /** Format: uuid */
             member_id: string;
@@ -19099,6 +22795,66 @@ export interface components {
             provider: components["schemas"]["VoucherProviderEnum"];
             validity_days?: number;
         };
+        /**
+         * @description One registry row, for staff. The queryset joins its document and academic session.
+         *
+         *     Who revoked it and why is left out: that needs `certificates.revocation.view`.
+         */
+        IssuedCertificate: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: uuid */
+            readonly document_id: string;
+            /**
+             * @description The template's category, copied at issue.
+             *
+             *     * `bonafide` - Bonafide certificate
+             *     * `transfer_certificate` - Transfer certificate
+             *     * `character_certificate` - Character certificate
+             *     * `staff_experience_letter` - Experience letter
+             *     * `staff_appointment_letter` - Appointment letter
+             *     * `staff_noc` - No objection certificate
+             *     * `custom` - Custom
+             */
+            readonly certificate_type: components["schemas"]["CertificateCategoryEnum"];
+            /** @description The template's code, copied at issue. */
+            readonly template_code: string;
+            /** Format: uuid */
+            readonly student_id: string | null;
+            /** Format: uuid */
+            readonly staff_id: string | null;
+            /** @description The name as printed. */
+            readonly holder_name: string;
+            /** Format: uuid */
+            readonly academic_session_id: string | null;
+            readonly academic_session_name: string | null;
+            /** @description Copied from the template at issue. */
+            readonly one_per_session: boolean;
+            readonly serial_number: string;
+            readonly verification_url: string;
+            /** Format: date-time */
+            readonly issued_at: string;
+            /** Format: uuid */
+            readonly approved_by_id: string | null;
+            readonly approved_by_name: string | null;
+            /** @description Issued from a template that needs no approval. */
+            readonly auto_approved: boolean;
+            /** Format: date-time */
+            readonly expires_at: string | null;
+            readonly is_duplicate: boolean;
+            /** Format: uuid */
+            readonly original_certificate_id: string | null;
+            readonly status: components["schemas"]["IssuedCertificateStatusEnum"];
+            /** Format: date-time */
+            readonly revoked_at: string | null;
+            readonly has_pdf: boolean;
+        };
+        /**
+         * @description * `issued` - Issued
+         *     * `revoked` - Revoked
+         * @enum {string}
+         */
+        IssuedCertificateStatusEnum: "issued" | "revoked";
         /** @description `:reissue-token` → the raw token and the link that carries it, shown once (D5). */
         IssuedToken: {
             readonly token: string;
@@ -19197,13 +22953,6 @@ export interface components {
          * @enum {string}
          */
         LeaveApprovalDecisionEnum: "pending" | "approved" | "rejected" | "skipped";
-        /**
-         * @description * `reports_to` - The subject's manager
-         *     * `role` - A holder of a role
-         *     * `any` - Any holder of the approve key
-         * @enum {string}
-         */
-        LeaveApprovalStepKindEnum: "reports_to" | "role" | "any";
         LeaveBalance: {
             /** Format: uuid */
             readonly id: string;
@@ -19851,41 +23600,56 @@ export interface components {
             request_ids: string[];
         };
         MaintenanceCostRow: {
+            asset_tag: string;
+            name: string;
+            /** @description Blank without a category. */
+            category: string;
+            campus: string;
+            /** @description Maintenance of any type finished in the period. */
+            completed_work: number;
+            /** Format: decimal */
+            cost: string;
+            /** Format: decimal */
+            tax: string;
             /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
+             * Format: decimal
+             * @description Elapsed days in the period; repairs that overlap count once.
              */
-            kind: "maintenance-cost";
+            days_out_of_service: string;
+        };
+        MaintenanceInsight: {
             /** Format: uuid */
-            readonly vehicle_id: string;
-            readonly registration_no: string;
-            /** @description Null: shared by every campus. */
-            readonly campus_name: string | null;
-            /** @description Work completed in the period. */
-            readonly jobs: number;
+            asset_id: string;
+            asset_tag: string;
+            name: string;
+            /** Format: uuid */
+            campus_id: string;
+            campus: string;
+            /** @description 3 or more repairs, or repairs above half of the purchase cost. */
+            readonly matched_rules: components["schemas"]["MatchedRulesEnum"][];
+            /** @description Repairs completed in the last 12 months. */
+            repair_count: number;
             /**
              * Format: decimal
-             * @description Net of tax.
+             * @description The cost of those repairs, without tax.
              */
-            readonly cost: string;
+            repair_cost: string;
             /** Format: decimal */
-            readonly tax_amount: string;
-            /** Format: decimal */
-            readonly total: string;
-            /** @description Between the period's first and last readings; null with fewer than two. */
-            readonly distance_km: number | null;
+            purchase_cost: string | null;
             /**
              * Format: decimal
-             * @description `total` over `distance_km`.
+             * @description Repair cost over purchase cost. Null without a purchase cost above 0.
              */
-            readonly cost_per_km: string | null;
-            readonly downtime_days: number;
+            repair_cost_ratio: string | null;
         };
         /**
-         * @description * `maintenance-cost` - maintenance-cost
+         * @description * `scheduled` - Scheduled
+         *     * `in_progress` - In progress
+         *     * `completed` - Completed
+         *     * `canceled` - Canceled
          * @enum {string}
          */
-        MaintenanceCostRowKindEnum: "maintenance-cost";
+        MaintenanceStatusEnum: "scheduled" | "in_progress" | "completed" | "canceled";
         Manifest: {
             /** Format: uuid */
             readonly route_id: string;
@@ -20068,6 +23832,12 @@ export interface components {
             already_unlocked: boolean;
         };
         /**
+         * @description * `repair_count` - Repaired often
+         *     * `repair_cost` - Repairs cost much of the purchase cost
+         * @enum {string}
+         */
+        MatchedRulesEnum: "repair_count" | "repair_cost";
+        /**
          * @description `/auth/me`: the user, plus the impersonation the session runs under (ADR-0037).
          *
          *     ``impersonation`` is null for a normal session. It is read from the request, which the
@@ -20223,6 +23993,74 @@ export interface components {
          * @enum {string}
          */
         ModeEnum: "in_person" | "online";
+        /** @description An item as its holder sees it: no cost, supplier or repair notes. */
+        MyAsset: {
+            /** Format: uuid */
+            readonly asset_id: string;
+            readonly asset_tag: string;
+            readonly asset_name: string;
+            readonly category_name: string | null;
+            readonly serial_no: string;
+            readonly asset_status: components["schemas"]["AssetStatusEnum"];
+            /** Format: date */
+            readonly assigned_on: string;
+            /** Format: date */
+            readonly due_back_on: string | null;
+            /** @description The open repair that keeps the asset out of service; null when there is none. */
+            readonly repair_status: components["schemas"]["RepairStatusEnum"] | null;
+        };
+        /** @description Leaves out the printed values, who prepared it and who approved it. */
+        MyCertificate: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: uuid */
+            readonly template_id: string;
+            readonly template_name: string;
+            readonly category: components["schemas"]["CertificateCategoryEnum"];
+            /** Format: uuid */
+            readonly student_id: string;
+            readonly student_name: string;
+            /** @description The purpose of the caller's own request, as the office last saved it; blank on any other certificate. */
+            readonly purpose: string;
+            readonly status: components["schemas"]["GeneratedDocumentStatusEnum"];
+            readonly rejection_reason: string;
+            /** @description What the office wrote when it cancelled the request. */
+            readonly cancel_reason: string;
+            readonly can_download: boolean;
+            readonly is_revoked: boolean;
+            /**
+             * Format: date
+             * @description The issue date in the school's time zone; null until it is issued.
+             */
+            readonly issued_on: string | null;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+        };
+        MyCertificateCreate: {
+            /** Format: uuid */
+            student_id: string;
+            /** Format: uuid */
+            template_id: string;
+            /** @default  */
+            purpose: string;
+            /** @description Values of the fields the option lists, by key, such as manual.address. */
+            manual?: {
+                [key: string]: string;
+            };
+        };
+        /** @description One certificate that can be asked for, with the fields the requester fills in. */
+        MyCertificateOption: {
+            /** Format: uuid */
+            readonly id: string;
+            readonly name: string;
+            readonly category: components["schemas"]["CertificateCategoryEnum"];
+            /** @description Blank: the school's default language. */
+            readonly locale: string;
+            readonly fields_to_fill: components["schemas"]["RequesterField"][];
+            readonly purpose_required: boolean;
+        };
         /** @description One register the caller marks on a date. The period fields are null in daily mode. */
         MyRegister: {
             /** Format: uuid */
@@ -20503,6 +24341,38 @@ export interface components {
          * @enum {string}
          */
         OnboardingStepKeyEnum: "profile" | "campuses" | "academic_session" | "classes" | "subjects" | "fee_structures" | "staff_invites" | "students" | "go_live";
+        /** @description Every value but `billed_tax` is net of tax. */
+        OrderMatch: {
+            lines: components["schemas"]["OrderMatchLine"][];
+            /** Format: decimal */
+            ordered: string;
+            /** Format: decimal */
+            received: string;
+            /** Format: decimal */
+            billed: string;
+            /** Format: decimal */
+            billed_tax: string;
+            /** Format: decimal */
+            received_not_billed: string;
+        };
+        OrderMatchLine: {
+            /** Format: uuid */
+            line_id: string;
+            line_no: number;
+            item_type: components["schemas"]["PurchaseOrderItemTypeEnum"];
+            stock_item_name?: string | null;
+            description: string;
+            /** Format: decimal */
+            unit_price: string;
+            /** Format: decimal */
+            ordered_quantity: string;
+            /** Format: decimal */
+            received_quantity: string;
+            /** Format: decimal */
+            remaining_quantity: string;
+            /** Format: decimal */
+            received_value: string;
+        };
         /** @description `reports.outstanding_and_aging`: one student's balance, bucketed by days past due. */
         OutstandingAgingReportRow: {
             /**
@@ -20676,8 +24546,41 @@ export interface components {
                 };
             };
         };
+        PaginatedAssetAssignmentList: {
+            data?: components["schemas"]["AssetAssignment"][];
+            meta?: {
+                pagination?: {
+                    page?: number;
+                    page_size?: number;
+                    total_count?: number;
+                    total_pages?: number;
+                };
+            };
+        };
         PaginatedAssetCategoryList: {
             data?: components["schemas"]["AssetCategory"][];
+            meta?: {
+                pagination?: {
+                    page?: number;
+                    page_size?: number;
+                    total_count?: number;
+                    total_pages?: number;
+                };
+            };
+        };
+        PaginatedAssetList: {
+            data?: components["schemas"]["Asset"][];
+            meta?: {
+                pagination?: {
+                    page?: number;
+                    page_size?: number;
+                    total_count?: number;
+                    total_pages?: number;
+                };
+            };
+        };
+        PaginatedAssetMaintenanceList: {
+            data?: components["schemas"]["AssetMaintenance"][];
             meta?: {
                 pagination?: {
                     page?: number;
@@ -20753,6 +24656,28 @@ export interface components {
         };
         PaginatedCampusList: {
             data?: components["schemas"]["Campus"][];
+            meta?: {
+                pagination?: {
+                    page?: number;
+                    page_size?: number;
+                    total_count?: number;
+                    total_pages?: number;
+                };
+            };
+        };
+        PaginatedCertificateApprovalQueueList: {
+            data?: components["schemas"]["CertificateApprovalQueue"][];
+            meta?: {
+                pagination?: {
+                    page?: number;
+                    page_size?: number;
+                    total_count?: number;
+                    total_pages?: number;
+                };
+            };
+        };
+        PaginatedCertificateApproverRoleList: {
+            data?: components["schemas"]["CertificateApproverRole"][];
             meta?: {
                 pagination?: {
                     page?: number;
@@ -20845,6 +24770,17 @@ export interface components {
                     next_cursor?: string | null;
                     previous_cursor?: string | null;
                     page_size?: number;
+                };
+            };
+        };
+        PaginatedDocumentTemplateListList: {
+            data?: components["schemas"]["DocumentTemplateList"][];
+            meta?: {
+                pagination?: {
+                    page?: number;
+                    page_size?: number;
+                    total_count?: number;
+                    total_pages?: number;
                 };
             };
         };
@@ -21044,6 +24980,17 @@ export interface components {
                 };
             };
         };
+        PaginatedGeneratedDocumentListList: {
+            data?: components["schemas"]["GeneratedDocumentList"][];
+            meta?: {
+                pagination?: {
+                    page?: number;
+                    page_size?: number;
+                    total_count?: number;
+                    total_pages?: number;
+                };
+            };
+        };
         PaginatedGradingScaleList: {
             data?: components["schemas"]["GradingScale"][];
             meta?: {
@@ -21078,6 +25025,28 @@ export interface components {
         };
         PaginatedInterviewWithActionsList: {
             data?: components["schemas"]["InterviewWithActions"][];
+            meta?: {
+                pagination?: {
+                    page?: number;
+                    page_size?: number;
+                    total_count?: number;
+                    total_pages?: number;
+                };
+            };
+        };
+        PaginatedInventoryStockAuditList: {
+            data?: components["schemas"]["InventoryStockAudit"][];
+            meta?: {
+                pagination?: {
+                    page?: number;
+                    page_size?: number;
+                    total_count?: number;
+                    total_pages?: number;
+                };
+            };
+        };
+        PaginatedIssuedCertificateList: {
+            data?: components["schemas"]["IssuedCertificate"][];
             meta?: {
                 pagination?: {
                     page?: number;
@@ -21204,6 +25173,17 @@ export interface components {
                 };
             };
         };
+        PaginatedMaintenanceInsightList: {
+            data?: components["schemas"]["MaintenanceInsight"][];
+            meta?: {
+                pagination?: {
+                    page?: number;
+                    page_size?: number;
+                    total_count?: number;
+                    total_pages?: number;
+                };
+            };
+        };
         PaginatedMarksList: {
             data?: components["schemas"]["Marks"][];
             meta?: {
@@ -21231,6 +25211,39 @@ export interface components {
                     next_cursor?: string | null;
                     previous_cursor?: string | null;
                     page_size?: number;
+                };
+            };
+        };
+        PaginatedMyAssetList: {
+            data?: components["schemas"]["MyAsset"][];
+            meta?: {
+                pagination?: {
+                    page?: number;
+                    page_size?: number;
+                    total_count?: number;
+                    total_pages?: number;
+                };
+            };
+        };
+        PaginatedMyCertificateList: {
+            data?: components["schemas"]["MyCertificate"][];
+            meta?: {
+                pagination?: {
+                    page?: number;
+                    page_size?: number;
+                    total_count?: number;
+                    total_pages?: number;
+                };
+            };
+        };
+        PaginatedMyCertificateOptionList: {
+            data?: components["schemas"]["MyCertificateOption"][];
+            meta?: {
+                pagination?: {
+                    page?: number;
+                    page_size?: number;
+                    total_count?: number;
+                    total_pages?: number;
                 };
             };
         };
@@ -21329,6 +25342,61 @@ export interface components {
                 };
             };
         };
+        PaginatedPurchaseApproverRoleList: {
+            data?: components["schemas"]["PurchaseApproverRole"][];
+            meta?: {
+                pagination?: {
+                    page?: number;
+                    page_size?: number;
+                    total_count?: number;
+                    total_pages?: number;
+                };
+            };
+        };
+        PaginatedPurchaseHistoryList: {
+            data?: components["schemas"]["PurchaseHistory"][];
+            meta?: {
+                pagination?: {
+                    page?: number;
+                    page_size?: number;
+                    total_count?: number;
+                    total_pages?: number;
+                };
+            };
+        };
+        PaginatedPurchaseInvoiceList: {
+            data?: components["schemas"]["PurchaseInvoice"][];
+            meta?: {
+                pagination?: {
+                    page?: number;
+                    page_size?: number;
+                    total_count?: number;
+                    total_pages?: number;
+                };
+            };
+        };
+        PaginatedPurchaseOrderListList: {
+            data?: components["schemas"]["PurchaseOrderList"][];
+            meta?: {
+                pagination?: {
+                    page?: number;
+                    page_size?: number;
+                    total_count?: number;
+                    total_pages?: number;
+                };
+            };
+        };
+        PaginatedPurchaseReceiptList: {
+            data?: components["schemas"]["PurchaseReceipt"][];
+            meta?: {
+                pagination?: {
+                    page?: number;
+                    page_size?: number;
+                    total_count?: number;
+                    total_pages?: number;
+                };
+            };
+        };
         PaginatedQuestionBankList: {
             data?: components["schemas"]["QuestionBank"][];
             meta?: {
@@ -21367,6 +25435,17 @@ export interface components {
                     next_cursor?: string | null;
                     previous_cursor?: string | null;
                     page_size?: number;
+                };
+            };
+        };
+        PaginatedReorderInsightList: {
+            data?: components["schemas"]["ReorderInsight"][];
+            meta?: {
+                pagination?: {
+                    page?: number;
+                    page_size?: number;
+                    total_count?: number;
+                    total_pages?: number;
                 };
             };
         };
@@ -21496,6 +25575,17 @@ export interface components {
                 };
             };
         };
+        PaginatedStockAdjustmentList: {
+            data?: components["schemas"]["StockAdjustment"][];
+            meta?: {
+                pagination?: {
+                    page?: number;
+                    page_size?: number;
+                    total_count?: number;
+                    total_pages?: number;
+                };
+            };
+        };
         PaginatedStockAuditCopyList: {
             data?: components["schemas"]["StockAuditCopy"][];
             meta?: {
@@ -21512,8 +25602,63 @@ export interface components {
                 };
             };
         };
+        PaginatedStockAuditItemList: {
+            data?: components["schemas"]["StockAuditItem"][];
+            meta?: {
+                pagination?: {
+                    page?: number;
+                    page_size?: number;
+                    total_count?: number;
+                    total_pages?: number;
+                };
+            };
+        };
         PaginatedStockAuditList: {
             data?: components["schemas"]["StockAudit"][];
+            meta?: {
+                pagination?: {
+                    page?: number;
+                    page_size?: number;
+                    total_count?: number;
+                    total_pages?: number;
+                };
+            };
+        };
+        PaginatedStockCatalogItemList: {
+            data?: components["schemas"]["StockCatalogItem"][];
+            meta?: {
+                pagination?: {
+                    page?: number;
+                    page_size?: number;
+                    total_count?: number;
+                    total_pages?: number;
+                };
+            };
+        };
+        PaginatedStockItemList: {
+            data?: components["schemas"]["StockItem"][];
+            meta?: {
+                pagination?: {
+                    page?: number;
+                    page_size?: number;
+                    total_count?: number;
+                    total_pages?: number;
+                };
+            };
+        };
+        PaginatedStockMovementList: {
+            data?: components["schemas"]["StockMovement"][];
+            meta?: {
+                pagination?: {
+                    page?: number;
+                    page_size?: number;
+                    total_count?: number;
+                    total_pages?: number;
+                };
+            };
+        };
+        PaginatedStockRequestList: {
+            data?: components["schemas"]["StockRequest"][];
             meta?: {
                 pagination?: {
                     page?: number;
@@ -21926,6 +26071,56 @@ export interface components {
             /** Format: date-time */
             readonly updated_at?: string;
         };
+        PatchedAsset: {
+            /** Format: uuid */
+            readonly id?: string;
+            /** @description Leave blank on create to take the next tag of the school's pattern. */
+            asset_tag?: string;
+            name?: string;
+            /** Format: uuid */
+            asset_category_id?: string | null;
+            serial_no?: string;
+            /**
+             * Format: uuid
+             * @description Changes only while the asset is in store.
+             */
+            campus_id?: string;
+            /** Format: uuid */
+            supplier_id?: string | null;
+            /** Format: uuid */
+            readonly purchase_order_id?: string | null;
+            /** Format: date */
+            purchase_date?: string | null;
+            /** Format: decimal */
+            purchase_cost?: string | null;
+            /** Format: date */
+            warranty_expiry?: string | null;
+            /**
+             * Format: uuid
+             * @description An `inventory.asset-photo` upload.
+             */
+            photo_file_id?: string | null;
+            condition?: components["schemas"]["AssetConditionEnum"];
+            readonly status?: components["schemas"]["AssetStatusEnum"];
+            /** Format: uuid */
+            readonly holder_staff_id?: string | null;
+            /** Format: uuid */
+            readonly holder_room_id?: string | null;
+            /** @description The staff member or room holding the asset now. */
+            readonly holder_name?: string | null;
+            /** Format: date */
+            readonly disposed_on?: string | null;
+            /**
+             * Format: uuid
+             * @description users(id).
+             */
+            readonly disposed_by?: string | null;
+            readonly disposal_reason?: string;
+            /** Format: date-time */
+            readonly created_at?: string;
+            /** Format: date-time */
+            readonly updated_at?: string;
+        };
         PatchedAssetCategory: {
             /** Format: uuid */
             readonly id?: string;
@@ -21940,6 +26135,66 @@ export interface components {
              * @description Percent per year.
              */
             depreciation_rate?: string | null;
+            /** Format: date-time */
+            readonly created_at?: string;
+            /** Format: date-time */
+            readonly updated_at?: string;
+        };
+        /** @description What finance is sent; `:complete` takes these fields as the record itself does. */
+        PatchedAssetMaintenance: {
+            /** Format: uuid */
+            readonly id?: string;
+            /**
+             * Format: uuid
+             * @description Cannot be changed later.
+             */
+            asset_id?: string;
+            readonly asset_tag?: string;
+            readonly asset_name?: string;
+            maintenance_type?: components["schemas"]["AssetMaintenanceTypeEnum"];
+            description?: string;
+            readonly status?: components["schemas"]["MaintenanceStatusEnum"];
+            /** Format: date */
+            scheduled_on?: string | null;
+            /** Format: date */
+            performed_on?: string | null;
+            /** Format: date */
+            next_due_on?: string | null;
+            /** Format: date-time */
+            readonly started_at?: string | null;
+            /** Format: date-time */
+            readonly finished_at?: string | null;
+            /**
+             * Format: uuid
+             * @description users(id).
+             */
+            readonly completed_by?: string | null;
+            /**
+             * Format: uuid
+             * @description users(id).
+             */
+            readonly reported_by?: string | null;
+            readonly fault_description?: string;
+            /** Format: uuid */
+            supplier_id?: string | null;
+            readonly supplier_name?: string | null;
+            /**
+             * Format: decimal
+             * @description Net of tax.
+             */
+            cost?: string | null;
+            /** Format: decimal */
+            tax_amount?: string | null;
+            /**
+             * Format: uuid
+             * @description Without one, the default category of the inventory settings is used.
+             */
+            expense_category_id?: string | null;
+            payment_method?: components["schemas"]["PaymentMethodEnum"] | null;
+            /** Format: uuid */
+            readonly expense_id?: string | null;
+            /** @description Finance's decision on the recorded expense; null when none is recorded. */
+            readonly expense_status?: components["schemas"]["ExpenseStatusEnum"] | null;
             /** Format: date-time */
             readonly created_at?: string;
             /** Format: date-time */
@@ -22065,6 +26320,16 @@ export interface components {
             readonly created_at?: string;
             /** Format: date-time */
             readonly updated_at?: string;
+        };
+        /**
+         * @description `PATCH /certificate-settings`: any subset of the keys.
+         *
+         *     A null chain returns to the default, one step that any approver may decide. The default
+         *     chain never has a `reports_to` step, because it also covers students.
+         */
+        PatchedCertificateSettingsUpdate: {
+            default_approval_chain?: components["schemas"]["ChainStep"][] | null;
+            tc_requires_clear_dues?: boolean;
         };
         PatchedClass: {
             /** Format: uuid */
@@ -22193,6 +26458,44 @@ export interface components {
             reason?: string | null;
             /** Format: uuid */
             readonly approved_by?: string | null;
+            /** Format: date-time */
+            readonly created_at?: string;
+            /** Format: date-time */
+            readonly updated_at?: string;
+        };
+        /**
+         * @description `PATCH`: any subset of the keys, each key complete.
+         *
+         *     Not DRF's `partial`, which would also drop the required keys and the defaults inside
+         *     `merge_fields`, `header_config` and `signatory_config`.
+         */
+        PatchedDocumentTemplateUpdate: {
+            /** Format: uuid */
+            readonly id?: string;
+            name?: string;
+            code?: string;
+            category?: components["schemas"]["CertificateCategoryEnum"];
+            subject_type?: components["schemas"]["CertificateSubjectTypeEnum"];
+            body_html?: string;
+            merge_fields?: components["schemas"]["TemplateMergeField"][];
+            paper_size?: components["schemas"]["CertificatePaperSizeEnum"];
+            orientation?: components["schemas"]["CertificateOrientationEnum"];
+            header_config?: components["schemas"]["TemplateHeader"];
+            signatory_config?: components["schemas"]["TemplateSignatory"][];
+            /** @description Blank: the school's default language. */
+            locale?: string;
+            readonly version?: number;
+            readonly status?: components["schemas"]["CertificateTemplateStatusEnum"];
+            /** @description False is allowed for bonafide certificates only. */
+            requires_approval?: boolean;
+            /** @description Null: the school's default chain. */
+            approval_chain?: components["schemas"]["ChainStep"][] | null;
+            /** @description Student templates: one active certificate per student and session. */
+            one_per_session?: boolean;
+            /** @description Students and guardians may ask for it. */
+            requestable_in_portal?: boolean;
+            /** @description Blank: the default serial format. */
+            serial_format?: string;
             /** Format: date-time */
             readonly created_at?: string;
             /** Format: date-time */
@@ -22592,6 +26895,14 @@ export interface components {
             embed_url?: string;
             caption?: string;
             alt_text?: string;
+        };
+        /** @description `manual` changes only the fields it names; a blank value clears one. */
+        PatchedGeneratedDocumentUpdate: {
+            purpose?: string;
+            /** @description Values of the template's manual fields, by key, such as manual.conduct. */
+            manual?: {
+                [key: string]: string;
+            };
         };
         /**
          * @description `grade_bands` — one band of a grading scale (§5.5).
@@ -23111,6 +27422,66 @@ export interface components {
             class_id?: string;
             form_data?: unknown;
         };
+        /** @description A supplier's bill for a received order. */
+        PatchedPurchaseInvoice: {
+            /** Format: uuid */
+            readonly id?: string;
+            /**
+             * Format: uuid
+             * @description Cannot be changed later.
+             */
+            purchase_order_id?: string;
+            readonly po_no?: string;
+            /** Format: uuid */
+            readonly supplier_id?: string;
+            readonly supplier_name?: string;
+            /** @description The supplier's number. */
+            invoice_no?: string;
+            /** Format: date */
+            invoice_date?: string;
+            /**
+             * Format: decimal
+             * @description Net of tax.
+             */
+            amount?: string;
+            /** Format: decimal */
+            tax_amount?: string;
+            payment_method?: components["schemas"]["PaymentMethodEnum"] | null;
+            /**
+             * Format: uuid
+             * @description Where finance books it; the order's or the default one when not set.
+             */
+            expense_category_id?: string | null;
+            /** Format: uuid */
+            file_id?: string | null;
+            /** @description Required when the order's invoices exceed the value of the received goods, and to be sent again, the same or not, when the amount is raised then. Finance reads it. */
+            variance_note?: string;
+            /** Format: uuid */
+            readonly expense_id?: string | null;
+            /** @description Finance's decision on the recorded expense; null when none is recorded. */
+            readonly expense_status?: components["schemas"]["ExpenseStatusEnum"] | null;
+            /** Format: uuid */
+            readonly created_by?: string | null;
+            /** Format: date-time */
+            readonly created_at?: string;
+            /** Format: date-time */
+            readonly updated_at?: string;
+        };
+        PatchedPurchaseOrderUpdate: {
+            /** Format: uuid */
+            supplier_id?: string;
+            /** Format: uuid */
+            campus_id?: string;
+            /** Format: uuid */
+            expense_category_id?: string | null;
+            /** Format: date */
+            expected_date?: string | null;
+            /** Format: decimal */
+            tax_amount?: string;
+            notes?: string;
+            /** @description All lines of the order. An edit that sends them replaces the stored ones. */
+            lines?: components["schemas"]["PurchaseOrderLine"][];
+        };
         /**
          * @description `questions` — §5.8, with §7.2's approval gate on the wire.
          *
@@ -23258,7 +27629,7 @@ export interface components {
             /** Format: uuid */
             readonly attendant_id?: string | null;
             readonly attendant_name?: string | null;
-            /** @description Why the route cannot run today as allocated; empty when it can. */
+            /** @description Why the route cannot run today as allocated; empty when it can. A reader who may not see the driver's record gets `driver_unavailable` for any reason about the driver. */
             readonly uncovered_reasons?: components["schemas"]["RouteUncoveredReasonEnum"][];
             /** Format: date-time */
             readonly created_at?: string;
@@ -23464,6 +27835,49 @@ export interface components {
             readonly verified_by?: string | null;
             /** Format: date-time */
             readonly verified_at?: string | null;
+            /** Format: date-time */
+            readonly created_at?: string;
+            /** Format: date-time */
+            readonly updated_at?: string;
+        };
+        PatchedStockAuditCount: {
+            items?: components["schemas"]["StockAuditCountLine"][];
+        };
+        PatchedStockItem: {
+            /** Format: uuid */
+            readonly id?: string;
+            name?: string;
+            sku?: string;
+            /** Format: uuid */
+            asset_category_id?: string | null;
+            /** @description Fixed after a movement and while an open record uses it. */
+            unit?: string;
+            /**
+             * Format: uuid
+             * @description Cannot change after creation.
+             */
+            campus_id?: string;
+            storage_location?: string;
+            /** Format: decimal */
+            reorder_level?: string;
+            /** Format: decimal */
+            readonly current_quantity?: string;
+            /**
+             * Format: decimal
+             * @description Moving average.
+             */
+            readonly unit_cost?: string | null;
+            status?: components["schemas"]["ActiveStatusEnum"];
+            /**
+             * Format: decimal
+             * @description On create only: recorded as the first movement.
+             */
+            opening_quantity?: string;
+            /**
+             * Format: decimal
+             * @description On create only, with an opening quantity.
+             */
+            opening_unit_cost?: string;
             /** Format: date-time */
             readonly created_at?: string;
             /** Format: date-time */
@@ -23787,7 +28201,7 @@ export interface components {
             repeat_months?: number | null;
             /** Format: date */
             readonly next_due_on?: string | null;
-            readonly status?: components["schemas"]["VehicleMaintenanceStatusEnum"];
+            readonly status?: components["schemas"]["MaintenanceStatusEnum"];
             /** Format: date-time */
             readonly created_at?: string;
             /** Format: date-time */
@@ -23884,6 +28298,16 @@ export interface components {
          * @enum {string}
          */
         PaymentStatusEnum: "pending" | "confirmed" | "failed" | "reversed";
+        PendingAgeingReportRow: {
+            template_name: string;
+            certificate_type: components["schemas"]["CertificateCategoryEnum"];
+            holder_name: string;
+            current_level: number | null;
+            level_count: number;
+            /** Format: date */
+            submitted_on: string;
+            days_waiting: number;
+        };
         /**
          * @description `periods` — one slot of the bell schedule (§5.1).
          *
@@ -24081,6 +28505,7 @@ export interface components {
             communication: boolean;
             timetable: boolean;
             library: boolean;
+            certificates: boolean;
         };
         /**
          * @description A notice as a student or guardian sees it: explicit fields only.
@@ -24134,6 +28559,50 @@ export interface components {
         ProcessRefund: {
             method: components["schemas"]["PaymentMethodEnum"];
             reference_no?: string | null;
+        };
+        ProcurementRow: {
+            /** Format: uuid */
+            supplier_id: string;
+            supplier: string;
+            status: components["schemas"]["PurchaseOrderStatusEnum"];
+            order_count: number;
+            /** Format: decimal */
+            ordered_value: string;
+            /** Format: decimal */
+            received_value: string;
+            /**
+             * Format: decimal
+             * @description 0 unless the orders are placed and still open.
+             */
+            outstanding_value: string;
+            /** Format: decimal */
+            received_not_billed: string;
+            /**
+             * Format: decimal
+             * @description From the order date to the first receipt. Null when none has a receipt.
+             */
+            average_lead_days: string | null;
+        };
+        ProcurementSpendRow: {
+            /** Format: uuid */
+            expense_category_id: string | null;
+            /** @description Blank for the group without a category. */
+            expense_category: string;
+            /**
+             * Format: decimal
+             * @description By the order's category.
+             */
+            ordered_value: string;
+            /**
+             * Format: decimal
+             * @description By the order's category.
+             */
+            received_value: string;
+            /**
+             * Format: decimal
+             * @description By the invoice's own category.
+             */
+            billed_value: string;
         };
         /**
          * @description A batch, synthesised by aggregating its decision rows.
@@ -24356,6 +28825,26 @@ export interface components {
             id: string;
             name: string;
         };
+        /** @description No serial, reason, duplicate mark or id: each would tell more than the check needs. */
+        PublicCertificate: {
+            certificate_type: components["schemas"]["CertificateCategoryEnum"];
+            /** @description Blank for a certificate about nobody. */
+            holder_name: string;
+            /**
+             * Format: date
+             * @description The issue date in the school's time zone.
+             */
+            issued_on: string;
+            status: components["schemas"]["PublicCertificateStatusEnum"];
+            school_name: string;
+        };
+        /**
+         * @description * `valid` - Valid
+         *     * `expired` - Expired
+         *     * `revoked` - Revoked
+         * @enum {string}
+         */
+        PublicCertificateStatusEnum: "valid" | "expired" | "revoked";
         PublicClass: {
             /** Format: uuid */
             id: string;
@@ -24715,6 +29204,301 @@ export interface components {
         PublicWithdraw: {
             reason: string;
         };
+        /** @description A role that an approval tier may name. */
+        PurchaseApproverRole: {
+            /** Format: uuid */
+            readonly id: string;
+            readonly name: string;
+        };
+        PurchaseHistory: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: date */
+            readonly received_on: string;
+            /** Format: uuid */
+            readonly supplier_id: string;
+            readonly supplier_name: string;
+            /** Format: decimal */
+            readonly quantity: string;
+            /** Format: decimal */
+            readonly unit_price: string;
+            /** Format: uuid */
+            readonly purchase_order_id: string;
+            readonly po_no: string;
+        };
+        /** @description A supplier's bill for a received order. */
+        PurchaseInvoice: {
+            /** Format: uuid */
+            readonly id: string;
+            /**
+             * Format: uuid
+             * @description Cannot be changed later.
+             */
+            purchase_order_id: string;
+            readonly po_no: string;
+            /** Format: uuid */
+            readonly supplier_id: string;
+            readonly supplier_name: string;
+            /** @description The supplier's number. */
+            invoice_no: string;
+            /** Format: date */
+            invoice_date: string;
+            /**
+             * Format: decimal
+             * @description Net of tax.
+             */
+            amount: string;
+            /** Format: decimal */
+            tax_amount?: string;
+            payment_method?: components["schemas"]["PaymentMethodEnum"] | null;
+            /**
+             * Format: uuid
+             * @description Where finance books it; the order's or the default one when not set.
+             */
+            expense_category_id?: string | null;
+            /** Format: uuid */
+            file_id?: string | null;
+            /** @description Required when the order's invoices exceed the value of the received goods, and to be sent again, the same or not, when the amount is raised then. Finance reads it. */
+            variance_note?: string;
+            /** Format: uuid */
+            readonly expense_id: string | null;
+            /** @description Finance's decision on the recorded expense; null when none is recorded. */
+            readonly expense_status: components["schemas"]["ExpenseStatusEnum"] | null;
+            /** Format: uuid */
+            readonly created_by: string | null;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+        };
+        PurchaseOrder: {
+            /** Format: uuid */
+            readonly id: string;
+            readonly po_no: string;
+            /** Format: uuid */
+            readonly supplier_id: string;
+            readonly supplier_name: string;
+            /** Format: uuid */
+            readonly campus_id: string;
+            readonly campus_name: string;
+            /** Format: uuid */
+            readonly expense_category_id: string | null;
+            readonly status: components["schemas"]["PurchaseOrderStatusEnum"];
+            /** Format: date */
+            readonly expected_date: string | null;
+            /** Format: decimal */
+            readonly subtotal: string;
+            /** Format: decimal */
+            readonly tax_amount: string;
+            /** Format: decimal */
+            readonly total_amount: string;
+            readonly notes: string;
+            readonly lines: components["schemas"]["PurchaseOrderItem"][];
+            /**
+             * Format: uuid
+             * @description users(id).
+             */
+            readonly submitted_by: string | null;
+            /** Format: date-time */
+            readonly submitted_at: string | null;
+            /** @description The matching approval tier, copied at submission. */
+            readonly approval_tier: unknown;
+            readonly auto_approved: boolean;
+            /**
+             * Format: uuid
+             * @description users(id).
+             */
+            readonly approved_by: string | null;
+            /** Format: date-time */
+            readonly approved_at: string | null;
+            readonly decision_note: string;
+            /** Format: date */
+            readonly order_date: string | null;
+            /** Format: date-time */
+            readonly ordered_at: string | null;
+            readonly closed_short_reason: string;
+            readonly cancel_reason: string;
+            /** Format: uuid */
+            readonly created_by: string | null;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+        };
+        PurchaseOrderCancel: {
+            cancel_reason: string;
+        };
+        PurchaseOrderClose: {
+            closed_short_reason: string;
+        };
+        PurchaseOrderCreate: {
+            /** Format: uuid */
+            supplier_id: string;
+            /** Format: uuid */
+            campus_id: string;
+            /** Format: uuid */
+            expense_category_id?: string | null;
+            /** Format: date */
+            expected_date?: string | null;
+            /** Format: decimal */
+            tax_amount?: string;
+            notes?: string;
+            /** @description All lines of the order. An edit that sends them replaces the stored ones. */
+            lines?: components["schemas"]["PurchaseOrderLine"][];
+        };
+        PurchaseOrderItem: {
+            /** Format: uuid */
+            readonly id: string;
+            readonly line_no: number;
+            readonly item_type: components["schemas"]["PurchaseOrderItemTypeEnum"];
+            /** Format: uuid */
+            readonly stock_item_id: string | null;
+            readonly stock_item_name: string | null;
+            readonly unit: string | null;
+            /** Format: uuid */
+            readonly asset_category_id: string | null;
+            readonly asset_category_name: string | null;
+            readonly description: string;
+            /** Format: decimal */
+            readonly quantity: string;
+            /** Format: decimal */
+            readonly unit_price: string;
+            /** Format: decimal */
+            readonly line_total: string;
+            /** Format: decimal */
+            readonly received_quantity: string;
+        };
+        /**
+         * @description * `stock_item` - Stock item
+         *     * `asset` - Asset
+         * @enum {string}
+         */
+        PurchaseOrderItemTypeEnum: "stock_item" | "asset";
+        PurchaseOrderLine: {
+            item_type: components["schemas"]["PurchaseOrderItemTypeEnum"];
+            /**
+             * Format: uuid
+             * @description For a stock item line, once per order.
+             */
+            stock_item_id?: string | null;
+            /**
+             * Format: uuid
+             * @description For an asset line.
+             */
+            asset_category_id?: string | null;
+            /** @description For an asset line. */
+            description?: string;
+            /** Format: decimal */
+            quantity: string;
+            /** Format: decimal */
+            unit_price: string;
+        };
+        PurchaseOrderList: {
+            /** Format: uuid */
+            readonly id: string;
+            readonly po_no: string;
+            /** Format: uuid */
+            readonly supplier_id: string;
+            readonly supplier_name: string;
+            /** Format: uuid */
+            readonly campus_id: string;
+            readonly campus_name: string;
+            readonly status: components["schemas"]["PurchaseOrderStatusEnum"];
+            /** Format: date */
+            readonly expected_date: string | null;
+            /** Format: decimal */
+            readonly total_amount: string;
+            readonly line_count: number;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+        };
+        PurchaseOrderReject: {
+            /**
+             * Format: date-time
+             * @description The order's `updated_at` as the user saw it; 409 when it changed since.
+             */
+            updated_at: string;
+            decision_note: string;
+        };
+        /**
+         * @description * `draft` - Draft
+         *     * `pending_approval` - Pending approval
+         *     * `approved` - Approved
+         *     * `ordered` - Ordered
+         *     * `partially_received` - Partially received
+         *     * `received` - Received
+         *     * `closed_short` - Closed short
+         *     * `canceled` - Canceled
+         * @enum {string}
+         */
+        PurchaseOrderStatusEnum: "draft" | "pending_approval" | "approved" | "ordered" | "partially_received" | "received" | "closed_short" | "canceled";
+        PurchaseOrderVersion: {
+            /**
+             * Format: date-time
+             * @description The order's `updated_at` as the user saw it; 409 when it changed since.
+             */
+            updated_at: string;
+        };
+        PurchaseReceipt: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: uuid */
+            readonly purchase_order_id: string;
+            /** Format: date */
+            readonly received_on: string;
+            /** @description The supplier's delivery note. */
+            readonly delivery_note_no: string;
+            /**
+             * Format: uuid
+             * @description users(id).
+             */
+            readonly received_by: string;
+            /** Format: date-time */
+            readonly created_at: string;
+            readonly lines: components["schemas"]["PurchaseReceiptItem"][];
+        };
+        PurchaseReceiptItem: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: uuid */
+            readonly purchase_order_item_id: string;
+            readonly line_no: number;
+            readonly item_type: components["schemas"]["PurchaseOrderItemTypeEnum"];
+            readonly stock_item_name: string | null;
+            readonly unit: string | null;
+            readonly description: string;
+            /** Format: decimal */
+            readonly quantity: string;
+        };
+        PurchaseReceive: {
+            /**
+             * Format: date-time
+             * @description The order's `updated_at` as the user saw it; 409 when it changed since.
+             */
+            updated_at: string;
+            /**
+             * Format: date
+             * @description From the day the order was placed to the school's today.
+             */
+            received_on: string;
+            /** @default  */
+            delivery_note_no: string;
+            lines: components["schemas"]["PurchaseReceiveLine"][];
+        };
+        PurchaseReceiveLine: {
+            /**
+             * Format: uuid
+             * @description The order line, listed once.
+             */
+            id: string;
+            /**
+             * Format: decimal
+             * @description At most what is still to be received; whole on an asset line.
+             */
+            quantity: string;
+        };
         QualificationDetail: {
             /** Format: uuid */
             qualification_id: string;
@@ -24849,6 +29633,21 @@ export interface components {
          * @enum {string}
          */
         QuestionTypeEnum: "mcq" | "true_false" | "short_answer" | "long_answer" | "fill_blank" | "numerical";
+        /** @description A report with no filters. */
+        RangeExport: {
+            /**
+             * Format: date
+             * @description First day, in the school's time zone.
+             */
+            start_date: string;
+            /**
+             * Format: date
+             * @description Last day, included.
+             */
+            end_date: string;
+            /** @default csv */
+            format: components["schemas"]["FormatEnum"];
+        };
         /** @description `:suspend` and `:restore`: a reason is required (§11), and audited. */
         Reason: {
             reason: string;
@@ -24973,6 +29772,43 @@ export interface components {
          * @enum {string}
          */
         RelationshipEnum: "father" | "mother" | "grandparent" | "sibling" | "legal_guardian" | "other";
+        ReorderInsight: {
+            /** Format: uuid */
+            stock_item_id: string;
+            sku: string;
+            name: string;
+            unit: string;
+            /** Format: uuid */
+            campus_id: string;
+            campus: string;
+            /** Format: decimal */
+            current_quantity: string;
+            /** Format: decimal */
+            reorder_level: string;
+            /**
+             * Format: decimal
+             * @description Still to come on open orders. Drafts are not counted.
+             */
+            on_order: string;
+            /**
+             * Format: decimal
+             * @description Issued less returned in the last 90 days, never below 0.
+             */
+            net_use: string;
+            /** @description Days since the item's first movement, at most 90. */
+            history_days: number;
+            /** @description Under 30 days of history: the three figures after this one are null. */
+            insufficient_history: boolean;
+            /** Format: decimal */
+            average_daily_use: string | null;
+            /**
+             * Format: decimal
+             * @description 0 with nothing in stock. Null as well for an item in stock without use.
+             */
+            days_until_empty: string | null;
+            /** @description 30 days of use and the reorder level, less the stock and what is on order. */
+            suggested_quantity: number | null;
+        };
         ReorderItems: {
             ids: string[];
         };
@@ -24980,6 +29816,8 @@ export interface components {
             /** @description Every stop of the route, in the new order. */
             stop_ids: string[];
         };
+        /** @enum {string} */
+        RepairStatusEnum: "scheduled" | "in_progress";
         ReplaceSections: {
             sections: components["schemas"]["SectionInput"][];
         };
@@ -25043,6 +29881,11 @@ export interface components {
             minutes: number;
             reason: components["schemas"]["RouteDelayReasonEnum"];
         };
+        /** @description A report with no filters. */
+        ReportExport: {
+            /** @default csv */
+            format: components["schemas"]["FormatEnum"];
+        };
         /** @description ⚿ `POST /refunds` — §7.3 step one. */
         RequestRefund: {
             /** Format: uuid */
@@ -25050,6 +29893,11 @@ export interface components {
             /** Format: decimal */
             amount: string;
             reason: string;
+        };
+        RequesterField: {
+            key: string;
+            label: string;
+            required: boolean;
         };
         /** @description `POST /interviews/{id}:reschedule`: a new time; anything left out is carried over. */
         RescheduleInterview: {
@@ -25219,6 +30067,17 @@ export interface components {
         ReviewApplication: {
             review_notes?: string;
         };
+        RevocationReportRow: {
+            serial_number: string;
+            certificate_type: components["schemas"]["CertificateCategoryEnum"];
+            holder_name: string;
+            /** Format: date */
+            issued_on: string;
+            /** Format: date */
+            revoked_on: string;
+            revoked_by: string | null;
+            reason: string;
+        };
         /** @description `rooms` — physical rooms, labs and halls (§5.4). */
         Room: {
             /** Format: uuid */
@@ -25272,7 +30131,7 @@ export interface components {
             /** Format: uuid */
             readonly attendant_id: string | null;
             readonly attendant_name: string | null;
-            /** @description Why the route cannot run today as allocated; empty when it can. */
+            /** @description Why the route cannot run today as allocated; empty when it can. A reader who may not see the driver's record gets `driver_unavailable` for any reason about the driver. */
             readonly uncovered_reasons: components["schemas"]["RouteUncoveredReasonEnum"][];
             /** Format: date-time */
             readonly created_at: string;
@@ -25337,9 +30196,10 @@ export interface components {
          *     * `driver_staff_exited` - Driver has left
          *     * `driver_license_expired` - Driver's licence expired
          *     * `driver_on_leave` - Driver on leave
+         *     * `driver_unavailable` - Driver unavailable
          * @enum {string}
          */
-        RouteUncoveredReasonEnum: "no_vehicle" | "vehicle_in_maintenance" | "vehicle_retired" | "no_driver" | "driver_wrong_role" | "driver_inactive" | "driver_staff_exited" | "driver_license_expired" | "driver_on_leave";
+        RouteUncoveredReasonEnum: "no_vehicle" | "vehicle_in_maintenance" | "vehicle_retired" | "no_driver" | "driver_wrong_role" | "driver_inactive" | "driver_staff_exited" | "driver_license_expired" | "driver_on_leave" | "driver_unavailable";
         RouteUtilizationRow: {
             /**
              * @description discriminator enum property added by openapi-typescript
@@ -25953,7 +30813,7 @@ export interface components {
             readonly id: string;
             /** @description 1-based step order. */
             readonly level: number;
-            readonly step_kind: components["schemas"]["LeaveApprovalStepKindEnum"] | null;
+            readonly step_kind: components["schemas"]["ApprovalStepKindEnum"] | null;
             /**
              * Format: uuid
              * @description roles(id) for a `role` step; copied from the chain.
@@ -26269,6 +31129,75 @@ export interface components {
              */
             down_from?: string;
         };
+        StockAdjustment: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: uuid */
+            readonly stock_item_id: string;
+            readonly stock_item_name: string;
+            readonly unit: string;
+            /** Format: uuid */
+            readonly campus_id: string;
+            /**
+             * Format: decimal
+             * @description The item's balance now, not when the change was requested.
+             */
+            readonly current_quantity: string;
+            readonly kind: components["schemas"]["StockAdjustmentKindEnum"];
+            /** Format: decimal */
+            readonly quantity_delta: string;
+            readonly reason: string;
+            readonly status: components["schemas"]["StockAdjustmentStatusEnum"];
+            /**
+             * Format: uuid
+             * @description users(id).
+             */
+            readonly requested_by: string;
+            /**
+             * Format: uuid
+             * @description users(id).
+             */
+            readonly decided_by: string | null;
+            /** Format: date-time */
+            readonly decided_at: string | null;
+            readonly decision_note: string;
+            /** Format: uuid */
+            readonly movement_id: string | null;
+            /**
+             * Format: uuid
+             * @description The stock audit whose close raised it.
+             */
+            readonly stock_audit_id: string | null;
+            /** Format: date-time */
+            readonly created_at: string;
+        };
+        StockAdjustmentCreate: {
+            /** Format: uuid */
+            stock_item_id: string;
+            kind: components["schemas"]["StockAdjustmentKindEnum"];
+            /**
+             * Format: decimal
+             * @description Negative to reduce the stock.
+             */
+            quantity_delta: string;
+            reason: string;
+        };
+        /**
+         * @description * `adjustment` - Adjustment
+         *     * `write_off` - Write off
+         * @enum {string}
+         */
+        StockAdjustmentKindEnum: "adjustment" | "write_off";
+        StockAdjustmentReject: {
+            decision_note: string;
+        };
+        /**
+         * @description * `pending` - Pending
+         *     * `approved` - Approved
+         *     * `rejected` - Rejected
+         * @enum {string}
+         */
+        StockAdjustmentStatusEnum: "pending" | "approved" | "rejected";
         StockAudit: {
             /** Format: uuid */
             readonly id: string;
@@ -26316,6 +31245,26 @@ export interface components {
             readonly shelf_location: string;
             readonly status: components["schemas"]["BookCopyStatusEnum"];
         };
+        StockAuditCountLine: {
+            /** Format: uuid */
+            stock_item_id: string;
+            /**
+             * Format: decimal
+             * @description Null clears the count, so the item can be counted afresh.
+             */
+            counted_quantity: string | null;
+            /** @description Left as it is when omitted. */
+            note?: string;
+        };
+        StockAuditCreate: {
+            /** Format: uuid */
+            campus_id: string;
+            /**
+             * Format: uuid
+             * @description Counts this category only, without its subcategories. Null counts all.
+             */
+            asset_category_id?: string | null;
+        };
         StockAuditExport: {
             /** @default csv */
             format: components["schemas"]["CatalogueExportFormatEnum"];
@@ -26339,6 +31288,28 @@ export interface components {
              * @description This day is included.
              */
             end_date?: string;
+        };
+        StockAuditItem: {
+            /** Format: uuid */
+            readonly stock_item_id: string;
+            readonly stock_item_name: string;
+            readonly unit: string;
+            readonly sku: string;
+            /**
+             * Format: decimal
+             * @description The balance when the count was entered.
+             */
+            readonly expected_quantity: string | null;
+            /** Format: decimal */
+            readonly counted_quantity: string | null;
+            /**
+             * Format: decimal
+             * @description Counted minus expected; negative when stock is missing.
+             */
+            readonly variance: string | null;
+            /** Format: date-time */
+            readonly counted_at: string | null;
+            readonly note: string;
         };
         StockAuditReportRow: {
             /** Format: uuid */
@@ -26397,6 +31368,264 @@ export interface components {
             on_loan: number;
             marked_lost: number;
             marked_withdrawn: number;
+        };
+        StockCatalogCampus: {
+            /** Format: uuid */
+            readonly id: string;
+            readonly name: string;
+        };
+        /** @description What any staff member may see of a stock item: no quantity, cost, SKU or reorder data. */
+        StockCatalogItem: {
+            /** Format: uuid */
+            readonly id: string;
+            readonly name: string;
+            /** @description For example pcs, box, ream or liter. */
+            readonly unit: string;
+            /** Format: uuid */
+            readonly campus_id: string;
+        };
+        StockConsumptionRow: {
+            /**
+             * Format: uuid
+             * @description The staff member's department now. Null without one.
+             */
+            department_id: string | null;
+            /** @description Blank for the group without a department. */
+            department: string;
+            /** Format: uuid */
+            stock_item_id: string;
+            sku: string;
+            item: string;
+            campus: string;
+            unit: string;
+            /**
+             * Format: decimal
+             * @description Issued less returned.
+             */
+            quantity: string;
+            /**
+             * Format: decimal
+             * @description At each movement's own cost. Null without any.
+             */
+            value: string | null;
+        };
+        StockItem: {
+            /** Format: uuid */
+            readonly id: string;
+            name: string;
+            sku?: string;
+            /** Format: uuid */
+            asset_category_id?: string | null;
+            /** @description Fixed after a movement and while an open record uses it. */
+            unit: string;
+            /**
+             * Format: uuid
+             * @description Cannot change after creation.
+             */
+            campus_id: string;
+            storage_location?: string;
+            /** Format: decimal */
+            reorder_level?: string;
+            /** Format: decimal */
+            readonly current_quantity: string;
+            /**
+             * Format: decimal
+             * @description Moving average.
+             */
+            readonly unit_cost: string | null;
+            status?: components["schemas"]["ActiveStatusEnum"];
+            /**
+             * Format: decimal
+             * @description On create only: recorded as the first movement.
+             */
+            opening_quantity?: string;
+            /**
+             * Format: decimal
+             * @description On create only, with an opening quantity.
+             */
+            opening_unit_cost?: string;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+        };
+        StockMovement: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: uuid */
+            readonly stock_item_id: string;
+            readonly stock_item_name: string;
+            readonly unit: string;
+            /** Format: uuid */
+            readonly campus_id: string;
+            readonly movement_type: components["schemas"]["StockMovementMovementTypeEnum"];
+            /** Format: decimal */
+            readonly quantity: string;
+            /** Format: decimal */
+            readonly quantity_delta: string;
+            /**
+             * Format: decimal
+             * @description Price of this movement.
+             */
+            readonly unit_cost: string | null;
+            /** Format: decimal */
+            readonly average_cost_after: string | null;
+            /** Format: decimal */
+            readonly balance_after: string;
+            /**
+             * Format: uuid
+             * @description Shared by the two rows of a transfer.
+             */
+            readonly transfer_id: string | null;
+            /** Format: uuid */
+            readonly issued_to_staff_id: string | null;
+            readonly issued_to_staff_name: string | null;
+            /** Format: uuid */
+            readonly purchase_order_item_id: string | null;
+            readonly reference: string;
+            readonly reason: string;
+            /** Format: date-time */
+            readonly moved_at: string;
+            /** Format: uuid */
+            readonly created_by: string | null;
+        };
+        StockMovementCreate: {
+            /** Format: uuid */
+            stock_item_id: string;
+            movement_type: components["schemas"]["StockMovementCreateMovementTypeEnum"];
+            /** Format: decimal */
+            quantity: string;
+            /**
+             * Format: uuid
+             * @description Who received an issue, or brought a return back.
+             */
+            issued_to_staff_id?: string | null;
+            reference?: string;
+        };
+        /**
+         * @description * `issue_out` - Issue out
+         *     * `return_in` - Return in
+         * @enum {string}
+         */
+        StockMovementCreateMovementTypeEnum: "issue_out" | "return_in";
+        /**
+         * @description * `purchase_in` - Purchase in
+         *     * `issue_out` - Issue out
+         *     * `return_in` - Return in
+         *     * `adjustment` - Adjustment
+         *     * `transfer_in` - Transfer in
+         *     * `transfer_out` - Transfer out
+         *     * `write_off` - Write off
+         * @enum {string}
+         */
+        StockMovementMovementTypeEnum: "purchase_in" | "issue_out" | "return_in" | "adjustment" | "transfer_in" | "transfer_out" | "write_off";
+        StockRequest: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: uuid */
+            readonly requested_by_staff_id: string;
+            readonly requested_by_staff_name: string;
+            /** Format: uuid */
+            readonly campus_id: string;
+            readonly campus_name: string;
+            /** Format: date */
+            readonly needed_by: string | null;
+            readonly purpose: string;
+            readonly status: components["schemas"]["StockRequestStatusEnum"];
+            /**
+             * Format: uuid
+             * @description users(id).
+             */
+            readonly decided_by: string | null;
+            /** Format: date-time */
+            readonly decided_at: string | null;
+            readonly decision_note: string;
+            readonly items: components["schemas"]["StockRequestItem"][];
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+        };
+        StockRequestCreate: {
+            /** Format: uuid */
+            campus_id: string;
+            /** Format: date */
+            needed_by?: string | null;
+            purpose?: string;
+            items: components["schemas"]["StockRequestLine"][];
+        };
+        StockRequestIssue: {
+            /**
+             * Format: date-time
+             * @description The `updated_at` of the request as the user saw it.
+             */
+            updated_at: string;
+            items: components["schemas"]["StockRequestLine"][];
+        };
+        StockRequestItem: {
+            /** Format: uuid */
+            readonly item_id: string;
+            readonly item_name: string;
+            readonly unit: string;
+            /** Format: decimal */
+            readonly quantity: string;
+            /** Format: decimal */
+            readonly issued_quantity: string;
+        };
+        StockRequestLine: {
+            /**
+             * Format: uuid
+             * @description A stock item.
+             */
+            item_id: string;
+            /** Format: decimal */
+            quantity: string;
+        };
+        StockRequestReject: {
+            decision_note: string;
+        };
+        /**
+         * @description * `submitted` - Submitted
+         *     * `approved` - Approved
+         *     * `rejected` - Rejected
+         *     * `partially_issued` - Partially issued
+         *     * `issued` - Issued
+         *     * `canceled` - Canceled
+         * @enum {string}
+         */
+        StockRequestStatusEnum: "submitted" | "approved" | "rejected" | "partially_issued" | "issued" | "canceled";
+        StockTransfer: {
+            /** Format: uuid */
+            from_item_id: string;
+            /**
+             * Format: uuid
+             * @description The same SKU and unit, on another campus.
+             */
+            to_item_id: string;
+            /** Format: decimal */
+            quantity: string;
+            reason?: string;
+        };
+        StockTransferResult: {
+            readonly outgoing: components["schemas"]["StockMovement"];
+            readonly incoming: components["schemas"]["StockMovement"];
+        };
+        StockValuationRow: {
+            /** Format: uuid */
+            stock_item_id: string;
+            sku: string;
+            item: string;
+            campus: string;
+            unit: string;
+            /** Format: decimal */
+            quantity: string;
+            /** Format: decimal */
+            average_cost: string | null;
+            /**
+             * Format: decimal
+             * @description Null while the item has no cost.
+             */
+            value: string | null;
         };
         Student: {
             /** Format: uuid */
@@ -27121,6 +32350,93 @@ export interface components {
          * @enum {string}
          */
         TeacherSubstitutionStatusEnum: "proposed" | "confirmed" | "declined" | "completed" | "cancelled";
+        /** @description AI-drafted wording for the editor. `ai_generated` is always true, and nothing is saved. */
+        TemplateDraft: {
+            body_html: string;
+            /** @description The fields the wording uses, as a save must declare them. */
+            merge_fields: components["schemas"]["TemplateMergeField"][];
+            model: string;
+            prompt_version: string;
+            /** Format: uuid */
+            ai_request_id: string;
+            ai_generated: boolean;
+        };
+        TemplateDraftMeta: {
+            budget_warning: boolean;
+        };
+        TemplateDraftRequest: {
+            category: components["schemas"]["CertificateCategoryEnum"];
+            subject_type: components["schemas"]["CertificateSubjectTypeEnum"];
+            /** @description Blank: the school's default language. */
+            locale?: string;
+            /** @description What the wording should say. Sent to the AI provider, so leave out names. */
+            instructions: string;
+        };
+        TemplateDraftResponse: {
+            data: components["schemas"]["TemplateDraft"];
+            meta: components["schemas"]["TemplateDraftMeta"];
+        };
+        TemplateHeader: {
+            /** @default true */
+            show_logo: boolean;
+            /** @default true */
+            show_school_name: boolean;
+            /** @default  */
+            title: string;
+            /** @default  */
+            subtitle: string;
+            /** @default center */
+            align: components["schemas"]["CertificateHeaderAlignEnum"];
+        };
+        TemplateMergeField: {
+            key: string;
+            /**
+             * @description Needed for a manual field; a record field's label comes from the catalogue.
+             * @default
+             */
+            label: string;
+            readonly source: components["schemas"]["CertificateMergeFieldSourceEnum"];
+            /** @default true */
+            required: boolean;
+            /**
+             * @description Manual fields: the student or guardian may enter it.
+             * @default false
+             */
+            requester_may_fill: boolean;
+        };
+        TemplateSignatory: {
+            title: string;
+            name_source: components["schemas"]["CertificateNameSourceEnum"];
+            /** @default  */
+            name: string;
+            /**
+             * Format: uuid
+             * @description A certificates.signature upload; for a fixed name only.
+             */
+            signature_file_id?: string | null;
+        };
+        TemplateStarter: {
+            readonly code: string;
+            readonly name: string;
+            readonly category: components["schemas"]["CertificateCategoryEnum"];
+            readonly subject_type: components["schemas"]["CertificateSubjectTypeEnum"];
+            readonly body_html: string;
+            readonly merge_fields: components["schemas"]["TemplateMergeField"][];
+            readonly header_config: components["schemas"]["TemplateHeader"];
+            readonly signatory_config: components["schemas"]["TemplateSignatory"][];
+        };
+        TemplateUsageReportRow: {
+            template_name: string;
+            template_code: string;
+            certificate_type: components["schemas"]["CertificateCategoryEnum"];
+            /** @description Blank: the school's default language. */
+            locale: string;
+            version: number;
+            /** @description Documents made, duplicates included. */
+            generated_count: number;
+            /** @description Those of them that were issued. */
+            issued_count: number;
+        };
         /** @description A school as the console shows it: identity, contact and lifecycle columns. */
         Tenant: {
             /** Format: uuid */
@@ -27645,7 +32961,7 @@ export interface components {
             /** @default csv */
             format: components["schemas"]["FormatEnum"];
         };
-        TransportReportRow: components["schemas"]["FleetRegisterRow"] | components["schemas"]["RouteUtilizationRow"] | components["schemas"]["MaintenanceCostRow"] | components["schemas"]["BillingReconciliationRow"];
+        TransportReportRow: components["schemas"]["FleetRegisterRow"] | components["schemas"]["RouteUtilizationRow"] | components["schemas"]["VehicleMaintenanceCostRow"] | components["schemas"]["BillingReconciliationRow"];
         /**
          * @description * `driver` - Driver
          *     * `conductor` - Conductor
@@ -27862,20 +33178,48 @@ export interface components {
             repeat_months?: number | null;
             /** Format: date */
             readonly next_due_on: string | null;
-            readonly status: components["schemas"]["VehicleMaintenanceStatusEnum"];
+            readonly status: components["schemas"]["MaintenanceStatusEnum"];
             /** Format: date-time */
             readonly created_at: string;
             /** Format: date-time */
             readonly updated_at: string;
         };
+        VehicleMaintenanceCostRow: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "maintenance-cost";
+            /** Format: uuid */
+            readonly vehicle_id: string;
+            readonly registration_no: string;
+            /** @description Null: shared by every campus. */
+            readonly campus_name: string | null;
+            /** @description Work completed in the period. */
+            readonly jobs: number;
+            /**
+             * Format: decimal
+             * @description Net of tax.
+             */
+            readonly cost: string;
+            /** Format: decimal */
+            readonly tax_amount: string;
+            /** Format: decimal */
+            readonly total: string;
+            /** @description Between the period's first and last readings; null with fewer than two. */
+            readonly distance_km: number | null;
+            /**
+             * Format: decimal
+             * @description `total` over `distance_km`.
+             */
+            readonly cost_per_km: string | null;
+            readonly downtime_days: number;
+        };
         /**
-         * @description * `scheduled` - Scheduled
-         *     * `in_progress` - In progress
-         *     * `completed` - Completed
-         *     * `canceled` - Canceled
+         * @description * `maintenance-cost` - maintenance-cost
          * @enum {string}
          */
-        VehicleMaintenanceStatusEnum: "scheduled" | "in_progress" | "completed" | "canceled";
+        VehicleMaintenanceCostRowKindEnum: "maintenance-cost";
         /**
          * @description * `service` - Service
          *     * `repair` - Repair
@@ -29410,6 +34754,83 @@ export interface operations {
             };
         };
     };
+    asset_assignments_list: {
+        parameters: {
+            query?: {
+                asset_id?: string;
+                /**
+                 * @description * `staff` - Staff
+                 *     * `room` - Room
+                 */
+                assignee_type?: "room" | "staff";
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description Not returned, and due back before today. */
+                overdue?: boolean;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                room_id?: string;
+                /** @description A search term. */
+                search?: string;
+                staff_id?: string;
+                /**
+                 * @description * `active` - Active
+                 *     * `returned` - Returned
+                 */
+                status?: "active" | "returned";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedAssetAssignmentList"];
+                };
+            };
+        };
+    };
+    "asset_assignments_:return_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetReturn"];
+                "application/x-www-form-urlencoded": components["schemas"]["AssetReturn"];
+                "multipart/form-data": components["schemas"]["AssetReturn"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetAssignment"];
+                };
+            };
+            /** @description Already returned, or a date that is not possible. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     asset_categories_list: {
         parameters: {
             query?: {
@@ -29510,6 +34931,608 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["AssetCategory"];
                 };
+            };
+        };
+    };
+    asset_maintenance_list: {
+        parameters: {
+            query?: {
+                asset_id?: string;
+                campus_id?: string;
+                /**
+                 * @description * `repair` - Repair
+                 *     * `service` - Service
+                 *     * `inspection` - Inspection
+                 *     * `calibration` - Calibration
+                 */
+                maintenance_type?: "calibration" | "inspection" | "repair" | "service";
+                next_due_before?: string;
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                /** @description A search term. */
+                search?: string;
+                /**
+                 * @description * `scheduled` - Scheduled
+                 *     * `in_progress` - In progress
+                 *     * `completed` - Completed
+                 *     * `canceled` - Canceled
+                 */
+                status?: "canceled" | "completed" | "in_progress" | "scheduled";
+                supplier_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedAssetMaintenanceList"];
+                };
+            };
+        };
+    };
+    asset_maintenance_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetMaintenance"];
+                "application/x-www-form-urlencoded": components["schemas"]["AssetMaintenance"];
+                "multipart/form-data": components["schemas"]["AssetMaintenance"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetMaintenance"];
+                };
+            };
+        };
+    };
+    asset_maintenance_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this asset maintenance. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetMaintenance"];
+                };
+            };
+        };
+    };
+    asset_maintenance_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this asset maintenance. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedAssetMaintenance"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedAssetMaintenance"];
+                "multipart/form-data": components["schemas"]["PatchedAssetMaintenance"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetMaintenance"];
+                };
+            };
+        };
+    };
+    "asset_maintenance_:cancel_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetMaintenance"];
+                };
+            };
+            /** @description Already completed or canceled. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "asset_maintenance_:complete_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AssetMaintenanceComplete"];
+                "application/x-www-form-urlencoded": components["schemas"]["AssetMaintenanceComplete"];
+                "multipart/form-data": components["schemas"]["AssetMaintenanceComplete"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetMaintenance"];
+                };
+            };
+            /** @description Not in progress, an impossible date, or an expense finance refuses. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "asset_maintenance_:post_expense_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetMaintenance"];
+                };
+            };
+            /** @description Not completed, no cost, finance is off, or finance refuses it. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "asset_maintenance_:start_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetMaintenance"];
+                };
+            };
+            /** @description Not scheduled, or the asset is disposed or lost. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    assets_list: {
+        parameters: {
+            query?: {
+                asset_category_id?: string;
+                campus_id?: string;
+                /** @description Held now by this staff member. */
+                holder_staff_id?: string;
+                /** @description No serial number yet, and neither disposed nor lost. */
+                needs_details?: boolean;
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                /** @description Held now by this room. */
+                room_id?: string;
+                /** @description A search term. */
+                search?: string;
+                /**
+                 * @description * `in_store` - In store
+                 *     * `assigned` - Assigned
+                 *     * `under_maintenance` - Under maintenance
+                 *     * `disposed` - Disposed
+                 *     * `lost` - Lost
+                 */
+                status?: "assigned" | "disposed" | "in_store" | "lost" | "under_maintenance";
+                supplier_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedAssetList"];
+                };
+            };
+        };
+    };
+    assets_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Asset"];
+                "application/x-www-form-urlencoded": components["schemas"]["Asset"];
+                "multipart/form-data": components["schemas"]["Asset"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Asset"];
+                };
+            };
+        };
+    };
+    assets_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this asset. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Asset"];
+                };
+            };
+        };
+    };
+    assets_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this asset. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedAsset"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedAsset"];
+                "multipart/form-data": components["schemas"]["PatchedAsset"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Asset"];
+                };
+            };
+        };
+    };
+    assets_photo_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttachmentDownload"];
+                };
+            };
+            /** @description No such asset, or it has no photo. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "assets_:assign_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetAssign"];
+                "application/x-www-form-urlencoded": components["schemas"]["AssetAssign"];
+                "multipart/form-data": components["schemas"]["AssetAssign"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetAssignment"];
+                };
+            };
+            /** @description Not in store, or a holder or date is refused. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "assets_:dispose_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetDispose"];
+                "application/x-www-form-urlencoded": components["schemas"]["AssetDispose"];
+                "multipart/form-data": components["schemas"]["AssetDispose"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Asset"];
+                };
+            };
+            /** @description Its status does not allow this outcome. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "assets_:recover_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetRecover"];
+                "application/x-www-form-urlencoded": components["schemas"]["AssetRecover"];
+                "multipart/form-data": components["schemas"]["AssetRecover"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Asset"];
+                };
+            };
+            /** @description The asset is not lost. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    assets_label_jobs_file_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttachmentDownload"];
+                };
+            };
+            /** @description Not a label job of yours, or not finished. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "assets:bulk_assign_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetBulkAssign"];
+                "application/x-www-form-urlencoded": components["schemas"]["AssetBulkAssign"];
+                "multipart/form-data": components["schemas"]["AssetBulkAssign"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetAssignment"][];
+                };
+            };
+            /** @description One asset is refused, so none was assigned. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "assets:import_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["AssetImport"];
+            };
+        };
+        responses: {
+            /** @description {'data': {'job_id': str, 'status': 'queued'}} */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The file is too large or has too many rows. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "assets:print_labels_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetLabels"];
+                "application/x-www-form-urlencoded": components["schemas"]["AssetLabels"];
+                "multipart/form-data": components["schemas"]["AssetLabels"];
+            };
+        };
+        responses: {
+            /** @description {'data': {'job_id': str, 'status': 'queued'}} */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -31081,6 +37104,474 @@ export interface operations {
             };
         };
     };
+    certificate_approvals_list: {
+        parameters: {
+            query?: {
+                /**
+                 * @description * `bonafide` - Bonafide certificate
+                 *     * `transfer_certificate` - Transfer certificate
+                 *     * `character_certificate` - Character certificate
+                 *     * `staff_experience_letter` - Experience letter
+                 *     * `staff_appointment_letter` - Appointment letter
+                 *     * `staff_noc` - No objection certificate
+                 *     * `custom` - Custom
+                 */
+                category?: "bonafide" | "character_certificate" | "custom" | "staff_appointment_letter" | "staff_experience_letter" | "staff_noc" | "transfer_certificate";
+                document_template_id?: string;
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                requested_in_portal?: boolean;
+                /** @description A search term. */
+                search?: string;
+                staff_id?: string;
+                /**
+                 * @description * `draft` - Draft
+                 *     * `pending_approval` - Pending approval
+                 *     * `approved` - Approved
+                 *     * `rejected` - Rejected
+                 *     * `cancelled` - Cancelled
+                 *     * `issued` - Issued
+                 */
+                status?: "approved" | "cancelled" | "draft" | "issued" | "pending_approval" | "rejected";
+                student_id?: string;
+                /**
+                 * @description * `student` - Student
+                 *     * `staff` - Staff
+                 *     * `other` - Other
+                 */
+                subject_type?: "other" | "staff" | "student";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedCertificateApprovalQueueList"];
+                };
+            };
+        };
+    };
+    certificate_approvals_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this generated document. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GeneratedDocument"];
+                };
+            };
+        };
+    };
+    "certificate_approvals_:preview_retrieve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+        };
+    };
+    certificate_merge_fields_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertificateMergeField"][];
+                };
+            };
+        };
+    };
+    certificate_reports_issuance_list: {
+        parameters: {
+            query: {
+                /**
+                 * @description * `bonafide` - Bonafide certificate
+                 *     * `transfer_certificate` - Transfer certificate
+                 *     * `character_certificate` - Character certificate
+                 *     * `staff_experience_letter` - Experience letter
+                 *     * `staff_appointment_letter` - Appointment letter
+                 *     * `staff_noc` - No objection certificate
+                 *     * `custom` - Custom
+                 */
+                certificate_type?: "bonafide" | "transfer_certificate" | "character_certificate" | "staff_experience_letter" | "staff_appointment_letter" | "staff_noc" | "custom";
+                /** @description Holders in this class in the certificate's session. */
+                class_id?: string;
+                /** @description Last day, included. */
+                end_date: string;
+                /** @description The user who issued the certificate. */
+                issued_by?: string;
+                /** @description Holders in this section in the certificate's session. */
+                section_id?: string;
+                /** @description First day, in the school's time zone. */
+                start_date: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IssuanceReportRow"][];
+                };
+            };
+            /** @description A job resource; poll GET /jobs/{id}. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "certificate_reports_issuance_exports_:download_retrieve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertificateDownload"];
+                };
+            };
+        };
+    };
+    "certificate_reports_issuance:export_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IssuanceExport"];
+            };
+        };
+        responses: {
+            /** @description A job resource; poll GET /jobs/{id}. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    certificate_reports_pending_ageing_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PendingAgeingReportRow"][];
+                };
+            };
+            /** @description A job resource; poll GET /jobs/{id}. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "certificate_reports_pending_ageing_exports_:download_retrieve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertificateDownload"];
+                };
+            };
+        };
+    };
+    "certificate_reports_pending_ageing:export_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ReportExport"];
+            };
+        };
+        responses: {
+            /** @description A job resource; poll GET /jobs/{id}. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    certificate_reports_revocations_list: {
+        parameters: {
+            query: {
+                /** @description Last day, included. */
+                end_date: string;
+                /** @description First day, in the school's time zone. */
+                start_date: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RevocationReportRow"][];
+                };
+            };
+            /** @description A job resource; poll GET /jobs/{id}. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "certificate_reports_revocations_exports_:download_retrieve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertificateDownload"];
+                };
+            };
+        };
+    };
+    "certificate_reports_revocations:export_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RangeExport"];
+            };
+        };
+        responses: {
+            /** @description A job resource; poll GET /jobs/{id}. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    certificate_reports_template_usage_list: {
+        parameters: {
+            query: {
+                /** @description Last day, included. */
+                end_date: string;
+                /** @description First day, in the school's time zone. */
+                start_date: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateUsageReportRow"][];
+                };
+            };
+            /** @description A job resource; poll GET /jobs/{id}. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "certificate_reports_template_usage_exports_:download_retrieve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertificateDownload"];
+                };
+            };
+        };
+    };
+    "certificate_reports_template_usage:export_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RangeExport"];
+            };
+        };
+        responses: {
+            /** @description A job resource; poll GET /jobs/{id}. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    certificate_settings_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertificateSettings"];
+                };
+            };
+        };
+    };
+    certificate_settings_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedCertificateSettingsUpdate"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertificateSettings"];
+                };
+            };
+        };
+    };
     class_subjects_list: {
         parameters: {
             query?: {
@@ -32088,6 +38579,281 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Discount"];
+                };
+            };
+        };
+    };
+    document_template_starters_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateStarter"][];
+                };
+            };
+        };
+    };
+    document_templates_list: {
+        parameters: {
+            query?: {
+                /**
+                 * @description * `bonafide` - Bonafide certificate
+                 *     * `transfer_certificate` - Transfer certificate
+                 *     * `character_certificate` - Character certificate
+                 *     * `staff_experience_letter` - Experience letter
+                 *     * `staff_appointment_letter` - Appointment letter
+                 *     * `staff_noc` - No objection certificate
+                 *     * `custom` - Custom
+                 */
+                category?: "bonafide" | "character_certificate" | "custom" | "staff_appointment_letter" | "staff_experience_letter" | "staff_noc" | "transfer_certificate";
+                code?: string;
+                locale?: string;
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                requestable_in_portal?: boolean;
+                /** @description A search term. */
+                search?: string;
+                /**
+                 * @description * `draft` - Draft
+                 *     * `active` - Active
+                 *     * `superseded` - Superseded
+                 *     * `deactivated` - Deactivated
+                 */
+                status?: "active" | "deactivated" | "draft" | "superseded";
+                /**
+                 * @description * `student` - Student
+                 *     * `staff` - Staff
+                 *     * `other` - Other
+                 */
+                subject_type?: "other" | "staff" | "student";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedDocumentTemplateListList"];
+                };
+            };
+        };
+    };
+    document_templates_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DocumentTemplate"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentTemplate"];
+                };
+            };
+        };
+    };
+    document_templates_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this document template. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentTemplate"];
+                };
+            };
+        };
+    };
+    document_templates_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this document template. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    document_templates_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this document template. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedDocumentTemplateUpdate"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentTemplate"];
+                };
+            };
+        };
+    };
+    "document_templates_:activate_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentTemplate"];
+                };
+            };
+        };
+    };
+    "document_templates_:new_version_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentTemplate"];
+                };
+            };
+        };
+    };
+    "document_templates_:preview_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+        };
+    };
+    document_templates_approver_roles_list: {
+        parameters: {
+            query?: {
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedCertificateApproverRoleList"];
+                };
+            };
+        };
+    };
+    "document_templates:draft_with_ai_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TemplateDraftRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateDraftResponse"];
                 };
             };
         };
@@ -34767,6 +41533,423 @@ export interface operations {
             };
         };
     };
+    generated_documents_list: {
+        parameters: {
+            query?: {
+                /**
+                 * @description * `bonafide` - Bonafide certificate
+                 *     * `transfer_certificate` - Transfer certificate
+                 *     * `character_certificate` - Character certificate
+                 *     * `staff_experience_letter` - Experience letter
+                 *     * `staff_appointment_letter` - Appointment letter
+                 *     * `staff_noc` - No objection certificate
+                 *     * `custom` - Custom
+                 */
+                category?: "bonafide" | "character_certificate" | "custom" | "staff_appointment_letter" | "staff_experience_letter" | "staff_noc" | "transfer_certificate";
+                document_template_id?: string;
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                requested_in_portal?: boolean;
+                /** @description A search term. */
+                search?: string;
+                staff_id?: string;
+                /**
+                 * @description * `draft` - Draft
+                 *     * `pending_approval` - Pending approval
+                 *     * `approved` - Approved
+                 *     * `rejected` - Rejected
+                 *     * `cancelled` - Cancelled
+                 *     * `issued` - Issued
+                 */
+                status?: "approved" | "cancelled" | "draft" | "issued" | "pending_approval" | "rejected";
+                student_id?: string;
+                /**
+                 * @description * `student` - Student
+                 *     * `staff` - Staff
+                 *     * `other` - Other
+                 */
+                subject_type?: "other" | "staff" | "student";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedGeneratedDocumentListList"];
+                };
+            };
+        };
+    };
+    generated_documents_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GeneratedDocumentCreate"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GeneratedDocument"];
+                };
+            };
+        };
+    };
+    generated_documents_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this generated document. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GeneratedDocument"];
+                };
+            };
+        };
+    };
+    generated_documents_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this generated document. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedGeneratedDocumentUpdate"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GeneratedDocument"];
+                };
+            };
+        };
+    };
+    generated_documents_eligible_approvers_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EligibleApprover"][];
+                };
+            };
+        };
+    };
+    "generated_documents_:approve_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DocumentApprove"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GeneratedDocument"];
+                };
+            };
+        };
+    };
+    "generated_documents_:cancel_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["GeneratedDocumentCancel"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GeneratedDocument"];
+                };
+            };
+        };
+    };
+    "generated_documents_:issue_create": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A repeat with the same key within 24 hours gets the first answer again. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CertificateIssue"];
+            };
+        };
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertificateRenderAccepted"];
+                };
+            };
+        };
+    };
+    "generated_documents_:preview_retrieve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+        };
+    };
+    "generated_documents_:reassign_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DocumentReassign"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GeneratedDocument"];
+                };
+            };
+        };
+    };
+    "generated_documents_:reject_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DocumentReject"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GeneratedDocument"];
+                };
+            };
+        };
+    };
+    "generated_documents_:submit_for_approval_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GeneratedDocument"];
+                };
+            };
+        };
+    };
+    "generated_documents:bulk_approve_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DocumentBulkApprove"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertificateBulkApproveResult"];
+                };
+            };
+        };
+    };
+    "generated_documents:bulk_generate_create": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A repeat with the same key within 24 hours gets the first answer again. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DocumentBulkGenerate"];
+            };
+        };
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentBulkGenerateAccepted"];
+                };
+            };
+        };
+    };
+    "generated_documents:bulk_issue_create": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A repeat with the same key within 24 hours gets the first answer again. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DocumentBulkIds"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentBulkIssueResult"];
+                };
+            };
+        };
+    };
+    "generated_documents:bulk_submit_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DocumentBulkIds"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertificateBulkSubmitResult"];
+                };
+            };
+        };
+    };
     grading_scales_list: {
         parameters: {
             query?: {
@@ -35750,6 +42933,857 @@ export interface operations {
             };
         };
     };
+    inventory_stock_audits_list: {
+        parameters: {
+            query?: {
+                campus_id?: string;
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                /** @description A search term. */
+                search?: string;
+                /**
+                 * @description * `counting` - Counting
+                 *     * `closed` - Closed
+                 *     * `canceled` - Canceled
+                 */
+                status?: "canceled" | "closed" | "counting";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedInventoryStockAuditList"];
+                };
+            };
+        };
+    };
+    inventory_stock_audits_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StockAuditCreate"];
+                "application/x-www-form-urlencoded": components["schemas"]["StockAuditCreate"];
+                "multipart/form-data": components["schemas"]["StockAuditCreate"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventoryStockAudit"];
+                };
+            };
+            /** @description A campus or category that cannot be used, nothing to count, or an open audit that already covers the items. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    inventory_stock_audits_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this stock audit. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventoryStockAudit"];
+                };
+            };
+        };
+    };
+    inventory_stock_audits_items_list: {
+        parameters: {
+            query?: {
+                /** @description False lists the items that still have no count. */
+                counted?: boolean;
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                /** @description A search term. */
+                search?: string;
+            };
+            header?: never;
+            path: {
+                /** @description The stock audit. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedStockAuditItemList"];
+                };
+            };
+        };
+    };
+    inventory_stock_audits_items_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The stock audit. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedStockAuditCount"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedStockAuditCount"];
+                "multipart/form-data": components["schemas"]["PatchedStockAuditCount"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventoryStockAudit"];
+                };
+            };
+            /** @description The audit is not open, or a line names an item that is not on it, is listed twice or has a pending adjustment. No line is saved. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "inventory_stock_audits_:cancel_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventoryStockAudit"];
+                };
+            };
+            /** @description The audit is not open. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "inventory_stock_audits_:close_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventoryStockAudit"];
+                };
+            };
+            /** @description The audit is not open, or nothing was counted. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    inventory_approver_roles_list: {
+        parameters: {
+            query?: {
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                /** @description A search term. */
+                search?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedPurchaseApproverRoleList"];
+                };
+            };
+        };
+    };
+    inventory_insights_maintenance_list: {
+        parameters: {
+            query?: {
+                campus_id?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedMaintenanceInsightList"];
+                };
+            };
+        };
+    };
+    inventory_insights_reorder_list: {
+        parameters: {
+            query?: {
+                campus_id?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedReorderInsightList"];
+                };
+            };
+        };
+    };
+    inventory_report_exports_file_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttachmentDownload"];
+                };
+            };
+            /** @description Not a report export of yours, or not finished. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    inventory_reports_asset_register_retrieve: {
+        parameters: {
+            query?: {
+                /** @description Only for the stock valuation: the end of this local day. Blank means now. */
+                as_of?: string;
+                /** @description Only for the asset register. */
+                asset_category_id?: string;
+                campus_id?: string;
+                /** @description First day of the period, in the school's time zone. */
+                date_from?: string;
+                /** @description Last day of the period, included, in the school's time zone. */
+                date_to?: string;
+                /** @description Only for the asset register: the staff member who holds the asset now. */
+                holder_staff_id?: string;
+                /**
+                 * @description Only for the asset register.
+                 *
+                 *     * `in_store` - In store
+                 *     * `assigned` - Assigned
+                 *     * `under_maintenance` - Under maintenance
+                 *     * `disposed` - Disposed
+                 *     * `lost` - Lost
+                 */
+                status?: "in_store" | "assigned" | "under_maintenance" | "disposed" | "lost";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The report's rows; `meta` carries `kind`, `row_count` and `totals`, the sums of purchase_cost, value as decimal strings. Over 1000 rows the response is a 422 carrying `meta.row_limit`; export instead. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetRegisterRow"][];
+                };
+            };
+        };
+    };
+    inventory_reports_asset_register_export: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description At most 64 characters. A key that was used before is refused with 409; a blank one counts as none. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["InventoryReportExport"];
+                "application/x-www-form-urlencoded": components["schemas"]["InventoryReportExport"];
+                "multipart/form-data": components["schemas"]["InventoryReportExport"];
+            };
+        };
+        responses: {
+            /** @description A job resource; poll GET /jobs/{id}. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The Idempotency-Key was used before. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    inventory_reports_audit_variance_retrieve: {
+        parameters: {
+            query?: {
+                /** @description Only for the stock valuation: the end of this local day. Blank means now. */
+                as_of?: string;
+                /** @description Only for the asset register. */
+                asset_category_id?: string;
+                campus_id?: string;
+                /** @description First day of the period, in the school's time zone. */
+                date_from?: string;
+                /** @description Last day of the period, included, in the school's time zone. */
+                date_to?: string;
+                /** @description Only for the asset register: the staff member who holds the asset now. */
+                holder_staff_id?: string;
+                /**
+                 * @description Only for the asset register.
+                 *
+                 *     * `in_store` - In store
+                 *     * `assigned` - Assigned
+                 *     * `under_maintenance` - Under maintenance
+                 *     * `disposed` - Disposed
+                 *     * `lost` - Lost
+                 */
+                status?: "in_store" | "assigned" | "under_maintenance" | "disposed" | "lost";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The report's rows; `meta` carries `kind`, `row_count` and `totals`, the sums of variance_value as decimal strings. Over 1000 rows the response is a 422 carrying `meta.row_limit`; export instead. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditVarianceRow"][];
+                };
+            };
+        };
+    };
+    inventory_reports_audit_variance_export: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description At most 64 characters. A key that was used before is refused with 409; a blank one counts as none. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["InventoryReportExport"];
+                "application/x-www-form-urlencoded": components["schemas"]["InventoryReportExport"];
+                "multipart/form-data": components["schemas"]["InventoryReportExport"];
+            };
+        };
+        responses: {
+            /** @description A job resource; poll GET /jobs/{id}. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The Idempotency-Key was used before. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    inventory_reports_maintenance_cost_retrieve: {
+        parameters: {
+            query?: {
+                /** @description Only for the stock valuation: the end of this local day. Blank means now. */
+                as_of?: string;
+                /** @description Only for the asset register. */
+                asset_category_id?: string;
+                campus_id?: string;
+                /** @description First day of the period, in the school's time zone. */
+                date_from?: string;
+                /** @description Last day of the period, included, in the school's time zone. */
+                date_to?: string;
+                /** @description Only for the asset register: the staff member who holds the asset now. */
+                holder_staff_id?: string;
+                /**
+                 * @description Only for the asset register.
+                 *
+                 *     * `in_store` - In store
+                 *     * `assigned` - Assigned
+                 *     * `under_maintenance` - Under maintenance
+                 *     * `disposed` - Disposed
+                 *     * `lost` - Lost
+                 */
+                status?: "in_store" | "assigned" | "under_maintenance" | "disposed" | "lost";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The report's rows; `meta` carries `kind`, `row_count` and `totals`, the sums of cost, tax as decimal strings. Over 1000 rows the response is a 422 carrying `meta.row_limit`; export instead. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaintenanceCostRow"][];
+                };
+            };
+        };
+    };
+    inventory_reports_maintenance_cost_export: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description At most 64 characters. A key that was used before is refused with 409; a blank one counts as none. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["InventoryReportExport"];
+                "application/x-www-form-urlencoded": components["schemas"]["InventoryReportExport"];
+                "multipart/form-data": components["schemas"]["InventoryReportExport"];
+            };
+        };
+        responses: {
+            /** @description A job resource; poll GET /jobs/{id}. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The Idempotency-Key was used before. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    inventory_reports_procurement_retrieve: {
+        parameters: {
+            query?: {
+                /** @description Only for the stock valuation: the end of this local day. Blank means now. */
+                as_of?: string;
+                /** @description Only for the asset register. */
+                asset_category_id?: string;
+                campus_id?: string;
+                /** @description First day of the period, in the school's time zone. */
+                date_from?: string;
+                /** @description Last day of the period, included, in the school's time zone. */
+                date_to?: string;
+                /** @description Only for the asset register: the staff member who holds the asset now. */
+                holder_staff_id?: string;
+                /**
+                 * @description Only for the asset register.
+                 *
+                 *     * `in_store` - In store
+                 *     * `assigned` - Assigned
+                 *     * `under_maintenance` - Under maintenance
+                 *     * `disposed` - Disposed
+                 *     * `lost` - Lost
+                 */
+                status?: "in_store" | "assigned" | "under_maintenance" | "disposed" | "lost";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The report's rows; `meta` carries `kind`, `row_count` and `totals`, the sums of ordered_value, received_value, outstanding_value, received_not_billed as decimal strings. The totals count only orders sent to the supplier. Over 1000 rows the response is a 422 carrying `meta.row_limit`; export instead. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProcurementRow"][];
+                };
+            };
+        };
+    };
+    inventory_reports_procurement_spend_retrieve: {
+        parameters: {
+            query?: {
+                /** @description Only for the stock valuation: the end of this local day. Blank means now. */
+                as_of?: string;
+                /** @description Only for the asset register. */
+                asset_category_id?: string;
+                campus_id?: string;
+                /** @description First day of the period, in the school's time zone. */
+                date_from?: string;
+                /** @description Last day of the period, included, in the school's time zone. */
+                date_to?: string;
+                /** @description Only for the asset register: the staff member who holds the asset now. */
+                holder_staff_id?: string;
+                /**
+                 * @description Only for the asset register.
+                 *
+                 *     * `in_store` - In store
+                 *     * `assigned` - Assigned
+                 *     * `under_maintenance` - Under maintenance
+                 *     * `disposed` - Disposed
+                 *     * `lost` - Lost
+                 */
+                status?: "in_store" | "assigned" | "under_maintenance" | "disposed" | "lost";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The report's rows; `meta` carries `kind`, `row_count` and `totals`, the sums of ordered_value, received_value, billed_value as decimal strings. Over 1000 rows the response is a 422 carrying `meta.row_limit`; export instead. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProcurementSpendRow"][];
+                };
+            };
+        };
+    };
+    inventory_reports_procurement_spend_export: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description At most 64 characters. A key that was used before is refused with 409; a blank one counts as none. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["InventoryReportExport"];
+                "application/x-www-form-urlencoded": components["schemas"]["InventoryReportExport"];
+                "multipart/form-data": components["schemas"]["InventoryReportExport"];
+            };
+        };
+        responses: {
+            /** @description A job resource; poll GET /jobs/{id}. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The Idempotency-Key was used before. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    inventory_reports_procurement_export: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description At most 64 characters. A key that was used before is refused with 409; a blank one counts as none. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["InventoryReportExport"];
+                "application/x-www-form-urlencoded": components["schemas"]["InventoryReportExport"];
+                "multipart/form-data": components["schemas"]["InventoryReportExport"];
+            };
+        };
+        responses: {
+            /** @description A job resource; poll GET /jobs/{id}. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The Idempotency-Key was used before. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    inventory_reports_stock_consumption_retrieve: {
+        parameters: {
+            query?: {
+                /** @description Only for the stock valuation: the end of this local day. Blank means now. */
+                as_of?: string;
+                /** @description Only for the asset register. */
+                asset_category_id?: string;
+                campus_id?: string;
+                /** @description First day of the period, in the school's time zone. */
+                date_from?: string;
+                /** @description Last day of the period, included, in the school's time zone. */
+                date_to?: string;
+                /** @description Only for the asset register: the staff member who holds the asset now. */
+                holder_staff_id?: string;
+                /**
+                 * @description Only for the asset register.
+                 *
+                 *     * `in_store` - In store
+                 *     * `assigned` - Assigned
+                 *     * `under_maintenance` - Under maintenance
+                 *     * `disposed` - Disposed
+                 *     * `lost` - Lost
+                 */
+                status?: "in_store" | "assigned" | "under_maintenance" | "disposed" | "lost";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The report's rows; `meta` carries `kind`, `row_count` and `totals`, the sums of value as decimal strings. Over 1000 rows the response is a 422 carrying `meta.row_limit`; export instead. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockConsumptionRow"][];
+                };
+            };
+        };
+    };
+    inventory_reports_stock_consumption_export: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description At most 64 characters. A key that was used before is refused with 409; a blank one counts as none. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["InventoryReportExport"];
+                "application/x-www-form-urlencoded": components["schemas"]["InventoryReportExport"];
+                "multipart/form-data": components["schemas"]["InventoryReportExport"];
+            };
+        };
+        responses: {
+            /** @description A job resource; poll GET /jobs/{id}. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The Idempotency-Key was used before. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    inventory_reports_stock_valuation_retrieve: {
+        parameters: {
+            query?: {
+                /** @description Only for the stock valuation: the end of this local day. Blank means now. */
+                as_of?: string;
+                /** @description Only for the asset register. */
+                asset_category_id?: string;
+                campus_id?: string;
+                /** @description First day of the period, in the school's time zone. */
+                date_from?: string;
+                /** @description Last day of the period, included, in the school's time zone. */
+                date_to?: string;
+                /** @description Only for the asset register: the staff member who holds the asset now. */
+                holder_staff_id?: string;
+                /**
+                 * @description Only for the asset register.
+                 *
+                 *     * `in_store` - In store
+                 *     * `assigned` - Assigned
+                 *     * `under_maintenance` - Under maintenance
+                 *     * `disposed` - Disposed
+                 *     * `lost` - Lost
+                 */
+                status?: "in_store" | "assigned" | "under_maintenance" | "disposed" | "lost";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The report's rows; `meta` carries `kind`, `row_count` and `totals`, the sums of value as decimal strings. Over 1000 rows the response is a 422 carrying `meta.row_limit`; export instead. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockValuationRow"][];
+                };
+            };
+        };
+    };
+    inventory_reports_stock_valuation_export: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description At most 64 characters. A key that was used before is refused with 409; a blank one counts as none. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["InventoryReportExport"];
+                "application/x-www-form-urlencoded": components["schemas"]["InventoryReportExport"];
+                "multipart/form-data": components["schemas"]["InventoryReportExport"];
+            };
+        };
+        responses: {
+            /** @description A job resource; poll GET /jobs/{id}. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The Idempotency-Key was used before. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     inventory_settings_retrieve: {
         parameters: {
             query?: never;
@@ -35788,6 +43822,179 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InventorySettings"];
+                };
+            };
+        };
+    };
+    issued_certificates_list: {
+        parameters: {
+            query?: {
+                academic_session_id?: string;
+                /**
+                 * @description The template's category, copied at issue.
+                 *
+                 *     * `bonafide` - Bonafide certificate
+                 *     * `transfer_certificate` - Transfer certificate
+                 *     * `character_certificate` - Character certificate
+                 *     * `staff_experience_letter` - Experience letter
+                 *     * `staff_appointment_letter` - Appointment letter
+                 *     * `staff_noc` - No objection certificate
+                 *     * `custom` - Custom
+                 */
+                certificate_type?: "bonafide" | "character_certificate" | "custom" | "staff_appointment_letter" | "staff_experience_letter" | "staff_noc" | "transfer_certificate";
+                issued_at__gte?: string;
+                issued_at__lte?: string;
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                /** @description A search term. */
+                search?: string;
+                staff_id?: string;
+                /**
+                 * @description * `issued` - Issued
+                 *     * `revoked` - Revoked
+                 */
+                status?: "issued" | "revoked";
+                student_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedIssuedCertificateList"];
+                };
+            };
+        };
+    };
+    issued_certificates_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this issued certificate. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IssuedCertificate"];
+                };
+            };
+        };
+    };
+    "issued_certificates_:download_retrieve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertificateDownload"];
+                };
+            };
+            /** @description The PDF is not made yet. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "issued_certificates_:issue_duplicate_create": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A repeat with the same key within 24 hours gets the first answer again. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertificateRenderAccepted"];
+                };
+            };
+        };
+    };
+    "issued_certificates_:render_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertificateRenderAccepted"];
+                };
+            };
+        };
+    };
+    "issued_certificates_:revoke_create": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A repeat with the same key within 24 hours gets the first answer again. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CertificateRevoke"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IssuedCertificate"];
                 };
             };
         };
@@ -37904,6 +46111,217 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ThreadRecipientListResponse"];
+                };
+            };
+        };
+    };
+    my_assets_list: {
+        parameters: {
+            query?: {
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                /** @description A search term. */
+                search?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedMyAssetList"];
+                };
+            };
+        };
+    };
+    "my_assets_:report_fault_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                asset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FaultReport"];
+                "application/x-www-form-urlencoded": components["schemas"]["FaultReport"];
+                "multipart/form-data": components["schemas"]["FaultReport"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyAsset"];
+                };
+            };
+            /** @description A fault is already reported or being repaired. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    my_certificates_list: {
+        parameters: {
+            query?: {
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                /** @description A search term. */
+                search?: string;
+                student?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedMyCertificateList"];
+                };
+            };
+        };
+    };
+    my_certificates_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MyCertificateCreate"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyCertificate"];
+                };
+            };
+        };
+    };
+    my_certificates_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this generated document. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyCertificate"];
+                };
+            };
+        };
+    };
+    "my_certificates_:cancel_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyCertificate"];
+                };
+            };
+        };
+    };
+    "my_certificates_:download_retrieve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertificateDownload"];
+                };
+            };
+            /** @description No PDF yet, or the certificate was revoked. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "my_certificates:options_list": {
+        parameters: {
+            query: {
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                /** @description The caller's own record, or their child's. */
+                student: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedMyCertificateOptionList"];
                 };
             };
         };
@@ -40737,6 +49155,34 @@ export interface operations {
             };
         };
     };
+    "public_certificates:verify_retrieve": {
+        parameters: {
+            query: {
+                code: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicCertificate"];
+                };
+            };
+            /** @description No certificate has this code, or it is malformed. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     public_classes: {
         parameters: {
             query: {
@@ -41316,6 +49762,650 @@ export interface operations {
             };
             /** @description No live site, page or tenant answers on this host. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    purchase_invoices_list: {
+        parameters: {
+            query?: {
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                purchase_order_id?: string;
+                /** @description A search term. */
+                search?: string;
+                supplier_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedPurchaseInvoiceList"];
+                };
+            };
+        };
+    };
+    purchase_invoices_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PurchaseInvoice"];
+                "application/x-www-form-urlencoded": components["schemas"]["PurchaseInvoice"];
+                "multipart/form-data": components["schemas"]["PurchaseInvoice"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseInvoice"];
+                };
+            };
+            /** @description Nothing received yet, a number already recorded, no note on an excess, a missing expense category, or an expense finance refuses. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    purchase_invoices_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this purchase invoice. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseInvoice"];
+                };
+            };
+        };
+    };
+    purchase_invoices_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this purchase invoice. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedPurchaseInvoice"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedPurchaseInvoice"];
+                "multipart/form-data": components["schemas"]["PatchedPurchaseInvoice"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseInvoice"];
+                };
+            };
+            /** @description Finance has a live expense for it, a number already recorded, or no note on an excess. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    purchase_invoices_file_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this purchase invoice. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttachmentDownload"];
+                };
+            };
+        };
+    };
+    "purchase_invoices_:post_expense_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseInvoice"];
+                };
+            };
+            /** @description Finance is off, there is no category, or finance refuses it. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    purchase_orders_list: {
+        parameters: {
+            query?: {
+                campus_id?: string;
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                /** @description A search term. */
+                search?: string;
+                /**
+                 * @description * `draft` - Draft
+                 *     * `pending_approval` - Pending approval
+                 *     * `approved` - Approved
+                 *     * `ordered` - Ordered
+                 *     * `partially_received` - Partially received
+                 *     * `received` - Received
+                 *     * `closed_short` - Closed short
+                 *     * `canceled` - Canceled
+                 */
+                status?: "approved" | "canceled" | "closed_short" | "draft" | "ordered" | "partially_received" | "pending_approval" | "received";
+                supplier_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedPurchaseOrderListList"];
+                };
+            };
+        };
+    };
+    purchase_orders_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PurchaseOrderCreate"];
+                "application/x-www-form-urlencoded": components["schemas"]["PurchaseOrderCreate"];
+                "multipart/form-data": components["schemas"]["PurchaseOrderCreate"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseOrder"];
+                };
+            };
+            /** @description A supplier, campus, category or line that cannot be used, or a total that is too large. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    purchase_orders_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this purchase order. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseOrder"];
+                };
+            };
+        };
+    };
+    purchase_orders_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this purchase order. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedPurchaseOrderUpdate"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedPurchaseOrderUpdate"];
+                "multipart/form-data": components["schemas"]["PatchedPurchaseOrderUpdate"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseOrder"];
+                };
+            };
+            /** @description No longer a draft, a supplier, campus, category or line that cannot be used, or a total that is too large. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    purchase_orders_match_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this purchase order. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderMatch"];
+                };
+            };
+        };
+    };
+    purchase_orders_pdf_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this purchase order. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            /** @description Not approved, or canceled. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    purchase_orders_receipts_list: {
+        parameters: {
+            query?: {
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                /** @description A search term. */
+                search?: string;
+            };
+            header?: never;
+            path: {
+                /** @description The purchase order. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedPurchaseReceiptList"];
+                };
+            };
+        };
+    };
+    "purchase_orders_:approve_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PurchaseOrderVersion"];
+                "application/x-www-form-urlencoded": components["schemas"]["PurchaseOrderVersion"];
+                "multipart/form-data": components["schemas"]["PurchaseOrderVersion"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseOrder"];
+                };
+            };
+            /** @description The order changed since the version sent. Nothing is written. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not pending approval, an approval tier that cannot be used, or a caller who created or submitted the order or whose role may not approve it. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "purchase_orders_:cancel_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PurchaseOrderCancel"];
+                "application/x-www-form-urlencoded": components["schemas"]["PurchaseOrderCancel"];
+                "multipart/form-data": components["schemas"]["PurchaseOrderCancel"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseOrder"];
+                };
+            };
+            /** @description Something was already received, or the order is closed or canceled. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "purchase_orders_:close_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PurchaseOrderClose"];
+                "application/x-www-form-urlencoded": components["schemas"]["PurchaseOrderClose"];
+                "multipart/form-data": components["schemas"]["PurchaseOrderClose"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseOrder"];
+                };
+            };
+            /** @description Nothing was received yet, or the order is over. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "purchase_orders_:order_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseOrder"];
+                };
+            };
+            /** @description Not approved, or the supplier is no longer active. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "purchase_orders_:receive_create": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A retry with the same key and body returns the first answer and posts nothing. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PurchaseReceive"];
+                "application/x-www-form-urlencoded": components["schemas"]["PurchaseReceive"];
+                "multipart/form-data": components["schemas"]["PurchaseReceive"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseReceipt"];
+                };
+            };
+            /** @description The order changed since the version sent. Nothing is written. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not placed or no longer open, a date before the order or in the future, a line that is not on the order, is listed twice or exceeds what is left, a stock item that is no longer active, more than 500 assets, or a key used for something else. Nothing is received. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "purchase_orders_:reject_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PurchaseOrderReject"];
+                "application/x-www-form-urlencoded": components["schemas"]["PurchaseOrderReject"];
+                "multipart/form-data": components["schemas"]["PurchaseOrderReject"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseOrder"];
+                };
+            };
+            /** @description The order changed since the version sent. Nothing is written. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not pending approval, or a caller who created or submitted the order. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "purchase_orders_:submit_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PurchaseOrderVersion"];
+                "application/x-www-form-urlencoded": components["schemas"]["PurchaseOrderVersion"];
+                "multipart/form-data": components["schemas"]["PurchaseOrderVersion"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseOrder"];
+                };
+            };
+            /** @description The order changed since the version sent. Nothing is written. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not a draft, no lines, a supplier, campus, category or line that can no longer be used, approval tiers that cannot be used, or nobody else who can approve it. */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -44851,6 +53941,164 @@ export interface operations {
             };
         };
     };
+    stock_adjustments_list: {
+        parameters: {
+            query?: {
+                campus_id?: string;
+                /**
+                 * @description * `adjustment` - Adjustment
+                 *     * `write_off` - Write off
+                 */
+                kind?: "adjustment" | "write_off";
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                /** @description A search term. */
+                search?: string;
+                /**
+                 * @description * `pending` - Pending
+                 *     * `approved` - Approved
+                 *     * `rejected` - Rejected
+                 */
+                status?: "approved" | "pending" | "rejected";
+                stock_audit_id?: string;
+                stock_item_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedStockAdjustmentList"];
+                };
+            };
+        };
+    };
+    stock_adjustments_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StockAdjustmentCreate"];
+                "application/x-www-form-urlencoded": components["schemas"]["StockAdjustmentCreate"];
+                "multipart/form-data": components["schemas"]["StockAdjustmentCreate"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockAdjustment"];
+                };
+            };
+            /** @description No such item, a change of zero, or a write-off that adds stock. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    stock_adjustments_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this stock adjustment. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockAdjustment"];
+                };
+            };
+        };
+    };
+    "stock_adjustments_:approve_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockAdjustment"];
+                };
+            };
+            /** @description Already decided, requested by the caller, or not enough stock. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "stock_adjustments_:reject_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StockAdjustmentReject"];
+                "application/x-www-form-urlencoded": components["schemas"]["StockAdjustmentReject"];
+                "multipart/form-data": components["schemas"]["StockAdjustmentReject"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockAdjustment"];
+                };
+            };
+            /** @description Already decided, or requested by the caller. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     stock_audits_list: {
         parameters: {
             query?: {
@@ -45024,6 +54272,544 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["StockAuditScan"];
                 };
+            };
+        };
+    };
+    stock_catalog_list: {
+        parameters: {
+            query?: {
+                campus_id?: string;
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                /** @description A search term. */
+                search?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedStockCatalogItemList"];
+                };
+            };
+        };
+    };
+    stock_catalog_campuses_list: {
+        parameters: {
+            query?: {
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description A search term. */
+                search?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockCatalogCampus"][];
+                };
+            };
+        };
+    };
+    stock_items_list: {
+        parameters: {
+            query?: {
+                asset_category_id?: string;
+                /** @description At or below the reorder level. */
+                below_reorder?: boolean;
+                campus_id?: string;
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                /** @description A search term. */
+                search?: string;
+                /**
+                 * @description * `active` - Active
+                 *     * `inactive` - Inactive
+                 */
+                status?: "active" | "inactive";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedStockItemList"];
+                };
+            };
+        };
+    };
+    stock_items_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StockItem"];
+                "application/x-www-form-urlencoded": components["schemas"]["StockItem"];
+                "multipart/form-data": components["schemas"]["StockItem"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockItem"];
+                };
+            };
+        };
+    };
+    stock_items_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this stock item. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockItem"];
+                };
+            };
+        };
+    };
+    stock_items_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this stock item. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedStockItem"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedStockItem"];
+                "multipart/form-data": components["schemas"]["PatchedStockItem"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockItem"];
+                };
+            };
+        };
+    };
+    stock_items_purchase_history_list: {
+        parameters: {
+            query?: {
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                /** @description A search term. */
+                search?: string;
+            };
+            header?: never;
+            path: {
+                /** @description The stock item. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedPurchaseHistoryList"];
+                };
+            };
+        };
+    };
+    stock_movements_list: {
+        parameters: {
+            query?: {
+                campus_id?: string;
+                /** @description Moved on this day or later, in the school's time zone. */
+                date__gte?: string;
+                /** @description Moved on this day or earlier, in the school's time zone. */
+                date__lte?: string;
+                /**
+                 * @description * `purchase_in` - Purchase in
+                 *     * `issue_out` - Issue out
+                 *     * `return_in` - Return in
+                 *     * `adjustment` - Adjustment
+                 *     * `transfer_in` - Transfer in
+                 *     * `transfer_out` - Transfer out
+                 *     * `write_off` - Write off
+                 */
+                movement_type?: "adjustment" | "issue_out" | "purchase_in" | "return_in" | "transfer_in" | "transfer_out" | "write_off";
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                /** @description A search term. */
+                search?: string;
+                stock_item_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedStockMovementList"];
+                };
+            };
+        };
+    };
+    stock_movements_create: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A retry with the same key and body returns the first answer and posts nothing. */
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StockMovementCreate"];
+                "application/x-www-form-urlencoded": components["schemas"]["StockMovementCreate"];
+                "multipart/form-data": components["schemas"]["StockMovementCreate"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockMovement"];
+                };
+            };
+            /** @description Not enough stock, a record that is refused, or a reused key. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "stock_movements:transfer_create": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A retry with the same key and body returns the first answer and posts nothing. */
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StockTransfer"];
+                "application/x-www-form-urlencoded": components["schemas"]["StockTransfer"];
+                "multipart/form-data": components["schemas"]["StockTransfer"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockTransferResult"];
+                };
+            };
+            /** @description Not enough stock, items that do not match, or a reused key. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    stock_requests_list: {
+        parameters: {
+            query?: {
+                campus_id?: string;
+                /** @description True lists only the caller's own requests; false changes nothing. */
+                mine?: boolean;
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                /** @description A search term. */
+                search?: string;
+                /**
+                 * @description * `submitted` - Submitted
+                 *     * `approved` - Approved
+                 *     * `rejected` - Rejected
+                 *     * `partially_issued` - Partially issued
+                 *     * `issued` - Issued
+                 *     * `canceled` - Canceled
+                 */
+                status?: "approved" | "canceled" | "issued" | "partially_issued" | "rejected" | "submitted";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedStockRequestList"];
+                };
+            };
+        };
+    };
+    stock_requests_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StockRequestCreate"];
+                "application/x-www-form-urlencoded": components["schemas"]["StockRequestCreate"];
+                "multipart/form-data": components["schemas"]["StockRequestCreate"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockRequest"];
+                };
+            };
+            /** @description The caller has no staff record, or a campus or item that cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    stock_requests_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this stock request. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockRequest"];
+                };
+            };
+        };
+    };
+    "stock_requests_:approve_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockRequest"];
+                };
+            };
+            /** @description Not waiting for a decision, or the caller's own. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "stock_requests_:cancel_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockRequest"];
+                };
+            };
+            /** @description Already issued in part, or closed. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "stock_requests_:issue_create": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A retry with the same key and body returns the first answer and posts nothing. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StockRequestIssue"];
+                "application/x-www-form-urlencoded": components["schemas"]["StockRequestIssue"];
+                "multipart/form-data": components["schemas"]["StockRequestIssue"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockRequest"];
+                };
+            };
+            /** @description The request changed since the user opened it. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not ready to issue, more than remains or is in stock, or a key already used for another issue. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "stock_requests_:reject_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StockRequestReject"];
+                "application/x-www-form-urlencoded": components["schemas"]["StockRequestReject"];
+                "multipart/form-data": components["schemas"]["StockRequestReject"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockRequest"];
+                };
+            };
+            /** @description Not waiting for a decision, or the caller's own. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -47823,6 +57609,8 @@ export interface operations {
         parameters: {
             query?: {
                 campus_id?: string;
+                /** @description Work due again by this date and not done since, on vehicles in use. */
+                due_by?: string;
                 /**
                  * @description * `service` - Service
                  *     * `repair` - Repair
@@ -47831,7 +57619,6 @@ export interface operations {
                  *     * `other` - Other
                  */
                 maintenance_type?: "inspection" | "other" | "repair" | "service" | "tires";
-                next_due_on__lte?: string;
                 /** @description Which field to use when ordering the results. */
                 ordering?: string;
                 /** @description A page number within the paginated result set. */

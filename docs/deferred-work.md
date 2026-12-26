@@ -560,9 +560,11 @@ either this file or `project-status.md`.
     go-live item above is what closes this.
   - **`ai-evals` scores one feature on a pull request.** The workflow's `FEATURE` defaults to
     `fees.report-summary` for every trigger but a hand-run dispatch, so a PR that changes
-    `hr_leave/ai.py` or `library/ai.py`, or their prompts, scores the fees suite, not
-    `hr.report-summary` (AI-HRL-03) or `library.catalogue-search` (AI-LIB-02). Their golden sets
-    exist; neither has a committed `baseline.json`. Score every registered suite (a
+    `hr_leave/ai.py`, `library/ai.py` or `certificates_documents/ai.py`, or their prompts, scores
+    the fees suite, not `hr.report-summary` (AI-HRL-03), `library.catalogue-search` (AI-LIB-02) or
+    `ai.certificate-template-draft` (AI-CRT-02). Their golden sets exist; none has a committed
+    `baseline.json`, and the certificate set has never been run because the `ai-evals` environment
+    has no key. Score every registered suite (a
     matrix over `eval_suites.keys()`) before any of these flags is turned on.
   - **The two report summaries leave little room for thinking.** `fees.report-summary` and `hr.report-summary` cap an answer at 600 tokens and state no `effort`, so the model thinks at its default level inside that cap, and a long think cuts the answer off (a 503, still billed). Their first eval run shows how often: a cut-off case prints `stop_reason=max_tokens`. Then set `effort` and the cap for each ([ai-governance.md](04-ai/ai-governance.md) §5).
   - **Any label can cancel an `ai-evals` run.** Every `labeled` event starts the workflow. The
@@ -2827,7 +2829,7 @@ or subject)."` in English, with no plural form, so a count of one is ungrammatic
   - **`copy_file` does not check the `storage_gb` quota.** It is server-side work during enrolment, as `create_ready_file` is; refusing it would block an enrolment on a storage limit.
 - **Admissions, what PRs B and C leave out** (plan `docs/superpowers/plans/2026-12-09-admissions.md`). Each item is written here by the PR that skips it, and deleted by the one that ships it.
   - **One phone region for every school.** `core/contacts/phones.py` normalises to E.164 with `settings.PHONE_DEFAULT_REGION` (`PK`), because tenants have no country field. A school outside Pakistan gets local numbers read as Pakistani. The follow-up is a per-tenant country, read by `normalize_phone`, before onboarding a school elsewhere.
-  - **Three more copies of the number-pattern helpers.** `core/tenancy/numbering.py` now holds the `{campus}`/`{year}`/`{seq:0Nd}` grammar, student admission numbers use it, and admissions' application numbers will. Staff employee numbers (`staff_management/staff/services/numbering.py`), fee numbers (`fees_finance/numbering.py`) and notice numbers (`communication/notices/numbering.py`) still carry their own copies; each moves to the shared helper in its own change, with its numbering tests unchanged.
+  - **Admissions still has its own number-pattern helper.** Admissions and certificates each extracted one. `core/tenancy/number_patterns.py` is the shared one ([ADR-0047](decisions/0047-shared-approval-chains-and-number-patterns.md)); students, staff, fees, notices and certificates use it. `core/tenancy/numbering.py` is left for `admissions/numbering.py` and `admissions/public/services.py`. Move those two over with their numbering tests unchanged, since live counters are stored under the series strings, then delete it.
   - **No applicant notice when an interview is cancelled.** §12 has no template for it, so `:cancel` (and the cancel a `:withdraw` makes) tells nobody; the interviewer and the applicant learn it from the dashboard or the school. The interview reminder (C5) did not add one: a template and trigger for it are the follow-up.
   - **An interviewer needs a portal login.** `schedule_interview` books only a staff member with an active user account (`staff.user_id`), so the interviewer can be told in-app. A school whose interviewers have no login cannot book them; the follow-up is an email-only interviewer through `staff.email`.
   - **A return's comment lives only on the audit entry.** `admission_decisions` has no column for it, so the drafter reads why a decision came back from the audit trail, and nobody is notified of a return (§12 has no trigger). A `return_comment` column and a drafter notice are the follow-up, with the dashboard's decision screens (PR F).
@@ -2947,7 +2949,7 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
 - **No flag read for the AI panels.** The API does not tell the dashboard whether `ai.hr-report-summary` or the anomaly detector is on, so each panel hides when its endpoint answers 403 `module_disabled`. The anomaly panel learns this on load. The summary panel offers "Summarize report" once and hides after the first refusal. Revisit when `/auth/me` or `/hr-settings` exposes the school's AI flags: then hide both before any request.
 - **Other job screens still show a raw `job.error` (L153).** PR G fixed the shared `ReportJobPanel` and `useJobFileDownload`. `bulk-import-dialog.tsx`, `broadcast-job-panel.tsx`, the fees settlement and invoice-generation results, `tenant-export-panel.tsx`, and the exams admit-card, report-card and process-results buttons still render `job.error ?? <fixed>`. Some producers write a sentence on purpose (`examinations/tasks._job_error` for an API error), but each falls back to `str(exc)` for any other exception. Revisit with a typed error code on the job that the dashboard maps to a translated message.
 - **The paper dialog lost its shortfall sentence.** `useJobFileDownload` now toasts `questionBanks.paper.failed` for every failed paper job, so the rare "the bank changed after the blueprint was accepted" case reads as a generic failure. The typed error code above would bring the specific message back.
-- **Hoist `PickerPopover` and `RemovableChip` into `components/`.** Both live in `features/communication/messages/`, and `components/student-picker.tsx`, `features/hr/approvals/assignee-picker.tsx` and now `components/staff-picker.tsx` import them across features. Move them to `components/` and update the four importers.
+- **Hoist `PickerPopover` and `RemovableChip` into `components/`.** Both live in `features/communication/messages/`, and `student-picker.tsx`, `staff-picker.tsx` and `staff-account-picker.tsx` in `components/`, plus some feature screens, import them from there. Move them to `components/` and update the importers.
 
 ### Review follow-ups (PR #224, ADR-0051)
 
@@ -2971,7 +2973,7 @@ Decided in the plan (`docs/superpowers/plans/2026-12-25-transport.md`):
 - **Webhooks for the §10 events.** There is no event bus yet; notices carry them.
 - **Assigning a ride waits for an invoice run.** Assign, bulk assign and approve wait until a run in progress commits. So does an edit to a student the run bills, in a school that bills transport, and so does a second invoice run. A run longer than the database's 60-second `statement_timeout` would fail whichever is waiting: the user has to try again, or start the second run again. Revisit when a real run takes that long.
 - **A deleted ride can leave its month under-billed.** After a route change, the first ride's charge may hold part of what the second one owes. If the first invoice is cancelled and that ride is then deleted, only the second ride's invoiced charge is left, and it is not edited. Workaround: cancel the invoice that holds it and run it again. With `full_month` pricing the whole month can be missed, because a later ride owes nothing while the first one stands, so it gets no covered charge. September is invoiced, ride A is caught up on October's invoice, the student changes to ride B, a second structure is run for September, October's invoice is cancelled, A is deleted and October is run again: 0 is billed for September where B's full 3000.00 is owed. Workaround: `POST /students/{id}:invoice-charges` with `through` in that month.
-- **Moving `billing_starts_on` back does not catch up every ride.** The next run bills the earlier months only for rides newer than those months' invoices. Workaround: `POST /students/{id}:invoice-charges` with `through` in each month bills the rest.
+- **Moving `billing_starts_on` back does not catch up every ride.** The next run bills the earlier months only for rides newer than every invoice of those months and later ones. Workaround: `POST /students/{id}:invoice-charges` with `through` in each month bills the rest.
 - **An old export keeps the scope it was made with.** Someone whose role was later narrowed to one campus can still download a wider transport report they exported before, while they hold `transport.report.view`. Admissions exports behave the same way. Checking the scope again at download would fix both.
 - **A deleted student's unbilled ride cannot be billed.** The reconciliation report shows a student who was withdrawn and then deleted as `needs_bill_now`, but `POST /students/{id}:invoice-charges` answers 404, because it finds only students who are not deleted. Bill a leaver before deleting the record.
 - **Finance staff cannot open Student charges.** They hold `fees.invoice.create` but not `fees.charge.view`, so only accountants and owners bill a student now from the dashboard. Revisit if a school wants its cashiers to.
@@ -2983,6 +2985,164 @@ Decided in the plan (`docs/superpowers/plans/2026-12-25-transport.md`):
 - **"Today" in the dashboard is the UTC date.** Expiry badges, due filters, the riders list, the late-approval message and two form defaults (the first day in the assign forms, the last day in "End ride") use `todayIsoDate()`, while transport's API uses the school's local date (L158), so the two can differ by a day for some hours. Put the school's timezone on `TenantSummary` (`/auth/me`) and work the date out in one shared helper. Attendance, teacher allocations, fees and timetable still compare against the UTC date on the server: move each to `Tenant.local_date()` before its screens switch, or they would send a date the server reads as the future.
 - **The website gallery's move buttons lose the keyboard focus.** `gallery-item-tile.tsx` sets `disabled` on the button that made the move, so the browser drops focus. Use `aria-disabled` with a guard, as `transport/routes/route-stop-row.tsx` does.
 - **A disabled Edit on a record shared by every campus.** `/auth/me` does not expose a role's campuses, so a campus-scoped manager learns of the rule from the 403.
+
+## certificates-documents
+
+- **LAUNCH BLOCKER: the CDN forwards no cookies to the dashboard.** Every path of the `app.` hosts
+  except `/api/*` and `/media/*` falls to the distribution's default behaviour
+  (`infra/terraform/modules/cdn/main.tf`), whose cache policy and origin request policy both have
+  `cookie_behavior = "none"`. The dashboard reads two cookies on the server. Without the session
+  cookie `src/proxy.ts` sends every signed-in user back to the sign-in page, and without the
+  language cookie every page renders in the default language, so the switch on `/verify` does
+  nothing. This affects the whole dashboard. Fix: serve the `app.` hosts uncached, with viewer
+  headers and cookies forwarded (`Managed-CachingDisabled` and `Managed-AllViewer`, as `/api/*`
+  has). A behaviour matches a path, not a host, so this needs a distribution of its own for those
+  hosts. Then sign in and switch the language through CloudFront before launch.
+- **LAUNCH BLOCKER: the CDN replaces the check page's referrer policy.** The app sends
+  `Referrer-Policy: no-referrer` for `/verify`, but the CDN's response headers policy sets
+  `strict-origin-when-cross-origin` with `override = true`, so CloudFront replaces it. Other sites
+  still get the origin only, but a request to our own host can carry the full address, code
+  included. The page's `<meta name="referrer">` asks for `no-referrer` too, but does not cover a
+  request the browser starts before reading it. Fix: `override = false` on `referrer_policy`, which
+  keeps a policy the app sent and adds the default where there is none. Every page that sets its own
+  policy needs this, the admissions tracking page included.
+- **Certificate codes in WAF request samples.** The web ACL has `sampled_requests_enabled = true` on
+  every rule, and the WAF is on in production. A sample shows a request's address, query string
+  included, for about three hours to anyone who can read samples in the AWS account. Before the
+  first school issues certificates, limit who has `wafv2:GetSampledRequests`, or turn samples off.
+- **Certificate codes in the CDN's access log.** CloudFront's standard log records query strings, so
+  it would hold the codes of checked certificates
+  ([ADR-0050](decisions/0050-public-certificate-check.md)). It is off until
+  `cloudfront_log_bucket_domain_name` is set. Before setting it, give the bucket a short retention
+  and few readers, or use a log format without the query string.
+- **Certificate codes in PostgreSQL's slow-statement log.** A code lookup slower than
+  `log_min_duration_statement` is logged with its code. The lookup uses a unique index, so this
+  should be rare. The code is part of the logged statement's text, so limit who can read the
+  database log before the first school issues certificates.
+- **Certificate codes in gunicorn's error log.** When a worker is stopped for running past its
+  timeout, gunicorn logs the full URL of the request it was serving, query string included. A code
+  check is short, so this should be rare. Before the first school issues certificates, limit who can
+  read the API's log, or remove the query string with a `logger_class` of our own.
+- **The public check refuses a suspended school's own session.** A browser with a Django session for
+  a suspended school's user gets 403 `tenant_suspended` on every code, because `TenantMiddleware`
+  runs first. Its `EXEMPT_PREFIXES` lists `/api/v1/public/` but nothing reads it. The list also
+  names `/api/v1/auth/`, so using it as it stands would change sign-in for suspended schools. Decide
+  what sign-in should do, then use the list or delete it. The `/verify` page sends no cookies, so its
+  readers are not affected; only someone who opens the API address itself is.
+- **A signature lost after issue.** The template's signature file is read when the template is saved
+  and activated, and again at issue. If it is lost between the issue and the render, the PDF cannot
+  be made, `:render` fails each time, and a duplicate is refused. An issued certificate keeps its
+  template version, so a new version does not help. The only way out is to revoke it and issue a new
+  document from a corrected template. Add a way to replace the file when a school reports one.
+- **Birthday cards** ([`03-modules/certificates-documents.md`](03-modules/certificates-documents.md) §7.3).
+  The module doc marks them a recommendation, not a confirmed requirement. The `birthday_card`
+  template category and the `delivered` document status are left out of the tables, because
+  nothing would set them. Building the cards means adding both, with a migration, and settling
+  the open questions in that doc's §19 first.
+- **Certificate footer in the template's language.** The serial number, issue date and "Duplicate
+  of" labels print in English, and dates print as `2026-12-22`, in every language. Revisit when a
+  school issues certificates in Urdu or Arabic: the labels then need translations per language.
+- **Opening a stored signature image.** `certificates.signature` files are module-gated, so
+  `/files/{id}` refuses them, and this module has no download route of its own. The image shows
+  only in `:preview`, to a holder of `certificates.template.update`. Add a route when the template
+  editor needs a thumbnail.
+- **A time limit of its own for a certificate preview.** Sizes in a template's styles are limited on
+  save, and the job that makes issued PDFs has a time limit
+  ([ADR-0049](decisions/0049-school-written-templates-are-untrusted-html.md)). A `:preview` still
+  renders inside the request, stopped only by gunicorn's default 30-second worker timeout, which
+  kills one of three workers. Move it to a job when a preview timeout appears in the logs.
+- **Restarting a bulk certificate job.** Nothing restarts a job. One that breaks part-way fails and
+  says how many drafts it made; a worker killed outright leaves it `running` and says nothing.
+  Sending `:bulk-generate` again is a new job, which makes a second draft for anyone who already
+  has one. The code would let the same job run again without second drafts, so add a restart, or a
+  sweep for lost jobs, in `core/jobs`, where every module needs it.
+- **One notice for a bulk submission.** Submitting 100 certificates sends their approver 100
+  notices, because `core.notifications` has one source record per notice. Group them when it can.
+- **An "issued" notice lost while the queue is down.** If the broker cannot be reached just after a
+  certificate's PDF is stored, the PDF is kept but nobody is told, and `:render` refuses because
+  the PDF exists. Add a sweep that queues `notify_certificate_issued` for stored PDFs without a
+  notice when a school reports a missing one.
+- **HR leave looks up each possible approver separately.** `hr_leave/leave_requests/eligibility.py`
+  reads one candidate's roles and scopes at a time, so its cost grows with the number of approvers.
+  Certificates load them together with `core.approvals.approvers.approvers_for`; use it in HR leave
+  when a school has dozens of approvers.
+- **Bulk approve holds its row locks until the request ends.** Each certificate is decided in a
+  savepoint, but the request is one transaction, so the first of 100 documents stays locked until
+  the last is decided, and another decision on it waits. Move it to a job if that wait shows in the
+  request times.
+- **A report export outlives a narrower scope for up to 24 hours.** The file keeps the rows its
+  requester could read when it was made. If their campus or section changes within the 24 hours it
+  can be downloaded, they can still get those rows; losing the report's key closes it at once.
+  Compare the scope at download with the scope at export if a school needs it closed sooner.
+- **Deleting old report exports from storage.** After 24 hours nobody can download an export, but
+  its stored file and its `files` row stay for good. Add a retention sweep in `core/files` that
+  deletes the files of a purpose after its period.
+- **Limits for large report exports.** A CSV or Excel export has no row cap, its task has no time
+  limit, and the pending-ageing report takes no date range, so one large school can hold a `bulk`
+  worker and its memory for a long time. HR, attendance, fees and exam reports export the same way,
+  so add the cap and the time limit in one shared place (`core/exports`), not in each module.
+- **A lower limit for one slow certificate.** A template within the style limits can still take a
+  `bulk` worker up to the whole 30-minute limit of a render job for a single certificate, and
+  `:render` can ask for it again. Give jobs with one certificate a lower limit, or cap the pages of
+  a certificate.
+- **The dashboard cannot read a feature flag.** "Draft with AI" shows until the first
+  `module_disabled` refusal, even at a school that has it switched off. Add the school's resolved
+  features to an endpoint the dashboard already reads, such as `/auth/me`, and hide the control from
+  the start.
+- **No warning before leaving with unsaved changes.** No dashboard screen warns, so a link or a
+  reload drops what was typed in the template editor. Add one shared guard for every long form.
+  The same text is dropped without a word when a colleague activates, deactivates or removes the
+  draft while it is being edited; say why, and let the user copy what they typed.
+- **Two saves of one draft at the same moment.** The editor notices a colleague's change only when it
+  reads the draft again, so a save made before that still replaces it. Send the `updated_at` the form
+  was filled from with the `PATCH`, and refuse it when the stored one is later.
+- **Reading documents with AI (AI-CRT-01 and AI-CRT-03).** Summarising an uploaded document and
+  extracting the fields of a scanned certificate both need a file in the prompt, and the AI gateway
+  accepts text only. Build them once it accepts files.
+- **A fee for a certificate request.** Whether a school may charge one is still an open question (§19
+  of the module doc). It would be an invoice through fees-finance.
+- **Cryptographic signing of the PDF.** A certificate is proved by its public check, not by a
+  signature inside the file. Add signing when an authority asks for a signed PDF.
+- **Webhooks for `certificate.*` events.** The spec names `certificate.requested`,
+  `certificate.issued` and `certificate.revoked`, but the platform has nothing that sends webhooks.
+  Add them with the first emitter.
+- **One print file for a bulk issue.** `:bulk-issue` makes a PDF per certificate, and each is
+  downloaded alone. Add a merged file when an office prints a whole class at a time.
+- **Staff downloading their own letters.** HR hands a staff letter over. The portal serves students
+  and guardians only, and notices carry no attachments.
+- **Certificates for a leaver whose portal account is closed.** They cannot sign in to download, so
+  the office hands the PDF over.
+- **Exam results on a certificate.** Grades and conduct are typed as manual fields. If a school wants
+  them filled in, read examinations' `visible_results` (published and not withheld).
+- **A rich-text template editor.** The wording is edited as HTML, because `packages/ui` has no
+  rich-text editor. Starter templates cover the common certificates.
+- **Certificate PDFs in a school's storage quota.** `create_ready_file` skips `check_quota` for every
+  module, so files the platform makes are not counted before they are stored. Fix it in
+  `core/files`, not here.
+- **A live test of a portal certificate request.** `e2e/tests/live/certificates.spec.ts` starts from
+  the office. A request made by a guardian or student is covered by the backend tests and the mocked
+  browser tests only. Add a live journey: request in the portal, complete in the office, issue, then
+  download in the portal.
+- **An expiry date when issuing several certificates.** `:bulk-issue` takes `ids` only, so each
+  certificate it issues never expires. The dialog says so and points to issuing one document by
+  itself. Add an optional `expires_at` to the endpoint, refused per document where the template is
+  `one_per_session`, then offer the date in the dialog.
+- **An "Expired" filter in the certificate registry.** The API stores `issued` and `revoked` only, so
+  the status filter offers those two and an expired certificate is listed under "Issued" with an
+  "Expired" badge. Add a filter on `expires_at` to `/issued-certificates`, then the option.
+- **An expired certificate in the issuance report.** The report sends the stored status only, so an
+  expired certificate says "Issued" there, on screen and in the exported file. The dashboard shows
+  that badge in grey, not green. Send `expires_at` (or the status in effect) from
+  `reports/builders.py`, then show "Expired" as the registry does.
+- **Large attendance, exam and HR reports are built again by a reconnect.** Their `GET` starts a job
+  when the report is too large to show, and React Query repeats a stale read. The certificate
+  reports keep a job's answer until "Run report" (`staleTime` in `certificate-report.tsx`). Do the
+  same on the other three screens.
+- **Attendance, exam, fee and admission reports still offer a PDF that can't be made.** A PDF holds
+  2,000 rows, but these reports become a file, or are refused, from 1,000 rows, and the answer
+  doesn't say how many rows there are. So the dashboard can't tell when Export PDF will fail. Send
+  the row count (or an "over the PDF limit" flag) with that answer, then pass `exceedsPdfLimit`.
+
 - **A maintenance cost cannot be sent to finance again.** If finance rejects the expense, or was off when the work was completed, an accountant enters the expense by hand, because completed work is final. Revisit when a school asks to correct a completed job.
 - **No bill attached to a maintenance cost.** The expense reaches finance without a receipt file. Add an upload to the completion form when approvers ask to see the workshop's bill.
 
@@ -2990,20 +3150,161 @@ Decided in the plan (`docs/superpowers/plans/2026-12-25-transport.md`):
 
 - **Invoice OCR (`AI-INV-02`).** The AI gateway accepts text only. Reading a supplier invoice needs
   a document-intake path that other modules can share, so it gets its own pull request.
-- **Emailing purchase orders to suppliers.** The PDF will be downloadable; the school sends it.
+- **Emailing purchase orders to suppliers.** The PDF is downloadable; the school sends it.
 - **Depreciation.** `asset_categories.depreciation_rate` is stored, but nothing computes or posts it.
   The specification puts this in fees-finance phase 2.
 - **Stock expiry dates.** Quantities are tracked per item, not per batch, so there is no date to warn on.
 - **Turning a stock request into a purchase order.** The store keeper drafts the order by hand.
 - **Barcodes.** Asset labels will carry a QR code only.
 - **Printed handover and receipt slips.** The assignment and receipt records hold the same facts.
-- **More than one document per asset.** An asset will hold one photo.
-- **Outgoing webhooks for inventory events.** `inventory.stock.low`, `inventory.po.approved` and
+- **One sentence in the exit code to correct.** The docstring of `clearance_blockers`
+  (`staff_management/staff/services/exit.py`) says library registers a check and assets have none.
+  The file is a copy of library's, kept identical so both stacks merge cleanly. Whichever stack
+  merges second corrects it.
+- **More than one document per asset.** An asset holds one photo.
+- **Who reported a fault.** The maintenance API returns the reporter's id and no name, so the screen
+  shows the description alone.
+- **The supplier while completing maintenance.** `:complete` takes no supplier. The keeper sets it with
+  "Edit" first, because finance gets the expense in the supplier's name.
+- **Outgoing webhooks for inventory events.** `inventory.stock.low`, `inventory.po-decision` and
   `inventory.asset.assigned` will be sent as notifications only.
-- **The academic calendar in the reorder insight.** `AI-INV-01` will use movement history alone.
+- **The academic calendar in the reorder insight.** `AI-INV-01` uses movement history alone.
+- **One shared `detector_enabled`.** Inventory's `features.py` holds its own copy of HR leave's check
+  that the gateway flag and a detector's flag are both on. Move it to `core/ai/features.py` once both
+  modules are on `main`.
 - **Blocking a room's removal while assets are assigned to it.** Needs a check in the timetable
   module, which owns room deletion.
 - **Moving HR's callers to the shared scope helper.** `scope_reaches_campus` in
   `core/rbac/permissions.py` follows the rule in HR leave's `leave_requests/eligibility.py`. HR's
   own copy moves over once both are on `main`.
+- **HR leave on the shared own-or-campus reader.** `own_or_wider_scope` in `core/rbac/permissions.py`
+  gives stock requests the rule HR leave's `leave_balances/viewset.py` writes by hand. HR can adopt
+  it once both are on `main`.
+- **Declining a stock request without an approver.** While a school has approval off, a store keeper
+  cannot decline a request. An approver can reject it, or the requester can cancel it.
+- **Closing a partly issued stock request.** One that nobody will complete stays `partially_issued`.
+  Purchase orders have `closed_short` for the same case. An approved request whose requester
+  has left is stuck the same way: nothing can be issued to them, and only they could cancel it.
+- **Correcting a purchase receipt.** A receipt cannot be changed or reversed. A wrong quantity is put
+  right with a stock adjustment or an asset disposal, and the order keeps the quantity as received.
+- **Removing a supplier invoice.** No route deletes one entered by mistake. It can be corrected while
+  finance has no live expense for it, but its order stays as it is and its amount still counts as billed.
+- **A rename behind an open order page.** Renaming a supplier or a stock item does not change the
+  version of an order that names it, so a user with an old page is not told: an approver for the
+  supplier, a keeper for an item of a draft. A submitted order keeps its own copy of the item names.
+- **Two keepers editing one draft order.** The edit sends no version, so the last save wins. It can
+  follow ADR-0051 as the order's actions do.
+- **An expense category only a purchase order names.** Finance can delete it, because
+  `assert_expense_category_may_be_deleted` (`fees_finance/services.py`) looks at expenses and budgets
+  only. A draft then needs another category before it is submitted, and a later order
+  one on each of its invoices.
+- **Invoice lines.** A supplier invoice bills an order as a whole. The three-way match shows billing as
+  a total, not per order line.
+- **An Idempotency-Key on `POST /stock-requests` and `POST /stock-adjustments`.** Neither takes one,
+  so a retry after a lost answer can create a second one. Both wait for a person before stock moves,
+  and the lists are read again after a failure, so the first one shows.
+- **A stock move that arrives very late.** After a lost answer the user may close the dialog, and the
+  next one starts from a new read of the balance. If the first request reaches the server only after
+  that read, an issue, a return or a transfer can be stored twice. Keeping the key across dialogs
+  would close this. The issue of a stock request is safe: it names the version it was typed over, so
+  the later of the two is refused.
+- **An `Idempotency-Key` on `POST /stock-items`, `POST /assets` and `POST /asset-maintenance`.** After
+  a lost answer, saving again can add a second record: an item with its opening stock (only a SKU stops
+  it), an asset (only a typed tag stops it) or a scheduled maintenance record. Each form warns and the
+  lists are read again.
+- **Dialogs that still close from `onSuccess`.** `useFormDialogSubmit` and `useConfirmAction` take a
+  `close` that a late answer cannot reach. The inventory dialogs and the fees `ReasonDialog` use it.
+  The others across the dashboard still close from `onSuccess`, so a late answer can close a dialog
+  opened since. `SectionToolbar` guards its own; screens that hold their own open state (for
+  example curriculum, campaigns, enquiries, website pages, exams) do not.
+- **Focus after a dialog closes.** The desktop `Dialog` in `packages/ui` gives focus back to its trigger,
+  and dialogs opened by state have none, so focus falls to the page. This follows from the code of
+  `@radix-ui/react-dialog`; it was not tried in a browser. It concerns every such dialog in the
+  dashboard: fix it once in `packages/ui/src/components/dialog.tsx`, through `onCloseAutoFocus`.
+- **Names made only of zero-width characters.** Python's `strip()` keeps U+200B, so a supplier, an asset
+  or a stock item can be saved with a name nobody can see, and "Pens" with one added counts as another
+  name. Refuse or remove such characters in one shared serializer field.
+- **Fonts for Urdu, Arabic and emoji in PDFs (not verified).** `apps/api/Dockerfile` installs the
+  WeasyPrint libraries and no font package, and the PDFs ask for `sans-serif`. Such text may print as
+  empty boxes in order PDFs, asset labels, report exports and other modules' PDFs (ID cards). To check:
+  render one PDF with an Urdu name inside the built production image. If it fails, add a font package.
+- **A version check on stock counts.** `PATCH /inventory-stock-audits/{id}/items` replaces a count whatever it
+  was. The dashboard reads the sheet just before it saves and asks when a count has changed, so only
+  two saves within the same moment can still replace each other. The API would need the count that
+  each line was typed over.
+- **The signed-in user's staff id.** `GET /auth/me` does not return it, so the requests screen reads
+  it from the user's latest request to hide Approve on their own.
+- **Stock counts of more than 2,000 items.** The sheet lists the first 2,000 and tells the user to
+  count by category.
+- **A shrinkage trend.** The stock count differences report covers one period at a time. Nothing charts
+  it across audits.
+- **Other pending adjustments on the approver's screen.** An adjustment requested between a count
+  and the audit's close can remove the same loss twice. The approval screen, in the dashboard stock
+  PR, shows the other pending adjustments on the item.
+- **Who entered a count.** It is not recorded, and that person is not barred from approving the
+  difference when a custom role holds both keys. No default role holds both.
+- **Suppliers in the asset import.** The file has no supplier column; the supplier is chosen on the
+  asset afterwards.
+- **A unit edited while a form is open.** A request, adjustment or count typed against `box` is
+  stored as `pcs` when the keeper changes the unit before it is sent. The body would have to name
+  the unit or the version of the item.
+- **Hidden campus and class relations in other modules.** `student_management` and `examinations`
+  have foreign keys with `related_name="+"`, so the delete guard of a campus, class, section or
+  subject misses their rows (lesson L212).
+- **NUL characters in the other CSV imports.** Only the asset import refuses them on the cell. The
+  students, staff, admissions, attendance and examinations imports are unchecked.
 - **Removing the "Store - Admin" demo menu.** It goes when the inventory screens replace it.
+- **Typed report totals.** `meta.totals` has no type in the contract, for these reports as for the
+  admissions ones. Type it for all report modules together.
+- **The insight rules in the dashboard.** The API does not send the numbers its insights use (90 days of
+  use, 30 days of supply, 3 repairs in 12 months), so the dashboard's explanation repeats them in
+  `inventory-insights-constant.ts`. Send them in `meta`.
+- **A lost answer to an export.** A repeated `Idempotency-Key` answers 409 without the first job's id.
+  When the server had accepted the first request, the retry shows a conflict and the next click starts
+  a new export. Return the first job instead.
+- **Starting an order from the reorder insight.** It only advises; the store keeper drafts the order.
+- **The reorder insight on a large school.** It sorts by calculated values before it takes a page, so
+  the figures of every active item are worked out for each request. Measure it with a large catalog.
+- **Negative numbers in the platform export.** `apps/platform_admin/export/services.py` still puts an
+  apostrophe before a negative number. `core/exports` leaves numbers as they are.
+- **Decimal columns stored as text in XLSX exports.** `core/exports` writes whole numbers and `Decimal`
+  values as numbers and everything else as text. Floating-point columns stay text, so a spreadsheet
+  SUM skips them: attendance's average late minutes and examinations' average uses.
+- **An unchecked key in the admissions export.** `apps/api/apps/admissions/reports/viewset.py` stores an
+  optional `Idempotency-Key` without a length check, and the column holds 64 characters. Inventory's
+  `optional_request_key` has the check.
+- **Who recorded a stock movement.** The ledger names who received or returned the stock. The API sends
+  `created_by` as an id alone, so showing the recorder needs a name on `GET /stock-movements`.
+- **An exact SKU filter on stock items.** The transfer dialog searches by SKU text, reads one page of
+  100 and keeps the exact matches. An exact `sku` filter on `GET /stock-items` would replace that and
+  the notice that the search was cut short.
+- **An asset's purchase order number and who disposed of it.** The API sends only their ids, so the
+  asset page says "Received on a purchase order" and shows a disposal's date and reason. The
+  sentence links to the order for a user who can open it.
+- **Shared pickers in feature folders.** The staff picker uses `PickerPopover` and `RemovableChip`
+  from `features/communication/messages`. Move them to `components/` with `RowIconButton`.
+- **`ReasonDialog` belongs in `components/`.** The asset actions, the fault report and the purchase
+  order page import it from `features/fees/shared`. Move it with the shared pickers. The order page
+  also imports the expense labels from fees and `PortalDownloadButton` from the portal.
+- **Expense categories on purchase orders need `fees.expense.view`.** A store keeper without it cannot
+  choose a category, so an invoice is refused when neither the order nor the settings has one. A
+  names-only category list under an inventory key would fix it.
+- **An idempotency key for order drafts and supplier invoices.** Neither create route takes one. A
+  second Save after a lost answer can write a second draft. An invoice is found by its number instead,
+  but only while its form stays open.
+- **A version check on order drafts.** `PATCH /purchase-orders/{id}` replaces every line whatever they
+  were. The form holds Save once it has read another user's lines, but a change it never read is
+  undone. Send the draft's `updated_at` (or an `If-Match` header) and refuse the update when the
+  order has changed since.
+- **The warning about a lost delivery ends when the user leaves the order page.** The page reads the
+  order again, so its form starts from what is still owed, and the server refuses a late first
+  delivery once another one is in. Only the hint to check Deliveries is lost.
+- **Three checkbox lists.** `features/inventory/shared/checklist-field.tsx` does what the private
+  copies in `features/admissions/campaigns/campaign-target-fields.tsx` and
+  `features/communication/audience/audience-fields.tsx` do. Move one to `components/` and use it in all.
+- **A grid column title sorts and also opens the column menu.** `DataGridColumnHeader`
+  (`packages/ui`) gives its menu trigger a click handler of its own. In a browser the opening menu
+  swallows that click; where it does not (jsdom), "Sort ascending" then clears the sort. The trigger
+  should only open the menu, for every table at once.
+- **`RowIconButton` belongs in `components/`.** The inventory lists import it from
+  `features/admissions/row-icon-button.tsx`. Move it once no admissions branch is open.

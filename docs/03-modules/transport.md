@@ -171,7 +171,7 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md).
 - `GET/POST/PATCH /api/v1/drivers` — filters: `status`, `transport_role`, `campus_id`, `license_expiry__lte`
 - `GET/POST/PATCH/DELETE /api/v1/routes` · `GET/POST /api/v1/routes/{id}/route-stops` · `GET/PATCH/DELETE /api/v1/routes/{id}/route-stops/{stop_id}` · `POST /api/v1/routes/{id}:reorder-stops` · `POST /api/v1/routes/{id}:allocate` (vehicle, driver and attendant; audited) · `POST /api/v1/routes/{id}:report-delay` (`Idempotency-Key` required) — route filters: `status`, `shift`, `campus_id`, `vehicle_id`
 - `POST /api/v1/students/{id}:assign-transport` · `POST /api/v1/student-transport-assignments:bulk-assign` · `GET /api/v1/student-transport-assignments` · `GET/DELETE /api/v1/student-transport-assignments/{id}` · `POST /api/v1/student-transport-assignments/{id}:end` · `:approve` · `:reject` — filters: `riding_on` (a date), `route_id`, `stop_id`, `student_id`, `academic_session_id`, `status`
-- `GET/POST/PATCH /api/v1/vehicle-maintenance` · `POST /api/v1/vehicle-maintenance/{id}:start` · `POST /api/v1/vehicle-maintenance/{id}:complete` (submits the expense; `Idempotency-Key` required) · `POST /api/v1/vehicle-maintenance/{id}:cancel` · `POST /api/v1/vehicle-maintenance/{id}:correct-odometer` · `GET /api/v1/vehicle-maintenance/expense-categories` — filters: `status`, `maintenance_type`, `vehicle_id`, `campus_id`, `next_due_on__lte`, `performed_on__gte`, `performed_on__lte`
+- `GET/POST/PATCH /api/v1/vehicle-maintenance` · `POST /api/v1/vehicle-maintenance/{id}:start` · `POST /api/v1/vehicle-maintenance/{id}:complete` (submits the expense; `Idempotency-Key` required) · `POST /api/v1/vehicle-maintenance/{id}:cancel` · `POST /api/v1/vehicle-maintenance/{id}:correct-odometer` · `GET /api/v1/vehicle-maintenance/expense-categories` — filters: `status`, `maintenance_type`, `vehicle_id`, `campus_id`, `due_by`, `performed_on__gte`, `performed_on__lte`
 - `GET/PATCH /api/v1/transport-settings` · `GET /api/v1/transport-settings/fee-heads` and `/expense-categories` (the active transport heads and expense categories the settings form offers)
 - `GET /api/v1/routes/{id}/manifest?shift=&date=&format=json|pdf` (drivers and attendants: own route only)
 - `GET /api/v1/transport-reports/{kind}` · `POST /api/v1/transport-reports/{kind}:export` (CSV, XLSX or PDF; 202 + job) · `POST /api/v1/transport-reports/exports/{job_id}:download` (the requester only) — kinds: `fleet-register`, `route-utilization`, `maintenance-cost`, `billing-reconciliation`; filters: `campus`, `status`, `on`, `start_date`, `end_date`
@@ -241,8 +241,8 @@ Plan: [`2026-12-25-transport.md`](../superpowers/plans/2026-12-25-transport.md).
 - **`:allocate`** sets the vehicle, driver and attendant. A null clears a slot, and one left out stays as it is.
   - Only a slot that changes is checked: the vehicle must be active, the driver must have the `driver` role, and both people must be available today.
   - One vehicle or driver may serve several routes, for consecutive runs.
-  - Vehicle and crew ids resolve within what the caller may read.
-- **`uncovered_reasons`** on every route says why it cannot run today, such as `no_vehicle` or `driver_on_leave`. An inactive route has none.
+  - Vehicle and crew ids resolve within what the caller may read, checked again under the lock. The row a slot already holds may always be sent back.
+- **`uncovered_reasons`** on every route says why it cannot run today, such as `no_vehicle` or `driver_on_leave`. An inactive route has none. A reader who may not open the driver's record, such as the route's own crew, gets `driver_unavailable` for every reason about the driver.
 
 ### Built (PR C: assignments)
 
@@ -261,7 +261,7 @@ Plan: [`2026-12-25-transport.md`](../superpowers/plans/2026-12-25-transport.md).
   - **Approving checks again** that the route is active and serves the student's campus, and that the student is still enrolled (422). Rejecting is always possible.
   - An approver who may not change the old ride's route cannot approve the replacement (409).
 - **`:end`** sets the last day. An ended ride can only be cut shorter. **`DELETE`** removes a ride entered by mistake and tells nobody.
-- **In use.** A stop or route with a ride or request that is not over cannot be deleted (409).
+- **In use.** A stop or route with a ride or request that is not over cannot be deleted (409), and the route cannot be switched off either. The rides of a deleted route can still be ended earlier or removed.
 - **Who sees which ride** (`narrow_assignments`). Families see their own, by the portal-access rules of student-management, without `decision_note` or `created_by`. A driver or attendant sees their own routes' riders. Holders of `transport.route.update`, `transport.assignment.assign` or `transport.assignment.approve` see every ride within that key's scope.
 - **Leaving the school** (withdrawal, outgoing transfer, graduation or deletion) makes today the last day, even of a ride already ended for a later date. A ride that has not started is removed and a pending request is rejected. Transport never blocks a withdrawal, and an inter-campus transfer keeps the ride.
 - **Notices** go out after the change commits, so a failed one never undoes it. Guardians need portal access and `receives_communications`. Renaming a route or stop, or changing a fee, sends nothing.
@@ -272,14 +272,14 @@ Plan: [`2026-12-25-transport.md`](../superpowers/plans/2026-12-25-transport.md).
 ### Built (PR D: billing)
 
 - **`transport/billing.py`** works out what a month of riding costs. It makes no queries.
-  - `month_amounts` prices each of a student's rides in one month. `daily` charges the days ridden out of the days in the month, both ends included, with the month cut to the session's dates. `full_month` charges the earliest ride in full and the others nothing.
+  - `month_amounts` prices each of a student's rides in one month. `daily` charges the days ridden out of the days in the month, both ends included, with the month cut to the session's dates. The total is rounded once, so rides at one price add up to that price. `full_month` charges the earliest ride in full and the others nothing.
   - `settle_month` makes the whole decision for one student and month: what each ride is charged now. Its rules are in [ADR-0052](../decisions/0052-student-charges.md), and `test_settle_month.py` checks them over short sequences of runs, route changes, cancellations and waivers. `charges.py` only gathers its inputs.
 - **Finance's side**: `student_charges`, the hook in the invoice run, waiving and billing one student now ([`fees-finance.md`](fees-finance.md) §20 "Built (student charges)", [ADR-0052](../decisions/0052-student-charges.md)).
 - **`transport/charges.py`** is transport's charge source, called by every invoice run and by `:invoice-charges`. It raises one charge per ride and month, billed as the line `Transport: <route>, <month>`.
   - Nothing is billed while `module.transport` is off, or while the fee head is unset, inactive or deleted. A charge left pending by a cancelled invoice then stays pending.
-  - No month before `billing_starts_on` is charged: not in a run, not caught up, not by `:invoice-charges`. Moving it back lets the next run catch up the months between for rides newer than those months' invoices, and `:invoice-charges` with `through` in the month bills the others; moving it forward cancels pending charges from before it. While it is null (a head chosen before the setting existed), only the run's own months are billed.
+  - No month before `billing_starts_on` is charged: not in a run, not caught up, not by `:invoice-charges`. Moving it back lets the next run catch up the months between for rides newer than every invoice of those months and later ones, and `:invoice-charges` with `through` in the month bills the others; moving it forward cancels pending charges from before it. While it is null (a head chosen before the setting existed), only the run's own months are billed.
   - The price is the pickup stop's fee, else the route's, read during the run and stored on the charge. No price means no charge.
-  - A run bills its own months. It also bills an earlier month the student was invoiced for before the ride became active (`activated_at`). So a ride assigned or approved after the invoice is caught up. A fee set late is not back-billed, and a month the school never invoiced is not billed. A charge released by a cancelled invoice is still due, even if another invoice for its month came later.
+  - A run bills its own months. It also bills an earlier invoiced month, if no invoice of that month or a later one is newer than the ride (`activated_at`). So a ride assigned or approved after the invoice is caught up, once. A fee set late is not back-billed, a new `part_month` does not reopen a settled month, and a month the school never invoiced is not billed. A charge released by a cancelled invoice is still due, even if another invoice for its month came later.
   - A month is never billed above what its rides add up to. A ride already charged counts at its stored price, and a waived charge counts as charged. A route change after the invoice bills only the difference. If the first invoice is then cancelled and run again, it bills the rest of the month.
   - A ride whose days are already paid for by another ride's charge is stored as a `covered` charge of zero, at that day's price. It is billed later only if that charge is released or removed.
   - Only rides that are not `pending` or `rejected` are billed, by their dates. An active ride is billed while a request to replace it waits. A pending charge of a removed ride is canceled by the next run or `:invoice-charges` for that student.
@@ -321,9 +321,9 @@ Plan: [`2026-12-25-transport.md`](../superpowers/plans/2026-12-25-transport.md).
 
 ### Built (PR E: notices)
 
-- **`transport_daily_notices`** (`transport/reminders.py`) runs once a day at 00:30 UTC, 05:30 in Pakistan, for every school with `module.transport` on. One failed notice is logged and stays due; the rest still go out.
+- **`transport_daily_notices`** (`transport/reminders.py`) runs every hour and acts on a school once a day, at 05:30 in its own time zone, before the morning run (`NOTICE_HOUR`). It covers every school with `module.transport` on. One failed notice is logged and stays due; the rest still go out.
   - **Papers.** Insurance and fitness of vehicles not retired, and licences of active drivers who have not left, are told at 30 and 7 days. A missed night catches up: the 30-day reminder is sent until 7 days are left. A new date starts again.
-  - **Maintenance** is due from `next_due_on` of the latest completed job of each vehicle and type, and told once (`due_notified_for`). A later job without a next date therefore ends the reminders. Retired vehicles are skipped.
+  - **Maintenance** is due from `next_due_on` of the latest completed job of each vehicle and type, and told once (`due_notified_for`). A later job without a next date therefore ends the reminders. Retired vehicles are skipped. The list's `due_by` filter uses the same rule (`maintenance/due.py`).
   - **Uncovered routes** are told once a day, with the same reasons as `uncovered_reasons`, and only when somebody rides the route that day.
     - A route is skipped on a day its campus is closed: a weekly day off, a school holiday or a holiday of that campus (`school_organization/calendar.py`). A route with no campus is skipped only when the whole school is closed, because it may still serve the campuses that are open.
   - A notice nobody can receive is not marked as sent, so it goes out once someone holds the key.
@@ -371,16 +371,18 @@ The first state that applies is shown:
   - An insurance or fitness date is marked "Expired" after it passes and "Due soon" in the 30 days before. A retired vehicle's dates are not marked.
   - The form uploads the registration and insurance documents. Each downloads from the row through its own route, for a viewer too.
   - The campus select in the vehicle and route forms offers the active campuses, plus the record's own when that one is inactive.
+  - Editing a vehicle, driver, route or stop sends only the fields that changed, so it cannot undo someone else's change to another field. Save stays off until something changes.
   - Retire asks for a confirm. A retired vehicle has no Edit or Retire button.
 - **`/transport/drivers`** registers a staff member as a driver, conductor or attendant, and edits the record. The staff member cannot be changed afterwards; a record is made inactive, never deleted.
   - "Licence due or expired" lists active records unless a status is also chosen, as an inactive record's date is not marked.
 - **`/transport/routes`** shows each route's vehicle, seats taken (`rider_count` of its vehicle's capacity, or the count alone with no vehicle), driver and cover: "Covered", or one badge for each of its `uncovered_reasons`. An inactive route shows no cover.
 - **`/transport/routes/{id}`** shows one route with its stops.
   - Stops are reordered by dragging (pointer or keyboard) or with the up and down buttons. Each move sends the whole order; a refused move puts the previous order back and says why. A move button that cannot be used is `aria-disabled`, so it keeps the keyboard focus after a move.
+  - When reading the stops again fails, the ones already on screen stay.
   - A stop's `warnings` show on its row after a save and never block one.
   - "Allocate vehicle and crew" sends only the slots that changed, null for a cleared one. A refusal shows under the slot it names.
   - Without `transport.route.update` there is no write control, and the list holds only the viewer's own routes.
-- **`/transport/settings`** sends only what changed. The approval rule is locked without `school.settings.update`.
+- **`/transport/settings`** sends only what changed. When the settings are read again, fields not being edited take the new values. The approval rule is locked without `school.settings.update`.
 - **Refusals.** A 403 on a record shared by every campus, and a 409 for a duplicate, show the server's own sentence. The client cannot tell in advance: `/auth/me` does not say which campuses a role covers.
 
 ### Built (PR G: dashboard riders)
@@ -408,10 +410,11 @@ The first state that applies is shown:
 - **`/transport/my-route`** ("My route") is where a driver or attendant lands. It shows to a holder of `transport.route.view` who holds neither `transport.route.update` nor `transport.report.view`, because those see every route.
   - Each route they run has its cover, its vehicle and today's riders in stop order, with a link that dials the emergency contact. A route with two runs has a Morning/Afternoon choice; it opens on the next one.
   - The date is left out of the request, so the server uses the school's own today. The run and the phone numbers are never put in the URL.
+  - Coming back to a page left open reads the routes and riders again. The run follows the clock, unless one was picked that day.
   - When a refresh loses the connection, the riders already on screen stay.
 - **Report delay** (`transport.trip-alert.create`) asks the run, the minutes and the reason. One `Idempotency-Key` covers double taps and retries. When nobody rides, it says that no message was sent.
 - **The route page** has a riders PDF for each run, for anyone who may open the route, and Report delay for a holder of its key. A transport manager reports a delay from here.
-- **`/transport/maintenance`** (`transport.maintenance.view`) lists the work on every vehicle, by vehicle, campus, type, status, due date and the dates it was done.
+- **`/transport/maintenance`** (`transport.maintenance.view`) lists the work on every vehicle, by vehicle, campus, type, status, due date and the dates it was done. "Due within 30 days or late" (`due_by`) leaves out work that was done again since, and retired vehicles.
   - An open job can be edited, started, completed or cancelled. Completed work allows one change: its odometer reading.
   - Complete asks for the tax, payment method and expense category only when there is a cost and finance is on. It then says whether the cost went to finance.
   - With finance off, the cost is kept on the job and the form says so. With finance on but no active expense category, finance would refuse any cost, so the form asks for a category to be added there first and takes no cost until then. Completing without a cost still works.

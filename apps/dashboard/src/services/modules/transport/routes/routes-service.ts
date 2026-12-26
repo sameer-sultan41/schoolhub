@@ -14,6 +14,7 @@ import type {
   RouteManifest,
   RouteRecord,
   RoutesQuery,
+  RouteUpdateInput,
   TripShift,
 } from "./routes-type";
 
@@ -44,7 +45,7 @@ export async function createRoute(input: RouteInput): Promise<RouteRecord> {
   return data;
 }
 
-export async function updateRoute(id: string, input: RouteInput): Promise<RouteRecord> {
+export async function updateRoute(id: string, input: RouteUpdateInput): Promise<RouteRecord> {
   const { data } = await apiClient.patch<RouteRecord>(endpoints.transportRoutes.detail(id), input);
   return data;
 }

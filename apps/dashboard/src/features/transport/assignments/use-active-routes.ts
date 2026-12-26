@@ -8,10 +8,14 @@ import { ROUTES_OPTIONS_RESOURCE } from "@/services/modules/transport/routes/rou
 import { TRANSPORT_QUERY_MODULE } from "@/services/shared/transport";
 
 /** Every active route, for the rider list's filter and the ride forms. */
-export function useActiveRoutes({ enabled = true }: { enabled?: boolean } = {}) {
+export function useActiveRoutes({
+  enabled = true,
+  refetchOnWindowFocus = false,
+}: { enabled?: boolean; refetchOnWindowFocus?: boolean } = {}) {
   return useQuery({
     queryKey: queryKeys.list(TRANSPORT_QUERY_MODULE, ROUTES_OPTIONS_RESOURCE),
     queryFn: () => Services.transportRoutes.fetchActiveRoutes(),
     enabled,
+    refetchOnWindowFocus,
   });
 }

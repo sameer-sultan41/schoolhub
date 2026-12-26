@@ -51,6 +51,8 @@ function jobRecord(
   return {
     id,
     job_type: "export.students",
+    created_at: "2026-12-20T09:00:00Z",
+    started_at: "2026-12-20T09:00:01Z",
     status,
     progress: status === "succeeded" ? 100 : 0,
     result: null,
@@ -350,6 +352,21 @@ describe("useJobFileDownload", () => {
       await jest.advanceTimersByTimeAsync(1000);
     });
     expect(mockToastError).toHaveBeenCalledTimes(1);
+    expect(mockFetchFileDownloadUrl).not.toHaveBeenCalled();
+    expect(result.current.isBusy).toBe(false);
+  });
+
+  it("toasts messages.failed when a job succeeds without a file", async () => {
+    mockFetchJob.mockResolvedValue(jobRecord("job-7", "succeeded"));
+    const { result } = renderDownload(startReturning("job-7"));
+
+    act(() => {
+      result.current.run();
+    });
+
+    await waitFor(() => {
+      expect(mockToastError).toHaveBeenCalledWith(MESSAGES.failed);
+    });
     expect(mockFetchFileDownloadUrl).not.toHaveBeenCalled();
     expect(result.current.isBusy).toBe(false);
   });

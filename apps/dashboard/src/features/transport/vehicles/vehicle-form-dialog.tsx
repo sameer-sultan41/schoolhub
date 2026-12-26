@@ -28,6 +28,7 @@ import {
 } from "@/services/modules/transport/vehicles/vehicles-constant";
 import {
   buildVehicleInput,
+  buildVehicleUpdate,
   vehicleToFormValues,
 } from "@/services/modules/transport/vehicles/vehicles-helper";
 import {
@@ -64,16 +65,18 @@ export function VehicleFormDialog({ open, onOpenChange, record }: VehicleFormDia
       }),
     [t, tCommon],
   );
+  // What the form was filled from: an edit sends only what differs from it.
+  const [initial] = useState(() => vehicleToFormValues(record));
   const form = useForm<VehicleFormValues>({
     resolver: zodResolver(schema),
-    defaultValues: vehicleToFormValues(record),
+    defaultValues: initial,
   });
 
   const { handleSubmit, formError, isPending } = useFormDialogSubmit({
     form,
     mutationFn: (values: VehicleFormValues) =>
       record
-        ? Services.vehicles.updateVehicle(record.id, buildVehicleInput(values, record))
+        ? Services.vehicles.updateVehicle(record.id, buildVehicleUpdate(values, initial))
         : Services.vehicles.createVehicle(buildVehicleInput(values)),
     knownFields: VEHICLE_ERROR_FIELDS,
     onSuccess: () => {
@@ -95,7 +98,11 @@ export function VehicleFormDialog({ open, onOpenChange, record }: VehicleFormDia
       formError={formError}
       isPending={isPending}
       submittingLabel={tCommon("saving")}
-      submitDisabled={registrationUploading || insuranceUploading}
+      submitDisabled={
+        registrationUploading ||
+        insuranceUploading ||
+        (record !== undefined && !form.formState.isDirty)
+      }
     >
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <FormTextField

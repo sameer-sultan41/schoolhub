@@ -190,9 +190,26 @@ describe("routes section", () => {
     await user.click(await screen.findByRole("button", { name: "Edit Gulberg" }));
     const dialog = await screen.findByRole("dialog", { name: "Edit route" });
 
+    await user.type(within(dialog).getByLabelText("Route name"), " East");
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
 
     expect(await within(dialog).findByText(message)).toBeInTheDocument();
+  });
+
+  it("sends only the field that was edited, and nothing until one is", async () => {
+    updateRoute.mockResolvedValue(routeRecord());
+    const user = await renderRoutes();
+    await user.click(await screen.findByRole("button", { name: "Edit Gulberg" }));
+    const dialog = await screen.findByRole("dialog", { name: "Edit route" });
+    const save = within(dialog).getByRole("button", { name: "Save" });
+    expect(save).toBeDisabled();
+
+    await user.type(within(dialog).getByLabelText("Route name"), " East");
+    await user.click(save);
+
+    await waitFor(() => {
+      expect(updateRoute).toHaveBeenCalledWith(ROUTE_ID, { name: "Gulberg East" });
+    });
   });
 
   it("offers the active campuses and the route's own, though that one is inactive", async () => {

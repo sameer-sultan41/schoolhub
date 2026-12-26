@@ -2,12 +2,18 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { toast } from "sonner";
 
 import { todayIsoDate } from "@/lib/helpers";
+import { queryKeys } from "@/lib/query-client";
 import { Services } from "@/services";
+import { EXPENSES_QUERY_MODULE } from "@/services/modules/expenses/expenses-constant";
 import { mocked, numberedPage } from "@/test-fixtures/list-screen";
 import { EXPENSE_CATEGORY_ID, MAINTENANCE_ID, maintenanceRecord } from "@/test-fixtures/transport";
 
 import { heldReply, pickIn } from "../../__tests__/rides-test-support";
-import { refusal, renderTransport, stubTransport } from "../../__tests__/transport-test-support";
+import {
+  refusal,
+  renderTransportWithClient,
+  stubTransport,
+} from "../../__tests__/transport-test-support";
 import { MaintenanceSection } from "../maintenance-section";
 
 jest.mock("next/navigation", () =>
@@ -35,18 +41,20 @@ const fetchCategories = mocked(service.fetchMaintenanceExpenseCategories);
 
 const today = todayIsoDate();
 const EXPENSE_ID = "90909090-0000-4000-8000-000000000001";
+const EXPENSES_KEY = queryKeys.module(EXPENSES_QUERY_MODULE);
 const FINANCE_NEEDS = "Finance needs this to record the cost.";
 
 /** Opens the completion form and waits until it knows whether finance is on. */
 async function openCompletion() {
-  const user = await renderTransport(<MaintenanceSection />);
+  const { user, queryClient } = await renderTransportWithClient(<MaintenanceSection />);
+  const invalidate = jest.spyOn(queryClient, "invalidateQueries");
   await user.click(await screen.findByRole("button", { name: "Complete LEB-1234's maintenance" }));
   const dialog = await screen.findByRole("dialog", { name: "Complete LEB-1234's maintenance" });
   await waitFor(() => {
     expect(fetchCategories).toHaveBeenCalled();
   });
   const submit = within(dialog).getByRole("button", { name: "Complete work" });
-  return { user, dialog, submit };
+  return { user, dialog, submit, invalidate };
 }
 
 describe("completing maintenance", () => {
@@ -65,7 +73,7 @@ describe("completing maintenance", () => {
   });
 
   it("asks nothing for finance when there was no cost", async () => {
-    const { user, dialog, submit } = await openCompletion();
+    const { user, dialog, submit, invalidate } = await openCompletion();
     expect(within(dialog).queryByLabelText("Tax")).not.toBeInTheDocument();
 
     await user.click(submit);
@@ -78,13 +86,14 @@ describe("completing maintenance", () => {
       );
     });
     expect(toast.success).toHaveBeenCalledWith("LEB-1234's maintenance is completed.");
+    expect(invalidate).not.toHaveBeenCalledWith({ queryKey: EXPENSES_KEY });
   });
 
   it("sends the cost with its category, tax and payment method", async () => {
     completeMaintenance.mockResolvedValue(
       maintenanceRecord({ status: "completed", cost: "5000.00", expense_id: EXPENSE_ID }),
     );
-    const { user, dialog, submit } = await openCompletion();
+    const { user, dialog, submit, invalidate } = await openCompletion();
     await user.type(within(dialog).getByLabelText("Cost"), "5000");
     await user.type(await within(dialog).findByLabelText("Tax"), "0");
     await user.type(within(dialog).getByLabelText("Odometer (km)"), "0");
@@ -110,6 +119,7 @@ describe("completing maintenance", () => {
     expect(toast.success).toHaveBeenCalledWith(
       "LEB-1234's maintenance is completed. Its cost is waiting for finance to approve it.",
     );
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: EXPENSES_KEY });
   });
 
   it("does not ask finance's fields while finance is off, and says the cost was not sent", async () => {

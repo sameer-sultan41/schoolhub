@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useLocale, useTranslations } from "next-intl";
 import {
@@ -21,11 +21,12 @@ import { ROUTE_SHIFT_KEYS } from "@/features/transport/shared/transport-labels";
 import { resolveErrorMessage } from "@/lib/error-message";
 import { formatDate } from "@/lib/helpers";
 import { queryKeys } from "@/lib/query-client";
-import { ApiError, Services, type RouteRecord, type TripShift } from "@/services";
+import { ApiError, Services, type RouteRecord } from "@/services";
 import { ROUTE_MANIFEST_RESOURCE } from "@/services/modules/transport/routes/routes-constant";
-import { tripAt, tripsOf } from "@/services/modules/transport/routes/routes-helper";
+import { tripsOf } from "@/services/modules/transport/routes/routes-helper";
 import { TRANSPORT_QUERY_MODULE } from "@/services/shared/transport";
 import { ManifestRiders } from "./manifest-riders";
+import { useChosenRun } from "./use-chosen-run";
 
 /** One route the viewer runs: whether it can run today, the riders of the chosen run, and what the
  * crew does with it. The run is not kept in the URL. */
@@ -36,9 +37,7 @@ export function MyRouteCard({ route }: { route: RouteRecord }) {
   const locale = useLocale();
   const headingId = useId();
   const trips = tripsOf(route);
-  const [picked, setPicked] = useState<TripShift>(() => tripAt(route, new Date().getHours()));
-  // The route's shift can change under the page.
-  const shift = trips.includes(picked) ? picked : (trips[0] ?? picked);
+  const { shift, pick } = useChosenRun(route);
 
   const manifest = useQuery({
     queryKey: queryKeys.list(TRANSPORT_QUERY_MODULE, ROUTE_MANIFEST_RESOURCE, {
@@ -46,6 +45,7 @@ export function MyRouteCard({ route }: { route: RouteRecord }) {
       shift,
     }),
     queryFn: () => Services.transportRoutes.fetchManifest(route.id, shift),
+    refetchOnWindowFocus: true,
   });
 
   // A failed refresh keeps the list on screen: a phone on the road often loses its connection. A
@@ -107,7 +107,7 @@ export function MyRouteCard({ route }: { route: RouteRecord }) {
               onValueChange={(next) => {
                 // Radix reports "" when the pressed item is pressed again.
                 const trip = trips.find((item) => item === next);
-                if (trip) setPicked(trip);
+                if (trip) pick(trip);
               }}
             >
               {trips.map((trip) => (

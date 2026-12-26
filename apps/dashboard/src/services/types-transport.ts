@@ -3,7 +3,6 @@
  * from `./types` so both stay under the 400-line cap.
  */
 
-export type { SupplierRecord } from "./modules/suppliers";
 export type {
   AssignmentRecord,
   AssignmentsQuery,
@@ -48,6 +47,7 @@ export type {
 export type {
   RouteStopInput,
   RouteStopRecord,
+  RouteStopUpdateInput,
   RouteStopWarning,
 } from "./modules/transport/route-stops";
 export type {
@@ -61,6 +61,7 @@ export type {
   ReportDelayInput,
   RouteDelayReason,
   RouteManifest,
+  RouteUpdateInput,
   TripShift,
 } from "./modules/transport/routes";
 export type {
@@ -79,4 +80,5 @@ export type {
   VehiclesQuery,
   VehicleStatus,
   VehicleType,
+  VehicleUpdateInput,
 } from "./modules/transport/vehicles";

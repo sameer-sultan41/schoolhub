@@ -86,6 +86,7 @@ export function routeRecord(overrides: Partial<RouteRecord> = {}): RouteRecord {
     driver_name: "Aslam Khan",
     attendant_id: null,
     attendant_name: null,
+    rider_count: 12,
     uncovered_reasons: [],
     ...STAMPS,
     ...overrides,

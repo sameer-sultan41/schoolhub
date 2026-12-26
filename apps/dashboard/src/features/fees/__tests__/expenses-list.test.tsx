@@ -242,6 +242,32 @@ describe("expenses tab: transitions", () => {
     });
   });
 
+  it.each(["approve", "reject"] as const)(
+    "shows the whole description before %s",
+    async (action) => {
+      const description = `Billed 9000.00 above the goods received on PO-1: ${"freight ".repeat(40)}by air. Invoice INV-2`;
+      const user = await renderTab(
+        [VIEW, APPROVE],
+        [
+          expenseRecord({ status: "submitted" }),
+          expenseRecord({
+            id: "expense-2",
+            expense_no: "EXP-2026-0002",
+            status: "submitted",
+            description,
+          }),
+        ],
+      );
+      const name = ACTIONS[action].replace(NO, "EXP-2026-0002");
+      await user.click(screen.getByRole("button", { name }));
+
+      const dialog = within(await screen.findByRole("alertdialog"));
+      expect(dialog.getByText(description)).toBeInTheDocument();
+      expect(approveExpense).not.toHaveBeenCalled();
+      expect(rejectExpense).not.toHaveBeenCalled();
+    },
+  );
+
   it("marks an approved expense paid", async () => {
     markExpensePaid.mockResolvedValue(expenseRecord({ status: "paid" }));
     const user = await renderTab([VIEW, UPDATE], [expenseRecord({ status: "approved" })]);

@@ -1,6 +1,7 @@
+import { changedFields } from "@/lib/helpers";
 import { blankToNull } from "@/services/shared/transport";
 import { TIME_INPUT_LENGTH } from "./route-stops-constant";
-import type { RouteStopInput, RouteStopRecord } from "./route-stops-type";
+import type { RouteStopInput, RouteStopRecord, RouteStopUpdateInput } from "./route-stops-type";
 import type { RouteStopFormValues } from "./route-stops.schema";
 
 /** The route-stops module's pure helpers. */
@@ -21,6 +22,7 @@ export function routeStopToFormValues(record?: RouteStopRecord): RouteStopFormVa
   };
 }
 
+/** A create's body. */
 export function buildRouteStopInput(values: RouteStopFormValues): RouteStopInput {
   return {
     name: values.name,
@@ -30,4 +32,12 @@ export function buildRouteStopInput(values: RouteStopFormValues): RouteStopInput
     longitude: blankToNull(values.longitude),
     fee_amount: blankToNull(values.fee_amount),
   };
+}
+
+/** An edit's body: only what differs from `initial`, the values the form was filled from. */
+export function buildRouteStopUpdate(
+  values: RouteStopFormValues,
+  initial: RouteStopFormValues,
+): RouteStopUpdateInput {
+  return changedFields(buildRouteStopInput(values), buildRouteStopInput(initial));
 }

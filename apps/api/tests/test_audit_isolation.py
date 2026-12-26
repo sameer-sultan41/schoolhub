@@ -18,7 +18,8 @@ from django.db import transaction
 from django.test import TestCase
 
 from core.audit.models import AuditLog
-from core.audit.services import record_audit
+from core.audit.services import record_audit, record_audits
+from core.rbac.models import User
 from core.tenancy.context import tenant_context
 from core.tenancy.models import Tenant, TenantSettings
 
@@ -82,3 +83,56 @@ class AuditPayloadTests(TestCase):
                 TenantSettings.objects.filter(pk=settings.pk).exists(),
                 "the audited write was rolled back by its own audit entry",
             )
+
+
+class BulkAuditTests(TestCase):
+    """`record_audits` writes what `record_audit` would, and keeps its promise."""
+
+    def setUp(self) -> None:
+        self.tenant = Tenant.objects.create(name="Test School", slug="test-school")
+        user = User.objects.create(tenant=self.tenant, email="store@example.com")
+        self.request = _FakeRequest(tenant=self.tenant, user=user)
+        self.request.impersonated_by = uuid.uuid4()
+
+    def stored(self, action: str) -> list[dict]:
+        """The rows of ``action``, without what differs between any two rows."""
+        rows = AuditLog.objects.filter(action=action).order_by("resource_id").values()
+        own = ("id", "created_at", "action")
+        return [{key: row[key] for key in row if key not in own} for row in rows]
+
+    def test_it_stores_the_same_fields_as_single_entries(self):
+        after = {"id": uuid.uuid4(), "cost": Decimal("10.50"), "nested": {"password": "hunter2"}}
+        with tenant_context(self.tenant.id):
+            settings = TenantSettings.objects.create(tenant=self.tenant)
+            changes = [(settings, after), (self.tenant, {"name": "Test School"})]
+
+            for instance, state in changes:
+                record_audit(self.request, "single", instance, after=state)
+            record_audits(self.request, "bulk", changes)
+
+            singles, bulk = self.stored("single"), self.stored("bulk")
+        self.assertEqual(len(bulk), 2)
+        self.assertEqual(bulk, singles)
+        for row in bulk:
+            self.assertEqual(row["actor_id"], self.request.user.pk)
+            self.assertEqual(row["impersonated_by"], self.request.impersonated_by)
+        (nested,) = [row["after"]["nested"] for row in bulk if "nested" in row["after"]]
+        self.assertEqual(nested, {"password": "[redacted]"})
+
+    def test_a_failed_write_leaves_the_callers_transaction_usable(self):
+        """One payload fails in Python, the other (a NUL byte) in PostgreSQL."""
+        for bad in (object(), "bad\x00value"):
+            with (
+                self.subTest(type(bad).__name__),
+                tenant_context(self.tenant.id),
+                transaction.atomic(),
+            ):
+                TenantSettings.objects.filter(tenant=self.tenant).delete()
+                settings = TenantSettings.objects.create(tenant=self.tenant)
+
+                changes = [(self.tenant, {"note": "good"}), (settings, {"note": bad})]
+                written = record_audits(self.request, "bulk", changes)
+
+                self.assertEqual(written, [])
+                self.assertTrue(TenantSettings.objects.filter(pk=settings.pk).exists())
+                self.assertFalse(AuditLog.objects.filter(action="bulk").exists())

@@ -182,6 +182,8 @@ describe("vehicles section", () => {
         ownership: "owned",
         insurance_expiry: null,
         fitness_expiry: null,
+        registration_file_id: null,
+        insurance_file_id: null,
       });
     });
     expect(toast.success).toHaveBeenCalledWith("Vehicle saved.");
@@ -240,6 +242,7 @@ describe("vehicles section", () => {
     await user.click(await screen.findByRole("button", { name: "Edit LEB-1234" }));
     const dialog = await screen.findByRole("dialog", { name: "Edit vehicle" });
 
+    await user.type(within(dialog).getByLabelText("Registration number"), "5");
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
 
     expect(await within(dialog).findByText(message)).toBeInTheDocument();
@@ -265,10 +268,23 @@ describe("vehicles section", () => {
     await waitFor(() => {
       expect(updateVehicle).toHaveBeenCalledTimes(1);
     });
-    const [id, input] = updateVehicle.mock.calls[0] ?? [];
-    expect(id).toBe(VEHICLE_ID);
-    expect(input).toMatchObject({ registration_file_id: "f-new" });
-    expect(input).not.toHaveProperty("insurance_file_id");
+    expect(updateVehicle).toHaveBeenCalledWith(VEHICLE_ID, { registration_file_id: "f-new" });
+  });
+
+  it("sends only the field that was edited, and nothing until one is", async () => {
+    updateVehicle.mockResolvedValue(vehicleRecord());
+    const user = await renderVehicles();
+    await user.click(await screen.findByRole("button", { name: "Edit LEB-1234" }));
+    const dialog = await screen.findByRole("dialog", { name: "Edit vehicle" });
+    const save = within(dialog).getByRole("button", { name: "Save" });
+    expect(save).toBeDisabled();
+
+    await user.type(within(dialog).getByLabelText("Registration number"), "5");
+    await user.click(save);
+
+    await waitFor(() => {
+      expect(updateVehicle).toHaveBeenCalledWith(VEHICLE_ID, { registration_no: "LEB-12345" });
+    });
   });
 
   it("holds Save while a document uploads", async () => {

@@ -307,6 +307,23 @@ class VehicleCampusScopeTests(VehicleTestCase):
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
         self.assertEqual(self.reload(moved).status, VehicleStatus.ACTIVE)
 
+    def test_the_audit_entry_leaves_out_a_colleagues_change(self) -> None:
+        found = VehicleViewSet.get_object
+
+        def then_changed(view):
+            row = found(view)
+            Vehicle.objects.filter(pk=row.pk).update(capacity=30)
+            return row
+
+        edited, retired = (self.vehicle(campus=self.mine, capacity=40) for _ in range(2))
+        with mock.patch.object(VehicleViewSet, "get_object", then_changed):
+            self.patch(edited, make_model="Coaster")
+            self.client.post(f"{VEHICLES}/{retired.pk}:retire")
+
+        for vehicle, action in ((edited, "update"), (retired, "retire")):
+            entry = AuditLog.objects.get(resource_id=vehicle.pk, action=action)
+            self.assertEqual(entry.before["capacity"], 30)
+
 
 class VehicleCrossTenantTests(VehicleTestCase):
     def test_cross_tenant_vehicle_is_404(self) -> None:

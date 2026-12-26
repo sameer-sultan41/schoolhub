@@ -7,7 +7,7 @@ import { ApiError, Services } from "@/services";
 import { mocked } from "@/test-fixtures/list-screen";
 import { ACTIVE_CAMPUS_ID, CAMPUS_ID, CLOSED_CAMPUS_ID } from "@/test-fixtures/transport";
 import { USER_LOADED, UserLoaded } from "@/test-fixtures/user-loaded";
-import { buildUser, renderWithProviders, setUrl } from "@/test-utils";
+import { buildUser, renderWithClient, setUrl } from "@/test-utils";
 
 /** Shared setup for the transport tests; each file keeps its own `jest.mock` calls (hoisting). */
 
@@ -67,14 +67,20 @@ export function stubInactiveCampuses() {
   );
 }
 
-/** Renders `ui` and waits for the signed-in user, so an absent control is not just early. */
-export async function renderTransport(ui: ReactElement) {
-  renderWithProviders(
+/** Renders `ui` and waits for the signed-in user, so an absent control is not just early. The
+ * client is for `refetchAll`. */
+export async function renderTransportWithClient(ui: ReactElement) {
+  const { queryClient } = renderWithClient(
     <>
       <UserLoaded />
       {ui}
     </>,
   );
   await screen.findByText(USER_LOADED);
-  return userEvent.setup();
+  return { user: userEvent.setup(), queryClient };
+}
+
+/** `renderTransportWithClient` for a test that only needs the user. */
+export async function renderTransport(ui: ReactElement) {
+  return (await renderTransportWithClient(ui)).user;
 }
