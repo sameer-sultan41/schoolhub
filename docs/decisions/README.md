@@ -87,6 +87,7 @@ fails when the decision is violated. If nothing does, write `review only` — an
 | [0064](0064-year-end-steps-need-an-acknowledgement.md) | Executing a promotion batch or closing a session over unfinished work needs an explicit, audited acknowledgement; a proposal never guesses past a missing class | Accepted | `academics/promotions/tests/test_readiness.py`, `school_organization/academic_sessions/tests/test_close_readiness.py` |
 | [0065](0065-json-refresh-tokens-for-non-browser-clients.md) | A client that is not a browser gets, refreshes and ends its session in JSON, and the refresh cookie's token never appears in a response body | Accepted | `core/rbac/tests/test_json_tokens.py`, `core/rbac/tests/test_sessions.py` |
 | [0067](0067-received-notices-route.md) | A recipient reads the notices sent to them on their own route; `notice.view` stays the authoring view | Accepted | `communication/my_notices/tests/test_endpoints.py`, `DefaultRoleReadKeyTests` |
+| [0068](0068-run-only-the-ci-a-pr-needs.md) | A PR runs only the frontend CI its change needs; a push to `main` runs everything | Accepted | `frontend.yml`, `retarget.yml` |
 | [0069](0069-qualification-edit-resets-verification.md) | Changing a verified or rejected qualification returns it to pending, and `:verify` sends the version the verifier saw | Accepted | `staff_management/staff_qualifications/tests/test_endpoints.py` |
 
 "Planned" items land in the stacked PRs described in

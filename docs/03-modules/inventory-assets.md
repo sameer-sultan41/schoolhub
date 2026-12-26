@@ -705,15 +705,15 @@ shows the API's refusal.
 
 | PR | Content | State |
 | -- | ------- | ----- |
-| A | App, settings, suppliers, asset categories, finance service | In progress |
-| B | Asset register, custody, disposal | In progress |
-| C | Maintenance, my items, fault reports, import, labels, daily notices | Built, not merged |
-| D | Stock items, movements, adjustments, requests, audits | Built, not merged |
-| E | Purchase orders, receipts, invoices | Built, not merged |
-| F | Reports and insights | Built, not merged |
-| G | Dashboard: asset register, maintenance, my items, suppliers, asset categories, settings | In progress |
-| H | Dashboard: stock items and movements, stock requests, adjustments, stock counts | In progress |
-| I | Dashboard: purchase orders, invoices, reports and insights; the live purchase journey | Built, not merged |
-| J | Staff exit check on held assets | Built, not merged |
+| A | App, settings, suppliers, asset categories, finance service | Merged (#231) |
+| B | Asset register, custody, disposal | Merged (#245) |
+| C | Maintenance, my items, fault reports, import, labels, daily notices | Merged (#246) |
+| D | Stock items, movements, adjustments, requests, audits | Merged (#247) |
+| E | Purchase orders, receipts, invoices | Merged (#248) |
+| F | Reports and insights | Merged (#249) |
+| G | Dashboard: asset register, maintenance, my items, suppliers, asset categories, settings | Merged (#252) |
+| H | Dashboard: stock items and movements, stock requests, adjustments, stock counts | Merged (#257) |
+| I | Dashboard: purchase orders, invoices, reports and insights; the live purchase journey | Merged (#259) |
+| J | Staff exit check on held assets | Merged (#268) |
 
 What is left out on purpose is in [`deferred-work.md`](../deferred-work.md), "Inventory & assets".

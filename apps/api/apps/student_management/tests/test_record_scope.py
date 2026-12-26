@@ -221,6 +221,20 @@ class MedicalNotesScopeTests(APITestCase):
 
         self.assertEqual(self._notes_shown(), {str(taught.pk): True})
 
+    def test_an_assigned_class_teacher_with_the_key_withdraws_their_student(self) -> None:
+        """The withdrawal ends the enrollment that puts the student in the teacher's reach."""
+        taught = self._student(self.campus_a, taught=True)
+        grant(self.user, VIEW_KEY, "students.student.withdraw", scope=RecordScope.ASSIGNED)
+
+        response = self.client.post(
+            f"/api/v1/students/{taught.pk}:withdraw",
+            {"reason": "Family relocation", "effective_date": "2026-06-01"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.content)
+        self.assertEqual(response.json()["data"]["status"], "withdrawn")
+
     def test_medical_notes_query_count_is_constant(self) -> None:
         """Visibility is resolved once over the page, never with a query per row."""
         grant(self.user, VIEW_KEY, scope=RecordScope.ASSIGNED)

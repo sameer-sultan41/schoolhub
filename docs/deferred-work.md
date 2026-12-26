@@ -10,6 +10,10 @@ either this file or `project-status.md`.
 
 ## Deliberately NOT done
 
+- **Student transfer decisions do not lock the row before reading it** (`StudentTransferViewSet` in `student_management/views.py`, found reviewing #292; lessons L203 and L217).
+  - **`:approve` and `:reject` take no lock.** Two people deciding at the same moment both read `requested` and both get 200, and the later write wins, so an approval can be replaced by a rejection.
+  - **`:complete` reads the audit `before` and checks the caller's scope ahead of the lock in `complete_transfer`**, so a change committed in between is logged as part of the completion, and the scope is not checked again.
+- **Student `:change-section` takes no lock.** It serializes the audit `before` and saves without locking the student or the enrollment, so a change committed in between is logged as part of it.
 - **Staff exit and teaching, what the check leaves out.**
   - **No reassignment from the exit screen.** §11 of the module doc asks for "guided reassignment". The
     refusal names the subjects and sections, and the school changes them on the allocations and timetable
@@ -19,10 +23,6 @@ either this file or `project-status.md`.
     each can commit just after the exit. Lock the row there, as `inventory_assets` does for an asset.
   - **Cover is not checked.** A leaver can still be the substitute on an upcoming proposed or confirmed
     `teacher_substitutions` row, and the class then has nobody.
-- **Student and staff actions that read the row before locking it** (found reviewing #275, which fixed staff `:exit`; lessons L203 and L217).
-  - **Audit `before`.** Student `:withdraw` (`student_management/views.py`) serializes it before its service locks the row, so an edit committed in between is logged as part of the action.
-  - **Record scope.** Staff `DELETE` locks the row but does not check the caller's scope again, so a staff member moved to another campus at that moment is still deleted.
-  - **Contract.** Student `DELETE` can answer 409 while another module has a claim on the student, and the OpenAPI contract does not declare it.
 - **`/student-transfers` is empty for families.** It reads with `students.student.view`, which parents and
   students hold, but `StudentTransfer` does not say what `own` means, so their list is always empty. No
   screen shows it and the module doc promises families nothing here. Add the hook if a family should
@@ -251,8 +251,13 @@ either this file or `project-status.md`.
   - **Major bumps of the actions in `infra-terraform.yml` and the existing workflows**, and moving
     the existing jobs' tag pins to commit SHAs. The new deploy workflows pin every action by SHA;
     the older ones still use tags and older majors.
-  - **actionlint for the existing workflows.** `repo-hygiene`'s `actionlint` job checks the new
-    deploy workflows only.
+  - **actionlint for the existing workflows.** `repo-hygiene`'s `actionlint` job checks the
+    deploy workflows, `frontend.yml` and `retarget.yml` only.
+  - **A merge-blocking check for retargeted PRs.** A PR can merge before the `retarget` run
+    finishes; the push to `main` is then the first full run (ADR-0068).
+  - **Django test selection.** `api.yml` runs the whole suite on any `apps/api` change;
+    there is no reliable affected mode for `manage.py test`. `--parallel` or sharding would
+    shorten it (ADR-0068).
   - **The custom-domain limit.** ACM allows 10 names per certificate by default; the platform
     domain and its wildcard use 2, so `custom_domain_aliases` is validated to at most 8. Beyond
     8, raise the ACM "Domain names per ACM certificate" quota in both `us-east-1` and the app's
