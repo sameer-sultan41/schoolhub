@@ -330,6 +330,8 @@ export const endpoints = {
     /** `POST /student-imports` (multipart)/`POST /student-exports` -> `202` + job
      * (`apps/api/apps/student_management/urls.py`) — poll it via `jobs.detail` below. */
     imports: "/student-imports",
+    /** An .xlsx, streamed: the school's own campuses, classes and sections to pick from. */
+    importTemplate: "/student-imports/template",
     exports: "/student-exports",
   },
   /** A colon-action on the collection, not a nested path — the real registered route is

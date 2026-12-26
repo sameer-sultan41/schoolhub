@@ -22,9 +22,13 @@ jest.mock("@/services", () => ({
       fetchStudentsPage: jest.fn(),
       triggerStudentExport: jest.fn(),
       triggerStudentImport: jest.fn(),
+      downloadStudentImportTemplate: jest.fn(),
     },
     dashboard: { fetchCampuses: jest.fn().mockResolvedValue([]) },
-    schoolOrganization: { fetchHouses: jest.fn().mockResolvedValue([]) },
+    schoolOrganization: {
+      fetchHouses: jest.fn().mockResolvedValue([]),
+      fetchAcademicSessions: jest.fn().mockResolvedValue([]),
+    },
     jobs: { fetchJob: jest.fn(), fetchFileDownloadUrl: jest.fn() },
   },
   // The real class: `StudentCreateProfileStep` `instanceof`-checks it.

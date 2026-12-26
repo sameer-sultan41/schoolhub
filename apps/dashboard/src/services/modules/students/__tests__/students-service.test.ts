@@ -5,6 +5,7 @@ const mockGet = jest.fn();
 const mockPost = jest.fn();
 const mockPatch = jest.fn();
 const mockDelete = jest.fn();
+const mockDownloadBlob = jest.fn();
 
 jest.mock("@schoolhub/api-client", () => {
   const actual = jest.requireActual<typeof ApiClientModule>("@schoolhub/api-client");
@@ -16,6 +17,7 @@ jest.mock("@schoolhub/api-client", () => {
       put: jest.fn(),
       patch: mockPatch,
       delete: mockDelete,
+      downloadBlob: mockDownloadBlob,
       refresh: jest.fn(),
     })),
   };
@@ -381,14 +383,30 @@ describe("students-service — bulk import, export and ID cards", () => {
     const { triggerStudentImport } = await import("../students-service");
     const file = new File(["first_name\nAli"], "students.csv", { type: "text/csv" });
 
-    const result = await triggerStudentImport(file);
+    const result = await triggerStudentImport(file, {
+      mode: "check",
+      dateFormat: "dmy",
+      academicSessionId: "session-1",
+    });
 
     expect(mockPost).toHaveBeenCalledTimes(1);
     const [path, body] = mockPost.mock.calls[0] as [string, FormData];
     expect(path).toBe("/student-imports");
     expect(body).toBeInstanceOf(FormData);
     expect((body.get("file") as File).name).toBe("students.csv");
+    expect(body.get("mode")).toBe("check");
+    expect(body.get("date_format")).toBe("dmy");
+    expect(body.get("academic_session_id")).toBe("session-1");
     expect(result).toEqual({ jobId: "job-1" });
+  });
+
+  it("downloadStudentImportTemplate fetches the file with the signed-in user's token", async () => {
+    const { downloadStudentImportTemplate } = await import("../students-service");
+    const file = new Blob(["xlsx"]);
+    mockDownloadBlob.mockResolvedValue(file);
+
+    await expect(downloadStudentImportTemplate()).resolves.toBe(file);
+    expect(mockDownloadBlob).toHaveBeenCalledWith("/student-imports/template");
   });
 
   it("triggerStudentExport posts with no body and maps job_id", async () => {
