@@ -24,15 +24,13 @@ import { LoadErrorCard } from "@/components/load-error-card";
 import { CONTENT_REASON_SCOPE } from "@/features/website/shared/content-fields";
 import { DeleteContentDialog } from "@/features/website/shared/delete-content-dialog";
 import { resolveErrorMessage } from "@/lib/error-message";
+import { DRAG_ACTIVATION_DISTANCE, moveId } from "@/lib/reorder";
 import { Services, type GalleryItemRecord } from "@/services";
 import { GALLERY_ALBUM_ITEMS_MAX } from "@/services/modules/website/gallery-albums/gallery-albums-constant";
 import { GalleryItemDialog } from "./gallery-item-dialog";
 import { GalleryItemTile } from "./gallery-item-tile";
 import { GalleryUpload } from "./gallery-upload";
-import { moveId, useGalleryItems } from "./use-gallery-items";
-
-/** A pointer drag starts only past this many pixels, so a click on the handle stays a click. */
-const DRAG_ACTIVATION_DISTANCE = 4;
+import { useGalleryItems } from "./use-gallery-items";
 
 type Target =
   { action: "addVideo" } | { action: "edit" | "remove"; item: GalleryItemRecord; index: number };

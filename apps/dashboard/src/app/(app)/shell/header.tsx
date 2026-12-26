@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Bell, LayoutGrid, Menu, MessageCircleMore, Search } from "lucide-react";
+import { Menu } from "lucide-react";
 import { useTranslations } from "next-intl";
 
 import {
@@ -23,15 +23,13 @@ import { Paths } from "@/config/paths";
 import { LayoutControls } from "@/components/layout-controls";
 
 import { Container } from "@/app/(app)/shell/partials/common/container";
-import { AppsDropdownMenu } from "@/app/(app)/shell/partials/topbar/apps-dropdown-menu";
-import { ChatSheet } from "@/app/(app)/shell/partials/topbar/chat-sheet";
-import { NotificationsSheet } from "@/app/(app)/shell/partials/topbar/notifications-sheet";
-import { SearchDialog } from "@/app/(app)/shell/partials/topbar/search-dialog";
+import { NotificationBell } from "@/app/(app)/shell/partials/topbar/notification-bell";
 import { UserDropdownMenu } from "@/app/(app)/shell/partials/topbar/user-dropdown-menu";
 import { Breadcrumb } from "@/app/(app)/shell/breadcrumb";
 import { SidebarMenu } from "@/app/(app)/shell/sidebar-menu";
 
-// Ported from packages/ui's layouts/demo1/components/header.tsx. The
+// Ported from packages/ui's layouts/demo1/components/header.tsx, without the vendor's search,
+// chat and apps panels: they held sample content only. The
 // StoreClientTopbar branch (a /store-client-only page that doesn't exist in
 // this app) was dropped, and so was the desktop/mobile mega-menu — it
 // duplicated the sidebar's own real nav with more of Metronic's demo content
@@ -109,63 +107,7 @@ export function Header() {
         </div>
 
         <div className="flex items-center gap-3">
-          {/* md:block (768px) — the mobile-nav wrapper above (logo + hamburger) is
-              `lg:hidden` (1024px) for an unrelated reason (it's the docked-sidebar's
-              own stand-in, so it only needs to disappear once the sidebar docks), not
-              because anything else in this row needs to share its breakpoint. Search
-              stays reachable at every width from 768px up, same as before this
-              breakpoint was briefly (and wrongly) narrowed to 1024px, which left
-              768–1023px with no search entry point at all. */}
-          <div className="hidden md:block">
-            <SearchDialog
-              trigger={
-                <Button
-                  variant="ghost"
-                  mode="icon"
-                  shape="circle"
-                  className="size-9 hover:bg-primary/10 hover:[&_svg]:text-primary"
-                >
-                  <Search className="size-4.5!" />
-                </Button>
-              }
-            />
-          </div>
-          <NotificationsSheet
-            trigger={
-              <Button
-                variant="ghost"
-                mode="icon"
-                shape="circle"
-                className="size-9 hover:bg-primary/10 hover:[&_svg]:text-primary"
-              >
-                <Bell className="size-4.5!" />
-              </Button>
-            }
-          />
-          <ChatSheet
-            trigger={
-              <Button
-                variant="ghost"
-                mode="icon"
-                shape="circle"
-                className="size-9 hover:bg-primary/10 hover:[&_svg]:text-primary"
-              >
-                <MessageCircleMore className="size-4.5!" />
-              </Button>
-            }
-          />
-          <AppsDropdownMenu
-            trigger={
-              <Button
-                variant="ghost"
-                mode="icon"
-                shape="circle"
-                className="size-9 hover:bg-primary/10 hover:[&_svg]:text-primary"
-              >
-                <LayoutGrid className="size-4.5!" />
-              </Button>
-            }
-          />
+          <NotificationBell />
           <LayoutControls />
           <UserDropdownMenu />
         </div>

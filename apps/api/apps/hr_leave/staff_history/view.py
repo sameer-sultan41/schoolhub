@@ -2,9 +2,8 @@
 
 The staff row must be reachable under `staff.staff.view` and under `hr.staff-history.view`,
 each by its own role scope (ADR-0031 decision 3, L36); otherwise 404. Qualification and
-document events are shown only while `module.staff` is on and the caller also holds that
-record's own view key for this staff member (`services.visible_kinds`), so the timeline never
-discloses more than staff-management would.
+document events are shown only while `module.staff` is on and staff-management would show the
+caller this member's records (`services.visible_kinds`): their own, or a colleague's for a manager.
 """
 
 from __future__ import annotations
@@ -47,7 +46,6 @@ class StaffHistoryView(TenantScopedViewSetMixin, APIView):
         user = request.user
         staff = get_object_or_404(services.readable_staff(Staff.objects.alive(), user), pk=pk)
 
-        zone = request.tenant.zone
-        events = services.timeline(staff, zone=zone, kinds=services.visible_kinds(user, staff))
+        events = services.timeline_for(user, staff, zone=request.tenant.zone)
         # PolymorphicProxySerializer documents the events; this dict serializes them (ADR-0022).
         return ActionResponse.ok([EVENT_SERIALIZERS[event["kind"]](event).data for event in events])

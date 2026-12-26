@@ -2,7 +2,9 @@ import {
   acknowledgeNotice,
   createNotice,
   downloadNotice,
+  fetchMyNotice,
   fetchNotice,
+  listMyNotices,
   listNotices,
   publishNotice,
   returnNoticeToDraft,
@@ -13,6 +15,8 @@ import {
 export const NoticesService = {
   listNotices,
   fetchNotice,
+  listMyNotices,
+  fetchMyNotice,
   acknowledgeNotice,
   createNotice,
   updateNotice,

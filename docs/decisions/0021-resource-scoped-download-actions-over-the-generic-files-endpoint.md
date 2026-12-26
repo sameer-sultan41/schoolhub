@@ -62,6 +62,8 @@ reachable through that same broad grant.
   purpose, including student documents — this ADR does not close that path, only adds a narrower
   one alongside it. `docs/deferred-work.md` records the generic endpoint's own exposure as a
   pre-existing, platform-wide gap, separate from this decision.
+  **Closed by [ADR-0060](0060-file-purposes-closed-by-default.md):** `/files` now serves only
+  the purposes listed as open to all staff.
 - A future document-bearing module (fee receipts, HR personnel files, exam scripts) should default
   to this same resource-scoped-action pattern rather than re-litigating the choice, unless its own
   circumstances differ enough to warrant revisiting Alternative 1 above as a real, separate

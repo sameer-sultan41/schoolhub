@@ -7,6 +7,7 @@ from rest_framework.test import APITestCase
 
 from apps.school_organization.tests.factories import TenantFactory, UserFactory, authenticate, grant
 from core.jobs.tests.factories import BackgroundJobFactory
+from core.rbac.models import RecordScope
 from core.tenancy.context import tenant_context
 
 
@@ -26,6 +27,20 @@ class JobViewSetTests(APITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
         self.assertEqual(response.json()["data"]["status"], "queued")
+
+    def test_a_narrowly_scoped_user_still_polls_their_own_job(self) -> None:
+        """A teacher's `assigned` role: a job is its creator's, whatever scope their role has."""
+        for scope in (RecordScope.ASSIGNED, RecordScope.OWN):
+            with self.subTest(scope=scope):
+                user = UserFactory(tenant=self.tenant)
+                grant(user, "platform.job.view", scope=scope)
+                authenticate(self.client, user)
+                with tenant_context(self.tenant.id):
+                    job = BackgroundJobFactory(tenant=self.tenant, created_by=user.pk)
+
+                response = self.client.get(f"/api/v1/jobs/{job.pk}")
+
+                self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
 
     def test_a_job_created_by_someone_else_is_404(self) -> None:
         other_user = UserFactory(tenant=self.tenant)

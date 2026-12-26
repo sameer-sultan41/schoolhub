@@ -1,5 +1,6 @@
 import {
   exportHrReport,
+  fetchExportUrl,
   fetchHrAnomalies,
   fetchLopSummary,
   runHrReport,
@@ -9,6 +10,7 @@ import {
 export const HrReportsService = {
   runHrReport,
   exportHrReport,
+  fetchExportUrl,
   summarizeHrReport,
   fetchLopSummary,
   fetchHrAnomalies,

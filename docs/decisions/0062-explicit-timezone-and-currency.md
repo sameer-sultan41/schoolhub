@@ -27,8 +27,8 @@ Correcting them later is not equally safe:
 3. **The currency can change only while the school holds no recorded amount.** After that the change
    is a 422 on `currency`, for the operator and for the school alike. `RECORDED_MONEY`
    (`school_settings/currency.py`) lists the tables that count: ledger entries, invoices, payments,
-   fines, expenses, purchases, stock and asset costs. Prices that are only setup (fee schedules,
-   discounts, budgets) do not count, and are not converted; the form says so.
+   fines, student charges, expenses, purchases, and stock, asset and vehicle costs. Prices that are
+   only setup (fee schedules, discounts, budgets, route fares) do not count, and are not converted; the form says so.
 
 ## Alternatives considered
 

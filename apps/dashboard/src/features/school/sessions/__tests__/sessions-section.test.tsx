@@ -13,6 +13,7 @@ import {
   termRecord,
 } from "@/test-fixtures/academics";
 import { cursorPage } from "@/test-fixtures/list-screen";
+import { unfinishedWork, yearEndReadiness } from "@/test-fixtures/year-end";
 import { buildUser, renderWithProviders, setUrl } from "@/test-utils";
 
 import { SessionsSection } from "../sessions-section";
@@ -36,6 +37,7 @@ jest.mock("@/services", () => ({
       updateSession: jest.fn(),
       activateSession: jest.fn(),
       closeSession: jest.fn(),
+      fetchCloseReadiness: jest.fn(),
       cloneSession: jest.fn(),
       fetchTerms: jest.fn(),
       createTerm: jest.fn(),
@@ -121,6 +123,7 @@ describe("sessions section", () => {
     ]) {
       write.mockReset();
     }
+    so.fetchCloseReadiness.mockReset().mockResolvedValue(yearEndReadiness());
   });
 
   it("lists the sessions newest first, each with its dates and status", async () => {
@@ -202,6 +205,7 @@ describe("sessions section", () => {
       expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
     });
     expect(so.activateSession).toHaveBeenCalledTimes(1);
+    expect(so.fetchCloseReadiness).not.toHaveBeenCalled();
   });
 
   it("closes the active session, showing a refusal as one sentence", async () => {
@@ -221,6 +225,9 @@ describe("sessions section", () => {
 
     await user.click(await screen.findByRole("button", { name: "Close 2026-27" }));
     const dialog = await screen.findByRole("alertdialog");
+    await waitFor(() => {
+      expect(within(dialog).getByRole("button", { name: "Close session" })).toBeEnabled();
+    });
     await user.click(within(dialog).getByRole("button", { name: "Close session" }));
     expect(await within(dialog).findByText(issue)).toBeInTheDocument();
     expect(within(dialog).queryByRole("list")).not.toBeInTheDocument();
@@ -229,7 +236,25 @@ describe("sessions section", () => {
     await waitFor(() => {
       expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
     });
-    expect(so.closeSession).toHaveBeenCalledWith(SESSION_ID);
+    expect(so.closeSession).toHaveBeenCalledWith(SESSION_ID, false);
+  });
+
+  it("closes over unfinished work only once it is acknowledged", async () => {
+    so.fetchCloseReadiness.mockResolvedValue(yearEndReadiness(unfinishedWork()));
+    so.closeSession.mockResolvedValue({ ...current, status: "closed", is_current: false });
+    const user = renderSection();
+
+    await user.click(await screen.findByRole("button", { name: "Close 2026-27" }));
+    const dialog = await screen.findByRole("alertdialog");
+    expect(await within(dialog).findByText(/2 exams have no published results/)).toBeVisible();
+    expect(so.fetchCloseReadiness).toHaveBeenCalledWith(SESSION_ID);
+    expect(within(dialog).getByRole("button", { name: "Close session" })).toBeDisabled();
+    await user.click(within(dialog).getByRole("checkbox"));
+    await user.click(within(dialog).getByRole("button", { name: "Close session" }));
+
+    await waitFor(() => {
+      expect(so.closeSession).toHaveBeenCalledWith(SESSION_ID, true);
+    });
   });
 
   it("posts the new session's name and dates from the clone dialog", async () => {

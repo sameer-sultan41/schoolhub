@@ -9,7 +9,7 @@ export interface LoadErrorCardProps {
   onRetry: () => void;
 }
 
-/** A list that failed to load: the reason, and a Retry button (`common.retry`). */
+/** A list that failed to load: the reason, and a "Try again" button (`common.retry`). */
 export function LoadErrorCard({ message, onRetry }: LoadErrorCardProps) {
   const tCommon = useTranslations("common");
 

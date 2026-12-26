@@ -13,21 +13,32 @@ import { ShieldEllipsis } from "lucide-react";
 import { DecisionActions } from "@/components/decision-actions-column";
 import type { StaffLeaveDecision, StaffLeaveRequestRecord } from "@/services";
 
-/** HR's override on a row: point the step at someone else, or decide it as administrator. */
-export type ApprovalOverride = "reassign" | "admin-approve" | "admin-reject";
+/** HR's override on a row: point the step at someone else, decide it as administrator, or take
+ * approved leave back. */
+export type ApprovalOverride = "reassign" | "admin-approve" | "admin-reject" | "revoke";
 
-const OVERRIDES: readonly { action: ApprovalOverride; labelKey: string }[] = [
+interface OverrideItem {
+  action: ApprovalOverride;
+  labelKey: string;
+}
+
+const PENDING_OVERRIDES: readonly OverrideItem[] = [
   { action: "reassign", labelKey: "approvals.actions.reassign" },
   { action: "admin-approve", labelKey: "approvals.actions.approveAsAdmin" },
   { action: "admin-reject", labelKey: "approvals.actions.rejectAsAdmin" },
+];
+const APPROVED_OVERRIDES: readonly OverrideItem[] = [
+  { action: "revoke", labelKey: "approvals.actions.revoke" },
 ];
 
 export interface ApprovalRowActionsProps {
   request: StaffLeaveRequestRecord;
   /** Approve and Reject: the step waits on the viewer. */
   canDecide: boolean;
-  /** HR's menu: the viewer holds `hr.leave-request.manage`. */
+  /** HR's menu on a pending request: the viewer holds `hr.leave-request.manage`. */
   canOverride: boolean;
+  /** HR's menu on an approved request, under the same key. */
+  canRevoke: boolean;
   onDecide: (request: StaffLeaveRequestRecord, action: StaffLeaveDecision) => void;
   onOverride: (request: StaffLeaveRequestRecord, action: ApprovalOverride) => void;
 }
@@ -37,11 +48,13 @@ export function ApprovalRowActions({
   request,
   canDecide,
   canOverride,
+  canRevoke,
   onDecide,
   onOverride,
 }: ApprovalRowActionsProps) {
   const t = useTranslations("hr");
   const name = { name: request.staff_name };
+  const overrides = canRevoke ? APPROVED_OVERRIDES : PENDING_OVERRIDES;
 
   return (
     <div className="flex items-center gap-1">
@@ -53,7 +66,7 @@ export function ApprovalRowActions({
           onDecide={onDecide}
         />
       )}
-      {canOverride && (
+      {(canOverride || canRevoke) && (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button
@@ -68,7 +81,7 @@ export function ApprovalRowActions({
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            {OVERRIDES.map(({ action, labelKey }) => (
+            {overrides.map(({ action, labelKey }) => (
               <DropdownMenuItem
                 key={action}
                 onSelect={() => {

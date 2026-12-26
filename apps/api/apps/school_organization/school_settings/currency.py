@@ -3,7 +3,7 @@
 Every amount is stored as a bare number in `Tenant.currency`, so changing the currency relabels
 all of them at once, the append-only ledger included. It is therefore fixed as soon as the school
 holds one recorded amount. Prices that are only configuration (fee schedules, discounts, budgets,
-an application fee) do not fix it: nothing has been charged from them yet.
+route fares, an application fee) do not fix it: nothing has been charged from them yet.
 
 `tests/test_currency.py` fails when a new money column is not classified here or there.
 """
@@ -20,6 +20,7 @@ from apps.fees_finance.models import (
     LedgerEntry,
     Payment,
     SettlementRow,
+    StudentCharge,
 )
 from apps.inventory_assets.models import (
     Asset,
@@ -30,6 +31,7 @@ from apps.inventory_assets.models import (
     StockMovement,
 )
 from apps.library.models import BookCopy, LibraryFine
+from apps.transport.models import VehicleMaintenance
 from core.api.exceptions import DomainRuleViolation
 from core.tenancy.models import TenantOwnedModel
 
@@ -40,6 +42,7 @@ RECORDED_MONEY: tuple[tuple[type[Model], Q], ...] = (
     (FeeInvoice, Q()),
     (Payment, Q()),
     (Fine, Q()),
+    (StudentCharge, Q()),
     (Expense, Q()),
     (SettlementRow, Q()),
     (GatewayReconciliationIssue, Q()),
@@ -51,6 +54,7 @@ RECORDED_MONEY: tuple[tuple[type[Model], Q], ...] = (
     (StockMovement, Q(unit_cost__isnull=False)),
     (Asset, Q(purchase_cost__isnull=False)),
     (AssetMaintenance, Q(cost__isnull=False)),
+    (VehicleMaintenance, Q(cost__isnull=False)),
 )
 
 

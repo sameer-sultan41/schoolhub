@@ -20,7 +20,8 @@ from core.rbac.models import RecordScope, User, UserRole
 
 _CACHE_TTL = 300
 
-type RbacUser = AbstractBaseUser | AnonymousUser | None
+type SignedInUser = AbstractBaseUser | AnonymousUser
+type RbacUser = SignedInUser | None
 # permission key -> scope type -> the scope refs of the live assignments granting that key.
 type ScopeGrants = Mapping[str, Mapping[str, tuple[uuid.UUID | None, ...]]]
 

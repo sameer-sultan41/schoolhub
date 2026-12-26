@@ -22,6 +22,7 @@ from apps.fees_finance.tests.factories import (
     FeeStructureFactory,
     FineFactory,
     LedgerAccountFactory,
+    StudentChargeFactory,
     fine_head,
 )
 from apps.inventory_assets.models import StockItem
@@ -35,6 +36,12 @@ from apps.school_organization.tests.factories import (
     TenantFactory,
 )
 from apps.student_management.tests.factories import StudentFactory
+from apps.transport.tests.factories import (
+    RouteFactory,
+    RouteStopFactory,
+    VehicleFactory,
+    VehicleMaintenanceFactory,
+)
 from core.money.currencies import ISO_4217_CODES
 from core.tenancy.context import tenant_context
 from core.tenancy.models import TenantScopedModel
@@ -57,6 +64,8 @@ NOT_RECORDED = {
     "fees_finance.Discount": PRICE,
     "fees_finance.FeeSchedule": PRICE,
     "fees_finance.Scholarship": PRICE,
+    "transport.Route": PRICE,
+    "transport.RouteStop": PRICE,
     "inventory_assets.PurchaseReceiptItem": QUANTITY,
     "inventory_assets.StockAdjustment": QUANTITY,
     "inventory_assets.StockAuditItem": QUANTITY,
@@ -148,6 +157,16 @@ class CurrencyChangeTests(SchoolOrganizationAPITestCase):
             )
         self.assert_refused()
 
+    def test_a_pending_student_charge_fixes_it(self) -> None:
+        with tenant_context(self.tenant.id):
+            StudentChargeFactory(
+                tenant=self.tenant,
+                student=self.student(),
+                academic_session=AcademicSessionFactory(tenant=self.tenant),
+                fee_head=fine_head(self.tenant, LedgerAccountFactory(tenant=self.tenant)),
+            )
+        self.assert_refused()
+
     def test_an_expense_fixes_it_until_it_is_deleted(self) -> None:
         with tenant_context(self.tenant.id):
             expense = ExpenseFactory(
@@ -194,6 +213,25 @@ class CurrencyChangeTests(SchoolOrganizationAPITestCase):
             record.save()
         response = self.change("USD")
         self.assertEqual(response.status_code, status.HTTP_422_UNPROCESSABLE_ENTITY)
+
+    def test_vehicle_work_fixes_it_only_with_a_cost(self) -> None:
+        with tenant_context(self.tenant.id):
+            work = VehicleMaintenanceFactory(
+                tenant=self.tenant, vehicle=VehicleFactory(tenant=self.tenant)
+            )
+        self.assert_allowed()
+
+        with tenant_context(self.tenant.id):
+            work.cost = Decimal("40.00")
+            work.save()
+        response = self.change("USD")
+        self.assertEqual(response.status_code, status.HTTP_422_UNPROCESSABLE_ENTITY)
+
+    def test_route_fares_do_not_fix_it(self) -> None:
+        with tenant_context(self.tenant.id):
+            route = RouteFactory(tenant=self.tenant, default_fee_amount=Decimal("3000.00"))
+            RouteStopFactory(tenant=self.tenant, route=route, fee_amount=Decimal("2500.00"))
+        self.assert_allowed()
 
     def test_priced_stock_fixes_it(self) -> None:
         inventory.stock_item(self.tenant, quantity=5, unit_cost="2.00")

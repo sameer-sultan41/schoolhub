@@ -8,5 +8,6 @@ export type {
   PortalDashboard,
   PortalModuleKey,
   PortalModules,
+  PortalRide,
   PortalStudent,
 } from "./parent-portal-type";

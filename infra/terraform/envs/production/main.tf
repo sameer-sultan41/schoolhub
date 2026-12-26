@@ -89,6 +89,9 @@ locals {
     S3_REGION_NAME         = var.aws_region
     LOG_LEVEL              = "INFO"
     ENVIRONMENT            = local.environment
+    # The mail provider's SMTP relay (STARTTLS); its credentials are in api_secrets.
+    EMAIL_HOST         = var.email_host
+    DEFAULT_FROM_EMAIL = var.default_from_email
     # prod.py builds the TLS Redis URLs from these and the REDIS_AUTH_TOKEN secret.
     REDIS_HOST = module.cache.primary_endpoint_address
     REDIS_PORT = tostring(module.cache.port)
@@ -107,6 +110,8 @@ locals {
       WEBSITE_REVALIDATE_SECRET    = var.website_revalidate_secret_arn
       DASHBOARD_CLIENT_IP_SECRETS  = var.dashboard_client_ip_secrets_arn
       TURNSTILE_SECRET_KEY         = var.turnstile_secret_key_arn
+      EMAIL_HOST_USER              = var.email_host_user_arn
+      EMAIL_HOST_PASSWORD          = var.email_host_password_arn
       SENTRY_DSN                   = var.sentry_dsn_arn
     },
     var.payment_gateway_secret_arn != "" ? { PAYMENT_GATEWAY_SECRET = var.payment_gateway_secret_arn } : {},

@@ -29,6 +29,7 @@ from apps.fees_finance.models import (
     Receipt,
     Refund,
     Scholarship,
+    StudentCharge,
     VoucherCollectionImport,
 )
 from apps.fees_finance.services import outstanding_invoices
@@ -157,6 +158,16 @@ class FineFilterSet(django_filters.FilterSet):
 
     class Meta:
         model = Fine
+        fields: list[str] = []
+
+
+class StudentChargeFilterSet(django_filters.FilterSet):
+    student_id = django_filters.UUIDFilter(field_name="student_id")
+    status = django_filters.CharFilter(field_name="status", lookup_expr="exact")
+    source_module = django_filters.CharFilter(field_name="source_module", lookup_expr="exact")
+
+    class Meta:
+        model = StudentCharge
         fields: list[str] = []
 
 

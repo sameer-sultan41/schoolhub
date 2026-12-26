@@ -50,6 +50,26 @@ describe("notices-service", () => {
     );
   });
 
+  it("listMyNotices GETs the caller's own notices with the page size", async () => {
+    const { listMyNotices } = await import("../notices-service");
+    mockGet.mockResolvedValue(PAGE);
+
+    await listMyNotices({ pageSize: 20 });
+
+    expect(mockGet).toHaveBeenCalledWith(
+      "/my-notices",
+      expect.objectContaining({ query: { page_size: 20 } }),
+    );
+  });
+
+  it("fetchMyNotice GETs one of the caller's own notices", async () => {
+    const { fetchMyNotice } = await import("../notices-service");
+    mockGet.mockResolvedValue({ data: { id: "n1" } });
+
+    await expect(fetchMyNotice("n1")).resolves.toEqual({ id: "n1" });
+    expect(mockGet).toHaveBeenCalledWith("/my-notices/n1");
+  });
+
   it("listNotices sends the staff filters, search and ordering", async () => {
     const { listNotices } = await import("../notices-service");
     mockGet.mockResolvedValue(PAGE);

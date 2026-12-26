@@ -51,8 +51,8 @@ def is_referenced_as_house_master(*, staff: Staff) -> bool:
 def clearance_blockers(staff: Staff) -> list[str]:
     """What must be settled before this exit (§7 exit workflow), in full sentences.
 
-    Ends with what other modules registered in `exit_hooks`: unreturned library books
-    and school assets. Advances and teaching allocations have no check yet.
+    Ends with what other modules registered in `exit_hooks`: unreturned library books and
+    school assets, teaching allocations and published lessons. Advances have no check yet.
     """
     blockers = []
     if is_sole_class_teacher(staff=staff):

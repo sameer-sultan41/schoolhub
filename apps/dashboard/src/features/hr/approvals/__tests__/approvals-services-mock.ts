@@ -11,8 +11,9 @@ export function approvalsServicesMock() {
       "bulkApproveStaffLeave",
       "reassignStaffLeave",
       "decideStaffLeaveAsAdmin",
+      "revokeStaffLeave",
     ],
     leaveBalances: ["fetchLeaveBalance"],
-    staff: ["searchStaffAccounts"],
+    staff: ["searchStaffAccounts", "fetchStaffPage", "fetchStaffById"],
   });
 }

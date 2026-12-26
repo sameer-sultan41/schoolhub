@@ -22,7 +22,7 @@ export interface FormSelectFieldProps<TFieldValues extends FieldValues> {
   name: Path<TFieldValues>;
   label: string;
   placeholder: string;
-  options: readonly { id: string; name: string }[];
+  options: readonly { id: string; name: string; disabled?: boolean }[];
   disabled?: boolean;
   /**
    * An extra first option standing for the empty value (`""`), as a `SelectItem` can't carry
@@ -59,6 +59,8 @@ export function FormSelectField<TFieldValues extends FieldValues>({
           <Select
             value={field.value === "" && emptyOption ? emptyOption.value : field.value}
             onValueChange={(selected) => {
+              // Radix reports "" when a value is set as its options arrive. No option holds "".
+              if (selected === "") return;
               const value = selected === emptyOption?.value ? "" : selected;
               field.onChange(value);
               onPick?.(value);
@@ -75,7 +77,7 @@ export function FormSelectField<TFieldValues extends FieldValues>({
                 <SelectItem value={emptyOption.value}>{emptyOption.label}</SelectItem>
               )}
               {options.map((option) => (
-                <SelectItem key={option.id} value={option.id}>
+                <SelectItem key={option.id} value={option.id} disabled={option.disabled}>
                   {option.name}
                 </SelectItem>
               ))}

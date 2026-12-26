@@ -5,7 +5,8 @@
  */
 
 /** The row-level colon-actions an approver or HR takes on a staff leave request. */
-export type StaffLeaveRequestAction = "approve" | "reject" | "reassign" | "decide-as-admin";
+export type StaffLeaveRequestAction =
+  "approve" | "reject" | "reassign" | "decide-as-admin" | "revoke";
 
 export const hrEndpoints = {
   /** `/staff-leave-requests` (attendance keeps `/leave-requests` for students). */
@@ -46,6 +47,7 @@ export const hrEndpoints = {
     run: (kind: string) => `/hr-reports/${kind}`,
     export: (kind: string) => `/hr-reports/${kind}:export`,
     summarize: (kind: string) => `/hr-reports/${kind}:summarize`,
+    exportDownload: (jobId: string) => `/hr-report-exports/${jobId}:download`,
   },
   lopSummary: "/lop-summary",
   /** AI-HRL-01's advisory flags. */
