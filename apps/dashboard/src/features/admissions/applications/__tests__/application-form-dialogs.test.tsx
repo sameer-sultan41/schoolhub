@@ -191,7 +191,18 @@ describe("entering an application", () => {
     await type(user, "Siblings here", "2");
     await choose(user, "Needs transport", "No");
 
+    // Unanswered until both clicks are in, as a real request would be.
+    let answer: (record: ApplicationRecord) => void = () => undefined;
+    applications.createApplication.mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
     await user.dblClick(save());
+    await waitFor(() => {
+      expect(applications.createApplication).toHaveBeenCalled();
+    });
+    answer(applicationRecord());
 
     await waitFor(() => {
       expect(mockPush).toHaveBeenCalledWith(`/admissions/applications/${APPLICATION_ID}`);
