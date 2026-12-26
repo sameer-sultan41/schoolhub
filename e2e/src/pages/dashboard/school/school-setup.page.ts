@@ -9,6 +9,7 @@ export const SCHOOL_SECTION_PATHS = {
   "Classes & sections": "/school/classes",
   Subjects: "/school/subjects",
   Departments: "/school/departments",
+  Designations: "/school/designations",
   Houses: "/school/houses",
   Calendar: "/school/calendar",
 } as const;

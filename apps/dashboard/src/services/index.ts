@@ -11,6 +11,7 @@ import { AnnouncementsService } from "./modules/announcements";
 import { BudgetsService } from "./modules/budgets";
 import { ExpenseCategoriesService } from "./modules/expense-categories";
 import { ExpensesService } from "./modules/expenses";
+import { DesignationsService } from "./modules/designations";
 import { DiscountsService } from "./modules/discounts";
 import { FeeHeadsService } from "./modules/fee-heads";
 import { FeeInvoicesService } from "./modules/fee-invoices";
@@ -191,6 +192,7 @@ export const Services = {
   hrReports: HrReportsService,
   staffHistory: StaffHistoryService,
   staffRoles: StaffRolesService,
+  designations: DesignationsService,
   gradingScales: GradingScalesService,
   exams: ExamsService,
   examSubjects: ExamSubjectsService,

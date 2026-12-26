@@ -42,6 +42,7 @@ export const Paths = {
   SCHOOL_CLASSES: "/school/classes",
   SCHOOL_SUBJECTS: "/school/subjects",
   SCHOOL_DEPARTMENTS: "/school/departments",
+  SCHOOL_DESIGNATIONS: "/school/designations",
   SCHOOL_HOUSES: "/school/houses",
   SCHOOL_CALENDAR: "/school/calendar",
   ACADEMICS: "/academics",

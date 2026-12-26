@@ -7547,6 +7547,10 @@ paths:
       operationId: designations_list
       description: Tenant-defined designation catalog (module doc §5.4).
       parameters:
+      - in: query
+        name: is_active
+        schema:
+          type: boolean
       - name: ordering
         required: false
         in: query

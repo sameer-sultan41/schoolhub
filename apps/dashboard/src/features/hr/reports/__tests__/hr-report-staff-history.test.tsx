@@ -46,6 +46,7 @@ function staffDetail(): Awaited<ReturnType<typeof Services.staff.fetchStaffById>
     campus_id: "c-1",
     department_id: null,
     designation_id: null,
+    designation_name: null,
     reports_to_staff_id: null,
     employment_type: "full_time",
     employment_status: "active",

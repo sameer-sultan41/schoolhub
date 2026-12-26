@@ -551,8 +551,8 @@ either this file or `project-status.md`.
 
 - **New-school defaults, what PR #287 leaves out**
   ([ADR-0062](decisions/0062-explicit-timezone-and-currency.md), platform-admin §11, §16).
-  - **A job titles step on the setup checklist.** No dashboard screen creates a designation (the
-    staff form only picks one), so the step would have nothing to link to. It comes with that screen.
+  - **A designations step on the setup checklist.** The screen it would link to now exists
+    (`/school/designations`). Revisit with the next change to the checklist.
   - **Correcting the currency of a school that already has recorded amounts.** The change is refused,
     and nothing in the product gets round it. Needed before a school with real amounts can be fixed.
   - **Currencies with three decimals** (KWD, BHD, OMR, JOD, TND, IQD, LYD). The code is accepted, but
@@ -2968,9 +2968,9 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
 ### Review follow-ups (PR #224, ADR-0051)
 
 - **Policy applicability options are one page of 100.** The leave-policy editor reads campuses, departments and designations with a single `MAX_PAGE_SIZE` page (`services/modules/dashboard/dashboard-service.ts`), so a stored id past the first 100 shows as "Not found (deleted, or not in the first 100)". Fetch every page, or switch these three lists to a searchable picker, when a school has more than 100 of any of them.
-- **HR screens still missing (audit M24).** Job titles (`/designations`), staff documents and
-  qualifications have an API and no screen. They change the same staff files as #286, #290 and #291,
-  so they are built once those are merged. Taking approved leave back is built.
+- **HR screens still missing (audit M24).** Staff documents and qualifications have an API and no
+  screen (plan `docs/superpowers/plans/2026-12-27-staff-hr-screens.md`, PR B). Designations have
+  theirs, and taking approved leave back is built.
 
 ## transport
 

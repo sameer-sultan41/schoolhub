@@ -37,7 +37,8 @@ import {
   ResponsiveDialogTitle,
 } from "@/components/responsive-dialog";
 import { useIsDesktopShell } from "@/hooks/use-is-desktop-shell";
-import { ApiError, Services } from "@/services";
+import { useDesignations } from "@/hooks/use-reference-data";
+import { ApiError, Services, type DesignationOption } from "@/services";
 import { getInitials, stableSignedUrl } from "@/lib/helpers";
 import { queryKeys } from "@/lib/query-client";
 import {
@@ -167,6 +168,16 @@ function optionalClearable(value: string): string | null | undefined {
   return value === "" ? undefined : value;
 }
 
+/** The active designations, plus the one this person holds when it was deactivated since. */
+function withHeldDesignation(
+  active: DesignationOption[] = [],
+  detail?: StaffDetailRecord,
+): DesignationOption[] {
+  const heldId = detail?.designation_id;
+  if (!heldId || active.some((option) => option.id === heldId)) return active;
+  return [{ id: heldId, name: detail.designation_name ?? heldId }, ...active];
+}
+
 function buildAddress(address: StaffFormValues["address"]): Record<string, unknown> | undefined {
   const entries = Object.entries(address).filter(
     ([, value]) => typeof value === "string" && value.trim() !== "",
@@ -239,11 +250,7 @@ export function StaffFormDialog({ open, onOpenChange, mode, staffId }: StaffForm
     queryFn: () => Services.dashboard.fetchDepartments(),
     enabled: open,
   });
-  const designationsQuery = useQuery({
-    queryKey: queryKeys.list("staff", "designations"),
-    queryFn: () => Services.dashboard.fetchDesignations(),
-    enabled: open,
-  });
+  const designationsQuery = useDesignations({ isActive: true, enabled: open });
   // The "Reports to" dropdown's option source — bounded to 100 staff, same as
   // `teams.tsx`'s dashboard-home preview.
   const staffDirectoryQuery = useQuery({
@@ -415,6 +422,8 @@ export function StaffFormDialog({ open, onOpenChange, mode, staffId }: StaffForm
   const reportsToOptions = (staffDirectoryQuery.data ?? []).filter(
     (staff) => !(mode === "edit" && staff.id === staffId),
   );
+
+  const designationOptions = withHeldDesignation(designationsQuery.data, staffDetailQuery.data);
 
   return (
     <ResponsiveDialog open={open} onOpenChange={onOpenChange}>
@@ -689,7 +698,7 @@ export function StaffFormDialog({ open, onOpenChange, mode, staffId }: StaffForm
                           </FormControl>
                           <SelectContent>
                             <SelectItem value={UNSET_VALUE}>None</SelectItem>
-                            {(designationsQuery.data ?? []).map((designation) => (
+                            {designationOptions.map((designation) => (
                               <SelectItem key={designation.id} value={designation.id}>
                                 {designation.name}
                               </SelectItem>

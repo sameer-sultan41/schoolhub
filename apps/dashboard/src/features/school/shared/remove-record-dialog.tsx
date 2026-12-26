@@ -16,6 +16,8 @@ export interface RemoveRecordDialogProps {
   remove: () => Promise<unknown>;
   /** The body text; defaults to the structure records' "deactivate it instead" warning. */
   description?: string;
+  /** Refreshes what the removal changes; defaults to the school-organization reads. */
+  onRemoved?: () => void;
 }
 
 /**
@@ -33,15 +35,16 @@ export function RemoveRecordDialog({
   name,
   remove,
   description,
+  onRemoved,
 }: RemoveRecordDialogProps) {
   const t = useTranslations("school");
   const tCommon = useTranslations("common");
-  const invalidate = useInvalidateModule(SCHOOL_ORGANIZATION_QUERY_MODULE);
+  const invalidateSchool = useInvalidateModule(SCHOOL_ORGANIZATION_QUERY_MODULE);
 
   const { error, isPending, confirm } = useConfirmAction({
     mutationFn: remove,
     onSuccess: () => {
-      invalidate();
+      (onRemoved ?? invalidateSchool)();
       toast.success(t("remove.removed", { name }));
       onOpenChange(false);
     },
