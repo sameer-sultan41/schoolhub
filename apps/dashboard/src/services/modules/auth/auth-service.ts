@@ -9,6 +9,7 @@ import {
   forgetImpersonatedTab,
   isImpersonating,
   mfaChallengeStore,
+  sessionProxyClient,
   setSessionCookie,
   startImpersonatedSession,
 } from "@/lib/auth";
@@ -181,10 +182,11 @@ export async function logout(): Promise<void> {
   }
 }
 
-/** Changes the signed-in user's own password (204). A wrong current password or a weak new one
- * is a 400 with the field named. */
+/** Changes the signed-in user's own password (204) and ends their other sessions. The refresh
+ * cookie names this one, which the API renews, so the call goes through the auth proxy. A wrong
+ * current password or a weak new one is a 400 with the field named. */
 export async function changePassword(input: ChangePasswordInput): Promise<void> {
-  await apiClient.post(endpoints.auth.changePassword, input);
+  await sessionProxyClient.post(endpoints.auth.changePassword, input, { credentials: "include" });
 }
 
 /** Current user + effective permissions. The single source for permission-aware UI. */

@@ -10,6 +10,15 @@ either this file or `project-status.md`.
 
 ## Deliberately NOT done
 
+- **Staff exit and teaching, what the check leaves out.**
+  - **No reassignment from the exit screen.** §11 of the module doc asks for "guided reassignment". The
+    refusal names the subjects and sections, and the school changes them on the allocations and timetable
+    screens.
+  - **Teaching saved at the same moment as the exit is not caught.** `create_allocation`, a teacher change
+    or a reinstatement on an allocation, and a timetable publish read the staff row without locking it, so
+    each can commit just after the exit. Lock the row there, as `inventory_assets` does for an asset.
+  - **Cover is not checked.** A leaver can still be the substitute on an upcoming proposed or confirmed
+    `teacher_substitutions` row, and the class then has nobody.
 - **Student and staff actions that read the row before locking it** (found reviewing #275, which fixed staff `:exit`; lessons L203 and L217).
   - **Audit `before`.** Student `:withdraw` (`student_management/views.py`) serializes it before its service locks the row, so an edit committed in between is logged as part of the action.
   - **Record scope.** Staff `DELETE` locks the row but does not check the caller's scope again, so a staff member moved to another campus at that moment is still deleted.
@@ -256,6 +265,21 @@ either this file or `project-status.md`.
     No AWS command runs, but the `PreToolUse` guardrail (`base` plugin, `guardrails.sh`) matches
     the text and blocks it; implementers wrote those files with the Write tool instead. A
     guardrail false positive, to report to the plugin's owners.
+
+- **Refresh tokens and sessions, what JSON sign-in leaves out**
+  ([ADR-0065](decisions/0065-json-refresh-tokens-for-non-browser-clients.md)).
+  - **Reusing a refresh token does not end the sign-in's other tokens.** A token that was already
+    rotated is refused (401), but the ones descended from it stay live, so a thief who refreshed
+    first keeps the session. RFC 9700 §4.14.2 recommends ending them all. It needs an id shared by
+    one sign-in's tokens, and a rule for two browser tabs that refresh at the same moment, which
+    would otherwise be signed out. Build it before the first mobile app ships.
+  - **A refresh at the same moment as a password change or reset can survive it.** The new token is
+    written after the revocation has read the live ones. Closing it needs a lock that refresh,
+    change and reset all take, without signing out two tabs that refresh together.
+  - **MFA enrolment does not ask for the current password.** A stolen access token of a platform
+    operator with no second factor yet is enough for `/auth/mfa:enroll` and `:confirm`, and
+    `:confirm` answers with a new 30-day session. Ask for the password on `:enroll`, in the API
+    and in the dashboard's enrolment page together.
 
 - **TOTP MFA, what platform-admin PR A leaves out** (Task 2, `apps/api/core/rbac/mfa.py`,
   auth-and-rbac §1). v1 builds the shared TOTP machinery and enforces it for platform users only.
@@ -623,10 +647,6 @@ either this file or `project-status.md`.
     whether that account is still pending, so the staff sheet reads "Resend invitation" for any
     linked account and lets the API's 409 `already_active` say when it is not. A
     `portal_status`-style field on staff would let the sheet show the state up front.
-  - **Staff invites assign no roles from the dashboard.** `:invite` takes `roles`, but the
-    dashboard has no role picker or role-management screen yet, so it sends none: a staff member
-    invited from the sheet can sign in but holds no role until one is assigned through the API
-    (`POST /staff/{id}/roles`, ADR-0061). The dashboard half is the PR stacked on that one.
   - **What the staff roles PR (ADR-0061) left out.**
     - **Every staff member can read every staff document.** `staff.document.view` is granted to all
       staff, at the scope of their role, while staff-management.md §11 keeps sensitive documents to
@@ -1272,7 +1292,9 @@ either this file or `project-status.md`.
   weekday from it, is not checked against the cells that use it (`periods/services.py` guards
   only overlap and removal). Those cells then raise hard `period_is_break` /
   `period_not_on_weekday` findings and block publish; the week grid still shows them, with
-  Discard on a draft, but a _published_ cell in that state can't be cleared (the entry below).
+  Discard on a draft, but a _published_ cell in that state can't be cleared (the entry below). It also blocks its
+  teacher's exit: restore the period, publish the cell with another teacher or none, then edit
+  the period again.
   A guard on the period edit, like the delete guard, is the fix.
 - **The write-fallback contract test doesn't see a write mapped to a read key by name.**
   `WritePermissionContractTests` skips any action that is explicitly in `required_permission_map`,
@@ -1920,10 +1942,6 @@ period_id)` — a cell in a weekly grid whose times come from the period it
     under an approver): a guardian cancels and submits again.
   - **The portal lists only `issued` vouchers.** A voided, expired or paid slip is no use to a
     parent, so the list asks for `status=issued`; a parent who wants an older one asks the office.
-  - **Password change may leave other sessions signed in.** `ChangePasswordView`
-    (`core/rbac/views.py`) sets the password and records a security event; it calls nothing that
-    revokes the user's other refresh tokens. Whether a stolen session survives a change is worth
-    confirming, and revoking on change is a security-hardening follow-up, not a portal one.
 
 - **Parent portal PR 1 (backend) left these out** (`docs/03-modules/parent-portal.md` §20;
   plan `docs/superpowers/plans/2026-11-04-parent-portal.md`). The summary, the inbox, guardian
@@ -2843,6 +2861,13 @@ or subject)."` in English, with no plural form, so a count of one is ungrammatic
   - **`:enroll` checks one student-management key.** D11 runs the handoff under `admissions.application.enroll` plus `students.student.create`. It does not also check `students.guardian.create`, `students.enrollment.enroll` or `students.document.create`, although it creates a guardian, an enrollment and documents in the caller's name. A role holding the two keys but not those can therefore create them through `:enroll`. The follow-up is to list those keys in `also_required_permissions["enroll"]` once the default roles are checked to hold them.
   - **The dashboard copies the D12 form limits by hand.** `form_schema` is a `JSONField`, so the generated contract types it `unknown`, and `apps/dashboard/src/services/shared/admissions-form.ts` restates the field types, the 30-field cap, the byte budgets and the label, option and key lengths from `apps/api/apps/admissions/form_schema.py`. A change on one side alone is caught only by a server 400 at save. The fix is to type `form_schema` with a nested DRF serializer (`fields` a list capped by `max_length`, each `type` a `ChoiceField`, each string bounded by `max_length`), so OpenAPI carries the enum and the bounds, and the dashboard reads them from `ApiSchemas` instead.
   - **The convert dialog lists every active campus.** A school-wide campaign asks for the application's campus, and the dashboard cannot narrow the list to the caller's reach under `admissions.lead.convert`: `/auth/me` returns roles with their scopes, not the campuses each key reaches. The API refuses an outside campus with a 400 on `campus_id`, shown under the picker. A per-key reach in `/auth/me` (or a `campuses?reachable_for=<key>` filter) would let the picker show only what will be accepted.
+  - **The application form, what it leaves out** (`application-create-dialog.tsx`, `application-edit-dialog.tsx`).
+    - It lists every active campus, as the convert dialog does; the API refuses one outside the caller's reach.
+    - A campaign manager cannot enter an application outside the campaign's dates from it, though the API allows that (without a reason; `:submit` asks for one).
+    - Changing the guardian's email does not send the tracking link to the new address. The form says to reissue it.
+    - An answer to a question since removed from the campaign is dropped the next time an answer is edited, because the API refuses an unknown key.
+    - Its Urdu text needs a native reader.
+  - **An application edit's audit entry can hold an out-of-date `before`.** `perform_update` (`applications/viewset.py`) serializes the row before `update_application` locks it, so an edit that commits in between is missing from `before`. Read it inside the lock. The entries also hold the applicant's and guardian's personal data in full; decide what they should keep.
   - **No "New lead" form.** Leads come from converting an enquiry or from the import; `POST /leads` has no dashboard form yet, so a lead with no enquiry behind it is entered through the import.
   - **The handoff's student-management rows have no audit entries of their own.** The student, guardian, guardian link, emergency contact, enrollment and document rows `enroll_applicant` creates are written through services that leave auditing to their views, so the only trail is the decision's `enroll` entry (with `student_id` and `guardian_created`). The follow-up is a `record_audit` call per created row (or a service-level audit hook in student-management), so the student's own history shows how it was created.
   - **A campus-scoped enroller cannot pick an unlinked guardian.** Guardians reach a campus scope only through their students' campuses (`GUARDIAN_SCOPE`), so a guardian with no student yet is visible only to a school-wide `students.guardian.view`; a campus-scoped enroller sends `new_guardian` instead, which can duplicate that guardian.
@@ -2955,6 +2980,9 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
 ### Review follow-ups (PR #224, ADR-0051)
 
 - **Policy applicability options are one page of 100.** The leave-policy editor reads campuses, departments and designations with a single `MAX_PAGE_SIZE` page (`services/modules/dashboard/dashboard-service.ts`), so a stored id past the first 100 shows as "Not found (deleted, or not in the first 100)". Fetch every page, or switch these three lists to a searchable picker, when a school has more than 100 of any of them.
+- **HR screens still missing (audit M24).** Job titles (`/designations`), staff documents and
+  qualifications have an API and no screen. They change the same staff files as #286, #290 and #291,
+  so they are built once those are merged. Taking approved leave back is built.
 
 ## transport
 

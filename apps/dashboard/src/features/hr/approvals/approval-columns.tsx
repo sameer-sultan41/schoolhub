@@ -15,16 +15,25 @@ import {
 } from "@/services/modules/staff-leave-requests/staff-leave-requests-constant";
 import {
   canOverrideStaffLeave,
+  canRevokeStaffLeave,
   currentStep,
   isOwnStaffLeave,
 } from "@/services/modules/staff-leave-requests/staff-leave-requests-helper";
 import { ApprovalRowActions, type ApprovalOverride } from "./approval-row-actions";
 
+/** The columns about the step a request waits at. */
+const STEP_COLUMN_IDS: readonly (string | undefined)[] = [
+  APPROVALS_COLUMN_IDS.step,
+  APPROVALS_COLUMN_IDS.assignee,
+];
+
 export interface ApprovalColumnsOptions {
   user: AuthenticatedUser | undefined;
   /** The caller's own queue: every row waits on them, so it can be selected and decided. */
   isOwnQueue: boolean;
-  /** Holds `hr.leave-request.manage`: the override menu shows on each pending row. */
+  /** The approved view: no step is waiting, so the step and its assignee are not shown. */
+  isApprovedQueue: boolean;
+  /** Holds `hr.leave-request.manage`: HR's menu shows on each pending or approved row. */
   canManage: boolean;
   /** Both must be `useCallback`-stable, so the memo holds. */
   onDecide: (request: StaffLeaveRequestRecord, action: StaffLeaveDecision) => void;
@@ -35,11 +44,13 @@ export interface ApprovalColumnsOptions {
  * The approvals queue's columns. In the caller's own queue a row can be selected for bulk
  * approval and carries Approve and Reject (the server listed it because its current step waits
  * on them); a holder of `hr.leave-request.manage` also gets the override menu on any pending
- * request they did not file. The API enforces each of these.
+ * request they did not file, and "Take back leave" on approved leave that is not their own. The
+ * API enforces each of these.
  */
 export function useApprovalColumns({
   user,
   isOwnQueue,
+  isApprovedQueue,
   canManage,
   onDecide,
   onOverride,
@@ -132,12 +143,14 @@ export function useApprovalColumns({
           const request = row.original;
           const canDecide = isOwnQueue && !isOwnStaffLeave(request, user);
           const canOverride = canOverrideStaffLeave(request, user, canManage);
-          if (!canDecide && !canOverride) return null;
+          const canRevoke = canRevokeStaffLeave(request, user, canManage);
+          if (!canDecide && !canOverride && !canRevoke) return null;
           return (
             <ApprovalRowActions
               request={request}
               canDecide={canDecide}
               canOverride={canOverride}
+              canRevoke={canRevoke}
               onDecide={onDecide}
               onOverride={onOverride}
             />
@@ -146,6 +159,7 @@ export function useApprovalColumns({
         meta: { skeleton: <Skeleton className="size-7 rounded-full" /> },
       },
     ];
+    if (isApprovedQueue) return columns.filter(({ id }) => !STEP_COLUMN_IDS.includes(id));
     if (!isOwnQueue) return columns;
     return [
       createSelectColumn<StaffLeaveRequestRecord>({
@@ -155,5 +169,5 @@ export function useApprovalColumns({
       }),
       ...columns,
     ];
-  }, [t, locale, leaveDates, user, isOwnQueue, canManage, onDecide, onOverride]);
+  }, [t, locale, leaveDates, user, isOwnQueue, isApprovedQueue, canManage, onDecide, onOverride]);
 }

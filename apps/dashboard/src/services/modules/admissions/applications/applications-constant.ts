@@ -23,6 +23,11 @@ const APPLICATION_STATUS_SET: Record<ApplicationStatus, true> = {
 };
 export const APPLICATION_STATUSES = Object.keys(APPLICATION_STATUS_SET) as ApplicationStatus[];
 
+/** `Application`'s column lengths. */
+export const APPLICATION_NAME_MAX = 160;
+export const APPLICATION_PHONE_MAX = 30;
+export const APPLICATION_EMAIL_MAX = 160;
+
 /** `meta.duplicates` on a `:submit` response. */
 export const SUBMIT_DUPLICATES_META_KEY = "duplicates";
 

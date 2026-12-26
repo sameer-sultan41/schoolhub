@@ -4,6 +4,7 @@ import {
   createStaffLeave,
   decideStaffLeave,
   decideStaffLeaveAsAdmin,
+  revokeStaffLeave,
   fetchStaffLeaveAttachmentUrl,
   fetchStaffLeavePage,
   fetchStaffLeaveRequest,
@@ -20,6 +21,7 @@ export const StaffLeaveRequestsService = {
   bulkApproveStaffLeave,
   reassignStaffLeave,
   decideStaffLeaveAsAdmin,
+  revokeStaffLeave,
 };
 export type {
   StaffLeaveAdminDecisionInput,

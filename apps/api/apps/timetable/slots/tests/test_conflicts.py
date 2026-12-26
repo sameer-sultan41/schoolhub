@@ -23,6 +23,7 @@ from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
+from apps.staff_management.models import EmploymentStatus, Staff
 from apps.timetable.models import SlotStatus, TimetableSlot
 from apps.timetable.slots.conflicts import Thresholds, detect_conflicts, has_hard_conflicts
 from apps.timetable.tests.base import TimetableAPITestCase
@@ -159,6 +160,50 @@ class HardConflictTests(ConflictEngineTestCase):
 
         self.assertEqual(finding["severity"], "hard")
         self.assertEqual(finding["slot_ids"], [str(slot.pk)])
+
+    def test_a_teacher_who_left_is_hard_even_without_a_subject(self) -> None:
+        """An exit leaves drafts alone, and a homeroom draft has no allocation to miss."""
+        slots = [self.make_slot(subject=None), self.make_slot(subject=None, period=self.periods[1])]
+        with tenant_context(self.tenant.id):
+            Staff.objects.filter(pk=self.teacher.pk).update(
+                employment_status=EmploymentStatus.RESIGNED
+            )
+
+        finding = self.of_type(self.run_engine(), "teacher_has_left")
+
+        self.assertEqual(finding["severity"], "hard")
+        self.assertEqual(finding["slot_ids"], sorted(str(slot.pk) for slot in slots))
+
+    def test_a_teacher_who_left_is_not_also_reported_as_unallocated(self) -> None:
+        """Academics refuses to allocate a leaver, so that advice could not be followed."""
+        with tenant_context(self.tenant.id):
+            leaver = StaffFactory(
+                tenant=self.tenant,
+                campus=self.campus,
+                employment_status=EmploymentStatus.RESIGNED,
+            )
+        self.make_slot(staff=leaver)
+
+        types = self.types(self.run_engine())
+
+        self.assertIn("teacher_has_left", types)
+        self.assertNotIn("teacher_not_allocated", types)
+
+    def test_a_deleted_teacher_is_hard(self) -> None:
+        self.make_slot(subject=None)
+        with tenant_context(self.tenant.id):
+            Staff.objects.filter(pk=self.teacher.pk).update(deleted_at=timezone.now())
+
+        self.assertEqual(self.of_type(self.run_engine(), "teacher_has_left")["severity"], "hard")
+
+    def test_a_teacher_on_leave_has_not_left(self) -> None:
+        self.make_slot()
+        with tenant_context(self.tenant.id):
+            Staff.objects.filter(pk=self.teacher.pk).update(
+                employment_status=EmploymentStatus.ON_LEAVE
+            )
+
+        self.assertNotIn("teacher_has_left", self.types(self.run_engine()))
 
     def test_a_slot_with_no_subject_is_never_unallocated(self) -> None:
         """A homeroom period has no subject to be allocated for."""
