@@ -115,7 +115,7 @@ test.describe("a transport manager", () => {
     await transportReportsPage.button("Run report").click();
     await transportReportsPage.button("Export CSV").click();
 
-    await expect(page.getByText("The export failed.")).toBeVisible();
+    await expect(page.getByText(/^The export of Billing reconciliation.* failed\.$/)).toBeVisible();
     await expect(page.getByText(/KeyError/)).toHaveCount(0);
   });
 });
