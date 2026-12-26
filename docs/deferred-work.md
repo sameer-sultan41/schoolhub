@@ -14,6 +14,10 @@ either this file or `project-status.md`.
   - **Audit `before`.** Staff `:invite` (`staff_management/staff/viewset.py`) and student `:withdraw` (`student_management/views.py`) serialize it before their service locks the row, so an edit committed in between is logged as part of the action.
   - **Record scope.** Staff `DELETE` locks the row but does not check the caller's scope again, so a staff member moved to another campus at that moment is still deleted.
   - **Contract.** Student `DELETE` can answer 409 while another module has a claim on the student, and the OpenAPI contract does not declare it.
+- **`/student-transfers` is empty for families.** It reads with `students.student.view`, which parents and
+  students hold, but `StudentTransfer` does not say what `own` means, so their list is always empty. No
+  screen shows it and the module doc promises families nothing here. Add the hook if a family should
+  follow a transfer.
 - **Email: what must happen before the first deploy, and later.**
   - **Choose a mail provider and verify the sending domain.** Production refuses to start without
     `EMAIL_HOST`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD` and `DEFAULT_FROM_EMAIL`. The two secrets go in

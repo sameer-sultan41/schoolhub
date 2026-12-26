@@ -380,6 +380,8 @@ unchanged. Mocked Playwright coverage is `e2e/tests/dashboard/list-url-state.spe
 login only through `:invite` ([ADR-0033](../decisions/0033-account-invitations-and-auth-email.md)):
 the `portal_accounts/` package creates an inactive account with the tenant's `guardian` or
 `student` role and emails a single-use link; accepting it at `/accept-invite` sets the password.
+The role is always assigned at record scope `own`, so the account reaches only the student or the
+guardian's own children, through the portal and through the API alike.
 A guardian is eligible while they hold a `has_portal_access` link to an enrolled student; a student
 while active and enrolled. Withdrawal, transfer-out, graduation and turning a link's portal access
 off re-check it, and an account that is no longer eligible is deactivated, its refresh tokens and
