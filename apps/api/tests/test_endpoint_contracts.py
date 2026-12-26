@@ -34,6 +34,9 @@ EXEMPT_PATTERNS = (
 # DRF's SAFE_METHODS, lower-cased the way `http_method_names` and ViewSet action maps spell them.
 SAFE_METHODS = frozenset({"get", "head", "options"})
 
+# A value each path converter accepts, where a UUID is not one.
+SAMPLE_URL_VALUES = {"int": "1", "report_key": "module.report-name"}
+
 
 def _api_routes() -> list[tuple[str, type, dict[str, str] | None]]:
     """Every DRF route under /api/v1/, as (route, view class, method -> action map or None).
@@ -76,8 +79,11 @@ class RouteReachabilityTests(SimpleTestCase):
             # Router patterns are regexes; the colon actions they can hide are plain paths.
             if "^" in route:
                 continue
-            url = "/" + re.sub(r"<int:\w+>", "1", route)
-            url = re.sub(r"<(?:\w+:)?\w+>", str(uuid.uuid4()), url)
+            url = "/" + re.sub(
+                r"<(?:(\w+):)?\w+>",
+                lambda found: SAMPLE_URL_VALUES.get(found[1], str(uuid.uuid4())),
+                route,
+            )
             with self.subTest(route=route):
                 found = resolve(url).func
                 self.assertIs(getattr(found, "cls", None) or found.view_class, view)
