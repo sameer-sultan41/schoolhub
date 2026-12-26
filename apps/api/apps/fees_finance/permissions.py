@@ -80,6 +80,9 @@ GRANT_VIEWERS = ("accountant", "finance_staff", "school_admin", "school_owner", 
 # `school_owner`". Forgiving money owed is the owner's call or the accountant's;
 # §3 is explicit that `finance_staff` "cannot approve refunds or waivers".
 WAIVERS = ("accountant", "school_owner")
+# Charges another module raised for a student (ADR-0052). Not the raising module's own manager:
+# forgiving money owed is finance's decision.
+CHARGE_MANAGERS = ("accountant", "school_owner")
 # §4 — "`fees.refund.approve` … `accountant`, `school_owner`", and §3 is
 # explicit that `finance_staff` "cannot approve refunds or waivers". Holding the
 # key is not enough on its own: `services.decide_refund` refuses an approver who
@@ -174,6 +177,17 @@ registry.register(
     "fees.fine.waive",
     "Waive a pending fine.",
     WAIVERS,
+)
+
+registry.register(
+    "fees.charge.view",
+    "View charges other modules raised against students, such as transport.",
+    CHARGE_MANAGERS,
+)
+registry.register(
+    "fees.charge.waive",
+    "Waive a pending student charge.",
+    CHARGE_MANAGERS,
 )
 
 # --- Collection (PR C) ---------------------------------------------------- #
@@ -275,6 +289,7 @@ registry.register(
 # tuple as unused while PR B is what first needs it.
 __all__ = [
     "ACCOUNTANTS",
+    "CHARGE_MANAGERS",
     "FINANCE_STAFF",
     "GATEWAY_MANAGERS",
     "GRANT_VIEWERS",

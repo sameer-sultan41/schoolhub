@@ -21,6 +21,9 @@ export const WEBSITE_MEDIA_MIME_TYPES = [
 /** A signatory's scanned signature on a certificate template. */
 export const CERTIFICATE_SIGNATURE_PURPOSE = "certificates.signature";
 
+/** A vehicle's registration or insurance document (`apps/transport/uploads.py`); module-gated. */
+export const VEHICLE_DOCUMENT_PURPOSE = "transport.vehicle-document";
+
 /** Staff upload of an applicant's document (`core/files/purposes.py`); module-gated. */
 export const ADMISSIONS_DOCUMENT_PURPOSE = "admissions.application-document";
 
