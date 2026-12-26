@@ -1306,7 +1306,10 @@
 - **Mistake.** The portal invite called `UserRole.objects.create` without a `scope`. The column defaults to `all`, so an invited parent could read the whole school's records through the API. Seeded accounts had `own`, so every test looked right (Phase 2 exit audit, B1).
 - **Check.** Pass `scope=` whenever you create a `UserRole`. Test the endpoint with an account made by the real flow, not one from a factory or a seed. After narrowing a scope, list every key the role holds and check that each model says what `own` means: one that does not returns an empty list, not an error.
 
+### L271. A test that waits for a lock looks only at its own database
 
+- **Mistake.** Twelve race tests waited on `pg_locks`, which covers the whole server. Under `--parallel`, a test could see another worker's waiter, commit early and pass without proving the lock (PR #309 review).
+- **Check.** Inherit `LockWaitMixin` or `RaceMixin` from `core/tenancy/tests/concurrency.py`. A query on `pg_locks` of your own filters by the current database.
 
 ## 4. Adding a lesson
 

@@ -434,7 +434,9 @@ class ConcurrentQuotaTests(TransactionTestCase):
                 # Only the quota lock: two-int advisory locks keep the namespace in `classid`.
                 cursor.execute(
                     "SELECT count(*) FROM pg_locks WHERE NOT granted "
-                    "AND locktype = 'advisory' AND classid = %s",
+                    "AND locktype = 'advisory' AND classid = %s "
+                    "AND database = "
+                    "(SELECT oid FROM pg_database WHERE datname = current_database())",
                     [int(AdvisoryLockNamespace.QUOTA)],
                 )
                 (waiting,) = cursor.fetchone()

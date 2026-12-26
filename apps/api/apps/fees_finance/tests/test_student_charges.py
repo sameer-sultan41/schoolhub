@@ -37,11 +37,7 @@ from apps.fees_finance.tests.charge_base import (
     isolate_charge_sources,
     raise_charge,
 )
-from apps.fees_finance.tests.concurrency import (
-    LOCK_WAIT_SECONDS,
-    BlockingMixin,
-    call_in_thread,
-)
+from apps.fees_finance.tests.concurrency import call_in_thread
 from apps.fees_finance.tests.factories import (
     AcademicSessionFactory,
     CampusFactory,
@@ -62,6 +58,7 @@ from apps.fees_finance.tests.factories import (
 )
 from core.api.exceptions import DomainRuleViolation
 from core.tenancy.context import tenant_atomic, tenant_context
+from core.tenancy.tests.concurrency import LOCK_WAIT_SECONDS, LockWaitMixin
 
 ZERO = Decimal("0.00")
 
@@ -914,7 +911,7 @@ class RaiseManyChargesTests(ChargeTestCase):
         )
 
 
-class SimultaneousRunTests(BlockingMixin, TransactionTestCase):
+class SimultaneousRunTests(LockWaitMixin, TransactionTestCase):
     """Two runs at once, each on its own connection (L30)."""
 
     def setUp(self) -> None:
