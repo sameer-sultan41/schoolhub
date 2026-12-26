@@ -7,7 +7,7 @@ from decimal import Decimal
 
 from django.utils import timezone
 
-from apps.inventory_assets.models import StockItem
+from apps.inventory_assets.models import StockItem, StockItemStatus
 from apps.inventory_assets.reports.serializers import ROW_SERIALIZERS
 from apps.inventory_assets.reports.tests.base import (
     EXPORT,
@@ -203,6 +203,16 @@ class LowStockTileTests(ReportTestCase):
             StockItem.objects.filter(pk=item.pk).update(deleted_at=timezone.now())
 
         self.assertEqual(self.low_stock(), 0)
+
+    def test_an_inactive_item_is_not_counted(self) -> None:
+        self.stock("1.00")
+        inactive = self.stock("1.00")
+        self.assertEqual(self.low_stock(), 2)
+
+        with tenant_context(self.tenant.pk):
+            StockItem.objects.filter(pk=inactive.pk).update(status=StockItemStatus.INACTIVE)
+
+        self.assertEqual(self.low_stock(), 1)
 
 
 class AssetCategoryOptionTests(ReportTestCase):

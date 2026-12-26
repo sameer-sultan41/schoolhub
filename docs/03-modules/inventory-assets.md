@@ -248,8 +248,9 @@ them: it is `GET /stock-movements`.
 **In the reporting catalog** ([reporting-analytics](reporting-analytics.md) §20) the same seven
 reports hold the same rows and totals, by the same keys and record scope. The reports over a period
 always need one there, of at most 366 days. The holder filter is only in this module, because the
-catalog has no list of people to choose from. The home page's low-stock figure counts by the rule of
-the stock list's filter, so an inactive item counts too.
+catalog has no list of people to choose from. The home page's low-stock figure counts active items
+at or below their reorder level. The stock list's "Low stock" filter shows inactive ones too, unless
+the status filter is set.
 
 ## 14. AI Capabilities
 

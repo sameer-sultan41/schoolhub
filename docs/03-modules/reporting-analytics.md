@@ -345,7 +345,7 @@ A tile is one or two figures, and opens the report behind them. Each module regi
 | `admissions.open-applications` | Submitted applications with no final outcome yet | `admissions.funnel` |
 | `hr.on-leave-today` | People on approved leave today | `hr.absence-calendar`, today |
 | `library.overdue` | Books past their due date | `library.overdue` |
-| `inventory.low-stock` | Stock items at or below their reorder level, as the stock list's filter counts them | `inventory.stock-valuation`, today |
+| `inventory.low-stock` | Active stock items at or below their reorder level | `inventory.stock-valuation`, today |
 | `transport.maintenance-due` | Vehicle maintenance due again today or earlier | `transport.maintenance-cost` |
 | `certificates.pending` | Documents waiting for approval | `certificates.pending-ageing` |
 

@@ -10,7 +10,7 @@ from typing import Any
 
 from django.db.models import QuerySet
 
-from apps.inventory_assets.models import AssetCategory, AssetStatus, StockItem
+from apps.inventory_assets.models import AssetCategory, AssetStatus, StockItem, StockItemStatus
 from apps.inventory_assets.reports import services
 from apps.inventory_assets.reports.filters import InventoryReportFilters
 from apps.inventory_assets.reports.serializers import ROW_SERIALIZERS
@@ -251,7 +251,9 @@ registry.register(
 
 def _low_stock(context: TileContext) -> TileValue:
     items = scope_queryset(StockItem.objects.alive(), context.user, permission=context.view_key)
-    return {"low_stock_items": items.filter(BELOW_REORDER).count()}
+    # Only what can be restocked, as the reorder suggestions count.
+    low = items.filter(BELOW_REORDER, status=StockItemStatus.ACTIVE)
+    return {"low_stock_items": low.count()}
 
 
 tiles.register(

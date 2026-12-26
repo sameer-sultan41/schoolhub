@@ -10750,7 +10750,7 @@
       },
       "figures": {
         "absence_rate": "Absent, of those marked today",
-        "low_stock_items": "Items at or below their reorder level",
+        "low_stock_items": "Active items at or below their reorder level",
         "maintenance_jobs_due": "Jobs due today or earlier",
         "open_applications": "Submitted, with no final outcome yet",
         "overdue_loans": "Books past their due date",
