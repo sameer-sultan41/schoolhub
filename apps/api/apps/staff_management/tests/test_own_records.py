@@ -15,7 +15,6 @@ from apps.school_organization.tests.factories import (
     grant,
     grant_default_role,
 )
-from apps.staff_management.services import DOCUMENT_MANAGERS, QUALIFICATION_MANAGERS
 from apps.staff_management.tests.base import StaffManagementAPITestCase
 from apps.staff_management.tests.factories import (
     CampusFactory,
@@ -144,13 +143,15 @@ class ManagedRecordTests(StaffRecordTestCase):
                     )
 
     def test_any_one_manager_key_opens_a_colleagues_record(self) -> None:
+        document_keys = ("staff.document.manage", "staff.document.verify", "staff.document.delete")
+        qualification_keys = ("staff.qualification.update", "staff.qualification.verify")
         for resource, keys in (
-            ("documents", DOCUMENT_MANAGERS.keys),
-            ("qualifications", QUALIFICATION_MANAGERS.keys),
+            ("documents", document_keys),
+            ("qualifications", qualification_keys),
         ):
             row = self.record(resource, self.colleague)
             view = f"staff.{resource.removesuffix('s')}.view"
-            for key in sorted(keys):
+            for key in keys:
                 with self.subTest(key):
                     user = UserFactory(tenant=self.tenant)
                     grant(user, "staff.staff.view", view)
