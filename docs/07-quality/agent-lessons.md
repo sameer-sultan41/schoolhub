@@ -1246,6 +1246,11 @@
 - **Mistake.** Transport PR F's vehicle and route page tests clicked a button named "Retry". `LoadErrorCard` renders `common.retry`, which reads "Try again"; the name came from the message key and the component's comment (review of PR #263).
 - **Check.** For every label, button name or message a new test or page object looks up, find the exact text in `messages/en.json` (or the API's message constant). After writing the tests, search the catalogue for each quoted string; one that is not there is test data or a mistake.
 
+### L251. A change that waits for approval leaves the present state running
+
+- **Mistake.** With approval on, asking to move a student to another route ended their current ride at once. A late or rejected request left the child with no transport (transport PR C, caught in review). The same PR approved requests without checking again that the route, campus and enrollment still allowed them.
+- **Check.** For each request that replaces something, test the state between the request and the decision, then the rejection. Test that approving re-checks every rule the request was admitted on, and that rejecting still works when one now fails.
+
 
 ## 4. Adding a lesson
 

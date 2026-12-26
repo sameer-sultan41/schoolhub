@@ -501,14 +501,20 @@ def verify_document(
 
 
 def lock_student(student_id: uuid.UUID) -> Student | None:
-    """The live student row, locked until the caller's transaction ends; None if there is none."""
-    return Student.objects.alive().select_for_update().filter(pk=student_id).first()
+    """The live student row, locked until the caller's transaction ends; None if there is none.
+
+    `no_key`: nobody deletes the row or changes its id, and a plain FOR UPDATE would block every
+    insert that references the student.
+    """
+    return Student.objects.alive().select_for_update(no_key=True).filter(pk=student_id).first()
 
 
 def lock_loaded_student(student: Student) -> None:
-    """Lock `student`'s row and reload it, so later checks read the current row; 404 if deleted."""
+    """Lock `student`'s row as `lock_student` does and reload it; 404 if deleted."""
     try:
-        student.refresh_from_db(from_queryset=Student.objects.alive().select_for_update())
+        student.refresh_from_db(
+            from_queryset=Student.objects.alive().select_for_update(no_key=True)
+        )
     except Student.DoesNotExist as missing:
         raise NotFound("This student's record no longer exists.") from missing
 

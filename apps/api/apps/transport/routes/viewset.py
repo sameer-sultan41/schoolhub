@@ -10,6 +10,7 @@ from drf_spectacular.utils import extend_schema
 from rest_framework import viewsets
 from rest_framework.response import Response
 
+from apps.transport.assignments.riders import route_rider_counts
 from apps.transport.models import Route
 from apps.transport.route_stops.services import lock_route
 from apps.transport.routes import services
@@ -84,6 +85,7 @@ class RouteViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
         context = {
             **self.get_serializer_context(),
             "uncovered": self._uncovered(routes, today),
+            "riders": route_rider_counts([route.pk for route in routes], from_date=today),
         }
         return RouteSerializer(routes, many=True, context=context).data
 

@@ -9,7 +9,7 @@ from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from apps.school_organization.models import Campus
-from apps.transport.fields import AliveRowField
+from apps.transport.fields import AliveRowField, ReachableRowField
 from apps.transport.models import Driver, Route, Vehicle
 from apps.transport.routes.allocation import UncoveredReason
 from apps.transport.scope import reachable_drivers, reachable_vehicles
@@ -34,6 +34,9 @@ class RouteSerializer(serializers.ModelSerializer):
     vehicle_capacity = serializers.IntegerField(
         source="vehicle.capacity", read_only=True, allow_null=True, default=None
     )
+    rider_count = serializers.SerializerMethodField(
+        help_text="Seats taken on the route's busiest day from today, requests included."
+    )
     driver_name = serializers.SerializerMethodField()
     attendant_name = serializers.SerializerMethodField()
     uncovered_reasons = serializers.SerializerMethodField(
@@ -54,6 +57,7 @@ class RouteSerializer(serializers.ModelSerializer):
             "vehicle_id",
             "vehicle_registration_no",
             "vehicle_capacity",
+            "rider_count",
             "driver_id",
             "driver_name",
             "attendant_id",
@@ -71,6 +75,11 @@ class RouteSerializer(serializers.ModelSerializer):
             "updated_at",
         )
 
+    def get_rider_count(self, route: Route) -> int:
+        # The viewset counts the whole page in one query.
+        count: int = self.context.get("riders", {}).get(route.pk, 0)
+        return count
+
     def get_driver_name(self, route: Route) -> str | None:
         return _full_name(route.driver)
 
@@ -86,29 +95,14 @@ class RouteSerializer(serializers.ModelSerializer):
         return found
 
 
-class _ReachableField(serializers.PrimaryKeyRelatedField):
-    """A row the caller may read; any other id "does not exist" (ADR-0031)."""
-
-    model: type[Vehicle] | type[Driver]
-
-    def get_queryset(self):
-        request = self.context.get("request")
-        if request is None:
-            return self.model.objects.none()
-        return self.reachable(request.user)
-
-    def reachable(self, user):
-        raise NotImplementedError
-
-
-class ReachableVehicleField(_ReachableField):
+class ReachableVehicleField(ReachableRowField):
     model = Vehicle
 
     def reachable(self, user):
         return reachable_vehicles(user)
 
 
-class ReachableDriverField(_ReachableField):
+class ReachableDriverField(ReachableRowField):
     model = Driver
 
     def reachable(self, user):

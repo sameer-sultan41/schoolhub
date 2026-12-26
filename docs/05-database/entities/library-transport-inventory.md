@@ -243,16 +243,21 @@ Session-bound assignment of a student to a route and stop(s); drives transport b
 
 | Column | Type | Null | Default | Notes |
 | ------ | ---- | ---- | ------- | ----- |
-| student_id | uuid | NO | — | FK → `students.id`; partial UNIQUE — one row per student `WHERE status = 'active'` |
+| student_id | uuid | NO | — | FK → `students.id` |
 | route_id | uuid | NO | — | FK → `routes.id` |
 | pickup_stop_id | uuid | NO | — | FK → `route_stops.id`; must belong to `route_id` |
 | drop_stop_id | uuid | YES | — | FK → `route_stops.id`; NULL = same as pickup |
 | academic_session_id | uuid | NO | — | FK → `academic_sessions.id` |
 | start_date | date | NO | — | |
-| end_date | date | YES | — | ≥ start_date; set on withdrawal/change |
-| status | varchar(10) | NO | `'active'` | Enum: `active`, `suspended`, `ended` |
+| end_date | date | YES | — | Last day ridden, CHECK ≥ start_date; NULL = until the session ends |
+| status | varchar(10) | NO | `'active'` | Enum: `pending`, `active`, `rejected`, `ended`. Who rides on a day comes from the dates |
+| replaces_id | uuid | YES | — | FK → `student_transport_assignments.id`; the ride a request takes over from once approved |
+| activated_at | timestamptz | YES | — | When approved, or created if no approval applied |
+| decided_by | uuid | YES | — | `users.id` of who approved or rejected |
+| decided_at | timestamptz | YES | — | |
+| decision_note | varchar(300) | NO | `''` | Staff only |
 
-Indexes: partial UNIQUE `(tenant_id, student_id) WHERE status = 'active'`; `(tenant_id, route_id, status)`.
+Indexes: two partial UNIQUE on `(tenant_id, student_id, academic_session_id)` where `deleted_at` is null, one for `status` `active` and one for `pending`; `(tenant_id, route_id, status)`; `(tenant_id, student_id)`.
 Relationships: N:1 `students`, `routes`, `route_stops` (×2), `academic_sessions`.
 
 ### vehicle_maintenance

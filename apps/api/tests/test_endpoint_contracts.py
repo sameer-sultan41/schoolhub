@@ -6,9 +6,11 @@ forgotten by whoever adds the next module.
 """
 
 import ast
+import re
+import uuid
 
 from django.test import SimpleTestCase, TestCase
-from django.urls import get_resolver
+from django.urls import get_resolver, resolve
 from rest_framework.filters import OrderingFilter
 from rest_framework.permissions import AllowAny
 
@@ -64,6 +66,24 @@ def _api_views() -> list[tuple[str, type]]:
 
 def _is_exempt(route: str) -> bool:
     return any(fragment in route for fragment in EXEMPT_PATTERNS)
+
+
+class RouteReachabilityTests(SimpleTestCase):
+    def test_no_route_is_hidden_by_an_earlier_one(self):
+        """A router's `students/{pk}` also matches `students/{id}:verb` declared after it (L194)."""
+        checked = 0
+        for route, view, actions in _api_routes():
+            # Router patterns are regexes; the colon actions they can hide are plain paths.
+            if "^" in route:
+                continue
+            url = "/" + re.sub(r"<int:\w+>", "1", route)
+            url = re.sub(r"<(?:\w+:)?\w+>", str(uuid.uuid4()), url)
+            with self.subTest(route=route):
+                found = resolve(url).func
+                self.assertIs(getattr(found, "cls", None) or found.view_class, view)
+                self.assertEqual(getattr(found, "actions", None), actions)
+            checked += 1
+        self.assertGreater(checked, 0)
 
 
 class EndpointContractTests(TestCase):
