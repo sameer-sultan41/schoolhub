@@ -1,9 +1,10 @@
-import { screen } from "@testing-library/react";
+import { useEffect } from "react";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useForm } from "react-hook-form";
 import { Form } from "@schoolhub/ui";
 
-import { renderWithProviders } from "@/test-utils";
+import { renderWithClient, renderWithProviders } from "@/test-utils";
 
 import { FormSelectField } from "../form-select-field";
 
@@ -64,5 +65,40 @@ describe("FormSelectField with nothing to pick", () => {
 
     expect(await screen.findByRole("option", { name: "None" })).toBeInTheDocument();
     expect(screen.queryByText("No options available.")).not.toBeInTheDocument();
+  });
+});
+
+/** Loads its options late and picks the first at once, as a form with a default does. */
+function LateOptionsHost({ options }: { options: typeof OPTIONS | undefined }) {
+  const form = useForm<{ classId: string }>({ defaultValues: { classId: "" } });
+  const firstId = options?.[0]?.id;
+  useEffect(() => {
+    if (firstId !== undefined) form.setValue("classId", firstId);
+  }, [firstId, form]);
+
+  return (
+    <Form {...form}>
+      <form>
+        <FormSelectField
+          form={form}
+          name="classId"
+          label="Class"
+          placeholder="Pick a class"
+          options={options ?? []}
+        />
+      </form>
+    </Form>
+  );
+}
+
+describe("FormSelectField with a default that arrives with its options", () => {
+  it("keeps the default", async () => {
+    const { rerender } = renderWithClient(<LateOptionsHost options={undefined} />);
+
+    rerender(<LateOptionsHost options={OPTIONS} />);
+
+    await waitFor(() => {
+      expect(screen.getByRole("combobox", { name: "Class" })).toHaveTextContent("Grade 1");
+    });
   });
 });

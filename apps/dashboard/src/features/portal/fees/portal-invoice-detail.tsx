@@ -13,7 +13,7 @@ import { formatDate } from "@/lib/helpers";
 import { queryKeys } from "@/lib/query-client";
 import { ApiError, Services } from "@/services";
 import { PARENT_PORTAL_QUERY_MODULE } from "@/services/modules/parent-portal/parent-portal-constant";
-import { formatDecimal } from "@/lib/format-decimal";
+import { formatMoney } from "@/lib/format-decimal";
 import { FEE_STATUS_BADGE, FEE_STATUS_LABEL_KEY } from "@/features/fees/shared/fee-status";
 import { ReceiptDownloadButton } from "./receipt-download-button";
 import { useReceiptsByInvoice } from "./use-fees-data";
@@ -58,7 +58,7 @@ export function PortalInvoiceDetail() {
 
   const invoice = query.data;
   const invoiceReceipts = receipts.data?.get(invoice.invoice_no) ?? [];
-  const money = (value: string) => formatDecimal(locale, value);
+  const money = (value: string) => formatMoney(locale, value);
   const totals: [string, string][] = [
     [t("detail.subtotal"), invoice.subtotal],
     [t("detail.discount"), invoice.discount_total],
@@ -114,9 +114,7 @@ export function PortalInvoiceDetail() {
                 <tr key={line.id} className="border-t border-border">
                   <td className="py-2">{line.description}</td>
                   <td className="py-2 text-end tabular-nums">{money(line.amount)}</td>
-                  <td className="py-2 text-end tabular-nums">
-                    {formatDecimal(locale, String(line.net_amount))}
-                  </td>
+                  <td className="py-2 text-end tabular-nums">{money(String(line.net_amount))}</td>
                 </tr>
               ))}
             </tbody>
