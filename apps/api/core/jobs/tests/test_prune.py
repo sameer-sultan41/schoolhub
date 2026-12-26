@@ -4,12 +4,20 @@ from __future__ import annotations
 
 import datetime
 
-from django.test import TestCase
+from django.contrib import admin
+from django.test import RequestFactory, SimpleTestCase, TestCase
 from django.utils import timezone
 
 from apps.school_organization.tests.factories import TenantFactory
 from core.jobs.models import BackgroundJob, JobStatus
-from core.jobs.tasks import RETENTION, prune_background_jobs, prune_tenant
+from core.jobs.services import IMPORT_FILE_KEY
+from core.jobs.tasks import (
+    RETENTION,
+    STALE_IMPORT_AFTER,
+    STALE_IMPORT_MESSAGE,
+    prune_background_jobs,
+    prune_tenant,
+)
 from core.jobs.tests.factories import BackgroundJobFactory
 from core.tenancy.context import tenant_context
 
@@ -90,3 +98,58 @@ class BackgroundJobPruneTests(TestCase):
 
         with tenant_context(self.tenant.id):
             self.assertTrue(BackgroundJob.objects.filter(pk=mine.pk).exists())
+
+
+class StaleImportFileTests(TestCase):
+    def setUp(self) -> None:
+        super().setUp()
+        self.tenant = TenantFactory()
+
+    def swept(self, *, status: str, age: datetime.timedelta) -> BackgroundJob:
+        """An import job of that age, after the daily sweep."""
+        with tenant_context(self.tenant.id):
+            job = BackgroundJobFactory(
+                tenant=self.tenant,
+                status=status,
+                payload={"filename": "students.csv", IMPORT_FILE_KEY: "AAAA"},
+            )
+            # `created_at` is auto_now_add.
+            BackgroundJob.objects.filter(pk=job.pk).update(created_at=timezone.now() - age)
+
+        self.assertEqual(prune_background_jobs()["failed"], 0)
+
+        with tenant_context(self.tenant.id):
+            return BackgroundJob.objects.get(pk=job.pk)
+
+    def test_the_sweep_fails_and_clears_an_old_unfinished_import(self) -> None:
+        for status in (JobStatus.QUEUED, JobStatus.RUNNING):
+            with self.subTest(status=status):
+                job = self.swept(
+                    status=status, age=STALE_IMPORT_AFTER + datetime.timedelta(minutes=1)
+                )
+
+                self.assertEqual((job.status, job.error), (JobStatus.FAILED, STALE_IMPORT_MESSAGE))
+                self.assertIsNotNone(job.finished_at)
+                self.assertEqual(job.payload, {"filename": "students.csv"})
+
+    def test_the_sweep_clears_a_finished_import_and_keeps_its_outcome(self) -> None:
+        job = self.swept(status=JobStatus.SUCCEEDED, age=STALE_IMPORT_AFTER * 2)
+
+        self.assertEqual((job.status, job.error), (JobStatus.SUCCEEDED, None))
+        self.assertEqual(job.payload, {"filename": "students.csv"})
+
+    def test_the_sweep_leaves_a_recent_job(self) -> None:
+        job = self.swept(
+            status=JobStatus.RUNNING, age=STALE_IMPORT_AFTER - datetime.timedelta(minutes=5)
+        )
+
+        self.assertEqual(job.status, JobStatus.RUNNING)
+        self.assertIn(IMPORT_FILE_KEY, job.payload)
+
+
+class BackgroundJobAdminTests(SimpleTestCase):
+    def test_the_admin_hides_the_payload(self) -> None:
+        fields = admin.site.get_model_admin(BackgroundJob).get_fields(RequestFactory().get("/"))
+
+        self.assertIn("result", fields)
+        self.assertNotIn("payload", fields)

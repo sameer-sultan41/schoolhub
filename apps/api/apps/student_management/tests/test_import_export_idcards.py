@@ -110,6 +110,7 @@ class StudentImportTests(StudentManagementJobsAPITestCase):
         self.assertEqual(job.status, JobStatus.SUCCEEDED)
         self.assertEqual(job.result["succeeded"], 1)
         self.assertEqual(job.result["failed"], 0)
+        self.assertEqual(job.payload, {"filename": "students.csv"})
 
     def test_records_a_row_level_error_for_an_unknown_campus(self) -> None:
         self.allow("students.student.import")
