@@ -91,14 +91,14 @@ describe("ReportCatalogScreen", () => {
     renderWithProviders(<ReportCatalogScreen />);
 
     expect(await screen.findByText(title)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
   });
 
   it("retries after the network failed", async () => {
     fetchReports.mockRejectedValueOnce(refusal(0, "network_error"));
     renderWithProviders(<ReportCatalogScreen />);
 
-    await userEvent.setup().click(await screen.findByRole("button", { name: "Retry" }));
+    await userEvent.setup().click(await screen.findByRole("button", { name: "Try again" }));
 
     expect(await screen.findByRole("region", { name: "Exams" })).toBeInTheDocument();
   });

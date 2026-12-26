@@ -325,7 +325,7 @@ describe("ReportRunnerScreen", () => {
     renderRunner();
 
     expect(await screen.findByText(title)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
     expect(runReport).not.toHaveBeenCalled();
   });
 
@@ -391,7 +391,7 @@ describe("ReportRunnerScreen", () => {
     expect(
       await screen.findByText("We could not reach the server. Check your connection."),
     ).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Retry" }));
+    await user.click(screen.getByRole("button", { name: "Try again" }));
 
     expect(await findReportTable()).toBeInTheDocument();
   });
