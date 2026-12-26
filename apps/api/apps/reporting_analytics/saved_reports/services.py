@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import uuid
 from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
@@ -13,6 +14,7 @@ from django.db.models import Q, QuerySet
 from django.utils import timezone
 from rest_framework.exceptions import NotFound, ValidationError
 
+from apps.reporting_analytics.audit import Change
 from apps.reporting_analytics.catalog.engine import config_as_json, parse_config
 from apps.reporting_analytics.models import (
     NAME_MAX_LENGTH,
@@ -114,7 +116,7 @@ def create_report(
 
 def lock_own_report(report_id: uuid.UUID, *, user: User) -> SavedReport | None:
     """The user's own live report, locked: deleting it and scheduling it take turns."""
-    own = SavedReport.objects.alive().select_for_update()
+    own = SavedReport.objects.alive().select_for_update(no_key=True)
     return own.filter(pk=report_id, created_by=user.pk).first()
 
 
@@ -128,9 +130,10 @@ def _locked(report: SavedReport, *, user: User) -> SavedReport:
 @transaction.atomic
 def update_report(
     report: SavedReport, changes: Mapping[str, Any], *, user: User, tenant: Tenant
-) -> SavedReport:
+) -> Change[SavedReport]:
     """Rename, reconfigure or share. All but a rename and an unshare need access to the report."""
     report = _locked(report, user=user)
+    before = copy.copy(report)
     fields: dict[str, Any] = {}
     if "name" in changes:
         fields["name"] = changes["name"]
@@ -150,7 +153,7 @@ def update_report(
     report.updated_by = user.pk
     with _taken_name_as_field_error():
         report.save(update_fields=[*fields, "updated_by", "updated_at"])
-    return report
+    return Change(before, report)
 
 
 @transaction.atomic

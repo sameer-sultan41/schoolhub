@@ -64,7 +64,7 @@ class ScheduleRaceTests(RaceMixin, TransactionTestCase):
     @override_settings(REPORT_SCHEDULES_PER_SCHOOL=1)
     def test_a_resume_and_a_create_at_once_cannot_pass_the_limit(self) -> None:
         with tenant_atomic(self.tenant.id):
-            paused = pause_schedule(self.create(self.first), user=self.user)
+            paused = pause_schedule(self.create(self.first), user=self.user).after
 
         refusal = self.race(
             lambda: self.create(self.second),

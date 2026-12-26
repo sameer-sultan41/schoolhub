@@ -9,6 +9,7 @@ from unittest import mock
 from celery.exceptions import SoftTimeLimitExceeded
 from django.utils import timezone
 
+from apps.fees_finance.tests.factories import disable_feature
 from apps.reporting_analytics.models import ReportDelivery
 from apps.reporting_analytics.schedules import delivery as delivery_module
 from apps.reporting_analytics.schedules import sweep as sweep_module
@@ -25,13 +26,15 @@ from apps.reporting_analytics.tasks import deliver_report
 from apps.reporting_analytics.tests.base import RUN, SCHEDULES
 from apps.school_organization.tests.factories import CampusFactory, ClassFactory, SectionFactory
 from apps.staff_management.tests.factories import StaffFactory
+from core.api.exceptions import DomainRuleViolation
 from core.audit.models import AuditLog
 from core.files.models import File
 from core.notifications.models import Notification
 from core.rbac.models import RecordScope, User
 from core.reports import options
 from core.reports.types import FilterSpec, ReportContext, ReportRows
-from core.tenancy.context import tenant_context
+from core.tenancy.context import tenant_atomic, tenant_context
+from core.tenancy.models import Tenant, TenantStatus
 
 
 def choices_of(name: str):
@@ -153,6 +156,29 @@ class RetryTests(SendingTestCase):
 
     def _deliver(self) -> None:
         deliver_report(tenant_id=str(self.tenant.pk), delivery_id=str(self.delivery().pk))
+
+    def test_a_repeated_message_leaves_a_held_delivery_alone(self) -> None:
+        self._queued()
+
+        with self.clock(at(10, 7)):
+            self._claim()
+            self._deliver()
+
+        self.assert_delivery("pending")
+        self.assertEqual(self.delivery().attempts, 1)
+        self.presigner.put.assert_not_called()
+
+    def test_an_expired_message_is_sent_by_the_next_sweep(self) -> None:
+        self.scheduled()
+
+        # Celery drops an expired message without running it.
+        with mock.patch.object(deliver_report, "apply_async") as queue:
+            self.sweep(at(10, 7))
+        self.assertLess(queue.call_args.kwargs["expires"], 15 * 60)
+        self.assert_delivery("pending")
+        self.sweep(at(10, 7, 15))
+
+        self.assert_delivery("delivered")
 
     def test_crashed_delivery_is_retried(self) -> None:
         schedule = self._queued()
@@ -290,6 +316,31 @@ class RetryTests(SendingTestCase):
         self.assertEqual(self.delivery().attempts, 1)
         self.assert_run(schedule, "failed", "delivery_failed")
 
+    def test_a_rule_the_report_applies_while_running_is_final(self) -> None:
+        refusal = DomainRuleViolation({"period": "secret detail"})
+        self.register(build=mock.Mock(side_effect=refusal))
+        schedule = self.scheduled()
+
+        with self.assertNoLogs(delivery_module.logger, "ERROR"):
+            self.sweep(at(10, 7))
+
+        self.assert_delivery("failed", "filters_invalid")
+        self.assertEqual(self.delivery().attempts, 1)
+        self.assert_run(schedule, "failed", "delivery_failed")
+
+    def test_closing_a_closed_run_again_tells_nobody(self) -> None:
+        self.register(build=named("One", "Two"))
+        schedule = self.scheduled(format="pdf")
+        with mock.patch("core.exports.tabular.PDF_ROW_LIMIT", 1):
+            self.sweep(at(10, 7))
+        self.assert_run(schedule, "failed", "delivery_failed")
+
+        # As a sweep does that listed the run while it was still open.
+        with tenant_atomic(self.tenant.pk):
+            delivery_module.close_run(self.only_run(schedule).pk)
+
+        self.assertEqual(self.told(FAILED), [self.user.pk])
+
     def test_failed_run_notifies_owner_once(self) -> None:
         colleague, _ = self.staff(*EXPORTER_KEYS)
         self.register(build=named("One", "Two"))
@@ -319,6 +370,47 @@ class RetryTests(SendingTestCase):
         self.sweep(at(10, 7, 15))
 
         self.assert_run(schedule, "succeeded")
+
+    def _queued_weekly(self) -> dict[str, Any]:
+        """Due on Thursday the 10th, so no newer run starts in the days after."""
+        return self._queued(frequency="weekly", run_at={"time": "07:00", "weekday": 3})
+
+    def _assert_given_up(self, schedule: dict[str, Any]) -> None:
+        self.assert_delivery("skipped", "too_late")
+        self.assert_run(schedule, "succeeded")
+        self.assertEqual(self.told(DELIVERED), [])
+        self.presigner.put.assert_not_called()
+
+    def test_a_delivery_is_sent_for_a_day_and_then_given_up(self) -> None:
+        schedule = self._queued_weekly()
+
+        with mock.patch.object(sweep_module, "send_deliveries") as send:
+            self.sweep(at(11, 7))
+            self.assertEqual(send.call_args.args, (self.tenant.pk, [self.delivery().pk]))
+        self.assert_delivery("pending")
+        self.sweep(at(11, 7, 15))
+
+        self._assert_given_up(schedule)
+
+    def test_a_late_delivery_is_given_up_while_reporting_is_off(self) -> None:
+        schedule = self._queued_weekly()
+        disable_feature(self.tenant, "module.reports")
+
+        self.sweep(at(10, 7, 15))
+        self.assert_delivery("pending")
+        self.sweep(at(11, 7, 15))
+
+        self._assert_given_up(schedule)
+
+    def test_a_late_delivery_is_given_up_while_the_school_is_suspended(self) -> None:
+        schedule = self._queued_weekly()
+        Tenant.objects.filter(pk=self.tenant.pk).update(status=TenantStatus.SUSPENDED)
+
+        self.sweep(at(10, 7, 15))
+        self.assert_delivery("pending")
+        self.sweep(at(11, 7, 15))
+
+        self._assert_given_up(schedule)
 
     def test_a_late_result_does_not_replace_a_newer_runs(self) -> None:
         schedule = self._queued()

@@ -25069,7 +25069,8 @@ paths:
   /api/v1/report-deliveries/{delivery_id}:download:
     post:
       operationId: report_deliveries_download
-      description: Only for the recipient, while they may still export the report.
+      description: Only for the recipient, while they may export the report and reach
+        what it holds.
       summary: Get a download link for a scheduled report sent to you
       parameters:
       - in: path
@@ -25089,6 +25090,10 @@ paths:
               schema:
                 $ref: '#/components/schemas/AttachmentDownload'
           description: ''
+        '403':
+          description: 'report_access_changed: what you can see is not what the file
+            was made with. permission_denied or module_disabled: you may not export
+            this report now.'
         '404':
           description: Not sent to you, or its file is gone.
         '409':
@@ -62954,7 +62959,10 @@ components:
           allOf:
           - $ref: '#/components/schemas/ReportFileStateEnum'
           description: '`ready` to download, `none` when it was sent without one,
-            or `expired` once it is past its retention.'
+            `expired` once it is past its retention, or `access_changed` when the
+            recipient may no longer have what it holds. The last one closes only the
+            file: `config` still opens the report on screen, as far as they can see
+            it now.'
           readOnly: true
         delivered_at:
           type: string
@@ -62995,6 +63003,7 @@ components:
       - ready
       - none
       - expired
+      - access_changed
       type: string
     ReportFilter:
       type: object
@@ -63159,9 +63168,10 @@ components:
       enum:
       - module_off
       - report_unavailable
+      - filters_invalid
+      - error
       - no_recipients
       - too_many_recipients
-      - filters_invalid
       - no_matching_term
       - delivery_failed
       - no_access
@@ -63170,15 +63180,16 @@ components:
       - school_suspended
       - pdf_too_large
       - timed_out
-      - error
       - worker_lost
+      - too_late
       type: string
       description: |-
         * `module_off` - The report's module is turned off.
         * `report_unavailable` - The report is no longer available.
+        * `filters_invalid` - A filter or period of the report can no longer be used.
+        * `error` - An unexpected error stopped it.
         * `no_recipients` - Nobody is left to send it to.
         * `too_many_recipients` - It has more recipients than a schedule may have.
-        * `filters_invalid` - A filter or period of the report can no longer be used.
         * `no_matching_term` - The school calendar has no term for its period.
         * `delivery_failed` - It could not be made for one or more recipients.
         * `no_access` - The recipient may not see the report.
@@ -63187,8 +63198,8 @@ components:
         * `school_suspended` - The school was suspended.
         * `pdf_too_large` - The report has too many rows for a PDF.
         * `timed_out` - The file took too long to make.
-        * `error` - The file could not be made.
         * `worker_lost` - Making the file was interrupted each time.
+        * `too_late` - It could not be sent in time.
     ReportRun:
       type: object
       description: Each row is keyed by column key. Totals are null when the run was

@@ -481,6 +481,7 @@ One recipient's copy of one run, built under that person's own access.
 | user_id | uuid | no | — | FK → users |
 | report_key | varchar(80) | no | — | Copied, so a later edit does not change it |
 | config | jsonb | no | `'{}'` | The filters, with the period fixed to dates, and the `format`; `rows` once a file is made |
+| scopes | jsonb | no | `'{}'` | The recipient's record scopes under each source key when the file was made. The download is refused when they differ |
 | status | varchar(20) | no | `'pending'` | Enum: `pending` `delivered` `skipped` `failed` |
 | reason | varchar(40) | no | `''` | A code, not a sentence |
 | attempts | smallint | no | `0` | At most 3. The number identifies the worker that holds it |

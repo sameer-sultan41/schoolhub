@@ -14,10 +14,14 @@ from apps.reporting_analytics.schedules.tests.sending import (
 )
 from apps.reporting_analytics.tasks import prune_report_files
 from apps.reporting_analytics.tests.base import DELIVERIES, EXPORT
-from apps.school_organization.tests.factories import grant
+from apps.school_organization.models import Campus
+from apps.school_organization.tests.factories import CampusFactory, grant
 from core.audit.models import AuditLog
 from core.files.models import File
+from core.rbac.cache import evict_rbac_caches
+from core.rbac.models import RecordScope
 from core.reports.tests.support import SOURCE_EXPORT_KEY, VIEW_KEY
+from core.reports.types import FilterSpec
 from core.tenancy.context import tenant_context
 
 
@@ -82,6 +86,46 @@ class ReportDeliveryTests(SendingTestCase):
                 grant(recipient, *(key for key in EXPORTER_KEYS if key != lost))
 
                 self.assertEqual(self._download(delivery, client).status_code, 403)
+                shown = self._read(delivery, client).json()["data"]
+                self.assertEqual(shown["file"], "access_changed")
+
+    def _assert_file_closed(self, delivery: ReportDelivery, client) -> None:
+        self.assertEqual(self._read(delivery, client).json()["data"]["file"], "access_changed")
+        response = self._download(delivery, client)
+        self.assertEqual(response.status_code, 403, response.content)
+        self.assertEqual(response.json()["error"]["code"], "report_access_changed")
+
+    def test_download_refused_after_a_scope_narrows(self) -> None:
+        with tenant_context(self.tenant.id):
+            north, south = (CampusFactory(tenant=self.tenant) for _ in range(2))
+        recipient, client = self.staff(*EXPORTER_KEYS, scope=RecordScope.CAMPUS, scope_ref=north.pk)
+        grant(recipient, *EXPORTER_KEYS, scope=RecordScope.CAMPUS, scope_ref=south.pk)
+        delivery = self._sent(recipient)
+        self.assertEqual(self._read(delivery, client).json()["data"]["file"], "ready")
+        self.assertEqual(self._download(delivery, client).status_code, 200)
+
+        recipient.user_roles.filter(scope_ref=north.pk).delete()
+        evict_rbac_caches([recipient.pk])
+
+        self._assert_file_closed(delivery, client)
+        # The report itself stays open to them.
+        shown = self._read(delivery, client).json()["data"]
+        run = self.run_report(client, key=shown["report_key"], **shown["config"])
+        self.assertEqual(run.status_code, 200, run.content)
+
+    def test_download_refused_once_a_filter_is_out_of_reach(self) -> None:
+        with tenant_context(self.tenant.id):
+            campus = CampusFactory(tenant=self.tenant)
+        self.register(filters=(FilterSpec("campus", "reference", options="campus"),))
+        report = self.save_report(config={"filters": {"campus": str(campus.pk)}})
+        delivery = self._sent(report=report)
+        self.assertEqual(self._download(delivery).status_code, 200)
+
+        # The scopes stay as they were; only the filter's record is gone.
+        with tenant_context(self.tenant.id):
+            Campus.objects.filter(pk=campus.pk).update(deleted_at=campus.created_at)
+
+        self._assert_file_closed(delivery, self.client)
 
     def test_recipient_without_export_key_sees_first_1000_rows(self) -> None:
         self.register(build=named(*(f"Row {number}" for number in range(1001))))

@@ -243,6 +243,9 @@ export const API_ERROR_CODES = [
   // A report schedule made or resumed while the school has the most active ones allowed (409;
   // apps/api/apps/reporting_analytics/schedules/services.py `ScheduleLimitReached`).
   "schedule_limit_reached",
+  // The file of a scheduled report, when its recipient's access is not what the file was made with
+  // (403; apps/api/apps/reporting_analytics/deliveries/access.py `ReportAccessChanged`).
+  "report_access_changed",
   // Synthesised by this client when the request never produced an envelope.
   "network_error",
   "server_error",

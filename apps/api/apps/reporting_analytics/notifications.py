@@ -1,9 +1,9 @@
 """Notification triggers and platform default templates (reporting-analytics.md §12).
 
 `reports.schedule-delivered` goes to each recipient of a scheduled report. `reports.schedule-failed`
-and `reports.schedule-paused` go to the schedule's owner, or to the school's administrators when
-the owner's account is not active. They carry a link, never the file: the link's page checks the
-reader's access again.
+and `reports.schedule-paused` go to the schedule's owner, or to everyone who may oversee the
+school's schedules when the owner's account is not active. They carry a link, never the file: the
+link's page checks the reader's access again.
 
 Each is sent in the transaction that changes the delivery, run or schedule, so once.
 """
@@ -15,11 +15,13 @@ import uuid
 from typing import TYPE_CHECKING
 
 from apps.reporting_analytics.models import ReportResultReason, SchedulePausedReason
+from apps.reporting_analytics.permissions import SCHEDULE_OVERSEE
 from core.notifications.catalog import registry as catalog
 from core.notifications.models import NotificationCategory, NotificationChannel
-from core.notifications.services import Recipient, notify, role_recipients
+from core.notifications.services import Recipient, notify
 from core.notifications.templates import registry as templates
 from core.rbac.models import User
+from core.rbac.permissions import holders_of_permission
 from core.tenancy.models import Tenant
 from core.tenancy.urls import tenant_app_url
 
@@ -102,7 +104,7 @@ def _link(tenant_id: uuid.UUID, path: str, record_id: uuid.UUID) -> str:
     return tenant_app_url(Tenant.objects.get(pk=tenant_id), path.format(id=record_id))
 
 
-def _owner_or_admins(schedule: ReportSchedule) -> list[Recipient]:
+def _owner_or_overseers(schedule: ReportSchedule) -> list[Recipient]:
     owner = User.objects.filter(
         pk=schedule.created_by,
         tenant_id=schedule.tenant_id,
@@ -111,10 +113,15 @@ def _owner_or_admins(schedule: ReportSchedule) -> list[Recipient]:
     ).first()
     if owner is not None:
         return [Recipient(user_id=owner.pk)]
-    admins = role_recipients(schedule.tenant_id, ("school_admin",))
-    if not admins:
+    overseers = [
+        Recipient(user_id=pk)
+        for pk in holders_of_permission(SCHEDULE_OVERSEE, tenant_id=schedule.tenant_id)
+        .order_by("pk")
+        .values_list("pk", flat=True)
+    ]
+    if not overseers:
         logger.warning("nobody can be told about report schedule %s", schedule.pk)
-    return admins
+    return overseers
 
 
 def notify_delivered(delivery: ReportDelivery) -> None:
@@ -138,7 +145,7 @@ def notify_run_failed(run: ReportScheduleRun) -> None:
     notify(
         SCHEDULE_FAILED,
         tenant_id=run.tenant_id,
-        recipients=_owner_or_admins(schedule),
+        recipients=_owner_or_overseers(schedule),
         context={
             "report_name": schedule.saved_report.name,
             "report_date": run.local_date.isoformat(),
@@ -154,7 +161,7 @@ def notify_paused(schedule: ReportSchedule) -> None:
     notify(
         SCHEDULE_PAUSED,
         tenant_id=schedule.tenant_id,
-        recipients=_owner_or_admins(schedule),
+        recipients=_owner_or_overseers(schedule),
         context={
             "report_name": schedule.saved_report.name,
             "problem": SchedulePausedReason(schedule.paused_reason).label,

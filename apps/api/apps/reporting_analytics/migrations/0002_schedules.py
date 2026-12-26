@@ -76,6 +76,7 @@ class Migration(migrations.Migration):
                 ('deleted_at', models.DateTimeField(blank=True, db_index=True, null=True)),
                 ('report_key', models.CharField(max_length=80)),
                 ('config', models.JSONField(default=dict)),
+                ('scopes', models.JSONField(default=dict)),
                 ('status', models.CharField(choices=[('pending', 'Pending'), ('delivered', 'Delivered'), ('skipped', 'Skipped'), ('failed', 'Failed')], default='pending', max_length=20)),
                 ('reason', models.CharField(blank=True, default='', help_text='A code, not a sentence.', max_length=40)),
                 ('attempts', models.PositiveSmallIntegerField(default=0)),

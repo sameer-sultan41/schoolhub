@@ -1,7 +1,8 @@
 """`/report-deliveries/{id}` and `:download` (module doc §16), for the recipient only.
 
 The page a scheduled report's notice opens. `core.reports.access` checks the recipient again at
-the download, and `/reports/{key}:run` does when they read the report on screen.
+the download, and `/reports/{key}:run` does when they read the report on screen. A file is also
+refused when the recipient's reach is no longer what it was made with.
 """
 
 from __future__ import annotations
@@ -14,6 +15,7 @@ from rest_framework.exceptions import NotFound
 from rest_framework.response import Response
 
 from apps.reporting_analytics.catalog.viewset import ReportCatalogView
+from apps.reporting_analytics.deliveries.access import assert_reach_unchanged
 from apps.reporting_analytics.deliveries.serializers import ReportDeliverySerializer
 from apps.reporting_analytics.models import ReportDelivery
 from apps.reporting_analytics.schedules.delivery import audit_details
@@ -49,7 +51,9 @@ class ReportDeliveryView(ReportCatalogView):
     )
     def get(self, request: Request, delivery_id: uuid.UUID) -> Response:
         """Its report, dates and filters, and whether it has a file you can download."""
-        return Response(ReportDeliverySerializer(_own_delivery(request, delivery_id)).data)
+        delivery = _own_delivery(request, delivery_id)
+        shown = ReportDeliverySerializer(delivery, context={"user": request.user})
+        return Response(shown.data)
 
 
 class ReportDeliveryDownloadView(ReportCatalogView):
@@ -61,19 +65,26 @@ class ReportDeliveryDownloadView(ReportCatalogView):
         request=None,
         responses={
             200: AttachmentDownloadSerializer,
+            403: OpenApiResponse(
+                description=(
+                    "report_access_changed: what you can see is not what the file was made with. "
+                    "permission_denied or module_disabled: you may not export this report now."
+                )
+            ),
             404: OpenApiResponse(description="Not sent to you, or its file is gone."),
             409: OpenApiResponse(description="conflict: it was sent without a file."),
         },
     )
     def post(self, request: Request, delivery_id: uuid.UUID) -> Response:
-        """Only for the recipient, while they may still export the report."""
+        """Only for the recipient, while they may export the report and reach what it holds."""
         delivery = _own_delivery(request, delivery_id)
-        self.report_for(request, delivery.report_key, mode="export")
+        definition = self.report_for(request, delivery.report_key, mode="export")
         if delivery.file_id is None:
             raise Conflict("This scheduled report has no file to download.")
         file = servable_file(delivery.file)
         if file is None:
             raise NotFound("The file of this scheduled report is no longer available.")
+        assert_reach_unchanged(delivery, user=request.user, definition=definition)
         details = audit_details(delivery) | {"file_id": str(file.pk)}
         record_audit(request, "export_download", delivery, after=details)
         response = ActionResponse.ok({"download_url": get_download_url(file)})

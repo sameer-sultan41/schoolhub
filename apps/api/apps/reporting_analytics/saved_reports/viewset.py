@@ -12,6 +12,7 @@ from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import mixins, viewsets
 from rest_framework.response import Response
 
+from apps.reporting_analytics.audit import edited_report_state, report_state
 from apps.reporting_analytics.catalog.engine import ROW_LIMIT, parse_config, run_report
 from apps.reporting_analytics.catalog.serializers import ReportOptionSerializer, ReportRunSerializer
 from apps.reporting_analytics.models import SavedReport
@@ -129,9 +130,8 @@ class SavedReportViewSet(
         """Save a report you can run. A wrong filter is a 422 that names it."""
         data = self._checked(SavedReportCreateSerializer)
         report = services.create_report(user=request.user, tenant=request.tenant, **data)
-        shown = self._shown([report])[0]
-        record_audit(request, "create", report, after=shown)
-        return ActionResponse.ok(shown, status=201)
+        record_audit(request, "create", report, after=report_state(report))
+        return ActionResponse.ok(self._shown([report])[0], status=201)
 
     @extend_schema(
         request=SavedReportUpdateSerializer,
@@ -140,22 +140,23 @@ class SavedReportViewSet(
     def partial_update(self, request: Request, *args: Any, **kwargs: Any) -> Response:
         """Your own only. Sharing needs you to be able to run the report now."""
         report = self.get_object()
-        before = self._shown([report])[0]
         changes = self._checked(SavedReportUpdateSerializer)
-        report = services.update_report(report, changes, user=request.user, tenant=request.tenant)
-        after = self._shown([report])[0]
-        record_audit(request, "update", report, before=before, after=after)
-        return ActionResponse.ok(after)
+        change = services.update_report(report, changes, user=request.user, tenant=request.tenant)
+        record_audit(
+            request,
+            "update",
+            change.after,
+            before=report_state(change.before),
+            after=edited_report_state(change),
+        )
+        return ActionResponse.ok(self._shown([change.after])[0])
 
     @extend_schema(
         responses={204: None, 409: OpenApiResponse(description="conflict: a schedule sends it.")}
     )
     def destroy(self, request: Request, *args: Any, **kwargs: Any) -> Response:
-        report = self.get_object()
-        before = self._shown([report])[0]
-        record_audit(
-            request, "delete", services.delete_report(report, user=request.user), before=before
-        )
+        deleted = services.delete_report(self.get_object(), user=request.user)
+        record_audit(request, "delete", deleted, before=report_state(deleted))
         return Response(status=204)
 
     @extend_schema(
@@ -168,9 +169,10 @@ class SavedReportViewSet(
         name = self._checked(SavedReportCopySerializer).get("name")
         source = self.get_object()
         report = services.copy_report(source, name=name, user=request.user, tenant=request.tenant)
-        shown = self._shown([report])[0]
-        record_audit(request, "create", report, after=shown | {"copied_from": str(source.pk)})
-        return ActionResponse.ok(shown, status=201)
+        record_audit(
+            request, "create", report, after=report_state(report) | {"copied_from": source.pk}
+        )
+        return ActionResponse.ok(self._shown([report])[0], status=201)
 
     @extend_schema(
         summary="Run a saved report",

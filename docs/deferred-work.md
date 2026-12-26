@@ -3346,6 +3346,13 @@ What the module leaves out. The first items were decided in the plan (`docs/supe
   although the export's place in the limits is free again after an hour. Every export job in the
   platform shares this. A periodic task that fails jobs running longer than their time limit would
   fix it for all of them.
+- **A refused filter always reads as the recipient's own limit.** A scheduled delivery whose filter
+  is refused is `skipped` with `filter_out_of_reach`. That is also what every recipient gets when the
+  campus itself was deleted between the sweep and the build, and the run then closes as `succeeded`.
+  Checking the filter again as the schedule's owner would tell the two apart.
+- **A scheduled file does not notice a change of someone's sections.** The download compares record
+  scopes, and an `assigned` scope names no sections, so a teacher moved to other sections can still
+  fetch the old file for its 30 days. Storing the sections with the delivery would close it.
 - **A stored report file can be left without a `File` row.** `create_ready_file` uploads first and
   inserts the row second, so a worker that dies between the two leaves an object that no prune finds.
   Every module that makes files has this gap. Inserting a `pending` row before the upload, for

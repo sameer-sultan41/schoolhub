@@ -72,6 +72,7 @@ CLIENT_KNOWN_SERVER_CODES = {
     "no_matching_term",
     "too_many_exports",
     "schedule_limit_reached",
+    "report_access_changed",
 }
 
 

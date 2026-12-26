@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import uuid
-from collections.abc import Collection
+from collections.abc import Collection, Mapping
 from typing import Any
 
 from django.conf import settings
@@ -44,17 +44,28 @@ def resolve_recipients(schedule: ReportSchedule) -> list[User]:
 
 
 def checked_recipients(
-    *, tenant_id: uuid.UUID, user_ids: Collection[uuid.UUID], role_ids: Collection[uuid.UUID]
+    *,
+    tenant_id: uuid.UUID,
+    user_ids: Collection[uuid.UUID],
+    role_ids: Collection[uuid.UUID],
+    stored: Mapping[str, Collection[str]] | None = None,
 ) -> dict[str, Any]:
-    """The ``recipients`` value to store. One message for every id that cannot be used."""
+    """The ``recipients`` value to store. One message for every id that cannot be used.
+
+    An id that is already ``stored`` is kept even if it cannot be used now: a form sends the whole
+    list, so someone who left would block every later change. `resolve_recipients` leaves it out.
+    """
     users, roles = set(user_ids), set(role_ids)
+    stored = stored or {"user_ids": (), "role_ids": ()}
+    new_users = users - set(map(uuid.UUID, stored["user_ids"]))
+    new_roles = roles - set(map(uuid.UUID, stored["role_ids"]))
     if not users and not roles:
         raise DomainRuleViolation({"recipients": "Choose at least one person or role."})
-    if staff_accounts(tenant_id).filter(pk__in=users).count() != len(users):
+    if staff_accounts(tenant_id).filter(pk__in=new_users).count() != len(new_users):
         raise DomainRuleViolation(
             {"recipients.user_ids": "One or more people are not active staff of your school."}
         )
-    if staff_roles(tenant_id).filter(pk__in=roles).count() != len(roles):
+    if staff_roles(tenant_id).filter(pk__in=new_roles).count() != len(new_roles):
         raise DomainRuleViolation(
             {"recipients.role_ids": "One or more roles are not staff roles of your school."}
         )

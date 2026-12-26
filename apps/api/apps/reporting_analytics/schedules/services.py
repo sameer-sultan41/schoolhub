@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import copy
 import uuid
 from collections.abc import Mapping
+from contextlib import suppress
 from typing import TYPE_CHECKING, Any
 
 from django.conf import settings
@@ -12,7 +14,9 @@ from django.utils import timezone
 from rest_framework import status
 from rest_framework.exceptions import NotFound, ValidationError
 
-from apps.reporting_analytics.catalog.engine import parse_config
+from apps.reporting_analytics.audit import Change
+from apps.reporting_analytics.catalog.engine import freeze_config, parse_config
+from apps.reporting_analytics.catalog.periods import NoMatchingTerm
 from apps.reporting_analytics.exports.services import assert_format_offered
 from apps.reporting_analytics.models import (
     ReportSchedule,
@@ -63,7 +67,10 @@ def _exportable(
 
 def _assert_can_send(saved_report: SavedReport, *, user: User, tenant: Tenant, fmt: str) -> None:
     definition = _exportable(saved_report, user=user, tenant=tenant, fmt=fmt)
-    parse_config(definition, saved_report.config, user=user, mode="export")
+    config = parse_config(definition, saved_report.config, user=user, mode="export")
+    # Refuses a named period that is too long today. A term can still be added before it runs.
+    with suppress(NoMatchingTerm):
+        freeze_config(definition, config, on=tenant.local_date(), tenant=tenant)
 
 
 def _assert_room_for_one(tenant_id: uuid.UUID) -> None:
@@ -109,7 +116,8 @@ def create_schedule(
 
 def _locked(schedule: ReportSchedule) -> ReportSchedule:
     """The row as it is now, held: the sweep moves ``next_run_at`` under the same lock."""
-    locked = ReportSchedule.objects.alive().select_for_update().filter(pk=schedule.pk).first()
+    rows = ReportSchedule.objects.alive().select_for_update(no_key=True)
+    locked = rows.filter(pk=schedule.pk).first()
     if locked is None:
         raise NotFound()
     return locked
@@ -118,15 +126,17 @@ def _locked(schedule: ReportSchedule) -> ReportSchedule:
 @transaction.atomic
 def update_schedule(
     schedule: ReportSchedule, changes: Mapping[str, Any], *, user: User, tenant: Tenant
-) -> ReportSchedule:
+) -> Change[ReportSchedule]:
     """Change the time, format or people. The next run moves only when the time changes."""
     schedule = _locked(schedule)
+    before = copy.copy(schedule)
     fmt = changes.get("format", schedule.format)
     _exportable(schedule.saved_report, user=user, tenant=tenant, fmt=fmt)
     schedule.format = fmt
     if "recipients" in changes:
-        schedule.recipients = checked_recipients(tenant_id=tenant.pk, **changes["recipients"])
-    before = (schedule.frequency, schedule.run_at)
+        schedule.recipients = checked_recipients(
+            tenant_id=tenant.pk, stored=schedule.recipients, **changes["recipients"]
+        )
     frequency = changes.get("frequency", schedule.frequency)
     # A new frequency sent alone keeps the time, not the old frequency's day.
     run_at = changes.get("run_at")
@@ -134,13 +144,13 @@ def update_schedule(
         kept = {"time", _DAY_KEYS.get(ScheduleFrequency(frequency))}
         run_at = {key: value for key, value in schedule.run_at.items() if key in kept}
     run_at = _checked_run_at(frequency, run_at)
-    if (frequency, run_at) != before:
+    if (frequency, run_at) != (before.frequency, before.run_at):
         schedule.frequency, schedule.run_at = frequency, run_at
         if schedule.is_active:
             set_next_run(schedule, tenant=tenant, now=timezone.now())
     schedule.updated_by = user.pk
     schedule.save()
-    return schedule
+    return Change(before, schedule)
 
 
 def pause(
@@ -158,20 +168,24 @@ def pause(
 
 
 @transaction.atomic
-def pause_schedule(schedule: ReportSchedule, *, user: User) -> ReportSchedule:
+def pause_schedule(schedule: ReportSchedule, *, user: User) -> Change[ReportSchedule]:
     schedule = _locked(schedule)
+    before = copy.copy(schedule)
     if not schedule.is_active:
         raise Conflict("This schedule is already paused.")
     pause(schedule, reason=SchedulePausedReason.BY_USER, actor_id=user.pk)
-    return schedule
+    return Change(before, schedule)
 
 
 @transaction.atomic
-def resume_schedule(schedule: ReportSchedule, *, user: User, tenant: Tenant) -> ReportSchedule:
+def resume_schedule(
+    schedule: ReportSchedule, *, user: User, tenant: Tenant
+) -> Change[ReportSchedule]:
     """Start again at the next future time, when its owner may still send the report."""
     schedule = _locked(schedule)
     if schedule.is_active:
         raise Conflict("This schedule is not paused.")
+    before = copy.copy(schedule)
     _assert_can_send(schedule.saved_report, user=user, tenant=tenant, fmt=schedule.format)
     schedule.is_active = True
     schedule.paused_reason = ""
@@ -179,11 +193,12 @@ def resume_schedule(schedule: ReportSchedule, *, user: User, tenant: Tenant) -> 
     set_next_run(schedule, tenant=tenant, now=timezone.now())
     _assert_room_for_one(tenant.pk)
     schedule.save()
-    return schedule
+    return Change(before, schedule)
 
 
 @transaction.atomic
 def delete_schedule(schedule: ReportSchedule, *, user: User) -> ReportSchedule:
+    """The deleted row, otherwise as it was read under the lock."""
     schedule = _locked(schedule)
     schedule.deleted_at = timezone.now()
     schedule.updated_by = user.pk

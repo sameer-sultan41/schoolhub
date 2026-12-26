@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import datetime
+import json
+from unittest import mock
 
 from django.test import override_settings
 from django.utils import timezone
@@ -10,6 +12,7 @@ from django.utils import timezone
 from apps.reporting_analytics.models import ReportDelivery
 from apps.reporting_analytics.schedules.recipients import resolve_recipients
 from apps.reporting_analytics.schedules.tests.base import OVERSEE, OWNER_KEYS, ScheduleTestCase
+from apps.reporting_analytics.schedules.viewset import ReportScheduleViewSet
 from apps.reporting_analytics.tests.base import RUN, SAVED, SCHEDULES
 from apps.school_organization.tests.factories import TenantFactory, UserFactory, grant
 from core.audit.models import AuditLog
@@ -84,6 +87,18 @@ class CreateScheduleTests(ScheduleTestCase):
             report = self.save_report(config={"filters": {"since": "2026-01-01"}})
         self.assert_refused(self.request_schedule(report=report), "filters.since")
 
+    def test_a_named_period_longer_than_the_report_allows_is_refused(self) -> None:
+        week = {"period": {"name": "last_7_days"}}
+        with only_reports(fake_report(period="range")):
+            schedule = self.schedule(report=self.save_report(config=week))
+            self.act(schedule, "pause")
+
+        self.register(period="range", max_days=5)
+
+        report = self.save_report(name="Another", config=week)
+        self.assert_refused(self.request_schedule(report=report), "period")
+        self.assert_refused(self.act(schedule, "resume"), "period")
+
     def test_delete_with_schedule_returns_409(self) -> None:
         report = self.save_report()
         schedule = self.schedule(report=report)
@@ -129,6 +144,28 @@ class RecipientTests(ScheduleTestCase):
             with self.subTest(kind):
                 response = self.request_schedule(recipients={"role_ids": [str(role.pk)]})
                 self.assert_refused(response, "recipients.role_ids")
+
+    def test_a_stored_recipient_who_left_does_not_block_a_change(self) -> None:
+        role, new_role = self._role("office"), self._role("closed")
+        leaver, joiner, gone = (UserFactory(tenant=self.tenant) for _ in range(3))
+        schedule = self.schedule(
+            recipients={"user_ids": [str(leaver.pk)], "role_ids": [str(role.pk)]}
+        )
+        User.objects.filter(pk__in=[leaver.pk, gone.pk]).update(is_active=False)
+        Role.objects.filter(pk__in=[role.pk, new_role.pk]).update(deleted_at=timezone.now())
+
+        people, roles = [str(leaver.pk), str(joiner.pk)], [str(role.pk)]
+        kept = self.change(schedule, recipients={"user_ids": people, "role_ids": roles})
+        self.assertEqual(kept.status_code, 200, kept.content)
+        self.assertEqual(
+            self.row(schedule).recipients, {"user_ids": sorted(people), "role_ids": roles}
+        )
+
+        # One that was not stored is still refused.
+        added = {"user_ids": [*people, str(gone.pk)], "role_ids": roles}
+        self.assert_refused(self.change(schedule, recipients=added), "recipients.user_ids")
+        added = {"user_ids": people, "role_ids": [*roles, str(new_role.pk)]}
+        self.assert_refused(self.change(schedule, recipients=added), "recipients.role_ids")
 
     def test_nobody_is_refused(self) -> None:
         self.assert_refused(self.request_schedule(recipients={}), "recipients")
@@ -202,6 +239,35 @@ class LifecycleTests(ScheduleTestCase):
         self.assertEqual(
             set(audited.values_list("action", flat=True)), {"create", "pause", "resume"}
         )
+
+    def test_no_name_reaches_the_audit_rows(self) -> None:
+        schedule = self.schedule(report=self.save_report(name="Fees of Ayesha"))
+        self.change(schedule, format="xlsx")
+        self.act(schedule, "pause")
+        self.act(schedule, "resume")
+        self.client.delete(f"{SCHEDULES}/{schedule['id']}")
+
+        rows = AuditLog.objects.filter(resource_id=schedule["id"])
+        self.assertCountEqual(
+            rows.values_list("action", flat=True),
+            ["create", "update", "pause", "resume", "delete"],
+        )
+        written = json.dumps(list(rows.values_list("before", "after")))
+        self.assertNotIn("Ayesha", written)
+        self.assertNotIn("Test Staff", written)
+        self.assertEqual(rows.get(action="update").after["changed_fields"], ["format"])
+
+    def test_the_audited_state_is_the_one_read_under_the_lock(self) -> None:
+        schedule = self.schedule()
+        stale = self.row(schedule)
+        self.act(schedule, "pause")
+
+        # A request that read the row before the pause was saved.
+        with mock.patch.object(ReportScheduleViewSet, "get_object", return_value=stale):
+            self.assertEqual(self.act(schedule, "resume").status_code, 200)
+
+        entry = AuditLog.objects.get(resource_id=schedule["id"], action="resume")
+        self.assertEqual((entry.before["is_active"], entry.after["is_active"]), (False, True))
 
     def test_resume_without_access_refused(self) -> None:
         schedule = self.schedule()

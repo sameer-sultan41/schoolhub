@@ -14,6 +14,7 @@ from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import mixins, viewsets
 from rest_framework.response import Response
 
+from apps.reporting_analytics.audit import Change, edited_schedule_state, schedule_state
 from apps.reporting_analytics.models import ReportDelivery, ReportSchedule, ReportScheduleRun
 from apps.reporting_analytics.people import role_names
 from apps.reporting_analytics.permissions import (
@@ -129,9 +130,8 @@ class ReportScheduleViewSet(
         """Schedule one of your own saved reports, which you may export now."""
         data = self._checked(ReportScheduleCreateSerializer)
         schedule = services.create_schedule(user=request.user, tenant=request.tenant, **data)
-        shown = self._shown([schedule])[0]
-        record_audit(request, "create", schedule, after=shown)
-        return ActionResponse.ok(shown, status=201)
+        record_audit(request, "create", schedule, after=schedule_state(schedule))
+        return ActionResponse.ok(self._shown([schedule])[0], status=201)
 
     @extend_schema(
         request=ReportScheduleUpdateSerializer, responses={200: ReportScheduleSerializer}
@@ -139,19 +139,16 @@ class ReportScheduleViewSet(
     def partial_update(self, request: Request, *args: Any, **kwargs: Any) -> Response:
         """Your own only. A new time after today's delivery starts the next day."""
         schedule = self.get_object()
-        before = self._shown([schedule])[0]
         changes = self._checked(ReportScheduleUpdateSerializer)
-        changed = services.update_schedule(
+        change = services.update_schedule(
             schedule, changes, user=request.user, tenant=request.tenant
         )
-        return self._changed("update", changed, before=before)
+        return self._changed("update", change)
 
     @extend_schema(responses={204: None})
     def destroy(self, request: Request, *args: Any, **kwargs: Any) -> Response:
-        schedule = self.get_object()
-        before = self._shown([schedule])[0]
-        deleted = services.delete_schedule(schedule, user=request.user)
-        record_audit(request, "delete", deleted, before=before)
+        deleted = services.delete_schedule(self.get_object(), user=request.user)
+        record_audit(request, "delete", deleted, before=schedule_state(deleted))
         return Response(status=204)
 
     @extend_schema(
@@ -161,10 +158,8 @@ class ReportScheduleViewSet(
     )
     def pause(self, request: Request, *args: Any, **kwargs: Any) -> Response:
         """Your own, or anyone's with `reports.report-schedule.oversee`."""
-        schedule = self.get_object()
-        before = self._shown([schedule])[0]
-        paused = services.pause_schedule(schedule, user=request.user)
-        return self._changed("pause", paused, before=before)
+        change = services.pause_schedule(self.get_object(), user=request.user)
+        return self._changed("pause", change)
 
     @extend_schema(
         summary="Resume a paused report schedule",
@@ -173,17 +168,20 @@ class ReportScheduleViewSet(
     )
     def resume(self, request: Request, *args: Any, **kwargs: Any) -> Response:
         """Your own only, when you may still export the report. It runs at its next time."""
-        schedule = self.get_object()
-        before = self._shown([schedule])[0]
-        resumed = services.resume_schedule(schedule, user=request.user, tenant=request.tenant)
-        return self._changed("resume", resumed, before=before)
+        change = services.resume_schedule(
+            self.get_object(), user=request.user, tenant=request.tenant
+        )
+        return self._changed("resume", change)
 
-    def _changed(
-        self, action: str, schedule: ReportSchedule, *, before: dict[str, Any]
-    ) -> Response:
-        after = self._shown([schedule])[0]
-        record_audit(self.request, action, schedule, before=before, after=after)
-        return ActionResponse.ok(after)
+    def _changed(self, action: str, change: Change[ReportSchedule]) -> Response:
+        record_audit(
+            self.request,
+            action,
+            change.after,
+            before=schedule_state(change.before),
+            after=edited_schedule_state(change),
+        )
+        return ActionResponse.ok(self._shown([change.after])[0])
 
     @extend_schema(
         summary="List a schedule's past runs", responses=ReportScheduleRunSerializer(many=True)

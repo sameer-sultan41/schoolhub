@@ -13,7 +13,7 @@ from apps.fees_finance.tests.factories import disable_feature, enable_feature
 from apps.reporting_analytics.models import ReportDelivery, ReportSchedule
 from apps.reporting_analytics.schedules import sweep as sweep_module
 from apps.reporting_analytics.schedules.recipients import resolve_recipients
-from apps.reporting_analytics.schedules.tests.base import OWNER_KEYS
+from apps.reporting_analytics.schedules.tests.base import OVERSEE, OWNER_KEYS
 from apps.reporting_analytics.schedules.tests.sending import (
     DELIVERED,
     EXPORTER_KEYS,
@@ -165,12 +165,16 @@ class DueScheduleTests(SendingTestCase):
             self.sweep(at(10, 7))
 
         self.assert_run(good, "succeeded")
-        self.assertEqual(self.runs(bad), [])
         self.assertIn(bad["id"], logs.output[0])
         self.assertNotIn("Ayesha", "\n".join(logs.output))
-        # Still due, so the next sweep tries again.
+        self.assert_run(bad, "failed", "error")
+        # It moved on, so the next sweep neither tries again nor tells the owner again.
         self.sweep(at(10, 7, 15))
-        self.assert_run(bad, "succeeded")
+        self.assertEqual(self.only_run(bad).reason, "error")
+        self.assertEqual(self.told(FAILED), [self.user.pk])
+        self.assertEqual(
+            self.row(bad).next_run_at, datetime.datetime(2026, 9, 11, 1, tzinfo=datetime.UTC)
+        )
 
 
 class PausingTests(SendingTestCase):
@@ -206,13 +210,15 @@ class PausingTests(SendingTestCase):
         schedule = self.scheduled(colleague)
         admin = UserFactory(tenant=self.tenant)
         grant_default_role(admin, "school_admin")
+        # A school's own role that holds the key counts as much as the default one.
+        overseer, _ = self.staff(OVERSEE)
         self.user.is_active = False
         self.user.save(update_fields=["is_active"])
 
         self.sweep(at(10, 7))
 
         self._assert_paused(schedule, "owner_inactive")
-        self.assertEqual(self.told(PAUSED), [admin.pk])
+        self.assertCountEqual(self.told(PAUSED), [admin.pk, overseer.pk])
 
 
 class SchoolTests(SendingTestCase):

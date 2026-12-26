@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 import datetime
+import json
 from typing import Any
+from unittest import mock
 
 from django.utils import timezone
 
 from apps.reporting_analytics.models import SavedReport
+from apps.reporting_analytics.saved_reports.viewset import SavedReportViewSet
 from apps.reporting_analytics.tests.base import RUN, SAVED, SAVED_KEYS, ReportingTestCase
 from apps.reporting_analytics.tests.factories import RecordingBuilder
 from apps.school_organization.models import Campus
@@ -112,13 +115,35 @@ class SavingTests(SavedReportTestCase):
         self.assert_refused(self.client.post(SAVED, body, format="json"), "report_key")
 
     def test_changes_are_audited(self) -> None:
-        self.register()
-        report = self.save_report()
-        self.assertEqual(self.change(report, name="Renamed").json()["data"]["name"], "Renamed")
+        self.register(filters=(FilterSpec("since", "date"),))
+        report = self.save_report(name="Fees of Ayesha")
+        copied = self.act(report, "copy").json()["data"]
+        renamed = self.change(report, name="Ayesha", config={"filters": {"since": "2026-01-01"}})
+        self.assertEqual(renamed.json()["data"]["name"], "Ayesha")
         self.client.delete(f"{SAVED}/{report['id']}")
 
         rows = AuditLog.objects.filter(resource_id=report["id"])
         self.assertEqual(set(rows.values_list("action", flat=True)), {"create", "update", "delete"})
+        self.assertEqual(rows.get(action="update").after["changed_fields"], ["name", "config"])
+        rows = AuditLog.objects.filter(resource_id__in=[report["id"], copied["id"]])
+        written = json.dumps(list(rows.values_list("before", "after")))
+        self.assertIn(f'"copied_from": "{report["id"]}"', written)
+        for private in ("Ayesha", "Test Staff", "2026-01-01"):
+            self.assertNotIn(private, written)
+
+    def test_the_audited_state_is_the_one_read_under_the_lock(self) -> None:
+        self.register()
+        report = self.save_report()
+        with tenant_context(self.tenant.id):
+            stale = SavedReport.objects.get(pk=report["id"])
+        self.change(report, **TENANT_WIDE)
+
+        # A request that read the row before it was shared.
+        with mock.patch.object(SavedReportViewSet, "get_object", return_value=stale):
+            self.assertEqual(self.change(report, name="Renamed").status_code, 200)
+
+        entry = AuditLog.objects.get(resource_id=report["id"], after__changed_fields=["name"])
+        self.assertEqual(entry.before["visibility"], "tenant")
 
 
 class SharingTests(SavedReportTestCase):

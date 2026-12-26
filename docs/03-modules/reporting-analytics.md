@@ -131,8 +131,8 @@ The AI **never generates raw SQL against tenant data**; it selects from the same
 | Event | Recipients | Channels | Template ref |
 | ----- | ---------- | -------- | ------------ |
 | Scheduled report delivered | The recipient | In-app, email | `reports.schedule-delivered` |
-| Scheduled run failed (once per run, final) | Schedule owner, or `school_admin` when the owner is not active | In-app, email | `reports.schedule-failed` |
-| Schedule paused by the system | Schedule owner, or `school_admin` when the owner is not active | In-app, email | `reports.schedule-paused` |
+| Scheduled run failed (once per run, final) | Schedule owner, or everyone with `reports.report-schedule.oversee` when the owner is not active | In-app, email | `reports.schedule-failed` |
+| Schedule paused by the system | Schedule owner, or everyone with `reports.report-schedule.oversee` when the owner is not active | In-app, email | `reports.schedule-paused` |
 | Large export ready (not built) | Requesting user | In-app | `rpt-export-ready` |
 
 Each notice carries a link: `/reports/deliveries/{id}` for a delivery, `/reports/schedules/{id}` for a schedule.
@@ -193,8 +193,8 @@ Every route needs the `module.reports` flag, which is off by default.
 - `GET /api/v1/saved-reports/role-options` — the staff roles a report can be shared with
 - `GET/POST /api/v1/report-schedules` · `GET/PATCH/DELETE /api/v1/report-schedules/{id}` · `POST /api/v1/report-schedules/{id}:pause` / `:resume`. A 21st active schedule is a 409 `schedule_limit_reached`
 - `GET /api/v1/report-schedules/{id}/runs` — past runs, each with the result for every recipient
-- `GET /api/v1/report-deliveries/{id}` — one scheduled report sent to the caller: its report, date, filters, status and `file` (`ready`, `none` or `expired`). `config` is the body for `/reports/{key}:run`. 404 for anyone but the recipient
-- `POST /api/v1/report-deliveries/{id}:download` — a short-lived signed link, only for the recipient and only while they may still export the report. 404 for anyone else and once the file is deleted, 409 when it was sent without a file
+- `GET /api/v1/report-deliveries/{id}` — one scheduled report sent to the caller: its report, date, filters, status and `file` (`ready`, `none`, `expired` or `access_changed`). `config` is the body for `/reports/{key}:run`. 404 for anyone but the recipient
+- `POST /api/v1/report-deliveries/{id}:download` — a short-lived signed link, only for the recipient and only while they may still export the report. 403 `report_access_changed` when what they can reach is no longer what the file was made with. 404 for anyone else and once the file is deleted, 409 when it was sent without a file
 - `GET /api/v1/report-schedules/recipient-options?search=` — active staff and staff roles, at most 50 of each
 - `GET /api/v1/dashboards/{role-or-key}` — tile definitions + data references
 - `POST /api/v1/reports:query` — NL query (`AI-RPT-01`); response includes the resolved report key and applied filters for transparency.
@@ -301,19 +301,23 @@ The download checks the person's keys, not whether their record scope became nar
 - **`run_at`.** `time` on a quarter hour, plus `weekday` (0 is Monday) when weekly or `day` when monthly. Day 31 is the last day of a shorter month. `term_end` is the last day of each term; without a later term `next_run_at` is empty and the schedule stays active.
 - **Timezone.** Times are the school's local times. When the clocks skip the time, the run moves forward by what was skipped; when the time comes twice, the first one counts.
 - **One delivery per local date.** A new time after today's delivery starts the next day. A change of recipients or format leaves the next run as it is.
-- **Recipients.** People, roles or both, at most 50 people when saved (`REPORT_SCHEDULE_RECIPIENTS`). A role means whoever holds it when the schedule runs.
+- **Recipients.** People, roles or both, at most 50 people when saved (`REPORT_SCHEDULE_RECIPIENTS`). A role means whoever holds it when the schedule runs. A change of the list keeps people and roles already on it that can no longer be used, and refuses new ones; a run leaves them out.
 - **Limit.** 20 active schedules per school (`REPORT_SCHEDULES_PER_SCHOOL`), counted under the school's lock when creating and resuming.
+- **Period length.** Creating and resuming refuse a named period that is today longer than the report allows, such as `hr.lop` over a whole term. A term that is not in the calendar yet is let through, because it can be added before the run.
 - **Resume** checks the report, its filters and the format again, and starts at the next future time.
+- **Audit.** Rows for saved reports and schedules hold ids, states and the names of the changed fields (`audit.py`). They hold no person's name, report name or filter. The state before a change is the one read under the row's lock.
 
 ### Built: sending scheduled reports
 
 `schedules/sweep.py` starts the runs, `schedules/delivery.py` makes and sends each recipient's copy, and `deliveries/` is what a notice opens.
 
-- **Sweep.** `sweep_report_schedules` runs every 15 minutes, one transaction per schedule. It starts one run for the latest due time, so an outage does not send every missed report. Schools that are suspended or have `module.reports` off are left alone. It also works out the next run again when the school changed its timezone or its terms.
-- **Runs that send nothing.** `skipped`: `module_off`, `no_recipients`. `failed`: `report_unavailable`, `filters_invalid`, `no_matching_term`, `too_many_recipients`. A run whose deliveries ended is `succeeded`, or `failed` with `delivery_failed` when any of them failed.
+- **Sweep.** `sweep_report_schedules` runs every 15 minutes, one transaction per schedule. It starts one run for the latest due time, so an outage does not send every missed report. Nothing is started or sent for schools that are suspended or have `module.reports` off. A schedule whose row is locked at that moment waits for the next sweep. It also works out the next run again when the school changed its timezone or its terms.
+- **Runs that send nothing.** `skipped`: `module_off`, `no_recipients`. `failed`: `report_unavailable`, `filters_invalid`, `no_matching_term`, `too_many_recipients`, and `error` when starting the run broke unexpectedly; the schedule then moves on to its next time. A run whose deliveries ended is `succeeded`, or `failed` with `delivery_failed` when any of them failed.
 - **Own access.** Each file is built as its recipient, with the dates fixed from the due time. Without the export keys they get the notice and open the report on screen, up to 1,000 rows. `skipped`: `no_access`, `filter_out_of_reach`, `module_off`, `schedule_deleted`, `school_suspended`. A skipped recipient does not fail the run.
+- **Download.** The file holds what its recipient reached when it was made, so `scopes` stores their record scopes under the report's view and export keys. The download checks the keys and the filters again and refuses when the scopes are not the same, wider ones included. The delivery then shows `file` as `access_changed`, and the report still opens on screen with the rows they reach now. An `assigned` scope names no sections, so a change of someone's sections is not noticed.
 - **Once.** A worker claims a delivery for 30 minutes by adding an attempt (`REPORT_DELIVERY_CLAIM_SECONDS`), makes the file without a lock, and attaches it only while it still holds that attempt. A worker that lost its claim deletes its file. The status, the file and the notice are saved in one transaction.
-- **Retries.** After 5 and then 30 minutes (`REPORT_DELIVERY_RETRY_SECONDS`), sent by the next sweep. `failed`: `error`, `timed_out`, `worker_lost`, and at once `pdf_too_large` and `report_unavailable`.
+- **Retries.** After 5 and then 30 minutes (`REPORT_DELIVERY_RETRY_SECONDS`), sent by the next sweep. `failed`: `error`, `timed_out`, `worker_lost`, and at once `pdf_too_large`, `report_unavailable` and `filters_invalid`, which is a rule the report applies while it runs. A queued message expires a minute before the next sweep (`REPORT_SWEEP_MESSAGE_EXPIRES_SECONDS`), so a slow queue does not collect copies.
+- **Giving up.** A delivery still waiting more than 24 hours after its run was due (`REPORT_DELIVERY_MAX_AGE_SECONDS`) is `skipped` with `too_late`. This also happens while the school is suspended or has reporting off, so an old report does not arrive when it is back.
 - **Closing a run.** The last delivery to end closes it, under the run's lock, and the owner gets one notice when it failed.
 - **Pausing.** `owner_inactive` or `owner_lost_access`, when the owner may no longer export the report.
 - **Storage and audit.** Files have the purpose `reports.delivery` and are deleted with the exports' files. `export_succeeded`, `export_download` and `pause` are recorded.

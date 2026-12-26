@@ -9,15 +9,18 @@ from rest_framework import serializers
 
 from apps.reporting_analytics.catalog.schema import ReportKeyField
 from apps.reporting_analytics.catalog.serializers import ReportConfigSerializer
+from apps.reporting_analytics.deliveries.access import may_have_file
 from apps.reporting_analytics.models import ReportDelivery
 from core.files.services import servable_file
 
 FILE_READY = "ready"
 FILE_NONE = "none"
 FILE_EXPIRED = "expired"
-FILE_STATES = (FILE_READY, FILE_NONE, FILE_EXPIRED)
+FILE_ACCESS_CHANGED = "access_changed"
+FILE_STATES = (FILE_READY, FILE_NONE, FILE_EXPIRED, FILE_ACCESS_CHANGED)
 
 
+# Its context needs `user`, the recipient.
 class ReportDeliverySerializer(serializers.ModelSerializer):
     report_key = ReportKeyField()
     report_name = serializers.CharField(source="run.schedule.saved_report.name")
@@ -27,8 +30,10 @@ class ReportDeliverySerializer(serializers.ModelSerializer):
     )
     file = serializers.SerializerMethodField(
         help_text=(
-            "`ready` to download, `none` when it was sent without one, or `expired` once it is "
-            "past its retention."
+            "`ready` to download, `none` when it was sent without one, `expired` once it is past "
+            "its retention, or `access_changed` when the recipient may no longer have what it "
+            "holds. The last one closes only the file: `config` still opens the report on screen, "
+            "as far as they can see it now."
         )
     )
 
@@ -54,4 +59,7 @@ class ReportDeliverySerializer(serializers.ModelSerializer):
     def get_file(self, delivery: ReportDelivery) -> str:
         if delivery.file_id is None:
             return FILE_NONE
-        return FILE_READY if servable_file(delivery.file) else FILE_EXPIRED
+        if servable_file(delivery.file) is None:
+            return FILE_EXPIRED
+        allowed = may_have_file(delivery, user=self.context["user"])
+        return FILE_READY if allowed else FILE_ACCESS_CHANGED

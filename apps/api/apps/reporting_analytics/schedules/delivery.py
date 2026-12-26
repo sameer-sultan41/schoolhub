@@ -23,6 +23,7 @@ from rest_framework.exceptions import PermissionDenied
 
 from apps.reporting_analytics import notifications
 from apps.reporting_analytics.catalog.engine import ReportConfig, parse_config, run_report
+from apps.reporting_analytics.deliveries.access import Scopes, export_scopes
 from apps.reporting_analytics.exports.services import build_file, file_name
 from apps.reporting_analytics.models import (
     ReportDelivery,
@@ -62,6 +63,7 @@ class DeliveryStopped(Exception):
 class MadeFile:
     file: File
     rows: int
+    scopes: Scopes
 
 
 def max_attempts() -> int:
@@ -69,11 +71,12 @@ def max_attempts() -> int:
 
 
 def send_deliveries(tenant_id: uuid.UUID, delivery_ids: Iterable[uuid.UUID]) -> None:
-    """Queue committed deliveries. One the broker refuses is sent by the next sweep."""
+    """Queue committed deliveries. The next sweep sends one the broker refuses or that expires."""
     for delivery_id in delivery_ids:
         try:
             deliver_report.apply_async(
-                kwargs={"tenant_id": str(tenant_id), "delivery_id": str(delivery_id)}
+                kwargs={"tenant_id": str(tenant_id), "delivery_id": str(delivery_id)},
+                expires=settings.REPORT_SWEEP_MESSAGE_EXPIRES_SECONDS,
             )
         except OperationalError:
             logger.exception("Could not queue the report deliveries of tenant %s", tenant_id)
@@ -87,7 +90,7 @@ def close_run(run_id: uuid.UUID) -> None:
     only once the first has committed, so exactly one of them closes the run.
     """
     run = (
-        ReportScheduleRun.objects.select_for_update(of=("self",))
+        ReportScheduleRun.objects.select_for_update(of=("self",), no_key=True)
         .select_related("schedule__saved_report")
         .get(pk=run_id)
     )
@@ -129,6 +132,7 @@ def finish_delivery(
     if made is not None:
         changes["file"] = made.file
         changes["config"] = delivery.config | {"rows": made.rows}
+        changes["scopes"] = made.scopes
     # One conditional update both checks the claim and holds the row until this commits.
     ended = ReportDelivery.objects.filter(
         pk=delivery.pk, status=ReportDeliveryStatus.PENDING, attempts=delivery.attempts
@@ -201,16 +205,22 @@ def _make_file(delivery: ReportDelivery) -> MadeFile | None:
         definition, config = _access(delivery)
         if config is None:
             return None
-        run = run_report(
-            definition=definition,
-            user=delivery.user,
-            tenant=delivery.tenant,
-            config=config,
-            # Not read: the delivery's period is already dates.
-            on=delivery.run.local_date,
-            mode="export",
-            limit=None,
-        )
+        scopes = export_scopes(delivery.user, definition)
+        try:
+            run = run_report(
+                definition=definition,
+                user=delivery.user,
+                tenant=delivery.tenant,
+                config=config,
+                # Not read: the delivery's period is already dates.
+                on=delivery.run.local_date,
+                mode="export",
+                limit=None,
+            )
+        except DomainRuleViolation:
+            raise DeliveryStopped(
+                ReportDeliveryStatus.FAILED, ReportResultReason.FILTERS_INVALID
+            ) from None
     try:
         data, mime_type, extension = build_file(
             run, definition=definition, fmt=delivery.config["format"]
@@ -227,7 +237,7 @@ def _make_file(delivery: ReportDelivery) -> MadeFile | None:
         data=data,
         actor_id=delivery.user_id,
     )
-    return MadeFile(file=file, rows=len(run.rows))
+    return MadeFile(file=file, rows=len(run.rows), scopes=scopes)
 
 
 def audit_details(delivery: ReportDelivery) -> dict[str, object]:

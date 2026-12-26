@@ -97,11 +97,12 @@ class ReportResultReason(models.TextChoices):
 
     MODULE_OFF = "module_off", "The report's module is turned off."
     REPORT_UNAVAILABLE = "report_unavailable", "The report is no longer available."
+    FILTERS_INVALID = "filters_invalid", "A filter or period of the report can no longer be used."
+    ERROR = "error", "An unexpected error stopped it."
 
     # Of a run only.
     NO_RECIPIENTS = "no_recipients", "Nobody is left to send it to."
     TOO_MANY_RECIPIENTS = "too_many_recipients", "It has more recipients than a schedule may have."
-    FILTERS_INVALID = "filters_invalid", "A filter or period of the report can no longer be used."
     NO_MATCHING_TERM = "no_matching_term", "The school calendar has no term for its period."
     DELIVERY_FAILED = "delivery_failed", "It could not be made for one or more recipients."
 
@@ -112,8 +113,8 @@ class ReportResultReason(models.TextChoices):
     SCHOOL_SUSPENDED = "school_suspended", "The school was suspended."
     PDF_TOO_LARGE = "pdf_too_large", "The report has too many rows for a PDF."
     TIMED_OUT = "timed_out", "The file took too long to make."
-    ERROR = "error", "The file could not be made."
     WORKER_LOST = "worker_lost", "Making the file was interrupted each time."
+    TOO_LATE = "too_late", "It could not be sent in time."
 
 
 class ReportSchedule(TenantOwnedModel):
@@ -202,14 +203,16 @@ class ReportDelivery(TenantOwnedModel):
     """One recipient's copy of one run.
 
     ``config`` is `engine.freeze_config`, its dates fixed at the time the run was due, plus the
-    ``format`` and, once a file is made, its number of ``rows``. ``attempts`` identifies the worker
-    that holds a pending delivery; ``next_attempt_at`` is when another one may take it.
+    ``format`` and, once a file is made, its number of ``rows``. ``scopes`` is what its recipient
+    reached when the file was made (`deliveries.access.export_scopes`). ``attempts`` identifies the
+    worker that holds a pending delivery; ``next_attempt_at`` is when another one may take it.
     """
 
     run = models.ForeignKey(ReportScheduleRun, on_delete=models.CASCADE, related_name="deliveries")
     user = models.ForeignKey("rbac.User", on_delete=models.CASCADE, related_name="+")
     report_key = models.CharField(max_length=REPORT_KEY_MAX_LENGTH)
     config = models.JSONField(default=dict)
+    scopes = models.JSONField(default=dict)
     status = models.CharField(
         max_length=20, choices=ReportDeliveryStatus.choices, default=ReportDeliveryStatus.PENDING
     )

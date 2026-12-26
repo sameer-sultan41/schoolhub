@@ -12543,7 +12543,7 @@ export interface paths {
         put?: never;
         /**
          * Get a download link for a scheduled report sent to you
-         * @description Only for the recipient, while they may still export the report.
+         * @description Only for the recipient, while they may export the report and reach what it holds.
          */
         post: operations["report_deliveries_download"];
         delete?: never;
@@ -30335,7 +30335,7 @@ export interface components {
             /** @description The body to send to `/reports/{key}:run` to see the same report on screen. */
             readonly config: components["schemas"]["ReportConfig"];
             readonly status: components["schemas"]["ReportDeliveryStatusEnum"];
-            /** @description `ready` to download, `none` when it was sent without one, or `expired` once it is past its retention. */
+            /** @description `ready` to download, `none` when it was sent without one, `expired` once it is past its retention, or `access_changed` when the recipient may no longer have what it holds. The last one closes only the file: `config` still opens the report on screen, as far as they can see it now. */
             readonly file: components["schemas"]["ReportFileStateEnum"];
             /** Format: date-time */
             readonly delivered_at: string | null;
@@ -30354,7 +30354,7 @@ export interface components {
             format: components["schemas"]["FormatEnum"];
         };
         /** @enum {string} */
-        ReportFileStateEnum: "ready" | "none" | "expired";
+        ReportFileStateEnum: "ready" | "none" | "expired" | "access_changed";
         /** @description The choices of a ``reference`` filter come from `/reports/{key}/filter-options`. */
         ReportFilter: {
             name: string;
@@ -30422,9 +30422,10 @@ export interface components {
         /**
          * @description * `module_off` - The report's module is turned off.
          *     * `report_unavailable` - The report is no longer available.
+         *     * `filters_invalid` - A filter or period of the report can no longer be used.
+         *     * `error` - An unexpected error stopped it.
          *     * `no_recipients` - Nobody is left to send it to.
          *     * `too_many_recipients` - It has more recipients than a schedule may have.
-         *     * `filters_invalid` - A filter or period of the report can no longer be used.
          *     * `no_matching_term` - The school calendar has no term for its period.
          *     * `delivery_failed` - It could not be made for one or more recipients.
          *     * `no_access` - The recipient may not see the report.
@@ -30433,11 +30434,11 @@ export interface components {
          *     * `school_suspended` - The school was suspended.
          *     * `pdf_too_large` - The report has too many rows for a PDF.
          *     * `timed_out` - The file took too long to make.
-         *     * `error` - The file could not be made.
          *     * `worker_lost` - Making the file was interrupted each time.
+         *     * `too_late` - It could not be sent in time.
          * @enum {string}
          */
-        ReportResultReasonEnum: "module_off" | "report_unavailable" | "no_recipients" | "too_many_recipients" | "filters_invalid" | "no_matching_term" | "delivery_failed" | "no_access" | "filter_out_of_reach" | "schedule_deleted" | "school_suspended" | "pdf_too_large" | "timed_out" | "error" | "worker_lost";
+        ReportResultReasonEnum: "module_off" | "report_unavailable" | "filters_invalid" | "error" | "no_recipients" | "too_many_recipients" | "no_matching_term" | "delivery_failed" | "no_access" | "filter_out_of_reach" | "schedule_deleted" | "school_suspended" | "pdf_too_large" | "timed_out" | "worker_lost" | "too_late";
         /** @description Each row is keyed by column key. Totals are null when the run was ``truncated``. */
         ReportRun: {
             columns: components["schemas"]["ReportColumn"][];
@@ -52152,6 +52153,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["AttachmentDownload"];
                 };
+            };
+            /** @description report_access_changed: what you can see is not what the file was made with. permission_denied or module_disabled: you may not export this report now. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Not sent to you, or its file is gone. */
             404: {

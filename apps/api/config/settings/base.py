@@ -832,6 +832,10 @@ CELERY_TASK_ROUTES = {
 # is consumed by nothing here, so an unrouted task would wait on it forever.
 CELERY_TASK_DEFAULT_QUEUE = "default"
 
+# A sweep of report schedules, or a delivery it queues, that is still waiting after this long is
+# dropped: the next sweep is due a minute later and queues again what is left.
+REPORT_SWEEP_MESSAGE_EXPIRES_SECONDS = 14 * 60
+
 # The `celery-beat` service (infra/compose/docker-compose.yml, and its
 # singleton-guarded Terraform counterpart) has been running against an empty
 # schedule: nothing was ever declared here, so every "a cleanup job will prune
@@ -1029,7 +1033,7 @@ CELERY_BEAT_SCHEDULE = {
         "task": "apps.reporting_analytics.tasks.sweep_report_schedules",
         "schedule": crontab(minute="*/15"),
         # A tick still queued when the next is due is dropped, so ticks never pile up.
-        "options": {"expires": 14 * 60},
+        "options": {"expires": REPORT_SWEEP_MESSAGE_EXPIRES_SECONDS},
     },
     # Daily, off-peak: report files older than REPORT_FILE_RETENTION_DAYS.
     "prune-report-files": {
@@ -1096,6 +1100,8 @@ REPORT_DELIVERY_TIME_LIMIT_SECONDS = 1200
 REPORT_DELIVERY_CLAIM_SECONDS = 1800
 # The wait before each retry of a failed delivery, so one gets three attempts.
 REPORT_DELIVERY_RETRY_SECONDS = (300, 1800)
+# A scheduled report still not sent this long after its due time is given up.
+REPORT_DELIVERY_MAX_AGE_SECONDS = 24 * 3600
 # Days a requested export or a scheduled report's file is kept.
 REPORT_FILE_RETENTION_DAYS = 30
 # Shared secret of the billing provider's webhook. Empty = the webhook answers 503.
