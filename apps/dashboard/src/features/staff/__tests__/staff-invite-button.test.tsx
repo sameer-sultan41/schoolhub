@@ -13,7 +13,10 @@ import { StaffInviteButton } from "../staff-invite-button";
 jest.mock("sonner", () => ({ toast: { success: jest.fn(), error: jest.fn() } }));
 jest.mock("@/services", () => ({
   ApiError: jest.requireActual<{ ApiError: unknown }>("@schoolhub/api-client").ApiError,
-  Services: { staff: { inviteStaff: jest.fn() } },
+  Services: {
+    staff: { inviteStaff: jest.fn() },
+    staffRoles: { fetchAssignableRoles: jest.fn() },
+  },
 }));
 
 const mockUseCurrentUser = jest.fn<{ data: AuthenticatedUser | undefined }, []>();
@@ -23,6 +26,9 @@ jest.mock("@/hooks/use-current-user", () => ({
 
 const mockInviteStaff = Services.staff.inviteStaff as jest.MockedFunction<
   typeof Services.staff.inviteStaff
+>;
+const mockFetchAssignableRoles = Services.staffRoles.fetchAssignableRoles as jest.MockedFunction<
+  typeof Services.staffRoles.fetchAssignableRoles
 >;
 
 function staffDetail(overrides: Partial<StaffDetailRecord> = {}): StaffDetailRecord {
@@ -49,6 +55,8 @@ function staffDetail(overrides: Partial<StaffDetailRecord> = {}): StaffDetailRec
     national_id: null,
     public_bio: null,
     address: null,
+    sensitive_fields_visible: true,
+    login_email: null,
     ...overrides,
   };
 }
@@ -57,10 +65,28 @@ function renderButton(staff: StaffDetailRecord) {
   return renderWithProviders(<StaffInviteButton staff={staff} name="Ayesha Khan" />);
 }
 
+/** The dialog's submit, once the roles are read. */
+async function enabledSend() {
+  const send = await screen.findByRole("button", { name: "Send invitation" });
+  await waitFor(() => {
+    expect(send).toBeEnabled();
+  });
+  return send;
+}
+
 describe("StaffInviteButton", () => {
   beforeEach(() => {
     mockUseCurrentUser.mockReturnValue({ data: buildUser(["staff.staff.update"]) });
     mockInviteStaff.mockReset();
+    mockFetchAssignableRoles.mockResolvedValue([
+      {
+        id: "r-hr",
+        slug: "hr_staff",
+        name: "HR staff",
+        description: "",
+        grantable_scopes: ["all", "campus", "assigned"],
+      },
+    ]);
     (toast.success as jest.Mock).mockReset();
     (toast.error as jest.Mock).mockReset();
   });
@@ -97,16 +123,77 @@ describe("StaffInviteButton", () => {
     ).toBeInTheDocument();
   });
 
-  it("sends the invite with an Idempotency-Key and confirms", async () => {
+  it("asks for a first role, then sends it with an Idempotency-Key and confirms", async () => {
     mockInviteStaff.mockResolvedValue(staffDetail({ user_id: "u-9" }));
     renderButton(staffDetail());
+    const user = userEvent.setup();
 
-    await userEvent.setup().click(screen.getByRole("button", { name: /send invitation/i }));
+    await user.click(screen.getByRole("button", { name: /send invitation/i }));
+    expect(mockInviteStaff).not.toHaveBeenCalled();
+    const role = await screen.findByRole("combobox", { name: "Role" });
+    await waitFor(() => {
+      expect(role).toBeEnabled();
+    });
+    await user.click(role);
+    await user.click(await screen.findByRole("option", { name: "HR staff" }));
+    await user.click(screen.getByRole("button", { name: "Send invitation" }));
 
     await waitFor(() => {
       expect(toast.success).toHaveBeenCalledWith("Invitation sent to Ayesha Khan.");
     });
-    expect(mockInviteStaff).toHaveBeenCalledWith("st-1", expect.any(String));
+    expect(mockInviteStaff).toHaveBeenCalledWith("st-1", expect.any(String), [
+      { role_id: "r-hr", scope: "all" },
+    ]);
+  });
+
+  it("can invite before the role is decided", async () => {
+    mockInviteStaff.mockResolvedValue(staffDetail({ user_id: "u-9" }));
+    renderButton(staffDetail());
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole("button", { name: /send invitation/i }));
+    await user.click(await enabledSend());
+
+    await waitFor(() => {
+      expect(mockInviteStaff).toHaveBeenCalledWith("st-1", expect.any(String), []);
+    });
+  });
+
+  it("can't send before the roles are read, and offers a retry when that fails", async () => {
+    mockFetchAssignableRoles.mockRejectedValueOnce(new Error("offline"));
+    renderButton(staffDetail());
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole("button", { name: /send invitation/i }));
+    const retry = await screen.findByRole("button", { name: "Try again" });
+    expect(screen.getByRole("button", { name: "Send invitation" })).toBeDisabled();
+    await user.click(retry);
+
+    expect(await screen.findByRole("combobox", { name: "Role" })).toBeInTheDocument();
+    expect(await enabledSend()).toBeEnabled();
+  });
+
+  it("keeps the dialog open with the reason when the first invite is refused", async () => {
+    mockInviteStaff.mockRejectedValue(
+      new ApiError({
+        code: "email_in_use",
+        message: "Refused.",
+        status: 409,
+        url: "/staff/st-1:invite",
+      }),
+    );
+    renderButton(staffDetail());
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole("button", { name: /send invitation/i }));
+    await user.click(await enabledSend());
+
+    expect(
+      await screen.findByText(
+        "This email belongs to another account. Change the staff member's email first.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 
   it.each([

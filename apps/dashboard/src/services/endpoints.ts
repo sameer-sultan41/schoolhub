@@ -196,6 +196,12 @@ export const endpoints = {
   examReports: {
     summary: "/reports/exam-summary",
   },
+  /** A staff member's roles (`staff_management/staff_roles/urls.py`, ADR-0061). */
+  staffRoles: {
+    assignable: "/staff-assignable-roles",
+    list: (staffId: string) => `/staff/${staffId}/roles`,
+    detail: (staffId: string, assignmentId: string) => `/staff/${staffId}/roles/${assignmentId}`,
+  },
   /** `apps/api/apps/attendance/urls.py`: the register is routed before the router; check-out
    * is a colon-action on the row. */
   staffAttendance: {

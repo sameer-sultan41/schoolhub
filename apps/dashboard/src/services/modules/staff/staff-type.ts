@@ -121,6 +121,11 @@ export interface StaffDetailRecord {
   national_id: string | null;
   public_bio: string | null;
   address: Record<string, unknown> | null;
+  /** False when the server withheld `national_id`, `date_of_birth` and `address` from this
+   * viewer: they are `null` then, whatever is stored (ADR-0061). */
+  sensitive_fields_visible: boolean;
+  /** What the linked account signs in with; it does not follow `email`. Withheld like the above. */
+  login_email: string | null;
 }
 
 /** The directory table's view-model row, derived from `StaffDirectoryRecord` by

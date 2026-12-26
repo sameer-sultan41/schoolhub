@@ -1,5 +1,5 @@
 import { id, ORG_IDS } from "@/data/factories";
-import { fail, ok, pagedList } from "../envelope";
+import { fail, noContent, ok, pagedList } from "../envelope";
 import type { MockModule } from "../router";
 
 /** Trimmed to the fields the dashboard reads (staff-types.ts's `StaffRecord`). */
@@ -32,6 +32,8 @@ export interface Staff {
   public_bio: string | null;
   address: null;
   custom_fields: Record<string, unknown>;
+  sensitive_fields_visible: boolean;
+  login_email: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -66,6 +68,8 @@ export function buildStaff(overrides: Partial<Staff> = {}): Staff {
     public_bio: null,
     address: null,
     custom_fields: {},
+    sensitive_fields_visible: true,
+    login_email: null,
     created_at: "2026-04-01T00:00:00Z",
     updated_at: "2026-04-01T00:00:00Z",
     ...overrides,
@@ -94,8 +98,37 @@ export function buildDesignation(overrides: Partial<Designation> = {}): Designat
   };
 }
 
+export interface AssignableRole {
+  id: string;
+  slug: string;
+  name: string;
+  description: string;
+  grantable_scopes: ("all" | "campus" | "assigned")[];
+}
+
+export function buildAssignableRole(overrides: Partial<AssignableRole> = {}): AssignableRole {
+  return {
+    id: id("role"),
+    slug: "hr_staff",
+    name: "HR staff",
+    description: "",
+    grantable_scopes: ["all", "campus", "assigned"],
+    ...overrides,
+  };
+}
+
+interface RoleGrant {
+  role_id: string;
+  scope: "all" | "campus" | "assigned";
+  campus_id?: string | null;
+}
+
 export interface StaffOptions {
   staff?: Staff[];
+  /** What `/staff-assignable-roles` offers; roles given are kept per staff member. */
+  assignableRoles?: AssignableRole[];
+  /** Names for the campuses a role is given at, by id. */
+  campusNames?: Record<string, string>;
   designations?: Designation[];
 }
 
@@ -103,7 +136,7 @@ export const STAFF_EXPORT_JOB_ID = "job-staff-export";
 export const STAFF_IMPORT_JOB_ID = "job-staff-import";
 
 /**
- * `/staff` (list, detail, create, partial update, `:exit`) and `/designations` — see
+ * `/staff` (list, detail, create, partial update, `:invite`, `:exit`, roles) and `/designations` — see
  * docs/03-modules/staff-management.md §16.
  *
  * A spec opts in with `mockApi.use(staffModule({ staff }))`. Mirrors
@@ -113,6 +146,24 @@ export function staffModule(options: StaffOptions = {}): MockModule {
   return (api) => {
     const staff = [...(options.staff ?? [])];
     const designations = [...(options.designations ?? [buildDesignation()])];
+    const assignableRoles = [...(options.assignableRoles ?? [])];
+    const heldRoles = new Map<string, ReturnType<typeof heldRole>[]>();
+
+    function heldRole(grant: RoleGrant) {
+      const role = assignableRoles.find((candidate) => candidate.id === grant.role_id);
+      return {
+        id: id("assignment"),
+        role_id: grant.role_id,
+        role_slug: role?.slug ?? "",
+        role_name: role?.name ?? "",
+        scope: grant.scope,
+        campus_id: grant.campus_id ?? null,
+        campus_name: options.campusNames?.[grant.campus_id ?? ""] ?? null,
+        can_manage: true,
+        created_at: "2026-09-02T00:00:00Z",
+      };
+    }
+    const rolesOf = (staffId: string | undefined) => heldRoles.get(staffId ?? "") ?? [];
 
     // Pages server-side, because that is where paging happens: `/staff` returns page
     // numbers now (api-architecture.md §2.4), and the dashboard is deliberately dumb
@@ -176,7 +227,15 @@ export function staffModule(options: StaffOptions = {}): MockModule {
     api.post("/staff/:staffAction", (request) => {
       const [staffId, action] = (request.params["staffAction"] ?? "").split(":");
       const match = staff.find((member) => member.id === staffId);
-      if (action !== "exit" || !match) return fail(404, "Not found.");
+      if (!match) return fail(404, "Not found.");
+      if (action === "invite") {
+        const { roles = [] } = (request.json() as { roles?: RoleGrant[] } | null) ?? {};
+        match.user_id ??= id("user");
+        match.login_email ??= match.email;
+        heldRoles.set(match.id, [...rolesOf(match.id), ...roles.map(heldRole)]);
+        return ok(match);
+      }
+      if (action !== "exit") return fail(404, "Not found.");
       if (match.exit_date !== null) {
         return fail(422, "This staff member has already exited.", {
           code: "domain_rule_violation",
@@ -190,6 +249,23 @@ export function staffModule(options: StaffOptions = {}): MockModule {
         updated_at: "2026-09-02T00:00:00Z",
       });
       return ok(match);
+    });
+
+    api.get("/staff-assignable-roles", () => pagedList(assignableRoles));
+    api.get("/staff/:staffId/roles", (request) => pagedList(rolesOf(request.params["staffId"])));
+    api.post("/staff/:staffId/roles", (request) => {
+      const staffId = request.params["staffId"] ?? "";
+      const given = heldRole(request.json() as RoleGrant);
+      heldRoles.set(staffId, [...rolesOf(staffId), given]);
+      return ok(given, { status: 201 });
+    });
+    api.delete("/staff/:staffId/roles/:assignmentId", (request) => {
+      const { staffId = "", assignmentId } = request.params;
+      heldRoles.set(
+        staffId,
+        rolesOf(staffId).filter((held) => held.id !== assignmentId),
+      );
+      return noContent();
     });
 
     api.post("/staff-exports", () =>

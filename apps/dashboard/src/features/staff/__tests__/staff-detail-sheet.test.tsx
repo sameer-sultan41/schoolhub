@@ -64,6 +64,8 @@ function staffDetail(
     national_id: "42101-1234567-1",
     public_bio: null,
     address: null,
+    sensitive_fields_visible: true,
+    login_email: null,
     ...overrides,
   };
 }
@@ -142,6 +144,25 @@ describe("StaffDetailSheet", () => {
 
     await screen.findByText("EMP-0231");
     expect(screen.getAllByText("—")).toHaveLength(2);
+  });
+
+  it("says a personal field is hidden, not missing, when the server withholds it", async () => {
+    mockFetchStaffById.mockResolvedValue(
+      staffDetail({ national_id: null, date_of_birth: null, sensitive_fields_visible: false }),
+    );
+
+    renderWithProviders(
+      <StaffDetailSheet
+        row={staffRow()}
+        onOpenChange={jest.fn()}
+        onEdit={jest.fn()}
+        onDelete={jest.fn()}
+      />,
+    );
+
+    await screen.findByText("EMP-0231");
+    expect(screen.getAllByText("Hidden")).toHaveLength(2);
+    expect(screen.queryByText("—")).not.toBeInTheDocument();
   });
 
   it("falls back to the raw joining-date string when it isn't a parseable date", async () => {

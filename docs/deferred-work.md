@@ -625,10 +625,6 @@ either this file or `project-status.md`.
     whether that account is still pending, so the staff sheet reads "Resend invitation" for any
     linked account and lets the API's 409 `already_active` say when it is not. A
     `portal_status`-style field on staff would let the sheet show the state up front.
-  - **Staff invites assign no roles from the dashboard.** `:invite` takes `roles`, but the
-    dashboard has no role picker or role-management screen yet, so it sends none: a staff member
-    invited from the sheet can sign in but holds no role until one is assigned through the API
-    (`POST /staff/{id}/roles`, ADR-0061). The dashboard half is the PR stacked on that one.
   - **What the staff roles PR (ADR-0061) left out.**
     - **Every staff member can read every staff document.** `staff.document.view` is granted to all
       staff, at the scope of their role, while staff-management.md §11 keeps sensitive documents to
