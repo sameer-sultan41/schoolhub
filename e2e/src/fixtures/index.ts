@@ -60,6 +60,7 @@ import {
   LibrarySettingsPage,
   LoginPage,
   MessagesPage,
+  MyNoticesPage,
   MyNotificationsPage,
   NoticesPage,
   OversightPage,
@@ -236,6 +237,7 @@ export interface E2EFixtures {
   broadcastPage: BroadcastPage;
   announcementsPage: AnnouncementsPage;
   templatesPage: TemplatesPage;
+  myNoticesPage: MyNoticesPage;
   myNotificationsPage: MyNotificationsPage;
   deliveryLogsPage: DeliveryLogsPage;
   noticesPage: NoticesPage;
@@ -645,6 +647,9 @@ export const test = base.extend<E2EOptions & E2EFixtures, E2EWorkerFixtures>({
   },
   templatesPage: async ({ page }, use) => {
     await use(new TemplatesPage(page));
+  },
+  myNoticesPage: async ({ page }, use) => {
+    await use(new MyNoticesPage(page));
   },
   myNotificationsPage: async ({ page }, use) => {
     await use(new MyNotificationsPage(page));

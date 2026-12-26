@@ -2724,6 +2724,7 @@
       "broadcast": "Broadcast",
       "announcements": "Announcements",
       "notices": "Notices",
+      "myNotices": "My notices",
       "delivery": "Delivery logs",
       "templates": "Templates",
       "preferences": "My notifications"
@@ -3030,6 +3031,10 @@
         "yes": "Yes",
         "no": "No"
       }
+    },
+    "myNotices": {
+      "title": "My notices",
+      "emptyDescription": "The published notices sent to you will appear here."
     },
     "notices": {
       "title": "Notices",

@@ -2724,6 +2724,7 @@
       "broadcast": "نشریہ",
       "announcements": "اعلانات",
       "notices": "نوٹس",
+      "myNotices": "میرے نوٹس",
       "delivery": "ترسیل کا ریکارڈ",
       "templates": "سانچے",
       "preferences": "میری اطلاعات"
@@ -3030,6 +3031,10 @@
         "yes": "ہاں",
         "no": "نہیں"
       }
+    },
+    "myNotices": {
+      "title": "میرے نوٹس",
+      "emptyDescription": "آپ کو بھیجے گئے شائع شدہ نوٹس یہاں نظر آئیں گے۔"
     },
     "notices": {
       "title": "نوٹس",

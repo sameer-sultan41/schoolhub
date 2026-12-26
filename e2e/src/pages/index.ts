@@ -19,6 +19,7 @@ export * from "./dashboard/communication/broadcast.page";
 export * from "./dashboard/communication/communication.page";
 export * from "./dashboard/communication/delivery-logs.page";
 export * from "./dashboard/communication/messages.page";
+export * from "./dashboard/communication/my-notices.page";
 export * from "./dashboard/communication/my-notifications.page";
 export * from "./dashboard/communication/notices.page";
 export * from "./dashboard/communication/oversight.page";

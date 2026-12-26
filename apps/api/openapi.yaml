@@ -19264,6 +19264,77 @@ paths:
               schema:
                 $ref: '#/components/schemas/PaginatedMyCertificateOptionList'
           description: ''
+  /api/v1/my-notices:
+    get:
+      operationId: my_notices_list
+      description: The published notices sent to the caller, staff or family.
+      parameters:
+      - name: cursor
+        required: false
+        in: query
+        description: The pagination cursor value.
+        schema:
+          type: string
+      - in: query
+        name: notice_type
+        schema:
+          type: string
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: requires_acknowledgment
+        schema:
+          type: boolean
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - my-notices
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedPortalNoticeList'
+          description: ''
+  /api/v1/my-notices/{id}:
+    get:
+      operationId: my_notices_retrieve
+      description: The published notices sent to the caller, staff or family.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this notice.
+        required: true
+      tags:
+      - my-notices
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalNotice'
+          description: ''
   /api/v1/navigation-menus:
     get:
       operationId: navigation_menus_list
@@ -52782,6 +52853,27 @@ components:
                   type: integer
                 total_pages:
                   type: integer
+    PaginatedPortalNoticeList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/PortalNotice'
+        meta:
+          type: object
+          properties:
+            pagination:
+              type: object
+              properties:
+                next_cursor:
+                  type: string
+                  nullable: true
+                previous_cursor:
+                  type: string
+                  nullable: true
+                page_size:
+                  type: integer
     PaginatedPromotionBatchList:
       type: object
       properties:
@@ -59234,7 +59326,7 @@ components:
 
         The staff shape also carries `audience_filter` (a custom audience's user ids),
         `approved_by`, `status` and `show_on_website`, none of which a recipient may read.
-        `acknowledged_at` is the caller's own, annotated by `NoticeViewSet.get_queryset`
+        `acknowledged_at` is the caller's own, annotated by `received_notices`
         so a page costs one query rather than one per row.
       properties:
         id:
