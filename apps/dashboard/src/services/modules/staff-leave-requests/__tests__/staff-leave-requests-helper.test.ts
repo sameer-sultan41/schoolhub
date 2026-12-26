@@ -9,6 +9,7 @@ import { buildUser } from "@/test-utils";
 
 import {
   canOverrideStaffLeave,
+  canRevokeStaffLeave,
   currentStep,
   isBulkItemDecided,
   isCancellable,
@@ -34,6 +35,17 @@ describe("staff-leave-requests-helper", () => {
     expect(canOverrideStaffLeave(onBehalf, hr, true)).toBe(false);
     expect(isOwnStaffLeave(onBehalf, hr)).toBe(true);
     expect(isOwnStaffLeave(staffLeaveRecord({ subject_user_id: null }), hr)).toBe(false);
+  });
+
+  it("offers taking leave back on approved leave that is not the viewer's own", () => {
+    const approved = staffLeaveRecord({ status: "approved" });
+    expect(canRevokeStaffLeave(approved, hr, true)).toBe(true);
+    expect(canRevokeStaffLeave(approved, hr, false)).toBe(false);
+    expect(canRevokeStaffLeave(approved, undefined, true)).toBe(false);
+    expect(canRevokeStaffLeave(staffLeaveRecord(), hr, true)).toBe(false);
+    expect(canRevokeStaffLeave({ ...approved, subject_user_id: hr.id }, hr, true)).toBe(false);
+    // HR filed it for someone else: the server lets them take it back.
+    expect(canRevokeStaffLeave({ ...approved, submitted_by: hr.id }, hr, true)).toBe(true);
   });
 
   it("counts approved and moved-on items as decided, and nothing else", () => {

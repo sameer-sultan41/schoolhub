@@ -96,7 +96,7 @@ flowchart TD
 
 Exit workflow (summary): initiate with reason + last working day → clearance checks (handover of sections/subjects via academics & timetable, assets via inventory, advances via payroll) → approval (`school_owner`/`principal` for senior roles) → access revoked on effective date → record retained read-only.
 
-**Implementation note (as shipped):** `:exit` is one audited action with no separate approval step. It is refused with 422 while the staff member is a class teacher, has direct reports, heads a campus or department, or is a house master, and while they have an unreturned library book, which must be returned or marked lost first. There is no waiver. A school asset they hold blocks the exit too ([inventory-assets](inventory-assets.md) §20). Advances and teaching allocations have no check yet. Other modules add a check through `apps/staff_management/exit_hooks.py` (`register_clearance_check`), and a step that runs when a staff member leaves through `register_exit_handler`; this module never imports them ([ADR-0045](../decisions/0045-library-fines-and-clearance.md)). The library's step suspends the membership. `DELETE` is refused with 409 while a registered check finds something, and otherwise runs the same steps; it does not apply the class-teacher, reporting-line, headship and house-master checks.
+**Implementation note (as shipped):** `:exit` is one audited action with no separate approval step. It is refused with 422 while the staff member is a class teacher, has direct reports, heads a campus or department, or is a house master, and while they have an unreturned library book, which must be returned or marked lost first. There is no waiver. A school asset they hold blocks the exit too ([inventory-assets](inventory-assets.md) §20). Teaching blocks it as well: an open teaching allocation ([academics](academics.md) §20) and a published lesson in their name ([timetable](timetable.md) §20), each in a session that is not closed. The message names them; the school gives each to another teacher first, or publishes the lesson with none. An allocation that already has an end date counts as handed over. Advances have no check yet. Other modules add a check through `apps/staff_management/exit_hooks.py` (`register_clearance_check`), and a step that runs when a staff member leaves through `register_exit_handler`; this module never imports them ([ADR-0045](../decisions/0045-library-fines-and-clearance.md)). The library's step suspends the membership. `DELETE` is refused with 409 while a registered check finds something, and otherwise runs the same steps; it does not apply the class-teacher, reporting-line, headship and house-master checks.
 
 ## 8. User Journeys
 
@@ -290,15 +290,20 @@ login is deactivated, its roles removed, its pending invitations and refresh tok
 roles. The eligibility hook refuses an accept once the staff member has exited or been deleted. On the dashboard, the staff detail sheet shows **Send invitation** while the
 record has no account and **Resend invitation** once one is linked, under `staff.staff.update`,
 and hides it for an exited staff member. The record does not say whether a linked account is
-still pending, so an active one is told by the API's 409 `already_active`. That, and the role
-picker the dashboard still lacks, are in `deferred-work.md`.
+still pending, so an active one is told by the API's 409 `already_active` (`deferred-work.md`).
 
 **Roles and record scope (as shipped, [ADR-0061](../decisions/0061-staff-role-assignment.md)).**
 `staff_roles/` holds the routes and `core/rbac/role_assignments.py` the rules, which `:invite` shares.
 The staff row is locked for each change, so a role change, an invite and an exit take turns.
 `school_admin` and `hr_staff` may handle `teacher` and `class_teacher` without holding their keys,
 for other people only and no further than their own role reaches; every other role needs all its keys.
-At scope `assigned` a teacher still reads their own record, qualifications and documents, but many reference lists are
-empty (`deferred-work.md`), so no scope is suggested for them.
+At scope `assigned` a teacher still reads their own record, qualifications and documents, but many
+reference lists are empty (`deferred-work.md`), so no scope is suggested for them.
+
+On the dashboard (`features/staff/roles/`), **Send invitation** asks for a first role, which can
+wait, and the staff detail sheet lists the roles held, with add, change and remove under
+`staff.staff.update`. Roles the viewer may not give are disabled with the reason, `assigned` carries
+a hint about the empty lists, and a withheld national ID or birth date reads "Hidden". The section
+warns when the account signs in with another address than the one on the record.
 
 **`public.py` (website read surface).** `public.py` is the only module website_cms imports from this app (ADR-0013); it is read-only, called inside a bound tenant, returns frozen dataclasses and runs a constant number of queries. `public_teachers(limit)` lists opted-in (`show_on_website`), employed staff. `visibility.py` registers a public-reference provider so a listed person's photo is public; the staff services call `sync_staff_photos` on a flag toggle, photo change, exit and delete.

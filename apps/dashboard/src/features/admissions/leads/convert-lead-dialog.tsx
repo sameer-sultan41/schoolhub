@@ -17,11 +17,12 @@ import { useFormDialogSubmit } from "@/hooks/use-form-dialog-submit";
 import { useInvalidateModule } from "@/hooks/use-invalidate-module";
 import { useCampuses, useClasses } from "@/hooks/use-reference-data";
 import { queryKeys } from "@/lib/query-client";
-import { Services, type AdmissionCampaignRecord, type LeadRecord } from "@/services";
+import { Services, type LeadRecord } from "@/services";
 import {
   CAMPAIGNS_RESOURCE,
   OPEN_CAMPAIGNS_QUERY,
 } from "@/services/modules/admissions/campaigns/campaigns-constant";
+import { isSchoolWide } from "@/services/modules/admissions/campaigns/campaigns-helper";
 import { LEAD_CONVERT_ERROR_FIELDS } from "@/services/modules/admissions/leads/leads-constant";
 import { buildConvertLeadInput } from "@/services/modules/admissions/leads/leads-helper";
 import {
@@ -34,12 +35,6 @@ export interface ConvertLeadDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   record: LeadRecord;
-}
-
-/** A campaign with no campus of its own, which leaves the application's campus to pick. */
-function isSchoolWide(campaigns: readonly AdmissionCampaignRecord[], id: string): boolean {
-  const campaign = campaigns.find((item) => item.id === id);
-  return campaign !== undefined && !campaign.campus_id;
 }
 
 /**

@@ -3,12 +3,9 @@ import { parseAllowedActions, parseMissingItems } from "../applications-helper";
 
 describe("parseAllowedActions", () => {
   it("maps the server's action names, keeping its order", () => {
-    expect(parseAllowedActions(["submit", "review", "draft_decision", "withdraw"])).toEqual([
-      "submit",
-      "review",
-      "draftDecision",
-      "withdraw",
-    ]);
+    expect(parseAllowedActions(["edit", "submit", "review", "draft_decision", "withdraw"])).toEqual(
+      ["edit", "submit", "review", "draftDecision", "withdraw"],
+    );
     expect(parseAllowedActions(["reissue_token"])).toEqual(["reissueToken"]);
   });
 

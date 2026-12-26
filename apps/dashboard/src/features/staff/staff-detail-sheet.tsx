@@ -38,6 +38,7 @@ import { queryKeys } from "@/lib/query-client";
 import { Services } from "@/services";
 import { formatDate, statusMeta } from "@/services/modules/staff/staff-helper";
 import type { StaffRow } from "@/services/modules/staff/staff-type";
+import { StaffRolesSection } from "./roles/staff-roles-section";
 import { StaffDetailTabs } from "./staff-detail-tabs";
 import { StaffInviteButton } from "./staff-invite-button";
 
@@ -178,6 +179,8 @@ export function StaffDetailSheet({ row, onOpenChange, onEdit, onDelete }: StaffD
   // renders on mobile, the other on desktop — never both at once, but each still
   // read the same `row.status` lookup independently before).
   const statusBadge = row ? statusMeta(row.status) : null;
+  // The server sends null for these when this viewer may not see them; "—" would say "not set".
+  const isPersonalHidden = detail?.sensitive_fields_visible === false;
 
   return (
     <ResponsiveSheet
@@ -271,6 +274,7 @@ export function StaffDetailSheet({ row, onOpenChange, onEdit, onDelete }: StaffD
                   </FieldSection>
 
                   {detail && <StaffInviteButton staff={detail} name={row.name} />}
+                  {detail && <StaffRolesSection staff={detail} name={row.name} />}
 
                   <FieldSection title={t("detail.employment")}>
                     <FieldRow
@@ -300,7 +304,7 @@ export function StaffDetailSheet({ row, onOpenChange, onEdit, onDelete }: StaffD
                     <FieldRow
                       icon={Fingerprint}
                       label={t("fields.nationalId")}
-                      value={detail?.national_id}
+                      value={isPersonalHidden ? t("detail.hidden") : detail?.national_id}
                       loading={isPending}
                     />
                   </FieldSection>
@@ -316,7 +320,9 @@ export function StaffDetailSheet({ row, onOpenChange, onEdit, onDelete }: StaffD
                       icon={Calendar}
                       label={t("fields.dateOfBirth")}
                       value={
-                        detail?.date_of_birth ? formatDate(detail.date_of_birth, locale) : undefined
+                        isPersonalHidden
+                          ? t("detail.hidden")
+                          : detail?.date_of_birth && formatDate(detail.date_of_birth, locale)
                       }
                       loading={isPending}
                     />

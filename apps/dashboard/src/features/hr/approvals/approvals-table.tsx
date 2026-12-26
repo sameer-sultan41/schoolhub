@@ -37,15 +37,18 @@ import { Services, type StaffLeaveDecision, type StaffLeaveRequestRecord } from 
 import {
   APPROVALS_DEFAULT_SORTING,
   APPROVALS_HIDEABLE_IDS,
-  APPROVALS_QUEUE_ALL,
+  APPROVALS_QUEUE_APPROVED,
+  APPROVALS_QUEUE_MINE,
   APPROVALS_SORTABLE_IDS,
   APPROVALS_URL_FILTERS,
   HR_LEAVE_MANAGE_PERMISSION,
   HR_LEAVE_VIEW_PERMISSION,
+  STAFF_LEAVE_APPROVED_ORDERING,
   STAFF_LEAVE_BULK_MAX,
   STAFF_LEAVE_LIST_RESOURCE,
   STAFF_LEAVE_QUERY_MODULE,
   STAFF_LEAVE_QUEUE_ORDERING,
+  STAFF_LEAVE_STATUS_APPROVED,
   STAFF_LEAVE_STATUS_PENDING,
 } from "@/services/modules/staff-leave-requests/staff-leave-requests-constant";
 import { AdminDecisionDialog } from "./admin-decision-dialog";
@@ -56,12 +59,27 @@ import { ApprovalFilters } from "./approval-filters";
 import type { ApprovalOverride } from "./approval-row-actions";
 import { BulkApproveDialog } from "./bulk-approve-dialog";
 import { ReassignDialog } from "./reassign-dialog";
+import { RevokeLeaveDialog } from "./revoke-leave-dialog";
+
+/** What each view says about itself, under `hr.approvals`. */
+const QUEUE_TEXT: Record<
+  "mine" | "all" | "approved",
+  Record<"caption" | "title" | "body", string>
+> = {
+  mine: { caption: "caption", title: "emptyTitle", body: "emptyDescription" },
+  all: { caption: "caption", title: "emptyAllTitle", body: "emptyAllDescription" },
+  approved: {
+    caption: "captionApproved",
+    title: "emptyApprovedTitle",
+    body: "emptyApprovedDescription",
+  },
+};
 
 /** The one dialog open over the queue, if any; each is mounted only while open. */
 type OpenDialog =
   | { kind: "decide"; request: StaffLeaveRequestRecord; action: StaffLeaveDecision }
   | { kind: "admin"; request: StaffLeaveRequestRecord; action: StaffLeaveDecision }
-  | { kind: "reassign"; request: StaffLeaveRequestRecord }
+  | { kind: "reassign" | "revoke"; request: StaffLeaveRequestRecord }
   | { kind: "bulk"; requests: StaffLeaveRequestRecord[] };
 
 /**
@@ -69,8 +87,9 @@ type OpenDialog =
  * (`awaiting_me`), soonest start first, page by page. A row opens its detail (reason, coverage,
  * balance, chain). Approve and Reject decide one request; selected rows are approved together
  * (at most `STAFF_LEAVE_BULK_MAX`). A holder of `hr.leave-request.view` can switch to every
- * pending request in scope, and a holder of `hr.leave-request.manage` reassigns a step or
- * decides it as administrator. The queue choice and the page live in the URL.
+ * pending request in scope, or to approved leave, narrowed to one staff member. A holder of
+ * `hr.leave-request.manage` reassigns a step, decides it as administrator, or takes approved
+ * leave back. The view, the staff member and the page live in the URL.
  */
 export function ApprovalsTable() {
   const t = useTranslations("hr");
@@ -92,7 +111,7 @@ export function ApprovalsTable() {
   );
   const handleOverride = useCallback(
     (request: StaffLeaveRequestRecord, action: ApprovalOverride) => {
-      if (action === "reassign") setDialog({ kind: "reassign", request });
+      if (action === "reassign" || action === "revoke") setDialog({ kind: action, request });
       else
         setDialog({
           kind: "admin",
@@ -118,12 +137,19 @@ export function ApprovalsTable() {
     hideableIds: APPROVALS_HIDEABLE_IDS,
     trimSearch: true,
   });
-  // "All pending" is the wide read; without its key the URL's choice falls back to one's own.
-  const isOwnQueue = !(canViewAll && filters.queue === APPROVALS_QUEUE_ALL);
+  // The other views are the wide read; without its key the URL's choice falls back to one's own.
+  const queue = canViewAll ? filters.queue : APPROVALS_QUEUE_MINE;
+  const isOwnQueue = queue === APPROVALS_QUEUE_MINE;
+  const isApprovedQueue = queue === APPROVALS_QUEUE_APPROVED;
+  const canPickStaff = isApprovedQueue && hasPermission(currentUser, "staff.staff.view");
+  // Without the picker the filter could be neither seen nor cleared, so the URL's is ignored.
+  const staffId = canPickStaff ? filters.staff : "";
+  const text = QUEUE_TEXT[isOwnQueue ? "mine" : isApprovedQueue ? "approved" : "all"];
 
   const columns = useApprovalColumns({
     user: currentUser,
     isOwnQueue,
+    isApprovedQueue,
     canManage,
     onDecide: handleDecide,
     onOverride: handleOverride,
@@ -135,14 +161,16 @@ export function ApprovalsTable() {
     queryKey: queryKeys.list(STAFF_LEAVE_QUERY_MODULE, STAFF_LEAVE_LIST_RESOURCE, {
       page,
       pageSize,
-      isOwnQueue,
+      queue,
+      staffId,
     }),
     queryFn: () =>
       Services.staffLeaveRequests.fetchStaffLeavePage({
         page,
         pageSize,
-        ordering: STAFF_LEAVE_QUEUE_ORDERING,
-        status: STAFF_LEAVE_STATUS_PENDING,
+        ordering: isApprovedQueue ? STAFF_LEAVE_APPROVED_ORDERING : STAFF_LEAVE_QUEUE_ORDERING,
+        status: isApprovedQueue ? STAFF_LEAVE_STATUS_APPROVED : STAFF_LEAVE_STATUS_PENDING,
+        staffId: staffId || undefined,
         awaitingMe: isOwnQueue ? true : undefined,
       }),
     // Which queue to read depends on the viewer's keys.
@@ -201,16 +229,14 @@ export function ApprovalsTable() {
         recordCount={totalCount}
         isLoading={query.isPending || isStalePage}
         onRowClick={setViewing}
-        caption={t("approvals.caption")}
+        caption={t(`approvals.${text.caption}`)}
         tableLayout={{ cellBorder: true, columnsVisibility: true }}
         labels={DASHBOARD_DATA_GRID_LABELS}
         emptyState={
           <EmptyState
             icon={Inbox}
-            title={t(isOwnQueue ? "approvals.emptyTitle" : "approvals.emptyAllTitle")}
-            description={t(
-              isOwnQueue ? "approvals.emptyDescription" : "approvals.emptyAllDescription",
-            )}
+            title={t(`approvals.${text.title}`)}
+            description={t(`approvals.${text.body}`)}
           />
         }
       >
@@ -220,11 +246,19 @@ export function ApprovalsTable() {
               <div className="flex flex-wrap items-center gap-2.5">
                 {canViewAll && (
                   <ApprovalFilters
-                    queue={filters.queue}
-                    onQueueChange={(queue) => {
+                    queue={queue}
+                    onQueueChange={(next) => {
                       setRowSelection({});
-                      setFilters({ queue });
+                      setFilters({ queue: next, staff: "" });
                     }}
+                    staffId={staffId}
+                    onStaffChange={
+                      canPickStaff
+                        ? (staff) => {
+                            setFilters({ staff });
+                          }
+                        : undefined
+                    }
                   />
                 )}
               </div>
@@ -289,6 +323,9 @@ export function ApprovalsTable() {
       )}
       {dialog?.kind === "reassign" && (
         <ReassignDialog open onOpenChange={closeDialog} request={dialog.request} />
+      )}
+      {dialog?.kind === "revoke" && (
+        <RevokeLeaveDialog open onOpenChange={closeDialog} request={dialog.request} />
       )}
       {dialog?.kind === "bulk" && (
         <BulkApproveDialog
