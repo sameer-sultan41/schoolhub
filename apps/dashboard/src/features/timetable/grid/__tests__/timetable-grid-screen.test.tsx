@@ -25,7 +25,7 @@ import {
   SESSION_ID,
   SESSIONS,
 } from "@/test-fixtures/academics";
-import { buildUser, renderWithProviders, setUrl } from "@/test-utils";
+import { buildUser, renderWithClient, renderWithProviders, setUrl } from "@/test-utils";
 
 import { TimetableGridScreen } from "../timetable-grid-screen";
 
@@ -173,10 +173,15 @@ describe("TimetableGridScreen", () => {
         answer = resolve;
       }),
     );
-    renderScreen();
+    setUrl(`/timetable/grid?class=${CLASS_ID}&section=${SECTION_ID}`);
+    const { queryClient } = renderWithClient(<TimetableGridScreen />);
 
+    // Everything else has answered, so only the calendar can be holding the week back.
     await waitFor(() => {
+      expect(svc.schoolOrganization.fetchHolidayCalendar).toHaveBeenCalled();
       expect(svc.timetableSlots.fetchSectionSlots).toHaveBeenCalled();
+      expect(svc.periods.fetchCampusPeriods).toHaveBeenCalled();
+      expect(queryClient.isFetching()).toBe(1);
     });
     expect(screen.queryByRole("button", { name: /^Fill/ })).not.toBeInTheDocument();
 
