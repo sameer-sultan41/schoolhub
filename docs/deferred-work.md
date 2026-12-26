@@ -251,8 +251,13 @@ either this file or `project-status.md`.
   - **Major bumps of the actions in `infra-terraform.yml` and the existing workflows**, and moving
     the existing jobs' tag pins to commit SHAs. The new deploy workflows pin every action by SHA;
     the older ones still use tags and older majors.
-  - **actionlint for the existing workflows.** `repo-hygiene`'s `actionlint` job checks the new
-    deploy workflows only.
+  - **actionlint for the existing workflows.** `repo-hygiene`'s `actionlint` job checks the
+    deploy workflows, `frontend.yml` and `retarget.yml` only.
+  - **A merge-blocking check for retargeted PRs.** A PR can merge before the `retarget` run
+    finishes; the push to `main` is then the first full run (ADR-0068).
+  - **Django test selection.** `api.yml` runs the whole suite on any `apps/api` change;
+    there is no reliable affected mode for `manage.py test`. `--parallel` or sharding would
+    shorten it (ADR-0068).
   - **The custom-domain limit.** ACM allows 10 names per certificate by default; the platform
     domain and its wildcard use 2, so `custom_domain_aliases` is validated to at most 8. Beyond
     8, raise the ACM "Domain names per ACM certificate" quota in both `us-east-1` and the app's

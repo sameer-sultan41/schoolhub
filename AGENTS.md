@@ -147,7 +147,8 @@ commit has a `Root cause:` line (the commit-msg hook and CI check it — ADR-001
   drives a real browser. An assertion that needs a real database (RLS, cross-tenant isolation)
   belongs in the E2E `live` lane or backend tests — a stubbed API proves nothing.
 - **CI workflows** (`.github/workflows/`): `api`, `frontend`, `infra-compose` and
-  `infra-terraform` are path-filtered to their area; `repo-hygiene` (links, spelling, formatting,
+  `infra-terraform` are path-filtered to their area (`frontend` runs only affected packages on a PR, and
+  its build, image and E2E jobs only when the PR targets `main`; `retarget` runs them on a base change, ADR-0068); `repo-hygiene` (links, spelling, formatting,
   secrets, doc-sync, plan-review checks) has no path filter and runs on PRs to `main` and the branch prefixes above;
   `e2e-live` runs nightly and on manual dispatch, not on PRs; `ai-evals` runs AI golden sets on
   the real provider (weekly, on dispatch, and on PRs touching prompts, `ai.py` or `core/ai`) and
