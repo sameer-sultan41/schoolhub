@@ -169,7 +169,9 @@ test.describe("students bulk operations", () => {
       await studentsPage.importSubmit.click();
 
       await expect(dialog.getByText("2 ready to import")).toBeVisible();
-      await expect(dialog.getByRole("row").filter({ hasText: problem })).toContainText("section");
+      await expect(
+        dialog.getByRole("row").filter({ hasText: problem }).getByRole("cell"),
+      ).toHaveText(["3", "section", problem]);
       const list = page.waitForEvent("download");
       await dialog.getByRole("button", { name: "Download list" }).click();
       expect((await list).suggestedFilename()).toBe("import-report.csv");

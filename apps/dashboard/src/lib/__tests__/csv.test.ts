@@ -21,9 +21,10 @@ describe("toCsvBlob", () => {
     );
   });
 
-  it("keeps a spreadsheet from running a cell as a formula", async () => {
-    await expect(read(toCsvBlob([["=1+1", "@a", "-2"]]))).resolves.toBe(
-      bytes(`\uFEFF"'=1+1","'@a","'-2"`),
-    );
-  });
+  it.each(["=1+1", "+1", "-2", "@a", "\ta", "\ra"])(
+    "keeps a spreadsheet from running %j as a formula",
+    async (cell) => {
+      await expect(read(toCsvBlob([[cell]]))).resolves.toBe(bytes(`\uFEFF"'${cell}"`));
+    },
+  );
 });

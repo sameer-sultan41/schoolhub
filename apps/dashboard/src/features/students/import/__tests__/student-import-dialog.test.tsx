@@ -142,6 +142,23 @@ describe("StudentImportDialog", () => {
     expect(screen.queryByRole("button", { name: /^Import \d/ })).not.toBeInTheDocument();
   });
 
+  it("can't start the same import twice", async () => {
+    start.mockResolvedValueOnce({ jobId: "check-1" });
+    start.mockReturnValueOnce(new Promise(() => undefined));
+    fetchJob.mockResolvedValue(finished(report()));
+    const user = render();
+    await checkFile(user);
+    const button = await screen.findByRole("button", { name: "Import 3 students" });
+    expect(button).toBeEnabled();
+    await user.click(button);
+
+    await waitFor(() => {
+      expect(button).toBeDisabled();
+    });
+    await user.click(button);
+    expect(start).toHaveBeenCalledTimes(2);
+  });
+
   it("imports into the year the file was checked for, though the current year has moved", async () => {
     fetchJob.mockResolvedValue(finished(report()));
     const { queryClient } = renderWithClient(<StudentImportDialog open onOpenChange={jest.fn()} />);
@@ -390,6 +407,8 @@ describe("StudentImportDialog", () => {
 
     expect(await screen.findByText(/^This stopped before it finished\./)).toBeInTheDocument();
     expect(screen.queryByText(/Traceback/)).not.toBeInTheDocument();
+    const toasts = jest.mocked(toast.error).mock.calls.map(([message]) => message);
+    expect(toasts).toEqual([expect.stringMatching(/^This stopped before it finished\./)]);
   });
 
   it("offers only the open years, starting from the current one", async () => {
