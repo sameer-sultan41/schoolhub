@@ -6,11 +6,10 @@ connection while a second thread sends a request on its own.
 
 from __future__ import annotations
 
-import time
 from collections.abc import Callable
-from concurrent.futures import Future, ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor
 
-from django.db import connection, connections
+from django.db import connections
 from rest_framework.test import APITransactionTestCase
 from rest_framework_simplejwt.tokens import AccessToken
 
@@ -25,12 +24,10 @@ from apps.inventory_assets.tests.factories import (
 from core.audit.models import AuditLog
 from core.rbac.models import RecordScope
 from core.tenancy.context import tenant_atomic
-
-LOCK_WAIT_SECONDS = 10
-LOCK_POLL_SECONDS = 0.05
+from core.tenancy.tests.concurrency import LOCK_WAIT_SECONDS, LockWaitMixin
 
 
-class InventoryConcurrencyTestCase(APITransactionTestCase):
+class InventoryConcurrencyTestCase(LockWaitMixin, APITransactionTestCase):
     keys: tuple[str, ...] = ()
 
     def setUp(self) -> None:
@@ -62,19 +59,6 @@ class InventoryConcurrencyTestCase(APITransactionTestCase):
             return call()
         finally:
             connections.close_all()
-
-    def wait_until_blocked(self, contending: Future) -> None:
-        """Poll `pg_locks` until some backend waits on a lock, i.e. the contender is blocked."""
-        deadline = time.monotonic() + LOCK_WAIT_SECONDS
-        while time.monotonic() < deadline:
-            with connection.cursor() as cursor:
-                cursor.execute("SELECT count(*) FROM pg_locks WHERE NOT granted")
-                (waiting,) = cursor.fetchone()
-            if waiting:
-                return
-            self.assertFalse(contending.done(), "the contending call returned without waiting")
-            time.sleep(LOCK_POLL_SECONDS)
-        self.fail("the contending call never waited on a lock")
 
     def patch_during(self, change: Callable[[], None], url: str, body: dict):
         """The response to a PATCH that has to wait while ``change`` is uncommitted."""

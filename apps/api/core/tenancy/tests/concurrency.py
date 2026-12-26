@@ -23,7 +23,25 @@ WAITING_LOCKS = """
 """
 
 
-class RaceMixin:
+class LockWaitMixin:
+    """Wait for a lock in this test's own database: `pg_locks` covers the whole server (L272)."""
+
+    def wait_until_blocked(self, contending: Future) -> None:
+        deadline = time.monotonic() + LOCK_WAIT_SECONDS
+        while time.monotonic() < deadline:
+            with connection.cursor() as cursor:
+                # `pg_stat_activity` is otherwise fixed at this transaction's first read of it.
+                cursor.execute("SELECT pg_stat_clear_snapshot()")
+                cursor.execute(WAITING_LOCKS)
+                (waiting,) = cursor.fetchone()
+            if waiting:
+                return
+            self.assertFalse(contending.done(), "the second transaction never waited")
+            time.sleep(LOCK_POLL_SECONDS)
+        self.fail("the second transaction never waited on a lock")
+
+
+class RaceMixin(LockWaitMixin):
     """For a `TransactionTestCase` whose `setUp` sets `self.tenant`."""
 
     def race(self, first: Callable[[], object], second: Callable[[], object]) -> object:
@@ -44,17 +62,3 @@ class RaceMixin:
                 contending = pool.submit(contender)
                 self.wait_until_blocked(contending)
             return contending.result(timeout=LOCK_WAIT_SECONDS)
-
-    def wait_until_blocked(self, contending: Future) -> None:
-        deadline = time.monotonic() + LOCK_WAIT_SECONDS
-        while time.monotonic() < deadline:
-            with connection.cursor() as cursor:
-                # `pg_stat_activity` is otherwise fixed at this transaction's first read of it.
-                cursor.execute("SELECT pg_stat_clear_snapshot()")
-                cursor.execute(WAITING_LOCKS)
-                (waiting,) = cursor.fetchone()
-            if waiting:
-                return
-            self.assertFalse(contending.done(), "the second transaction never waited")
-            time.sleep(LOCK_POLL_SECONDS)
-        self.fail("the second transaction never waited on a lock")
