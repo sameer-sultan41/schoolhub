@@ -8,7 +8,7 @@ import {
   EXPENSE_REASON_MAX,
   EXPENSES_QUERY_MODULE,
 } from "@/services/modules/expenses/expenses-constant";
-import { ReasonDialog } from "@/features/fees/shared/reason-dialog";
+import { ReasonDialog } from "@/components/reason-dialog";
 import { useInvalidatePostedSpend } from "./use-invalidate-posted-spend";
 
 export interface ReverseExpenseDialogProps {

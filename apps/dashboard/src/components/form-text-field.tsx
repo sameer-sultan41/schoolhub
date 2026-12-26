@@ -18,14 +18,18 @@ export interface FormTextFieldProps<TFieldValues extends FieldValues> {
   label: string;
   maxLength?: number;
   description?: string;
-  type?: "text" | "email" | "tel" | "date" | "datetime-local";
+  type?: "text" | "email" | "tel" | "date" | "time" | "datetime-local";
   placeholder?: string;
   disabled?: boolean;
+  /** Shown and still submitted, but not editable: a `disabled` field drops its value. */
+  readOnly?: boolean;
   /** The on-screen keyboard, e.g. `numeric` for a whole number kept as text (blank allowed). */
   inputMode?: "text" | "numeric" | "decimal" | "email" | "tel";
   autoComplete?: string;
   /** `auto` for text that may be Urdu or English, `ltr` for a code (an ISBN, a barcode). */
   dir?: "auto" | "ltr";
+  /** Another field whose check reads this one: checked again when this one changes. */
+  deps?: Path<TFieldValues>;
 }
 
 /** A labelled text input with its own `FormMessage`, so a server error mapped onto it shows
@@ -39,14 +43,17 @@ export function FormTextField<TFieldValues extends FieldValues>({
   type = "text",
   placeholder,
   disabled,
+  readOnly,
   inputMode,
   autoComplete,
   dir,
+  deps,
 }: FormTextFieldProps<TFieldValues>) {
   return (
     <FormField
       control={form.control}
       name={name}
+      rules={deps === undefined ? undefined : { deps }}
       render={({ field }) => (
         <FormItem>
           <FormLabel>{label}</FormLabel>
@@ -59,6 +66,7 @@ export function FormTextField<TFieldValues extends FieldValues>({
               maxLength={maxLength}
               placeholder={placeholder}
               disabled={disabled ?? field.disabled}
+              readOnly={readOnly}
               inputMode={inputMode}
               autoComplete={autoComplete}
               dir={dir}

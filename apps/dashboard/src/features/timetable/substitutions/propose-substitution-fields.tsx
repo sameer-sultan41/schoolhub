@@ -20,6 +20,7 @@ import { useTeachingStaffOptions } from "@/hooks/use-reference-data";
 import { isIsoDate, isUuid } from "@/lib/helpers";
 import { queryKeys } from "@/lib/query-client";
 import { Services } from "@/services";
+import { roomOptions } from "@/services/modules/rooms/rooms-helper";
 import {
   SUBSTITUTION_CANDIDATES_RESOURCE,
   SUBSTITUTION_KEEP_ROOM,
@@ -94,10 +95,6 @@ export function ProposeSubstitutionFields({
   const candidateOptions = (candidatesQuery.data ?? []).map((candidate) => ({
     id: candidate.staff_id,
     name: candidate.staff_name,
-  }));
-  const roomOptions = (roomsQuery.data ?? []).map((room) => ({
-    id: room.id,
-    name: `${room.code} · ${room.name}`,
   }));
   const classPlaceholder = !isUuid(absentId)
     ? t("fields.selectTeacher")
@@ -174,7 +171,7 @@ export function ProposeSubstitutionFields({
         name="room_id"
         label={t("fields.room")}
         placeholder={t("substitutions.form.keepRoom")}
-        options={roomOptions}
+        options={roomOptions(roomsQuery.data ?? [])}
         emptyOption={{ value: SUBSTITUTION_KEEP_ROOM, label: t("substitutions.form.keepRoom") }}
         disabled={!slot}
         description={t("substitutions.form.roomHint")}

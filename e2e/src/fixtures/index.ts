@@ -18,6 +18,12 @@ import {
   AttendanceSettingsPage,
   AnnouncementsPage,
   BroadcastPage,
+  CertificateApprovalsPage,
+  CertificateDocumentsPage,
+  CertificateRegistryPage,
+  CertificateReportsPage,
+  CertificateSettingsPage,
+  CertificateTemplatesPage,
   CurriculumPage,
   DashboardPage,
   DeliveryLogsPage,
@@ -57,6 +63,7 @@ import {
   NoticesPage,
   OversightPage,
   PlatformConsolePage,
+  PortalCertificatesPage,
   PortalChildPage,
   PortalCommunicationPage,
   PortalLeavePage,
@@ -66,6 +73,21 @@ import {
   PromotionsPage,
   EnquiriesPage,
   LeadsPage,
+  AssetCategoriesPage,
+  AssetPage,
+  AssetsPage,
+  InventoryInsightsPage,
+  InventoryReportsPage,
+  InventorySettingsPage,
+  MaintenancePage,
+  MyItemsPage,
+  StockItemPage,
+  StockPage,
+  StockAdjustmentsPage,
+  StockCountsPage,
+  StockRequestsPage,
+  PurchaseOrdersPage,
+  SuppliersPage,
   PublicSitePage,
   QuestionBanksPage,
   WebsiteContentPage,
@@ -85,6 +107,10 @@ import {
   TimetablePeriodsPage,
   TimetableRoomsPage,
   TimetableSubstitutionsPage,
+  TransportDriversPage,
+  TransportRoutesPage,
+  TransportVehiclesPage,
+  VerifyPage,
   WeekGridPage,
 } from "@/pages";
 
@@ -149,6 +175,21 @@ export interface E2EFixtures {
   libraryReportsPage: LibraryReportsPage;
   stockAuditsPage: StockAuditsPage;
   leadsPage: LeadsPage;
+  assetsPage: AssetsPage;
+  assetPage: AssetPage;
+  suppliersPage: SuppliersPage;
+  assetCategoriesPage: AssetCategoriesPage;
+  inventoryInsightsPage: InventoryInsightsPage;
+  inventoryReportsPage: InventoryReportsPage;
+  inventorySettingsPage: InventorySettingsPage;
+  maintenancePage: MaintenancePage;
+  myItemsPage: MyItemsPage;
+  stockPage: StockPage;
+  stockItemPage: StockItemPage;
+  stockAdjustmentsPage: StockAdjustmentsPage;
+  stockCountsPage: StockCountsPage;
+  stockRequestsPage: StockRequestsPage;
+  purchaseOrdersPage: PurchaseOrdersPage;
   curriculumPage: CurriculumPage;
   allocationsPage: AllocationsPage;
   weekGridPage: WeekGridPage;
@@ -171,6 +212,13 @@ export interface E2EFixtures {
   hrReportsPage: HrReportsPage;
   hrLopPage: HrLopPage;
   hrSettingsPage: HrSettingsPage;
+  certificateApprovalsPage: CertificateApprovalsPage;
+  certificateDocumentsPage: CertificateDocumentsPage;
+  certificateRegistryPage: CertificateRegistryPage;
+  certificateReportsPage: CertificateReportsPage;
+  certificateTemplatesPage: CertificateTemplatesPage;
+  certificateSettingsPage: CertificateSettingsPage;
+  verifyPage: VerifyPage;
   staffAttendancePage: StaffAttendancePage;
   attendanceReportsPage: AttendanceReportsPage;
   messagesPage: MessagesPage;
@@ -186,6 +234,7 @@ export interface E2EFixtures {
   portalCommunicationPage: PortalCommunicationPage;
   portalLeavePage: PortalLeavePage;
   portalLibraryPage: PortalLibraryPage;
+  portalCertificatesPage: PortalCertificatesPage;
   hrMyLeavePage: HrMyLeavePage;
   examsPage: ExamsPage;
   examPage: ExamPage;
@@ -208,6 +257,9 @@ export interface E2EFixtures {
   websiteContentPage: WebsiteContentPage;
   websitePagesPage: WebsitePagesPage;
   websiteSitePage: WebsiteSitePage;
+  transportDriversPage: TransportDriversPage;
+  transportRoutesPage: TransportRoutesPage;
+  transportVehiclesPage: TransportVehiclesPage;
   /**
    * Signs a **second** identity in, on its own browser context, and hands back that
    * context's page objects.
@@ -373,6 +425,66 @@ export const test = base.extend<E2EOptions & E2EFixtures, E2EWorkerFixtures>({
     await use(new LeadsPage(page));
   },
 
+  assetsPage: async ({ page }, use) => {
+    await use(new AssetsPage(page));
+  },
+
+  assetPage: async ({ page }, use) => {
+    await use(new AssetPage(page));
+  },
+
+  suppliersPage: async ({ page }, use) => {
+    await use(new SuppliersPage(page));
+  },
+
+  assetCategoriesPage: async ({ page }, use) => {
+    await use(new AssetCategoriesPage(page));
+  },
+
+  inventoryInsightsPage: async ({ page }, use) => {
+    await use(new InventoryInsightsPage(page));
+  },
+
+  inventoryReportsPage: async ({ page }, use) => {
+    await use(new InventoryReportsPage(page));
+  },
+
+  inventorySettingsPage: async ({ page }, use) => {
+    await use(new InventorySettingsPage(page));
+  },
+
+  maintenancePage: async ({ page }, use) => {
+    await use(new MaintenancePage(page));
+  },
+
+  myItemsPage: async ({ page }, use) => {
+    await use(new MyItemsPage(page));
+  },
+
+  purchaseOrdersPage: async ({ page }, use) => {
+    await use(new PurchaseOrdersPage(page));
+  },
+
+  stockPage: async ({ page }, use) => {
+    await use(new StockPage(page));
+  },
+
+  stockItemPage: async ({ page }, use) => {
+    await use(new StockItemPage(page));
+  },
+
+  stockAdjustmentsPage: async ({ page }, use) => {
+    await use(new StockAdjustmentsPage(page));
+  },
+
+  stockCountsPage: async ({ page }, use) => {
+    await use(new StockCountsPage(page));
+  },
+
+  stockRequestsPage: async ({ page }, use) => {
+    await use(new StockRequestsPage(page));
+  },
+
   curriculumPage: async ({ page }, use) => {
     await use(new CurriculumPage(page));
   },
@@ -459,6 +571,34 @@ export const test = base.extend<E2EOptions & E2EFixtures, E2EWorkerFixtures>({
     await use(new HrSettingsPage(page));
   },
 
+  certificateApprovalsPage: async ({ page }, use) => {
+    await use(new CertificateApprovalsPage(page));
+  },
+
+  certificateDocumentsPage: async ({ page }, use) => {
+    await use(new CertificateDocumentsPage(page));
+  },
+
+  certificateRegistryPage: async ({ page }, use) => {
+    await use(new CertificateRegistryPage(page));
+  },
+
+  certificateReportsPage: async ({ page }, use) => {
+    await use(new CertificateReportsPage(page));
+  },
+
+  certificateTemplatesPage: async ({ page }, use) => {
+    await use(new CertificateTemplatesPage(page));
+  },
+
+  certificateSettingsPage: async ({ page }, use) => {
+    await use(new CertificateSettingsPage(page));
+  },
+
+  verifyPage: async ({ page }, use) => {
+    await use(new VerifyPage(page));
+  },
+
   staffAttendancePage: async ({ page }, use) => {
     await use(new StaffAttendancePage(page));
   },
@@ -512,6 +652,10 @@ export const test = base.extend<E2EOptions & E2EFixtures, E2EWorkerFixtures>({
 
   portalLibraryPage: async ({ page }, use) => {
     await use(new PortalLibraryPage(page));
+  },
+
+  portalCertificatesPage: async ({ page }, use) => {
+    await use(new PortalCertificatesPage(page));
   },
 
   hrMyLeavePage: async ({ page }, use) => {
@@ -568,6 +712,18 @@ export const test = base.extend<E2EOptions & E2EFixtures, E2EWorkerFixtures>({
 
   websiteSitePage: async ({ page }, use) => {
     await use(new WebsiteSitePage(page));
+  },
+
+  transportDriversPage: async ({ page }, use) => {
+    await use(new TransportDriversPage(page));
+  },
+
+  transportRoutesPage: async ({ page }, use) => {
+    await use(new TransportRoutesPage(page));
+  },
+
+  transportVehiclesPage: async ({ page }, use) => {
+    await use(new TransportVehiclesPage(page));
   },
 
   feeGrantsPage: async ({ page }, use) => {

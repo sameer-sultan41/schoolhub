@@ -5,7 +5,7 @@ from __future__ import annotations
 import datetime
 import uuid
 from collections import defaultdict
-from collections.abc import Collection, Iterator, Sequence
+from collections.abc import Collection, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
 
@@ -73,7 +73,7 @@ def _price(ride: StudentTransportAssignment) -> Decimal | None:
 def _as_month_ride(
     ride: StudentTransportAssignment,
     charge: StudentCharge | None,
-    invoiced_at: datetime.datetime | None,
+    last_look: datetime.datetime | None,
 ) -> MonthRide:
     active_since = ride.activated_at or ride.created_at
     held = None
@@ -85,8 +85,21 @@ def _as_month_ride(
         end=ride.end_date,
         price=_price(ride),
         charge=held,
-        invoiced_since=invoiced_at is not None and invoiced_at >= active_since,
+        passed_over=charge is None and last_look is not None and last_look >= active_since,
     )
+
+
+def _last_look(
+    invoiced: Mapping[datetime.date, datetime.datetime], month: datetime.date
+) -> datetime.datetime | None:
+    """When a run last looked at an earlier month: at its own invoice, or a later month's.
+
+    Each run settles the invoiced months before its own as well, so a ride with no charge that
+    is older than this was passed over, and stays so. None: the month has no invoice.
+    """
+    if month not in invoiced:
+        return None
+    return max(at for start, at in invoiced.items() if start >= month)
 
 
 def _is_ridden(ride: StudentTransportAssignment) -> bool:
@@ -103,13 +116,13 @@ def _review(
     *,
     start: datetime.date,
     session: AcademicSession,
-    invoiced_at: datetime.datetime | None,
+    last_look: datetime.datetime | None,
     part_month: PartMonth,
 ) -> MonthReview:
     """One student's month, for the run and the reconciliation report alike.
 
-    ``rides`` leaves out removed ones, whose charges ``held`` still has. ``invoiced_at`` is when
-    the month was last invoiced, or None when a run bills the month itself.
+    ``rides`` leaves out removed ones, whose charges ``held`` still has. ``last_look`` is
+    `_last_look`, or None when a run bills the month itself.
     """
     ridden = {ride.pk for ride in rides}
     removed = [
@@ -118,7 +131,7 @@ def _review(
         if ride_id not in ridden and charge.status in SETTLED
     ]
     return review_month(
-        [_as_month_ride(ride, held.get(ride.pk), invoiced_at) for ride in rides],
+        [_as_month_ride(ride, held.get(ride.pk), last_look) for ride in rides],
         window=(max(start, session.start_date), min(month_end(start), session.end_date)),
         part_month=part_month,
         charged_to_removed=sum(removed, ZERO),
@@ -158,22 +171,21 @@ def bills_riders(tenant_id: uuid.UUID) -> bool:
 
 def _months_to_bill(
     run_months: Sequence[datetime.date],
-    earlier: Collection[datetime.date],
+    invoiced: Collection[datetime.date],
     starts_on: datetime.date | None,
 ) -> list[datetime.date]:
-    """The run's months and the earlier ones it may catch up, none before ``starts_on``."""
+    """The run's months and the earlier invoiced ones, none before ``starts_on``."""
     if starts_on is None:
         return list(run_months)
-    return [
-        month for month in [*sorted(earlier), *run_months] if not _is_too_early(month, starts_on)
-    ]
+    earlier = sorted(month for month in invoiced if month < run_months[0])
+    return [month for month in [*earlier, *run_months] if not _is_too_early(month, starts_on)]
 
 
 def raise_transport_charges(run: ChargeRun) -> list[uuid.UUID]:
     """Raise what the run's riders owe, and return the charges it may bill.
 
-    It covers the run's months, and any earlier month the student was invoiced for before the
-    ride became active, but never a month before `billing_starts_on`. No query depends on the
+    It covers the run's months, and any earlier invoiced month that no run has looked at since
+    the ride became active, but never a month before `billing_starts_on`. No query depends on the
     number of riders. The run holds the students' rows, so no ride changes until it commits.
     """
     if not is_feature_enabled(TRANSPORT_FEATURE, tenant_id=run.tenant_id):
@@ -209,14 +221,17 @@ def raise_transport_charges(run: ChargeRun) -> list[uuid.UUID]:
         if (removed and charge.status in OPEN_CHARGE_STATUSES) or (too_early and is_pending):
             no_longer_owed.append(charge.pk)
     run_months = month_starts(*run.window)
-    invoiced_before = invoiced_months(
-        student_ids=rides_by_student.keys(), session_id=run.session_id, before=run_months[0]
+    invoiced_by_student = invoiced_months(
+        student_ids=rides_by_student.keys(),
+        session_id=run.session_id,
+        before=session.end_date + datetime.timedelta(days=1),
     )
 
     drafts: list[ChargeDraft] = []
     for student_id, rides in rides_by_student.items():
-        earlier = invoiced_before.get(student_id, {})
-        for start in _months_to_bill(run_months, earlier, starts_on):
+        invoiced = invoiced_by_student.get(student_id, {})
+        for start in _months_to_bill(run_months, invoiced, starts_on):
+            last_look = _last_look(invoiced, start) if start < run_months[0] else None
             held = charges.get((student_id, start), {})
             last = min(month_end(start), session.end_date)
             new_charges = _review(
@@ -224,7 +239,7 @@ def raise_transport_charges(run: ChargeRun) -> list[uuid.UUID]:
                 held,
                 start=start,
                 session=session,
-                invoiced_at=earlier.get(start),
+                last_look=last_look,
                 part_month=config.part_month,
             ).charges
             for ride in rides:
@@ -370,7 +385,7 @@ def month_balances(
                 held,
                 start=start,
                 session=session,
-                invoiced_at=invoiced_at.get(start),
+                last_look=_last_look(invoiced_at, start),
                 part_month=config.part_month,
             )
             yield MonthBalance(

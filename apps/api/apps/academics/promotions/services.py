@@ -533,7 +533,11 @@ def execute_batch(
     with tenant_atomic(tenant_id):
         rows = list(
             batch_queryset(batch_id).select_related(
-                "student", "from_enrollment", "to_academic_session", "to_class"
+                "student",
+                "from_enrollment",
+                "from_academic_session",
+                "to_academic_session",
+                "to_class",
             )
         )
     _assert_executable({row.status for row in rows})
@@ -673,9 +677,15 @@ def _execute_one(*, row: StudentPromotion, tenant_id: uuid.UUID, actor_id: uuid.
 
 
 def _close_source_enrollment(row: StudentPromotion, status: str, actor_id: uuid.UUID) -> None:
+    """The enrollment ends with its session, whenever the batch runs."""
     StudentEnrollment.objects.alive().filter(
         pk=row.from_enrollment_id, status=EnrollmentStatus.ACTIVE
-    ).update(status=status, updated_by=actor_id, updated_at=timezone.now())
+    ).update(
+        status=status,
+        end_date=row.from_academic_session.end_date,
+        updated_by=actor_id,
+        updated_at=timezone.now(),
+    )
 
 
 def _mark_executed(row: StudentPromotion, actor_id: uuid.UUID) -> None:

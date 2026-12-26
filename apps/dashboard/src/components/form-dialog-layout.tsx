@@ -32,6 +32,8 @@ export interface FormDialogLayoutProps<TValues extends FieldValues> {
   submitLabel?: string;
   /** Holds the submit back, e.g. until a value differs from the record it would change. */
   submitDisabled?: boolean;
+  /** Refuses to close while `isPending`, for a write whose answer must not be lost. */
+  holdOpenWhilePending?: boolean;
   /** True for a form opened from inside an open sheet (see `ResponsiveDialog`). */
   nested?: boolean;
   children: ReactNode;
@@ -54,17 +56,31 @@ export function FormDialogLayout<TValues extends FieldValues>({
   submittingLabel,
   submitLabel,
   submitDisabled,
+  holdOpenWhilePending = false,
   nested,
   children,
 }: FormDialogLayoutProps<TValues>) {
   const tCommon = useTranslations("common");
   const isMobile = !useIsDesktopShell();
+  const isHeldOpen = holdOpenWhilePending && isPending;
+
+  function handleOpenChange(next: boolean) {
+    if (!next && isHeldOpen) return;
+    onOpenChange(next);
+  }
 
   return (
-    <ResponsiveDialog open={open} onOpenChange={onOpenChange} nested={nested}>
-      <ResponsiveDialogContent className="max-w-lg" closeLabel={tCommon("close")}>
+    <ResponsiveDialog open={open} onOpenChange={handleOpenChange} nested={nested}>
+      <ResponsiveDialogContent
+        className="max-w-lg"
+        closeLabel={tCommon("close")}
+        showCloseButton={!isHeldOpen}
+      >
         <ResponsiveDialogHeader>
-          <ResponsiveDialogTitle>{title}</ResponsiveDialogTitle>
+          <ResponsiveDialogTitle>
+            {/* A title can hold a name of one long word. */}
+            <span className="wrap-anywhere">{title}</span>
+          </ResponsiveDialogTitle>
         </ResponsiveDialogHeader>
         <Form {...form}>
           <form
@@ -75,8 +91,8 @@ export function FormDialogLayout<TValues extends FieldValues>({
             <ResponsiveDialogBody
               className={
                 isMobile
-                  ? "space-y-4 overflow-y-auto"
-                  : "max-h-[65vh] space-y-4 overflow-y-auto pe-1"
+                  ? "space-y-4 overflow-y-auto break-words"
+                  : "max-h-[65vh] space-y-4 overflow-y-auto pe-1 break-words"
               }
             >
               {description && <p className="text-sm text-muted-foreground">{description}</p>}
@@ -87,8 +103,9 @@ export function FormDialogLayout<TValues extends FieldValues>({
               <Button
                 type="button"
                 variant="outline"
+                disabled={isHeldOpen}
                 onClick={() => {
-                  onOpenChange(false);
+                  handleOpenChange(false);
                 }}
               >
                 {tCommon("cancel")}

@@ -34,6 +34,8 @@ function reportJob(status: JobStatus, overrides: Partial<BackgroundJobRecord> = 
   return {
     id: JOB_ID,
     job_type: "some.report-export",
+    created_at: "2026-12-20T09:00:00Z",
+    started_at: "2026-12-20T09:00:01Z",
     status,
     progress: status === "succeeded" ? 100 : 40,
     result: status === "succeeded" ? { result_file_id: FILE_ID, rows: 1200, format: "csv" } : null,
@@ -42,7 +44,9 @@ function reportJob(status: JobStatus, overrides: Partial<BackgroundJobRecord> = 
   } satisfies BackgroundJobRecord;
 }
 
-function renderPanel(props: { onSucceeded?: jest.Mock; onRestart?: jest.Mock } = {}) {
+function renderPanel(
+  props: { onSucceeded?: jest.Mock; onRestart?: jest.Mock; fetchDownloadUrl?: jest.Mock } = {},
+) {
   renderWithProviders(
     <ReportJobPanel
       module={MODULE}
@@ -50,6 +54,7 @@ function renderPanel(props: { onSucceeded?: jest.Mock; onRestart?: jest.Mock } =
       filename={FILENAME}
       rowLimit={ROW_LIMIT}
       onSucceeded={props.onSucceeded}
+      fetchDownloadUrl={props.fetchDownloadUrl}
       onRestart={props.onRestart ?? jest.fn()}
     />,
   );
@@ -80,6 +85,25 @@ describe("ReportJobPanel", () => {
       expect(clickSpy).toHaveBeenCalled();
     });
     expect(onSucceeded).toHaveBeenCalledWith(reportJob("succeeded").result);
+    clickSpy.mockRestore();
+  });
+
+  it("fetches the file from the report's own route when the module gives one", async () => {
+    fetchJob.mockResolvedValue(reportJob("succeeded"));
+    const fetchDownloadUrl = jest.fn().mockResolvedValue("https://storage.test/own-route.csv");
+    const clickSpy = jest.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    const user = renderPanel({ fetchDownloadUrl });
+
+    await user.click(await screen.findByRole("button", { name: "Download CSV" }));
+
+    await waitFor(() => {
+      expect(clickSpy).toHaveBeenCalled();
+    });
+    expect(fetchDownloadUrl).toHaveBeenCalledWith({
+      jobId: JOB_ID,
+      result: reportJob("succeeded").result,
+    });
+    expect(fetchFileDownloadUrl).not.toHaveBeenCalled();
     clickSpy.mockRestore();
   });
 

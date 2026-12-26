@@ -157,6 +157,7 @@ class CardVisibilityTests(ParentPortalTestCase):
                 "communication": False,  # key held, module off
                 "timetable": False,  # module on, key missing
                 "library": True,
+                "certificates": True,
             },
         )
         self.assertIsNone(data["unread_threads"])
@@ -178,6 +179,17 @@ class CardVisibilityTests(ParentPortalTestCase):
         user = self.make_guardian(self.students[0], keys=(*keys, "library.book.view"))
 
         self.assertFalse(self.dashboard(user)["modules"]["library"])
+
+    def test_certificates_flag_is_off_with_the_module(self) -> None:
+        disable_feature(self.tenant, "module.certificates")
+
+        self.assertIs(self.dashboard()["modules"]["certificates"], False)
+
+    def test_certificates_flag_is_off_without_the_request_key(self) -> None:
+        keys = tuple(key for key in GUARDIAN_KEYS if key != "certificates.certificate.request")
+        user = self.make_guardian(self.students[0], keys=keys)
+
+        self.assertIs(self.dashboard(user)["modules"]["certificates"], False)
 
     def test_staff_without_key_is_403(self) -> None:
         staff = UserFactory(tenant=self.tenant)

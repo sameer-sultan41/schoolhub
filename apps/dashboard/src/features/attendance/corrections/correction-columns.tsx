@@ -7,7 +7,7 @@ import { Skeleton } from "@schoolhub/ui";
 import type { AuthenticatedUser } from "@schoolhub/types";
 
 import { CorrectionDiff } from "@/features/attendance/corrections/correction-diff";
-import { decisionActionsColumn } from "@/features/attendance/decision-actions-column";
+import { decisionActionsColumn } from "@/components/decision-actions-column";
 import { RequestStatusBadge } from "@/features/attendance/request-status-badge";
 import { EMPTY_VALUE } from "@/lib/constants";
 import { formatDate } from "@/lib/helpers";

@@ -6,44 +6,153 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('school_organization', '0003_show_on_website'),
-        ('student_management', '0008_user_id_read_only_help_text'),
-        ('tenancy', '0016_merge_module_settings'),
-        ('transport', '0004_routes_rls'),
+        ("school_organization", "0003_show_on_website"),
+        ("student_management", "0008_user_id_read_only_help_text"),
+        ("tenancy", "0015_tenantsettings_transport"),
+        ("transport", "0004_routes_rls"),
     ]
 
     operations = [
         migrations.CreateModel(
-            name='StudentTransportAssignment',
+            name="StudentTransportAssignment",
             fields=[
-                ('id', models.UUIDField(default=uuid.uuid4, editable=False, primary_key=True, serialize=False)),
-                ('created_at', models.DateTimeField(auto_now_add=True, db_index=True)),
-                ('updated_at', models.DateTimeField(auto_now=True)),
-                ('created_by', models.UUIDField(blank=True, editable=False, null=True)),
-                ('updated_by', models.UUIDField(blank=True, editable=False, null=True)),
-                ('deleted_at', models.DateTimeField(blank=True, db_index=True, null=True)),
-                ('start_date', models.DateField()),
-                ('end_date', models.DateField(blank=True, help_text='Last day ridden. Null: until the session ends.', null=True)),
-                ('status', models.CharField(choices=[('pending', 'Pending approval'), ('active', 'Active'), ('rejected', 'Rejected'), ('ended', 'Ended')], default='active', max_length=10)),
-                ('activated_at', models.DateTimeField(blank=True, help_text='When it was approved, or created if no approval applied.', null=True)),
-                ('decided_by', models.UUIDField(blank=True, help_text='users(id).', null=True)),
-                ('decided_at', models.DateTimeField(blank=True, null=True)),
-                ('decision_note', models.CharField(blank=True, default='', max_length=300)),
-                ('academic_session', models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name='+', to='school_organization.academicsession')),
-                ('drop_stop', models.ForeignKey(blank=True, help_text='Null: the pickup stop.', null=True, on_delete=django.db.models.deletion.PROTECT, related_name='drop_assignments', to='transport.routestop')),
-                ('pickup_stop', models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name='pickup_assignments', to='transport.routestop')),
-                ('replaces', models.ForeignKey(blank=True, help_text='The ride a request takes over from; it runs until the request is approved.', null=True, on_delete=django.db.models.deletion.PROTECT, related_name='replacements', to='transport.studenttransportassignment')),
-                ('route', models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name='assignments', to='transport.route')),
-                ('student', models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name='transport_assignments', to='student_management.student')),
-                ('tenant', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='+', to='tenancy.tenant')),
+                (
+                    "id",
+                    models.UUIDField(
+                        default=uuid.uuid4, editable=False, primary_key=True, serialize=False
+                    ),
+                ),
+                ("created_at", models.DateTimeField(auto_now_add=True, db_index=True)),
+                ("updated_at", models.DateTimeField(auto_now=True)),
+                ("created_by", models.UUIDField(blank=True, editable=False, null=True)),
+                ("updated_by", models.UUIDField(blank=True, editable=False, null=True)),
+                ("deleted_at", models.DateTimeField(blank=True, db_index=True, null=True)),
+                ("start_date", models.DateField()),
+                (
+                    "end_date",
+                    models.DateField(
+                        blank=True,
+                        help_text="Last day ridden. Null: until the session ends.",
+                        null=True,
+                    ),
+                ),
+                (
+                    "status",
+                    models.CharField(
+                        choices=[
+                            ("pending", "Pending approval"),
+                            ("active", "Active"),
+                            ("rejected", "Rejected"),
+                            ("ended", "Ended"),
+                        ],
+                        default="active",
+                        max_length=10,
+                    ),
+                ),
+                (
+                    "activated_at",
+                    models.DateTimeField(
+                        blank=True,
+                        help_text="When it was approved, or created if no approval applied.",
+                        null=True,
+                    ),
+                ),
+                ("decided_by", models.UUIDField(blank=True, help_text="users(id).", null=True)),
+                ("decided_at", models.DateTimeField(blank=True, null=True)),
+                ("decision_note", models.CharField(blank=True, default="", max_length=300)),
+                (
+                    "academic_session",
+                    models.ForeignKey(
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="+",
+                        to="school_organization.academicsession",
+                    ),
+                ),
+                (
+                    "drop_stop",
+                    models.ForeignKey(
+                        blank=True,
+                        help_text="Null: the pickup stop.",
+                        null=True,
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="drop_assignments",
+                        to="transport.routestop",
+                    ),
+                ),
+                (
+                    "pickup_stop",
+                    models.ForeignKey(
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="pickup_assignments",
+                        to="transport.routestop",
+                    ),
+                ),
+                (
+                    "replaces",
+                    models.ForeignKey(
+                        blank=True,
+                        help_text="The ride a request takes over from; it runs until the request is approved.",
+                        null=True,
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="replacements",
+                        to="transport.studenttransportassignment",
+                    ),
+                ),
+                (
+                    "route",
+                    models.ForeignKey(
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="assignments",
+                        to="transport.route",
+                    ),
+                ),
+                (
+                    "student",
+                    models.ForeignKey(
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="transport_assignments",
+                        to="student_management.student",
+                    ),
+                ),
+                (
+                    "tenant",
+                    models.ForeignKey(
+                        on_delete=django.db.models.deletion.CASCADE,
+                        related_name="+",
+                        to="tenancy.tenant",
+                    ),
+                ),
             ],
             options={
-                'db_table': 'student_transport_assignments',
-                'ordering': ['-start_date'],
-                'indexes': [models.Index(fields=['tenant', 'route', 'status'], name='transport_rides_route_idx'), models.Index(fields=['tenant', 'student'], name='transport_rides_student_idx')],
-                'constraints': [models.UniqueConstraint(condition=models.Q(('deleted_at__isnull', True), ('status', 'active')), fields=('tenant', 'student', 'academic_session'), name='transport_rides_one_active_uniq'), models.UniqueConstraint(condition=models.Q(('deleted_at__isnull', True), ('status', 'pending')), fields=('tenant', 'student', 'academic_session'), name='transport_rides_one_pending_uniq'), models.CheckConstraint(condition=models.Q(('end_date__isnull', True), ('end_date__gte', models.F('start_date')), _connector='OR'), name='transport_assignments_end_after_start')],
+                "db_table": "student_transport_assignments",
+                "ordering": ["-start_date"],
+                "indexes": [
+                    models.Index(
+                        fields=["tenant", "route", "status"], name="transport_rides_route_idx"
+                    ),
+                    models.Index(fields=["tenant", "student"], name="transport_rides_student_idx"),
+                ],
+                "constraints": [
+                    models.UniqueConstraint(
+                        condition=models.Q(("deleted_at__isnull", True), ("status", "active")),
+                        fields=("tenant", "student", "academic_session"),
+                        name="transport_rides_one_active_uniq",
+                    ),
+                    models.UniqueConstraint(
+                        condition=models.Q(("deleted_at__isnull", True), ("status", "pending")),
+                        fields=("tenant", "student", "academic_session"),
+                        name="transport_rides_one_pending_uniq",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(
+                            ("end_date__isnull", True),
+                            ("end_date__gte", models.F("start_date")),
+                            _connector="OR",
+                        ),
+                        name="transport_assignments_end_after_start",
+                    ),
+                ],
             },
         ),
     ]

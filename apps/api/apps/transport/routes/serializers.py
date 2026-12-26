@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from decimal import Decimal
 
+from django.db.models import Q
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
@@ -40,7 +41,8 @@ class RouteSerializer(serializers.ModelSerializer):
     driver_name = serializers.SerializerMethodField()
     attendant_name = serializers.SerializerMethodField()
     uncovered_reasons = serializers.SerializerMethodField(
-        help_text="Why the route cannot run today as allocated; empty when it can."
+        help_text="Why the route cannot run today as allocated; empty when it can. A reader who "
+        "may not see the driver's record gets `driver_unavailable` for any reason about the driver."
     )
 
     class Meta:
@@ -108,16 +110,39 @@ class ReachableDriverField(ReachableRowField):
         return reachable_drivers(user).select_related("staff")
 
 
+class KeepsItsRowMixin:
+    """A slot also takes back the row it already holds, which the caller may be unable to read.
+
+    The view passes the route as context.
+    """
+
+    def get_queryset(self):
+        reached = super().get_queryset()
+        route = self.context.get("route")
+        held = getattr(route, f"{self.source}_id", None)
+        if held is None:
+            return reached
+        return self.model.objects.filter(Q(pk__in=reached.values("pk")) | Q(pk=held))
+
+
+class VehicleSlotField(KeepsItsRowMixin, ReachableVehicleField):
+    pass
+
+
+class DriverSlotField(KeepsItsRowMixin, ReachableDriverField):
+    pass
+
+
 class AllocateRouteSerializer(serializers.Serializer):
     """`POST /routes/{id}:allocate`. Null clears a slot; a slot left out stays as it is."""
 
-    vehicle_id = ReachableVehicleField(
+    vehicle_id = VehicleSlotField(
         source="vehicle", pk_field=serializers.UUIDField(), allow_null=True, required=False
     )
-    driver_id = ReachableDriverField(
+    driver_id = DriverSlotField(
         source="driver", pk_field=serializers.UUIDField(), allow_null=True, required=False
     )
-    attendant_id = ReachableDriverField(
+    attendant_id = DriverSlotField(
         source="attendant", pk_field=serializers.UUIDField(), allow_null=True, required=False
     )
 

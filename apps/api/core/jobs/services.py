@@ -143,10 +143,15 @@ def mark_succeeded(*, job: BackgroundJob, result: dict) -> BackgroundJob:
     return job
 
 
-def mark_failed(*, job: BackgroundJob, error: str) -> BackgroundJob:
+def mark_failed(*, job: BackgroundJob, error: str, result: dict | None = None) -> BackgroundJob:
+    """``result`` is what the job did before it stopped, for a caller that must finish the rest."""
     with tenant_atomic(job.tenant_id):
         job.status = JobStatus.FAILED
         job.error = error
         job.finished_at = timezone.now()
-        job.save(update_fields=["status", "error", "finished_at", "updated_at"])
+        changed = ["status", "error", "finished_at", "updated_at"]
+        if result is not None:
+            job.result = result
+            changed.append("result")
+        job.save(update_fields=changed)
     return job

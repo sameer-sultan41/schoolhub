@@ -1,7 +1,10 @@
 import {
+  Award,
   Bolt,
   BookOpen,
+  Boxes,
   Briefcase,
+  Bus,
   CalendarClock,
   ClipboardCheck,
   FileText,
@@ -31,14 +34,17 @@ import { sectionMenuItems } from "@/components/module-sections/module-sections";
 import { ACADEMICS_SECTIONS } from "@/features/academics/academics-sections";
 import { ADMISSIONS_SECTIONS } from "@/features/admissions/admissions-sections";
 import { ATTENDANCE_SECTIONS } from "@/features/attendance/attendance-sections";
+import { CERTIFICATES_SECTIONS } from "@/features/certificates/certificates-sections";
 import { COMMUNICATION_SECTIONS } from "@/features/communication/communication-sections";
 import { EXAMS_SECTIONS } from "@/features/exams/exams-sections";
 import { FEES_SECTIONS } from "@/features/fees/fees-sections";
 import { HR_SECTIONS } from "@/features/hr/hr-sections";
+import { INVENTORY_SECTIONS } from "@/features/inventory/inventory-sections";
 import { LIBRARY_SECTIONS } from "@/features/library/library-sections";
 import { PLATFORM_SECTIONS } from "@/features/platform/platform-sections";
 import { SCHOOL_SECTIONS } from "@/features/school/school-sections";
 import { TIMETABLE_SECTIONS } from "@/features/timetable/timetable-sections";
+import { TRANSPORT_SECTIONS } from "@/features/transport/transport-sections";
 import { WEBSITE_SECTIONS } from "@/features/website/website-sections";
 
 import { Paths } from "./paths";
@@ -148,6 +154,27 @@ export const MENU_SIDEBAR: MenuConfig = [
     module: "library",
     // Shared with the Library tabs and landing, gated the same way.
     children: sectionMenuItems(LIBRARY_SECTIONS),
+  },
+  {
+    title: "Certificates",
+    icon: Award,
+    module: "certificates",
+    // Shared with the Certificates tabs and landing, gated the same way.
+    children: sectionMenuItems(CERTIFICATES_SECTIONS),
+  },
+  {
+    title: "Transport",
+    icon: Bus,
+    module: "transport",
+    // Shared with the Transport tabs and landing; each child is gated on its own `.view` key.
+    children: sectionMenuItems(TRANSPORT_SECTIONS),
+  },
+  {
+    title: "Inventory",
+    icon: Boxes,
+    module: "inventory",
+    // Shared with the Inventory tabs and landing; each child is gated on its section's key.
+    children: sectionMenuItems(INVENTORY_SECTIONS),
   },
   {
     title: "Website",
