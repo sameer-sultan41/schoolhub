@@ -41,7 +41,7 @@ Permissions follow the RBAC model in [`auth-and-rbac.md`](../02-architecture/aut
 | `communication.notice.view` | Read notices: staff see drafts and those pending approval; a student or guardian sees only the published notices sent to them | `school_admin`, `principal`, `teacher`, `reception`, `school_owner` (an approver sees what it approves), `guardian`, `student` |
 | `communication.notice.create/update` | Draft formal notices | `school_admin` |
 | `communication.notice.publish` | Publish a notice (approval gate) | `principal`, `school_owner` |
-| `communication.received-notice.view` | Read the published notices sent to you ([ADR-0066](../decisions/0066-received-notices-route.md)) | every tenant role |
+| `communication.received-notice.view` | Read the published notices sent to you ([ADR-0067](../decisions/0067-received-notices-route.md)) | every tenant role |
 | `communication.notice.acknowledge` | Acknowledge a notice sent to you that requires it | every tenant role |
 | `communication.broadcast.send` | Emergency multi-channel broadcast (audited, MFA-recommended) | `school_owner`, `principal`, `school_admin` |
 | `communication.thread.create` / `communication.message.create` | Start/reply to threads; `message.create` also gates `:mark-read`, which writes `read_by` | all tenant roles (guardian/student scope `own`) |
@@ -346,8 +346,9 @@ under `/communication` (`apps/dashboard/src/features/communication/announcements
 
 The administration screens ([plan](../superpowers/plans/2026-11-30-communication-staff-screens.md),
 PR B), three more tabs under `/communication`: Delivery logs, Templates and My notifications, after
-Oversight. A role that holds only `communication.notification-preference.update` (every tenant
-role) lands on My notifications.
+Oversight. A role that holds only `communication.notification-preference.update` lands on My
+notifications; every default role also holds `communication.received-notice.view`, so it lands on
+My notices or an earlier tab.
 
 | Area | State |
 | ---- | ----- |
@@ -378,7 +379,7 @@ Built with the parent portal's backend (PR 1 of [`docs/superpowers/plans/2026-11
 | Inbox | `core/notifications/` (beside the models, since staff use it whatever modules are on): `NotificationInboxViewSet` over `core.notifications.services.own_notifications`, `Notification.objects.alive().filter(user_id=caller)`. Membership is the authorisation, as for threads (ADR-0030): a scope-`all` admin reads only their own rows. Key `platform.notification.view`, granted to `ALL_TENANT_ROLES` (`core/rbac/roles.py`) |
 | Inbox actions | `:unread-count` is its own route (core `CursorPagination` emits only `meta.pagination`). `:mark-read` is idempotent (`UPDATE … WHERE read_at IS NULL`). `:mark-all-read` takes `before` (default now) and marks only rows created at or before it, so an item that arrived after the client rendered stays unread |
 | Revoked access | A guardian whose portal access is revoked keeps the notifications already delivered (their own mail); new ones stop, because every fan-out resolves the current links |
-| Guardian notices | `communication.notice.view` now also goes to `PORTAL_ROLES`. `NoticeViewSet.PORTAL_READABLE_ACTIONS` (`list`, `retrieve`) take the portal permission stack; everything else stays staff-only. A restricted principal gets `PortalNoticeSerializer` and `PortalNoticeFilterSet` over `Notice.filter_owned_by_user` (alive delivery rows only, so a soft-deleted delivery no longer grants the notice), status `published`, annotated with their own `acknowledged_at` in the same query. `:acknowledge` is served by `my_notices/` (ADR-0066). Expired notices (`valid_until` past) are still listed (deferred) |
+| Guardian notices | `communication.notice.view` now also goes to `PORTAL_ROLES`. `NoticeViewSet.PORTAL_READABLE_ACTIONS` (`list`, `retrieve`) take the portal permission stack; everything else stays staff-only. A restricted principal gets `PortalNoticeSerializer` and `PortalNoticeFilterSet` over `Notice.filter_owned_by_user` (alive delivery rows only, so a soft-deleted delivery no longer grants the notice), status `published`, annotated with their own `acknowledged_at` in the same query. `:acknowledge` is served by `my_notices/` (ADR-0067). Expired notices (`valid_until` past) are still listed (deferred) |
 | Contract | `NoticeRead = Notice | PortalNotice` (`PolymorphicProxySerializer`, no discriminator: the shape follows the caller's role) on `GET /notices` and `GET /notices/{id}` |
 | Dashboard | The reply composer's internal-note checkbox reads `is_restricted_principal` (see PR D above) |
 | Tests | `core/notifications/tests/test_inbox.py` (own rows for a scope-`all` caller, mark-read idempotent, mark-all-read bounded by `before`, a guardian reading a staff reply, cross-tenant `404`); `communication/notices/tests/test_portal.py`; `e2e/tests/live/api/parent-portal.spec.ts` (a staff reply in the guardian's inbox, a notice listed and acknowledged, the other tenant's `404`) |

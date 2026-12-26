@@ -19,9 +19,9 @@
 3. **Record scope.** `MyNoticeViewSet.get_queryset` does not call the mixin's scoping: `Notice` has no `assigned` rule, so a teacher at that scope would get nothing. It starts from the helper in point 5, as `MyAssetViewSet` does.
 4. **`POST /notices/{id}:acknowledge`** keeps its URL and moves to `MyNoticeViewSet`, with its own key. The viewset's read key is held by the same roles, which `DefaultRoleReadKeyTests` requires. A caller who was not a recipient gets 404 instead of a success that recorded nothing. Acknowledging a draft changes from 422 to 404 for staff.
 5. **One helper** (`notices/services/received.py`, `received_notices(user)`): alive, published, `Notice.filter_owned_by_user`, with the caller's own `acknowledged_at`. The portal branch of `GET /notices` uses it too.
-6. **Dashboard.** A "My notices" tab after "Notices" (`/communication/my-notices` and `/communication/my-notices/[noticeId]`), gated on the new read key. The portal's two components move to `features/notices-received/` and take their paths, readers and empty text as props. The portal stays on `GET /notices`.
+6. **Dashboard.** A "My notices" tab after "Notices" (`/communication/my-notices` and `/communication/my-notices/[noticeId]`), gated on the new read key. The portal's two components move to `features/received-notices/` and take their paths, readers and empty text as props. The portal stays on `GET /notices`.
 7. **Text.** Shared strings stay under `portal.notices`; the staff title and empty state are new, in both languages.
-8. **ADR-0066:** a recipient reads received notices on their own route; `notice.view` stays the authoring view.
+8. **ADR-0067:** a recipient reads received notices on their own route; `notice.view` stays the authoring view.
 9. **Docs.** `communication.md` §4, §16 and §20, `project-status.md`, the expired-notices entry in `deferred-work.md` (now staff too), and the comments in `permissions.py` and `notices/viewset.py`.
 
 ## Alternatives considered (why not)
@@ -54,14 +54,14 @@
 
 ## Steps
 
-- [ ] Backend: keys, helper, viewset, routes, contract, tests.
-- [ ] Dashboard: services, moved components, tab, pages, both languages, Jest.
-- [ ] E2E mock and journey, ADR, docs.
+- [x] Backend: keys, helper, viewset, routes, contract, tests.
+- [x] Dashboard: services, moved components, tab, pages, both languages, Jest.
+- [x] E2E mock and journey, ADR, docs.
 - [ ] `change-reviewer`, then the PR.
 
 ## Independent review
 
 - **Reviewer:** plan-reviewer agent, 2026-12-26
 - **Verdict:** REVISE — right approach; the grant fails `DefaultRoleReadKeyTests`, and scope `assigned` would still get 404 unless the new reads bypass the mixin's scoping
-- **Findings addressed:** all. New read key and viewset (contract test, L55); scoping bypass stated, with tests at `assigned` and `campus`; planted delivery rows in the negative tests; `/my-notices`; the portal stays on `GET /notices`; tab after "Notices" with the pinned tests updated; ADR-0066; docs, strings and mock keys listed
+- **Findings addressed:** all. New read key and viewset (contract test, L55); scoping bypass stated, with tests at `assigned` and `campus`; planted delivery rows in the negative tests; `/my-notices`; the portal stays on `GET /notices`; tab after "Notices" with the pinned tests updated; ADR-0067; docs, strings and mock keys listed
 - **Unresolved:** none

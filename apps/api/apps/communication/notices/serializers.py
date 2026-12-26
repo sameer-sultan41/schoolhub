@@ -65,7 +65,7 @@ class PortalNoticeSerializer(serializers.ModelSerializer):
 
     The staff shape also carries `audience_filter` (a custom audience's user ids),
     `approved_by`, `status` and `show_on_website`, none of which a recipient may read.
-    `acknowledged_at` is the caller's own, annotated by `NoticeViewSet.get_queryset`
+    `acknowledged_at` is the caller's own, annotated by `received_notices`
     so a page costs one query rather than one per row.
     """
 

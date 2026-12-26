@@ -3,7 +3,7 @@ import type { NoticeStatus, NoticeType } from "./notices-type";
 
 /** The query-key module every notice read lives under; a write or acknowledge invalidates it. */
 export const NOTICES_QUERY_MODULE = "notices";
-/** The staff directory's and detail's resources under it . */
+/** The staff directory's and detail's resources under it. */
 export const NOTICES_STAFF_RESOURCE = "staff";
 /** A recipient's reads: a family's in the portal, a staff member's own (`/my-notices`). */
 export const NOTICES_PORTAL_RESOURCE = "portal";

@@ -20,8 +20,9 @@ from apps.communication.tests.factories import (
 )
 from apps.school_organization.tests.factories import grant_default_role
 from core.notifications.models import Notification
+from core.rbac.cache import evict_rbac_caches
 from core.rbac.models import RecordScope, User
-from core.rbac.roles import ALL_TENANT_ROLES
+from core.rbac.roles import ALL_TENANT_ROLES, PORTAL_ROLES
 from core.tenancy.context import tenant_context
 
 URL = "/api/v1/my-notices"
@@ -41,7 +42,12 @@ class MyNoticesTestCase(CommunicationAPITestCase):
     def member(self, role: str, *, scope: str = RecordScope.ALL) -> User:
         with tenant_context(self.tenant.id):
             user = UserFactory(tenant=self.tenant)
-            grant_default_role(user, role, scope=scope)
+            granted = grant_default_role(user, role, scope=scope)
+            if role in PORTAL_ROLES:
+                # As a real school's role: without it a staff-only gate would let a guardian in.
+                granted.is_restricted_principal = True
+                granted.save(update_fields=["is_restricted_principal"])
+                evict_rbac_caches([user.pk])
         return user
 
     def publish_to(self, *recipients: User) -> Notice:
@@ -97,7 +103,8 @@ class ReceivedNoticeTests(MyNoticesTestCase):
     def test_every_role_reads_and_acknowledges_what_it_was_sent(self) -> None:
         for role in ALL_TENANT_ROLES:
             with self.subTest(role=role):
-                self.assert_reads_and_acknowledges(self.member(role))
+                scope = RecordScope.OWN if role in PORTAL_ROLES else RecordScope.ALL
+                self.assert_reads_and_acknowledges(self.member(role, scope=scope))
 
     def test_a_narrower_role_scope_does_not_hide_a_received_notice(self) -> None:
         for role, scope in (

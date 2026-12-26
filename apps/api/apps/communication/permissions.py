@@ -17,7 +17,7 @@ resolution — never invent a key the doc does not mention anywhere.
 added there.
 
 Every role reads the notices sent to it through `communication.received-notice.view`
-(`GET /my-notices`, ADR-0066). Guardians and students also browse them through
+(`GET /my-notices`, ADR-0067). Guardians and students also browse them through
 `communication.notice.view` (the parent portal's reading path: `GET /notices` returns only
 the published notices that reached them, in `PortalNoticeSerializer`'s shape) and still
 receive them in the `GET /notifications` inbox (`core.notifications`). Announcement browsing
@@ -52,8 +52,8 @@ NOTICE_PUBLISHERS = ("principal", "school_owner")
 # Students and guardians read the published notices that reached them (the viewset narrows
 # them to those and to `PortalNoticeSerializer`).
 NOTICE_VIEWERS = tuple(dict.fromkeys((*COMMS_STAFF, *NOTICE_PUBLISHERS, *PORTAL_ROLES)))
-# §4 — "communication.notice.acknowledge … guardian, student, staff roles".
-# A notice can be sent to any role, so every role reads and acknowledges its own (ADR-0066).
+# §4 — "communication.notice.acknowledge … every tenant role".
+# A notice can be sent to any role, so every role reads and acknowledges its own (ADR-0067).
 NOTICE_RECIPIENTS = ALL_TENANT_ROLES
 
 # §4 — "communication.broadcast.send … school_owner, principal, school_admin".

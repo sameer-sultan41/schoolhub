@@ -43,6 +43,7 @@ Permissions follow the RBAC model in [`auth-and-rbac.md`](../02-architecture/aut
 | `communication.thread.create` / `communication.message.create` *(scope `own`)* | Start/reply to a thread with the school about a linked child | `guardian`, `student` |
 | `communication.notification-preference.update` *(scope `own`)* | Manage own channel preferences | `guardian`, `student` |
 | `communication.notice.view` / `communication.notice.acknowledge` | Read and acknowledge published notices sent to the caller | `guardian`, `student` (and staff) |
+| `communication.received-notice.view` | The same notices on `GET /my-notices`, which every role holds; the portal reads `GET /notices` | every tenant role |
 | `platform.notification.view` | Read and mark read the caller's own in-app notifications | every tenant role |
 | `timetable.timetable.view` *(scope `own`)* | A child's (or own) published week via `/timetables/my` | `guardian`, `student` (and staff) |
 | `library.issue.view` *(scope `own`)* | A child's (or own) library loans; opens the Library tab | every tenant role |
@@ -217,7 +218,7 @@ Plan: [`docs/superpowers/plans/2026-11-04-parent-portal.md`](../superpowers/plan
 | Fees card | `{outstanding_total, outstanding_count, next_due_date}` over outstanding invoices |
 | Results card | `{exam_name, percentage, grade, published_at}`: the newest published result |
 | Queries | A constant number per card, whatever the number of children (`test_query_count_constant_for_one_and_three_children`) |
-| Notices | Guardians and students hold `communication.notice.view`; `list`, `retrieve` and `:acknowledge` are portal-readable and return `PortalNotice` (published notices sent to the caller, with their own `acknowledged_at`). Expired notices are still listed (deferred) |
+| Notices | Guardians and students hold `communication.notice.view`; `list` and `retrieve` are portal-readable, `:acknowledge` is served for every recipient by `communication/my_notices/`, and all three return `PortalNotice` (published notices sent to the caller, with their own `acknowledged_at`). Expired notices are still listed (deferred) |
 | Timetable | `/timetables/my?student_id=` narrows to one owned child |
 | Inbox | `GET /notifications` and its actions (communication.md §20). **Revoked access:** notifications already delivered stay in the guardian's inbox (they are the user's own mail; a notification has no student column to filter on), while new ones stop, because every fan-out resolves the current links |
 | Routing flag | `/auth/me` and the login response carry `is_restricted_principal` |

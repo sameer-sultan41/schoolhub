@@ -91,8 +91,8 @@ describe("communication sections", () => {
     });
   });
 
-  it("lands an accountant, who holds no notice.view, on My notices", async () => {
-    mockFetchCurrentUser.mockResolvedValue(buildUser([MY_NOTICES, PREFERENCES]));
+  it("lands a holder of only the received-notice key, such as an accountant, on My notices", async () => {
+    mockFetchCurrentUser.mockResolvedValue(buildUser([MY_NOTICES]));
 
     renderWithProviders(<ModuleLanding sections={COMMUNICATION_SECTIONS} />);
 

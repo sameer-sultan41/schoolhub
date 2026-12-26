@@ -1,4 +1,4 @@
-"""Request handling for `/my-notices` and `/notices/{id}:acknowledge` (ADR-0066)."""
+"""Request handling for `/my-notices` and `/notices/{id}:acknowledge` (ADR-0067)."""
 
 from __future__ import annotations
 

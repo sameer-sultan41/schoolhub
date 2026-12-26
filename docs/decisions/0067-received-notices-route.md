@@ -1,4 +1,4 @@
-# 0066. A recipient reads the notices sent to them on their own route
+# 0067. A recipient reads the notices sent to them on their own route
 
 - **Status:** Accepted
 - **Date:** 2026-12-26
