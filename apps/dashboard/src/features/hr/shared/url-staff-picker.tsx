@@ -25,7 +25,7 @@ export function UrlStaffPicker({ value, onChange }: UrlStaffPickerProps) {
 
   const knownName = picked?.id === value ? picked.name : null;
   const record = useQuery({
-    queryKey: queryKeys.detail(STAFF_QUERY_MODULE, "report-picker", value),
+    queryKey: queryKeys.detail(STAFF_QUERY_MODULE, "url-picker", value),
     queryFn: () => Services.staff.fetchStaffById(value),
     enabled: value !== "" && knownName === null,
   });

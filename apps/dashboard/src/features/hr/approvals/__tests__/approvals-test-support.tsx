@@ -26,6 +26,7 @@ export const reassign = mocked(Services.staffLeaveRequests.reassignStaffLeave);
 export const decideAsAdmin = mocked(Services.staffLeaveRequests.decideStaffLeaveAsAdmin);
 export const revoke = mocked(Services.staffLeaveRequests.revokeStaffLeave);
 export const fetchBalance = mocked(Services.leaveBalances.fetchLeaveBalance);
+export const fetchStaff = mocked(Services.staff.fetchStaffPage);
 export const searchAccounts = mocked(Services.staff.searchStaffAccounts);
 
 /** A manager who decides with `hr.leave-request.create` alone (a `reports_to` step). */

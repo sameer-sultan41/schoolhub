@@ -3775,7 +3775,7 @@
       },
       "revoke": {
         "title": "Take back leave",
-        "description": "{name}, {dates}. Cancels this approved leave, even after it has started. Its days go back to the balance and it is removed from the attendance register. The change and your reason are audited.",
+        "description": "{name}, {dates}. Cancels this approved leave, even after it has started. Its days go back to the balance, and the leave days it added to the attendance register are removed. Confirmed cover is not cancelled. The change and your reason are audited.",
         "reason": "Reason",
         "reasonHint": "Required. Recorded in the audit log.",
         "reasonRequired": "Say why the leave is taken back.",
@@ -7454,10 +7454,7 @@
         "title": "Stock movements",
         "loadError": "The stock movements could not be loaded.",
         "empty": "No stock has moved yet.",
-        "source": {
-          "delivery": "Delivery",
-          "request": "Stock request"
-        },
+        "source": { "delivery": "Delivery", "request": "Stock request" },
         "movedAt": "Date",
         "type": "Type",
         "quantity": "Quantity",

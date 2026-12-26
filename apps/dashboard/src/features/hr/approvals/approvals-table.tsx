@@ -142,7 +142,8 @@ export function ApprovalsTable() {
   const isOwnQueue = queue === APPROVALS_QUEUE_MINE;
   const isApprovedQueue = queue === APPROVALS_QUEUE_APPROVED;
   const canPickStaff = isApprovedQueue && hasPermission(currentUser, "staff.staff.view");
-  const staffId = isApprovedQueue ? filters.staff : "";
+  // Without the picker the filter could be neither seen nor cleared, so the URL's is ignored.
+  const staffId = canPickStaff ? filters.staff : "";
   const text = QUEUE_TEXT[isOwnQueue ? "mine" : isApprovedQueue ? "approved" : "all"];
 
   const columns = useApprovalColumns({

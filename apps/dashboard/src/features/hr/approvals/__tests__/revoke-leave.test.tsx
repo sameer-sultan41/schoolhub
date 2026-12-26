@@ -1,15 +1,19 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { toast } from "sonner";
 
-import { ApiError } from "@/services";
+import { ApiError, type Services } from "@/services";
+import { HR_REPORTS_QUERY_MODULE } from "@/services/modules/hr-reports/hr-reports-constant";
 import { LEAVE_BALANCES_QUERY_MODULE } from "@/services/modules/leave-balances/leave-balances-constant";
+import { STAFF_ATTENDANCE_QUERY_MODULE } from "@/services/modules/staff-attendance/staff-attendance-constant";
 import { STAFF_LEAVE_QUERY_MODULE } from "@/services/modules/staff-leave-requests/staff-leave-requests-constant";
+import { SUBSTITUTIONS_QUERY_MODULE } from "@/services/modules/teacher-substitutions/teacher-substitutions-constant";
 import { queuedLeaveRecord, STAFF_LEAVE_ID, staffLeavePage } from "@/test-fixtures/hr-leave";
 import { setUrl } from "@/test-utils";
 
 import {
   asUser,
   fetchPage,
+  fetchStaff,
   HR_KEYS,
   lastQuery,
   MANAGER_KEYS,
@@ -35,6 +39,8 @@ jest.mock("@/services", () =>
 );
 
 const HR_MENU = "HR actions for the leave request of Hina Aslam";
+const STAFF_FILTER = "Choose staff member";
+const STAFF_SEARCHER_KEYS = [...HR_KEYS, "staff.staff.view" as const];
 const approved = (overrides = {}) => queuedLeaveRecord({ status: "approved", ...overrides });
 
 /** Opens the take-back dialog for the one approved request. */
@@ -72,6 +78,7 @@ describe("approved leave", () => {
 
   it("narrows to the staff member in the URL", async () => {
     const staffId = queuedLeaveRecord().staff_id;
+    asUser(STAFF_SEARCHER_KEYS);
     setUrl(`/hr/approvals?queue=approved&staff=${staffId}`);
     await renderApprovals();
 
@@ -79,10 +86,45 @@ describe("approved leave", () => {
     expect(lastQuery()).toEqual(expect.objectContaining({ staffId }));
   });
 
-  it("offers the staff filter only to a viewer who may search staff", async () => {
-    asUser([...HR_KEYS, "staff.staff.view"]);
+  it("offers and applies no staff filter to a viewer who may not search staff", async () => {
+    setUrl(`/hr/approvals?queue=approved&staff=${queuedLeaveRecord().staff_id}`);
     await renderApprovals();
-    expect(await screen.findByRole("button", { name: "Choose staff member" })).toBeInTheDocument();
+
+    await screen.findByText("Hina Aslam");
+    expect(screen.queryByRole("button", { name: STAFF_FILTER })).not.toBeInTheDocument();
+    expect(lastQuery()).toEqual(expect.objectContaining({ staffId: undefined }));
+  });
+
+  it("filters by the person picked, and forgets them when the view changes", async () => {
+    const staffId = queuedLeaveRecord().staff_id;
+    asUser(STAFF_SEARCHER_KEYS);
+    fetchStaff.mockResolvedValue({
+      items: [{ id: staffId, first_name: "Omar", last_name: "Raza", designation_name: "Teacher" }],
+    } as Awaited<ReturnType<typeof Services.staff.fetchStaffPage>>);
+    const user = await renderApprovals();
+
+    await user.click(await screen.findByRole("button", { name: STAFF_FILTER }));
+    await user.click(await screen.findByRole("button", { name: /Omar Raza/ }));
+    await waitFor(() => {
+      expect(lastQuery()).toEqual(expect.objectContaining({ staffId }));
+    });
+
+    for (const view of ["All pending", "Approved"]) {
+      await user.click(screen.getByRole("combobox", { name: "Show" }));
+      await user.click(await screen.findByRole("option", { name: view }));
+    }
+    await waitFor(() => {
+      expect(lastQuery()).toEqual(
+        expect.objectContaining({ status: "approved", staffId: undefined }),
+      );
+    });
+  });
+
+  it("says so when no leave is approved", async () => {
+    fetchPage.mockResolvedValue(staffLeavePage([]));
+    await renderApprovals();
+
+    expect(await screen.findByText("No approved leave")).toBeInTheDocument();
   });
 
   it("keeps a manager without the wide read on their own queue", async () => {
@@ -93,7 +135,7 @@ describe("approved leave", () => {
     expect(lastQuery()).toEqual(expect.objectContaining({ status: "pending", awaitingMe: true }));
   });
 
-  it("takes leave back only with a reason, and reloads the list and the balances", async () => {
+  it("takes leave back only with a reason, and reloads everything it changed", async () => {
     revoke.mockResolvedValue(approved({ status: "cancelled" }));
     const { user, queryClient } = await renderApprovalsWithClient();
     const invalidate = jest.spyOn(queryClient, "invalidateQueries");
@@ -114,7 +156,13 @@ describe("approved leave", () => {
     expect(toast.success).toHaveBeenCalledWith("Leave taken back for Hina Aslam.");
     expect(
       invalidate.mock.calls.map(([filters]) => (filters as { queryKey: string[] }).queryKey[0]),
-    ).toEqual([STAFF_LEAVE_QUERY_MODULE, LEAVE_BALANCES_QUERY_MODULE]);
+    ).toEqual([
+      STAFF_LEAVE_QUERY_MODULE,
+      LEAVE_BALANCES_QUERY_MODULE,
+      STAFF_ATTENDANCE_QUERY_MODULE,
+      HR_REPORTS_QUERY_MODULE,
+      SUBSTITUTIONS_QUERY_MODULE,
+    ]);
   });
 
   it("shows a refusal and stops a second try when the leave was already cancelled", async () => {
@@ -128,6 +176,7 @@ describe("approved leave", () => {
     );
     const user = await renderApprovals();
     const dialog = await openDialog(user);
+    const readsBefore = fetchPage.mock.calls.length;
 
     await user.type(within(dialog).getByRole("textbox", { name: "Reason" }), "Came to work");
     await user.click(within(dialog).getByRole("button", { name: "Take back leave" }));
@@ -136,6 +185,32 @@ describe("approved leave", () => {
       await within(dialog).findByText("This request was already cancelled."),
     ).toBeInTheDocument();
     expect(within(dialog).getByRole("button", { name: "Take back leave" })).toBeDisabled();
+    await waitFor(() => {
+      expect(fetchPage.mock.calls.length).toBeGreaterThan(readsBefore);
+    });
+  });
+
+  it("keeps the dialog open and reloads the list when the request is gone", async () => {
+    revoke.mockRejectedValue(
+      new ApiError({
+        code: "not_found",
+        message: "Not found.",
+        status: 404,
+        url: "/staff-leave-requests",
+      }),
+    );
+    const user = await renderApprovals();
+    const dialog = await openDialog(user);
+    const readsBefore = fetchPage.mock.calls.length;
+
+    await user.type(within(dialog).getByRole("textbox", { name: "Reason" }), "Came to work");
+    await user.click(within(dialog).getByRole("button", { name: "Take back leave" }));
+
+    expect(await within(dialog).findByRole("alert")).toBeInTheDocument();
+    await waitFor(() => {
+      expect(fetchPage.mock.calls.length).toBeGreaterThan(readsBefore);
+    });
+    expect(toast.success).not.toHaveBeenCalled();
   });
 
   it("does not offer it on the viewer's own leave", async () => {
