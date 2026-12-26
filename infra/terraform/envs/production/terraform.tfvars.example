@@ -106,6 +106,14 @@ turnstile_secret_key_arn = "arn:aws:secretsmanager:us-east-1:123456789012:secret
 # Source: Cloudflare dashboard -> Turnstile -> the widget's site key.
 turnstile_site_key = "0x4-example-key"
 
+# The mail provider's SMTP relay (port 587, STARTTLS) and the address platform email comes from.
+# The address's domain must be verified with the provider (SPF and DKIM).
+# Source: the provider's console -> SMTP settings.
+email_host              = "smtp.mail-provider.example"
+default_from_email      = "SchoolHub <no-reply@schoolhub.example>"
+email_host_user_arn     = "arn:aws:secretsmanager:us-east-1:123456789012:secret:schoolhub-production/email/smtp-user-AbCdEf"
+email_host_password_arn = "arn:aws:secretsmanager:us-east-1:123456789012:secret:schoolhub-production/email/smtp-password-AbCdEf"
+
 # Sentry DSN for the production project. Required — errors here page someone.
 sentry_dsn_arn = "arn:aws:secretsmanager:us-east-1:123456789012:secret:schoolhub-production/sentry/dsn-AbCdEf"
 

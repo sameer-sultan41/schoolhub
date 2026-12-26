@@ -55,6 +55,13 @@ the `production` Environment's approval.
       of a SHA that contains it: create the Secrets Manager secret `schoolhub-<env>/turnstile/secret-key`
       (the secret of that environment's own widget, registered for its platform domain; Cloudflare's
       test keys cannot pass the hostname and action checks), add its ARN as `turnstile_secret_key_arn` to that env's tfvars, and have a human apply Terraform.
+- [ ] **New production-required mail relay, first deploy only.** `prod.py` refuses to boot without
+      `EMAIL_HOST`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD` and `DEFAULT_FROM_EMAIL`. Before the
+      first deploy of a SHA that contains it: verify the sending domain with the mail provider (SPF
+      and DKIM), create the Secrets Manager secrets `schoolhub-<env>/email/smtp-user` and
+      `schoolhub-<env>/email/smtp-password`, add their ARNs with `email_host` and
+      `default_from_email` to that env's tfvars, and have a human apply Terraform. Then invite one
+      staff member and confirm the email arrives.
 
 The skill's [`preconditions.md`](../../.claude/skills/schoolhub-deploy/preconditions.md) has
 the command and pass rule for each production check.

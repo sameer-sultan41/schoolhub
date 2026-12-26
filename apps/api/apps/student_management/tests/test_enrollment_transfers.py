@@ -6,6 +6,8 @@ student-management).
 
 from __future__ import annotations
 
+import re
+
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from rest_framework import status
@@ -96,7 +98,9 @@ class EnrollmentTests(StudentManagementAPITestCase):
             )
 
         self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.json())
-        locks = [query["sql"] for query in captured if "FOR UPDATE" in query["sql"]]
+        locks = [
+            query["sql"] for query in captured if re.search(r"FOR (NO KEY )?UPDATE", query["sql"])
+        ]
         locked = [
             table for sql in locks for table in ("students", "sections") if f'FROM "{table}"' in sql
         ]
