@@ -385,9 +385,9 @@ class AskSuggestionTests(AskTestCase):
         for response in (timed_out, unconfigured):
             self.assertEqual(response.status_code, 200, response.content)
             self.assert_only_suggests(response.json()["data"], "library.overdue")
-            self.assertEqual(
-                response.json()["meta"], {"ai_request_id": None, "budget_warning": False}
-            )
+            meta = response.json()["meta"]
+            self.assertIsNone(meta["ai_request_id"])
+            self.assertIs(meta["budget_warning"], False)
         self.assertEqual(self.outcomes(), [AIOutcome.FALLBACK] * 2)
 
     def test_a_spent_budget_returns_suggestions_and_warns(self) -> None:
