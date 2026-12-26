@@ -6,6 +6,7 @@ import {
   buildCampus,
   buildEnquiry,
   buildLead,
+  buildSchoolClass,
   emptyFunnelRequests,
   schoolOrganizationModule,
 } from "@/mocks";
@@ -29,12 +30,17 @@ const FUNNEL_PERMISSIONS = [
   "admissions.lead.create",
   "admissions.lead.update",
   "admissions.lead.convert",
+  "admissions.campaign.view",
+  "admissions.application.view",
+  "admissions.application.create",
+  "admissions.application.update",
 ] as const;
 
 const organization = () =>
   schoolOrganizationModule({
     campuses: [buildCampus({ id: ORG_IDS.mainCampus, name: "Main Campus" })],
     houses: [],
+    classes: [buildSchoolClass({ id: ORG_IDS.grade1, name: "Grade 1" })],
   });
 
 test.describe("admissions funnel", () => {
@@ -149,5 +155,69 @@ test.describe("admissions funnel", () => {
     expect(received.leadConverts).toEqual([
       { admission_campaign_id: campaign.id, campus_id: ORG_IDS.mainCampus },
     ]);
+  });
+
+  test("staff enter an application, complete it and submit it", async ({
+    page,
+    mockApi,
+    signedIn: _signedIn,
+    admissionApplicationsPage: applicationsPage,
+  }) => {
+    const campaign = buildCampaign({
+      name: "Admissions 2027",
+      campus_id: ORG_IDS.mainCampus,
+      form_schema: {
+        fields: [
+          { key: "previous_school", label: "Previous school", type: "text", required: true },
+        ],
+      },
+    });
+    const applicationId = uuid();
+    const received = emptyFunnelRequests();
+    mockApi.use(
+      organization(),
+      admissionsFunnelModule({ campaigns: [campaign], applicationId, received }),
+    );
+    await applicationsPage.goto();
+
+    await applicationsPage.action("New application").click();
+    const entry = applicationsPage.dialog("New application");
+    await applicationsPage.chooseOption(
+      applicationsPage.dialogSelect(entry, "Campaign"),
+      "Admissions 2027",
+    );
+    await applicationsPage.chooseOption(applicationsPage.dialogSelect(entry, "Class"), "Grade 1");
+    await entry.getByLabel("Applicant name", { exact: true }).fill("Ali Raza");
+    await entry.getByLabel("Date of birth", { exact: true }).fill("2019-04-01");
+    await entry.getByLabel("Guardian name", { exact: true }).fill("Sara Raza");
+    await entry.getByLabel("Guardian phone", { exact: true }).fill("0300 1234567");
+    await entry.getByRole("button", { name: "Save draft", exact: true }).click();
+
+    await expect(page).toHaveURL(new RegExp(`/admissions/applications/${applicationId}$`));
+    expect(received.applicationCreates).toEqual([
+      {
+        admission_campaign_id: campaign.id,
+        class_id: ORG_IDS.grade1,
+        applicant_name: "Ali Raza",
+        applicant_dob: "2019-04-01",
+        applicant_gender: "",
+        guardian_name: "Sara Raza",
+        guardian_phone: "0300 1234567",
+        guardian_email: "",
+        form_data: {},
+      },
+    ]);
+
+    await applicationsPage.action("Edit").click();
+    const edit = applicationsPage.dialog("Edit application");
+    await edit.getByLabel("Previous school", { exact: true }).fill("Little Stars");
+    await edit.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(edit).toBeHidden();
+    expect(received.applicationUpdates).toEqual([
+      { form_data: { previous_school: "Little Stars" } },
+    ]);
+
+    await applicationsPage.action("Submit application").click();
+    await expect(applicationsPage.action("Start review")).toBeVisible();
   });
 });

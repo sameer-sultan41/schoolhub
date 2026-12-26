@@ -58,3 +58,4 @@ export type {
   StaffHistoryEventKind,
   StaffHistoryReportRow,
 } from "./modules/staff-history";
+export type { AssignableRole, StaffRole } from "./modules/staff-roles";

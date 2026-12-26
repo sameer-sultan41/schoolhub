@@ -35,6 +35,10 @@ export const ADMISSION_FORM_FIELD_KEY = new RegExp(`^[a-z][a-z0-9_]{0,${FORM_FIE
 export const TEXT_ANSWER_MAX = 150;
 export const TEXTAREA_ANSWER_MAX = 500;
 
+/** A yes/no answer as the form's select holds it. */
+export const FORM_ANSWER_TRUE = "true";
+export const FORM_ANSWER_FALSE = "false";
+
 /** One field of a campaign's form, as the API stores it. */
 export interface FormSchemaField {
   key: string;
