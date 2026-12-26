@@ -34,3 +34,10 @@ export type RouteUpdateInput = Partial<RouteInput>;
 
 /** `:allocate`: null clears a slot, one left out stays as it is. */
 export type AllocateRouteInput = ApiSchemas["AllocateRoute"];
+
+/** One run of a route on a day. */
+export type TripShift = ApiSchemas["TripShiftEnum"];
+export type RouteManifest = ApiSchemas["Manifest"];
+export type RouteDelayReason = ApiSchemas["RouteDelayReasonEnum"];
+export type ReportDelayInput = ApiSchemas["ReportDelay"];
+export type DelayReported = ApiSchemas["DelayReported"];

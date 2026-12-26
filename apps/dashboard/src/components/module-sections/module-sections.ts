@@ -13,6 +13,9 @@ export interface ModuleSection {
   menuTitle: string;
   /** The key that shows this section; a list means any one of them will do. */
   permission: PermissionKey | readonly PermissionKey[];
+  /** Holders of any of these keys don't see the section, even with `permission`: a "my own" screen
+   * has nothing of theirs to show to someone who sees everything. */
+  hiddenFromHolders?: readonly PermissionKey[];
 }
 
 function sectionKeys(section: ModuleSection): readonly PermissionKey[] {
@@ -24,7 +27,11 @@ export function permittedSections<T extends ModuleSection>(
   sections: readonly T[],
   user: AuthenticatedUser | undefined,
 ): readonly T[] {
-  return sections.filter((section) => hasAnyPermission(user, sectionKeys(section)));
+  return sections.filter(
+    (section) =>
+      hasAnyPermission(user, sectionKeys(section)) &&
+      !hasAnyPermission(user, section.hiddenFromHolders ?? []),
+  );
 }
 
 /** The sidebar children for a module's sections, gated on the same keys as the tabs. */
@@ -33,5 +40,6 @@ export function sectionMenuItems(sections: readonly ModuleSection[]): MenuItem[]
     title: section.menuTitle,
     path: section.href,
     permission: section.permission,
+    ...(section.hiddenFromHolders ? { hiddenFromHolders: section.hiddenFromHolders } : {}),
   }));
 }

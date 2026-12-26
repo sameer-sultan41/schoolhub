@@ -1,4 +1,4 @@
-import { addIsoDays, expiryState, expiryWarningLimit } from "../transport";
+import { addIsoDays, expiryState, expiryWarningLimit, isBlankOrMonth } from "../transport";
 
 describe("transport expiry dates", () => {
   const today = "2026-12-25";
@@ -14,4 +14,14 @@ describe("transport expiry dates", () => {
     expect(expiryState("2027-01-24", today)).toBe("due");
     expect(expiryState("2027-01-25", today)).toBe("valid");
   });
+});
+
+it.each([
+  ["", true],
+  ["2026-10", true],
+  ["2026-13", false],
+  ["2026-1", false],
+  ["October 2026", false],
+])("takes %p as a month or a blank: %p", (value, expected) => {
+  expect(isBlankOrMonth(value)).toBe(expected);
 });

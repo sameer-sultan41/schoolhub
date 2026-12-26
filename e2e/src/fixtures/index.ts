@@ -36,6 +36,7 @@ import {
   ExamSchedulePage,
   ExamsPage,
   FeeCounterPage,
+  FeeChargesPage,
   FeeGrantsPage,
   FeeInvoicesPage,
   FeeExpensesPage,
@@ -108,6 +109,10 @@ import {
   TimetableRoomsPage,
   TimetableSubstitutionsPage,
   TransportDriversPage,
+  TransportMaintenancePage,
+  TransportMyRoutePage,
+  TransportReportsPage,
+  TransportRidersPage,
   TransportRoutesPage,
   TransportVehiclesPage,
   VerifyPage,
@@ -246,6 +251,7 @@ export interface E2EFixtures {
   examReportsPage: ExamReportsPage;
   gradingScalesPage: GradingScalesPage;
   feeCounterPage: FeeCounterPage;
+  feeChargesPage: FeeChargesPage;
   feeGrantsPage: FeeGrantsPage;
   feeInvoicesPage: FeeInvoicesPage;
   feeExpensesPage: FeeExpensesPage;
@@ -258,6 +264,10 @@ export interface E2EFixtures {
   websitePagesPage: WebsitePagesPage;
   websiteSitePage: WebsiteSitePage;
   transportDriversPage: TransportDriversPage;
+  transportMaintenancePage: TransportMaintenancePage;
+  transportMyRoutePage: TransportMyRoutePage;
+  transportReportsPage: TransportReportsPage;
+  transportRidersPage: TransportRidersPage;
   transportRoutesPage: TransportRoutesPage;
   transportVehiclesPage: TransportVehiclesPage;
   /**
@@ -718,12 +728,32 @@ export const test = base.extend<E2EOptions & E2EFixtures, E2EWorkerFixtures>({
     await use(new TransportDriversPage(page));
   },
 
+  transportMaintenancePage: async ({ page }, use) => {
+    await use(new TransportMaintenancePage(page));
+  },
+
+  transportMyRoutePage: async ({ page }, use) => {
+    await use(new TransportMyRoutePage(page));
+  },
+
+  transportReportsPage: async ({ page }, use) => {
+    await use(new TransportReportsPage(page));
+  },
+
+  transportRidersPage: async ({ page }, use) => {
+    await use(new TransportRidersPage(page));
+  },
+
   transportRoutesPage: async ({ page }, use) => {
     await use(new TransportRoutesPage(page));
   },
 
   transportVehiclesPage: async ({ page }, use) => {
     await use(new TransportVehiclesPage(page));
+  },
+
+  feeChargesPage: async ({ page }, use) => {
+    await use(new FeeChargesPage(page));
   },
 
   feeGrantsPage: async ({ page }, use) => {

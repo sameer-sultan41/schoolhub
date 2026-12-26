@@ -20,24 +20,28 @@ const CURRENT: AcademicSessionSummary = {
   name: "2026-27",
   status: "active",
   is_current: true,
+  end_date: "2027-03-31",
 };
 const PLANNED: AcademicSessionSummary = {
   id: "sess-planned",
   name: "2027-28",
   status: "planned",
   is_current: false,
+  end_date: "2028-03-31",
 };
 const CLOSED: AcademicSessionSummary = {
   id: "sess-closed",
   name: "2025-26",
   status: "closed",
   is_current: false,
+  end_date: "2026-03-31",
 };
 const ARCHIVED: AcademicSessionSummary = {
   id: "sess-archived",
   name: "2024-25",
   status: "archived",
   is_current: false,
+  end_date: "2025-03-31",
 };
 
 /** One client for the whole test, so a refetch reads the same cache the first fetch wrote. */

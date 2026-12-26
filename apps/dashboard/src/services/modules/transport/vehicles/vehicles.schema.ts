@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { Regex } from "@/lib/regex";
+import { isWholeNumberInRange } from "@/lib/helpers";
 import { isBlankOrDate } from "@/services/shared/transport";
 import {
   VEHICLE_CAPACITY_MAX,
@@ -25,7 +25,7 @@ export function createVehicleFormSchema(messages: VehicleFormMessages) {
       .string()
       .trim()
       .refine(
-        (value) => Regex.POSITIVE_INTEGER.test(value) && Number(value) <= VEHICLE_CAPACITY_MAX,
+        (value) => isWholeNumberInRange(value, 1, VEHICLE_CAPACITY_MAX),
         messages.capacityInvalid,
       ),
     campus_id: z.string(),

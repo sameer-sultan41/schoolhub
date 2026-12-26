@@ -1261,6 +1261,11 @@
 - **Mistake.** The uncovered-route sweep told managers about routes on weekends and holidays, and its tests would have changed result by weekday (transport PR E, caught in review).
 - **Check.** A scheduled notice about today's work skips closed days with one `working_day_map` call, by campus. Its tests set the working week, plus a holiday case and a campus-holiday case.
 
+### L258. A form select ignores an empty change, and a double-click test holds its reply
+
+- **Mistake.** The ride form set the current session at the moment the session list arrived. Radix's hidden native select did not hold that option yet, so it reported `""`, and the default was wiped. Separately, three "sent once" tests used a reply that resolved at once, so the first request had finished before the second click (PR G, first CI run).
+- **Check.** `FormSelectField` drops `""`, which no option can hold; give a raw `Select` inside a form the same guard. In a double-click test, keep the request pending until both clicks have landed (`heldReply`).
+
 ### L261. A detail route's query parameter must not share a list filter's name
 
 - **Mistake.** `GET /routes/{id}/manifest?shift=morning` answered 404 for every route that runs both shifts. `get_object()` applies the viewset's list filters, and the routes list also filters by `shift` (transport PR E, caught by CI).
@@ -1270,6 +1275,16 @@
 
 - **Mistake.** Transport's invoice run settles earlier months again in each later month's run, but it compared a ride only with the invoice of the month being settled. A ride that October's run had found no price for was billed by November's, and changing the part-month rule reopened every settled month (transport PR D review).
 - **Check.** When a run skips what an earlier run already decided, list every run that could have decided it, not only the one named after the period. Test three runs in a row with a price set between the second and third, and with a rule changed there.
+
+### L263. A page left open asks again when someone comes back to it
+
+- **Mistake.** "My route" read the riders once, when the card mounted. The app switches `refetchOnWindowFocus` off, so a driver who unlocked the phone the next morning saw yesterday's riders, and the page still offered yesterday's run (transport PR G review).
+- **Check.** For a screen about today, set `refetchOnWindowFocus: true` on every query it reads, and work out anything taken from the clock again at the same moment (`focusManager.subscribe`). Test it by dispatching `visibilitychange` and expecting a second read.
+
+### L264. A write marks every list it changes on the server
+
+- **Mistake.** An invoice run and a cancelled invoice both change student charges, and a completed vehicle job files an expense. Each reloaded only its own module, so the other list showed old rows (transport PR G review).
+- **Check.** For each write, read the service it calls and list the tables it changes. Invalidate the query module of every list that shows one of them, and assert each module in a test.
 
 ## 4. Adding a lesson
 

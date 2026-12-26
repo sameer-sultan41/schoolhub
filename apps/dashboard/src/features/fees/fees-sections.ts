@@ -4,7 +4,7 @@ import { Paths } from "@/config/paths";
 /**
  * The one list of Fees & Finance sections, in tab order: tabs, the `/fees` landing and the
  * sidebar's children all derive from it, in the final order: Invoices, Counter, Payments, Grants,
- * Structures, Expenses, Ledger, Reports. Every tab is gated on the key its screen
+ * Student charges, Structures, Expenses, Ledger, Reports. Every tab is gated on the key its screen
  * needs (Grants: either of its two read keys, as each sub-tab has its own), so a viewer lands on
  * the first screen they may open.
  */
@@ -32,6 +32,12 @@ export const FEES_SECTIONS = [
     labelKey: "nav.grants",
     menuTitle: "Grants",
     permission: ["fees.discount.view", "fees.fine.view"],
+  },
+  {
+    href: Paths.FEES_CHARGES,
+    labelKey: "nav.charges",
+    menuTitle: "Student charges",
+    permission: "fees.charge.view",
   },
   {
     href: Paths.FEES_STRUCTURES,

@@ -244,28 +244,6 @@ Plan: [`2026-12-25-transport.md`](../superpowers/plans/2026-12-25-transport.md).
   - Vehicle and crew ids resolve within what the caller may read, checked again under the lock. The row a slot already holds may always be sent back.
 - **`uncovered_reasons`** on every route says why it cannot run today, such as `no_vehicle` or `driver_on_leave`. An inactive route has none. A reader who may not open the driver's record, such as the route's own crew, gets `driver_unavailable` for every reason about the driver.
 
-### Built (PR F: dashboard fleet)
-
-`apps/dashboard/src/features/transport/`, under a Transport menu group and tab bar. Each section shows only to a holder of its `.view` key. Rider counts and assignments come with a later PR.
-
-- **`/transport/vehicles`** lists the fleet with search, sort and filters (status, type, campus, insurance or fitness due) in the URL.
-  - An insurance or fitness date is marked "Expired" after it passes and "Due soon" in the 30 days before. A retired vehicle's dates are not marked.
-  - The form uploads the registration and insurance documents. Each downloads from the row through its own route, for a viewer too.
-  - The campus select in the vehicle and route forms offers the active campuses, plus the record's own when that one is inactive.
-  - Editing a vehicle, driver, route or stop sends only the fields that changed, so it cannot undo someone else's change to another field. Save stays off until something changes.
-  - Retire asks for a confirm. A retired vehicle has no Edit or Retire button.
-- **`/transport/drivers`** registers a staff member as a driver, conductor or attendant, and edits the record. The staff member cannot be changed afterwards; a record is made inactive, never deleted.
-  - "Licence due or expired" lists active records unless a status is also chosen, as an inactive record's date is not marked.
-- **`/transport/routes`** shows each route's vehicle, seats, driver and cover: "Covered", or one badge for each of its `uncovered_reasons`. An inactive route shows no cover.
-- **`/transport/routes/{id}`** shows one route with its stops.
-  - Stops are reordered by dragging (pointer or keyboard) or with the up and down buttons. Each move sends the whole order; a refused move puts the previous order back and says why. A move button that cannot be used is `aria-disabled`, so it keeps the keyboard focus after a move.
-  - When reading the stops again fails, the ones already on screen stay.
-  - A stop's `warnings` show on its row after a save and never block one.
-  - "Allocate vehicle and crew" sends only the slots that changed, null for a cleared one. A refusal shows under the slot it names.
-  - Without `transport.route.update` there is no write control, and the list holds only the viewer's own routes.
-- **`/transport/settings`** sends only what changed. When the settings are read again, fields not being edited take the new values. The approval rule is locked without `school.settings.update`.
-- **Refusals.** A 403 on a record shared by every campus, and a 409 for a duplicate, show the server's own sentence. The client cannot tell in advance: `/auth/me` does not say which campuses a role covers.
-
 ### Built (PR C: assignments)
 
 - **Who rides is decided by dates, not `status`** (`assignments/riders.py`). A ride runs from `start_date` to the earlier of `end_date` and the session's last day. `:end` sets `ended` at once, but the student rides, and holds the seat, until `end_date`. Use `?riding_on=<date>` for a day's riders.
@@ -338,7 +316,7 @@ Plan: [`2026-12-25-transport.md`](../superpowers/plans/2026-12-25-transport.md).
   - With `repeat_months`, `next_due_on` is that many months after `performed_on`, or the last day of a shorter month. No new job is created.
 - **The expense** ([ADR-0046](../decisions/0046-module-expenses.md)). A cost above zero is submitted to finance, never approved, with the job as its source. The category, payment method and tax are then required; the category defaults to `default_expense_category_id` in `/transport-settings`. `cost` is net of tax. A finance refusal is reported on this form's fields and leaves the job open.
   - While fees-finance is off the job keeps its cost, `expense_id` stays null and the response says the cost was not sent.
-- **`/vehicle-maintenance/expense-categories`** and **`/transport-settings/expense-categories`** list the same active categories under `transport.maintenance.view` and `transport.settings.view`, because `school_admin` edits the settings without the maintenance keys.
+- **`/vehicle-maintenance/expense-categories`** and **`/transport-settings/expense-categories`** list the same active categories under `transport.maintenance.view` and `transport.settings.view`, because `school_admin` edits the settings without the maintenance keys. `meta.finance_enabled` says whether finance is on, because the list is empty both when it is off and when it has no active category.
 - **The workshop** is a supplier from the inventory register. A new one needs `module.inventory` and must be active; the one already named survives an edit. While the module is off, `supplier_id` and `supplier_name` read as null, and an edit leaves the stored workshop as it was.
 
 ### Built (PR E: notices)
@@ -384,3 +362,65 @@ The first state that applies is shown:
 | `no_fee_set` (a ride was passed over) | Shown when nothing above applies. The ride has a price now but was left out when the month was invoiced: it had no price then, or the school was not billing that month yet. A later month's run does not go back for it. Another run of the same month, or `:invoice-charges` with `through` in it, does bill it |
 | `waived` | The month was forgiven, in whole or in part, and nothing is left to bill |
 | `billed` | Invoiced in full |
+
+### Built (PR F: dashboard fleet)
+
+`apps/dashboard/src/features/transport/`, under a Transport menu group and tab bar. Each section shows only to a holder of its `.view` key.
+
+- **`/transport/vehicles`** lists the fleet with search, sort and filters (status, type, campus, insurance or fitness due) in the URL.
+  - An insurance or fitness date is marked "Expired" after it passes and "Due soon" in the 30 days before. A retired vehicle's dates are not marked.
+  - The form uploads the registration and insurance documents. Each downloads from the row through its own route, for a viewer too.
+  - The campus select in the vehicle and route forms offers the active campuses, plus the record's own when that one is inactive.
+  - Editing a vehicle, driver, route or stop sends only the fields that changed, so it cannot undo someone else's change to another field. Save stays off until something changes.
+  - Retire asks for a confirm. A retired vehicle has no Edit or Retire button.
+- **`/transport/drivers`** registers a staff member as a driver, conductor or attendant, and edits the record. The staff member cannot be changed afterwards; a record is made inactive, never deleted.
+  - "Licence due or expired" lists active records unless a status is also chosen, as an inactive record's date is not marked.
+- **`/transport/routes`** shows each route's vehicle, seats taken (`rider_count` of its vehicle's capacity, or the count alone with no vehicle), driver and cover: "Covered", or one badge for each of its `uncovered_reasons`. An inactive route shows no cover.
+- **`/transport/routes/{id}`** shows one route with its stops.
+  - Stops are reordered by dragging (pointer or keyboard) or with the up and down buttons. Each move sends the whole order; a refused move puts the previous order back and says why. A move button that cannot be used is `aria-disabled`, so it keeps the keyboard focus after a move.
+  - When reading the stops again fails, the ones already on screen stay.
+  - A stop's `warnings` show on its row after a save and never block one.
+  - "Allocate vehicle and crew" sends only the slots that changed, null for a cleared one. A refusal shows under the slot it names.
+  - Without `transport.route.update` there is no write control, and the list holds only the viewer's own routes.
+- **`/transport/settings`** sends only what changed. When the settings are read again, fields not being edited take the new values. The approval rule is locked without `school.settings.update`.
+- **Refusals.** A 403 on a record shared by every campus, and a 409 for a duplicate, show the server's own sentence. The client cannot tell in advance: `/auth/me` does not say which campuses a role covers.
+
+### Built (PR G: dashboard riders)
+
+**`/transport/assignments`** ("Riders", `apps/dashboard/src/features/transport/assignments/`) opens to a holder of `transport.assignment.view`.
+
+- **The list shows who rides today** (`riding_on`), not `status=active`, so a student whose last day is still to come stays on it, marked "Ending". The Show filter gives the requests, one status, or everything. It also filters by session and, for a holder of `transport.route.view`, by route.
+- **Assign student** picks the student, session, route, stops and first day.
+  - Each route shows its seats left. A full one can still be picked, because the count is its busiest day; the server's refusal shows under the route.
+  - The monthly fee is the pickup stop's, else the route's, else "no fee set".
+- **Change route** sends `replace: true`. The form says whether the current ride ends the day before, or continues until the request is approved, and that a request still waiting is rejected. Changing a request that replaces a ride says what happens to both.
+  - Without `transport.settings.view` this form, Assign and Bulk assign say that it depends on whether the school approves rides.
+- **End** warns that days already invoiced are not credited automatically. **Delete** says it is only for a ride entered by mistake.
+  - Both stay on a ride of a closed or archived session, which the server still ends and deletes. Only "Change route" is hidden there.
+  - The last day offered is today, or the session's last day once that has passed. From then on an open ride is marked "Ended".
+- **Bulk assign** lists the active students of a class or section, at most 100 at a time. With no current session it asks for one first. It then shows a result for each student, with the reason in the viewer's language.
+- **Requests to approve** sits above the list for a holder of `transport.assignment.approve`, oldest first. It shows while approval is on, and after it is switched off until no request is left.
+  - The viewer's own request has no Approve or Reject button.
+  - When the first day asked for has passed, the confirm says that the ride starts today.
+  - A school admin holds no route key, so the page never asks the API for routes on their behalf. A school owner holds every key, and gets the queue and the ride controls together.
+- **Added to the plan while building:** the "Seats taken" column on the routes list; a second button beside "Assign student" (`extraActions` on the shared `SectionToolbar`, as the library's catalogue); label, description and error props on the shared `StudentPicker`, for screen readers; and the queue staying until its last request is decided, after approval is switched off.
+
+### Built (PR G: dashboard operations)
+
+- **`/transport/my-route`** ("My route") is where a driver or attendant lands. It shows to a holder of `transport.route.view` who holds neither `transport.route.update` nor `transport.report.view`, because those see every route.
+  - Each route they run has its cover, its vehicle and today's riders in stop order, with a link that dials the emergency contact. A route with two runs has a Morning/Afternoon choice; it opens on the next one.
+  - The date is left out of the request, so the server uses the school's own today. The run and the phone numbers are never put in the URL.
+  - Coming back to a page left open reads the routes and riders again. The run follows the clock, unless one was picked that day.
+  - When a refresh loses the connection, the riders already on screen stay.
+- **Report delay** (`transport.trip-alert.create`) asks the run, the minutes and the reason. One `Idempotency-Key` covers double taps and retries. When nobody rides, it says that no message was sent.
+- **The route page** has a riders PDF for each run, for anyone who may open the route, and Report delay for a holder of its key. A transport manager reports a delay from here.
+- **`/transport/maintenance`** (`transport.maintenance.view`) lists the work on every vehicle, by vehicle, campus, type, status, due date and the dates it was done. "Due within 30 days or late" (`due_by`) leaves out work that was done again since, and retired vehicles.
+  - An open job can be edited, started, completed or cancelled. Completed work allows one change: its odometer reading.
+  - Complete asks for the tax, payment method and expense category only when there is a cost and finance is on. It then says whether the cost went to finance.
+  - With finance off, the cost is kept on the job and the form says so. With finance on but no active expense category, finance would refuse any cost, so the form asks for a category to be added there first and takes no cost until then. Completing without a cost still works.
+  - The workshop field shows to a holder of `inventory.supplier.view` while inventory is on.
+- **`/transport/reports/{kind}`** (`transport.report.view`) has the four reports of §13. The fleet register and route use run at once; the two with dates wait for Run report. Exports need `transport.report.export` and download through their own route.
+  - Billing reconciliation explains each state on the page, including the three causes of "No fee set".
+- **`/transport/settings`** also takes the first month transport is billed and the default expense category for maintenance.
+- **Student charges** are under Fees: [`fees-finance.md`](fees-finance.md) §20 "Built (staff dashboard: student charges)".
+- **Tests.** Jest beside each feature; mocked `e2e/tests/dashboard/transport-operations.spec.ts`, with My route at 360 px.

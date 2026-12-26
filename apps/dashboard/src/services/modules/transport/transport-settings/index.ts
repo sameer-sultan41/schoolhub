@@ -1,4 +1,5 @@
 import {
+  fetchSettingsExpenseCategories,
   fetchTransportFeeHeads,
   fetchTransportSettings,
   updateTransportSettings,
@@ -8,8 +9,11 @@ export const TransportSettingsService = {
   fetchTransportSettings,
   updateTransportSettings,
   fetchTransportFeeHeads,
+  fetchSettingsExpenseCategories,
 };
 export type {
+  TransportExpenseCategories,
+  TransportExpenseCategory,
   TransportFeeHead,
   TransportPartMonth,
   TransportSettings,

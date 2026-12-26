@@ -7,10 +7,34 @@ import { renderWithProviders } from "@/test-utils";
 import { SessionPicker } from "../session-picker";
 
 const SESSIONS: AcademicSessionSummary[] = [
-  { id: "sess-current", name: "2026-27", status: "active", is_current: true },
-  { id: "sess-planned", name: "2027-28", status: "planned", is_current: false },
-  { id: "sess-closed", name: "2025-26", status: "closed", is_current: false },
-  { id: "sess-archived", name: "2024-25", status: "archived", is_current: false },
+  {
+    id: "sess-current",
+    name: "2026-27",
+    status: "active",
+    is_current: true,
+    end_date: "2027-03-31",
+  },
+  {
+    id: "sess-planned",
+    name: "2027-28",
+    status: "planned",
+    is_current: false,
+    end_date: "2028-03-31",
+  },
+  {
+    id: "sess-closed",
+    name: "2025-26",
+    status: "closed",
+    is_current: false,
+    end_date: "2026-03-31",
+  },
+  {
+    id: "sess-archived",
+    name: "2024-25",
+    status: "archived",
+    is_current: false,
+    end_date: "2025-03-31",
+  },
 ];
 
 async function openPicker() {

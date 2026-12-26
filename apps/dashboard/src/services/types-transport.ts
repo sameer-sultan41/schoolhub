@@ -4,6 +4,17 @@
  */
 
 export type {
+  AssignmentRecord,
+  AssignmentsQuery,
+  AssignmentStatus,
+  AssignTransportInput,
+  BulkAssignInput,
+  BulkAssignOutcome,
+  BulkAssignRefusal,
+  BulkAssignResult,
+  RideState,
+} from "./modules/transport/assignments";
+export type {
   DriverCreateInput,
   DriverRecord,
   DriversQuery,
@@ -11,6 +22,28 @@ export type {
   TransportActiveStatus,
   TransportRole,
 } from "./modules/transport/drivers";
+export type {
+  CompleteMaintenanceInput,
+  MaintenanceCreateInput,
+  MaintenanceQuery,
+  MaintenanceRecord,
+  MaintenanceStatus,
+  MaintenanceType,
+  MaintenanceUpdateInput,
+} from "./modules/transport/maintenance";
+export type {
+  InlineTransportReport,
+  NoFeeReason,
+  ReconciliationState,
+  TransportReportFields,
+  TransportReportFormValues,
+  TransportReportKind,
+  TransportReportProblem,
+  TransportReportQuery,
+  TransportReportRow,
+  TransportReportRowOf,
+  TransportReportRun,
+} from "./modules/transport/reports";
 export type {
   RouteStopInput,
   RouteStopRecord,
@@ -24,9 +57,16 @@ export type {
   RouteShift,
   RoutesQuery,
   RouteUncoveredReason,
+  DelayReported,
+  ReportDelayInput,
+  RouteDelayReason,
+  RouteManifest,
   RouteUpdateInput,
+  TripShift,
 } from "./modules/transport/routes";
 export type {
+  TransportExpenseCategories,
+  TransportExpenseCategory,
   TransportFeeHead,
   TransportPartMonth,
   TransportSettings,

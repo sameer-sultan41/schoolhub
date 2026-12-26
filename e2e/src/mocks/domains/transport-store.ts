@@ -7,6 +7,7 @@ export type VehicleRecord = Mutable<ApiSchemas["Vehicle"]>;
 export type DriverRecord = Mutable<ApiSchemas["Driver"]>;
 export type RouteRecord = Mutable<ApiSchemas["Route"]>;
 export type RouteStopRecord = Mutable<ApiSchemas["RouteStop"]>;
+export type ManifestRow = ApiSchemas["ManifestRow"];
 
 /** The transport services' own sentences, copied verbatim (L5). */
 export const TRANSPORT_MESSAGES = {
@@ -17,6 +18,7 @@ export const TRANSPORT_MESSAGES = {
   vehicleNotActive: "Only an active vehicle can run a route.",
   driverRole: "Only someone registered as a driver can drive a route.",
   samePerson: "The attendant and the driver must be two people.",
+  inactiveRoute: "An inactive route is not running.",
   wrongStopList: "List every stop of this route exactly once.",
 } as const;
 
@@ -82,6 +84,7 @@ export function buildRoute(overrides: Partial<RouteRecord> = {}): RouteRecord {
     vehicle_id: null,
     vehicle_registration_no: null,
     vehicle_capacity: null,
+    rider_count: 0,
     driver_id: null,
     driver_name: null,
     attendant_id: null,
@@ -125,6 +128,8 @@ export interface TransportOptions {
   /** The caller is this staff member and manages no route: they read only the routes they drive
    * or attend. */
   crewStaffId?: string;
+  /** Who rides each route today, by route id. */
+  manifests?: Record<string, ManifestRow[]>;
   /** The staff member behind each `staff_id` a create may name. */
   staffNames?: Record<string, string>;
 }
@@ -137,6 +142,7 @@ export class TransportStore {
   readonly onLeave: string[];
   readonly campusScoped: boolean;
   readonly crewStaffId: string | undefined;
+  readonly manifests: Record<string, ManifestRow[]>;
   readonly staffNames: Record<string, string>;
 
   constructor(options: TransportOptions = {}) {
@@ -147,6 +153,7 @@ export class TransportStore {
     this.onLeave = options.onLeave ?? [];
     this.campusScoped = options.campusScoped ?? false;
     this.crewStaffId = options.crewStaffId;
+    this.manifests = options.manifests ?? {};
     this.staffNames = options.staffNames ?? {};
   }
 
