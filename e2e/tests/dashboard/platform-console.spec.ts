@@ -73,6 +73,8 @@ test.describe("platform console", () => {
     await consolePage.field("Subdomain").fill("lakeside");
     await consolePage.field("Contact name").fill("Sara Malik");
     await consolePage.field("Contact email").fill("sara@lakeside.test");
+    await consolePage.field("Timezone").fill("Asia/Karachi");
+    await consolePage.field("Currency").fill("PKR");
     await consolePage.dialog.getByRole("button", { name: "Create school" }).click();
 
     await expect(consolePage.row("Lakeside School").getByText("Provisioning")).toBeVisible();

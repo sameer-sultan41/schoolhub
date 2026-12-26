@@ -17,6 +17,7 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 from rest_framework import serializers
 
+from apps.examinations.services import ensure_default_grading_scale
 from apps.fees_finance.services import ensure_system_accounts
 from apps.platform_admin.constants import RESERVED_SLUGS, SLUG_PATTERN, TENANT_EXPORT_JOB_TYPE
 from apps.platform_admin.plans.services import subscribable_plan
@@ -24,6 +25,7 @@ from apps.platform_admin.plans.services import subscribable_plan
 # A module reference, not its names: it imports this module back (`NoLiveSubscription`).
 from apps.platform_admin.subscriptions import services as subscription_services
 from apps.platform_admin.tenants import lifecycle
+from apps.school_organization.school_settings.currency import assert_currency_can_change
 from core.api.exceptions import CodedAPIException, DomainRuleViolation
 from core.jobs.models import BackgroundJob, JobStatus
 from core.rbac.cache import evict_rbac_caches
@@ -50,7 +52,15 @@ TRIAL_END_REQUIRED = "A trial end is required to reinstate a school on a trial."
 _SLUG = re.compile(SLUG_PATTERN)
 
 # The fields `PATCH /platform/tenants/{id}` may change.
-EDITABLE_FIELDS = ("name", "slug", "contact_name", "contact_email", "contact_phone")
+EDITABLE_FIELDS = (
+    "name",
+    "slug",
+    "contact_name",
+    "contact_email",
+    "contact_phone",
+    "timezone",
+    "currency",
+)
 
 
 class NoLiveSubscription(CodedAPIException):
@@ -94,6 +104,8 @@ def create_tenant(
     slug: str,
     contact_name: str,
     contact_email: str,
+    timezone: str,
+    currency: str,
     contact_phone: str = "",
     actor_id: uuid.UUID | None,
 ) -> Tenant:
@@ -114,6 +126,8 @@ def create_tenant(
                 contact_name=contact_name,
                 contact_email=contact_email,
                 contact_phone=contact_phone,
+                timezone=timezone,
+                currency=currency,
                 created_by=actor_id,
                 updated_by=actor_id,
             )
@@ -124,8 +138,12 @@ def create_tenant(
 
 @transaction.atomic
 def update_tenant(tenant: Tenant, *, data: dict, actor_id: uuid.UUID | None) -> Tenant:
-    """Change the editable fields in ``data``. The slug is frozen once provisioned (§11)."""
-    locked = Tenant.objects.select_for_update().get(pk=tenant.pk)
+    """Change the editable fields in ``data``. The slug is frozen once provisioned (§11), and the
+    currency once the school has recorded amounts (ADR-0062).
+
+    ``no_key``, as in `update_school_settings`, which writes the currency too.
+    """
+    locked = Tenant.objects.select_for_update(no_key=True).get(pk=tenant.pk)
     slug = data.get("slug")
     if slug is not None and slug != locked.slug:
         if locked.status != S.PROVISIONING:
@@ -133,6 +151,9 @@ def update_tenant(tenant: Tenant, *, data: dict, actor_id: uuid.UUID | None) -> 
         errors = slug_errors(slug, tenant=locked)
         if errors:
             raise serializers.ValidationError({"slug": errors})
+    if "currency" in data:
+        with tenant_context(locked.pk):
+            assert_currency_can_change(current=locked.currency, new=data["currency"])
     fields = [field for field in EDITABLE_FIELDS if field in data]
     for field in fields:
         setattr(locked, field, data[field])
@@ -154,6 +175,8 @@ def provision_tenant(
     - creates its `TenantSettings` row and its system ledger accounts
       (`fees_finance.services.ensure_system_accounts`), so its first fee head has an
       income account to map to;
+    - creates the default grading scale
+      (`examinations.services.ensure_default_grading_scale`), so its first exam has one;
     - creates the owner's account from the contact details (inactive, no password), gives
       it the shared `school_owner` default role, and invites it (`InvitationKind.OWNER`,
       emailed once this commits, linking to the school's own dashboard host);
@@ -178,6 +201,7 @@ def provision_tenant(
     with tenant_context(locked.pk):
         TenantSettings.objects.get_or_create(tenant=locked)
         ensure_system_accounts(tenant_id=locked.pk)
+        ensure_default_grading_scale(tenant_id=locked.pk, actor_id=actor_id)
         owner = _create_owner(locked)
         create_invitation(user=owner, kind=InvitationKind.OWNER, actor_id=actor_id)
 

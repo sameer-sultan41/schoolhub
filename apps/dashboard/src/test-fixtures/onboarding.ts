@@ -7,16 +7,29 @@ export const ONBOARDING_STEP_KEYS: readonly OnboardingStepKey[] = [
   "academic_session",
   "classes",
   "subjects",
+  "curriculum",
+  "grading_scale",
+  "periods",
+  "fee_heads",
   "fee_structures",
+  "leave_types",
   "staff_invites",
   "students",
+  "guardians",
   "go_live",
 ];
 
-const SKIPPABLE: ReadonlySet<OnboardingStepKey> = new Set([
+/** The steps the server lets a school skip. */
+export const SKIPPABLE_STEP_KEYS: ReadonlySet<OnboardingStepKey> = new Set([
+  "curriculum",
+  "grading_scale",
+  "periods",
+  "fee_heads",
   "fee_structures",
+  "leave_types",
   "staff_invites",
   "students",
+  "guardians",
 ]);
 /** The steps the server answers without a count. */
 const UNCOUNTED: ReadonlySet<OnboardingStepKey> = new Set(["profile", "go_live"]);
@@ -31,7 +44,7 @@ export function onboardingStep(
     key,
     done,
     skipped: false,
-    skippable: SKIPPABLE.has(key),
+    skippable: SKIPPABLE_STEP_KEYS.has(key),
     ...(UNCOUNTED.has(key) ? {} : { count: done ? 1 : 0 }),
     ...overrides,
   };

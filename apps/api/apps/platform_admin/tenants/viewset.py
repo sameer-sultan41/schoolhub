@@ -94,7 +94,7 @@ class TenantDetailViewSet(PlatformTenantNestedMixin, PlatformViewSet):
         return Response(TenantSerializer(request.tenant).data)
 
     @extend_schema(
-        summary="Edit a school's name and contact; its slug only while provisioning",
+        summary="Edit a school's details; its slug only while provisioning",
         request=TenantUpdateSerializer,
         responses={200: TenantSerializer},
     )

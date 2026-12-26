@@ -2,16 +2,13 @@
 
 from __future__ import annotations
 
-import re
-
 from rest_framework import serializers
 
 from apps.platform_admin.constants import QUOTA_METRICS
 from apps.platform_admin.models import Plan
 from apps.platform_admin.plans.services import CODE_FROZEN
+from core.money.currencies import is_iso_currency
 from core.tenancy.features import registry as feature_registry
-
-_CURRENCY = re.compile(r"^[A-Z]{3}$")
 
 
 class LimitsField(serializers.DictField):
@@ -115,6 +112,6 @@ class PlanWriteSerializer(serializers.ModelSerializer):
         return value
 
     def validate_currency(self, value: str) -> str:
-        if not _CURRENCY.match(value):
-            raise serializers.ValidationError("Use a three-letter ISO 4217 code, e.g. PKR.")
+        if not is_iso_currency(value):
+            raise serializers.ValidationError("Use an ISO 4217 code in capitals, e.g. PKR.")
         return value

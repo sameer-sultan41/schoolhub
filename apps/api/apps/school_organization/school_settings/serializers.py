@@ -6,7 +6,7 @@ import re
 
 from rest_framework import serializers
 
-from apps.school_organization import services
+from apps.school_organization.fields import CurrencyField, TimezoneField
 
 # A colour in data is a hex string, never a class name (the `TenantBranding` contract in
 # `packages/types/src/tenant.ts`): the dashboard and the website both read it as CSS.
@@ -47,9 +47,12 @@ class SchoolSettingsUpdateSerializer(serializers.Serializer):
     branding = serializers.JSONField(
         required=False, help_text="Merged into the stored branding, key by key."
     )
-    timezone = serializers.CharField(max_length=64, required=False)
+    timezone = TimezoneField(required=False)
     locale = serializers.CharField(max_length=10, required=False)
-    currency = serializers.CharField(min_length=3, max_length=3, required=False)
+    currency = CurrencyField(
+        required=False,
+        help_text="ISO 4217. Fixed (422) once the school has recorded amounts.",
+    )
 
     def validate_branding(self, value: object) -> dict:
         if not isinstance(value, dict):
@@ -60,14 +63,3 @@ class SchoolSettingsUpdateSerializer(serializers.Serializer):
                 {"primary_color": "Enter a hex colour such as #1E88E5."}
             )
         return value
-
-    def validate_timezone(self, value: str) -> str:
-        if not services.is_valid_timezone(value):
-            raise serializers.ValidationError(f"'{value}' is not a valid IANA timezone.")
-        return value
-
-    def validate_currency(self, value: str) -> str:
-        # ISO 4217 alphabetic codes only; no country is assumed for the tenant (§11).
-        if not value.isalpha():
-            raise serializers.ValidationError("currency must be a 3-letter ISO 4217 code.")
-        return value.upper()

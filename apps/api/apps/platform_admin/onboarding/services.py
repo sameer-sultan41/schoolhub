@@ -7,7 +7,8 @@ again, and the wizard resumes wherever the data says it is. Only what no row rec
 and when the checklist was first found complete.
 
 Other apps' models are read here (ADR-0013 allows reads); the session rule reuses
-`term_coverage_errors` through school-organization's entry point.
+`term_coverage_errors`, and the grading scale rule `usable_scale_count`, through their own
+modules' services.
 """
 
 from __future__ import annotations
@@ -17,20 +18,29 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from django.db import models
-from django.db.models import Func, JSONField, Q, Value
+from django.db.models import Count, Func, JSONField, Q, Value
 from django.db.models.fields.json import KT
 from django.utils import timezone
 
-from apps.fees_finance.models import FeeStructure, FeeStructureStatus
+from apps.attendance.models import LeaveAppliesTo, LeaveType
+from apps.examinations.services import usable_scale_count
+from apps.fees_finance.models import FeeHead, FeeStructure, FeeStructureStatus
 from apps.school_organization.models import (
     AcademicSession,
     Campus,
     Class,
+    ClassSubject,
     SessionStatus,
     Subject,
 )
 from apps.school_organization.services import lock_settings_row, term_coverage_errors
-from apps.student_management.models import Student
+from apps.student_management.models import (
+    EnrollmentStatus,
+    Student,
+    StudentEnrollment,
+    StudentGuardian,
+)
+from apps.timetable.models import Period
 from core.api.exceptions import DomainRuleViolation
 from core.rbac.models import Invitation, InvitationKind
 from core.tenancy.features import is_feature_enabled
@@ -38,16 +48,22 @@ from core.tenancy.models import Tenant, TenantSettings
 
 
 class OnboardingStepKey(models.TextChoices):
-    """The checklist's steps, in wizard order (fh-constraints' step table)."""
+    """The checklist's steps, in wizard order (platform-admin §16)."""
 
     PROFILE = "profile", "School profile"
     CAMPUSES = "campuses", "Campuses"
     ACADEMIC_SESSION = "academic_session", "Academic session and terms"
     CLASSES = "classes", "Classes and sections"
     SUBJECTS = "subjects", "Subjects"
+    CURRICULUM = "curriculum", "Curriculum"
+    GRADING_SCALE = "grading_scale", "Grading scale"
+    PERIODS = "periods", "Timetable periods"
+    FEE_HEADS = "fee_heads", "Fee heads"
     FEE_STRUCTURES = "fee_structures", "Fee structures"
+    LEAVE_TYPES = "leave_types", "Leave types"
     STAFF_INVITES = "staff_invites", "Staff invitations"
     STUDENTS = "students", "Students"
+    GUARDIANS = "guardians", "Parents and guardians"
     GO_LIVE = "go_live", "Go live"
 
 
@@ -83,6 +99,31 @@ def _subject_count() -> int:
     return Subject.objects.alive().filter(is_active=True).count()
 
 
+def _curriculum_count() -> int:
+    return (
+        ClassSubject.objects.alive()
+        .filter(academic_session__status__in=LIVE_SESSION_STATES)
+        .count()
+    )
+
+
+def _period_count() -> int:
+    # A break can never be scheduled, so a day of breaks alone is not a bell schedule.
+    return Period.objects.alive().filter(is_break=False).count()
+
+
+def _fee_head_count() -> int:
+    return FeeHead.objects.alive().filter(is_active=True).count()
+
+
+def _leave_type_count() -> int:
+    return (
+        LeaveType.objects.alive()
+        .filter(is_active=True, applies_to__in=(LeaveAppliesTo.STAFF, LeaveAppliesTo.BOTH))
+        .count()
+    )
+
+
 def _fee_structure_count() -> int:
     return FeeStructure.objects.alive().filter(status=FeeStructureStatus.ACTIVE).count()
 
@@ -100,8 +141,18 @@ def _staff_invite_count() -> int:
     )
 
 
-def _student_count() -> int:
-    return Student.objects.alive().count()
+def _enrolled_student_count() -> int:
+    # An imported student with no place in a section is on no roll, so is not counted.
+    enrolled = StudentEnrollment.objects.alive().filter(status=EnrollmentStatus.ACTIVE)
+    return Student.objects.alive().filter(pk__in=enrolled.values("student_id")).count()
+
+
+def _guardian_count() -> int:
+    return (
+        StudentGuardian.objects.alive()
+        .filter(student__deleted_at__isnull=True, guardian__deleted_at__isnull=True)
+        .aggregate(guardians=Count("guardian_id", distinct=True))["guardians"]
+    )
 
 
 def _profile_confirmed(stored: dict) -> bool:
@@ -117,12 +168,13 @@ class StepRule:
     """One checklist step.
 
     A counted step is done once its count is above zero and reports the count; `profile` and
-    `go_live` answer yes or no from ``done`` and carry no count.
+    `go_live` answer yes or no from ``done`` and carry no count. The step is left out unless
+    every one of ``modules`` is on for the school.
     """
 
     key: str
     skippable: bool = False
-    module: str | None = None
+    modules: tuple[str, ...] = ()
     count: Callable[[], int] | None = None
     done: Callable[[dict], bool] | None = None
 
@@ -135,19 +187,59 @@ STEPS: tuple[StepRule, ...] = (
     StepRule(OnboardingStepKey.CLASSES, count=_class_count),
     StepRule(OnboardingStepKey.SUBJECTS, count=_subject_count),
     StepRule(
+        OnboardingStepKey.CURRICULUM,
+        skippable=True,
+        modules=("module.academics",),
+        count=_curriculum_count,
+    ),
+    StepRule(
+        OnboardingStepKey.GRADING_SCALE,
+        skippable=True,
+        modules=("module.examinations",),
+        count=usable_scale_count,
+    ),
+    StepRule(
+        OnboardingStepKey.PERIODS,
+        skippable=True,
+        modules=("module.timetable",),
+        count=_period_count,
+    ),
+    StepRule(
+        OnboardingStepKey.FEE_HEADS,
+        skippable=True,
+        modules=("module.fees_finance",),
+        count=_fee_head_count,
+    ),
+    StepRule(
         OnboardingStepKey.FEE_STRUCTURES,
         skippable=True,
-        module="module.fees_finance",
+        modules=("module.fees_finance",),
         count=_fee_structure_count,
+    ),
+    StepRule(
+        OnboardingStepKey.LEAVE_TYPES,
+        skippable=True,
+        # The leave types screen is HR's, and HR leave needs both.
+        modules=("module.hr", "module.attendance"),
+        count=_leave_type_count,
     ),
     StepRule(
         OnboardingStepKey.STAFF_INVITES,
         skippable=True,
-        module="module.staff",
+        modules=("module.staff",),
         count=_staff_invite_count,
     ),
     StepRule(
-        OnboardingStepKey.STUDENTS, skippable=True, module="module.students", count=_student_count
+        OnboardingStepKey.STUDENTS,
+        skippable=True,
+        modules=("module.students",),
+        count=_enrolled_student_count,
+    ),
+    StepRule(
+        OnboardingStepKey.GUARDIANS,
+        skippable=True,
+        modules=("module.students",),
+        count=_guardian_count,
     ),
     StepRule(OnboardingStepKey.GO_LIVE, done=_session_active),
 )
@@ -211,7 +303,7 @@ def onboarding_progress(tenant: Tenant) -> dict:
     steps = [
         _step_state(rule, stored, skipped)
         for rule in STEPS
-        if rule.module is None or is_feature_enabled(rule.module, tenant_id=tenant.pk)
+        if all(is_feature_enabled(module, tenant_id=tenant.pk) for module in rule.modules)
     ]
     completed = all(step["done"] or step["skipped"] for step in steps)
     completed_at = stored.get(COMPLETED_AT)

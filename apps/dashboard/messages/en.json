@@ -664,7 +664,7 @@
       "saved": "School profile saved.",
       "removeLogo": "Remove logo",
       "primaryColorHint": "Leave blank to use the default theme colour.",
-      "currencyHint": "A three-letter ISO 4217 code, e.g. PKR.",
+      "currencyHint": "A three-letter ISO 4217 code, e.g. PKR. It can't change once the school has recorded an amount, and fees already set up aren't converted.",
       "currencyInvalid": "Enter a three-letter currency code.",
       "fields": {
         "name": "School name",
@@ -11042,17 +11042,41 @@
         "title": "Subjects",
         "description": "Add the subjects you teach."
       },
+      "curriculum": {
+        "title": "Curriculum",
+        "description": "Choose the subjects each class studies this year. You can skip this and do it later."
+      },
+      "grading_scale": {
+        "title": "Grading scale",
+        "description": "Check the scale your exams grade with. A new school starts with a standard letter scale, which you can edit or replace."
+      },
+      "periods": {
+        "title": "Timetable periods",
+        "description": "Add the periods of your school day. You can skip this and do it later."
+      },
+      "fee_heads": {
+        "title": "Fee heads",
+        "description": "Add the kinds of fee you charge, such as tuition. You can skip this and do it later."
+      },
       "fee_structures": {
         "title": "Fee structures",
         "description": "Set up and activate at least one fee structure. You can skip this and do it later."
+      },
+      "leave_types": {
+        "title": "Leave types",
+        "description": "Add the kinds of leave your staff can take. You can skip this and do it later."
       },
       "staff_invites": {
         "title": "Invite staff",
         "description": "Invite your staff so they can sign in. You can skip this and do it later."
       },
       "students": {
-        "title": "Import students",
-        "description": "Import your students from a spreadsheet. You can skip this and do it later."
+        "title": "Students",
+        "description": "Import your students from a spreadsheet, then open each one to add a parent and an emergency contact and enroll them in a section. This step is done once a student is enrolled. You can skip this and do it later."
+      },
+      "guardians": {
+        "title": "Parents and guardians",
+        "description": "Link a parent or guardian to each student. You can skip this and do it later."
       },
       "go_live": {
         "title": "Go live",
@@ -11068,7 +11092,13 @@
       "next": "Next step",
       "openFeeStructures": "Open fee structures",
       "openStaff": "Open staff",
-      "openStudentImport": "Import students"
+      "openStudentImport": "Import students",
+      "openCurriculum": "Open curriculum",
+      "openGradingScales": "Open grading scales",
+      "openPeriods": "Open periods",
+      "openFeeHeads": "Open fee heads",
+      "openLeaveTypes": "Open leave types",
+      "openStudents": "Open students"
     },
     "toasts": {
       "confirmed": "Profile confirmed",
@@ -11180,7 +11210,12 @@
         "contactEmailHint": "Provisioning invites the school's owner here.",
         "contactPhone": "Contact phone",
         "created": "{name} created.",
-        "saved": "{name} saved."
+        "saved": "{name} saved.",
+        "timezone": "Timezone",
+        "timezoneHint": "An IANA name, such as Asia/Karachi. It decides what \"today\" is for the school.",
+        "timezoneEditHint": "An IANA name, such as Asia/Karachi. Changing it moves what \"today\" is and the times shown; dates already recorded stay as they are.",
+        "currency": "Currency",
+        "currencyHint": "A three-letter ISO 4217 code, such as PKR. It can't change once the school has recorded an amount, and fees already set up aren't converted."
       },
       "tabs": {
         "overview": "Overview",

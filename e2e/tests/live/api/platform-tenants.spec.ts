@@ -38,6 +38,8 @@ test.describe("platform tenants (live API)", () => {
         slug: `e2e-platform-${run}`,
         contact_name: "E2E Owner",
         contact_email: `e2e-owner-${run}@schoolhub.test`,
+        timezone: "Asia/Karachi",
+        currency: "PKR",
       },
     );
     expect(createdStatus).toBe(201);

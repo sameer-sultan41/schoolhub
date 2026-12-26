@@ -13,8 +13,11 @@ from django.utils import timezone
 from rest_framework import status
 from rest_framework_simplejwt.tokens import AccessToken
 
+from apps.examinations.models import GradingScale
+from apps.examinations.services import assert_scale_usable
 from apps.fees_finance.models import LedgerAccount
 from apps.fees_finance.services import SYSTEM_ACCOUNTS
+from apps.inventory_assets.tests.factories import purchase_order
 from apps.platform_admin.constants import RESERVED_SLUGS, TENANT_EXPORT_JOB_TYPE
 from apps.platform_admin.tests.base import (
     TENANTS_URL,
@@ -48,6 +51,8 @@ def create_body(**overrides) -> dict:
         "contact_name": "Amina Khan",
         "contact_email": "amina@crescent.test",
         "contact_phone": "+923001234567",
+        "timezone": "Asia/Karachi",
+        "currency": "PKR",
         **overrides,
     }
 
@@ -73,9 +78,34 @@ class TenantCreateTests(PlatformAPITestCase):
             (tenant.slug, tenant.contact_name, tenant.contact_email, tenant.contact_phone),
             ("crescent", "Amina Khan", "amina@crescent.test", "+923001234567"),
         )
+        self.assertEqual((tenant.timezone, tenant.currency), ("Asia/Karachi", "PKR"))
         self.assertEqual(tenant.created_by, self.operator.pk)
         row = AuditLog.objects.get(action="create", resource_id=tenant.pk)
         self.assertEqual(row.actor_id, self.operator.pk)
+
+    def test_create_asks_for_the_timezone_and_the_currency(self) -> None:
+        for field in ("timezone", "currency"):
+            with self.subTest(field=field):
+                body = create_body()
+                del body[field]
+                response = self.client.post(TENANTS_URL, body, format="json")
+                self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+                self.assertEqual(field_errors(response), {field})
+        self.assertFalse(Tenant.objects.filter(slug="crescent").exists())
+
+    def test_create_refuses_an_unknown_timezone_or_currency(self) -> None:
+        for field, value in (
+            ("timezone", "Middle/Earth"),
+            ("timezone", ""),
+            ("currency", "ABC"),
+            ("currency", "XXX"),
+        ):
+            with self.subTest(field=field, value=value):
+                response = self.client.post(
+                    TENANTS_URL, create_body(**{field: value}), format="json"
+                )
+                self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+                self.assertEqual(field_errors(response), {field})
 
     def test_create_refuses_reserved_slug(self) -> None:
         for slug in ("admin", "www", "app", "api"):
@@ -193,6 +223,34 @@ class TenantUpdateTests(PlatformAPITestCase):
         tenant.refresh_from_db()
         self.assertEqual(tenant.contact_phone, "+923009999999")
         self.assertTrue(AuditLog.objects.filter(action="update", resource_id=tenant.pk).exists())
+
+    def test_timezone_and_currency_are_editable_and_audited(self) -> None:
+        tenant = make_tenant(status=S.ACTIVE)
+
+        response = self.client.patch(
+            tenant_url(tenant), {"timezone": "Asia/Karachi", "currency": "pkr"}, format="json"
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.content)
+        tenant.refresh_from_db()
+        self.assertEqual((tenant.timezone, tenant.currency), ("Asia/Karachi", "PKR"))
+        row = AuditLog.objects.get(action="update", resource_id=tenant.pk)
+        self.assertEqual((row.before["currency"], row.after["currency"]), ("USD", "PKR"))
+
+    def test_currency_is_fixed_once_the_school_has_recorded_amounts(self) -> None:
+        tenant = make_tenant(status=S.ACTIVE)
+        purchase_order(tenant)
+
+        refused = self.client.patch(tenant_url(tenant), {"currency": "PKR"}, format="json")
+
+        self.assertEqual(refused.status_code, status.HTTP_422_UNPROCESSABLE_ENTITY)
+        self.assertEqual(field_errors(refused), {"currency"})
+        same = self.client.patch(
+            tenant_url(tenant), {"currency": "USD", "timezone": "Asia/Karachi"}, format="json"
+        )
+        self.assertEqual(same.status_code, status.HTTP_200_OK, same.content)
+        tenant.refresh_from_db()
+        self.assertEqual((tenant.timezone, tenant.currency), ("Asia/Karachi", "USD"))
 
     def test_slug_immutable_after_provision(self) -> None:
         tenant = make_tenant()
@@ -334,6 +392,20 @@ class ProvisionTests(PlatformAPITestCase):
         with tenant_context(tenant.pk):
             codes = set(LedgerAccount.objects.values_list("code", flat=True))
         self.assertEqual(codes, {code for code, _name, _type in SYSTEM_ACCOUNTS})
+
+    def test_provision_seeds_one_default_grading_scale_an_exam_can_use(self) -> None:
+        tenant = make_tenant()
+
+        self.provision(tenant)
+
+        with tenant_context(tenant.pk):
+            scale = GradingScale.objects.get()
+            self.assertTrue(scale.is_default)
+            assert_scale_usable(scale)
+            self.assertEqual(
+                list(scale.bands.order_by("sort_order").values_list("label", "is_passing")),
+                [("A", True), ("B", True), ("C", True), ("D", True), ("F", False)],
+            )
 
 
 class LifecycleActionTests(PlatformAPITestCase):

@@ -10,7 +10,11 @@ import {
 } from "@/features/school/school-permissions";
 import { hasAnyPermission } from "@/lib/permissions";
 import type { OnboardingRecord, OnboardingStep, OnboardingStepKey } from "@/services";
-import { FEE_STRUCTURE_CREATE_PERMISSION } from "@/services/modules/fee-structures/fee-structures-constant";
+import {
+  FEE_STRUCTURE_CREATE_PERMISSION,
+  FEES_TAB_URL_KEY,
+  HEADS_TAB_ID,
+} from "@/services/modules/fee-structures/fee-structures-constant";
 import {
   ONBOARDING_UPDATE_PERMISSION,
   SETUP_STEP_URL_KEY,
@@ -31,34 +35,85 @@ export interface SetupStepDefinition {
   kind: SetupStepKind;
   /** Whoever holds any of these can act on the step; nobody else is shown its action. */
   actionKeys: readonly PermissionKey[];
-  /** A linked step's screen, and the label key of the link to it. */
-  link?: { href: string; labelKey: "openFeeStructures" | "openStaff" | "openStudentImport" };
+  /** A linked step's screens, each with the label key of its link. */
+  links?: readonly { href: string; labelKey: SetupLinkLabel }[];
 }
 
-/** Every step, keyed by the server's step key (fh-constraints' "who sees what"). */
+type SetupLinkLabel =
+  | "openCurriculum"
+  | "openGradingScales"
+  | "openPeriods"
+  | "openFeeHeads"
+  | "openFeeStructures"
+  | "openLeaveTypes"
+  | "openStaff"
+  | "openStudentImport"
+  | "openStudents";
+
+/** Every step, keyed by the server's step key; each linked step needs its screen's write key. */
 export const SETUP_STEPS: Record<OnboardingStepKey, SetupStepDefinition> = {
   profile: { kind: "embedded", actionKeys: [ONBOARDING_UPDATE_PERMISSION] },
   campuses: { kind: "embedded", actionKeys: [CAMPUS_KEYS.create] },
   academic_session: { kind: "embedded", actionKeys: [SESSION_KEYS.create] },
   classes: { kind: "embedded", actionKeys: [CLASS_KEYS.create, SECTION_KEYS.create] },
   subjects: { kind: "embedded", actionKeys: [SUBJECT_KEYS.create] },
+  curriculum: {
+    kind: "linked",
+    actionKeys: ["academics.curriculum.create"],
+    links: [{ href: Paths.ACADEMICS_CURRICULUM, labelKey: "openCurriculum" }],
+  },
+  grading_scale: {
+    kind: "linked",
+    actionKeys: ["exams.grading-scale.create"],
+    links: [{ href: Paths.EXAMS_GRADING_SCALES, labelKey: "openGradingScales" }],
+  },
+  periods: {
+    kind: "linked",
+    actionKeys: ["timetable.period.create"],
+    links: [{ href: Paths.TIMETABLE_PERIODS, labelKey: "openPeriods" }],
+  },
+  fee_heads: {
+    kind: "linked",
+    // Fee heads share the structures' keys and page.
+    actionKeys: [FEE_STRUCTURE_CREATE_PERMISSION],
+    links: [
+      {
+        href: `${Paths.FEES_STRUCTURES}?${FEES_TAB_URL_KEY}=${HEADS_TAB_ID}`,
+        labelKey: "openFeeHeads",
+      },
+    ],
+  },
   fee_structures: {
     kind: "linked",
     actionKeys: [FEE_STRUCTURE_CREATE_PERMISSION],
-    link: { href: Paths.FEES_STRUCTURES, labelKey: "openFeeStructures" },
+    links: [{ href: Paths.FEES_STRUCTURES, labelKey: "openFeeStructures" }],
+  },
+  leave_types: {
+    kind: "linked",
+    actionKeys: ["hr.leave-type.create"],
+    links: [{ href: Paths.HR_LEAVE_TYPES, labelKey: "openLeaveTypes" }],
   },
   staff_invites: {
     kind: "linked",
     actionKeys: [STAFF_INVITE_PERMISSION],
-    link: { href: Paths.STAFF, labelKey: "openStaff" },
+    links: [{ href: Paths.STAFF, labelKey: "openStaff" }],
   },
   students: {
     kind: "linked",
     actionKeys: [STUDENT_IMPORT_PERMISSION],
-    link: {
-      href: `${Paths.STUDENTS}?${STUDENT_IMPORT_URL_PARAM}=${STUDENT_IMPORT_URL_VALUE}`,
-      labelKey: "openStudentImport",
-    },
+    links: [
+      {
+        href: `${Paths.STUDENTS}?${STUDENT_IMPORT_URL_PARAM}=${STUDENT_IMPORT_URL_VALUE}`,
+        labelKey: "openStudentImport",
+      },
+      // An import only creates the students; each is enrolled from the directory.
+      { href: Paths.STUDENTS, labelKey: "openStudents" },
+    ],
+  },
+  guardians: {
+    kind: "linked",
+    actionKeys: ["students.guardian.create"],
+    links: [{ href: Paths.STUDENTS, labelKey: "openStudents" }],
   },
   go_live: { kind: "goLive", actionKeys: [SESSION_KEYS.activate] },
 };

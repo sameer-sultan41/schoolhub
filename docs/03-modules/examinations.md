@@ -457,7 +457,10 @@ List and read shapes the dashboard depends on:
 Built as five stacked PRs. This section is updated by each. **All five have landed.**
 
 **PR A — setup.** Grading scales with validated bands, exams, and per-class
-subject configuration.
+subject configuration. A new school starts with one default scale, "Standard letter grades"
+(A from 80, B from 70, C from 60, D from 50, F below 50 failing; no grade points), which
+`:provision` adds through `ensure_default_grading_scale`. The school edits or replaces it; a
+school that already has a scale is left alone.
 **PR B — scheduling and admit cards.** Sittings with a clash engine, schedule
 publish, and the admit-card batch.
 **PR C — marks entry.** The grid, the four entry gates, the lock lifecycle,

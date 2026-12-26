@@ -22,16 +22,24 @@ describe("school-settings helpers", () => {
     expect(settingsToProfileValues(schoolSettingsRecord({ branding: "x" })).primary_color).toBe("");
   });
 
-  it("sends the colour alone under branding, and leaves an unchanged logo out", () => {
+  it("sends the colour alone under branding, and leaves an unchanged logo, timezone and currency out", () => {
     const record = schoolSettingsRecord({ logo_file_id: LOGO_FILE_ID });
     const values = { ...settingsToProfileValues(record), currency: "pkr", primary_color: "" };
 
     expect(buildSchoolProfileBody(values, record)).toEqual({
       name: "City School",
       branding: { primary_color: null },
-      timezone: "Asia/Karachi",
-      currency: "PKR",
     });
+  });
+
+  it("sends a new timezone and currency, the currency in capitals", () => {
+    const record = schoolSettingsRecord();
+    const values = { ...settingsToProfileValues(record), timezone: "Asia/Dubai", currency: "aed" };
+
+    const body = buildSchoolProfileBody(values, record);
+
+    expect(body.timezone).toBe("Asia/Dubai");
+    expect(body.currency).toBe("AED");
   });
 
   it("leaves an untouched locale out, so one the picker can't show survives a rename", () => {

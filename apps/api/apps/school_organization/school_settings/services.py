@@ -6,6 +6,7 @@ import uuid
 
 from django.db import transaction
 
+from apps.school_organization.school_settings.currency import assert_currency_can_change
 from apps.school_organization.tenant_settings import lock_settings_row
 from apps.school_organization.uploads import SCHOOL_LOGO
 from core.api.exceptions import DomainRuleViolation
@@ -65,7 +66,20 @@ def update_school_settings(
     colour cannot wipe the rest. The row is read under a lock and only the changed columns
     are written, so a concurrent PATCH, `/holiday-calendar` PUT or platform `ai` write is
     neither lost nor reverted.
+
+    A new currency is refused once the school has recorded amounts (ADR-0062).
+
+    A PATCH that writes the tenant row locks it before the settings row, always in that order, or
+    two PATCHes deadlock. ``no_key``: a plain lock would block the tenant foreign key check of a
+    transaction that already holds the settings row.
     """
+    tenant_fields = [field for field in TENANT_FIELDS if field in changes]
+    if tenant_fields:
+        locked = Tenant.objects.select_for_update(no_key=True).get(pk=tenant.pk)
+        if "currency" in changes:
+            assert_currency_can_change(current=locked.currency, new=changes["currency"])
+        for field in TENANT_FIELDS:  # so the audit's `before` is the committed state
+            setattr(tenant, field, getattr(locked, field))
     settings_row = lock_settings_row(tenant_id=tenant.pk, actor_id=actor_id)
     before = represent(tenant, settings_row)
     changed: list[str] = []
@@ -80,7 +94,6 @@ def update_school_settings(
     settings_row.updated_by = actor_id
     settings_row.save(update_fields=[*changed, "updated_by", "updated_at"])
 
-    tenant_fields = [field for field in TENANT_FIELDS if field in changes]
     for field in tenant_fields:
         setattr(tenant, field, changes[field])
     if tenant_fields:

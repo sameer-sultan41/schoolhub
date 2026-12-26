@@ -73,14 +73,18 @@ export function SetupStepPanel({
         />
       );
     }
-    if (definition.link) {
+    if (definition.links) {
       return (
-        <Button variant="outline" asChild>
-          <Link href={definition.link.href}>
-            {t(`actions.${definition.link.labelKey}`)}
-            <ArrowRight className="rtl:rotate-180" aria-hidden="true" />
-          </Link>
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          {definition.links.map((link) => (
+            <Button key={link.labelKey} variant="outline" asChild>
+              <Link href={link.href}>
+                {t(`actions.${link.labelKey}`)}
+                <ArrowRight className="rtl:rotate-180" aria-hidden="true" />
+              </Link>
+            </Button>
+          ))}
+        </div>
       );
     }
     return Embedded ? <Embedded /> : null;

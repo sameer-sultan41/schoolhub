@@ -12,13 +12,22 @@ import { useFormDialogSubmit } from "@/hooks/use-form-dialog-submit";
 import { useInvalidateModule } from "@/hooks/use-invalidate-module";
 import { Services, type TenantRecord } from "@/services";
 import { PLATFORM_QUERY_MODULE } from "@/services/modules/platform/platform-constant";
+import { tenantUpdateBody } from "@/services/modules/platform/platform-helper";
 import {
   createTenantFormSchema,
   type TenantFormValues,
 } from "@/services/modules/platform/platform.schema";
 import { usePlatformFormMessages } from "@/features/platform/shared/use-platform-form-messages";
 
-const FIELDS = ["name", "slug", "contact_name", "contact_email", "contact_phone"] as const;
+const FIELDS = [
+  "name",
+  "slug",
+  "contact_name",
+  "contact_email",
+  "contact_phone",
+  "timezone",
+  "currency",
+] as const;
 
 export interface TenantFormDialogProps {
   open: boolean;
@@ -28,7 +37,8 @@ export interface TenantFormDialogProps {
 }
 
 /**
- * Creates a school, or edits its name and contact. The subdomain is fixed once the school is
+ * Creates a school, or edits its name, contact, timezone and currency. Creating one starts the
+ * last two empty: the platform assumes no country, so the operator has to say. The subdomain is fixed once the school is
  * provisioned (the server ignores a changed one), so the field is read-only from then on.
  *
  * Mounting contract: callers mount it only while open, so every open starts from the record.
@@ -49,6 +59,8 @@ export function TenantFormDialog({ open, onOpenChange, tenant }: TenantFormDialo
       contact_name: tenant?.contact_name ?? "",
       contact_email: tenant?.contact_email ?? "",
       contact_phone: tenant?.contact_phone ?? "",
+      timezone: tenant?.timezone ?? "",
+      currency: tenant?.currency ?? "",
     },
   });
 
@@ -58,8 +70,7 @@ export function TenantFormDialog({ open, onOpenChange, tenant }: TenantFormDialo
     fallbackMessage: tCommon("submitFailed"),
     mutationFn: (values: TenantFormValues) => {
       if (!tenant) return Services.platform.createTenant(values);
-      const { slug, ...rest } = values;
-      return Services.platform.updateTenant(tenant.id, slugLocked ? rest : { ...rest, slug });
+      return Services.platform.updateTenant(tenant.id, tenantUpdateBody(values, tenant));
     },
     onSuccess: (saved) => {
       invalidate();
@@ -114,6 +125,24 @@ export function TenantFormDialog({ open, onOpenChange, tenant }: TenantFormDialo
         label={t("tenants.form.contactPhone")}
         type="tel"
         maxLength={30}
+      />
+      <FormTextField
+        form={form}
+        name="timezone"
+        label={t("tenants.form.timezone")}
+        description={t(tenant ? "tenants.form.timezoneEditHint" : "tenants.form.timezoneHint")}
+        maxLength={64}
+        dir="ltr"
+        autoComplete="off"
+      />
+      <FormTextField
+        form={form}
+        name="currency"
+        label={t("tenants.form.currency")}
+        description={t("tenants.form.currencyHint")}
+        maxLength={3}
+        dir="ltr"
+        autoComplete="off"
       />
     </FormDialogLayout>
   );
