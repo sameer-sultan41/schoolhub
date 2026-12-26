@@ -58,12 +58,26 @@ describe("readResolvedReport", () => {
     expect(readResolvedReport(gradeDistribution(), answer).openFields).toEqual(["filters.exam"]);
   });
 
-  it("leaves a value this build cannot show open, not unreadable", () => {
+  it("keeps a value this build cannot show as unreadable, not as left open", () => {
     const answer = resolved({ filters: { member_type: "visitor" } });
 
     const { values, openFields } = readResolvedReport(everyFilter(), answer);
 
-    expect(openFields).toEqual(["filters.member_type"]);
-    expect(values).toMatchObject({ filters: {}, unreadable: [] });
+    expect(openFields).toEqual([]);
+    expect(values).toMatchObject({ filters: {}, unreadable: ["filters.member_type"] });
+  });
+
+  it("keeps a filter, period and comparison the report does not have as unreadable", () => {
+    const answer = resolved({ filters: { section: CAMPUS_ID }, compare: "previous_year" });
+    const definition = byMethod({ period: "none", compare_on: null });
+
+    const { values, openFields } = readResolvedReport(definition, answer);
+
+    expect(openFields).toEqual([]);
+    expect(values).toMatchObject({
+      filters: {},
+      compare: "",
+      unreadable: ["filters.section", "period", "compare"],
+    });
   });
 });

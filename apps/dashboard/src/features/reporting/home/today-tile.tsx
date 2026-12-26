@@ -1,5 +1,6 @@
 "use client";
 
+import { useRef } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { useLocale, useTranslations } from "next-intl";
@@ -42,6 +43,7 @@ export function TodayTile({ tile }: { tile: HomeTile }) {
   const locale = useLocale();
   const labels = useReportLabels();
   const format = useReportFormat();
+  const tileRef = useRef<HTMLDivElement>(null);
   const reading = useQuery({
     queryKey: queryKeys.detail(REPORTING_QUERY_MODULE, HOME_TILES_RESOURCE, tile.key),
     queryFn: () => Services.homeTiles.fetchTile(tile.key),
@@ -62,54 +64,66 @@ export function TodayTile({ tile }: { tile: HomeTile }) {
   const figureName = ({ key }: HomeTileFigure) =>
     t.has(`figures.${key}`) ? t(`figures.${key}`) : labels.column(key);
 
+  const label = t.has(`tiles.${tile.key}`) ? t(`tiles.${tile.key}`) : tile.title;
+
   return (
-    <StatCard
-      {...LOOKS[tile.key]}
-      // A long amount wraps in a narrow card.
-      className="h-full break-words"
-      label={t.has(`tiles.${tile.key}`) ? t(`tiles.${tile.key}`) : tile.title}
-      value={main === undefined ? "" : format(main, main.value)}
-      state={state()}
-      unavailableLabel={t(reading.isError ? "failed" : "nothingYet")}
-      footer={
-        <div className="space-y-1.5">
-          {isLoading && <span className="sr-only">{tCommon("loading")}</span>}
-          {main !== undefined && <p>{figureName(main)}</p>}
-          {others.map((figure) => (
-            <p key={figure.key}>
-              {t("otherFigure", {
-                figure: figureName(figure),
-                value: format(figure, figure.value),
-              })}
+    <div
+      ref={tileRef}
+      role="group"
+      aria-label={label}
+      tabIndex={-1}
+      className="h-full outline-none"
+    >
+      <StatCard
+        {...LOOKS[tile.key]}
+        // A long amount wraps in a narrow card.
+        className="h-full break-words"
+        label={label}
+        value={main === undefined ? "" : format(main, main.value)}
+        state={state()}
+        unavailableLabel={t(reading.isError ? "failed" : "nothingYet")}
+        footer={
+          <div className="space-y-1.5">
+            {isLoading && <span className="sr-only">{tCommon("loading")}</span>}
+            {main !== undefined && <p>{figureName(main)}</p>}
+            {others.map((figure) => (
+              <p key={figure.key}>
+                {t("otherFigure", {
+                  figure: figureName(figure),
+                  value: format(figure, figure.value),
+                })}
+              </p>
+            ))}
+            {shown !== undefined && <p>{t("asOf", { day: formatDate(shown.as_of, locale) })}</p>}
+            {reading.isError && !isReportRefusal(reading.error) && (
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={reading.isFetching}
+                onClick={() => {
+                  void reading.refetch();
+                  // This button goes away with the failure.
+                  tileRef.current?.focus();
+                }}
+              >
+                {tCommon("retry")}
+              </Button>
+            )}
+            <p>
+              <Link
+                href={
+                  tile.report_period === null
+                    ? reportPath(tile.report_key)
+                    : reportConfigPath(tile.report_key, { period: { name: tile.report_period } })
+                }
+                className="font-medium text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                {t("openReport", { report: labels.titleOf(tile.report_key) })}
+              </Link>
             </p>
-          ))}
-          {shown !== undefined && <p>{t("asOf", { day: formatDate(shown.as_of, locale) })}</p>}
-          {reading.isError && !isReportRefusal(reading.error) && (
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={reading.isFetching}
-              onClick={() => {
-                void reading.refetch();
-              }}
-            >
-              {tCommon("retry")}
-            </Button>
-          )}
-          <p>
-            <Link
-              href={
-                tile.report_period === null
-                  ? reportPath(tile.report_key)
-                  : reportConfigPath(tile.report_key, { period: { name: tile.report_period } })
-              }
-              className="font-medium text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              {t("openReport", { report: labels.titleOf(tile.report_key) })}
-            </Link>
-          </p>
-        </div>
-      }
-    />
+          </div>
+        }
+      />
+    </div>
   );
 }

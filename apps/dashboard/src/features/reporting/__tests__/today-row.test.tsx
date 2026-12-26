@@ -121,6 +121,7 @@ describe("the home page's figures", () => {
     fetchTile.mockClear();
     await user.click(fees.getByRole("button", { name: "Try again" }));
 
+    expect(screen.getByRole("group", { name: "Fees collected this month" })).toHaveFocus();
     expect(await fees.findByText("125,000.50")).toBeInTheDocument();
     expect(fees.queryByText(FAILED)).not.toBeInTheDocument();
     expect(fetchTile.mock.calls).toEqual([["fees.collected-this-month"]]);

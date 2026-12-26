@@ -14,7 +14,7 @@ export interface HomeTileStub {
 /** Mutable, so a spec can let a failing tile recover. */
 export interface HomeTilesOptions {
   tiles: HomeTileStub[];
-  /** Tiles whose figure answers 500. */
+  /** Tiles whose figure answers 400, which the dashboard does not retry. */
   failing: Set<string>;
 }
 
@@ -26,7 +26,7 @@ export function homeTilesModule({ tiles, failing }: HomeTilesOptions): MockModul
       const key = request.params["key"] ?? "";
       const stub = tiles.find(({ tile }) => tile.key === key);
       if (!stub) return fail(404, "Not found.");
-      if (failing.has(key)) return fail(500, "Internal error.");
+      if (failing.has(key)) return fail(400, "Bad request.");
       const reading: HomeTileReading = {
         key: stub.tile.key,
         as_of: "2026-12-26",

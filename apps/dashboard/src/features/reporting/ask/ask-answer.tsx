@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import Link from "next/link";
 import { skipToken, useQuery } from "@tanstack/react-query";
 import type { PaginationState } from "@tanstack/react-table";
@@ -11,6 +11,7 @@ import { AiGeneratedBadge } from "@/components/ai-generated-badge";
 import { ReportFilterForm } from "@/features/reporting/form/report-filter-form";
 import { ReportResult } from "@/features/reporting/run/report-result";
 import { reportConfigPath } from "@/features/reporting/run/report-url";
+import { StaleSettingsAlert } from "@/features/reporting/run/stale-settings-alert";
 import { SaveReportButton } from "@/features/reporting/saved/save-report-button";
 import { ReportLoadError } from "@/features/reporting/shared/report-load-error";
 import { ReportLoading } from "@/features/reporting/shared/report-loading";
@@ -34,6 +35,7 @@ import {
   reportFieldErrors,
   reportFilterField,
   reportFormIssues,
+  staleReportFields,
   toReportConfig,
 } from "@/services/modules/reporting/catalog/catalog-helper";
 
@@ -58,6 +60,7 @@ export function AskAnswer({ asked }: { asked: AskedReport }) {
   const locale = useLocale();
   const labels = useReportLabels();
   const headingId = useId();
+  const answerRef = useRef<HTMLElement>(null);
   const { isLoading: isZoneLoading } = useSchoolTimeZone();
   const today = useSchoolToday();
   const [values, setValues] = useState(asked.values);
@@ -65,6 +68,8 @@ export function AskAnswer({ asked }: { asked: AskedReport }) {
   const [pagination, setPagination] = useState(FIRST_PAGE);
 
   const config = toReportConfig(definition, values);
+  const issues = reportFormIssues(definition, values);
+  const staleFields = staleReportFields(definition, values);
   const isApplied = applied !== null && JSON.stringify(applied) === JSON.stringify(config);
   const run = useQuery({
     queryKey: reportRunKey(definition.key, applied ?? {}),
@@ -79,6 +84,16 @@ export function AskAnswer({ asked }: { asked: AskedReport }) {
     ? reportFieldErrors(definition, run.error, tErrors("no_matching_term"))
     : {};
   const listed = (names: string[]) => new Intl.ListFormat(locale).format(names);
+
+  /** For a button that goes away once pressed. */
+  function focusAnswer() {
+    answerRef.current?.focus();
+  }
+
+  function runAgain() {
+    void run.refetch();
+    focusAnswer();
+  }
 
   function heldBack() {
     const open = definition.filters.filter(({ name }) =>
@@ -107,11 +122,13 @@ export function AskAnswer({ asked }: { asked: AskedReport }) {
   }
 
   function toRun() {
-    const issues = reportFormIssues(definition, values);
     const missing = definition.filters
       .filter(({ name }) => issues[reportFilterField(name)]?.code === "required")
       .map(({ name }) => labels.filter(name));
-    const hasIssues = Object.keys(issues).length > 0;
+    const issueCount = Object.keys(issues).length;
+    const hasIssues = issueCount > 0;
+    // The alert above says why nothing ran.
+    if (hasIssues && issueCount === staleFields.length) return null;
 
     function reason() {
       if (missing.length > 0) return t("ask.missing", { filters: listed(missing) });
@@ -125,6 +142,7 @@ export function AskAnswer({ asked }: { asked: AskedReport }) {
           onClick={() => {
             setApplied(config);
             setPagination(FIRST_PAGE);
+            focusAnswer();
           }}
         >
           {t("ask.run")}
@@ -139,13 +157,7 @@ export function AskAnswer({ asked }: { asked: AskedReport }) {
     if (Object.keys(refusals).length > 0) {
       return (
         <div className="flex flex-wrap items-center gap-2.5">
-          <Button
-            variant="outline"
-            disabled={run.isFetching}
-            onClick={() => {
-              void run.refetch();
-            }}
-          >
+          <Button variant="outline" disabled={run.isFetching} onClick={runAgain}>
             {t(run.isFetching ? "runner.running" : "runner.runAgain")}
           </Button>
           <p className="text-sm text-muted-foreground">{t("runner.invalidDescription")}</p>
@@ -156,13 +168,7 @@ export function AskAnswer({ asked }: { asked: AskedReport }) {
     if (run.isPending || isZoneLoading) return <ReportLoading label={t("runner.running")} />;
     if (run.isError) {
       return (
-        <ReportLoadError
-          error={run.error}
-          fallback={t("runner.runError")}
-          onRetry={() => {
-            void run.refetch();
-          }}
-        />
+        <ReportLoadError error={run.error} fallback={t("runner.runError")} onRetry={runAgain} />
       );
     }
     return (
@@ -182,17 +188,41 @@ export function AskAnswer({ asked }: { asked: AskedReport }) {
   }
 
   return (
-    <section aria-labelledby={headingId} className="space-y-4">
+    <section
+      ref={answerRef}
+      tabIndex={-1}
+      aria-labelledby={headingId}
+      className="space-y-4 outline-none"
+    >
       <div className="flex flex-wrap items-center gap-2.5">
         <h2 id={headingId} className="min-w-0 text-base font-semibold break-words text-foreground">
           {labels.title(definition)}
         </h2>
         <AiGeneratedBadge />
-        <Button variant="outline" size="sm" asChild>
-          <Link href={reportConfigPath(definition.key, config)}>{t("ask.open")}</Link>
-        </Button>
+        {/* Only for what ran here: the page runs at once, and would show more without what is open. */}
+        {isApplied && values.unreadable.length === 0 && (
+          <Button variant="outline" size="sm" asChild>
+            <Link href={reportConfigPath(definition.key, config)}>{t("ask.open")}</Link>
+          </Button>
+        )}
       </div>
-      {applied === null && heldBack()}
+      {staleFields.length > 0 && (
+        <StaleSettingsAlert
+          texts={{
+            title: t("ask.staleTitle"),
+            description: t("ask.staleDescription"),
+            clear: t("ask.staleClear"),
+          }}
+          onClear={() => {
+            setValues({
+              ...values,
+              unreadable: values.unreadable.filter((field) => !staleFields.includes(field)),
+            });
+            focusAnswer();
+          }}
+        />
+      )}
+      {applied === null && staleFields.length === 0 && heldBack()}
       <ReportFilterForm
         definition={definition}
         value={values}

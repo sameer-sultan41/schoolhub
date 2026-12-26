@@ -4,11 +4,18 @@ import userEvent from "@testing-library/user-event";
 
 import { ReportExportsProvider } from "@/components/reports/report-exports-provider";
 import { ReportCatalogScreen } from "@/features/reporting/catalog/report-catalog-screen";
-import { Services, type ReportAnswer } from "@/services";
+import {
+  Services,
+  type ReportAnswer,
+  type ReportConfig,
+  type ReportDefinition,
+  type ResolvedReport,
+} from "@/services";
 import {
   byMethod,
   byMethodRun,
   CAMPUS_ID,
+  everyFilter,
   gradeDistribution,
 } from "@/services/modules/reporting/catalog/__tests__/catalog-fixtures";
 import {
@@ -47,10 +54,13 @@ const ASKER: PermissionKey[] = [...RUNNER, "reports.nl-query.query"];
 const QUESTION = "fees by method last month";
 const BY_METHOD = "Fee collection by payment method";
 const KEY = "fees.collection-by-method";
+const LAST_MONTH: ReportConfig = { filters: {}, period: { name: "last_month" } };
 const HELD = "Check the filters before the report runs";
+const STALE = "This page's copy of the report is out of date";
 
 const field = () => screen.getByLabelText("Ask for a report");
 const button = (name: string) => screen.getByRole("button", { name });
+const answerRegion = () => screen.getByRole("region", { name: BY_METHOD });
 
 function renderCatalog() {
   renderWithProviders(
@@ -115,6 +125,7 @@ describe("asking for a report in everyday words", () => {
     expect(runReport).not.toHaveBeenCalled();
     await user.click(button("Run report"));
 
+    expect(answerRegion()).toHaveFocus();
     expect(await answer.findByRole("table")).toHaveTextContent("7.00");
     expect(runReport.mock.calls).toEqual([[KEY, { filters: {}, period: { name: "this_month" } }]]);
   });
@@ -127,6 +138,7 @@ describe("asking for a report in everyday words", () => {
     const answer = await findAnswer();
     expect(answer.getByText(HELD)).toBeInTheDocument();
     expect(answer.getByText("Not filled in from your question: Campus.")).toBeInTheDocument();
+    expect(answer.queryByRole("link", { name: "Open this report" })).not.toBeInTheDocument();
     expect(answer.queryByRole("table")).not.toBeInTheDocument();
     expect(runReport).not.toHaveBeenCalled();
 
@@ -136,9 +148,67 @@ describe("asking for a report in everyday words", () => {
 
     expect(await answer.findByRole("table")).toBeInTheDocument();
     expect(answer.queryByText(HELD)).not.toBeInTheDocument();
+    expect(answer.getByRole("link", { name: "Open this report" })).toBeInTheDocument();
     expect(runReport.mock.calls).toEqual([
       [KEY, { filters: { campus: CAMPUS_ID }, period: { name: "last_month" } }],
     ]);
+  });
+
+  it.each<[string, ReportDefinition, Partial<ResolvedReport>, ReportConfig]>([
+    ["a filter", byMethod(), { filters: { section: CAMPUS_ID } }, LAST_MONTH],
+    ["a comparison", byMethod({ compare_on: null }), { compare: "previous_year" }, LAST_MONTH],
+    ["a period", byMethod({ period: "none" }), {}, { filters: {} }],
+  ])(
+    "runs nothing while the answer sets %s this page's report lacks",
+    async (_setting, definition, setting, config) => {
+      fetchReports.mockResolvedValue([definition]);
+      const answered = reportAnswer();
+      askReport.mockResolvedValue({
+        ...answered,
+        resolved: answered.resolved && { ...answered.resolved, ...setting },
+      });
+      const user = await ask();
+
+      const answer = await findAnswer();
+      expect(answer.getByText(STALE)).toBeInTheDocument();
+      expect(answer.queryByRole("table")).not.toBeInTheDocument();
+      expect(answer.queryByRole("button", { name: "Run report" })).not.toBeInTheDocument();
+      expect(answer.queryByRole("link", { name: "Open this report" })).not.toBeInTheDocument();
+
+      await user.click(button("Remove the setting"));
+
+      expect(answerRegion()).toHaveFocus();
+      expect(answer.queryByText(STALE)).not.toBeInTheDocument();
+      expect(answer.queryByRole("link", { name: "Open this report" })).not.toBeInTheDocument();
+      expect(runReport).not.toHaveBeenCalled();
+      await user.click(button("Run report"));
+
+      expect(await answer.findByRole("table")).toBeInTheDocument();
+      expect(answer.getByRole("link", { name: "Open this report" })).toBeInTheDocument();
+      expect(runReport.mock.calls).toEqual([[KEY, config]]);
+    },
+  );
+
+  it("cannot run while a choice is one this page's report does not have", async () => {
+    fetchReports.mockResolvedValue([everyFilter()]);
+    askReport.mockResolvedValue(
+      reportAnswer({
+        resolved: {
+          report_key: "attendance.defaulters",
+          filters: { member_type: "visitor" },
+          period: { name: "last_month" },
+          compare: null,
+        },
+      }),
+    );
+    await ask();
+
+    expect(
+      await screen.findByText("This value could not be read. Choose one."),
+    ).toBeInTheDocument();
+    expect(button("Run report")).toBeDisabled();
+    expect(screen.queryByRole("link", { name: "Open this report" })).not.toBeInTheDocument();
+    expect(screen.queryByText(STALE)).not.toBeInTheDocument();
   });
 
   it("cannot run while a required filter is empty", async () => {
@@ -190,6 +260,7 @@ describe("asking for a report in everyday words", () => {
     runReport.mockResolvedValue(byMethodRun());
     await user.click(button("Run again"));
 
+    expect(answerRegion()).toHaveFocus();
     expect(await answer.findByRole("table")).toBeInTheDocument();
     expect(answer.queryByText(issue)).not.toBeInTheDocument();
   });
@@ -204,6 +275,7 @@ describe("asking for a report in everyday words", () => {
     expect(await answer.findByText(/We could not reach the server/)).toBeInTheDocument();
     await user.click(answer.getByRole("button", { name: "Try again" }));
 
+    expect(answerRegion()).toHaveFocus();
     expect(await answer.findByRole("table")).toBeInTheDocument();
   });
 
@@ -236,7 +308,7 @@ describe("asking for a report in everyday words", () => {
     await ask();
 
     expect(await screen.findByText(/AI couldn't answer just now/)).toBeInTheDocument();
-    expect(screen.getByText(/close to its AI usage limit/)).toBeInTheDocument();
+    expect(screen.getByText(/the school's for this month, or yours for today/)).toBeInTheDocument();
     expect(screen.queryByText(/No single report/)).not.toBeInTheDocument();
   });
 
@@ -255,6 +327,18 @@ describe("asking for a report in everyday words", () => {
 
     expect(await (await findAnswer()).findByRole("table")).toBeInTheDocument();
     expect(screen.queryByText(text)).not.toBeInTheDocument();
+  });
+
+  it("shows why the question itself was refused, and keeps it", async () => {
+    const issue = "Ask about one report at a time.";
+    askReport.mockRejectedValue(
+      refusal(422, "domain_rule_violation", [{ field: "question", issue }]),
+    );
+    await ask();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(issue);
+    expect(field()).toHaveValue(QUESTION);
+    expect(button("Ask")).toBeEnabled();
   });
 
   it("asks once for two presses, and takes the next question after the answer", async () => {
@@ -298,7 +382,9 @@ describe("asking for a report in everyday words", () => {
     await ask();
     await screen.findByRole("list", { name: "Suggested reports" });
 
-    expect(field()).toHaveAccessibleDescription(/don't include people's names/);
+    expect(field()).toHaveAccessibleDescription(
+      /sent to an AI service word for word, so don't include people's names/,
+    );
     expect(field()).toHaveAttribute("maxlength", "300");
     expect(window.location.search).toBe("");
   });

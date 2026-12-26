@@ -113,6 +113,7 @@ test.describe("tenant isolation", () => {
   test("another school's campus runs no report, and its saved reports and deliveries are 404", async ({
     liveApiClient,
     liveOtherTenantApiClient,
+    savedReportName,
   }) => {
     const campus = (await liveApiClient.post<{ id: string }>("/campuses", buildLiveCampus())).data;
     const run = "/reports/fees.collection-by-method:run";
@@ -126,7 +127,7 @@ test.describe("tenant isolation", () => {
 
     const saved = (
       await liveApiClient.post<ApiSchemas["SavedReport"]>("/saved-reports", {
-        name: `E2E Isolation ${campus.id}`,
+        name: savedReportName,
         report_key: "fees.collection-by-method",
         config,
         // Shared with the whole school, so only the tenant can hide it.
@@ -161,9 +162,6 @@ test.describe("tenant isolation", () => {
       { query: { search: saved.name } },
     );
     expect(listed.data).toEqual([]);
-
-    // An active schedule would send on a stack that stays up.
-    await liveApiClient.delete(`/report-schedules/${schedule.id}`);
   });
 
   test("a client-supplied tenant header cannot select a school", async ({ page }) => {

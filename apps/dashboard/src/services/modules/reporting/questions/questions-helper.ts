@@ -13,12 +13,14 @@ const PERIOD_PARTS = {
   date: "date",
 } as const satisfies Record<keyof ReportPeriodValues, string>;
 
-/** The form for an answer's report. A value the form cannot show counts as left open. */
+/** The form for an answer's report, and what the question left open. A setting `definition` lacks,
+ * or a value it cannot show, is unreadable: without it the report would show more. */
 export function readResolvedReport(
   definition: ReportDefinition,
   { filters, period, compare }: ResolvedReport,
 ): ResolvedReportForm {
-  const read = readReportFormValues(definition, {
+  const values = readReportFormValues(definition, {
+    filterNames: Object.keys(filters),
     filter: (name) => filters[name] ?? null,
     period: (part) => period?.[PERIOD_PARTS[part]] ?? null,
     compare,
@@ -27,8 +29,5 @@ export function readResolvedReport(
     .filter(({ name }) => filters[name] === null)
     .map(({ name }) => reportFilterField(name));
   if (definition.period !== "none" && period === null) openFields.push(REPORT_PERIOD_FIELD);
-  return {
-    values: { ...read, unreadable: [] },
-    openFields: [...openFields, ...read.unreadable],
-  };
+  return { values, openFields };
 }
