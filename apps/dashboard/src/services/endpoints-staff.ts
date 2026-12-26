@@ -6,7 +6,6 @@ export const staffEndpoints = {
     list: "/designations",
     detail: (id: string) => `/designations/${id}`,
   },
-  /** A staff member's roles (`staff_management/staff_roles/urls.py`, ADR-0061). */
   /** A staff member's documents and qualifications: listed and added under the person, everything
    * else by the record's own id. */
   staffRecords: {
@@ -19,6 +18,7 @@ export const staffEndpoints = {
     qualificationVerify: (id: string) => `/staff-qualifications/${id}:verify`,
     qualificationDownload: (id: string) => `/staff-qualifications/${id}:download`,
   },
+  /** A staff member's roles (`staff_management/staff_roles/urls.py`, ADR-0061). */
   staffRoles: {
     assignable: "/staff-assignable-roles",
     list: (staffId: string) => `/staff/${staffId}/roles`,

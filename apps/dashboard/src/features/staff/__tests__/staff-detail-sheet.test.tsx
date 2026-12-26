@@ -9,6 +9,7 @@ import { buildUser, renderWithProviders, setMatchesMobile } from "@/test-utils";
 import { StaffDetailSheet } from "../staff-detail-sheet";
 
 jest.mock("@/services", () => ({
+  ApiError: jest.requireActual<{ ApiError: unknown }>("@schoolhub/api-client").ApiError,
   Services: {
     staff: {
       fetchStaffById: jest.fn(),

@@ -15,8 +15,9 @@ A rejected one could be corrected but never decided again.
 
 1. An edit that changes any stored value sets the record back to `pending` and clears who decided it
    and when. The audit row keeps the earlier decision.
-2. A save that changes nothing keeps the decision, because the form sends every field it shows.
-3. The edit locks the row and reads it again, so a decision made meanwhile is not overwritten unseen.
+2. A save that changes nothing keeps the decision, because a client may send values that did not change.
+3. The edit locks the row and reads it again, so a decision made meanwhile is reset like any
+   other and the audit row records it. The form warns as soon as it learns of one.
 4. A record can now change while it stays `pending`, so `:verify` sends the `updated_at` the verifier
    saw and a changed record is refused with 409 ([ADR-0051](0051-stale-action-version-conflict.md)).
 

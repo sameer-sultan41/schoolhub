@@ -45,6 +45,10 @@ export function StaffQualificationsTab({
     queryFn: () => Services.staffRecords.fetchStaffQualifications(staffId),
   });
 
+  // `form.record` stays as it was opened, so an edit sends only what the user changed. Its status is
+  // read from the list, which may reload meanwhile.
+  const editing = query.data?.find((record) => record.id === form?.record?.id) ?? form?.record;
+
   function facts(record: StaffQualificationRecord): string[] {
     return [
       t(`type.${record.qualification_type}`),
@@ -158,6 +162,7 @@ export function StaffQualificationsTab({
         <StaffQualificationDialog
           staffId={staffId}
           record={form.record}
+          isDecided={editing !== undefined && editing.verification_status !== "pending"}
           onClose={() => {
             setForm(null);
           }}

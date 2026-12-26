@@ -257,7 +257,7 @@ class QualificationDecisionTests(StaffManagementAPITestCase):
                     self.assertIsNone(data["verified_at"])
 
     def test_saving_the_same_values_keeps_the_decision(self) -> None:
-        """The edit form sends every field it shows (lesson L159)."""
+        """A client may send values that did not change (lesson L159)."""
         row = self.decided("verified")
 
         response = self.edit(

@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import type * as HelpersModule from "@/lib/helpers";
@@ -53,13 +53,17 @@ function refusal(status: number, field: string, issue: string): ApiError {
 }
 
 function renderTab(access = ALL) {
-  renderWithClient(<StaffQualificationsTab staffId={STAFF_ID} access={access} />);
-  return userEvent.setup();
+  const { queryClient } = renderWithClient(
+    <StaffQualificationsTab staffId={STAFF_ID} access={access} />,
+  );
+  return Object.assign(userEvent.setup(), { queryClient });
 }
 
 describe("StaffQualificationsTab", () => {
   beforeEach(() => {
-    jest.resetAllMocks();
+    // Only the services: `resetAllMocks` would also drop jest.setup's `matchMedia`.
+    for (const fn of Object.values(api)) (fn as jest.Mock).mockReset();
+    mocked(Services.files.uploadFile).mockReset();
     mocked(api.fetchStaffQualifications).mockResolvedValue([staffQualification()]);
   });
 
@@ -124,6 +128,35 @@ describe("StaffQualificationsTab", () => {
     await waitFor(() => {
       expect(api.fetchStaffQualifications).toHaveBeenCalledTimes(2);
     });
+  });
+
+  it("shows the server's reason when the certificate no longer opens", async () => {
+    const reason = "Attach the certificate before verifying this qualification.";
+    mocked(api.verifyStaffQualification).mockRejectedValue(
+      refusal(422, "document_file_id", reason),
+    );
+    const user = renderTab();
+
+    await user.click(await screen.findByRole("button", { name: "Verify B.Ed" }));
+    const dialog = await screen.findByRole("alertdialog");
+    await user.click(within(dialog).getByRole("button", { name: "Verify" }));
+
+    expect(await within(dialog).findByText(reason)).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "Verify" })).toBeEnabled();
+  });
+
+  it("warns once somebody verifies the record that is being edited", async () => {
+    const user = renderTab();
+
+    await user.click(await screen.findByRole("button", { name: "Edit B.Ed" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).queryByText(/back to pending/)).not.toBeInTheDocument();
+    mocked(api.fetchStaffQualifications).mockResolvedValue([
+      staffQualification({ verification_status: "verified" }),
+    ]);
+    await act(() => user.queryClient.invalidateQueries());
+
+    expect(await within(dialog).findByText(/back to pending/)).toBeInTheDocument();
   });
 
   it("edits only what changed, and warns that a decided record is checked again", async () => {

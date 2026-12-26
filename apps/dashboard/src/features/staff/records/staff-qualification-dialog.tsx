@@ -40,11 +40,14 @@ import { useRefreshStaffRecords } from "./use-refresh-staff-records";
 export function StaffQualificationDialog({
   staffId,
   record,
+  isDecided = false,
   onClose,
 }: {
   staffId: string;
   /** The qualification to edit; omitted to add one. */
   record?: StaffQualificationRecord;
+  /** Whether it is verified or rejected now, which can change while this is open. */
+  isDecided?: boolean;
   onClose: () => void;
 }) {
   const t = useTranslations("staff.qualifications");
@@ -91,7 +94,6 @@ export function StaffQualificationDialog({
     close: onClose,
     fallbackMessage: tCommon("submitFailed"),
   });
-  const isDecided = record !== undefined && record.verification_status !== "pending";
 
   return (
     <FormDialogLayout

@@ -1,5 +1,6 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { toast } from "sonner";
 
 import type * as HelpersModule from "@/lib/helpers";
 import { downloadFile } from "@/lib/helpers";
@@ -63,7 +64,9 @@ function renderTab(access = ALL) {
 
 describe("StaffDocumentsTab", () => {
   beforeEach(() => {
-    jest.resetAllMocks();
+    // Only the services: `resetAllMocks` would also drop jest.setup's `matchMedia`.
+    for (const fn of Object.values(api)) (fn as jest.Mock).mockReset();
+    mocked(Services.files.uploadFile).mockReset();
     mocked(api.fetchStaffDocuments).mockResolvedValue([staffDocument()]);
   });
 
@@ -138,6 +141,45 @@ describe("StaffDocumentsTab", () => {
     expect(api.getStaffDocumentUrl).toHaveBeenCalledWith("doc-1");
   });
 
+  it("says so when the file can't be opened", async () => {
+    mocked(api.getStaffDocumentUrl).mockRejectedValue(new Error("offline"));
+    const { user } = renderTab();
+
+    await user.click(await screen.findByRole("button", { name: "Download Contract 2026" }));
+
+    await waitFor(() => {
+      expect(toast.error).toHaveBeenCalledWith("The file could not be opened.");
+    });
+    expect(downloadFile).not.toHaveBeenCalled();
+  });
+
+  it("returns the focus to the button when a decision is cancelled", async () => {
+    const { user } = renderTab();
+
+    const verify = await screen.findByRole("button", { name: "Verify Contract 2026" });
+    await user.click(verify);
+    const dialog = await screen.findByRole("alertdialog");
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+
+    await waitFor(() => {
+      expect(verify).toHaveFocus();
+    });
+  });
+
+  it("can only be closed once somebody else deleted the document", async () => {
+    mocked(api.verifyStaffDocument).mockRejectedValue(refusal(404, "", "Not found."));
+    const { user } = renderTab();
+
+    await user.click(await screen.findByRole("button", { name: "Verify Contract 2026" }));
+    const dialog = await screen.findByRole("alertdialog");
+    await user.click(within(dialog).getByRole("button", { name: "Verify" }));
+
+    await waitFor(() => {
+      expect(api.fetchStaffDocuments).toHaveBeenCalledTimes(2);
+    });
+    expect(within(dialog).getByRole("button", { name: "Verify" })).toBeDisabled();
+  });
+
   it("verifies after a confirmation, and refreshes the records and the history", async () => {
     mocked(api.verifyStaffDocument).mockResolvedValue(staffDocument());
     const { user, invalidate } = renderTab();
@@ -151,6 +193,8 @@ describe("StaffDocumentsTab", () => {
       expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
     });
     expect(api.verifyStaffDocument).toHaveBeenCalledWith("doc-1", "verified");
+    // The button that opened it goes once the document is decided.
+    expect(screen.getByRole("heading", { name: "Documents" })).toHaveFocus();
     for (const queryModule of ["staff-records", "staff-history", "hr-reports"]) {
       expect(invalidate).toHaveBeenCalledWith({ queryKey: queryKeys.module(queryModule) });
     }

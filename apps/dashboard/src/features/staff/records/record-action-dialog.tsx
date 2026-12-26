@@ -20,10 +20,14 @@ export interface RecordActionDialogProps {
   headingRef: RefObject<HTMLHeadingElement | null>;
 }
 
+/** The record changed (409) or went (404) since the dialog was opened on it. */
+function isOutdatedError(error: unknown): error is ApiError {
+  return error instanceof ApiError && (error.status === 409 || error.isNotFound);
+}
+
 /**
- * Confirms one step on a record: verify, reject or delete. A refusal shows inline. After a 409 the
- * record is no longer the one this dialog was opened on, so it can only be closed: the list behind
- * it has reloaded.
+ * Confirms one step on a record: verify, reject or delete. A refusal shows inline. Once the record
+ * is not the one this was opened on, the dialog can only be closed: the list behind it reloads.
  *
  * Mounting contract: the caller mounts this only while it is open.
  */
@@ -55,7 +59,7 @@ export function RecordActionDialog({
     describeError: (failure) =>
       failure instanceof ApiError && failure.status === 409 ? failure.message : undefined,
     onError: (failure) => {
-      if (!(failure instanceof ApiError && failure.status === 409)) return;
+      if (!isOutdatedError(failure)) return;
       setIsOutdated(true);
       refresh();
     },
