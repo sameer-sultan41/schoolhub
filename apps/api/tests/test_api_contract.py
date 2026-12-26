@@ -69,6 +69,9 @@ CLIENT_KNOWN_SERVER_CODES = {
     "upload_limit_reached",
     "upload_missing",
     "finance_disabled",
+    "role_already_assigned",
+    "own_last_role",
+    "last_school_owner",
 }
 
 
@@ -214,6 +217,11 @@ class ErrorCodeContractTests(APITestCase):
             MfaLockedOut,
         )
         from core.rbac.permissions import MfaRequired
+        from core.rbac.role_assignments import (
+            LastSchoolOwner,
+            OwnLastRole,
+            RoleAlreadyAssigned,
+        )
         from core.tenancy.quotas import QuotaExceeded
 
         emitted = set(_CODE_BY_STATUS.values()) | {
@@ -273,6 +281,10 @@ class ErrorCodeContractTests(APITestCase):
             UploadMissing.default_code,
             # Another module's expense, for a school with finance switched off.
             FinanceDisabled.default_code,
+            # A staff member's roles (ADR-0061).
+            RoleAlreadyAssigned.default_code,
+            OwnLastRole.default_code,
+            LastSchoolOwner.default_code,
         }
         self.assertEqual(
             emitted - CLIENT_KNOWN_SERVER_CODES,

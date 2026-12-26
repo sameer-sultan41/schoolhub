@@ -8,6 +8,7 @@ import { CONTENT_REASON_SCOPE } from "@/features/website/shared/content-fields";
 import { withReasonText } from "@/features/website/shared/reason-message";
 import { foldUnknownFieldErrors, NON_FIELD, resolveErrorMessage } from "@/lib/error-message";
 import { queryKeys } from "@/lib/query-client";
+import { inOrder } from "@/lib/reorder";
 import { Services, type GalleryItemRecord } from "@/services";
 import { GALLERY_ITEMS_RESOURCE } from "@/services/modules/website/gallery-albums/gallery-albums-constant";
 import { WEBSITE_QUERY_MODULE } from "@/services/shared/website-content";
@@ -15,23 +16,6 @@ import { WEBSITE_QUERY_MODULE } from "@/services/shared/website-content";
 /** The query key of one album's items, under the `website` module every write invalidates. */
 export function galleryItemsKey(albumId: string) {
   return queryKeys.list(WEBSITE_QUERY_MODULE, GALLERY_ITEMS_RESOURCE, { albumId });
-}
-
-/** `ids` taken in their new order from `items`; an id the list no longer holds is skipped. */
-export function inOrder(items: readonly GalleryItemRecord[], ids: readonly string[]) {
-  const byId = new Map(items.map((item) => [item.id, item]));
-  return ids.flatMap((id) => {
-    const item = byId.get(id);
-    return item ? [item] : [];
-  });
-}
-
-/** `ids` with the one at `from` moved to `to`. */
-export function moveId(ids: readonly string[], from: number, to: number): string[] {
-  const next = [...ids];
-  const [moved] = next.splice(from, 1);
-  if (moved !== undefined) next.splice(to, 0, moved);
-  return next;
 }
 
 /**

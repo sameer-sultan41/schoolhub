@@ -218,6 +218,15 @@ class ApproveTests(DecisionsTestCase):
     def approve(self, decision: AdmissionDecision, **body):
         return self.client.post(f"{URL}/{decision.pk}:approve", body, format="json")
 
+    def test_a_default_approver_can_read_the_application_they_decide_on(self) -> None:
+        decision = self.pending()
+        application_url = f"/api/v1/applications/{decision.application_id}"
+        for role in ("principal", "school_admin"):
+            with self.subTest(role=role):
+                authenticate(self.client, self.make_staff(role))
+
+                self.assertEqual(self.client.get(application_url).status_code, status.HTTP_200_OK)
+
     def test_approving_needs_the_approve_key(self) -> None:
         decision = self.pending()
         drafter = UserFactory(tenant=self.tenant)

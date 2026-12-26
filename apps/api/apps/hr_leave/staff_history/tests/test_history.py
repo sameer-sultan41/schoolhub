@@ -127,6 +127,7 @@ class TimelineTests(StaffHistoryTestCase):
                 )
 
     def test_every_kind_is_served_in_date_order(self) -> None:
+        self.allow("staff.staff.update")  # shows the reason they left
         with tenant_context(self.tenant.id):
             self.staff.exit_date = timezone.localdate()
             self.staff.exit_reason = "Moved city."
@@ -146,6 +147,19 @@ class TimelineTests(StaffHistoryTestCase):
         self.assertEqual(dates, sorted(dates))
         exited = response.json()["data"][-1]["detail"]
         self.assertEqual(exited, {"reason": "Moved city.", "employment_status": "resigned"})
+
+    def test_the_reason_they_left_is_hidden_as_the_staff_record_hides_it(self) -> None:
+        with tenant_context(self.tenant.id):
+            self.staff.exit_date = timezone.localdate()
+            self.staff.exit_reason = "Moved city."
+            self.staff.employment_status = EmploymentStatus.RESIGNED
+            self.staff.save()
+
+        response = self.client.get(url(self.staff))
+
+        self.assertEqual(self.kinds(response)[-1], "exited")
+        exited = response.json()["data"][-1]["detail"]
+        self.assertEqual(exited, {"reason": None, "employment_status": "resigned"})
 
     def test_a_late_evening_decision_is_dated_on_the_school_date(self) -> None:
         """22:00 UTC on 6 January is 03:00 on 7 January in Karachi."""
