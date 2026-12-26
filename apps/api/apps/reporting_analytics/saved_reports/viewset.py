@@ -90,7 +90,7 @@ class SavedReportViewSet(
             return reports.filter(report_key__in=keys)
         return reports
 
-    def _shown(self, reports: Sequence[SavedReport]) -> list[dict[str, Any]]:
+    def _shown(self, reports: Sequence[SavedReport]) -> Sequence[dict[str, Any]]:
         context = {
             "user": self.request.user,
             "user_names": user_names(

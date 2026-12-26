@@ -95,7 +95,7 @@ class ReportScheduleViewSet(
             rows, user, own=own, wider=SCHEDULE_OVERSEE, **self.scope_kwargs()
         )
 
-    def _shown(self, schedules: Sequence[ReportSchedule]) -> list[dict[str, Any]]:
+    def _shown(self, schedules: Sequence[ReportSchedule]) -> Sequence[dict[str, Any]]:
         people = {schedule.created_by for schedule in schedules if schedule.created_by}
         roles: set[UUID] = set()
         for schedule in schedules:
