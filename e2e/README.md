@@ -29,8 +29,8 @@ server production runs.
 
 |            | needs                        | runs             | proves                                        |
 | ---------- | ---------------------------- | ---------------- | --------------------------------------------- |
-| `dashboard`| dashboard build              | every PR         | auth and app flows, API stubbed in-browser    |
-| `website`  | website build                | every PR         | host→tenant resolution, unknown-host fallback |
+| `dashboard`| dashboard build              | PRs into `main`  | auth and app flows, API stubbed in-browser    |
+| `website`  | website build                | PRs into `main`  | host→tenant resolution, unknown-host fallback |
 | `live`     | Postgres + Django + both apps| opt-in / nightly | real auth, RLS, cross-tenant isolation        |
 
 The split is forced by where each app fetches. The **dashboard** fetches from the browser

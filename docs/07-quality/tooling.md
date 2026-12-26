@@ -52,6 +52,18 @@ the `main`-push block** — that check runs before `SKIP_HOOKS` is even read, de
 it enforces the PR-only workflow, not code quality. `git push --no-verify` is the only way past
 it. Both escape hatches are for humans in an emergency; agents never use them.
 
+## What frontend CI runs, and when
+
+Decided in [ADR-0068](../decisions/0068-run-only-the-ci-a-pr-needs.md).
+
+| Event | Lint, typecheck, unit tests | Build and E2E | Image builds |
+| ----- | --------------------------- | ------------- | ------------ |
+| PR into another branch (stacked) | Affected packages | Skipped | Skipped |
+| PR into `main`, or retargeted to it | Affected packages | If more than tests or Markdown changed | If image inputs changed |
+| Push to `main` | Everything | Always | Always |
+
+A skipped job is not a pass: check the run before reporting that E2E passed.
+
 ## Lint baselines — `eslint-suppressions.json`
 
 Every workspace lints with `--max-warnings 0`, and every rule a config sets to `warn` is raised
