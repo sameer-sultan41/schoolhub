@@ -51,13 +51,13 @@ def only_reports(*definitions: ReportDefinition) -> Iterator[None]:
 
 
 def fake_tile(**overrides: Any) -> TileDefinition:
-    """A tile over the same keys and flag as `fake_report`, whose one figure is 3."""
+    """A tile that opens `fake_report`, which the test registers. Its one figure is 3."""
     fields: dict[str, Any] = {
         "key": "library.fake-tile",
         "title": "Fake tile",
         "features": (SOURCE_FEATURE,),
         "view_key": VIEW_KEY,
-        "report_key": "library.overdue",
+        "report_key": "library.fake",
         "figures": (Column("overdue_loans", "integer"),),
         "value": lambda context: {"overdue_loans": 3},
     }

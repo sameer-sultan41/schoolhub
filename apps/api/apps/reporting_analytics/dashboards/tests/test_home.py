@@ -37,6 +37,7 @@ TILE = "library.fake-tile"
 class HomeTileTests(ReportingTestCase):
     def setUp(self) -> None:
         super().setUp()
+        self.enterContext(only_reports(fake_report()))
         self.enterContext(only_tiles(fake_tile()))
 
     def sign_in(self, *keys: str, restricted: bool = False) -> None:
@@ -86,7 +87,6 @@ class HomeTileTests(ReportingTestCase):
 
     def test_tile_needs_every_other_key_its_report_needs(self) -> None:
         self.enterContext(only_reports(fake_report(also_keys=(ALSO_KEY,))))
-        self.enterContext(only_tiles(fake_tile(report_key="library.fake")))
         self.sign_in(DASHBOARD, RUN, VIEW_KEY)
         self.assertEqual(self.listed(), [])
         self.assert_forbidden(self.value(), "permission_denied")
@@ -103,6 +103,7 @@ class HomeTileTests(ReportingTestCase):
 
     def test_tile_hidden_when_module_off(self) -> None:
         self.sign_in(DASHBOARD, RUN, VIEW_KEY)
+        self.assertEqual(self.listed(), [TILE])
 
         disable_feature(self.tenant, SOURCE_FEATURE)
         self.assertEqual(self.listed(), [])
