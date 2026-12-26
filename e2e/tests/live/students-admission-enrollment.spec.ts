@@ -88,6 +88,8 @@ test.describe("admission -> enrollment (real API, school_admin)", () => {
     studentDetailPage,
     signInAsSecondIdentity,
   }) => {
+    // Two sign-ins and nine steps take 20 to 29 s in CI, too close to the default 30 s.
+    test.setTimeout(60_000);
     const tag = Date.now().toString(36);
     const firstName = "E2E";
     const lastName = `Journey ${tag}`;

@@ -46,6 +46,8 @@ dev = [
     "mypy>=2.3,<2.4",
     "django-stubs>=6.1",
     "coverage>=7.15",
+    # Shows tracebacks from `manage.py test --parallel` workers.
+    "tblib>=3.0",
     "factory-boy>=3.3",
     # Serves the Swagger UI assets locally instead of from a CDN, which keeps the
     # docs page working offline and under a strict CSP.
@@ -91,6 +93,9 @@ ignore = ["S101"]
 [tool.coverage.run]
 source = ["core", "apps"]
 omit = ["*/migrations/*", "*/tests/*", "config/*"]
+# `manage.py test --parallel`: each worker writes its own data file, combined afterwards.
+concurrency = ["multiprocessing", "thread"]
+parallel = true
 
 [tool.coverage.report]
 # Floor per schoolhub-srd/docs/07-quality/testing-strategy.md; ratcheted upward over time.

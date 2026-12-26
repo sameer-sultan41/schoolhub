@@ -27,11 +27,7 @@ from apps.fees_finance.models import (
     PaymentMethod,
 )
 from apps.fees_finance.tests.base import FEATURE
-from apps.fees_finance.tests.concurrency import (
-    LOCK_WAIT_SECONDS,
-    BlockingMixin,
-    call_in_thread,
-)
+from apps.fees_finance.tests.concurrency import call_in_thread
 from apps.fees_finance.tests.factories import (
     CampusFactory,
     ExpenseCategoryFactory,
@@ -54,6 +50,7 @@ from core.files.tests.factories import FileFactory
 from core.rbac.impersonation import LiveGrant, bind_impersonation, unbind_impersonation
 from core.rbac.models import RecordScope
 from core.tenancy.context import tenant_atomic, tenant_context
+from core.tenancy.tests.concurrency import LOCK_WAIT_SECONDS, LockWaitMixin
 
 SOURCE_MODULE = "inventory_assets"
 # A medical note, which only attendance's own route may sign.
@@ -490,7 +487,7 @@ class ExpenseReceiptFormTests(ModuleExpenseTestCase):
         self.assertEqual(issue(self.gated.pk.hex), issue(unknown.hex))
 
 
-class SimultaneousModuleExpenseTests(BlockingMixin, TransactionTestCase):
+class SimultaneousModuleExpenseTests(LockWaitMixin, TransactionTestCase):
     """Two first calls for one source, each on its own connection (L30).
 
     `TransactionTestCase`, as in `website_cms/pages/tests/test_concurrency.py`: the second
