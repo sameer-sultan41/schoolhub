@@ -2973,6 +2973,9 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
 ### Review follow-ups (PR #224, ADR-0051)
 
 - **Policy applicability options are one page of 100.** The leave-policy editor reads campuses, departments and designations with a single `MAX_PAGE_SIZE` page (`services/modules/dashboard/dashboard-service.ts`), so a stored id past the first 100 shows as "Not found (deleted, or not in the first 100)". Fetch every page, or switch these three lists to a searchable picker, when a school has more than 100 of any of them.
+- **HR screens still missing (audit M24).** Job titles (`/designations`), staff documents and
+  qualifications have an API and no screen. They change the same staff files as #286, #290 and #291,
+  so they are built once those are merged. Taking approved leave back is built.
 
 ## transport
 
