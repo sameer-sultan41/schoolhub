@@ -61,7 +61,8 @@ function renderSection() {
 describe("designations section", () => {
   beforeEach(() => {
     setUrl("/school/designations");
-    jest.resetAllMocks();
+    // Only the services: `resetAllMocks` would also drop jest.setup's `matchMedia`.
+    for (const fn of Object.values(api)) (fn as jest.Mock).mockReset();
     mockFetchCurrentUser.mockResolvedValue(
       buildUser([
         "staff.designation.view",
