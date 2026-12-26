@@ -29,6 +29,7 @@ const AREAS: Record<ReportArea, true> = {
   certificates: true,
   library: true,
   hr: true,
+  engagement: true,
 };
 
 /** The catalog's groups, in the page's order. */

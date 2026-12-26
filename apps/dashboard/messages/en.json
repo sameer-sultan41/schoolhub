@@ -10664,6 +10664,7 @@
       "admissions": "Admissions",
       "attendance": "Attendance",
       "certificates": "Certificates",
+      "engagement": "Parent engagement",
       "exams": "Exams",
       "fees": "Fees and finance",
       "hr": "HR and leave",
@@ -10915,6 +10916,7 @@
       "granted_at": "Granted at",
       "guardian_name": "Guardian",
       "guardian_phone": "Guardian phone",
+      "guardians_with_access": "Guardians who can sign in",
       "highest_marks": "Highest marks",
       "highest_percentage": "Highest percentage",
       "holder_name": "Holder",
@@ -10963,6 +10965,8 @@
       "net": "Net",
       "no_show": "Did not attend",
       "not_yet_due": "Not yet due",
+      "notices_read": "Notices read",
+      "notices_sent": "Notices sent",
       "offer_expires_at": "Offer expires at",
       "offers_lapsed_in_class": "Offers lapsed in class",
       "outcome": "Outcome",
@@ -10983,6 +10987,7 @@
       "questions": "Questions",
       "rank_in_class": "Rank in class",
       "rank_in_section": "Rank in section",
+      "read_rate": "Read rate",
       "reason": "Reason",
       "received_by": "Received by",
       "recommended": "Recommended",
@@ -10999,6 +11004,8 @@
       "seats_target": "Seat target",
       "section_name": "Section",
       "serial_number": "Serial no.",
+      "signed_in_last_30_days": "Signed in within the last 30 days",
+      "signed_in_since_recorded": "Signed in since recording began",
       "staff_name": "Staff member",
       "stage": "Stage",
       "start_date": "Start date",
@@ -11210,6 +11217,12 @@
         "template-usage": {
           "title": "Template usage",
           "description": "Documents made and issued from each template version in the period."
+        }
+      },
+      "engagement": {
+        "parent-engagement": {
+          "title": "Parent engagement",
+          "description": "How many guardians in each class use the parent portal, and how many of the notices sent to them in the period they have read. Opening a notice only on the Notices page does not count as reading it. Sign-ins are as of today, whatever the period, and count only from when SchoolHub began to record them."
         }
       },
       "exams": {
