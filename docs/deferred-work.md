@@ -318,7 +318,8 @@ either this file or `project-status.md`.
     does not interpolate. A school screen that creates students or staff could say which limit.
   - **The console shares the staff sidebar.** An operator sees Dashboard and an empty School
     heading beside the Platform entry; following Dashboard lands on the staff shell, which sends
-    them back to `/platform`. The console wants its own menu.
+    them back to `/platform`. The console wants its own menu. A school account with no module keys
+    sees the empty School heading too: `filterMenuByAccess` always keeps headings.
   - **A signed-in operator at `/login` or `/` takes one extra hop.** The proxy can't tell who is
     signed in (an opaque cookie), so it sends them to `/dashboard`, and `AudienceGate` then
     sends them to `/platform`.

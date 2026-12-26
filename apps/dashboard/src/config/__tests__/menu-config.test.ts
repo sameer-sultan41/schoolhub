@@ -32,6 +32,19 @@ describe("MENU_SIDEBAR", () => {
     expect(collectMenuPaths(MENU_SIDEBAR).filter((path) => !pages.has(path))).toEqual([]);
   });
 
+  it("gives every entry an address or entries of its own", () => {
+    const leadsNowhere = (items: MenuConfig): MenuConfig =>
+      items.flatMap((item) =>
+        item.children?.length
+          ? leadsNowhere(item.children)
+          : item.heading || item.path
+            ? []
+            : [item],
+      );
+
+    expect(leadsNowhere(MENU_SIDEBAR).map((item) => item.title)).toEqual([]);
+  });
+
   it("shows an account with no keys the dashboard and nothing to open besides it", () => {
     const menu = filterMenuByAccess(MENU_SIDEBAR, buildUser([]));
 
