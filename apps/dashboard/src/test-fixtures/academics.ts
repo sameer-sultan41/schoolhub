@@ -20,18 +20,21 @@ export const CURRENT_SESSION: AcademicSessionSummary = {
   name: "2026-27",
   status: "active",
   is_current: true,
+  end_date: "2027-03-31",
 };
 export const PLANNED_SESSION: AcademicSessionSummary = {
   id: PLANNED_SESSION_ID,
   name: "2027-28",
   status: "planned",
   is_current: false,
+  end_date: "2028-03-31",
 };
 export const CLOSED_SESSION: AcademicSessionSummary = {
   id: CLOSED_SESSION_ID,
   name: "2025-26",
   status: "closed",
   is_current: false,
+  end_date: "2026-03-31",
 };
 export const SESSIONS = [CURRENT_SESSION, PLANNED_SESSION, CLOSED_SESSION];
 

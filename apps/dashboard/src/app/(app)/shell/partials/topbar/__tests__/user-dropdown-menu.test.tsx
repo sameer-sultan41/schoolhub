@@ -49,7 +49,7 @@ function renderMenu(ui: ReactElement) {
 
 async function openMenu() {
   const user = userEvent.setup();
-  await user.click(screen.getByTestId("user-menu-trigger"));
+  await user.click(screen.getByRole("button", { name: "Account" }));
 }
 
 describe("UserDropdownMenu", () => {
@@ -162,7 +162,46 @@ describe("UserDropdownMenu", () => {
     expect(screen.queryByText("Pro")).not.toBeInTheDocument();
   });
 
-  describe("Logout", () => {
+  it("links staff to their account page, and to nothing that has no page", async () => {
+    mockFetchCurrentUser.mockResolvedValue(baseUser());
+
+    renderMenu(<UserDropdownMenu />);
+    await openMenu();
+
+    expect(await screen.findByRole("menuitem", { name: "Account" })).toHaveAttribute(
+      "href",
+      "/account",
+    );
+    expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual([
+      "Account",
+      expect.stringContaining("Language"),
+      "Dark mode",
+    ]);
+    expect(screen.getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual([
+      "mailto:school_admin@demo.localhost",
+    ]);
+  });
+
+  it("offers a platform operator no Account link: the page is a staff one", async () => {
+    mockFetchCurrentUser.mockResolvedValue({ ...baseUser(), is_platform: true });
+
+    renderMenu(<UserDropdownMenu />);
+    await openMenu();
+
+    await screen.findByText("School Admin Demo");
+    expect(screen.queryByRole("menuitem", { name: "Account" })).not.toBeInTheDocument();
+  });
+
+  it("says so when the profile can't be loaded", async () => {
+    mockFetchCurrentUser.mockRejectedValue(new Error("network"));
+
+    renderMenu(<UserDropdownMenu />);
+    await openMenu();
+
+    expect(await screen.findByText("We couldn't load your profile.")).toBeInTheDocument();
+  });
+
+  describe("Sign out", () => {
     it("signs out and always lands on /login, even on a genuine failure", async () => {
       mockFetchCurrentUser.mockResolvedValue(baseUser());
       mockLogout.mockResolvedValue(undefined);
@@ -171,7 +210,7 @@ describe("UserDropdownMenu", () => {
 
       renderMenu(<UserDropdownMenu />);
       await openMenu();
-      await user.click(await screen.findByRole("button", { name: "Logout" }));
+      await user.click(await screen.findByRole("button", { name: "Sign out" }));
 
       expect(mockLogout).toHaveBeenCalledTimes(1);
       await waitFor(() => {
@@ -191,7 +230,7 @@ describe("UserDropdownMenu", () => {
 
       renderMenu(<UserDropdownMenu />);
       await openMenu();
-      await user.click(await screen.findByRole("button", { name: "Logout" }));
+      await user.click(await screen.findByRole("button", { name: "Sign out" }));
 
       await waitFor(() => {
         expect(mockRouterReplace).toHaveBeenCalledWith("/login");
@@ -202,7 +241,7 @@ describe("UserDropdownMenu", () => {
     });
   });
 
-  describe("Dark Mode", () => {
+  describe("Dark mode", () => {
     it("switching it on calls setTheme('dark')", async () => {
       mockFetchCurrentUser.mockResolvedValue(baseUser());
       const user = userEvent.setup();
