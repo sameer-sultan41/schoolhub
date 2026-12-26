@@ -1332,7 +1332,7 @@
 - **Mistake.** `useYearEndReadiness` held the confirm on `!data`. TanStack Query keeps `data` when a refetch fails (L173), so after a refusal and a failed reload the button was enabled over an answer the server had just denied (caught in review).
 - **Check.** Where an action depends on fresh data, ask about `error` as well as `data`, and test a good read followed by a failed one.
 
-### L272. A loop over several models filters only on columns every one of them has
+### L279. A loop over several models filters only on columns every one of them has
 
 - **Mistake.** The check that fixes a school's currency filtered `deleted_at` on each model in a list. `LedgerEntry` and `StockMovement` are append-only and have no such column, so every currency change would have answered 500 (new-school defaults, caught in review).
 - **Check.** For a list of models, look up each one's base (`TenantOwnedModel` or `AppendOnlyTenantModel`) before filtering, and write one test per base where only that model has a row.
