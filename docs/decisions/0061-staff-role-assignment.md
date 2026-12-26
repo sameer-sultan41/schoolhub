@@ -16,9 +16,9 @@ exit reasons.
 
 1. **Every assignment names its scope:** `all`, `campus` (with a campus) or `assigned`. The API has
    no default. `own` belongs to the portal roles and is not offered.
-2. **Nobody gives, changes or removes more than they hold,** apart from rule 3. The caller must hold every key of the
-   role at `all`, or, for a `campus` assignment, at that campus. `assigned` needs `all`, because
-   what is assigned to the holder can be at any campus. Changing an assignment checks the old scope
+2. **Nobody gives, changes or removes more than they hold,** apart from rule 3. The caller must
+   hold every key of the role at `all`, or, for a `campus` assignment, at that campus. `assigned`
+   needs `all`, because what is assigned to the holder can be at any campus. Changing an assignment checks the old scope
    and the new one, so HR staff cannot strip an owner.
    The same rule covers sending a pending account's invitation to a corrected address: the new
    inbox gets whatever the account holds, so the caller must be able to give all of it (403).
@@ -33,7 +33,8 @@ exit reasons.
    roles, and the exception is limited:
    - only between the shared default roles, whose keys no school can change. A school's own role
      with the same slug is not matched, on either side;
-   - never for oneself, which would raise one's own access;
+   - never for oneself, which would raise one's own access. Someone who already holds the keys
+     falls under rule 2, for themselves too;
    - only as far as the office role itself reaches: at one campus, that campus only, and at
      `assigned`, nothing;
    - the same rule decides whether a pending account's invitation may go to a corrected address.
@@ -72,6 +73,10 @@ exit reasons.
   within a school, so this is accepted.
 - An admin or HR user can create a login that marks registers and enters marks. Every give, change
   and removal is audited with who did it.
+- The limit on oneself stops a direct change, not two accounts working together: an HR user can
+  give a colleague `hr_staff`, who can then give them `teacher`. Both steps are audited.
+- The seeded demo and E2E schools hold their own copies of the default roles, so the exception
+  does not apply to their office logins, and giving `teacher` there is a 403.
 - A role with no permissions can be given by anyone who manages the staff member, at any scope. If
   permissions are added to it later, those assignments already stand.
 - A role change takes effect on the holder's next request: row saves and deletes evict the caches.

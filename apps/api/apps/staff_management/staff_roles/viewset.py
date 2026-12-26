@@ -40,8 +40,7 @@ from core.rbac.role_assignments import (
 
 ROLE_REFUSALS = {
     403: OpenApiResponse(
-        description="The role holds a permission the caller doesn't, or is a "
-        "student's or guardian's"
+        description="A role the caller may not give, or a student's or guardian's"
     ),
     409: OpenApiResponse(
         description="role_already_assigned, own_last_role, last_school_owner, email_in_use, or "

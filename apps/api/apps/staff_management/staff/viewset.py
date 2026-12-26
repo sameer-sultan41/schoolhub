@@ -228,8 +228,7 @@ class StaffViewSet(_StaffModuleViewSetMixin, viewsets.ModelViewSet):
         responses={
             200: StaffSerializer,
             403: OpenApiResponse(
-                description="A role holds a permission the caller doesn't, or is a student's or "
-                "guardian's"
+                description="A role the caller may not give, or a student's or guardian's"
             ),
             409: OpenApiResponse(
                 description="email_in_use, already_active, or the staff member has exited"

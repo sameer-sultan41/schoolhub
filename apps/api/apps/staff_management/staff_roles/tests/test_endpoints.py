@@ -130,6 +130,20 @@ class AssignableRoleTests(StaffRolesTestCase):
                     {name for name, pk in shared.items() if rows[pk]["grantable_scopes"]}, expected
                 )
 
+    def test_the_office_may_give_a_teacher_role_as_far_as_it_reaches(self) -> None:
+        teacher = str(Role.objects.get(slug="teacher", tenant=None).pk)
+        for scope, ref, expected in [
+            ("all", None, ["all", "campus", "assigned"]),
+            ("campus", self.campus.pk, ["campus"]),
+            ("assigned", None, []),
+        ]:
+            with self.subTest(scope=scope):
+                user = UserFactory(tenant=self.tenant)
+                give_shared(user, "hr_staff", scope=scope, scope_ref=ref)
+                grant(user, *MANAGE)
+                authenticate(self.client, user)
+                self.assertEqual(self.rows()[teacher]["grantable_scopes"], expected)
+
     def test_says_which_scopes_the_caller_may_give_each_role_at(self) -> None:
         grant(self.user, *MANAGE)
         grant(self.user, OTHER_KEY, scope=RecordScope.CAMPUS, scope_ref=self.campus.pk)
@@ -337,6 +351,21 @@ class ReadRolesTests(StaffRolesTestCase):
 
         with self.assertNumQueries(len(before)):
             self.client.get(self.url(self.staff))
+
+    def test_the_query_count_does_not_grow_with_the_teacher_roles_held(self) -> None:
+        """Where the office role reaches is read once, not for each row."""
+        give_shared(self.user, "hr_staff")
+        authenticate(self.client, self.user)
+        give_shared(self.member, "teacher")
+        self.client.get(self.url(self.staff))  # fill the caches first
+        with CaptureQueriesContext(connection) as before:
+            self.client.get(self.url(self.staff))
+        for campus in (self.campus, self.north):
+            give_shared(self.member, "teacher", scope="campus", scope_ref=campus.pk)
+
+        with self.assertNumQueries(len(before)):
+            rows = self.client.get(self.url(self.staff)).json()["data"]
+        self.assertEqual([row["can_manage"] for row in rows], [True, True, True])
 
     def test_no_account_is_an_empty_list(self) -> None:
         self.allow(*MANAGE)
@@ -588,10 +617,11 @@ class DelegatedTeacherRoleTests(StaffRolesTestCase):
         held = give_shared(user, "teacher", **self.at(self.campus))
         widen = self.client.patch(self.url(mine, held), {"scope": "all"}, format="json")
         self.assert_refused(widen, 403, "permission_denied")
-        rows = self.client.get(self.url(mine)).json()["data"]
-        self.assertEqual(
-            [row["can_manage"] for row in rows if row["role_slug"] == "teacher"], [False]
-        )
+        # Held at `assigned`, which holding the keys at one campus doesn't cover.
+        own = give_shared(user, "teacher", scope=RecordScope.ASSIGNED)
+        rows = {row["id"]: row for row in self.client.get(self.url(mine)).json()["data"]}
+        self.assertIs(rows[str(own.pk)]["can_manage"], False)
+        self.assert_refused(self.client.delete(self.url(mine, own)), 403, "permission_denied")
 
     def test_a_campus_office_stays_at_its_campus(self) -> None:
         self.office(**self.at(self.campus))

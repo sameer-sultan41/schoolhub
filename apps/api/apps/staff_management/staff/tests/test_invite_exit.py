@@ -7,6 +7,7 @@ zero call sites anywhere in the codebase).
 from __future__ import annotations
 
 import datetime
+import uuid
 
 from rest_framework import status
 from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken
@@ -684,6 +685,18 @@ class InviteRoleGrantTests(StaffManagementAPITestCase):
         with tenant_context(self.tenant.id):
             staff.refresh_from_db()
         self.assertIsNone(staff.user_id)
+
+    def test_an_unknown_role_is_422_and_says_which(self) -> None:
+        self.allow("staff.staff.update", "staff.staff.view")
+        role = grant(UserFactory(tenant=self.tenant), "staff.staff.view")
+        with tenant_context(self.tenant.id):
+            staff = StaffFactory(tenant=self.tenant, campus=self.campus, email="u@example.test")
+        body = {"roles": [role_grant(role), {"role_id": str(uuid.uuid4()), "scope": "all"}]}
+
+        response = self.client.post(f"/api/v1/staff/{staff.pk}:invite", body, format="json")
+
+        self.assertEqual(response.status_code, status.HTTP_422_UNPROCESSABLE_ENTITY)
+        self.assertEqual(response.json()["error"]["details"][0]["field"], "roles[1].role_id")
 
     def test_a_reinvite_keeps_a_role_the_account_still_holds(self) -> None:
         self.allow("staff.staff.update", "staff.staff.view")

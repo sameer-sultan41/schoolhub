@@ -28169,8 +28169,7 @@ paths:
                 $ref: '#/components/schemas/Staff'
           description: ''
         '403':
-          description: A role holds a permission the caller doesn't, or is a student's
-            or guardian's
+          description: A role the caller may not give, or a student's or guardian's
         '409':
           description: email_in_use, already_active, or the staff member has exited
         '422':
@@ -28414,8 +28413,7 @@ paths:
                 $ref: '#/components/schemas/StaffRole'
           description: ''
         '403':
-          description: The role holds a permission the caller doesn't, or is a student's
-            or guardian's
+          description: A role the caller may not give, or a student's or guardian's
         '409':
           description: role_already_assigned, own_last_role, last_school_owner, email_in_use,
             or the staff member has exited
@@ -28462,8 +28460,7 @@ paths:
                 $ref: '#/components/schemas/StaffRole'
           description: ''
         '403':
-          description: The role holds a permission the caller doesn't, or is a student's
-            or guardian's
+          description: A role the caller may not give, or a student's or guardian's
         '409':
           description: role_already_assigned, own_last_role, last_school_owner, email_in_use,
             or the staff member has exited
@@ -28494,8 +28491,7 @@ paths:
         '204':
           description: No response body
         '403':
-          description: The role holds a permission the caller doesn't, or is a student's
-            or guardian's
+          description: A role the caller may not give, or a student's or guardian's
         '409':
           description: role_already_assigned, own_last_role, last_school_owner, email_in_use,
             or the staff member has exited
@@ -60356,7 +60352,7 @@ components:
         can_manage:
           type: boolean
           readOnly: true
-          description: Whether the caller holds enough to change or remove this role.
+          description: Whether the caller may change or remove this role.
         created_at:
           type: string
           format: date-time

@@ -28554,7 +28554,7 @@ export interface components {
             /** Format: uuid */
             readonly campus_id: string | null;
             readonly campus_name: string | null;
-            /** @description Whether the caller holds enough to change or remove this role. */
+            /** @description Whether the caller may change or remove this role. */
             readonly can_manage: boolean;
             /** Format: date-time */
             readonly created_at: string;
@@ -50422,7 +50422,7 @@ export interface operations {
                     "application/json": components["schemas"]["Staff"];
                 };
             };
-            /** @description A role holds a permission the caller doesn't, or is a student's or guardian's */
+            /** @description A role the caller may not give, or a student's or guardian's */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -50614,7 +50614,7 @@ export interface operations {
                     "application/json": components["schemas"]["StaffRole"];
                 };
             };
-            /** @description The role holds a permission the caller doesn't, or is a student's or guardian's */
+            /** @description A role the caller may not give, or a student's or guardian's */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -50656,7 +50656,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description The role holds a permission the caller doesn't, or is a student's or guardian's */
+            /** @description A role the caller may not give, or a student's or guardian's */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -50705,7 +50705,7 @@ export interface operations {
                     "application/json": components["schemas"]["StaffRole"];
                 };
             };
-            /** @description The role holds a permission the caller doesn't, or is a student's or guardian's */
+            /** @description A role the caller may not give, or a student's or guardian's */
             403: {
                 headers: {
                     [name: string]: unknown;
