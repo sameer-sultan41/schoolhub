@@ -14,6 +14,10 @@ either this file or `project-status.md`.
   - **Audit `before`.** Staff `:invite` (`staff_management/staff/viewset.py`) and student `:withdraw` (`student_management/views.py`) serialize it before their service locks the row, so an edit committed in between is logged as part of the action.
   - **Record scope.** Staff `DELETE` locks the row but does not check the caller's scope again, so a staff member moved to another campus at that moment is still deleted.
   - **Contract.** Student `DELETE` can answer 409 while another module has a claim on the student, and the OpenAPI contract does not declare it.
+- **`/student-transfers` is empty for families.** It reads with `students.student.view`, which parents and
+  students hold, but `StudentTransfer` does not say what `own` means, so their list is always empty. No
+  screen shows it and the module doc promises families nothing here. Add the hook if a family should
+  follow a transfer.
 - **Library, what the catalogue (PR A) and the plan leave out** ([ADR-0045](decisions/0045-library-fines-and-clearance.md), plan `docs/superpowers/plans/2026-12-22-library.md`).
   - **`book_copies.supplier_id`.** The entity spec has it, and the `suppliers` table (inventory-assets) is now on `main`, but the column is not built. Add the nullable foreign key in a library migration.
   - **An invoice for a single fine.** A fine posted to finance is billed on the student's next invoice run, and invoice generation reads only active enrolments. A student who leaves first is never billed for it. This needs a finance feature that invoices one fine.
