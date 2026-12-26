@@ -436,8 +436,13 @@ class ReadTests(AssignmentTestCase):
             no_access = portal_account(
                 linked_guardian(self.tenant, child, email=None, has_portal_access=False)
             )
-        for user in (guardian, pupil, no_access):
-            grant(user, VIEW, ASSIGN, is_restricted_principal=True)
+        # Portal invites give `own`. `all` is what an older or hand-made role assignment may hold.
+        for user, scope in (
+            (guardian, RecordScope.OWN),
+            (pupil, RecordScope.ALL),
+            (no_access, RecordScope.OWN),
+        ):
+            grant(user, VIEW, ASSIGN, scope=scope, is_restricted_principal=True)
 
         for user in (guardian, pupil):
             with self.subTest(user=user.pk):

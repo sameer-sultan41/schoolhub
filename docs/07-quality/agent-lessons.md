@@ -1301,6 +1301,12 @@
 - **Mistake.** An invoice run and a cancelled invoice both change student charges, and a completed vehicle job files an expense. Each reloaded only its own module, so the other list showed old rows (transport PR G review).
 - **Check.** For each write, read the service it calls and list the tables it changes. Invalidate the query module of every list that shows one of them, and assert each module in a test.
 
+### L270. Every assignment of a restricted role names its scope
+
+- **Mistake.** The portal invite called `UserRole.objects.create` without a `scope`. The column defaults to `all`, so an invited parent could read the whole school's records through the API. Seeded accounts had `own`, so every test looked right (Phase 2 exit audit, B1).
+- **Check.** Pass `scope=` whenever you create a `UserRole`. Test the endpoint with an account made by the real flow, not one from a factory or a seed. After narrowing a scope, list every key the role holds and check that each model says what `own` means: one that does not returns an empty list, not an error.
+
+
 
 ## 4. Adding a lesson
 
