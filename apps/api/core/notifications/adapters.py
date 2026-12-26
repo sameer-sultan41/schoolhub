@@ -86,9 +86,9 @@ class InAppAdapter:
 class EmailAdapter:
     """Django's mail backend, whatever `EMAIL_BACKEND` points at.
 
-    Dev and CI use the console/locmem backends, so nothing leaves the machine. A
-    real provider (SES, Postmark) is configured by pointing `EMAIL_BACKEND` at it —
-    no code change here, which is the point of the adapter layer.
+    Dev and CI use the console/locmem backends, so nothing leaves the machine.
+    Production uses the provider's SMTP relay (`prod.py`), so changing provider is
+    configuration, not code.
 
     Bodies arrive as plain text and are sent as both parts: the text part
     verbatim, the HTML alternative **escaped here**. Escaping is the adapter's

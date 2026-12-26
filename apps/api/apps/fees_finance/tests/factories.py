@@ -55,6 +55,7 @@ from apps.fees_finance.models import (
     PaymentStatus,
     Scholarship,
     ScholarshipStatus,
+    StudentCharge,
     VoucherProvider,
     VoucherStatus,
 )
@@ -99,6 +100,7 @@ __all__ = [
     "PaymentFactory",
     "ScholarshipFactory",
     "SectionFactory",
+    "StudentChargeFactory",
     "StudentEnrollmentFactory",
     "StudentFactory",
     "StudentGuardianFactory",
@@ -275,6 +277,19 @@ class FineFactory(factory.django.DjangoModelFactory):
     amount = Decimal("250.00")
     reason = "Overdue library book"
     status = FineStatus.PENDING
+
+
+class StudentChargeFactory(factory.django.DjangoModelFactory):
+    class Meta:
+        model = StudentCharge
+
+    description = "Bus, September 2026"
+    unit_amount = Decimal("3000.00")
+    amount = Decimal("3000.00")
+    period_start = datetime.date(2026, 9, 1)
+    period_end = datetime.date(2026, 9, 30)
+    source_module = "fake_rides"
+    source_reference = factory.LazyFunction(uuid.uuid4)
 
 
 class FeeInvoiceFactory(factory.django.DjangoModelFactory):

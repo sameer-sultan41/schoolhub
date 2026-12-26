@@ -47,7 +47,7 @@ export function toShortTime(time: string): string {
   return time.slice(0, PERIOD_TIME_LENGTH);
 }
 
-/** The record's days, with an omitted value read as `null` (the tenant's working days). */
+/** The record's days, with an omitted value read as `null` (every day). */
 export function periodWeekdays(record: PeriodRecord): number[] | null {
   return record.weekdays ?? null;
 }
@@ -60,7 +60,7 @@ export function periodWeekdayOf(isoDate: string): number {
 }
 
 /** The lesson periods (no breaks) that run on `isoDate`; a period with no days of its own runs
- * on the tenant's working days, which the server checks. A register is taken per lesson only. */
+ * on every day; the server checks the school is open. A register is taken per lesson only. */
 export function lessonPeriodsOn(periods: readonly PeriodRecord[], isoDate: string): PeriodRecord[] {
   const weekday = periodWeekdayOf(isoDate);
   return periods.filter(
@@ -68,7 +68,7 @@ export function lessonPeriodsOn(periods: readonly PeriodRecord[], isoDate: strin
   );
 }
 
-/** A new period's form values: every campus, the tenant's working days. */
+/** A new period's form values: every campus, every day. */
 export function defaultPeriodFormValues(): PeriodFormValues {
   return {
     campus_id: "",

@@ -563,7 +563,10 @@ class ProviderErrorTests(NotifyTestCase):
             )
         with mock.patch.object(tasks_module, "get_adapter", return_value=RefusingAdapter()):
             outcome = tasks_module._attempt(
-                self.tenant.pk, row, {self.user.pk: "parent@example.test"}
+                self.tenant.pk,
+                row,
+                {self.user.pk: "parent@example.test"},
+                retries_left=True,
             )
 
         with tenant_context(self.tenant.id):
@@ -572,6 +575,45 @@ class ProviderErrorTests(NotifyTestCase):
         self.assertEqual(
             row.error_message, "ConnectionError: 550 mailbox full for p*****@example.test"
         )
+
+
+class DeliveryRetryTests(NotifyTestCase):
+    channels = {NotificationChannel.IN_APP, NotificationChannel.EMAIL}
+
+    def deliver(self, *failures: Exception | None) -> DeliveryLog:
+        """Run the task, retries included, with the mail server answering ``failures`` in turn."""
+        created = self.run_notify()
+        with mock.patch.object(
+            mail.EmailMultiAlternatives, "send", autospec=True, side_effect=failures
+        ) as self.send:
+            deliver_notifications.apply(
+                kwargs={
+                    "tenant_id": str(self.tenant.pk),
+                    "notification_ids": [str(created[0].pk)],
+                }
+            )
+        with tenant_context(self.tenant.id):
+            return DeliveryLog.objects.get(
+                notification=created[0], channel=NotificationChannel.EMAIL
+            )
+
+    def test_a_mail_the_server_refused_once_is_sent_by_the_retry(self) -> None:
+        row = self.deliver(TimeoutError("timed out"), None)
+
+        self.assertEqual(self.send.call_count, 2)
+        self.assertEqual(row.status, DeliveryStatus.SENT)
+        self.assertEqual(row.attempts, 2)
+        self.assertIsNone(row.error_message)
+
+    def test_a_mail_refused_every_time_ends_failed(self) -> None:
+        attempts = tasks_module.MAX_RETRIES + 1
+
+        row = self.deliver(*[TimeoutError("timed out")] * attempts)
+
+        self.assertEqual(self.send.call_count, attempts)
+        self.assertEqual(row.status, DeliveryStatus.FAILED)
+        self.assertEqual(row.attempts, attempts)
+        self.assertIn("timed out", row.error_message or "")
 
 
 class TriggerCatalogTests(TestCase):
