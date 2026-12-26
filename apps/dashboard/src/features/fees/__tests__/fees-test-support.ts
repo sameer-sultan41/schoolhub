@@ -24,7 +24,7 @@ import { buildUser, setUrl } from "@/test-utils";
 
 /** Shared setup for the fees-setup tests; each file keeps its own `jest.mock` calls. */
 
-export { cursorPage, mocked, rowOf, urlParam } from "@/test-fixtures/list-screen";
+export { cursorPage, mocked, pick, rowOf, urlParam } from "@/test-fixtures/list-screen";
 
 export const listLedgerAccounts = mocked(Services.ledgerAccounts.listLedgerAccounts);
 export const fetchLedgerAccountOptions = mocked(Services.ledgerAccounts.fetchLedgerAccountOptions);

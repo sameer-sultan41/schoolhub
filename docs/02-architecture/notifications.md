@@ -8,7 +8,7 @@
 
 | Channel | Initial provider (recommendation) | Notes |
 | ------- | --------------------------------- | ----- |
-| Email | Amazon SES or Postmark | Transactional + bulk streams separated |
+| Email | Amazon SES or Postmark, over SMTP | Transactional + bulk streams separated |
 | SMS | Twilio, plus a regional aggregator per market | Costed per segment; quota-controlled |
 | Push | Firebase Cloud Messaging | Web push at launch; same tokens serve future mobile |
 | In-app | Internal (`notifications` table + SSE badge stream) | Always-on; the fallback channel of record |
@@ -24,6 +24,8 @@ class ChannelAdapter(Protocol):
 ```
 
 Adapters own provider-specific formatting, credentials, and status-webhook parsing. Business code never imports a provider SDK directly, so providers can be swapped or regionalized per tenant without touching modules. Provider credentials are platform-level; per-tenant sender identities (email from-address, SMS sender ID, WhatsApp number) are tenant configuration.
+
+**Email as built.** Production sends through the provider's SMTP relay (port 587, STARTTLS), and `config/settings/prod.py` refuses to boot without `EMAIL_HOST`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD` and `DEFAULT_FROM_EMAIL`. Any provider with a relay fits, so choosing one is configuration. Development prints mail to the console.
 
 ## 2. Template System
 
@@ -90,6 +92,7 @@ stateDiagram-v2
 
 - **Provider receipts and status webhooks** (bounces, SMS DLRs, WhatsApp read receipts) update rows asynchronously via the adapter's `parse_status_webhook`.
 - **Retries:** transient failures retry with exponential backoff + jitter (recommendation: 1 m, 5 m, 30 m, 2 h, 6 h; max 5 attempts), idempotent per notification ID so a retry can never double-send.
+  **As built:** one retry after 60 seconds, for any provider error, permanent refusals included. A delivery with a retry left stays `queued` with its error recorded, and becomes `failed` only when the last attempt fails. Delivery is at least once: if the mail server accepts a message but answers after the timeout, the retry sends a second copy.
 - **Provider failover:** each channel may configure a secondary provider; after `N` consecutive provider-level failures or a health-check trip, the circuit breaker routes new sends to the fallback and alerts operations. Messages already with the failed provider finish their retry schedule there.
 - **Suppression lists:** hard email bounces, spam complaints, SMS opt-out keywords (STOP), and invalid numbers are written to a per-tenant suppression list checked before every enqueue; suppressed sends are recorded with reason, never silently dropped. Clearing an entry requires an admin action (audited).
 - **Dead-lettering:** permanently failed notifications land in a dead-letter state visible to tenant admins (delivery dashboard: sent/delivered/failed counts per trigger and channel).
@@ -104,7 +107,7 @@ stateDiagram-v2
 
 The in-app channel is internal and always available, so it carries the reliability floor:
 
-- Rows land in the recipient's `notifications` inbox immediately at persist time (no provider hop); the SSE stream (`GET /api/v1/events/stream`, see [`api-architecture.md`](api-architecture.md) §3) pushes badge-count updates to open dashboard sessions.
+- Rows land in the recipient's `notifications` inbox immediately at persist time (no provider hop); the SSE stream (`GET /api/v1/events/stream`, see [`api-architecture.md`](api-architecture.md) §3) pushes badge-count updates to open dashboard sessions. Until that stream is built, both shells poll `:unread-count` (`useUnreadCount`: every 5 minutes in a visible tab, and on return to it).
 - Read/unread state is per recipient; bulk mark-as-read supported; inbox entries link to the originating record (invoice, result, announcement) via a typed deep-link payload.
 - In-app entries follow the communications retention class ([`database-architecture.md`](database-architecture.md) §5): purged after 12 months.
 

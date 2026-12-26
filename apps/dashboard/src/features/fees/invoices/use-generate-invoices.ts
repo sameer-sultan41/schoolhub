@@ -16,6 +16,7 @@ import {
 } from "@/services/modules/fee-invoices/fee-invoices-constant";
 import { buildGenerateInvoicesInput } from "@/services/modules/fee-invoices/fee-invoices-helper";
 import type { GenerateInvoicesFormValues } from "@/services/modules/fee-invoices/fee-invoices.schema";
+import { useInvalidateBilledItems } from "./use-invalidate-billed-items";
 
 /**
  * Starts the generation (`202` + a job) and watches it to its end. The `Idempotency-Key` stands
@@ -27,6 +28,7 @@ import type { GenerateInvoicesFormValues } from "@/services/modules/fee-invoices
 export function useGenerateInvoices(form: UseFormReturn<GenerateInvoicesFormValues>) {
   const tCommon = useTranslations("common");
   const invalidateInvoices = useInvalidateModule(FEE_INVOICES_QUERY_MODULE);
+  const invalidateBilledItems = useInvalidateBilledItems();
   const idempotencyKey = useIdempotencyKey(form);
   const [jobId, setJobId] = useState<string | null>(null);
   // The job whose end was already acted on, so a re-render never reloads twice.
@@ -58,7 +60,8 @@ export function useGenerateInvoices(form: UseFormReturn<GenerateInvoicesFormValu
     if (!job || handledJobRef.current === job.id || !hasEnded) return;
     handledJobRef.current = job.id;
     invalidateInvoices();
-  }, [job, hasEnded, invalidateInvoices]);
+    invalidateBilledItems();
+  }, [job, hasEnded, invalidateInvoices, invalidateBilledItems]);
 
   return {
     handleSubmit: submit.handleSubmit,
