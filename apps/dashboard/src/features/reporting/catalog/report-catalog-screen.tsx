@@ -9,10 +9,14 @@ import { FileChartColumn, SearchX } from "lucide-react";
 import { Toolbar, ToolbarActions, ToolbarHeading } from "@/app/(app)/shell/toolbar";
 import { SearchInput } from "@/components/search-input";
 import { reportPath } from "@/config/paths";
+import { AskPanel } from "@/features/reporting/ask/ask-panel";
+import { REPORT_QUESTION_KEY } from "@/features/reporting/reporting-permissions";
 import { ReportLoadError } from "@/features/reporting/shared/report-load-error";
 import { ReportLoading } from "@/features/reporting/shared/report-loading";
 import { useReportLabels } from "@/features/reporting/shared/use-report-labels";
 import { useDataGridUrlState } from "@/hooks/use-data-grid-url-state";
+import { useCurrentUser } from "@/hooks/use-current-user";
+import { hasPermission } from "@/lib/permissions";
 import { queryKeys } from "@/lib/query-client";
 import { Services, type ReportDefinition } from "@/services";
 import {
@@ -36,6 +40,7 @@ export function ReportCatalogScreen() {
   const t = useTranslations("reporting");
   const locale = useLocale();
   const labels = useReportLabels();
+  const { data: user } = useCurrentUser();
   const { search, searchInput, setSearchInput } = useDataGridUrlState(URL_STATE);
   const reports = useQuery({
     queryKey: queryKeys.list(REPORTING_QUERY_MODULE, REPORT_CATALOG_RESOURCE),
@@ -122,7 +127,12 @@ export function ReportCatalogScreen() {
           />
         </ToolbarActions>
       </Toolbar>
-      <div className="space-y-6">{results()}</div>
+      <div className="space-y-6">
+        {reports.data !== undefined &&
+          reports.data.length > 0 &&
+          hasPermission(user, REPORT_QUESTION_KEY) && <AskPanel reports={reports.data} />}
+        {results()}
+      </div>
     </>
   );
 }

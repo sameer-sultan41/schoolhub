@@ -20,6 +20,17 @@ export type {
 } from "./modules/reporting/catalog";
 export type { ReportDeliveryRecord, ReportFileState } from "./modules/reporting/deliveries";
 export type {
+  HomeTile,
+  HomeTileFigure,
+  HomeTileKey,
+  HomeTileReading,
+} from "./modules/reporting/home-tiles";
+export type {
+  ReportAnswer,
+  ResolvedReport,
+  ResolvedReportForm,
+} from "./modules/reporting/questions";
+export type {
   SavedReportCreateInput,
   SavedReportQuery,
   SavedReportRecord,

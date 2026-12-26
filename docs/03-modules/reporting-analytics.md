@@ -166,7 +166,7 @@ All reports: role-based visibility per §4, export CSV/Excel/PDF, chartable wher
 
 Cross-referenced to [`ai-features.md`](../04-ai/ai-features.md).
 
-- **`AI-RPT-01` — Natural-language dashboard queries** (scope §6): plain-language questions mapped to whitelisted report definitions and executed under the caller's permissions (workflow §7.2). No human approval needed — output is read-only — but every query and resolved definition is logged. Backend built, for staff only, behind the flag `ai.report_question` (off by default) and `ai.gateway` (§20).
+- **`AI-RPT-01` — Natural-language dashboard queries** (scope §6): plain-language questions mapped to whitelisted report definitions and executed under the caller's permissions (workflow §7.2). No human approval needed — output is read-only — but every query and resolved definition is logged. Built, API and dashboard, for staff only, behind the flag `ai.report_question` (off by default) and `ai.gateway` (§20).
 - **`AI-RPT-02` — AI-generated report narratives** (scope §6 "AI-generated reports"): attach a plain-language summary of findings/trends to any report output or scheduled delivery; clearly labeled as AI-generated.
 - **`AI-RPT-03` — Predictive & anomaly insights** *(recommendation, scope §6 "predictive analytics")*: dashboard callouts for anomalies (attendance dips, fee-collection deviations) and simple forecasts (expected collections); advisory only, links to the underlying report. Domain-specific predictions (at-risk students, fee default) are owned by their modules and surfaced here.
 
@@ -385,6 +385,16 @@ A tile is one or two figures, and opens the report behind them. Each module regi
 - **History.** Each run opens onto its recipients, each with a result and a reason. A run that finished but left someone out says so, and one that nobody received shows as not sent. The reason codes are translated, and `reporting-messages.types-check.ts` fails the typecheck when one has no text.
 - **Delivery page.** It says what happened to the file (ready, sent without one, no longer kept, or refused because the person's access changed). In each case it links to the report on screen with the delivery's own dates.
 - **Times** are on the school's clock on every page.
+
+### Built: home-page figures and questions on the dashboard
+
+`apps/dashboard/src/features/reporting/{home,ask}/`, with the API calls in `src/services/modules/reporting/{home-tiles,questions}/`.
+
+- **The "Today" row** is above the home page's other widgets. It is absent without `reports.dashboard.view`, when reporting is off and when no tile comes back. Each figure is read on its own: one that fails says so with "Try again" and leaves the others. No number is shown while a figure loads, after a failure, or when there is nothing to measure yet. Each tile gives the school's date it was read on, and links to its report with the tile's period.
+- **The question panel** is above the report list, for a holder of `reports.nl-query.query` who can run at least one report. It names the report that was chosen and fills its filters in the same form as the report page. The rows come with the answer, so nothing runs twice. After a filter changes, the old rows go away and the report runs when the person presses "Run report".
+- **Held back.** An answer with an open filter, or without rows, runs nothing. The panel names the open filters, and the period it set when the question gave none, and waits for "Run report".
+- **No report.** "No single report answers this question" and "AI couldn't answer just now" are different messages; both list the suggested reports as links.
+- **Refusals.** A feature that is off, too many questions, a server error and no connection each say what happened. The question stays in its field. It is never in the address, because it may hold a name, so leaving the page loses it.
 
 ### Not built yet
 

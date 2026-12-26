@@ -11,11 +11,14 @@ const savedReport = (id: string) => `${savedReports}/${id}`;
 const schedules = "/report-schedules";
 const schedule = (id: string) => `${schedules}/${id}`;
 const delivery = (id: string) => `/report-deliveries/${id}`;
+const homeTiles = "/dashboards/home";
 
 export const reportingEndpoints = {
   reporting: {
     list: reports,
     detail: report,
+    /** A question in everyday words. */
+    query: `${reports}:query`,
     filterOptions: (key: string) => `${report(key)}/filter-options`,
     run: (key: string) => `${report(key)}:run`,
     export: (key: string) => `${report(key)}:export`,
@@ -38,6 +41,10 @@ export const reportingEndpoints = {
     deliveries: {
       detail: delivery,
       download: (id: string) => `${delivery(id)}:download`,
+    },
+    homeTiles: {
+      list: homeTiles,
+      detail: (key: string) => `${homeTiles}/tiles/${encodeURIComponent(key)}`,
     },
   },
 } as const;

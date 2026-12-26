@@ -1,8 +1,13 @@
-import { screen } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { Services } from "@/services";
 import { PREFERENCE_DEFAULTS } from "@/config/preferences-config";
 import { PreferencesProvider } from "@/providers/preferences-provider";
-import { renderWithProviders } from "@/test-utils";
+import {
+  libraryOverdue,
+  overdueReading,
+} from "@/services/modules/reporting/home-tiles/__tests__/home-tiles-fixtures";
+import { buildUser, renderWithProviders } from "@/test-utils";
 import { DashboardPageContent } from "../dashboard-page-content";
 
 /**
@@ -34,6 +39,7 @@ jest.mock("@/services", () => ({
     schoolOrganization: { fetchAcademicSessions: jest.fn() },
     staff: { fetchStaffDirectory: jest.fn() },
     teacherAllocations: { fetchLoadSummary: jest.fn() },
+    homeTiles: { fetchTiles: jest.fn(), fetchTile: jest.fn() },
   },
 }));
 
@@ -80,7 +86,21 @@ describe("DashboardPageContent", () => {
     expect(screen.getByRole("heading", { name: "Dashboard" })).toBeInTheDocument();
   });
 
-  it("has no date picker or vendor subtitle: nothing on the page reads a date range", () => {
+  it("shows the viewer's figures for today", async () => {
+    mockFetchCurrentUser.mockResolvedValue(buildUser(["reports.dashboard.view"]));
+    jest.mocked(Services.homeTiles.fetchTiles).mockResolvedValue([libraryOverdue]);
+    jest.mocked(Services.homeTiles.fetchTile).mockResolvedValue(overdueReading("6"));
+    renderWithProviders(
+      <PreferencesProvider initialValues={PREFERENCE_DEFAULTS}>
+        <DashboardPageContent />
+      </PreferencesProvider>,
+    );
+
+    const today = await screen.findByRole("region", { name: "Today" });
+    expect(await within(today).findByText("6")).toBeInTheDocument();
+  });
+
+  it("the date-range trigger shows the range picked when the page loaded", () => {
     renderWithProviders(
       <PreferencesProvider initialValues={PREFERENCE_DEFAULTS}>
         <DashboardPageContent />
