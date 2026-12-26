@@ -55,7 +55,8 @@ class TransportCatalogParityTests(CatalogParityTests, RiderBillingTestCase):
         self.change(amina, first_name="Amina", campus=there)
         # The first to ride is the last by name, so a cut before the sort would show.
         self._run(self.here, zara)
-        self._run(there, amina, start=datetime.date(2026, 5, 1))
+        # Ended since, so the seats taken on MID_SEP are not today's.
+        self._run(there, amina, start=datetime.date(2026, 5, 1), end=datetime.date(2026, 9, 30))
         self.generate(self.structure)
         self._serviced(None)  # shared by every campus
         with tenant_context(self.tenant.id):

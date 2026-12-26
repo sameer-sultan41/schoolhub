@@ -10,11 +10,15 @@ from django.utils import timezone
 from apps.inventory_assets.models import StockItem, StockItemStatus
 from apps.inventory_assets.reports.serializers import ROW_SERIALIZERS
 from apps.inventory_assets.reports.tests.base import (
+    EDGES,
     EXPORT,
     REPORTS_URL,
     VIEW,
     ReportTestCase,
     fill_campus,
+    moved,
+    stocked,
+    utc,
 )
 from apps.inventory_assets.tests.factories import (
     TenantFactory,
@@ -153,6 +157,37 @@ class InventoryCatalogRunTests(ReportTestCase):
             self.assert_refused(self.ask("run", "2026-09-02"), "period")
             # Before the job starts, or its file would only fail later.
             self.assert_refused(self.ask("export", "2026-09-02", format="csv"), "period")
+
+    def rows(self, response) -> list[dict]:
+        self.assertEqual(response.status_code, 200, response.content)
+        return response.json()["data"]["rows"]
+
+    def test_valuation_leaves_out_stock_added_after_its_date(self) -> None:
+        paper = stock_item(self.tenant, campus=self.campus)
+        stocked(paper, 5, "2.00", at=utc(6, 5))
+        stocked(paper, 7, "2.00", at=utc(6, 20))
+
+        rows = self.rows(self.ask("run", "2026-06-10"))
+
+        self.assertEqual([row["quantity"] for row in rows], ["5.00"])
+
+    def test_a_period_covers_the_schools_local_days(self) -> None:
+        self.use_karachi_time()
+        for name, moment in EDGES.items():
+            item = stock_item(self.tenant, campus=self.campus, name=name)
+            stocked(item, 5, "2.00", at=utc(6, 1))
+            moved(item, "issue_out", 1, at=moment)
+
+        day = "2026-06-10"
+        response = self.client.post(
+            f"{CATALOG_URL}/inventory.stock-consumption:run",
+            {"period": {"name": "custom", "start_date": day, "end_date": day}},
+            format="json",
+        )
+
+        self.assertCountEqual(
+            [row["item"] for row in self.rows(response)], ["first moment", "last second"]
+        )
 
     def test_module_off_hides_the_reports_and_the_figure(self) -> None:
         self.assertEqual(self.keys(CATALOG_URL), INVENTORY_REPORTS)
