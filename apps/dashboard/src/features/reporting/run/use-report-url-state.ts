@@ -5,50 +5,9 @@ import { useEffect, useMemo, useState } from "react";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useUrlParams, type UrlParamUpdates } from "@/hooks/use-url-params";
 import { LIST_URL_KEYS, SEARCH_DEBOUNCE_MS } from "@/lib/constants";
-import type { CatalogFormValues, ReportDefinition } from "@/services";
-import { DEFAULT_REPORT_PERIOD } from "@/services/modules/reporting/catalog/catalog-constant";
-import {
-  readReportFormValues,
-  REPORT_COMPARE_FIELD,
-  REPORT_PERIOD_FIELD,
-  reportFilterField,
-  reportFormIssues,
-} from "@/services/modules/reporting/catalog/catalog-helper";
-
-/** A report's own filter names could be another key of the address (`page`, say). */
-const filterKey = (name: string) => `f_${name}`;
-const PERIOD_KEYS = { name: "period", from: "from", to: "to", date: "date" } as const;
-const COMPARE_KEY = "compare";
-
-function readUrl(definition: ReportDefinition, params: URLSearchParams): CatalogFormValues {
-  return readReportFormValues(definition, {
-    filter: (name) => params.get(filterKey(name)),
-    period: (part) => params.get(PERIOD_KEYS[part]),
-    compare: params.get(COMPARE_KEY),
-  });
-}
-
-/** The address of `values`. A field that could not be read is left out, so writing another field
- * keeps the link's own text and the report stays stopped after a reload. */
-function toUrl(definition: ReportDefinition, values: CatalogFormValues): UrlParamUpdates {
-  const isRead = (field: string) => !values.unreadable.includes(field);
-  const { name, from, to, date } = values.period;
-  const isRange = name === "custom" && definition.period === "range";
-  const isDay = name === "custom" && definition.period === "as_of";
-  const updates: UrlParamUpdates = {};
-  if (isRead(REPORT_PERIOD_FIELD)) {
-    updates[PERIOD_KEYS.name] = name === DEFAULT_REPORT_PERIOD[definition.period] ? null : name;
-    updates[PERIOD_KEYS.from] = (isRange && from) || null;
-    updates[PERIOD_KEYS.to] = (isRange && to) || null;
-    updates[PERIOD_KEYS.date] = (isDay && date) || null;
-  }
-  if (isRead(REPORT_COMPARE_FIELD)) updates[COMPARE_KEY] = values.compare || null;
-  for (const filter of definition.filters) {
-    if (!isRead(reportFilterField(filter.name))) continue;
-    updates[filterKey(filter.name)] = values.filters[filter.name]?.trim() || null;
-  }
-  return updates;
-}
+import type { ReportDefinition } from "@/services";
+import { reportFormIssues } from "@/services/modules/reporting/catalog/catalog-helper";
+import { readUrl, toUrl } from "./report-url";
 
 /**
  * A report's filters, period and comparison, kept in the address. `values` is what the form shows

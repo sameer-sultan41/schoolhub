@@ -18,7 +18,9 @@ export interface FormTextFieldProps<TFieldValues extends FieldValues> {
   label: string;
   maxLength?: number;
   description?: string;
-  type?: "text" | "email" | "tel" | "date" | "month" | "time" | "datetime-local";
+  type?: "text" | "email" | "tel" | "date" | "datetime-local" | "time";
+  /** The picker's step: seconds for a time. */
+  step?: number;
   placeholder?: string;
   disabled?: boolean;
   /** Shown and still submitted, but not editable: a `disabled` field drops its value. */
@@ -41,6 +43,7 @@ export function FormTextField<TFieldValues extends FieldValues>({
   maxLength,
   description,
   type = "text",
+  step,
   placeholder,
   disabled,
   readOnly,
@@ -63,6 +66,7 @@ export function FormTextField<TFieldValues extends FieldValues>({
             <Input
               {...field}
               type={type}
+              step={step}
               maxLength={maxLength}
               placeholder={placeholder}
               disabled={disabled ?? field.disabled}

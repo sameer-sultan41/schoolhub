@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, type ReactNode } from "react";
 import type { ColumnDef, OnChangeFn, PaginationState } from "@tanstack/react-table";
 import { useLocale, useTranslations } from "next-intl";
 import { Alert, AlertContent, AlertDescription, AlertTitle, Button } from "@schoolhub/ui";
@@ -31,6 +31,8 @@ export interface ReportResultProps {
   run: CatalogRun;
   isRefreshing: boolean;
   onRunAgain: () => void;
+  /** Shown beside "Run again". */
+  actions?: ReactNode;
   pagination: PaginationState;
   onPaginationChange: OnChangeFn<PaginationState>;
 }
@@ -42,6 +44,7 @@ export function ReportResult({
   run,
   isRefreshing,
   onRunAgain,
+  actions,
   pagination,
   onPaginationChange,
 }: ReportResultProps) {
@@ -143,9 +146,12 @@ export function ReportResult({
             <p>{t("runner.comparedWith", range(comparison.start_date, comparison.end_date))}</p>
           )}
         </div>
-        <Button variant="outline" disabled={isRefreshing} onClick={onRunAgain}>
-          {t(isRefreshing ? "runner.running" : "runner.runAgain")}
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="outline" disabled={isRefreshing} onClick={onRunAgain}>
+            {t(isRefreshing ? "runner.running" : "runner.runAgain")}
+          </Button>
+          {actions}
+        </div>
       </div>
       {run.truncated && (
         <Alert variant="warning" appearance="light">

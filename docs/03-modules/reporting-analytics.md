@@ -86,6 +86,8 @@ flowchart TD
 
 On the dashboard, `/reports` lists the reports the person can run, by area, with a search. `/reports/{key}` runs one. The report runs by itself once its required filters are set, and again after each change; until then the page names what is missing. The filters, period and comparison are in the address, so a link opens the same report. A link value that cannot be read (a cut-off id, an unknown period) stops the report: the page says so on that field, and nothing runs until the person changes or clears it.
 
+"Save report" on a finished run keeps its filters, period and comparison under a name. `/reports/saved` lists the person's saved reports and those shared with them; each opens the report with its filters filled in. A schedule is made from a row of that list, because it sends one saved report. Someone else's report offers a copy instead, and the copy can be scheduled. `/reports/schedules` lists the schedules, and `/reports/schedules/{id}` shows one with its history. `/reports/deliveries/{id}` is the page a delivery notice opens. The API's notices hold the last two addresses, so they must not change.
+
 ### 7.2 Natural-language query (AI-RPT-01)
 
 ```mermaid
@@ -371,6 +373,18 @@ A tile is one or two figures, and opens the report behind them. Each module regi
 - **A cut-off list.** The page says that the list stops at 1,000 rows and shows no totals, chart or comparison. It points at the export only when the person may export.
 - **Export.** One request for each press, with a new `Idempotency-Key`. The file is named after the report and dates it was asked for, also when the person has opened another report since. An export never holds the comparison. `too_many_exports` is shown and not tried again.
 - **Names.** Report titles, columns, filters and values are translated in the `reporting` namespace. `src/i18n/reporting-messages.types-check.ts` fails the typecheck when a report, column or value of the API contract has no text. A total's name and a filter's name have no type in the contract, so a new one without text is shown as readable English.
+
+### Built: saved reports, schedules and deliveries on the dashboard
+
+`apps/dashboard/src/features/reporting/{saved,schedules,deliveries}/`, with the API calls in `src/services/modules/reporting/{saved-reports,schedules,deliveries}/`. Their reads have a query module of their own, so saving a report does not run the one on screen again.
+
+- **Opening a saved report.** `reportConfigPath` writes the stored filters into the report's address as they are. The report page reads them against the report as it is now, so a value that no longer fits is flagged on its field and nothing runs.
+- **Sharing.** The form says that the others see their own rows, and that people who may not run the report do not see it. A report saved with custom dates says that its dates stay fixed. Only the name and sharing can be changed later; for other filters, save a new report.
+- **Who gets which button.** Edit, Delete and Schedule only on the person's own report, and Schedule only when they may export it. A holder of `reports.report-schedule.oversee` also sees other people's schedules and can pause them; the dialog says that only the owner can resume.
+- **Schedule form.** The label of the time names the school's timezone. The file types are the report's own. A recipient that is no longer available is shown as such, never as an id, and stays in the list until it is removed. An edit sends only what changed.
+- **History.** Each run opens onto its recipients, each with a result and a reason. A run that finished but left someone out says so. The reason codes are translated, and `reporting-messages.types-check.ts` fails the typecheck when one has no text.
+- **Delivery page.** It says what happened to the file (ready, sent without one, no longer kept, or refused because the person's access changed). In each case it links to the report on screen with the delivery's own dates.
+- **Times** are on the school's clock on every page.
 
 ### Not built yet
 

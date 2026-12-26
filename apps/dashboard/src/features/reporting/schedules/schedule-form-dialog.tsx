@@ -1,0 +1,111 @@
+"use client";
+
+import { useMemo } from "react";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useTranslations } from "next-intl";
+import { useForm } from "react-hook-form";
+import { toast } from "sonner";
+
+import { FormDialogLayout } from "@/components/form-dialog-layout";
+import { useFormDialogSubmit } from "@/hooks/use-form-dialog-submit";
+import { useInvalidateModule } from "@/hooks/use-invalidate-module";
+import { useOpenerFocus } from "@/hooks/use-opener-focus";
+import { rekeyFieldErrors } from "@/lib/error-message";
+import { Services, type ReportScheduleRecord, type SavedReportRecord } from "@/services";
+import { SCHEDULE_ERROR_FIELDS } from "@/services/modules/reporting/schedules/schedules-constant";
+import {
+  buildScheduleInput,
+  buildScheduleUpdate,
+  defaultScheduleFormValues,
+  recordToScheduleFormValues,
+  scheduleErrorField,
+} from "@/services/modules/reporting/schedules/schedules-helper";
+import {
+  createScheduleFormSchema,
+  type ScheduleFormValues,
+} from "@/services/modules/reporting/schedules/schedules.schema";
+import { SAVED_REPORTING_QUERY_MODULE } from "@/services/shared/reporting-list";
+import { RecipientsField } from "./recipients-field";
+import { ScheduleFormFields } from "./schedule-form-fields";
+
+export type ScheduleFormDialogProps = { onClose: () => void } & (
+  | { savedReport: SavedReportRecord; schedule?: undefined }
+  | { schedule: ReportScheduleRecord; savedReport?: undefined }
+);
+
+/** Schedules the viewer's own saved report, or changes a schedule of theirs. Mounted only while
+ * open, so every open is a fresh form. */
+export function ScheduleFormDialog({ savedReport, schedule, onClose }: ScheduleFormDialogProps) {
+  const t = useTranslations("reporting.schedules");
+  const tCommon = useTranslations("common");
+  const invalidate = useInvalidateModule(SAVED_REPORTING_QUERY_MODULE);
+  const restoreFocus = useOpenerFocus();
+  const name = schedule ? schedule.saved_report_name : savedReport.name;
+
+  const schema = useMemo(
+    () =>
+      createScheduleFormSchema({
+        required: tCommon("requiredField"),
+        quarterHour: t("form.quarterHour"),
+        recipients: t("form.recipientsRequired"),
+      }),
+    [t, tCommon],
+  );
+  const form = useForm<ScheduleFormValues>({
+    resolver: zodResolver(schema),
+    defaultValues: schedule ? recordToScheduleFormValues(schedule) : defaultScheduleFormValues(),
+  });
+  const { isDirty } = form.formState;
+
+  const { handleSubmit, formError, isPending } = useFormDialogSubmit({
+    form,
+    mutationFn: async (values: ScheduleFormValues) => {
+      try {
+        return schedule
+          ? await Services.reportSchedules.updateSchedule(
+              schedule.id,
+              buildScheduleUpdate(values, schedule),
+            )
+          : await Services.reportSchedules.createSchedule(
+              buildScheduleInput(values, savedReport.id),
+            );
+      } catch (error) {
+        throw rekeyFieldErrors(error, scheduleErrorField);
+      }
+    },
+    networkMode: "always",
+    knownFields: SCHEDULE_ERROR_FIELDS,
+    onSuccess: () => {
+      invalidate();
+      toast.success(t(schedule ? "form.updated" : "form.created"));
+    },
+    close: onClose,
+    fallbackMessage: tCommon("submitFailed"),
+  });
+
+  return (
+    <FormDialogLayout
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+      title={t(schedule ? "form.editTitle" : "form.createTitle", { name })}
+      description={t("form.ownRows")}
+      form={form}
+      onSubmit={handleSubmit}
+      formError={formError}
+      isPending={isPending}
+      holdOpenWhilePending
+      submittingLabel={tCommon("saving")}
+      submitDisabled={schedule !== undefined && !isDirty}
+      onCloseFocus={restoreFocus}
+    >
+      <ScheduleFormFields
+        form={form}
+        reportKey={schedule ? schedule.report_key : savedReport.report_key}
+        schedule={schedule}
+      />
+      <RecipientsField form={form} />
+    </FormDialogLayout>
+  );
+}

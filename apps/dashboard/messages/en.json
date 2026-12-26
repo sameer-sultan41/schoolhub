@@ -10658,7 +10658,9 @@
   "reporting": {
     "nav": {
       "label": "Report sections",
-      "catalog": "All reports"
+      "catalog": "All reports",
+      "saved": "Saved reports",
+      "schedules": "Schedules"
     },
     "areas": {
       "admissions": "Admissions",
@@ -10718,6 +10720,292 @@
       "truncatedExport": "Totals and charts are left out because rows are missing. Export the report to get every row, or narrow the filters.",
       "truncatedNoExport": "Totals and charts are left out because rows are missing. Narrow the filters to see the rest.",
       "totals": "Totals"
+    },
+    "saved": {
+      "title": "Saved reports",
+      "summary": "Reports you saved with their filters, and those shared with you.",
+      "you": "You",
+      "ownerGone": "No longer available",
+      "roleGone": "a role that is no longer available",
+      "sharedWithRole": "Role: {role}",
+      "visibility": {
+        "private": "Only you",
+        "role": "One role",
+        "tenant": "All staff"
+      },
+      "columns": {
+        "name": "Name",
+        "report": "Report",
+        "sharing": "Shared with",
+        "owner": "Owner",
+        "created": "Saved on"
+      },
+      "list": {
+        "search": "Search saved reports",
+        "searchPlaceholder": "Name",
+        "clearSearch": "Clear search",
+        "owner": "Whose reports",
+        "anyOwner": "Mine and shared",
+        "owners": {
+          "mine": "Mine",
+          "shared": "Shared with me"
+        },
+        "loadError": "The saved reports could not be loaded.",
+        "emptyTitle": "No saved reports yet",
+        "emptyDescription": "Run a report, then choose Save report to keep its filters.",
+        "noMatchTitle": "No saved report matches",
+        "noMatchDescription": "Try another word, or change the filter."
+      },
+      "actions": {
+        "save": "Save report",
+        "scheduleRow": "Schedule {name}",
+        "copyRow": "Copy {name}",
+        "editRow": "Edit {name}",
+        "deleteRow": "Delete {name}"
+      },
+      "form": {
+        "createTitle": "Save report",
+        "editTitle": "Edit saved report",
+        "fixedDates": "This report has fixed dates. It shows the same dates every time it is opened or sent.",
+        "name": "Name",
+        "visibility": "Who can see it",
+        "role": "Role",
+        "chooseRole": "Choose a role",
+        "rolesError": "The roles could not be loaded.",
+        "roleRequired": "Choose the role to share with.",
+        "ownRows": "They see their own rows, not yours. Someone who may not run this report does not see it at all.",
+        "done": "Saved as {name}"
+      },
+      "copy": {
+        "title": "Copy {name}?",
+        "description": "You get your own copy, which only you can see. You can change, share or schedule it.",
+        "confirm": "Copy",
+        "done": "Copied as {name}",
+        "yours": "Your copy is called {name}.",
+        "yoursToSchedule": "Your copy is called {name}. You can now schedule it.",
+        "schedule": "Schedule the copy"
+      },
+      "delete": {
+        "title": "Delete {name}?",
+        "own": "The saved filters are deleted. The report itself stays.",
+        "shared": "Everyone it is shared with loses it too. Copies they made stay.",
+        "confirm": "Delete",
+        "done": "Saved report deleted",
+        "scheduled": "A schedule sends this report. Delete the schedule first."
+      }
+    },
+    "schedules": {
+      "title": "Schedules",
+      "summary": "Saved reports that are sent by themselves.",
+      "active": "Active",
+      "paused": "Paused",
+      "you": "You",
+      "gone": "No longer available",
+      "role": "Role: {name}",
+      "neverRun": "Not sent yet",
+      "noLaterTerm": "No later term in the school calendar",
+      "nextWhilePaused": "None while paused",
+      "columns": {
+        "name": "Saved report",
+        "timing": "Sent",
+        "state": "Status",
+        "last": "Last result",
+        "next": "Next delivery",
+        "owner": "Owner"
+      },
+      "list": {
+        "search": "Search schedules",
+        "searchPlaceholder": "Report name",
+        "clearSearch": "Clear search",
+        "owner": "Whose schedules",
+        "anyOwner": "Everyone's",
+        "owners": {
+          "mine": "Mine",
+          "others": "Other people's"
+        },
+        "state": "Status",
+        "anyState": "Active and paused",
+        "loadError": "The schedules could not be loaded.",
+        "emptyTitle": "No schedules yet",
+        "emptyDescription": "Open your saved reports and schedule one.",
+        "emptyReadOnly": "There is no schedule for you to see.",
+        "toSaved": "Open saved reports",
+        "noMatchTitle": "No schedule matches",
+        "noMatchDescription": "Try another word, or change the filters."
+      },
+      "frequency": {
+        "daily": "Every day",
+        "weekly": "Every week",
+        "monthly": "Every month",
+        "term_end": "At the end of each term"
+      },
+      "timing": {
+        "daily": "Every day at {time}",
+        "weekly": "Every {weekday} at {time}",
+        "monthly": "Every month on day {day, number} at {time}",
+        "term_end": "At the end of each term at {time}"
+      },
+      "runStatus": {
+        "running": "Running",
+        "succeeded": "Finished",
+        "failed": "Failed",
+        "skipped": "Not sent"
+      },
+      "deliveryStatus": {
+        "pending": "Waiting",
+        "delivered": "Delivered",
+        "skipped": "Skipped",
+        "failed": "Failed"
+      },
+      "reasons": {
+        "module_off": "The report's module is turned off.",
+        "report_unavailable": "The report is no longer available.",
+        "filters_invalid": "A filter or period of the report can no longer be used.",
+        "error": "An unexpected error stopped it.",
+        "no_recipients": "Nobody is left to send it to.",
+        "too_many_recipients": "It has more recipients than a schedule may have.",
+        "no_matching_term": "The school calendar has no term for its period.",
+        "delivery_failed": "It could not be made for one or more recipients.",
+        "no_access": "They may not see this report.",
+        "filter_out_of_reach": "One of its filters is outside what they may see.",
+        "schedule_deleted": "The schedule was deleted before it was sent.",
+        "school_suspended": "The school was suspended.",
+        "pdf_too_large": "The report has too many rows for a PDF.",
+        "timed_out": "The file took too long to make.",
+        "worker_lost": "Making the file was interrupted each time.",
+        "too_late": "It could not be sent in time."
+      },
+      "pausedReasons": {
+        "by_user": "Paused by its owner or an administrator.",
+        "owner_inactive": "Paused because its owner's account is not active.",
+        "owner_lost_access": "Paused because its owner may no longer send this report."
+      },
+      "actions": {
+        "pause": "Pause",
+        "resume": "Resume",
+        "edit": "Edit",
+        "delete": "Delete",
+        "pauseRow": "Pause {name}",
+        "resumeRow": "Resume {name}",
+        "editRow": "Edit {name}",
+        "deleteRow": "Delete {name}"
+      },
+      "pause": {
+        "title": "Pause {name}?",
+        "own": "Nothing is sent until you resume it.",
+        "others": "Nothing is sent until its owner resumes it. You cannot resume it for them.",
+        "confirm": "Pause",
+        "done": "Schedule paused",
+        "conflict": "This schedule is already paused."
+      },
+      "resume": {
+        "title": "Resume {name}?",
+        "description": "It is sent again from its next time. Times missed while it was paused are not sent.",
+        "confirm": "Resume",
+        "done": "Schedule resumed",
+        "conflict": "This schedule is not paused."
+      },
+      "delete": {
+        "title": "Delete the schedule for {name}?",
+        "description": "It is no longer sent, and its history can no longer be seen. The saved report and what was already sent stay.",
+        "confirm": "Delete",
+        "done": "Schedule deleted"
+      },
+      "form": {
+        "createTitle": "Schedule {name}",
+        "editTitle": "Edit the schedule for {name}",
+        "ownRows": "Each person gets the rows they may see, which can differ from yours.",
+        "created": "Report scheduled",
+        "updated": "Schedule saved",
+        "quarterHour": "Choose a quarter hour, such as 07:30.",
+        "recipientsRequired": "Choose at least one person or role.",
+        "frequency": "How often",
+        "weekday": "Day of the week",
+        "day": "Day of the month",
+        "shortMonths": "In a shorter month it is sent on the last day.",
+        "time": "Time at the school",
+        "timeInZone": "Time at the school ({timeZone})",
+        "timeHint": "On the quarter hour, such as 07:30 or 07:45.",
+        "timeChangeHint": "On the quarter hour. If today's report has already been sent, a new time starts from the next day.",
+        "format": "File",
+        "chooseFormat": "Choose a file type",
+        "formatsError": "The file types could not be loaded.",
+        "recipients": "Send to",
+        "recipientsHint": "Staff of your school, at most {limit, number} people counting everyone in the roles.",
+        "addRecipient": "Add a person or role",
+        "searchRecipients": "Search people and roles",
+        "recipientsError": "The people and roles could not be loaded.",
+        "moreRecipients": "Only the first {limit, number} are listed. Search to find others.",
+        "kind": {
+          "user": "Person",
+          "role": "Role"
+        }
+      },
+      "page": {
+        "title": "Schedule",
+        "loading": "Loading the schedule",
+        "loadError": "The schedule could not be loaded.",
+        "notFoundTitle": "Schedule not found",
+        "notFoundDescription": "It may have been deleted, or it is someone else's.",
+        "resumeOwn": "Nothing is sent until you resume it.",
+        "resumeOthers": "Nothing is sent until its owner resumes it."
+      },
+      "facts": {
+        "report": "Report",
+        "timing": "{timing} ({timeZone})"
+      },
+      "runs": {
+        "title": "History",
+        "loadError": "The history could not be loaded.",
+        "emptyTitle": "Not sent yet",
+        "emptyDescription": "Each delivery is listed here once it is due.",
+        "emptyPaused": "This schedule is paused, so nothing is due.",
+        "recipients": "Recipients",
+        "show": "Show the recipients of {date}",
+        "hide": "Hide the recipients of {date}",
+        "recipientsOf": "Recipients of {date}",
+        "date": "Date",
+        "result": "Result",
+        "sentTo": "Recipients' results",
+        "someSkipped": "Finished, some were skipped",
+        "allSkipped": "Finished, nobody received it",
+        "count": {
+          "delivered": "{count, number} delivered",
+          "skipped": "{count, number} skipped",
+          "failed": "{count, number} failed",
+          "pending": "{count, number} waiting"
+        },
+        "nobody": "Nobody"
+      }
+    },
+    "deliveries": {
+      "title": "Scheduled report",
+      "summary": "A report your school scheduled for you.",
+      "loading": "Loading the scheduled report",
+      "loadError": "The scheduled report could not be loaded.",
+      "notFoundTitle": "Scheduled report not found",
+      "notFoundDescription": "There is no scheduled report for you at this address. It may have been sent to someone else.",
+      "report": "Report",
+      "date": "Date",
+      "delivered": "Delivered",
+      "notDelivered": "Not delivered",
+      "notSent": {
+        "pending": "This report is still being made.",
+        "skipped": "This report was not sent to you.",
+        "failed": "The file of this report could not be made."
+      },
+      "noExport": "Your role no longer lets you download reports. You can read this one on screen.",
+      "file": {
+        "ready": "The file is ready to download.",
+        "none": "This report was sent without a file, because you may read it but not export it.",
+        "expired": "The file is no longer kept. You can still open the report on screen.",
+        "access_changed": "What you may see has changed since this was sent, so its file cannot be downloaded."
+      },
+      "download": "Download",
+      "downloading": "Downloading",
+      "downloadFailed": "The file could not be downloaded. Try again.",
+      "open": "Open the report on screen",
+      "openHint": "On screen it covers the same dates, with today's figures and the rows you may see now."
     },
     "chart": {
       "label": "Chart of {report}: {series}. The table below holds the same figures.",
@@ -11485,69 +11773,8 @@
     "finance_disabled": "Fees and finance is not enabled for your school, so this expense can't be recorded.",
     "no_matching_term": "There is no term or session in the school calendar for this period.",
     "too_many_exports": "Too many exports are being made, by you or by your school. Try again when one is ready.",
-    "role_already_assigned": "This person already holds this role with the same access.",
-    "own_last_role": "You can't remove your own last role.",
-    "last_school_owner": "A school needs at least one active owner. Give the role to someone else first."
-  },
-  "notifications": {
-    "bell": "{count, plural, =0 {Notifications} other {Notifications, # unread}}",
-    "title": "Notifications",
-    "emptyTitle": "No notifications",
-    "emptyDescription": "You're all caught up.",
-    "loadError": "We couldn't load your notifications. Please try again.",
-    "markAllRead": "Mark all read",
-    "markingAll": "Marking",
-    "markAllFailed": "We couldn't mark everything read. Please try again.",
-    "markReadFailed": "We couldn't mark that notification read. Open it again to retry.",
-    "unreadBadge": "Unread",
-    "filter": {
-      "label": "Show",
-      "all": "All",
-      "unread": "Unread",
-      "read": "Read"
-    },
-    "categories": {
-      "attendance": "Attendance",
-      "fees": "Fees",
-      "exams": "Exams",
-      "library": "Library",
-      "transport": "Transport",
-      "inventory": "Inventory",
-      "academic": "Academic",
-      "hr": "HR",
-      "general": "General",
-      "emergency": "Emergency"
-    },
-    "priorities": {
-      "normal": "Normal",
-      "high": "High priority",
-      "emergency": "Emergency"
-    }
-  },
-  "account": {
-    "title": "Account",
-    "password": {
-      "title": "Change password",
-      "description": "Use at least {min} characters. Your other devices will be signed out.",
-      "currentPassword": "Current password",
-      "newPassword": "New password",
-      "confirmPassword": "Confirm new password",
-      "submit": "Change password",
-      "submitting": "Changing",
-      "done": "Password changed.",
-      "failed": "We couldn't change your password. Please try again.",
-      "errors": {
-        "currentRequired": "Enter your current password.",
-        "newTooShort": "The new password must be at least {min} characters.",
-        "confirmMismatch": "The two passwords don't match.",
-        "sameAsCurrent": "Choose a password different from the current one."
-      }
-    }
-  },
-  "notFound": {
-    "title": "Page not found",
-    "description": "This page doesn't exist or is no longer available.",
-    "home": "Go to your home page"
+    "schedule_limit_reached": "Your school has as many active report schedules as it may. Pause or delete one first.",
+    "report_access_changed": "What you may see has changed since this report was sent, so its file cannot be downloaded."
   },
   "portal": {
     "shell": {

@@ -6,7 +6,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { useSchoolTimeZone } from "@/hooks/use-school-time-zone";
 import { EMPTY_VALUE } from "@/lib/constants";
 import { formatDecimal, formatMoney } from "@/lib/format-decimal";
-import { formatDate, isIsoDate } from "@/lib/helpers";
+import { formatDate, formatDateTime, isIsoDate } from "@/lib/helpers";
 import type { ReportColumn } from "@/services";
 import { useReportLabels } from "./use-report-labels";
 
@@ -28,16 +28,6 @@ function formatPercent(locale: string, percent: string, scale: number): string {
   return Number.isNaN(share)
     ? percent
     : new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 2 }).format(share);
-}
-
-/** An instant on the school's clock, not the viewer's. */
-function formatInstant(locale: string, instant: string, timeZone: string | undefined): string {
-  const date = new Date(instant);
-  return Number.isNaN(date.getTime())
-    ? instant
-    : new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short", timeZone }).format(
-        date,
-      );
 }
 
 function formatMonth(locale: string, day: string): string {
@@ -81,7 +71,8 @@ export function useReportFormat(): ReportCellFormat {
           case "date":
             return formatDate(text, locale);
           case "datetime":
-            return formatInstant(locale, text, timeZone);
+            // On the school's clock, not the viewer's.
+            return formatDateTime(text, locale, timeZone);
           case "integer":
           case "decimal":
             return formatDecimal(locale, text);

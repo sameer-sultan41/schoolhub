@@ -18,3 +18,25 @@ export type {
   ReportPeriodValues,
   ReportRow,
 } from "./modules/reporting/catalog";
+export type { ReportDeliveryRecord, ReportFileState } from "./modules/reporting/deliveries";
+export type {
+  SavedReportCreateInput,
+  SavedReportQuery,
+  SavedReportRecord,
+  SavedReportUpdateInput,
+  SavedReportVisibility,
+} from "./modules/reporting/saved-reports";
+export type {
+  ReportDeliveryStatus,
+  ReportResultReason,
+  ReportRunQuery,
+  ReportRunRecord,
+  ReportRunStatus,
+  ReportScheduleCreateInput,
+  ReportScheduleFrequency,
+  ReportSchedulePausedReason,
+  ReportScheduleQuery,
+  ReportScheduleRecord,
+  ReportScheduleUpdateInput,
+  ScheduleRecipientOptions,
+} from "./modules/reporting/schedules";

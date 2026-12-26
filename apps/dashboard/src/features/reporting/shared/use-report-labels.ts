@@ -24,6 +24,8 @@ export function useReportLabels() {
 
     return {
       title: (definition: ReportDefinition) => ofReport(definition, "title"),
+      /** For a record that holds only its report's key. */
+      titleOf: (key: string) => (t.has(`reports.${key}.title`) ? t(`reports.${key}.title`) : key),
       description: (definition: ReportDefinition) => ofReport(definition, "description"),
       column: (key: string) => named("columns", key),
       value: (value: string) => named("values", value),

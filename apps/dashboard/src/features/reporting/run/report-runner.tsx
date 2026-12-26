@@ -6,6 +6,7 @@ import { Button, Card, CardContent, EmptyState } from "@schoolhub/ui";
 import { CircleAlert, ListFilter } from "lucide-react";
 
 import { ReportFilterForm } from "@/features/reporting/form/report-filter-form";
+import { SaveReportButton } from "@/features/reporting/saved/save-report-button";
 import { ReportLoadError } from "@/features/reporting/shared/report-load-error";
 import { ReportLoading } from "@/features/reporting/shared/report-loading";
 import { useReportLabels } from "@/features/reporting/shared/use-report-labels";
@@ -133,6 +134,7 @@ export function ReportRunner({ definition }: { definition: ReportDefinition }) {
         onRunAgain={() => {
           void run.refetch();
         }}
+        actions={<SaveReportButton definition={definition} config={config} />}
         pagination={pagination}
         onPaginationChange={onPaginationChange}
       />

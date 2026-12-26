@@ -59,6 +59,8 @@ import {
   LibraryReportsPage,
   ReportCatalogPage,
   ReportRunnerPage,
+  ReportSchedulesPage,
+  SavedReportsPage,
   LibrarySettingsPage,
   LoginPage,
   MessagesPage,
@@ -189,6 +191,8 @@ export interface E2EFixtures {
   libraryReportsPage: LibraryReportsPage;
   reportCatalogPage: ReportCatalogPage;
   reportRunnerPage: ReportRunnerPage;
+  reportSchedulesPage: ReportSchedulesPage;
+  savedReportsPage: SavedReportsPage;
   stockAuditsPage: StockAuditsPage;
   admissionApplicationsPage: AdmissionApplicationsPage;
   leadsPage: LeadsPage;
@@ -446,6 +450,14 @@ export const test = base.extend<E2EOptions & E2EFixtures, E2EWorkerFixtures>({
 
   reportRunnerPage: async ({ page }, use) => {
     await use(new ReportRunnerPage(page));
+  },
+
+  reportSchedulesPage: async ({ page }, use) => {
+    await use(new ReportSchedulesPage(page));
+  },
+
+  savedReportsPage: async ({ page }, use) => {
+    await use(new SavedReportsPage(page));
   },
 
   stockAuditsPage: async ({ page }, use) => {

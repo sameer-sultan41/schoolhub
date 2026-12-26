@@ -29,6 +29,24 @@ export const fetchCurrentUser = mocked(Services.auth.fetchCurrentUser);
 
 const RUNNER: PermissionKey[] = ["reports.report.run", "school.settings.view"];
 
+/** Everything a role that saves and schedules its own reports holds. */
+export const SCHEDULER: PermissionKey[] = [
+  ...RUNNER,
+  "reports.report.export",
+  "reports.saved-report.view",
+  "reports.saved-report.create",
+  "reports.saved-report.update",
+  "reports.saved-report.delete",
+  "reports.report-schedule.view",
+  "reports.report-schedule.create",
+  "reports.report-schedule.update",
+  "reports.report-schedule.delete",
+];
+
+export function asUser(permissions: PermissionKey[]) {
+  fetchCurrentUser.mockResolvedValue(buildUser(permissions));
+}
+
 /** The `beforeEach` of the reporting tests: a viewer at a Karachi school, on `url`. */
 export function stubReporting(url: string) {
   jest.clearAllMocks();
