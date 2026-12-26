@@ -46,7 +46,7 @@ from apps.reporting_analytics.schedules.occurrences import (
     next_occurrence,
     set_next_run,
 )
-from apps.reporting_analytics.schedules.recipients import resolve_recipients
+from apps.reporting_analytics.schedules.recipients import resolve_recipients, schedule_owner
 from apps.reporting_analytics.schedules.services import pause
 from core.api.exceptions import DomainRuleViolation, ModuleDisabled
 from core.audit.services import record_system_audit
@@ -212,7 +212,7 @@ def run_due_schedule(schedule_id: uuid.UUID, *, tenant: Tenant) -> None:
     if found is None:
         return
     schedule, due, on = found
-    owner = User.objects.filter(pk=schedule.created_by).first()
+    owner = schedule_owner(schedule)
     try:
         plan = _plan(schedule, owner=owner, tenant=tenant, on=on)
     except PermissionDenied:

@@ -16,11 +16,11 @@ from typing import TYPE_CHECKING
 
 from apps.reporting_analytics.models import ReportResultReason, SchedulePausedReason
 from apps.reporting_analytics.permissions import SCHEDULE_OVERSEE
+from apps.reporting_analytics.schedules.recipients import schedule_owner
 from core.notifications.catalog import registry as catalog
 from core.notifications.models import NotificationCategory, NotificationChannel
 from core.notifications.services import Recipient, notify
 from core.notifications.templates import registry as templates
-from core.rbac.models import User
 from core.rbac.permissions import holders_of_permission
 from core.tenancy.models import Tenant
 from core.tenancy.urls import tenant_app_url
@@ -105,13 +105,13 @@ def _link(tenant_id: uuid.UUID, path: str, record_id: uuid.UUID) -> str:
 
 
 def _owner_or_overseers(schedule: ReportSchedule) -> list[Recipient]:
-    owner = User.objects.filter(
-        pk=schedule.created_by,
-        tenant_id=schedule.tenant_id,
-        is_active=True,
-        deleted_at__isnull=True,
-    ).first()
-    if owner is not None:
+    owner = schedule_owner(schedule)
+    if (
+        owner is not None
+        and owner.tenant_id == schedule.tenant_id
+        and owner.is_active
+        and owner.deleted_at is None
+    ):
         return [Recipient(user_id=owner.pk)]
     overseers = [
         Recipient(user_id=pk)

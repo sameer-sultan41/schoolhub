@@ -31,6 +31,13 @@ def _people(
     return list(staff_accounts(tenant_id).filter(named).order_by("pk"))
 
 
+def schedule_owner(schedule: ReportSchedule) -> User | None:
+    """Whoever made the schedule, active or not. None when it names nobody, or nobody any more."""
+    if schedule.created_by is None:
+        return None
+    return User.objects.filter(pk=schedule.created_by).first()
+
+
 def resolve_recipients(schedule: ReportSchedule) -> list[User]:
     """The active staff of the schedule's school it sends to now, each once.
 

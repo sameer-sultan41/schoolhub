@@ -1242,65 +1242,10 @@
 - **Mistake.** Staff `:exit` serialized the audit's `before`, then called a service that locked and reloaded the row. A change committed in between appeared in the audit log as part of the exit (library PR B's follow-up, caught in review).
 - **Check.** In an action whose service locks a row, take the lock first, read the row again through `get_object()` (L203), then serialize `before`. Test it with a change made between loading and locking.
 
-### L250. A test reads the real message before it asserts on it
+### L222. A type error is read before it is fixed
 
-- **Mistake.** Transport PR F's vehicle and route page tests clicked a button named "Retry". `LoadErrorCard` renders `common.retry`, which reads "Try again"; the name came from the message key and the component's comment (review of PR #263).
-- **Check.** For every label, button name or message a new test or page object looks up, find the exact text in `messages/en.json` (or the API's message constant). After writing the tests, search the catalogue for each quoted string; one that is not there is test data or a mistake.
-
-### L251. A change that waits for approval leaves the present state running
-
-- **Mistake.** With approval on, asking to move a student to another route ended their current ride at once. A late or rejected request left the child with no transport (transport PR C, caught in review). The same PR approved requests without checking again that the route, campus and enrollment still allowed them.
-- **Check.** For each request that replaces something, test the state between the request and the decision, then the rejection. Test that approving re-checks every rule the request was admitted on, and that rejecting still works when one now fails.
-
-### L252. A money rule is tested through cancel, regenerate and mid-year rollout
-
-- **Mistake.** Transport billing was tested forwards only. Cancelling and regenerating the first invoice after a route change billed 3000.00 where 5000.00 was owed, a charge released by a cancelled invoice was never billed again, and switching the module on in December would have charged every month since April (transport PR D, caught in review).
-- **Check.** For each rule that prices a period, write the sequence test: bill, change, bill, cancel the first, bill again, and assert the period's total. Add one test that turns the feature on after months were already invoiced. When a second case of the same rule fails, stop fixing cases: put the rule in one pure function, state its invariants, and check them over every short sequence of events (`transport/tests/test_settle_month.py`). Never infer a past fact from amounts ("an invoiced charge exists, so the discount was given"); store it.
-
-### L256. A final record that later entries are checked against needs a correction path
-
-- **Mistake.** Completed maintenance could not change, and each new odometer reading had to fit the older ones. One mistyped reading would have refused every true one after it (transport PR E, caught in review).
-- **Check.** When a rule compares new rows with stored ones, enter a wrong row first and ask how the user recovers. Give the one field an audited correction under the same lock and rule.
-
-### L257. A daily notice about today's running reads the school calendar
-
-- **Mistake.** The uncovered-route sweep told managers about routes on weekends and holidays, and its tests would have changed result by weekday (transport PR E, caught in review).
-- **Check.** A scheduled notice about today's work skips closed days with one `working_day_map` call, by campus. Its tests set the working week, plus a holiday case and a campus-holiday case.
-
-### L258. A form select ignores an empty change, and a double-click test holds its reply
-
-- **Mistake.** The ride form set the current session at the moment the session list arrived. Radix's hidden native select did not hold that option yet, so it reported `""`, and the default was wiped. Separately, three "sent once" tests used a reply that resolved at once, so the first request had finished before the second click (PR G, first CI run).
-- **Check.** `FormSelectField` drops `""`, which no option can hold; give a raw `Select` inside a form the same guard. In a double-click test, keep the request pending until both clicks have landed (`heldReply`).
-
-### L259. A screen that states a fact checks every record the fact rests on
-
-- **Mistake.** The portal told families that a child was "Riding", with a bus and driver, on a route the school had switched off. It named someone who was no longer a driver or whose licence had expired, and said that "the current ride continues" about a ride with an early last day (transport PR H, caught in review). The code read the ride's own status and little else.
-- **Check.** For each sentence on the screen, list the records that can make it false (route, vehicle, driver, the replaced ride). Give each one a test in the state that does.
-
-### L260. A money amount goes through `formatMoney`, and a spec reads the format from the screen
-
-- **Mistake.** The portal's fee pages used `formatDecimal` ("3,500") while its ride card and the staff screens used `formatMoney` ("3,500.00"). A live spec expected one text on both, and no test read a fee amount (transport PR H, caught in review).
-- **Check.** Search the area you touch for `formatDecimal` on an amount. Before a spec expects a formatted value, open the component that prints it.
-
-### L261. A detail route's query parameter must not share a list filter's name
-
-- **Mistake.** `GET /routes/{id}/manifest?shift=morning` answered 404 for every route that runs both shifts. `get_object()` applies the viewset's list filters, and the routes list also filters by `shift` (transport PR E, caught by CI).
-- **Check.** For a detail `GET` with query parameters, compare their names with the viewset's `filterset_class`, `search` and `ordering`. Route it with `filter_backends=[]` when one matches; the tenant and role scope is in `get_queryset()`.
-
-### L262. "Was it looked at already?" asks every process that looks
-
-- **Mistake.** Transport's invoice run settles earlier months again in each later month's run, but it compared a ride only with the invoice of the month being settled. A ride that October's run had found no price for was billed by November's, and changing the part-month rule reopened every settled month (transport PR D review).
-- **Check.** When a run skips what an earlier run already decided, list every run that could have decided it, not only the one named after the period. Test three runs in a row with a price set between the second and third, and with a rule changed there.
-
-### L263. A page left open asks again when someone comes back to it
-
-- **Mistake.** "My route" read the riders once, when the card mounted. The app switches `refetchOnWindowFocus` off, so a driver who unlocked the phone the next morning saw yesterday's riders, and the page still offered yesterday's run (transport PR G review).
-- **Check.** For a screen about today, set `refetchOnWindowFocus: true` on every query it reads, and work out anything taken from the clock again at the same moment (`focusManager.subscribe`). Test it by dispatching `visibilitychange` and expecting a second read, on a client that has the app's `refetchOnWindowFocus: false` (`src/test-utils.tsx`): with the library's default the test passes without the fix.
-
-### L264. A write marks every list it changes on the server
-
-- **Mistake.** An invoice run and a cancelled invoice both change student charges, and a completed vehicle job files an expense. Each reloaded only its own module, so the other list showed old rows (transport PR G review).
-- **Check.** For each write, read the service it calls and list the tables it changes. Invalidate the query module of every list that shows one of them, and assert each module in a test.
+- **Mistake.** The pre-push hook says only that mypy failed. The first fix was guessed from the code, changed two files that were not the cause, and was reported as done. The cause was `created_by`, which may be empty, passed to a `pk` lookup (reporting PR C).
+- **Check.** Read the message first. The hook's own run leaves it in `apps/api/.mypy_cache/3.14/*.db`, table `files2`, in the row ending `.meta_ex.ff`. `created_by` and `updated_by` are `UUID | None` on every tenant table: handle the empty case before a lookup.
 
 ### L270. Every assignment of a restricted role names its scope
 
