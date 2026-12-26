@@ -20,6 +20,7 @@ COLUMNS = (
     ("tenants", "subscription_status"),
     ("tenants", "billing_provider_ref"),
     ("tenant_settings", "onboarding"),
+    ("tenant_settings", "transport"),
     ("tenant_settings", "library"),
     ("tenant_settings", "certificates"),
     ("tenant_settings", "inventory"),

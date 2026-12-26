@@ -437,15 +437,20 @@ class FeeHeadOption:
     name: str
 
 
-def fine_fee_heads() -> list[FeeHeadOption]:
-    """The current tenant's active fine-category heads, for modules whose users cannot list heads.
+def fee_heads_in_category(category: FeeHeadCategory) -> list[FeeHeadOption]:
+    """The current tenant's active heads in one category, for modules whose users cannot list heads.
 
-    Empty while the finance module is off: nothing could be posted to them.
+    Empty while the finance module is off: nothing could be billed to them.
     """
     if not is_feature_enabled(FEATURE, tenant_id=require_current_tenant_id()):
         return []
-    heads = FeeHead.objects.alive().filter(category=FeeHeadCategory.FINE, is_active=True)
+    heads = FeeHead.objects.alive().filter(category=category, is_active=True)
     return [FeeHeadOption(id=head.pk, code=head.code, name=head.name) for head in heads]
+
+
+def fine_fee_heads() -> list[FeeHeadOption]:
+    """The active fine-category heads (`fee_heads_in_category`)."""
+    return fee_heads_in_category(FeeHeadCategory.FINE)
 
 
 @transaction.atomic

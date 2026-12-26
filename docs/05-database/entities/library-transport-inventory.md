@@ -164,18 +164,22 @@ Fleet register with capacity, compliance dates, and operational status.
 
 | Column | Type | Null | Default | Notes |
 | ------ | ---- | ---- | ------- | ----- |
-| registration_no | varchar(50) | NO | — | UNIQUE `(tenant_id, registration_no)` |
+| registration_no | varchar(50) | NO | — | Unique per tenant among live, non-retired rows, ignoring case and spaces |
 | vehicle_type | varchar(15) | NO | — | Enum: `bus`, `van`, `coaster`, `car`, `other` |
 | make_model | varchar(100) | YES | — | |
-| capacity | smallint | NO | — | Seats; caps active route assignments |
+| capacity | smallint | NO | — | Seats, CHECK ≥ 1; caps active route assignments |
 | campus_id | uuid | YES | — | FK → `campuses.id` |
 | ownership | varchar(15) | NO | `'owned'` | Enum: `owned`, `leased`, `contracted` |
 | insurance_expiry | date | YES | — | Alert-driving |
 | fitness_expiry | date | YES | — | Alert-driving |
+| insurance_alert_stage | smallint | YES | — | Reminder already sent for the current date (days before expiry) |
+| fitness_alert_stage | smallint | YES | — | As above, for `fitness_expiry` |
+| registration_file_id | uuid | YES | — | FK → `files.id` (`transport.vehicle-document`) |
+| insurance_file_id | uuid | YES | — | FK → `files.id` (`transport.vehicle-document`) |
 | gps_device_id | varchar(100) | YES | — | Reserved for future tracking integration (module doc §17) |
 | status | varchar(15) | NO | `'active'` | Enum: `active`, `in_maintenance`, `retired` |
 
-Indexes: UNIQUE `(tenant_id, registration_no)`; `(tenant_id, status)`.
+Indexes: UNIQUE `(tenant_id, upper(replace(registration_no, ' ', '')))` where `deleted_at` is null and `status` is not `retired`; `(tenant_id, status)`.
 Relationships: N:1 `campuses`; 1:N `routes` (as current vehicle); 1:N `vehicle_maintenance`.
 
 ### drivers
@@ -186,13 +190,14 @@ Transport staff records (driver/conductor/attendant), linked 1:1 to `staff`.
 | ------ | ---- | ---- | ------- | ----- |
 | staff_id | uuid | NO | — | FK → `staff.id`; UNIQUE `(tenant_id, staff_id)` |
 | transport_role | varchar(10) | NO | `'driver'` | Enum: `driver`, `conductor`, `attendant` |
-| license_no | varchar(50) | NO | — | |
+| license_no | varchar(50) | NO | `''` | Non-empty when `transport_role = driver` (CHECK) |
 | license_type | varchar(50) | YES | — | |
-| license_expiry | date | NO | — | Alert-driving |
+| license_expiry | date | YES | — | Alert-driving; required when `transport_role = driver` (CHECK) |
+| license_alert_stage | smallint | YES | — | Reminder already sent for the current date (days before expiry) |
 | verification_date | date | YES | — | Background/police verification (recommendation) |
 | status | varchar(10) | NO | `'active'` | Enum: `active`, `inactive` |
 
-Indexes: UNIQUE `(tenant_id, staff_id)`; `(tenant_id, license_expiry)`.
+Indexes: UNIQUE `(tenant_id, staff_id)` where `deleted_at` is null; `(tenant_id, license_expiry)`.
 Relationships: N:1 `staff`; 1:N `routes` (as current driver/attendant).
 
 ### routes
