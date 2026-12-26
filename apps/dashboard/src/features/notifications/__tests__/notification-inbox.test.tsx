@@ -44,6 +44,14 @@ const mockUnread = Services.notifications.fetchUnreadCount as jest.MockedFunctio
 const FIRST = "11111111-1111-4111-8111-111111111111";
 const SECOND = "22222222-2222-4222-8222-222222222222";
 
+/** What the poll does: only the count is read again. Lets the answer reach React. */
+async function refetchCount(queryClient: QueryClient) {
+  await act(async () => {
+    await queryClient.invalidateQueries({ queryKey: UNREAD_COUNT_KEY });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+}
+
 describe("NotificationInbox", () => {
   beforeEach(() => {
     mockList.mockReset();
@@ -212,12 +220,64 @@ describe("NotificationInbox", () => {
       expect(queryClient.getQueryData(UNREAD_COUNT_KEY)).toEqual({ unread: 0 });
     });
 
-    // What the poll does: only the count is read again, and it has risen.
     mockList.mockResolvedValue(cursorPage([notificationRecord(FIRST)]));
     mockUnread.mockResolvedValue({ unread: 1 });
-    await act(() => queryClient.invalidateQueries({ queryKey: UNREAD_COUNT_KEY }));
+    await refetchCount(queryClient);
 
     expect(await screen.findByRole("button", { name: /Invoice issued/ })).toBeInTheDocument();
+  });
+
+  it("shows a notification that arrived just before the viewer read another", async () => {
+    mockList.mockResolvedValue(cursorPage([notificationRecord(FIRST)]));
+    mockUnread.mockResolvedValue({ unread: 1 });
+    const { queryClient } = renderWithClient(<NotificationInbox />);
+    const row = await screen.findByRole("button", { name: /Invoice issued/ });
+    await waitFor(() => {
+      expect(queryClient.isFetching()).toBe(0);
+    });
+
+    // One arrives and one is read, so the count stays at 1.
+    const readAt = "2026-11-04T10:00:00Z";
+    mockMarkRead.mockResolvedValue({ read_at: readAt });
+    mockList.mockResolvedValue(
+      cursorPage([
+        notificationRecord(SECOND, { title: "Newer" }),
+        notificationRecord(FIRST, { read_at: readAt }),
+      ]),
+    );
+    await userEvent.setup().click(row);
+
+    expect(await screen.findByRole("button", { name: /Newer/ })).toBeInTheDocument();
+  });
+
+  it("keeps an open unread row when another arrives, and shows the new one once it is closed", async () => {
+    let unreadRows = [notificationRecord(FIRST)];
+    mockList.mockImplementation(() => Promise.resolve(cursorPage(unreadRows)));
+    mockUnread.mockResolvedValue({ unread: 1 });
+    mockMarkRead.mockImplementation(() => {
+      unreadRows = [];
+      mockUnread.mockResolvedValue({ unread: 0 });
+      return Promise.resolve({ read_at: "2026-11-04T10:00:00Z" });
+    });
+    const user = userEvent.setup();
+    const { queryClient } = renderWithClient(<NotificationInbox />);
+    await screen.findByRole("button", { name: /Invoice issued/ });
+    await user.click(screen.getByRole("combobox", { name: "Show" }));
+    await user.click(await screen.findByRole("option", { name: "Unread" }));
+    const row = await screen.findByRole("button", { name: /Invoice issued/ });
+    await user.click(row);
+    await waitFor(() => {
+      expect(queryClient.getQueryData(UNREAD_COUNT_KEY)).toEqual({ unread: 0 });
+    });
+
+    unreadRows = [notificationRecord(SECOND, { title: "Newer" })];
+    mockUnread.mockResolvedValue({ unread: 1 });
+    await refetchCount(queryClient);
+    expect(screen.getByText(/Invoice INV-0001/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Newer/ })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /Invoice issued/ }));
+    expect(await screen.findByRole("button", { name: /Newer/ })).toBeInTheDocument();
   });
 
   it("re-reads a list and count that are already cached when it opens", async () => {

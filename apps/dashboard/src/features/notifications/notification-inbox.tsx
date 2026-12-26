@@ -53,7 +53,16 @@ export function NotificationInbox() {
   const invalidate = useInvalidateModule(NOTIFICATIONS_QUERY_MODULE);
   const [filter, setFilter] = useState<ReadFilter>("");
   const [openId, setOpenId] = useState<string | null>(null);
-  const { markRead, isError: markReadFailed } = useMarkNotificationRead();
+
+  // The count the next answer should show if nothing new arrives, and whether the list is behind.
+  const expectedUnread = useRef<number | undefined>(undefined);
+  const listIsBehind = useRef(false);
+  const { markRead, isError: markReadFailed } = useMarkNotificationRead((listInterrupted) => {
+    if (expectedUnread.current !== undefined) {
+      expectedUnread.current = Math.max(0, expectedUnread.current - 1);
+    }
+    if (listInterrupted) listIsBehind.current = true;
+  });
 
   const { query, rows, stack, nextCursor, retry } = useCursorList<NotificationRecord>({
     resetKey: filter,
@@ -76,17 +85,23 @@ export function NotificationInbox() {
     );
   }, [queryClient]);
 
-  // A higher count means something arrived, so the list is re-read. A lower one is this viewer
-  // reading: refetching then would drop the row just opened from the Unread filter.
-  const unread = useUnreadCount().data?.unread;
-  const lastUnread = useRef<number | undefined>(undefined);
+  // A count above the expected one means something arrived, so the list is re-read. Not while a
+  // row is open under the Unread filter: that row is read by now, and would vanish.
+  const { data: count, dataUpdatedAt: countReadAt } = useUnreadCount();
+  const unread = count?.unread;
+  const isReadingUnread = filter === "unread" && openId !== null;
   useEffect(() => {
     if (unread === undefined) return;
-    if (lastUnread.current !== undefined && unread > lastUnread.current) {
+    if (expectedUnread.current !== undefined && unread > expectedUnread.current) {
+      listIsBehind.current = true;
+    }
+    expectedUnread.current = unread;
+    if (listIsBehind.current && !isReadingUnread) {
+      listIsBehind.current = false;
       void queryClient.invalidateQueries({ queryKey: inboxListKey() });
     }
-    lastUnread.current = unread;
-  }, [queryClient, unread]);
+    // `countReadAt`: an arrival and a read cancel out, leaving the same number in a new answer.
+  }, [queryClient, unread, countReadAt, isReadingUnread]);
 
   const markAll = useMutation({
     mutationFn: (before: string | undefined) =>
