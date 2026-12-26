@@ -1,4 +1,4 @@
-"""Freeze the clock at a school's local time, for tests of "today" in the school's timezone."""
+"""Set the clock in tests: freeze it at a school's local time, or run it from a fixed moment."""
 
 from __future__ import annotations
 
@@ -22,3 +22,18 @@ def school_clock(tenant: Tenant, local: datetime.datetime, *, zone: ZoneInfo = K
     if local.tzinfo is None:
         local = local.replace(tzinfo=zone)
     return mock.patch("django.utils.timezone.now", return_value=local.astimezone(datetime.UTC))
+
+
+def clock_running_from(moment: datetime.datetime):
+    """Run `timezone.now` from ``moment`` at normal speed, for fixtures bound to one school year.
+
+    Not frozen, so rows written one after another keep distinct, ordered timestamps.
+    A field declared `default=timezone.now` keeps the real clock: it bound the function at import.
+    Returns the patcher; ``start()`` it in ``setUp`` with ``stop`` as a cleanup.
+    """
+    offset = moment - datetime.datetime.now(datetime.UTC)
+
+    def shifted_now() -> datetime.datetime:
+        return datetime.datetime.now(datetime.UTC) + offset
+
+    return mock.patch("django.utils.timezone.now", side_effect=shifted_now)
