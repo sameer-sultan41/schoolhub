@@ -312,9 +312,8 @@ def _break_and_campus_mismatches(scope: Scope) -> list[Conflict]:
         # the same reason `period_is_break` is: it is not a preference, the
         # period does not exist on that weekday.
         #
-        # Null means "the tenant's working days", which is every day this module
-        # can currently reason about, so it never mismatches — exactly like a
-        # null campus above.
+        # Null means every day, so it never mismatches — exactly like a null
+        # campus above.
         weekdays = scope.period_weekdays.get(slot.period_id)
         if weekdays and slot.day_of_week not in weekdays:
             out.append(

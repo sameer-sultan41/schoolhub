@@ -25,7 +25,7 @@ import {
   SESSION_ID,
   SESSIONS,
 } from "@/test-fixtures/academics";
-import { buildUser, renderWithProviders, setUrl } from "@/test-utils";
+import { buildUser, renderWithClient, renderWithProviders, setUrl } from "@/test-utils";
 
 import { TimetableGridScreen } from "../timetable-grid-screen";
 
@@ -46,6 +46,7 @@ jest.mock("@/services", () => ({
       fetchAcademicSessions: jest.fn(),
       fetchClasses: jest.fn(),
       fetchSections: jest.fn(),
+      fetchHolidayCalendar: jest.fn(),
     },
     periods: { fetchCampusPeriods: jest.fn() },
     rooms: { fetchActiveRooms: jest.fn() },
@@ -134,6 +135,60 @@ describe("TimetableGridScreen", () => {
     expect(screen.getAllByText("Break")).toHaveLength(5);
     expect(svc.timetableSlots.fetchSectionSlots).toHaveBeenCalledWith(SESSION_ID, SECTION_ID);
     expect(svc.periods.fetchCampusPeriods).toHaveBeenCalledWith(CAMPUS_ID);
+  });
+
+  it("offers an empty Saturday to a school that works on Saturdays", async () => {
+    mocked(svc.auth.fetchCurrentUser).mockResolvedValue(
+      buildUser([...BUILDER, "school.settings.view"]),
+    );
+    mocked(svc.schoolOrganization.fetchHolidayCalendar).mockResolvedValue({
+      working_days: [0, 1, 2, 3, 4, 5],
+      holidays: [],
+    });
+    renderScreen();
+
+    expect(
+      await screen.findByRole("button", { name: "Fill Saturday · Period 1" }),
+    ).toBeInTheDocument();
+  });
+
+  it("shows an error, not a Monday to Friday week, when the working days can't be read", async () => {
+    mocked(svc.auth.fetchCurrentUser).mockResolvedValue(
+      buildUser([...BUILDER, "school.settings.view"]),
+    );
+    mocked(svc.schoolOrganization.fetchHolidayCalendar).mockRejectedValue(new Error("offline"));
+    renderScreen();
+
+    expect(await screen.findByRole("button", { name: "Try again" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Fill/ })).not.toBeInTheDocument();
+  });
+
+  it("draws no week until the working days are read", async () => {
+    mocked(svc.auth.fetchCurrentUser).mockResolvedValue(
+      buildUser([...BUILDER, "school.settings.view"]),
+    );
+    let answer: (calendar: { working_days: number[]; holidays: [] }) => void = () => undefined;
+    mocked(svc.schoolOrganization.fetchHolidayCalendar).mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    setUrl(`/timetable/grid?class=${CLASS_ID}&section=${SECTION_ID}`);
+    const { queryClient } = renderWithClient(<TimetableGridScreen />);
+
+    // Everything else has answered, so only the calendar can be holding the week back.
+    await waitFor(() => {
+      expect(svc.schoolOrganization.fetchHolidayCalendar).toHaveBeenCalled();
+      expect(svc.timetableSlots.fetchSectionSlots).toHaveBeenCalled();
+      expect(svc.periods.fetchCampusPeriods).toHaveBeenCalled();
+      expect(queryClient.isFetching()).toBe(1);
+    });
+    expect(screen.queryByRole("button", { name: /^Fill/ })).not.toBeInTheDocument();
+
+    answer({ working_days: [0, 1, 2, 3, 4, 5], holidays: [] });
+    expect(
+      await screen.findByRole("button", { name: "Fill Saturday · Period 1" }),
+    ).toBeInTheDocument();
   });
 
   it("gives a pure draft a move handle, and a published cell none", async () => {

@@ -29,7 +29,7 @@ export function createPeriodFormSchema(messages: PeriodFormMessages) {
       start_time: z.string().min(1, messages.required),
       end_time: z.string().min(1, messages.required),
       is_break: z.boolean(),
-      /** Empty = the tenant's working days; sent as `null`. */
+      /** Empty = every day; sent as `null`. */
       weekdays: z.array(z.number().int()),
     })
     .refine(

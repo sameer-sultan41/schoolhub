@@ -113,7 +113,7 @@ describe("periods screen", () => {
     expect(screen.getByText("08:00–08:45")).toBeInTheDocument();
     expect(screen.getByText("Break")).toBeInTheDocument();
     expect(screen.getByText("Mon, Wed")).toBeInTheDocument();
-    expect(screen.getByText("Every working day")).toBeInTheDocument();
+    expect(screen.getByText("Every day")).toBeInTheDocument();
     expect(screen.getByText("All campuses")).toBeInTheDocument();
     expect(screen.getByText("Main Campus")).toBeInTheDocument();
   });
@@ -214,7 +214,7 @@ describe("periods screen", () => {
     expect(within(dialog).getByLabelText("Starts")).toHaveAttribute("aria-invalid", "true");
   });
 
-  it("edits a period, clearing its days back to the working days", async () => {
+  it("edits a period, clearing its days back to every day", async () => {
     mockFetchPeriodPage.mockResolvedValue(periodPage([periodRecord({ weekdays: [1] })]));
     mockUpdatePeriod.mockResolvedValue(periodRecord());
     const user = renderScreen();

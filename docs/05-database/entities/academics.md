@@ -254,9 +254,9 @@ Bell-schedule slots (teaching periods and breaks) per campus.
 | name | varchar(50) | no | — | e.g. "Period 1", "Recess" |
 | sequence | smallint | no | — | Unique (tenant_id, campus_id, sequence); daily order |
 | start_time | time | no | — | Local to campus/tenant timezone |
-| end_time | time | no | — | > start_time; no overlap within (tenant, campus) |
+| end_time | time | no | — | > start_time; no overlap within (tenant, campus) between periods that share a weekday |
 | is_break | boolean | no | `false` | Breaks are non-schedulable |
-| weekdays | jsonb | yes | null | Applicable weekdays; null = tenant working days (tenant_settings) |
+| weekdays | jsonb | yes | null | Applicable weekdays; null = every day |
 
 Indexes: unique (tenant_id, campus_id, sequence); (tenant_id, campus_id).
 Relationships: N:1 → campuses; 1:N → timetable_slots.

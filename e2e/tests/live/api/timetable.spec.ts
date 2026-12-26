@@ -185,7 +185,7 @@ test.describe("periods (live API)", () => {
       assertCreated: (period) => {
         expect(period.campus_id).toBe(campus.id);
         expect(period.is_break).toBe(false);
-        // Null means "the tenant's working days" — the column is only ever written
+        // Null means every day — the column is only ever written
         // when a period genuinely runs on a subset of the week.
         expect(period.weekdays).toBeNull();
       },

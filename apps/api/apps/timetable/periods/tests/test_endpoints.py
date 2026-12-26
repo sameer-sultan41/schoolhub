@@ -92,6 +92,57 @@ class PeriodEndpointTests(TimetableAPITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_422_UNPROCESSABLE_ENTITY)
 
+    def _friday_period(self) -> Period:
+        with tenant_context(self.tenant.id):
+            return PeriodFactory(
+                tenant=self.tenant,
+                sequence=95,
+                start_time=datetime.time(20, 0),
+                end_time=datetime.time(20, 30),
+                weekdays=[4],
+            )
+
+    def test_only_periods_sharing_a_weekday_clash(self) -> None:
+        """§5.1: a short Friday overlaps the usual bells without clashing with them."""
+        self.allow("timetable.period.create")
+        self._friday_period()
+        cases = (
+            ([3, 4], status.HTTP_422_UNPROCESSABLE_ENTITY),
+            (None, status.HTTP_422_UNPROCESSABLE_ENTITY),
+            ([], status.HTTP_422_UNPROCESSABLE_ENTITY),
+            ([0, 1, 2, 3], status.HTTP_201_CREATED),
+        )
+        for weekdays, expected in cases:
+            with self.subTest(weekdays=weekdays):
+                response = self.client.post(
+                    "/api/v1/periods",
+                    self._payload(
+                        sequence=96, start_time="20:00", end_time="20:45", weekdays=weekdays
+                    ),
+                    format="json",
+                )
+                self.assertEqual(response.status_code, expected, response.json())
+
+    def test_moving_a_period_onto_a_shared_weekday_is_refused(self) -> None:
+        """A patch that sends only one side is checked against the stored other side."""
+        self.allow("timetable.period.update", "timetable.timetable.view")
+        self._friday_period()
+        with tenant_context(self.tenant.id):
+            monday = PeriodFactory(
+                tenant=self.tenant,
+                sequence=96,
+                start_time=datetime.time(20, 0),
+                end_time=datetime.time(20, 45),
+                weekdays=[0],
+            )
+        url = f"/api/v1/periods/{monday.pk}"
+
+        renamed = self.client.patch(url, {"end_time": "20:50"}, format="json")
+        moved = self.client.patch(url, {"weekdays": [0, 4]}, format="json")
+
+        self.assertEqual(renamed.status_code, status.HTTP_200_OK, renamed.json())
+        self.assertEqual(moved.status_code, status.HTTP_422_UNPROCESSABLE_ENTITY)
+
     def test_an_end_time_before_the_start_is_a_field_error(self) -> None:
         """Mirrors `periods_end_after_start` so the form gets a field, not a 409."""
         self.allow("timetable.period.create")

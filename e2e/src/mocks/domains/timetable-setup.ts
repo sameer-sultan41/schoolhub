@@ -87,7 +87,7 @@ function toWireTime(time: string): string {
  * update and delete.
  *
  * Mirrors the one rule the screens surface from the server: a period that overlaps another
- * at its campus, or a tenant-wide one, is a 422 on `start_time` with the same wording as
+ * at its campus, or a tenant-wide one, on a shared weekday is a 422 on `start_time` with the same wording as
  * `apps/timetable/periods/services.assert_period_does_not_overlap`.
  */
 export function timetableSetupModule(options: TimetableSetupOptions = {}): MockModule {
@@ -186,6 +186,12 @@ function withWireTimes(body: Partial<Period>): Partial<Period> {
   };
 }
 
+/** Whether two periods run on a common day; no weekdays means every day. */
+function shareWeekday(a: Period, b: Period): boolean {
+  if (!a.weekdays?.length || !b.weekdays?.length) return true;
+  return a.weekdays.some((day) => b.weekdays?.includes(day));
+}
+
 function overlapResponse(periods: Period[], candidate: Period) {
   const clash = periods.find(
     (row) =>
@@ -194,13 +200,14 @@ function overlapResponse(periods: Period[], candidate: Period) {
       (candidate.campus_id === null ||
         row.campus_id === null ||
         row.campus_id === candidate.campus_id) &&
+      shareWeekday(row, candidate) &&
       row.start_time < candidate.end_time &&
       row.end_time > candidate.start_time,
   );
   if (!clash) return undefined;
   const issue =
     `This overlaps '${clash.name}' (${clash.start_time}-${clash.end_time}). ` +
-    "Periods in one day template may not overlap.";
+    "Periods that run on the same weekday may not overlap.";
   return fail(422, issue, {
     code: "domain_rule_violation",
     details: [{ field: "start_time", issue }],

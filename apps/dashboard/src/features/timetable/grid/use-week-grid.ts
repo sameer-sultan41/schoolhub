@@ -4,8 +4,11 @@ import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 
 import { useAcademicSession } from "@/components/academic-session/use-academic-session";
+import { useCurrentUser } from "@/hooks/use-current-user";
+import { useHolidayCalendar } from "@/hooks/use-holiday-calendar";
 import { useSections } from "@/hooks/use-reference-data";
 import { useUrlParams } from "@/hooks/use-url-params";
+import { hasPermission } from "@/lib/permissions";
 import { queryKeys } from "@/lib/query-client";
 import { Services } from "@/services";
 import {
@@ -67,7 +70,17 @@ export function useWeekGrid() {
 
   const slots = useMemo(() => slotsQuery.data ?? [], [slotsQuery.data]);
   const cells = useMemo(() => buildCellIndex(slots), [slots]);
-  const weekdays = useMemo(() => visibleWeekdays(slots), [slots]);
+  // A viewer without the calendar key gets the Monday to Friday default.
+  const { data: user } = useCurrentUser();
+  const calendarQuery = useHolidayCalendar({
+    enabled: hasPermission(user, "school.settings.view"),
+  });
+  const workingDays = calendarQuery.data?.working_days;
+  const periods = periodsQuery.data;
+  const weekdays = useMemo(
+    () => visibleWeekdays(slots, { workingDays, periods }),
+    [slots, workingDays, periods],
+  );
 
   /** Picking a session, class or section; a new class clears the section it no longer has. */
   function pick(key: keyof typeof GRID_URL_KEYS, value: string) {
@@ -86,12 +99,13 @@ export function useWeekGrid() {
     section,
     academicSessionId,
     campusId,
-    periods: periodsQuery.data,
+    periods,
     slots,
     cells,
     weekdays,
     periodsQuery,
     slotsQuery,
+    calendarQuery,
     pick,
   };
 }
