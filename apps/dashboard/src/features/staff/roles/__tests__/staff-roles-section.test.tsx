@@ -1,4 +1,4 @@
-import type { AuthenticatedUser } from "@schoolhub/types";
+import type { AuthenticatedUser, PermissionKey } from "@schoolhub/types";
 import { ApiError } from "@schoolhub/api-client";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -106,7 +106,7 @@ describe("StaffRolesSection", () => {
     >);
   });
 
-  it.each([
+  it.each<[string, PermissionKey[], Partial<StaffDetailRecord>]>([
     ["the viewer lacks the key", ["staff.staff.view"], {}],
     ["there is no account", ["staff.staff.update"], { user_id: null }],
     ["they have left", ["staff.staff.update"], { employment_status: "resigned" }],
