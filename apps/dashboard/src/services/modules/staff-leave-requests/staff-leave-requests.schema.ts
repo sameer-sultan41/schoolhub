@@ -32,6 +32,20 @@ export function createStaffLeaveRequiredNoteSchema(messages: {
 
 export type StaffLeaveNoteFormValues = z.infer<ReturnType<typeof createStaffLeaveNoteSchema>>;
 
+/** `:revoke`: why approved leave is taken back, required (the server requires it too). */
+export function createStaffLeaveRevokeSchema(messages: {
+  noteTooLong: string;
+  noteRequired: string;
+}) {
+  return z.object({
+    reason: z
+      .string()
+      .trim()
+      .min(1, messages.noteRequired)
+      .max(STAFF_LEAVE_NOTE_MAX_LENGTH, messages.noteTooLong),
+  });
+}
+
 /** `:reassign`: the new assignee, and a required reason (the server requires it too). */
 export function createStaffLeaveReassignSchema(messages: {
   assigneeRequired: string;
