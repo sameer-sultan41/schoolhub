@@ -10,10 +10,9 @@ whose only visible section was just removed.
 
 from __future__ import annotations
 
-import time
-from concurrent.futures import Future, ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor
 
-from django.db import IntegrityError, connection, connections
+from django.db import IntegrityError, connections
 from django.test import TransactionTestCase
 
 from apps.website_cms.models import ContentStatus, PageSection, WebsitePage
@@ -27,16 +26,14 @@ from apps.website_cms.tests.factories import (
 )
 from core.api.exceptions import DomainRuleViolation
 from core.tenancy.context import tenant_atomic
-
-LOCK_WAIT_SECONDS = 10
-LOCK_POLL_SECONDS = 0.05
+from core.tenancy.tests.concurrency import LOCK_WAIT_SECONDS, LockWaitMixin
 
 
 def hero(heading: str) -> dict:
     return {"section_type": "hero", "content": {"heading": heading}, "is_visible": True}
 
 
-class PageLockTests(TransactionTestCase):
+class PageLockTests(LockWaitMixin, TransactionTestCase):
     def setUp(self) -> None:
         super().setUp()
         default_theme()  # TransactionTestCase flushes the post_migrate-synced theme rows
@@ -44,19 +41,6 @@ class PageLockTests(TransactionTestCase):
         self.user = UserFactory(tenant=self.tenant)
         with tenant_atomic(self.tenant.id):
             self.page = WebsitePageFactory(tenant=self.tenant)
-
-    def wait_until_blocked(self, contending: Future) -> None:
-        """Poll `pg_locks` until some backend waits on a lock, i.e. the contender is blocked."""
-        deadline = time.monotonic() + LOCK_WAIT_SECONDS
-        while time.monotonic() < deadline:
-            with connection.cursor() as cursor:
-                cursor.execute("SELECT count(*) FROM pg_locks WHERE NOT granted")
-                (waiting,) = cursor.fetchone()
-            if waiting:
-                return
-            self.assertFalse(contending.done(), "the contending call returned without waiting")
-            time.sleep(LOCK_POLL_SECONDS)
-        self.fail("the contending call never waited on the page lock")
 
     def test_two_first_writes_on_an_empty_page_do_not_collide(self) -> None:
         def contender() -> type[Exception] | None:
