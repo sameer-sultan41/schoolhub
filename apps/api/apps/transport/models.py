@@ -140,3 +140,103 @@ class Driver(TenantOwnedModel):
 
     def __str__(self) -> str:
         return f"{self.transport_role} {self.staff_id}"
+
+
+class RouteShift(models.TextChoices):
+    MORNING = "morning", "Morning"
+    AFTERNOON = "afternoon", "Afternoon"
+    BOTH = "both", "Both"
+
+
+class RouteStatus(models.TextChoices):
+    ACTIVE = "active", "Active"
+    INACTIVE = "inactive", "Inactive"
+
+
+class Route(TenantOwnedModel):
+    """A named bus route and its standing vehicle, driver and attendant."""
+
+    name = models.CharField(max_length=100)
+    code = models.CharField(max_length=20, blank=True, default="")
+    campus = models.ForeignKey(
+        "school_organization.Campus",
+        on_delete=models.PROTECT,
+        related_name="transport_routes",
+        null=True,
+        blank=True,
+        help_text="Null: shared by every campus.",
+    )
+    vehicle = models.ForeignKey(
+        Vehicle, on_delete=models.PROTECT, related_name="routes", null=True, blank=True
+    )
+    driver = models.ForeignKey(
+        Driver, on_delete=models.PROTECT, related_name="driven_routes", null=True, blank=True
+    )
+    attendant = models.ForeignKey(
+        Driver, on_delete=models.PROTECT, related_name="attended_routes", null=True, blank=True
+    )
+    shift = models.CharField(max_length=10, choices=RouteShift.choices, default=RouteShift.BOTH)
+    default_fee_amount = models.DecimalField(
+        max_digits=12, decimal_places=2, null=True, blank=True, help_text="Per month."
+    )
+    status = models.CharField(
+        max_length=10, choices=RouteStatus.choices, default=RouteStatus.ACTIVE
+    )
+
+    class Meta:
+        db_table = "routes"
+        ordering = ["name"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["tenant", "name"],
+                condition=models.Q(deleted_at__isnull=True),
+                name="routes_name_uniq",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(default_fee_amount__isnull=True)
+                | models.Q(default_fee_amount__gte=0),
+                name="routes_fee_not_negative",
+            ),
+        ]
+        indexes = [models.Index(fields=["tenant", "vehicle"], name="routes_vehicle_idx")]
+
+    def __str__(self) -> str:
+        return self.name
+
+
+class RouteStop(TenantOwnedModel):
+    """One stop of a route, in order."""
+
+    route = models.ForeignKey(Route, on_delete=models.PROTECT, related_name="stops")
+    name = models.CharField(max_length=150)
+    sequence = models.SmallIntegerField(help_text="Order along the route; set by the server.")
+    pickup_time = models.TimeField(null=True, blank=True)
+    drop_time = models.TimeField(null=True, blank=True)
+    latitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+    longitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+    fee_amount = models.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        null=True,
+        blank=True,
+        help_text="Per month; overrides the route's default.",
+    )
+
+    class Meta:
+        db_table = "route_stops"
+        ordering = ["route", "sequence"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["route", "sequence"],
+                condition=models.Q(deleted_at__isnull=True),
+                name="route_stops_sequence_uniq",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(fee_amount__isnull=True) | models.Q(fee_amount__gte=0),
+                name="route_stops_fee_not_negative",
+            ),
+        ]
+        indexes = [models.Index(fields=["tenant", "route"], name="route_stops_route_idx")]
+
+    def __str__(self) -> str:
+        return self.name

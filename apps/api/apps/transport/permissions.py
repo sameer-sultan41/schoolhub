@@ -32,3 +32,14 @@ registry.register(
 )
 registry.register("transport.driver.create", "Add transport staff records.", FLEET_MANAGERS)
 registry.register("transport.driver.update", "Edit transport staff records.", FLEET_MANAGERS)
+
+registry.register(
+    "transport.route.view",
+    "View routes and stops; without transport.route.update, only the routes one runs.",
+    ("transport_manager", "transport_staff"),
+)
+registry.register("transport.route.create", "Add routes.", FLEET_MANAGERS)
+registry.register(
+    "transport.route.update", "Edit routes and stops; allocate vehicle and crew.", FLEET_MANAGERS
+)
+registry.register("transport.route.delete", "Delete routes.", FLEET_MANAGERS)

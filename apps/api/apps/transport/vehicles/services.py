@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import uuid
-from collections.abc import Callable
 
 from django.db import transaction
 from django.db.models import Value
@@ -11,6 +10,7 @@ from django.db.models.functions import Replace, Upper
 from django.http import Http404
 
 from apps.transport.models import Vehicle, VehicleStatus
+from apps.transport.scope import CampusCheck
 from apps.transport.uploads import VEHICLE_DOCUMENT
 from core.api.exceptions import Conflict, DomainRuleViolation
 from core.files.models import File
@@ -55,10 +55,6 @@ def _assert_documents_usable(
             uploaded_by=actor_id,
             field=f"{field}_id",
         )
-
-
-#: Raises when the caller may not write a vehicle on this campus (None: a shared vehicle).
-type CampusCheck = Callable[[uuid.UUID | None], None]
 
 
 def lock_vehicle(vehicle: Vehicle, assert_reach: CampusCheck) -> Vehicle:

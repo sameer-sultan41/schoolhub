@@ -2,14 +2,13 @@
 
 from __future__ import annotations
 
-from django.http import Http404
 from rest_framework import viewsets
-from rest_framework.exceptions import ValidationError
 
 from apps.transport.drivers import services
 from apps.transport.drivers.filters import DriverFilterSet
 from apps.transport.drivers.serializers import DriverSerializer
 from apps.transport.models import Driver
+from apps.transport.scope import assert_row_in_reach
 from apps.transport.views import FEATURE, STAFF_PERMISSIONS
 from core.api.pagination import PageNumberPagination
 from core.api.viewsets import TenantScopedViewSetMixin
@@ -45,12 +44,7 @@ class DriverViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
         return super().get_queryset().select_related("staff")
 
     def _assert_row_in_reach(self, campus_id) -> None:
-        """404 for a driver whose staff record has just moved to a campus out of reach."""
-        key = self.required_permission_map[self.action]
-        try:
-            assert_campus_in_reach(self.request.user, key, campus_id, field="campus_id")
-        except ValidationError as exc:
-            raise Http404("No such driver.") from exc
+        assert_row_in_reach(self.request.user, self.required_permission_map[self.action], campus_id)
 
     def perform_create(self, serializer) -> None:
         assert_campus_in_reach(
