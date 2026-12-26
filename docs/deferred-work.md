@@ -658,9 +658,8 @@ either this file or `project-status.md`.
     linked account and lets the API's 409 `already_active` say when it is not. A
     `portal_status`-style field on staff would let the sheet show the state up front.
   - **What the staff roles PR (ADR-0061) left out.**
-    - **Every staff member can read every staff document.** `staff.document.view` is granted to all
-      staff, at the scope of their role, while staff-management.md §11 keeps sensitive documents to
-      the person, HR, the principal and the owner. `custom_fields` is not masked either.
+    - **`custom_fields` on a staff record is not masked** for viewers who may not see the personal
+      fields.
     - **An exit does not protect the last owner.** `:exit` and `DELETE` on the staff record of a
       school's only `school_owner` remove the role without the check role changes make.
     - **Someone may verify their own qualification or document.** `:verify` does not check whose
@@ -2968,9 +2967,12 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
 ### Review follow-ups (PR #224, ADR-0051)
 
 - **Policy applicability options are one page of 100.** The leave-policy editor reads campuses, departments and designations with a single `MAX_PAGE_SIZE` page (`services/modules/dashboard/dashboard-service.ts`), so a stored id past the first 100 shows as "Not found (deleted, or not in the first 100)". Fetch every page, or switch these three lists to a searchable picker, when a school has more than 100 of any of them.
-- **HR screens still missing (audit M24).** Staff documents and qualifications have an API and no
-  screen (plan `docs/superpowers/plans/2026-12-27-staff-hr-screens.md`, PR B). Designations have
-  theirs, and taking approved leave back is built.
+- **What the staff document and qualification tabs leave out.**
+  - A school's own document types (`staff_document_types`) are accepted by the API but no endpoint
+    lists them, so the upload form offers the six built-in ones.
+  - Expiry reminders, and telling a person that a document was verified or rejected
+    (staff-management.md §12).
+  - The students' and admissions' document lists do not use the shared `RecordCard` yet.
 
 ## transport
 

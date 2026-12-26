@@ -1,11 +1,12 @@
 "use client";
 
-import { createContext, useContext, useMemo, type ReactNode } from "react";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@schoolhub/ui";
+import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
+import { Tabs, TabsContent } from "@schoolhub/ui";
 
 import { ResponsiveSheetBody } from "@/components/responsive-dialog";
+import { ResponsiveTabsList } from "@/components/responsive-tabs-list";
 
-/** A tab another feature adds to the staff detail sheet. */
+/** A tab of the staff detail sheet beside the details. */
 export interface StaffDetailExtraTab {
   id: string;
   label: string;
@@ -31,43 +32,56 @@ export function StaffDetailTabsProvider({
   return <StaffDetailTabsContext value={all}>{children}</StaffDetailTabsContext>;
 }
 
+const DETAILS_TAB = "details";
 const BODY_CLASS = "flex flex-1 flex-col gap-4 overflow-y-auto px-4 py-3 md:gap-6 md:px-6 md:py-5";
 
 /**
- * The sheet's body: the details alone, or, when a feature provided tabs, the details as the first
- * of them.
+ * The sheet's body: the details alone, or, when there are other tabs, the details as the first of
+ * them. The staff feature's own `tabs` come before those other features provide.
  */
 export function StaffDetailTabs({
   staffId,
   detailsLabel,
   tabsLabel,
+  moreLabel,
+  tabs,
   details,
 }: {
   staffId: string;
   detailsLabel: string;
   tabsLabel: string;
+  /** The menu holding the tabs that don't fit. */
+  moreLabel: string;
+  tabs: readonly StaffDetailExtraTab[];
   details: ReactNode;
 }) {
-  const extras = useContext(StaffDetailTabsContext);
+  const provided = useContext(StaffDetailTabsContext);
+  const [selected, setSelected] = useState(DETAILS_TAB);
+  const extras = useMemo(() => [...tabs, ...provided], [tabs, provided]);
+  const items = useMemo(
+    () => [
+      { value: DETAILS_TAB, label: detailsLabel },
+      ...extras.map((tab) => ({ value: tab.id, label: tab.label })),
+    ],
+    [detailsLabel, extras],
+  );
   if (extras.length === 0)
     return <ResponsiveSheetBody className={BODY_CLASS}>{details}</ResponsiveSheetBody>;
 
+  // A tab can go away while it is open, when the viewer's permissions change.
+  const active = items.some((item) => item.value === selected) ? selected : DETAILS_TAB;
+
   return (
-    <Tabs defaultValue="details" className="flex min-h-0 flex-1 flex-col">
-      <TabsList
-        variant="line"
-        size="sm"
-        aria-label={tabsLabel}
-        className="shrink-0 border-b border-border px-4 md:px-6"
-      >
-        <TabsTrigger value="details">{detailsLabel}</TabsTrigger>
-        {extras.map((tab) => (
-          <TabsTrigger key={tab.id} value={tab.id}>
-            {tab.label}
-          </TabsTrigger>
-        ))}
-      </TabsList>
-      <TabsContent value="details" className="flex min-h-0 flex-1 flex-col">
+    <Tabs value={active} onValueChange={setSelected} className="flex min-h-0 flex-1 flex-col">
+      <ResponsiveTabsList
+        items={items}
+        value={active}
+        onValueChange={setSelected}
+        moreLabel={moreLabel}
+        label={tabsLabel}
+        className="relative shrink-0 border-b border-border"
+      />
+      <TabsContent value={DETAILS_TAB} className="flex min-h-0 flex-1 flex-col">
         <ResponsiveSheetBody className={BODY_CLASS}>{details}</ResponsiveSheetBody>
       </TabsContent>
       {extras.map((tab) => (

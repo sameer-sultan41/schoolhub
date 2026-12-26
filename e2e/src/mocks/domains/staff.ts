@@ -136,7 +136,8 @@ export const STAFF_EXPORT_JOB_ID = "job-staff-export";
 export const STAFF_IMPORT_JOB_ID = "job-staff-import";
 
 /**
- * `/staff` (list, detail, create, partial update, `:invite`, `:exit`, roles) and `/designations` — see
+ * `/staff` (list, detail, create, partial update, `:invite`, `:exit`, roles,
+ * documents) and `/designations` — see
  * docs/03-modules/staff-management.md §16.
  *
  * A spec opts in with `mockApi.use(staffModule({ staff }))`. Mirrors
@@ -275,6 +276,33 @@ export function staffModule(options: StaffOptions = {}): MockModule {
       ok({ job_id: STAFF_IMPORT_JOB_ID, status: "queued" }, { status: 202 }),
     );
 
+    const documents: StaffDocument[] = [];
+    api.get("/staff/:staffId/documents", (request) =>
+      pagedList(documents.filter((row) => row.staff_id === request.params["staffId"])),
+    );
+    api.post("/staff/:staffId/documents", (request) => {
+      const created: StaffDocument = {
+        ...(request.json() as StaffDocumentBody),
+        id: id("staff-document"),
+        staff_id: request.params["staffId"] ?? "",
+        verification_status: "pending",
+        verified_by: null,
+        verified_at: null,
+        created_at: "2026-09-02T00:00:00Z",
+        updated_at: "2026-09-02T00:00:00Z",
+      };
+      documents.push(created);
+      return ok(created, { status: 201 });
+    });
+    api.post("/staff-documents/:documentAction", (request) => {
+      const [documentId, action] = (request.params["documentAction"] ?? "").split(":");
+      const match = documents.find((row) => row.id === documentId);
+      if (!match || action !== "verify") return fail(404, "Not found.");
+      const { decision } = request.json() as { decision: "verified" | "rejected" };
+      Object.assign(match, { verification_status: decision, verified_at: "2026-09-02T00:00:00Z" });
+      return ok(match);
+    });
+
     api.get("/designations", (request) => {
       const isActive = request.searchParams.get("is_active");
       return pagedList(
@@ -297,6 +325,26 @@ export function staffModule(options: StaffOptions = {}): MockModule {
       return ok(match);
     });
   };
+}
+
+type StaffDocumentBody = Pick<
+  StaffDocument,
+  "file_id" | "document_type" | "title" | "notes" | "expires_at"
+>;
+
+interface StaffDocument {
+  id: string;
+  staff_id: string;
+  file_id: string;
+  document_type: string;
+  title: string;
+  notes: string | null;
+  expires_at: string | null;
+  verification_status: "pending" | "verified" | "rejected";
+  verified_by: string | null;
+  verified_at: string | null;
+  created_at: string;
+  updated_at: string;
 }
 
 interface ExitBody {

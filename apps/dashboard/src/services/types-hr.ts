@@ -65,3 +65,11 @@ export type {
   DesignationRecord,
 } from "./modules/designations";
 export type { DesignationOption } from "./modules/dashboard";
+export type {
+  StaffDocumentInput,
+  StaffDocumentRecord,
+  StaffQualificationInput,
+  StaffQualificationRecord,
+  StaffRecordDecision,
+  StaffRecordStatus,
+} from "./modules/staff-records";

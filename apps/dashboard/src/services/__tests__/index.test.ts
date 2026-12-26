@@ -138,6 +138,7 @@ describe("Services", () => {
       "staffAttendance",
       "staffHistory",
       "staffLeaveRequests",
+      "staffRecords",
       "staffRoles",
       "stockAdjustments",
       "stockAudits",

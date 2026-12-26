@@ -103,6 +103,7 @@ import { StaffService } from "./modules/staff";
 import { MessageThreadsService } from "./modules/message-threads";
 import { StaffAttendanceService } from "./modules/staff-attendance";
 import { StaffHistoryService } from "./modules/staff-history";
+import { StaffRecordsService } from "./modules/staff-records";
 import { StaffRolesService } from "./modules/staff-roles";
 import { StudentAttendanceService } from "./modules/student-attendance";
 import { ThreadOversightService } from "./modules/thread-oversight";
@@ -191,6 +192,7 @@ export const Services = {
   hrSettings: HrSettingsService,
   hrReports: HrReportsService,
   staffHistory: StaffHistoryService,
+  staffRecords: StaffRecordsService,
   staffRoles: StaffRolesService,
   designations: DesignationsService,
   gradingScales: GradingScalesService,

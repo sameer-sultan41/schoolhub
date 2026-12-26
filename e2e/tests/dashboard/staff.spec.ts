@@ -5,6 +5,7 @@ import {
   buildCampus,
   buildDesignation,
   buildStaff,
+  filesModule,
   jobsModule,
   schoolOrganizationModule,
   staffModule,
@@ -346,5 +347,53 @@ test.describe("staff directory", () => {
     // No extra setup needed; this proves the real default, not a contrived one.
     await expect(staffPage.exportCsvButton).toBeDisabled();
     await expect(staffPage.importCsvButton).toBeDisabled();
+  });
+
+  test.describe("as someone who manages staff documents", () => {
+    test.use({
+      authUser: buildUser({
+        permissions: [
+          ...SCHOOL_ADMIN_PERMISSIONS,
+          "staff.document.view",
+          "staff.document.create",
+          "staff.document.verify",
+        ],
+      }),
+    });
+
+    test("uploads a document to a staff member's record and verifies it", async ({
+      page,
+      mockApi,
+      staffPage,
+    }) => {
+      const uploadUrl = "https://files.example.test/staff-document";
+      mockApi.use(jobsModule(), filesModule({ uploadUrl }));
+      await page.route(uploadUrl, (route) => route.fulfill({ status: 200 }));
+
+      const name = "Bilal Ahmed";
+      await staffPage.row(name).getByText(name).click();
+      const sheet = staffPage.detailSheet(name);
+      await sheet.getByRole("tab", { name: "Documents" }).click();
+      await sheet.getByRole("button", { name: "Upload document" }).click();
+
+      const dialog = page.getByRole("dialog", { name: "Upload document" });
+      await dialog.getByLabel("File").setInputFiles({
+        name: "contract.pdf",
+        mimeType: "application/pdf",
+        buffer: Buffer.from("%PDF-1.4"),
+      });
+      await expect(dialog.getByText("contract.pdf")).toBeVisible();
+      await dialog.getByRole("textbox", { name: "Title" }).fill("Contract 2026");
+      await dialog.getByRole("button", { name: "Save" }).click();
+      await expect(sheet.getByText("Pending")).toBeVisible();
+
+      await sheet.getByRole("button", { name: "Verify Contract 2026" }).click();
+      await page
+        .getByRole("alertdialog")
+        .getByRole("button", { name: "Verify", exact: true })
+        .click();
+      await expect(sheet.getByText("Verified")).toBeVisible();
+      await expect(sheet.getByRole("button", { name: "Verify Contract 2026" })).toHaveCount(0);
+    });
   });
 });

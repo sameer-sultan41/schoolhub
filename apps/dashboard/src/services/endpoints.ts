@@ -4,6 +4,7 @@ import { certificatesEndpoints } from "./endpoints-certificates";
 import { hrEndpoints } from "./endpoints-hr";
 import { inventoryEndpoints } from "./endpoints-inventory";
 import { libraryEndpoints } from "./endpoints-library";
+import { staffEndpoints } from "./endpoints-staff";
 import { transportEndpoints } from "./endpoints-transport";
 import { websiteEndpoints } from "./endpoints-website";
 
@@ -200,17 +201,6 @@ export const endpoints = {
   examReports: {
     summary: "/reports/exam-summary",
     exportDownload: (jobId: string) => `/exam-report-exports/${jobId}:download`,
-  },
-  /** The designation catalogue (`staff_management/designations/urls.py`). */
-  designations: {
-    list: "/designations",
-    detail: (id: string) => `/designations/${id}`,
-  },
-  /** A staff member's roles (`staff_management/staff_roles/urls.py`, ADR-0061). */
-  staffRoles: {
-    assignable: "/staff-assignable-roles",
-    list: (staffId: string) => `/staff/${staffId}/roles`,
-    detail: (staffId: string, assignmentId: string) => `/staff/${staffId}/roles/${assignmentId}`,
   },
   /** `apps/api/apps/attendance/urls.py`: the register is routed before the router; check-out
    * is a colon-action on the row. */
@@ -564,5 +554,6 @@ export const endpoints = {
   ...communicationEndpoints,
   ...hrEndpoints,
   ...certificatesEndpoints,
+  ...staffEndpoints,
   ...transportEndpoints,
 } as const;

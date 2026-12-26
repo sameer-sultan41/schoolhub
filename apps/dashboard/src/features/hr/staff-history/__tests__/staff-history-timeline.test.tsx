@@ -98,6 +98,8 @@ describe("StaffHistoryExtension", () => {
               staffId={STAFF_ID}
               detailsLabel="Details"
               tabsLabel="Staff record sections"
+              moreLabel="More"
+              tabs={[]}
               details={<p>Profile</p>}
             />
           </ResponsiveSheetContent>
