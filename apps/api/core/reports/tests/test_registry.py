@@ -40,6 +40,7 @@ class ReportRegistryTests(SimpleTestCase):
                 "compare_on": "cashier",
             },
             "comparison without a range": {"period": "as_of", "compare_on": "name"},
+            "a refused future without a date": {"period": "range", "allows_future": False},
         }
         for case, overrides in cases.items():
             with self.subTest(case), only_reports(), self.assertRaises(ValueError):

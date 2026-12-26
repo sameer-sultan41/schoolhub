@@ -40,6 +40,8 @@ def _problem(definition: ReportDefinition) -> str | None:
     chart = definition.chart
     if chart is not None and not {chart.x, *chart.series} <= set(columns):
         return "its chart uses a column it does not have"
+    if not definition.allows_future and definition.period != "as_of":
+        return "only a report as of a date can refuse a future one"
     if definition.compare_on is not None:
         if definition.compare_on not in columns:
             return "compare_on is not one of its columns"

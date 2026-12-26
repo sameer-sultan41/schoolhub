@@ -243,6 +243,8 @@ def _period_filters(
         return {}
     start, end = resolve_period(config.period, on=on, tenant=tenant)
     if definition.period == "as_of":
+        if not definition.allows_future and end > tenant.local_date():
+            _refuse("period", "This date is in the future.")
         return {"as_of": end}
     _check_range(definition, start, end)
     return {"start_date": start, "end_date": end}
