@@ -161,10 +161,21 @@ class CheckRunTests(StudentImportTestCase):
 
         self.assert_refused(response, status=400, text="academic_session_id")
 
-    def test_a_school_without_a_current_session_must_choose(self) -> None:
+    def test_a_new_school_uses_its_only_open_session(self) -> None:
         with tenant_context(self.tenant.id):
             self.session.is_current = False
             self.session.save(update_fields=["is_current"])
+            AcademicSessionFactory(tenant=self.tenant, status=SessionStatus.CLOSED)
+
+        job = self.job(csv_file({}))
+
+        self.assertEqual(job.payload["academic_session_id"], str(self.session.pk))
+
+    def test_a_school_with_two_open_sessions_and_none_current_must_choose(self) -> None:
+        with tenant_context(self.tenant.id):
+            self.session.is_current = False
+            self.session.save(update_fields=["is_current"])
+            AcademicSessionFactory(tenant=self.tenant)
 
         self.assert_refused(self.upload(csv_file({})), status=400, text="academic_session_id")
         chosen = self.upload(csv_file({}), academic_session_id=str(self.session.pk))

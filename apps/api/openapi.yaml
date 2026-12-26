@@ -61559,7 +61559,8 @@ components:
         academic_session_id:
           type: string
           format: uuid
-          description: 'The academic year to enrol into. Default: the current one.'
+          description: 'The year to enrol into. Default: the current one, or the only
+            open one.'
         date_format:
           allOf:
           - $ref: '#/components/schemas/DateFormatEnum'

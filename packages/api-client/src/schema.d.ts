@@ -29163,7 +29163,7 @@ export interface components {
             mode: components["schemas"]["StudentImportModeEnum"];
             /**
              * Format: uuid
-             * @description The academic year to enrol into. Default: the current one.
+             * @description The year to enrol into. Default: the current one, or the only open one.
              */
             academic_session_id?: string;
             /**
