@@ -192,11 +192,12 @@ class InviteRequestSerializer(serializers.Serializer):
 
     def validate_roles(self, roles: list[dict[str, Any]]) -> list[dict[str, Any]]:
         seen: list[dict[str, Any]] = []
-        errors: list[dict[str, str]] = []
-        for role in roles:
-            errors.append({"role_id": "This role is listed twice."} if role in seen else {})
+        errors: dict[str, Any] = {}
+        for index, role in enumerate(roles):
+            if role in seen:
+                errors[str(index)] = {"role_id": "This role is listed twice."}
             seen.append(role)
-        if any(errors):
+        if errors:
             raise serializers.ValidationError(errors)
         return roles
 

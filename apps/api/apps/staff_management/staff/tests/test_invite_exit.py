@@ -675,8 +675,8 @@ class InviteRoleGrantTests(StaffManagementAPITestCase):
             staff = StaffFactory(tenant=self.tenant, campus=self.campus, email="o@example.test")
         for field, body in [
             ("role_ids", {"role_ids": [str(role.pk)]}),
-            ("roles[0].scope", {"roles": [{"role_id": str(role.pk)}]}),
-            ("roles[1].role_id", {"roles": [role_grant(role), role_grant(role)]}),
+            ("roles.0.scope", {"roles": [{"role_id": str(role.pk)}]}),
+            ("roles.1.role_id", {"roles": [role_grant(role), role_grant(role)]}),
         ]:
             with self.subTest(field=field):
                 response = self.client.post(f"/api/v1/staff/{staff.pk}:invite", body, format="json")
@@ -696,7 +696,7 @@ class InviteRoleGrantTests(StaffManagementAPITestCase):
         response = self.client.post(f"/api/v1/staff/{staff.pk}:invite", body, format="json")
 
         self.assertEqual(response.status_code, status.HTTP_422_UNPROCESSABLE_ENTITY)
-        self.assertEqual(response.json()["error"]["details"][0]["field"], "roles[1].role_id")
+        self.assertEqual(response.json()["error"]["details"][0]["field"], "roles.1.role_id")
 
     def test_a_reinvite_keeps_a_role_the_account_still_holds(self) -> None:
         self.allow("staff.staff.update", "staff.staff.view")
