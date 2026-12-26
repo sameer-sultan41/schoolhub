@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { Mail } from "lucide-react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
@@ -18,10 +18,12 @@ import {
 } from "@/services/modules/staff/staff-constant";
 import { staffInviteConflict } from "@/services/modules/staff/staff-helper";
 import type { StaffDetailRecord } from "@/services/modules/staff/staff-type";
+import { InviteStaffDialog } from "./roles/invite-staff-dialog";
 
 /**
  * Invites a staff member to sign in (`POST /staff/{id}:invite`, ADR-0033). With no login
- * account yet it reads "Send invitation"; once one is linked it reads "Resend invitation".
+ * account yet it reads "Send invitation" and asks for a first role; once one is linked it reads
+ * "Resend invitation" and sends at once, since a resend changes no roles.
  * The staff record does not say whether that account is still pending or already active,
  * so the API decides: a pending account gets a fresh link, an active one is a 409
  * `already_active`, shown as such. Hidden for an exited staff member and without the key.
@@ -33,6 +35,19 @@ export function StaffInviteButton({ staff, name }: { staff: StaffDetailRecord; n
   const { data: currentUser } = useCurrentUser();
   // One key per intent: a retry after a transient failure reuses it, so it never sends twice.
   const keyRef = useRef<string | null>(null);
+  const [isInviting, setIsInviting] = useState(false);
+
+  function handleInvited() {
+    toast.success(t("sent", { name }));
+    void queryClient.invalidateQueries({
+      queryKey: queryKeys.detail("staff", "staff", staff.id),
+    });
+  }
+
+  function describeConflict(error: unknown): string | undefined {
+    const conflict = error instanceof ApiError ? staffInviteConflict(error.code) : null;
+    return conflict ? t(`errors.${conflict}`) : undefined;
+  }
 
   const mutation = useMutation({
     mutationFn: () => {
@@ -41,18 +56,12 @@ export function StaffInviteButton({ staff, name }: { staff: StaffDetailRecord; n
     },
     onSuccess: () => {
       keyRef.current = null;
-      toast.success(t("sent", { name }));
-      void queryClient.invalidateQueries({
-        queryKey: queryKeys.detail("staff", "staff", staff.id),
-      });
+      handleInvited();
     },
     onError: (error: unknown) => {
       if (!(error instanceof ApiError && error.isTransient)) keyRef.current = null;
-      const conflict = error instanceof ApiError ? staffInviteConflict(error.code) : null;
       toast.error(
-        conflict
-          ? t(`errors.${conflict}`)
-          : resolveErrorMessage(error, tErrors, t("failed"), NON_FIELD),
+        describeConflict(error) ?? resolveErrorMessage(error, tErrors, t("failed"), NON_FIELD),
       );
     },
   });
@@ -74,11 +83,23 @@ export function StaffInviteButton({ staff, name }: { staff: StaffDetailRecord; n
         isLoading={mutation.isPending}
         loadingLabel={t("sending")}
         onClick={() => {
-          mutation.mutate();
+          if (hasAccount) mutation.mutate();
+          else setIsInviting(true);
         }}
       >
         <Mail className="size-4" aria-hidden="true" /> {label}
       </Button>
+      {isInviting && (
+        <InviteStaffDialog
+          staffId={staff.id}
+          name={name}
+          onInvited={handleInvited}
+          onClose={() => {
+            setIsInviting(false);
+          }}
+          describeError={describeConflict}
+        />
+      )}
     </div>
   );
 }

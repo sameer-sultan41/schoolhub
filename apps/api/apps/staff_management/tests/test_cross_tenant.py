@@ -29,6 +29,7 @@ from apps.staff_management.tests.factories import (
     StaffQualificationFactory,
     enable_feature,
 )
+from core.rbac.models import User, UserRole
 from core.rbac.registry import registry
 from core.tenancy.context import tenant_context
 
@@ -185,9 +186,61 @@ class CrossTenantAccessTests(APITestCase):
 
     def test_inviting_another_tenants_staff_is_404(self) -> None:
         response = self.client.post(
-            f"/api/v1/staff/{self.foreign['staff'].pk}:invite", {"role_ids": []}, format="json"
+            f"/api/v1/staff/{self.foreign['staff'].pk}:invite", {"roles": []}, format="json"
         )
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+    @staticmethod
+    def _link_account(structure: dict) -> User:
+        staff, user = structure["staff"], structure["_user"]
+        with tenant_context(staff.tenant_id):
+            Staff.objects.filter(pk=staff.pk).update(user_id=user.pk)
+        return user
+
+    def test_another_tenants_staff_roles_are_404(self) -> None:
+        foreign_user = self._link_account(self.foreign)
+        role = grant(self._link_account(self.own))
+        grant(foreign_user)
+        theirs = UserRole.objects.get(user=foreign_user)
+        body = {"role_id": str(role.pk), "scope": "all"}
+        foreign = f"/api/v1/staff/{self.foreign['staff'].pk}/roles"
+        for method, url in [
+            ("get", foreign),
+            ("post", foreign),
+            ("patch", f"{foreign}/{theirs.pk}"),
+            ("delete", f"{foreign}/{theirs.pk}"),
+            # Their assignment named under this school's own staff member.
+            ("patch", f"/api/v1/staff/{self.own['staff'].pk}/roles/{theirs.pk}"),
+            ("delete", f"/api/v1/staff/{self.own['staff'].pk}/roles/{theirs.pk}"),
+        ]:
+            with self.subTest(method=method, url=url):
+                response = getattr(self.client, method)(url, body, format="json")
+                self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(UserRole.objects.filter(user=foreign_user).count(), 1)
+
+    def test_another_tenants_role_or_campus_cannot_be_given(self) -> None:
+        foreign_role = grant(self._link_account(self.foreign))
+        own_role = grant(self.user)
+        own_user = self._link_account(self.own)
+        url = f"/api/v1/staff/{self.own['staff'].pk}/roles"
+        campus = {"scope": "campus", "campus_id": str(self.foreign["_campus"].pk)}
+
+        by_role = self.client.post(
+            url, {"role_id": str(foreign_role.pk), "scope": "all"}, format="json"
+        )
+        by_campus = self.client.post(url, {"role_id": str(own_role.pk), **campus}, format="json")
+
+        self.assertEqual(by_role.status_code, status.HTTP_422_UNPROCESSABLE_ENTITY)
+        self.assertEqual(by_campus.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertFalse(UserRole.objects.filter(user=own_user).exists())
+
+    def test_the_assignable_roles_never_list_another_tenants(self) -> None:
+        foreign_role = grant(self._link_account(self.foreign))
+
+        response = self.client.get("/api/v1/staff-assignable-roles?page_size=100")
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
+        self.assertNotIn(str(foreign_role.pk), {row["id"] for row in response.json()["data"]})
 
     def test_exiting_another_tenants_staff_is_404(self) -> None:
         response = self.client.post(

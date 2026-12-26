@@ -4,6 +4,7 @@ import { certificatesEndpoints } from "./endpoints-certificates";
 import { hrEndpoints } from "./endpoints-hr";
 import { inventoryEndpoints } from "./endpoints-inventory";
 import { libraryEndpoints } from "./endpoints-library";
+import { transportEndpoints } from "./endpoints-transport";
 import { websiteEndpoints } from "./endpoints-website";
 
 /**
@@ -198,6 +199,12 @@ export const endpoints = {
   examReports: {
     summary: "/reports/exam-summary",
     exportDownload: (jobId: string) => `/exam-report-exports/${jobId}:download`,
+  },
+  /** A staff member's roles (`staff_management/staff_roles/urls.py`, ADR-0061). */
+  staffRoles: {
+    assignable: "/staff-assignable-roles",
+    list: (staffId: string) => `/staff/${staffId}/roles`,
+    detail: (staffId: string, assignmentId: string) => `/staff/${staffId}/roles/${assignmentId}`,
   },
   /** `apps/api/apps/attendance/urls.py`: the register is routed before the router; check-out
    * is a colon-action on the row. */
@@ -421,6 +428,13 @@ export const endpoints = {
     detail: (id: string) => `/fines/${id}`,
     waive: (id: string) => `/fines/${id}:waive`,
   },
+  /** `/student-charges`: read with `fees.charge.view`; `:waive` needs `fees.charge.waive`. */
+  studentCharges: {
+    list: "/student-charges",
+    waive: (id: string) => `/student-charges/${id}:waive`,
+    /** Bills one student's charges now; needs `fees.invoice.create`. */
+    invoice: (studentId: string) => `/students/${studentId}:invoice-charges`,
+  },
   /** `/payments`: read with `fees.payment.view` (also the key for receipts and vouchers). */
   payments: {
     list: "/payments",
@@ -543,4 +557,5 @@ export const endpoints = {
   ...communicationEndpoints,
   ...hrEndpoints,
   ...certificatesEndpoints,
+  ...transportEndpoints,
 } as const;

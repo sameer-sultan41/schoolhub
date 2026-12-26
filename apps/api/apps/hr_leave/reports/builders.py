@@ -28,7 +28,7 @@ from apps.attendance.services import staff_exceptions
 from apps.hr_leave.leave_balances.services import available_days
 from apps.hr_leave.leave_requests.eligibility import alive_approvals, subject_of
 from apps.hr_leave.lop.services import MAX_LOP_RANGE_DAYS, lop_summary
-from apps.hr_leave.staff_history.services import readable_staff, timeline, visible_kinds
+from apps.hr_leave.staff_history.services import readable_staff, timeline_for
 from apps.school_organization import calendar
 from apps.staff_management.models import Staff
 from apps.staff_management.services import STAFF_SCOPE
@@ -437,11 +437,11 @@ def staff_history(
 ) -> list[Row]:
     """One person's timeline, as `GET /staff/{id}/history` serves it, optionally dated.
 
-    Qualification and document events follow that endpoint's rule (`visible_kinds`).
+    What it hides from a reader, this hides too (`timeline_for`).
     """
     member = history_subject(staff=staff, user=user, staff_id=filters.staff_id)
     zone = zone_for(member.tenant_id)
-    events = timeline(member, zone=zone, kinds=visible_kinds(user, member))
+    events = timeline_for(user, member, zone=zone)
     start, end = filters.start_date, filters.end_date
     if start is not None and end is not None:
         events = [event for event in events if start <= event["date"] <= end]

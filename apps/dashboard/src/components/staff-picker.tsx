@@ -20,13 +20,23 @@ export interface PickedStaff {
   name: string;
 }
 
-export interface StaffPickerProps {
+/** What a surrounding form field sets on the trigger. */
+export interface StaffPickerFieldProps {
+  /** Set by a surrounding `FormControl` (`Slot`): ties the field's label and error to the trigger. */
+  id?: string;
+  /** The field label's id: the trigger is then named by the label and its own text. */
+  "aria-labelledby"?: string;
+  "aria-describedby"?: string;
+  "aria-invalid"?: boolean;
+}
+
+export interface StaffPickerProps extends StaffPickerFieldProps {
   value: PickedStaff | null;
   onChange: (value: PickedStaff | null) => void;
 }
 
 /** One staff member, searched through the staff list (`?search=`), whatever their status. */
-export function StaffPicker({ value, onChange }: StaffPickerProps) {
+export function StaffPicker({ value, onChange, ...fieldProps }: StaffPickerProps) {
   const t = useTranslations("communication.messages.picker");
   const tErrors = useTranslations("errors");
   const [open, setOpen] = useState(false);
@@ -48,6 +58,7 @@ export function StaffPicker({ value, onChange }: StaffPickerProps) {
 
   return (
     <PickerPopover
+      {...fieldProps}
       triggerLabel={t("chooseStaff")}
       open={open}
       onOpenChange={setOpen}

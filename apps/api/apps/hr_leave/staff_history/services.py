@@ -41,6 +41,7 @@ from apps.staff_management.services import (
     STAFF_VIEW,
     may_read_records_of,
 )
+from apps.staff_management.staff.privacy import sees_sensitive_fields
 from core.audit.models import AuditLog
 from core.rbac.permissions import scope_queryset
 from core.tenancy.features import is_feature_enabled
@@ -135,6 +136,19 @@ def visible_kinds(user, staff: Staff) -> frozenset[str]:
     ):
         kinds.discard("document_added")
     return frozenset(kinds)
+
+
+def timeline_for(user, staff: Staff, *, zone: ZoneInfo) -> list[HistoryEvent]:
+    """What `user` may read of `staff`'s timeline, for the history endpoint and the report.
+
+    The reason someone left is null unless the staff record would show it to `user` (ADR-0061).
+    """
+    events = timeline(staff, zone=zone, kinds=visible_kinds(user, staff))
+    exits = [event for event in events if event["kind"] == "exited"]
+    if exits and not sees_sensitive_fields(user, staff):
+        for event in exits:
+            event["detail"]["reason"] = None
+    return events
 
 
 def _event(kind: str, date: datetime.date, **detail) -> HistoryEvent:

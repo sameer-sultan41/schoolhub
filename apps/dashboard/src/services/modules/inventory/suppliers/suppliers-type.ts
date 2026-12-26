@@ -4,7 +4,7 @@ import type { InventoryListQuery } from "@/services/shared/inventory";
 
 /** The generated wire shapes (ADR-0017). */
 export type SupplierRecord = ApiSchemas["Supplier"];
-export type SupplierStatus = ApiSchemas["SupplierStatusEnum"];
+export type SupplierStatus = ApiSchemas["ActiveStatusEnum"];
 export type SupplierTag = ApiSchemas["SupplierTagEnum"];
 
 type SupplierServerField = "id" | "created_at" | "updated_at";

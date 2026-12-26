@@ -3,7 +3,7 @@
 Deliberately kept at the app root — see ``services.py``'s module docstring
 for the general shape of this rule. These classes are shared by
 the resource packages (``staff/``, ``designations/``,
-``staff_qualifications/``, ``staff_documents/`` — docs/03-modules/
+``staff_qualifications/``, ``staff_documents/``, ``staff_roles/`` — docs/03-modules/
 staff-management.md §20):
 
 - ``_StaffModuleViewSetMixin`` adds ``DenyRestrictedPrincipals`` on top of
@@ -15,12 +15,15 @@ staff-management.md §20):
 - ``_StaffRecordMixin`` decides whose rows the ``staff_qualifications`` and
   ``staff_documents`` routes reach (a person's own, or a colleague's for a
   manager), and resolves the parent staff record of their nested routes.
+- ``_NestedUnderStaffMixin`` resolves the parent of ``staff/{staff_pk}/roles``, an
+  administrative route: only its keys' scopes reach a row, the caller's own included.
 """
 
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from django.http import Http404
 from django.shortcuts import get_object_or_404
 from rest_framework.exceptions import NotFound
 from rest_framework.permissions import IsAuthenticated
@@ -98,3 +101,21 @@ class _StaffRecordMixin(_StaffModuleViewSetMixin):
         # The link works for whoever holds it.
         response["Cache-Control"] = "no-store"
         return response
+
+
+class _NestedUnderStaffMixin(_StaffModuleViewSetMixin):
+    """The parent staff record of an administrative nested route (``staff_roles/``)."""
+
+    if TYPE_CHECKING:
+        request: Request
+        kwargs: dict[str, str]
+
+    def get_staff(self) -> Staff:
+        """Scoped by `/staff`' own view key, then by this route's key; out of reach is a 404."""
+        keys = (STAFF_VIEW, route_permission(self.request, self))
+        try:
+            return get_object_or_404(
+                managed_staff(self.request.user, keys=keys), pk=self.kwargs["staff_pk"]
+            )
+        except (ValueError, TypeError) as exc:
+            raise Http404 from exc
