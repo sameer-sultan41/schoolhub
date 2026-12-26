@@ -213,9 +213,9 @@ export interface AdmissionsFunnelOptions {
 
 /**
  * The admissions funnel's endpoints (module doc §16): enquiries with their quick capture and
- * duplicate flag, leads with a stage update, `:convert` and `:import`, and the open campaigns
- * the convert dialog lists, and an application entered, edited and submitted by staff. Lists honour `ordering`; a lost stage without a reason is the API's
- * 400 on `lost_reason`.
+ * duplicate flag, leads with a stage update, `:convert` and `:import`, the open campaigns the
+ * dialogs list, and an application entered, edited and submitted by staff. Lists honour
+ * `ordering`; a lost stage without a reason is the API's 400 on `lost_reason`.
  */
 export function admissionsFunnelModule(options: AdmissionsFunnelOptions = {}): MockModule {
   const enquiries = [...(options.enquiries ?? [])];

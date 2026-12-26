@@ -22,6 +22,7 @@ import {
   applicationToFormValues,
   buildApplicationUpdateInput,
   haveAnswersChanged,
+  mergeAnswers,
 } from "@/services/modules/admissions/applications/application-form-helper";
 import {
   createApplicationFormSchema,
@@ -38,6 +39,12 @@ export interface ApplicationEditDialogProps {
   application: ApplicationRecord;
   /** None when it couldn't be read: its questions are then left as they are. */
   campaign?: AdmissionCampaignRecord;
+}
+
+interface ChoicesQuery {
+  data?: readonly { id: string; name: string }[];
+  isPending: boolean;
+  isSuccess: boolean;
 }
 
 /** The options, with the saved one kept in the list when it is no longer among them. */
@@ -69,6 +76,7 @@ export function ApplicationEditDialog({
   const fields = useMemo(() => readFormSchemaFields(campaign?.form_schema), [campaign]);
   const [filled, setFilled] = useState(application);
   const initial = useMemo(() => applicationToFormValues(filled, fields), [filled, fields]);
+  const latest = useMemo(() => applicationToFormValues(application, fields), [application, fields]);
   const isDraft = filled.status === "draft";
   const asksCampus = campaign !== undefined && !campaign.campus_id;
 
@@ -79,15 +87,21 @@ export function ApplicationEditDialog({
   const allCampuses = useCampuses({ enabled: asksCampus });
 
   const form = useForm<ApplicationFormValues>({
-    resolver: (values, context, options) =>
-      zodResolver(
-        createApplicationFormSchema(messages, {
-          // An application may already have no campus; only the API knows who may leave it so.
-          needsCampus: false,
-          fields: haveAnswersChanged(fields, values.form_data, initial.form_data) ? fields : [],
-          answersRequired: !isDraft,
-        }),
-      )(values, context, options),
+    resolver: (values, context, options) => {
+      const answers = values.form_data;
+      const hasNewAnswers = haveAnswersChanged(fields, answers, initial.form_data);
+      const schema = createApplicationFormSchema(messages, {
+        // An application may already have no campus; only the API knows who may leave it so.
+        needsCampus: false,
+        fields: hasNewAnswers ? fields : [],
+        answersRequired: !isDraft,
+      });
+      // What is checked is what would be sent.
+      const sent = hasNewAnswers
+        ? mergeAnswers(fields, answers, initial.form_data, latest.form_data)
+        : answers;
+      return zodResolver(schema)({ ...values, form_data: sent }, context, options);
+    },
     defaultValues: initial,
   });
   const { reset } = form;
@@ -98,7 +112,7 @@ export function ApplicationEditDialog({
     mutationFn: (submitted: ApplicationFormValues) =>
       Services.applications.updateApplication(
         application.id,
-        buildApplicationUpdateInput(submitted, initial, fields),
+        buildApplicationUpdateInput(submitted, initial, latest, fields),
       ),
     knownFields: applicationErrorFields(fields, { campaign: false, campus: asksCampus }),
     onSuccess: () => {
@@ -125,14 +139,11 @@ export function ApplicationEditDialog({
     fill,
   });
 
-  const savedLabel = (
-    options: readonly { id: string; name: string }[] | undefined,
-    id: string,
-    isLoading: boolean,
-  ) => {
-    if (isLoading) return tCommon("loading");
-    const name = options?.find((option) => option.id === id)?.name ?? id;
-    return t("form.noLongerOffered", { name });
+  /** The saved choice's name, marked once the active ones are known not to hold it. */
+  const savedLabel = (active: ChoicesQuery, all: ChoicesQuery, id: string) => {
+    if (active.isPending || all.isPending) return tCommon("loading");
+    const name = all.data?.find((option) => option.id === id)?.name ?? t("form.savedChoice");
+    return active.isSuccess ? t("form.noLongerOffered", { name }) : name;
   };
 
   return (
@@ -166,11 +177,7 @@ export function ApplicationEditDialog({
           options={withSaved(
             activeCampuses.data ?? [],
             initial.campus_id,
-            savedLabel(
-              allCampuses.data,
-              initial.campus_id,
-              activeCampuses.isPending || allCampuses.isPending,
-            ),
+            savedLabel(activeCampuses, allCampuses, initial.campus_id),
           )}
         />
       )}
@@ -182,11 +189,7 @@ export function ApplicationEditDialog({
         options={withSaved(
           admittedClasses(campaign, activeClasses.data ?? []),
           initial.class_id,
-          savedLabel(
-            allClasses.data,
-            initial.class_id,
-            activeClasses.isPending || allClasses.isPending,
-          ),
+          savedLabel(activeClasses, allClasses, initial.class_id),
         )}
       />
       <ApplicationApplicantFields form={form} emailHint={t("form.emailHint")} />

@@ -13,7 +13,8 @@ import {
   campaignRecord,
 } from "@/services/modules/admissions/campaigns/__tests__/campaigns-fixtures";
 import { CAMPUS_ID, CLASS_ID } from "@/test-fixtures/academics";
-import { buildUser, renderWithProviders, setUrl } from "@/test-utils";
+import { queryKeys } from "@/lib/query-client";
+import { buildUser, refetchAll, renderWithClient, renderWithProviders, setUrl } from "@/test-utils";
 
 import { ApplicationEditDialog } from "../application-edit-dialog";
 import { ApplicationsToolbar } from "../applications-toolbar";
@@ -126,7 +127,7 @@ async function type(user: ReturnType<typeof userEvent.setup>, name: string, valu
 function refusal(status: number, details: { field: string; issue: string }[] = []) {
   return new ApiError({
     code: status === 400 ? "validation_error" : "domain_rule_violation",
-    message: "A decided or closed application can no longer be edited.",
+    message: "The request was refused.",
     status,
     url: `/applications/${APPLICATION_ID}`,
     details,
@@ -155,11 +156,10 @@ describe("entering an application", () => {
 
   it("is offered only to a holder of the create key", async () => {
     mockFetchCurrentUser.mockResolvedValue(buildUser(["admissions.application.view"]));
-    renderWithProviders(<ApplicationsToolbar />);
+    const { queryClient } = renderWithClient(<ApplicationsToolbar />);
 
-    await waitFor(() => {
-      expect(mockFetchCurrentUser).toHaveBeenCalled();
-    });
+    await refetchAll(queryClient);
+    expect(queryClient.getQueryData(queryKeys.currentUser())).toBeDefined();
     expect(screen.queryByRole("button", { name: "New application" })).not.toBeInTheDocument();
   });
 
@@ -221,6 +221,7 @@ describe("entering an application", () => {
   it("starts the questions, the class and the campus again when the campaign changes", async () => {
     const user = await openForm();
     await choose(user, "Campaign", "Admissions 2027");
+    await choose(user, "Campus", "Main Campus");
     await choose(user, "Class", "Grade 1");
     await type(user, "Previous school", "Little Stars");
 
@@ -231,6 +232,9 @@ describe("entering an application", () => {
     // Its own campus decides, so none is asked for.
     expect(screen.queryByRole("combobox", { name: "Campus" })).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Siblings here")).not.toBeInTheDocument();
+
+    await choose(user, "Campaign", "Admissions 2027");
+    expect(select("Campus")).toHaveTextContent("Select a campus");
   });
 
   it("shows a refused answer under its own input", async () => {
@@ -377,6 +381,21 @@ describe("editing an application", () => {
     });
   });
 
+  it("doesn't call the saved class withdrawn when the class list can't be read", async () => {
+    mockFetchClasses.mockImplementation((params) =>
+      params?.isActive
+        ? Promise.reject(new Error("offline"))
+        : Promise.resolve([{ id: CLASS_ID, name: "Grade 1" }] as Awaited<
+            ReturnType<typeof Services.schoolOrganization.fetchClasses>
+          >),
+    );
+    openEdit();
+
+    await waitFor(() => {
+      expect(select("Class")).toHaveTextContent(/^Grade 1$/);
+    });
+  });
+
   it("edits the fixed fields when the campaign can't be read", async () => {
     const user = openEdit({ campaign: undefined });
 
@@ -392,7 +411,14 @@ describe("editing an application", () => {
   });
 
   it("shows why the API refused, and keeps what was typed", async () => {
-    applications.updateApplication.mockRejectedValue(refusal(422));
+    applications.updateApplication.mockRejectedValue(
+      refusal(422, [
+        {
+          field: "non_field",
+          issue: "A decided or closed application can no longer be edited.",
+        },
+      ]),
+    );
     const user = openEdit();
 
     await type(user, "Guardian phone", "0300 7654321");
@@ -422,6 +448,43 @@ describe("editing an application", () => {
 
       await waitFor(() => {
         expect(field("Guardian name")).toHaveValue("Sana Raza");
+      });
+    });
+
+    it("keeps the colleague's answer when another one is saved", async () => {
+      const user = openEdit({
+        later: {
+          ...later,
+          form_data: { ...(stored.form_data as object), previous_school: "Little Stars" },
+        },
+      });
+      await type(user, "Siblings here", "3");
+      colleagueSaves();
+      await screen.findByText(/changed somewhere else after you opened it/);
+
+      await user.click(save());
+
+      await waitFor(() => {
+        expect(sentBody()).toEqual({
+          form_data: { previous_school: "Little Stars", shift: "Morning", siblings: 3 },
+        });
+      });
+    });
+
+    it("takes a new class before the class list has loaded, without blanking it", async () => {
+      mockFetchClasses.mockReturnValue(new Promise(() => undefined));
+      const user = openEdit({ later: { ...later, class_id: OTHER_CLASS_ID } });
+
+      colleagueSaves();
+      await waitFor(() => {
+        expect(field("Guardian name")).toHaveValue("Sana Raza");
+      });
+      expect(save()).toBeDisabled();
+
+      await type(user, "Applicant name", "Ali Khan");
+      await user.click(save());
+      await waitFor(() => {
+        expect(sentBody()).toEqual({ applicant_name: "Ali Khan" });
       });
     });
 

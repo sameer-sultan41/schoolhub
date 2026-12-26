@@ -130,7 +130,7 @@ export function ApplicationHeader({
             <Button
               variant="outline"
               onClick={() => {
-                // Read again, so the form starts from what is saved now.
+                // The page may be minutes old; the open form takes, or offers, what this read finds.
                 invalidateAdmissions();
                 setDialog("edit");
               }}

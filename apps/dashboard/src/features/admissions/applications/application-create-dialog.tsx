@@ -112,6 +112,7 @@ export function ApplicationCreateDialog({ open, onOpenChange }: ApplicationCreat
   function onCampaignPick(id: string) {
     form.setValue("form_data", blankAnswers(questionsOf(id)));
     form.setValue("class_id", "");
+    form.setValue("campus_id", "");
     form.clearErrors();
   }
 

@@ -24,7 +24,7 @@
 5. **Edit sends only what differs from the record.** The comparison is with the values the form was filled with, not `dirtyFields`, because the schema needs the same answer. `form_data` goes whole, because the API replaces it. A cleared email or gender goes as `""`.
 6. **A saved class, campus or answer no longer offered** stays listed and marked. An unchanged class or campus is not sent. An unchanged answer is sent with the others when one changes, so the form then asks for a listed option instead of dropping it silently.
 7. **The campaign read:** while it is pending, Edit is held. When it failed, the fixed fields can be edited and `form_data` is never sent.
-8. **A record changed while the form is open:** the certificates module's `useChangedElsewhere` and its notice move to `hooks/` and `components/` and are used here too.
+8. **A record changed while the form is open:** the certificates module's `useChangedElsewhere` and its notice move to `hooks/` and `components/` and are used here too. An edited answer is laid over the latest saved answers, so a colleague's other answers are kept.
 9. **The page keeps showing the application when a later read fails**, so an open form is not lost.
 10. **Errors:** `form_data.<key>` shows under its input; anything without an input shows as the form's message.
 11. **Also:** yes/no answers on the Overview tab are translated.

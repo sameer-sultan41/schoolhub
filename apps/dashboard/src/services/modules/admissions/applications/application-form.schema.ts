@@ -2,6 +2,8 @@ import { z } from "zod";
 
 import { Regex } from "@/lib/regex";
 import {
+  FORM_ANSWER_FALSE,
+  FORM_ANSWER_TRUE,
   TEXT_ANSWER_MAX,
   TEXTAREA_ANSWER_MAX,
   type FormSchemaField,
@@ -48,7 +50,9 @@ function answerProblem(
     case "select":
       return field.options?.includes(text) ? undefined : messages.optionInvalid;
     case "boolean":
-      return undefined;
+      return text === FORM_ANSWER_TRUE || text === FORM_ANSWER_FALSE
+        ? undefined
+        : messages.optionInvalid;
   }
 }
 

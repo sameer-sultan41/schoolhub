@@ -420,6 +420,7 @@ export const test = base.extend<E2EOptions & E2EFixtures, E2EWorkerFixtures>({
   admissionApplicationsPage: async ({ page }, use) => {
     await use(new AdmissionApplicationsPage(page));
   },
+
   leadsPage: async ({ page }, use) => {
     await use(new LeadsPage(page));
   },

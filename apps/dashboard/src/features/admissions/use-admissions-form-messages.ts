@@ -4,7 +4,8 @@ import { useMemo } from "react";
 import { useTranslations } from "next-intl";
 
 /** The translated messages the admissions forms' schemas take (`EnquiryFormMessages`,
- * `LeadFormMessages`, `ApplicationEntryMessages`), plus the submit fallback; stable while the locale is. */
+ * `LeadFormMessages`, `ApplicationEntryMessages`), plus the submit fallback; stable while the
+ * locale is. */
 export function useAdmissionsFormMessages() {
   const t = useTranslations("admissions");
   const tCommon = useTranslations("common");

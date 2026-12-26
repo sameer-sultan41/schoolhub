@@ -85,6 +85,21 @@ export function haveAnswersChanged(
   return fields.some(({ key }) => (answers[key] ?? "").trim() !== (initial[key] ?? "").trim());
 }
 
+/** The answers changed from `initial`, over the `latest` ones for the rest. */
+export function mergeAnswers(
+  fields: readonly FormSchemaField[],
+  answers: Answers,
+  initial: Answers,
+  latest: Answers,
+): Answers {
+  return Object.fromEntries(
+    fields.map((field) => {
+      const source = haveAnswersChanged([field], answers, initial) ? answers : latest;
+      return [field.key, source[field.key] ?? ""];
+    }),
+  );
+}
+
 export function buildApplicationInput(
   values: ApplicationFormValues,
   fields: readonly FormSchemaField[],
@@ -116,11 +131,13 @@ const EDITABLE_KEYS = [
 /**
  * An edit's PATCH body: only what differs from `initial`. The API checks a sent campus against
  * the caller's reach and a sent class against the campaign, so an untouched one is left out.
- * `form_data` goes whole when any answer changed, because the API replaces it.
+ * `form_data` goes whole when any answer changed, because the API replaces it: `latest` is the
+ * record as last read, so an answer a colleague changed meanwhile is kept.
  */
 export function buildApplicationUpdateInput(
   values: ApplicationFormValues,
   initial: ApplicationFormValues,
+  latest: ApplicationFormValues,
   fields: readonly FormSchemaField[],
 ): ApplicationUpdateInput {
   const body: ApplicationUpdateInput = {};
@@ -129,7 +146,10 @@ export function buildApplicationUpdateInput(
   }
   if (values.campus_id !== initial.campus_id) body.campus_id = values.campus_id || null;
   if (haveAnswersChanged(fields, values.form_data, initial.form_data)) {
-    body.form_data = buildAnswers(fields, values.form_data);
+    body.form_data = buildAnswers(
+      fields,
+      mergeAnswers(fields, values.form_data, initial.form_data, latest.form_data),
+    );
   }
   return body;
 }

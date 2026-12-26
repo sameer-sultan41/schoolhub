@@ -72,6 +72,7 @@ describe("createApplicationFormSchema", () => {
     ["number", "1".repeat(16), "numberInvalid"],
     ["date", "01/04/2019", "dateInvalid"],
     ["select", "Night", "optionInvalid"],
+    ["boolean", "Yes", "optionInvalid"],
   ] as const)("refuses a %s answer that does not fit", (type, answer, message) => {
     const fields = [question({ type, options: ["Morning"] })];
 

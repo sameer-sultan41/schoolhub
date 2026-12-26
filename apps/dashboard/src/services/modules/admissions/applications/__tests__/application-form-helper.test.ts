@@ -10,6 +10,7 @@ import {
   buildApplicationInput,
   buildApplicationUpdateInput,
   campaignsTakingApplications,
+  mergeAnswers,
 } from "../application-form-helper";
 import { applicationRecord } from "./applications-fixtures";
 
@@ -56,13 +57,13 @@ describe("buildApplicationUpdateInput", () => {
   const initial = applicationToFormValues(record, FIELDS);
 
   it("is empty when nothing changed", () => {
-    expect(buildApplicationUpdateInput(initial, initial, FIELDS)).toEqual({});
+    expect(buildApplicationUpdateInput(initial, initial, initial, FIELDS)).toEqual({});
   });
 
   it("sends only the fields changed, a cleared one as blank", () => {
     const values = { ...initial, guardian_phone: "0300 7654321", guardian_email: "" };
 
-    expect(buildApplicationUpdateInput(values, initial, FIELDS)).toEqual({
+    expect(buildApplicationUpdateInput(values, initial, initial, FIELDS)).toEqual({
       guardian_phone: "0300 7654321",
       guardian_email: "",
     });
@@ -71,9 +72,20 @@ describe("buildApplicationUpdateInput", () => {
   it("sends every answer when one changed, as the API replaces them", () => {
     const values = { ...initial, form_data: { ...initial.form_data, siblings: "3" } };
 
-    expect(buildApplicationUpdateInput(values, initial, FIELDS)).toEqual({
+    expect(buildApplicationUpdateInput(values, initial, initial, FIELDS)).toEqual({
       form_data: { previous_school: "Little Stars", siblings: 3 },
     });
+  });
+});
+
+describe("mergeAnswers", () => {
+  it("keeps a colleague's answer, and the user's own where both changed", () => {
+    const initial = { previous_school: "", siblings: "2" };
+    const latest = { previous_school: "Little Stars", siblings: "4" };
+
+    expect(
+      mergeAnswers(FIELDS.slice(0, 2), { ...initial, siblings: "3" }, initial, latest),
+    ).toEqual({ previous_school: "Little Stars", siblings: "3" });
   });
 });
 

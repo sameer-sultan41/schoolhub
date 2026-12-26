@@ -1772,6 +1772,7 @@
         "notAnswered": "Not answered",
         "yes": "Yes",
         "no": "No",
+        "savedChoice": "Current choice",
         "noLongerOffered": "{name} (no longer offered)",
         "answersUnavailable": "The campaign couldn't be read, so its own questions can't be changed here.",
         "changedElsewhere": "This application was changed somewhere else after you opened it. Saving replaces the fields you changed. Loading the changes drops yours.",

@@ -21,7 +21,7 @@ import {
   campaignRecord,
 } from "@/services/modules/admissions/campaigns/__tests__/campaigns-fixtures";
 import { CLASS_ID } from "@/test-fixtures/academics";
-import { buildUser, renderWithProviders, setUrl } from "@/test-utils";
+import { buildUser, refetchAll, renderWithClient, renderWithProviders, setUrl } from "@/test-utils";
 
 import { ApplicationPage } from "../application-page";
 
@@ -315,32 +315,38 @@ describe("editing", () => {
   });
 
   it("hides Edit from a viewer without application.update", async () => {
-    mockFetchCurrentUser.mockResolvedValue(buildUser(["admissions.application.view"]));
+    mockFetchCurrentUser.mockResolvedValue(
+      buildUser(["admissions.application.view", "admissions.interview.view"]),
+    );
     applications.fetchApplication.mockResolvedValue(
       applicationDetailRecord({ allowed_actions: ["edit"] }),
     );
     await renderPage();
 
+    // Shown only once the viewer has loaded.
+    expect(await screen.findByRole("tab", { name: "Interviews" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Edit" })).not.toBeInTheDocument();
   });
 
-  it("keeps the open form when a later read of the application fails", async () => {
-    applications.fetchApplication
-      .mockResolvedValueOnce(applicationDetailRecord({ allowed_actions: ["edit"] }))
-      .mockRejectedValue(new Error("offline"));
-    const user = await renderPage();
-    const edit = screen.getByRole("button", { name: "Edit" });
+  it("keeps what was typed when a later read of the application fails", async () => {
+    applications.fetchApplication.mockResolvedValue(
+      applicationDetailRecord({ allowed_actions: ["edit"] }),
+    );
+    const user = userEvent.setup();
+    const { queryClient } = renderWithClient(<ApplicationPage applicationId={APPLICATION_ID} />);
+    const edit = await screen.findByRole("button", { name: "Edit" });
     await waitFor(() => {
       expect(edit).toBeEnabled();
     });
-
-    // Opening the form reads the application again, and that read fails.
     await user.click(edit);
-    await waitFor(() => {
-      expect(applications.fetchApplication).toHaveBeenCalledTimes(2);
-    });
+    const name = within(await screen.findByRole("dialog")).getByLabelText("Guardian name");
+    await user.type(name, " Khan");
 
-    expect(await screen.findByRole("dialog", { name: "Edit application" })).toBeInTheDocument();
+    applications.fetchApplication.mockRejectedValue(new Error("offline"));
+    await refetchAll(queryClient);
+
+    expect(name).toBeInTheDocument();
+    expect(name).toHaveValue("Sara Raza Khan");
     expect(screen.queryByText("The application couldn't be loaded.")).not.toBeInTheDocument();
   });
 });
