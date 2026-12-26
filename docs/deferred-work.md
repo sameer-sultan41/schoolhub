@@ -765,7 +765,7 @@ either this file or `project-status.md`.
   - The public website does not show the uploaded logo yet: it still reads
     `branding.logo_url`, and `/school-settings`' `logo_url` is a short-lived signed link, so the
     renderer needs its own logo resolution (a public file or a website-side signer).
-  - A duplicate campus or department code, or a duplicate house name, reaches the API's
+  - A duplicate campus or department code, house name, or designation name or code reaches the API's
     `IntegrityError` handler as a generic 409, which the dialog shows as "That change conflicts
     with the current data." The serializers need a validator naming the field.
   - The campus head, department head and house master pickers (`head_staff_id`,

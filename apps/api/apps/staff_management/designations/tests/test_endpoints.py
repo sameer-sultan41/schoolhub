@@ -23,6 +23,16 @@ class DesignationCrudTests(StaffManagementAPITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.json())
 
+    def test_a_level_below_one_is_refused(self) -> None:
+        self.allow("staff.designation.create")
+
+        response = self.client.post(
+            "/api/v1/designations", {"name": "Head", "level": 0}, format="json"
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(response.json()["error"]["details"][0]["field"], "level")
+
     def test_create_without_the_permission_is_403(self) -> None:
         response = self.client.post(
             "/api/v1/designations", {"name": "Senior Teacher"}, format="json"

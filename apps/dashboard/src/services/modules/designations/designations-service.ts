@@ -29,7 +29,7 @@ export async function createDesignation(input: DesignationInput): Promise<Design
 /** Deactivating one leaves the people who hold it as they are. */
 export async function updateDesignation(
   id: string,
-  input: DesignationInput,
+  input: Partial<DesignationInput>,
 ): Promise<DesignationRecord> {
   const { data } = await apiClient.patch<DesignationRecord>(
     endpoints.designations.detail(id),

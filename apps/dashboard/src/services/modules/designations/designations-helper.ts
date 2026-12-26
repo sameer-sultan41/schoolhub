@@ -14,7 +14,7 @@ export function designationToFormValues(record?: DesignationRecord): Designation
   };
 }
 
-/** The body for create and edit alike: a blank optional field is sent as `null`. */
+/** The body to add one: a blank optional field is sent as `null`. */
 export function buildDesignationInput(values: DesignationFormValues): DesignationInput {
   return {
     name: values.name,
@@ -23,4 +23,18 @@ export function buildDesignationInput(values: DesignationFormValues): Designatio
     level: values.level === "" ? null : Number(values.level),
     is_active: values.is_active,
   };
+}
+
+/** The body for an edit: only what the user changed, so a value someone else saved since the form
+ * opened is not sent back. */
+export function buildDesignationChanges(
+  values: DesignationFormValues,
+  record: DesignationRecord,
+): Partial<DesignationInput> {
+  const before = buildDesignationInput(designationToFormValues(record));
+  return Object.fromEntries(
+    Object.entries(buildDesignationInput(values)).filter(
+      ([field, value]) => value !== before[field as keyof DesignationInput],
+    ),
+  );
 }

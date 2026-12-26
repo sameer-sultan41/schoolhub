@@ -42505,7 +42505,7 @@ components:
         level:
           type: integer
           maximum: 32767
-          minimum: -32768
+          minimum: 1
           nullable: true
           description: Optional seniority ordering.
         is_active:
@@ -55193,7 +55193,7 @@ components:
         level:
           type: integer
           maximum: 32767
-          minimum: -32768
+          minimum: 1
           nullable: true
           description: Optional seniority ordering.
         is_active:

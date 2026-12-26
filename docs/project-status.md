@@ -142,7 +142,8 @@ with its reasoning. Read the entry for the area you are about to touch before re
    `core.files` (two-step upload + server-generated `create_ready_file()`),
    `core.idempotency` (`Idempotency-Key` replay), and `core.jobs`
    (`BackgroundJob` + `GET /jobs/{id}`).
-6. **`staff-management` full-stack is complete** (one PR, not stacked —
+6. **`staff-management` has its API and dashboard**, apart from screens for staff documents and
+   qualifications (one PR, not stacked —
    the module is small enough that the students-style multi-PR split wasn't
    needed), reusing every piece of infrastructure from item 5 as-is:
    `core.tenancy.features` (`module.staff` flag), `core.tenancy.sequences.

@@ -22,3 +22,4 @@ class DesignationSerializer(serializers.ModelSerializer):
             "updated_at",
         )
         read_only_fields = READ_ONLY_FIELDS
+        extra_kwargs = {"level": {"min_value": 1}}

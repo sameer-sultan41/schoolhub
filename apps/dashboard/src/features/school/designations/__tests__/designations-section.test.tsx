@@ -137,7 +137,7 @@ describe("designations section", () => {
     expect(api.createDesignation).not.toHaveBeenCalled();
   });
 
-  it("deactivates one and clears its optional fields as null", async () => {
+  it("sends only what an edit changed, with cleared fields as null", async () => {
     api.updateDesignation.mockResolvedValue(designation({ is_active: false }));
     const { user } = renderSection();
 
@@ -151,7 +151,6 @@ describe("designations section", () => {
 
     await waitFor(() => {
       expect(api.updateDesignation).toHaveBeenCalledWith(designation().id, {
-        name: "Senior Teacher",
         code: null,
         description: null,
         level: null,

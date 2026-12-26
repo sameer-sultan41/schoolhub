@@ -288,7 +288,9 @@ create/update/delete keys for Campuses, Subjects, Departments and Houses; any se
 (create, update, activate, close) for Sessions & terms; any class or section write key for
 Classes & sections). Every staff role holds the
 `.view` keys, which would otherwise put a read-only School module in front of every teacher. The
-API enforces either way.
+API enforces either way. **Designations** sits among them but belongs to
+[`staff-management.md`](staff-management.md): any `staff.designation.*` write key opens it, and its
+writes refresh the `staff`, `dashboard` and `hr-reports` reads instead of `school-organization`.
 
 - **Profile & settings** (`features/school/profile/`): name, logo (the shared `PhotoUploadField`,
   now taking the field name, label, accepted types and fallback text), brand colour (hex, with a
