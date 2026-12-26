@@ -1233,6 +1233,11 @@
 - **Mistake.** Inventory and library both registered `/stock-audits`. Django serves the first match, so one module's list would have answered for the other. Only the equal schema name `StockAudit` stopped the OpenAPI generator; two paths alone raise nothing (inventory's merge of `main`).
 - **Check.** Search `router.register("<path>"` in all of `apps/api/apps`, and in the open pull requests of parallel modules. Put the module's name in front of a general word: `library-members`, `inventory-stock-audits`.
 
+### L217. An audit `before` is read after the row is locked
+
+- **Mistake.** Staff `:exit` serialized the audit's `before`, then called a service that locked and reloaded the row. A change committed in between appeared in the audit log as part of the exit (library PR B's follow-up, caught in review).
+- **Check.** In an action whose service locks a row, take the lock first, read the row again through `get_object()` (L203), then serialize `before`. Test it with a change made between loading and locking.
+
 ### L253. A new file purpose is closed, and a key granted to everyone for their own record is checked against the record
 
 - **Mistake.** `/files` hid only the purposes whose module set `module_gated=True`, and three job files had no registered purpose. Any staff login could download exam papers and whole rosters. `staff.document.view` was given to all staff "for their own", with nothing limiting it to their own (audit C1 and C2, open for three months while new modules copied the default).
