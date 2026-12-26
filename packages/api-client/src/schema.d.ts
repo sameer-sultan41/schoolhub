@@ -50305,6 +50305,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description conflict: another module still has a claim on this staff member, such as an unreturned library book or school asset. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     staff_partial_update: {
