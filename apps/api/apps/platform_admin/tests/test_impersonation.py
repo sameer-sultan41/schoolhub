@@ -446,6 +446,20 @@ class EndingTests(ImpersonationTestCase):
         self.assertTrue(AuditLog.objects.filter(action="platform.impersonation.released").exists())
         self.assert_error(client.get(ME_URL), 401, "impersonation_ended")
 
+    def test_logout_ignores_a_refresh_token_in_the_body(self) -> None:
+        """ADR-0065: a client sending its own token still only releases the grant."""
+        access, row = self.impersonate()
+        session = RefreshToken.for_user(self.target)
+
+        response = self.as_bearer(access).post(
+            "/api/v1/auth/logout", {"refresh_token": str(session)}, format="json"
+        )
+
+        self.assertEqual(response.status_code, 204, response.content)
+        row.refresh_from_db()
+        self.assertEqual(row.end_reason, "released")
+        session.check_blacklist()  # raises if the target's own session was ended
+
     def test_end_releases_grant(self) -> None:
         access, row = self.impersonate()
         client = self.as_bearer(access)

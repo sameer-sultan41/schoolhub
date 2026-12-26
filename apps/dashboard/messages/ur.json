@@ -10831,7 +10831,7 @@
     "preferences": {
       "password": {
         "title": "پاس ورڈ تبدیل کریں",
-        "description": "کم از کم {min} حروف استعمال کریں۔",
+        "description": "کم از کم {min} حروف استعمال کریں۔ آپ کے دوسرے آلات سائن آؤٹ ہو جائیں گے۔",
         "currentPassword": "موجودہ پاس ورڈ",
         "newPassword": "نیا پاس ورڈ",
         "confirmPassword": "نئے پاس ورڈ کی تصدیق کریں",

@@ -256,10 +256,10 @@ Guardian uploads, leave, vouchers and change password, on PR 2's shell (the dash
 | Leave | `/portal/{studentId}/leave` and a "Leave" tab behind the attendance flag: list, New request dialog and Cancel on a pending request ([`attendance.md`](attendance.md) §20). Hidden New request without `attendance.leave-request.create` |
 | Vouchers | The fees page offers each outstanding invoice its issued slips as a PDF download, or "Ask the school office for a voucher." ([`fees-finance.md`](fees-finance.md) §20). A vouchers load failure is said as such, never as "none" |
 | Message attachments | The portal composer and new-conversation form upload files ([`communication.md`](communication.md) §20) |
-| Change password | `/portal/settings` gains a Change password form (`POST /auth/change-password`: `current_password`, `new_password`; 204). The confirmation field is browser-only; a wrong current password or a password the server's validators refuse shows under its field; the form clears on success. The settings page composes it beside the preference matrix, so a preferences load error never hides it |
+| Change password | `/portal/settings` gains a Change password form (`POST /auth/change-password`: `current_password`, `new_password`; 204), which signs out the user's other devices ([ADR-0065](../decisions/0065-json-refresh-tokens-for-non-browser-clients.md)). The confirmation field is browser-only; a wrong current password or a password the server's validators refuse shows under its field; the form clears on success. The settings page composes it beside the preference matrix, so a preferences load error never hides it |
 | Upload client | One client: `Services.files.uploadFile` (the three steps), used by the shared `components/attachment-uploader.tsx` (upload on pick, a chip per file with remove, the server's own refusal text, a stable `onUploadingChange` that holds the host's submit) |
 | Tests | Jest beside each screen (`features/portal/{leave,fees,preferences,messages}/__tests__`) and the service tests; mocked `e2e/tests/dashboard/portal-leave-vouchers.spec.ts`; live `e2e/tests/live/api/portal-leave.spec.ts` |
-| Deferred | Cancelling an approved request, editing a request, `issued`-only vouchers, session revocation on password change ([`deferred-work.md`](../deferred-work.md)) |
+| Deferred | Cancelling an approved request, editing a request, `issued`-only vouchers ([`deferred-work.md`](../deferred-work.md)) |
 
 ### Built (admit cards, PR C)
 

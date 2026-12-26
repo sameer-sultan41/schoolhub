@@ -3476,7 +3476,14 @@ paths:
   /api/v1/auth/change-password:
     post:
       operationId: auth_change_password_create
-      description: Refused 403 ``impersonation_forbidden`` under impersonation (ADR-0037).
+      description: |-
+        Sets the caller's new password and ends their other sessions (ADR-0065).
+
+        The refresh token the caller presents is replaced: a browser gets the new one in its cookie
+        (204), a client that sent ``refresh_token`` gets it in the body (200). Without a live token
+        of their own every session ends, and the answer is a plain 204: sign in again once the
+        access token expires. Refused 403 ``impersonation_forbidden`` under impersonation
+        (ADR-0037).
       tags:
       - auth
       requestBody:
@@ -3494,6 +3501,12 @@ paths:
       security:
       - jwtAuth: []
       responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RefreshResponse'
+          description: ''
         '204':
           description: No response body
   /api/v1/auth/impersonation:end:
@@ -3609,7 +3622,8 @@ paths:
 
         A user with ``mfa_enabled`` gets a challenge (``mfa_required``, ``mfa_token``) and no token
         or cookie; ``MfaVerifyView`` completes the sign-in. Everyone else gets the token pair with
-        ``amr=["pwd"]``.
+        ``amr=["pwd"]``: the refresh token in the cookie, or in the body with
+        ``return_refresh_token`` (ADR-0065).
       tags:
       - auth
       requestBody:
@@ -3638,10 +3652,22 @@ paths:
     post:
       operationId: auth_logout_create
       description: |-
-        Ends the session: blacklists the refresh cookie's token, or, under impersonation,
-        releases the grant and leaves the cookie alone (the operator's tab holds none of its own).
+        Ends the session: blacklists the refresh token (the cookie's, or the body's), or, under
+        impersonation, releases the grant and leaves the cookie alone (the operator's tab holds
+        none of its own).
       tags:
       - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshTokenInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RefreshTokenInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RefreshTokenInput'
       security:
       - jwtAuth: []
       responses:
@@ -3671,7 +3697,9 @@ paths:
         ``POST /auth/mfa:confirm``: a first code turns MFA on.
 
         Returns ten single-use recovery codes, shown this once, and a fresh token pair whose
-        ``amr`` carries ``"otp"``, so the console opens without signing in again.
+        ``amr`` carries ``"otp"``, so the console opens without signing in again. Its refresh token
+        only ever goes in the cookie: a page script holding an access token can enrol and confirm
+        by itself, and must not be able to read the 30-day token (ADR-0065).
       tags:
       - auth
       requestBody:
@@ -3833,13 +3861,24 @@ paths:
     post:
       operationId: auth_refresh_create
       description: |-
-        Rotating refresh. Reuse of a rotated token invalidates the family (theft detection).
+        Rotating refresh. A token that was already rotated is refused (401).
 
-        The refresh token travels only in ``REFRESH_COOKIE_NAME`` — never in the request
-        body — so this cannot reuse ``TokenRefreshView`` (which reads the body) even though
-        it delegates the actual rotation logic to simplejwt's own serializer.
+        A browser sends no body: its token is read from the cookie and the new one goes back there.
+        Any other client sends ``refresh_token`` and gets the new one in the body; the cookie is
+        then ignored (ADR-0065).
       tags:
       - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshTokenInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RefreshTokenInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RefreshTokenInput'
       security:
       - jwtAuth: []
       - {}
@@ -37264,7 +37303,14 @@ components:
       - to_name
     ChangePassword:
       type: object
+      description: The caller's current and new password, and their refresh token
+        if not a browser.
       properties:
+        refresh_token:
+          type: string
+          writeOnly: true
+          description: For clients that are not browsers. When sent, the refresh cookie
+            is ignored, and any new refresh token is returned in the body.
         current_password:
           type: string
           writeOnly: true
@@ -44854,6 +44900,11 @@ components:
         passwords so the endpoint cannot be used to enumerate who has an account at
         a school.
       properties:
+        return_refresh_token:
+          type: boolean
+          writeOnly: true
+          description: 'For clients that are not browsers: return the refresh token
+            in the body as `refresh_token` and set no cookie. A browser omits it.'
         identifier:
           type: string
           writeOnly: true
@@ -45708,7 +45759,13 @@ components:
       - secret
     MfaVerify:
       type: object
+      description: 'The challenge and one factor: ``code`` or ``recovery_code``.'
       properties:
+        return_refresh_token:
+          type: boolean
+          writeOnly: true
+          description: 'For clients that are not browsers: return the refresh token
+            in the body as `refresh_token` and set no cookie. A browser omits it.'
         mfa_token:
           type: string
         code:
@@ -57176,9 +57233,23 @@ components:
           type: string
         expires_in:
           type: integer
+        refresh_token:
+          type: string
+          description: Only for a client that asked for it or sent its own; never
+            the cookie's.
       required:
       - access_token
       - expires_in
+    RefreshTokenInput:
+      type: object
+      description: The refresh token of a client that is not a browser; a browser
+        sends its cookie.
+      properties:
+        refresh_token:
+          type: string
+          writeOnly: true
+          description: For clients that are not browsers. When sent, the refresh cookie
+            is ignored, and any new refresh token is returned in the body.
     Refund:
       type: object
       properties:
@@ -58690,6 +58761,10 @@ components:
           type: string
         expires_in:
           type: integer
+        refresh_token:
+          type: string
+          description: Only for a client that asked for it or sent its own; never
+            the cookie's.
         user:
           $ref: '#/components/schemas/User'
       required:

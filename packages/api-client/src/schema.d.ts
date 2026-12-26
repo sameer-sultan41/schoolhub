@@ -1805,7 +1805,15 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Refused 403 ``impersonation_forbidden`` under impersonation (ADR-0037). */
+        /**
+         * @description Sets the caller's new password and ends their other sessions (ADR-0065).
+         *
+         *     The refresh token the caller presents is replaced: a browser gets the new one in its cookie
+         *     (204), a client that sent ``refresh_token`` gets it in the body (200). Without a live token
+         *     of their own every session ends, and the answer is a plain 204: sign in again once the
+         *     access token expires. Refused 403 ``impersonation_forbidden`` under impersonation
+         *     (ADR-0037).
+         */
         post: operations["auth_change_password_create"];
         delete?: never;
         options?: never;
@@ -1910,7 +1918,8 @@ export interface paths {
          *
          *     A user with ``mfa_enabled`` gets a challenge (``mfa_required``, ``mfa_token``) and no token
          *     or cookie; ``MfaVerifyView`` completes the sign-in. Everyone else gets the token pair with
-         *     ``amr=["pwd"]``.
+         *     ``amr=["pwd"]``: the refresh token in the cookie, or in the body with
+         *     ``return_refresh_token`` (ADR-0065).
          */
         post: operations["auth_login_create"];
         delete?: never;
@@ -1929,8 +1938,9 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * @description Ends the session: blacklists the refresh cookie's token, or, under impersonation,
-         *     releases the grant and leaves the cookie alone (the operator's tab holds none of its own).
+         * @description Ends the session: blacklists the refresh token (the cookie's, or the body's), or, under
+         *     impersonation, releases the grant and leaves the cookie alone (the operator's tab holds
+         *     none of its own).
          */
         post: operations["auth_logout_create"];
         delete?: never;
@@ -1972,7 +1982,9 @@ export interface paths {
          * @description ``POST /auth/mfa:confirm``: a first code turns MFA on.
          *
          *     Returns ten single-use recovery codes, shown this once, and a fresh token pair whose
-         *     ``amr`` carries ``"otp"``, so the console opens without signing in again.
+         *     ``amr`` carries ``"otp"``, so the console opens without signing in again. Its refresh token
+         *     only ever goes in the cookie: a page script holding an access token can enrol and confirm
+         *     by itself, and must not be able to read the 30-day token (ADR-0065).
          */
         post: operations["auth_mfa:confirm_create"];
         delete?: never;
@@ -2113,11 +2125,11 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * @description Rotating refresh. Reuse of a rotated token invalidates the family (theft detection).
+         * @description Rotating refresh. A token that was already rotated is refused (401).
          *
-         *     The refresh token travels only in ``REFRESH_COOKIE_NAME`` — never in the request
-         *     body — so this cannot reuse ``TokenRefreshView`` (which reads the body) even though
-         *     it delegates the actual rotation logic to simplejwt's own serializer.
+         *     A browser sends no body: its token is read from the cookie and the new one goes back there.
+         *     Any other client sends ``refresh_token`` and gets the new one in the body; the cookie is
+         *     then ignored (ADR-0065).
          */
         post: operations["auth_refresh_create"];
         delete?: never;
@@ -17780,7 +17792,10 @@ export interface components {
              */
             changed_by: string | null;
         };
+        /** @description The caller's current and new password, and their refresh token if not a browser. */
         ChangePassword: {
+            /** @description For clients that are not browsers. When sent, the refresh cookie is ignored, and any new refresh token is returned in the body. */
+            refresh_token?: string;
             current_password: string;
             new_password: string;
         };
@@ -21279,6 +21294,8 @@ export interface components {
          *     a school.
          */
         Login: {
+            /** @description For clients that are not browsers: return the refresh token in the body as `refresh_token` and set no cookie. A browser omits it. */
+            return_refresh_token?: boolean;
             identifier: string;
             password: string;
             /** @description Tenant slug. Required only when the identifier exists at more than one school. */
@@ -21670,7 +21687,10 @@ export interface components {
             secret: string;
             otpauth_uri: string;
         };
+        /** @description The challenge and one factor: ``code`` or ``recovery_code``. */
         MfaVerify: {
+            /** @description For clients that are not browsers: return the refresh token in the body as `refresh_token` and set no cookie. A browser omits it. */
+            return_refresh_token?: boolean;
             mfa_token: string;
             code?: string;
             recovery_code?: string;
@@ -27144,6 +27164,13 @@ export interface components {
         RefreshResponse: {
             access_token: string;
             expires_in: number;
+            /** @description Only for a client that asked for it or sent its own; never the cookie's. */
+            refresh_token?: string;
+        };
+        /** @description The refresh token of a client that is not a browser; a browser sends its cookie. */
+        RefreshTokenInput: {
+            /** @description For clients that are not browsers. When sent, the refresh cookie is ignored, and any new refresh token is returned in the body. */
+            refresh_token?: string;
         };
         Refund: {
             /** Format: uuid */
@@ -27814,6 +27841,8 @@ export interface components {
         SignedInResponse: {
             access_token: string;
             expires_in: number;
+            /** @description Only for a client that asked for it or sent its own; never the cookie's. */
+            refresh_token?: string;
             user: components["schemas"]["User"];
         };
         /**
@@ -32657,6 +32686,14 @@ export interface operations {
             };
         };
         responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefreshResponse"];
+                };
+            };
             /** @description No response body */
             204: {
                 headers: {
@@ -32804,7 +32841,13 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["RefreshTokenInput"];
+                "application/x-www-form-urlencoded": components["schemas"]["RefreshTokenInput"];
+                "multipart/form-data": components["schemas"]["RefreshTokenInput"];
+            };
+        };
         responses: {
             /** @description No response body */
             204: {
@@ -32976,7 +33019,13 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["RefreshTokenInput"];
+                "application/x-www-form-urlencoded": components["schemas"]["RefreshTokenInput"];
+                "multipart/form-data": components["schemas"]["RefreshTokenInput"];
+            };
+        };
         responses: {
             200: {
                 headers: {

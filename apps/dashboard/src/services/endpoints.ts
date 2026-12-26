@@ -27,7 +27,8 @@ export const endpoints = {
     login: "/login",
     logout: "/logout",
     me: "/auth/me",
-    changePassword: "/auth/change-password",
+    /** Through the auth proxy: it renews the refresh cookie (ADR-0065). */
+    changePassword: "/change-password",
     refresh: "/refresh",
     /** Unauthenticated, straight to the API (no refresh cookie involved): the emailed
      * invitation and reset links (ADR-0033). Colon-actions, not nested paths. */
