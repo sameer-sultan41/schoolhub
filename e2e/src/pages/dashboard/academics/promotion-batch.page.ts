@@ -103,6 +103,18 @@ export class PromotionBatchPage extends AcademicsPage {
     await this.confirm("Approve").click();
   }
 
+  /** The tick that goes ahead over unfinished work; present only when the dialog lists some. */
+  get acknowledgeUnfinished(): Locator {
+    return this.confirmDialog.getByRole("checkbox", { name: /want to continue anyway/ });
+  }
+
+  /** For a batch whose year still has unfinished work: ticks the acknowledgement first. */
+  async executeOverUnfinishedAndConfirm(): Promise<void> {
+    await this.execute.click();
+    await this.acknowledgeUnfinished.check();
+    await this.confirm("Execute").click();
+  }
+
   async executeAndConfirm(): Promise<void> {
     await this.execute.click();
     await this.confirm("Execute").click();

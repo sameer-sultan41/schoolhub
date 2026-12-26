@@ -65,7 +65,7 @@ export class HrReportsState {
   }
 
   jobsOptions(): JobsOptions {
-    return { jobs: this.jobs, files: this.files };
+    return { jobs: this.jobs, files: this.files, downloadRoute: "hr-report-exports" };
   }
 
   holds(key: PermissionKey): boolean {

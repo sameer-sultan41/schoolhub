@@ -1,8 +1,8 @@
 """`NoticeViewSet` — request handling for `/notices`.
 
 Thin: every rule lives in `services/<action>.py` (`notices/services/submit.py`,
-`publish.py`, `return_to_draft.py`, `acknowledge.py`), one function per action
-— this resource has five genuinely distinct state transitions, each worth its
+`publish.py`, `return_to_draft.py`), one function per action
+— this resource has several genuinely distinct state transitions, each worth its
 own file, independently unit-testable and reusable outside HTTP. Sibling
 resource packages split `services/` at whatever granularity their own actions
 warrant (`preferences/services/` groups by concern rather than one file per
@@ -18,19 +18,18 @@ from __future__ import annotations
 
 from functools import cached_property
 
-from django.db.models import OuterRef, Subquery
 from django.http import HttpResponse
 from drf_spectacular.utils import PolymorphicProxySerializer, extend_schema, extend_schema_view
 from rest_framework import viewsets
 from rest_framework.request import Request
 from rest_framework.response import Response
 
-from apps.communication.models import Notice, NoticeStatus
+from apps.communication.models import Notice
 from apps.communication.notices import documents
 from apps.communication.notices.filters import NoticeFilterSet, PortalNoticeFilterSet
 from apps.communication.notices.serializers import NoticeSerializer, PortalNoticeSerializer
-from apps.communication.notices.services.acknowledge import acknowledge_notice
 from apps.communication.notices.services.publish import publish_notice
+from apps.communication.notices.services.received import received_notices
 from apps.communication.notices.services.return_to_draft import return_notice_to_draft
 from apps.communication.notices.services.submit import submit_notice
 from apps.communication.permission_classes import (
@@ -40,7 +39,6 @@ from apps.communication.permission_classes import (
 )
 from core.api.viewsets import ActionResponse, TenantScopedViewSetMixin
 from core.audit.services import record_audit
-from core.notifications.models import Notification
 from core.rbac.permissions import is_restricted_principal
 
 # Which shape a caller gets depends on their role, not on a field in the row, so there is no
@@ -79,12 +77,11 @@ class NoticeViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
         "submit": "communication.notice.update",
         "publish": "communication.notice.publish",
         "return_to_draft": "communication.notice.publish",
-        "acknowledge": "communication.notice.acknowledge",
     }
-    # Guardians and students hold `communication.notice.view` and `.acknowledge` (§4), so
-    # these three skip `DenyRestrictedPrincipals`; acknowledge is then scoped by the view
-    # key too (ADR-0031 decision 3). Everything else stays staff-only.
-    PORTAL_READABLE_ACTIONS = frozenset({"list", "retrieve", "acknowledge"})
+    # Guardians and students hold `communication.notice.view` (§4), so these two skip
+    # `DenyRestrictedPrincipals`. Everything else stays staff-only; `:acknowledge` is served
+    # by `my_notices`.
+    PORTAL_READABLE_ACTIONS = frozenset({"list", "retrieve"})
     http_method_names = ["get", "post", "patch", "head", "options"]
 
     def get_permissions(self):
@@ -107,27 +104,10 @@ class NoticeViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
         return PortalNoticeFilterSet if self.restricted else NoticeFilterSet
 
     def get_queryset(self):
-        queryset = super().get_queryset()
-        user = self.request.user
-        if not self.restricted:
-            return queryset
-        # A recipient reads published notices that reached them, whatever scope their role
-        # carries, each with their own acknowledgement time in the same query.
-        own_ack = (
-            Notification.objects.alive()
-            .filter(
-                tenant_id=user.tenant_id,
-                user_id=user.pk,
-                source_type="notice",
-                source_id=OuterRef("pk"),
-                acknowledged_at__isnull=False,
-            )
-            .order_by("acknowledged_at")
-            .values("acknowledged_at")[:1]
-        )
-        return Notice.filter_owned_by_user(
-            queryset.filter(status=NoticeStatus.PUBLISHED), user
-        ).annotate(acknowledged_at=Subquery(own_ack))
+        # A recipient reads only what reached them, whatever scope their role carries.
+        if self.restricted:
+            return received_notices(self.request.user)
+        return super().get_queryset()
 
     @extend_schema(request=None, responses={200: NoticeSerializer})
     def submit(self, request: Request, pk: str | None = None) -> Response:
@@ -158,13 +138,6 @@ class NoticeViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
         after = self.get_serializer(returned).data
         record_audit(request, "return_to_draft", returned, before=before, after=after)
         return ActionResponse.ok(after, message="Notice returned to draft.")
-
-    @extend_schema(request=None, responses={200: None})
-    def acknowledge(self, request: Request, pk: str | None = None) -> Response:
-        """`POST /notices/{id}:acknowledge`. Idempotent — see `services.acknowledge`."""
-        instance = self.get_object()
-        acknowledge_notice(instance, actor_id=request.user.pk)
-        return ActionResponse.ok({}, message="Acknowledged.")
 
     @extend_schema(responses={200: None})
     def download(self, request: Request, pk: str | None = None) -> Response:

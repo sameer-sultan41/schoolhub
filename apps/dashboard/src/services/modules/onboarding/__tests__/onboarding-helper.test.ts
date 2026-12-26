@@ -9,11 +9,17 @@ describe("onboarding helpers", () => {
       "academic_session",
       "classes",
       "subjects",
+      "curriculum",
+      "grading_scale",
+      "periods",
+      "fee_heads",
       "fee_structures",
+      "leave_types",
       "staff_invites",
+      "guardians",
       "go_live",
     ]);
-    expect(setupProgress(record)).toEqual({ settled: 3, total: 9, percent: 33 });
+    expect(setupProgress(record)).toEqual({ settled: 3, total: 15, percent: 20 });
   });
 
   it("calls an empty checklist complete", () => {

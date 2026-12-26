@@ -99,7 +99,9 @@ test.describe("promotion approval journey (real API, two identities)", () => {
     // the batch to see the approval that happened elsewhere.
     await page.reload();
     await expect(promotionBatchPage.statusBadge("Approved")).toBeVisible();
-    await promotionBatchPage.executeAndConfirm();
+    // The seeded source session ends years from now, so its year is unfinished: the dialog says so
+    // and the API refuses the run without the tick.
+    await promotionBatchPage.executeOverUnfinishedAndConfirm();
 
     // Executing is a job: the screen polls it (about every 2 s) and reloads the batch when it
     // ends, so the badge turns after the poll's cadence plus the worker's pickup. The wait is the

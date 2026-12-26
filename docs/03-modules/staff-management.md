@@ -40,8 +40,9 @@ Permissions follow the RBAC model in [`auth-and-rbac.md`](../02-architecture/aut
 | `staff.staff.create` / `.update` / `.delete` | Manage staff records (delete = soft; exit workflow preferred). `.update` also guards `:invite` and a staff member's roles | `hr_staff`, `school_admin` |
 | `staff.staff.import` / `.export` | Bulk import/export (audited) | `hr_staff`, `it_admin` |
 | `staff.designation.view` / `.create` / `.update` / `.delete` | Manage designation catalog | view: all staff; manage: `school_admin`, `hr_staff` |
-| `staff.qualification.view` / `.create` / `.update` / `.verify` | Manage & verify qualifications | `hr_staff`; verify also `principal`; own-create: all staff |
-| `staff.document.view` / `.create` / `.verify` / `.delete` | Manage & verify staff documents | `hr_staff`; own-view/create: all staff |
+| `staff.qualification.view` / `.create` / `.update` / `.verify` | Manage & verify qualifications | `.view`, `.create`: all staff, own record only; the rest `hr_staff`; verify also `principal`. A colleague's also need `.update` or `.verify` |
+| `staff.document.view` / `.create` / `.verify` / `.delete` | Manage & verify staff documents | `.view`, `.create`: all staff, own record only; the rest `hr_staff`. A colleague's also need `.manage`, `.verify` or `.delete` |
+| `staff.document.manage` | Reach every staff member's documents ([ADR-0060](../decisions/0060-file-purposes-closed-by-default.md)) | `hr_staff`, `principal` |
 | `staff.performance-review.view` / `.create` / `.update` | Create and edit performance reviews | `principal`, `vice_principal`, `hr_staff` |
 | `staff.performance-review.approve` | Finalize a review (reviewer ≠ subject) | `principal`, `school_owner` |
 
@@ -185,10 +186,11 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md).
 - `GET /api/v1/staff-assignable-roles`: the roles a school may give its staff, each with `grantable_scopes`, the scopes this caller may give it at (empty when they may not give it, ADR-0061).
 - `GET/POST /api/v1/staff/{id}/roles` · `PATCH/DELETE /api/v1/staff/{id}/roles/{assignment_id}`, all under `staff.staff.update`: the roles a staff member's account holds, each with `can_manage` (whether this caller may change or remove it). `POST` takes `{role_id, scope, campus_id}`, `PATCH` `{scope, campus_id}`. 403 for a role beyond the caller; 409 `role_already_assigned`, `own_last_role`, `last_school_owner`, `email_in_use` (a guardian's or student's login) or an exited staff member; 422 for an unknown role or a staff member with no account. A pending account can be given roles. Every change is audited.
 - `GET/POST /api/v1/designations` · `GET/PATCH/DELETE /api/v1/designations/{id}`.
-- `GET/POST /api/v1/staff/{id}/qualifications` · `POST /api/v1/staff-qualifications/{id}:verify`.
-- `GET/POST /api/v1/staff/{id}/documents` · `POST /api/v1/staff-documents/{id}:verify`.
+- `GET/POST /api/v1/staff/{id}/qualifications` · `POST /api/v1/staff-qualifications/{id}:verify` · `:download`.
+- `GET/POST /api/v1/staff/{id}/documents` · `POST /api/v1/staff-documents/{id}:verify` · `:download`.
+- Documents and qualifications: a staff member lists, adds and downloads their own. A colleague's need `staff.staff.view` over that person and a manager's key as well (§4), and are otherwise a 404. Verifying, editing and deleting always need the key, on one's own record too. An attached file must be the caller's own upload. The records of a deleted staff member are a 404 for everyone.
 - `GET/POST /api/v1/performance-reviews` · `POST /api/v1/performance-reviews/{id}:submit` · `:approve` — filters: `staff_id`, `cycle`, `status`.
-- `POST /api/v1/staff-imports` → `202` + job resource.
+- `POST /api/v1/staff-imports` → `202` + job resource. `POST /api/v1/staff-exports` → `202` + job; its requester downloads the file with `POST /api/v1/staff-exports/{job_id}:download` (`staff.staff.export`).
 
 ## 17. Integration Requirements
 
@@ -246,8 +248,8 @@ file-purpose/status check, `assert_file_usable`, moved to
 too. See `apps/staff_management/services.py`'s own docstring for the exact
 accounting.
 `views.py` similarly keeps only `_StaffModuleViewSetMixin` (every package's
-permission stack) and `_NestedUnderStaffMixin` (the two nested-under-staff
-routes). `admin.py`, `apps.py`, `models.py`/`migrations/`, `features.py`,
+permission stack), `_StaffRecordMixin` (whose documents and qualifications
+a caller reaches, §4) and `_NestedUnderStaffMixin` (whose roles a caller manages). `staff_exports/` holds the export's `:download` route. `admin.py`, `apps.py`, `models.py`/`migrations/`, `features.py`,
 `permissions.py`, `uploads.py`, `notifications.py` and `tasks.py` are
 unchanged in place — the last five are magic-module-name files Django/Celery
 autodiscovery requires at the app root (`module_has_submodule` for the

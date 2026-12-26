@@ -20,6 +20,7 @@ import {
   PROMOTION_QUERY_MODULE,
 } from "@/services/modules/promotions/promotions-constant";
 import { USER_LOADED, UserLoaded } from "@/test-fixtures/user-loaded";
+import { yearEndReadiness } from "@/test-fixtures/year-end";
 import { buildUser, renderWithClient } from "@/test-utils";
 
 import { PromotionBatchActions } from "../promotion-batch-actions";
@@ -32,7 +33,11 @@ jest.mock("@/services", () => ({
   ApiError: jest.requireActual<{ ApiError: unknown }>("@schoolhub/api-client").ApiError,
   Services: {
     auth: { fetchCurrentUser: jest.fn() },
-    promotions: { transitionBatch: jest.fn(), executeBatch: jest.fn() },
+    promotions: {
+      transitionBatch: jest.fn(),
+      executeBatch: jest.fn(),
+      fetchExecuteReadiness: jest.fn(),
+    },
   },
 }));
 
@@ -45,6 +50,10 @@ const mockTransition = Services.promotions.transitionBatch as jest.MockedFunctio
 >;
 const mockExecute = Services.promotions.executeBatch as jest.MockedFunction<
   typeof Services.promotions.executeBatch
+>;
+
+const mockReadiness = Services.promotions.fetchExecuteReadiness as jest.MockedFunction<
+  typeof Services.promotions.fetchExecuteReadiness
 >;
 
 type User = ReturnType<typeof userEvent.setup>;
@@ -148,6 +157,9 @@ function confirmButton(title: string, label: string) {
 /** Opens a dialog from the page's own button, then confirms it with the dialog's. */
 async function openAndConfirm(user: User, label: string, title: string) {
   await user.click(screen.getByRole("button", { name: label }));
+  await waitFor(() => {
+    expect(confirmButton(title, label)).toBeEnabled();
+  });
   await user.click(confirmButton(title, label));
 }
 
@@ -160,6 +172,7 @@ describe("PromotionBatchActions", () => {
     mockFetchCurrentUser.mockReset();
     mockTransition.mockReset().mockResolvedValue({ updated: 1 });
     mockExecute.mockReset().mockResolvedValue({ job_id: "job-1", status: "queued" });
+    mockReadiness.mockReset().mockResolvedValue(yearEndReadiness());
     mockResume.mockReset();
   });
 
@@ -378,12 +391,65 @@ describe("PromotionBatchActions", () => {
     });
   });
 
+  describe("the undecided students", () => {
+    function undecided(basis: Record<string, unknown>) {
+      return promotionDecision({
+        decision: "undecided",
+        to_class_id: null,
+        to_class_name: null,
+        to_section_id: null,
+        to_section_name: null,
+        decision_basis: { proposed_decision: "undecided", proposed_to_class_id: null, ...basis },
+      });
+    }
+    const switchedOff = undecided({
+      undecided_reason: "next_class_inactive",
+      next_class_name: "Grade 2",
+      next_level: 2,
+    });
+
+    it("says the next class is switched off, and does not call it a missing section", async () => {
+      await renderActions(promotionBatchDetail({ decisions: [switchedOff] }), ALL_KEYS);
+
+      expect(
+        screen.getByText(/^1 student needs a decision .* next class, Grade 2, is switched off/),
+      ).toBeInTheDocument();
+      expect(screen.queryByText(/no target section/)).not.toBeInTheDocument();
+    });
+
+    it("says which level has no class", async () => {
+      const missing = undecided({
+        undecided_reason: "next_level_missing",
+        next_class_name: null,
+        next_level: 7,
+      });
+      await renderActions(promotionBatchDetail({ decisions: [missing, missing] }), ALL_KEYS);
+
+      expect(
+        screen.getByText(/^2 students need a decision .* no class has level 7/),
+      ).toBeInTheDocument();
+    });
+
+    it("still asks for the decision when no reason was recorded", async () => {
+      await renderActions(promotionBatchDetail({ decisions: [undecided({})] }), ALL_KEYS);
+
+      expect(screen.getByText(/Choose for each student and give a reason\.$/)).toBeInTheDocument();
+    });
+
+    it("asks only in a draft, the one status a decision can be made in", async () => {
+      const batch = promotionBatchDetail({ status: "reverted", decisions: [switchedOff] });
+      await renderActions(batch, ALL_KEYS);
+
+      expect(screen.queryByText(/needs a decision/)).not.toBeInTheDocument();
+    });
+  });
+
   describe("executing", () => {
     async function startExecuting(batch: PromotionBatchDetail = inStatus("approved")) {
       const view = await renderActions(batch, ALL_KEYS);
       await openAndConfirm(view.user, "Execute", EXECUTE_TITLE);
       await waitFor(() => {
-        expect(mockExecute).toHaveBeenCalledWith(BATCH_ID, expect.any(String));
+        expect(mockExecute).toHaveBeenCalledWith(BATCH_ID, expect.any(String), false);
       });
       // Queued: the dialog has done its part, and the page behind it is reachable again.
       await waitFor(() => {

@@ -98,6 +98,7 @@
 
 - **Mistake.** Adding Promotions to the Academics sidebar made the allocations spec ("a user with only the promotion view key sees no Academics group") false, in a PR that was already open.
 - **Mistake (again, #119).** Registering `Services.periods`/`Services.rooms` broke `services/__tests__/index.test.ts`, which lists every domain; CI's coverage job caught it.
+- **Mistake (again, year-end guards, ADR-0064).** A promotion proposal stopped guessing past a missing level, and a record-scope fixture in the same test file had a class two levels below the next one, so its batch could no longer be submitted (caught by CI).
 - **Check.** When you change shared navigation, permissions, barrels or fixtures, grep the specs and tests on sibling branches and open PRs for the behaviour, and fix them in the PR that causes the change. A new `Services` domain also updates the aggregate test that enumerates them.
 
 ### L8. Row ids must be unique in the data the API returns
@@ -1315,6 +1316,26 @@
 
 - **Mistake.** Twelve race tests waited on `pg_locks`, which covers the whole server. Under `--parallel`, a test could see another worker's waiter, commit early and pass without proving the lock (PR #309 review).
 - **Check.** Inherit `LockWaitMixin` or `RaceMixin` from `core/tenancy/tests/concurrency.py`. A query on `pg_locks` of your own filters by the current database.
+
+### L253. A new file purpose is closed, and a key granted to everyone for their own record is checked against the record
+
+- **Mistake.** `/files` hid only the purposes whose module set `module_gated=True`, and three job files had no registered purpose. Any staff login could download exam papers and whole rosters. `staff.document.view` was given to all staff "for their own", with nothing limiting it to their own (audit C1 and C2, open for three months while new modules copied the default).
+- **Check.** Register each purpose with `module_gated=True` and a `:download` in its module, unless every staff member may read the files: then add it to the list in `core/files/tests/test_upload_purposes.py` and say why. For a key that all staff hold for their own record, test a second staff member's record and expect 404, at scope `all`. Before you gate a purpose that was open, search for stored references to its files, such as expense receipts, and keep them opening.
+
+### L273. A count of enrollments leaves out deleted students
+
+- **Mistake.** The close check counted active enrollments with `StudentEnrollment.objects.alive()` alone. A deleted student can keep a live enrollment, so the school would have been asked about a student no screen shows (ADR-0064, caught in review).
+- **Check.** A query that counts or lists students through `StudentEnrollment` also filters `student__deleted_at__isnull=True`, with a test that deletes the student and keeps the enrollment.
+
+### L274. A confirm that waits for a read is held by a failed reload too
+
+- **Mistake.** `useYearEndReadiness` held the confirm on `!data`. TanStack Query keeps `data` when a refetch fails (L173), so after a refusal and a failed reload the button was enabled over an answer the server had just denied (caught in review).
+- **Check.** Where an action depends on fresh data, ask about `error` as well as `data`, and test a good read followed by a failed one.
+
+### L279. A loop over several models filters only on columns every one of them has
+
+- **Mistake.** The check that fixes a school's currency filtered `deleted_at` on each model in a list. `LedgerEntry` and `StockMovement` are append-only and have no such column, so every currency change would have answered 500 (new-school defaults, caught in review).
+- **Check.** For a list of models, look up each one's base (`TenantOwnedModel` or `AppendOnlyTenantModel`) before filtering, and write one test per base where only that model has a row.
 
 ## 4. Adding a lesson
 

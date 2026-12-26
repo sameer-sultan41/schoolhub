@@ -26,9 +26,9 @@ class StaffManagementAPITestCase(_BaseAPITestCase):
         super().setUp()
         with tenant_context(self.tenant.id):
             self.staff = StaffFactory(tenant=self.tenant, campus=self.campus)
-        # The nested route resolves its parent under `/staff`' own key as well as its
-        # own (`_NestedUnderStaffMixin.get_staff`).
-        self.allow("staff.staff.view")
+        # The view and create keys reach only the caller's own record; a colleague's also takes
+        # `/staff`' own key and a manager's one (`_StaffRecordMixin.reachable_staff`).
+        self.allow("staff.staff.view", "staff.qualification.verify")
 
 
 class QualificationTests(StaffManagementAPITestCase):
@@ -49,7 +49,7 @@ class QualificationTests(StaffManagementAPITestCase):
         self.assertIn(create_response.json()["data"]["id"], ids)
 
     def test_a_year_awarded_in_the_future_is_rejected(self) -> None:
-        self.allow("staff.qualification.create")
+        self.allow("staff.qualification.create", "staff.qualification.view")
 
         response = self.client.post(
             f"/api/v1/staff/{self.staff.pk}/qualifications",
@@ -62,7 +62,7 @@ class QualificationTests(StaffManagementAPITestCase):
 
     def test_a_year_awarded_in_the_past_is_accepted(self) -> None:
         """Positive control: the rejection above is about the future, not about the field."""
-        self.allow("staff.qualification.create")
+        self.allow("staff.qualification.create", "staff.qualification.view")
 
         response = self.client.post(
             f"/api/v1/staff/{self.staff.pk}/qualifications",
@@ -111,10 +111,13 @@ class QualificationTests(StaffManagementAPITestCase):
         self.assertEqual(second.status_code, status.HTTP_409_CONFLICT)
 
     def test_attaching_a_qualification_document_with_a_wrong_purpose_file_is_rejected(self) -> None:
-        self.allow("staff.qualification.create")
+        self.allow("staff.qualification.create", "staff.qualification.view")
         with tenant_context(self.tenant.id):
             wrong_purpose_file = FileFactory(
-                tenant=self.tenant, purpose="staff.document", status=FileStatus.READY
+                tenant=self.tenant,
+                purpose="staff.document",
+                status=FileStatus.READY,
+                created_by=self.user.pk,
             )
 
         response = self.client.post(
@@ -130,10 +133,13 @@ class QualificationTests(StaffManagementAPITestCase):
         self.assertEqual(response.status_code, status.HTTP_422_UNPROCESSABLE_ENTITY)
 
     def test_attaching_a_qualification_document_with_an_unconfirmed_file_is_rejected(self) -> None:
-        self.allow("staff.qualification.create")
+        self.allow("staff.qualification.create", "staff.qualification.view")
         with tenant_context(self.tenant.id):
             pending_file = FileFactory(
-                tenant=self.tenant, purpose="staff.qualification", status=FileStatus.PENDING
+                tenant=self.tenant,
+                purpose="staff.qualification",
+                status=FileStatus.PENDING,
+                created_by=self.user.pk,
             )
 
         response = self.client.post(
@@ -152,10 +158,13 @@ class QualificationTests(StaffManagementAPITestCase):
         self,
     ) -> None:
         """Positive control: the rejections above are about purpose/status, not the field."""
-        self.allow("staff.qualification.create")
+        self.allow("staff.qualification.create", "staff.qualification.view")
         with tenant_context(self.tenant.id):
             ready_file = FileFactory(
-                tenant=self.tenant, purpose="staff.qualification", status=FileStatus.READY
+                tenant=self.tenant,
+                purpose="staff.qualification",
+                status=FileStatus.READY,
+                created_by=self.user.pk,
             )
 
         response = self.client.post(

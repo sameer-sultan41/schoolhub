@@ -66,6 +66,29 @@ export interface paths {
         patch: operations["academic_sessions_partial_update"];
         trace?: never;
     };
+    "/api/v1/academic-sessions/{id}/close-readiness": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What is unfinished before an academic session closes
+         * @description Academic sessions and their lifecycle (module doc §5.4, §7).
+         *
+         *     No destroy: §16 exposes no DELETE and §4 grants no delete key. A session that
+         *     should no longer be used is closed, which keeps its history addressable.
+         */
+        get: operations["academic_sessions_close_readiness_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/academic-sessions/{id}:activate": {
         parameters: {
             query?: never;
@@ -1746,6 +1769,28 @@ export interface paths {
          *     that is the whole reason it exists as a row rather than as a direct update.
          */
         post: operations["attendance_corrections_:reject_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/attendance-report-exports/{id}:download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get a signed link to the file of your own finished job
+         * @description `POST /attendance-report-exports/{job_id}:download`.
+         *
+         *     Under the view key: a read too large to return inline queues the same job as an export.
+         */
+        post: operations["attendance_report_exports_:download_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4737,6 +4782,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/exam-report-exports/{id}:download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get a signed link to the file of your own finished job
+         * @description `POST /exam-report-exports/{job_id}:download`.
+         *
+         *     Under the view key: a read too large to return inline queues the same job as an export.
+         */
+        post: operations["exam_report_exports_:download_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/exam-schedules": {
         parameters: {
             query?: never;
@@ -6726,6 +6793,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/hr-report-exports/{id}:download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get a signed link to the file of your own finished job
+         * @description `POST /hr-report-exports/{job_id}:download`.
+         *
+         *     Under the view key: a read too large to return inline queues the same job as an export.
+         */
+        post: operations["hr_report_exports_:download_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/hr-reports/{kind}": {
         parameters: {
             query?: never;
@@ -6876,6 +6965,26 @@ export interface paths {
          *     ``scope_read_exempt_actions`` lists any action with no read requirement.
          */
         patch: operations["hr_settings_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/id-card-batches/{id}:download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get a signed link to the file of your own finished job
+         * @description `POST /id-card-batches/{job_id}:download`.
+         */
+        post: operations["id_card_batches_:download_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/id-cards:generate": {
@@ -9627,6 +9736,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/my-notices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The published notices sent to the caller, staff or family. */
+        get: operations["my_notices_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/my-notices/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The published notices sent to the caller, staff or family. */
+        get: operations["my_notices_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/navigation-menus": {
         parameters: {
             query?: never;
@@ -10561,7 +10704,7 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Edit a school's name and contact; its slug only while provisioning
+         * Edit a school's details; its slug only while provisioning
          * @description `GET/PATCH /platform/tenants/{tenant_pk}` and its lifecycle colon-actions.
          */
         patch: operations["platform_tenants_partial_update"];
@@ -12070,6 +12213,26 @@ export interface paths {
          *     every short section in `error.meta.sections`.
          */
         post: operations["question_banks_:assemble_paper_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/question-papers/{id}:download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get a signed link to the file of your own finished job
+         * @description `POST /question-papers/{job_id}:download`.
+         */
+        post: operations["question_papers_:download_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -14094,12 +14257,32 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Top-level access for `DELETE /staff-documents/{id}` and `:verify`. */
+        /** @description Top-level access for `DELETE /staff-documents/{id}`, `:verify` and `:download`. */
         get: operations["staff_documents_retrieve"];
         put?: never;
         post?: never;
-        /** @description Top-level access for `DELETE /staff-documents/{id}` and `:verify`. */
+        /** @description Top-level access for `DELETE /staff-documents/{id}`, `:verify` and `:download`. */
         delete: operations["staff_documents_destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/staff-documents/{id}:download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get a signed download URL for a staff document
+         * @description Top-level access for `DELETE /staff-documents/{id}`, `:verify` and `:download`.
+         */
+        post: operations["staff_documents_:download_create"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -14116,7 +14299,7 @@ export interface paths {
         put?: never;
         /**
          * Verify or reject a staff document
-         * @description Top-level access for `DELETE /staff-documents/{id}` and `:verify`.
+         * @description Top-level access for `DELETE /staff-documents/{id}`, `:verify` and `:download`.
          */
         post: operations["staff_documents_:verify_create"];
         delete?: never;
@@ -14139,6 +14322,26 @@ export interface paths {
          * @description `POST /staff-exports` -> `202` + job.
          */
         post: operations["staff_exports_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/staff-exports/{id}:download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get a signed link to the file of your own finished job
+         * @description `POST /staff-exports/{job_id}:download`.
+         */
+        post: operations["staff_exports_:download_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -14418,15 +14621,35 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Top-level access for `PATCH /staff-qualifications/{id}` and `:verify`. */
+        /** @description Top-level access for `PATCH /staff-qualifications/{id}`, `:verify`, `:download`. */
         get: operations["staff_qualifications_retrieve"];
         put?: never;
         post?: never;
         delete?: never;
         options?: never;
         head?: never;
-        /** @description Top-level access for `PATCH /staff-qualifications/{id}` and `:verify`. */
+        /** @description Top-level access for `PATCH /staff-qualifications/{id}`, `:verify`, `:download`. */
         patch: operations["staff_qualifications_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/staff-qualifications/{id}:download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get a signed download URL for a staff qualification's certificate
+         * @description Top-level access for `PATCH /staff-qualifications/{id}`, `:verify`, `:download`.
+         */
+        post: operations["staff_qualifications_:download_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/staff-qualifications/{id}:verify": {
@@ -14440,7 +14663,7 @@ export interface paths {
         put?: never;
         /**
          * Verify or reject a staff qualification
-         * @description Top-level access for `PATCH /staff-qualifications/{id}` and `:verify`.
+         * @description Top-level access for `PATCH /staff-qualifications/{id}`, `:verify`, `:download`.
          */
         post: operations["staff_qualifications_:verify_create"];
         delete?: never;
@@ -15362,6 +15585,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/student-exports/{id}:download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get a signed link to the file of your own finished job
+         * @description `POST /student-exports/{job_id}:download`.
+         */
+        post: operations["student_exports_:download_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/student-guardians/{id}": {
         parameters: {
             query?: never;
@@ -15511,6 +15754,36 @@ export interface paths {
          *     dedicated `create_batch` handler below.
          */
         get: operations["student_promotions_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/student-promotions/{id}/execute-readiness": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What is unfinished before a batch executes
+         * @description `/student-promotions` — the batch resource (§16).
+         *
+         *     Every `{id}` on this prefix is a **batch id**. That was not true before: GET
+         *     and PATCH resolved a decision-row id while the colon-actions resolved a batch
+         *     id, so one path prefix carried two id spaces and a client could not tell
+         *     which it held. Decisions are now a sub-resource keyed by student, which is
+         *     also the shape §16 describes.
+         *
+         *     A batch has no table — it is aggregated from its rows (see
+         *     `PromotionBatchSerializer`), so this list is read-only and `create` is the
+         *     dedicated `create_batch` handler below.
+         */
+        get: operations["student_promotions_execute_readiness_retrieve"];
         put?: never;
         post?: never;
         delete?: never;
@@ -18176,6 +18449,14 @@ export interface components {
          * @enum {string}
          */
         AcademicSessionStatusEnum: "planned" | "active" | "closed" | "archived";
+        /** @description Input for a year-end step: ``:close`` here, and ``:execute`` on a promotion batch. */
+        AcknowledgeUnfinished: {
+            /**
+             * @description Continue although work is unfinished. Without it, unfinished work is a 422.
+             * @default false
+             */
+            acknowledge_unfinished: boolean;
+        };
         /**
          * @description * `active` - Active
          *     * `inactive` - Inactive
@@ -24441,13 +24722,19 @@ export interface components {
          *     * `academic_session` - Academic session and terms
          *     * `classes` - Classes and sections
          *     * `subjects` - Subjects
+         *     * `curriculum` - Curriculum
+         *     * `grading_scale` - Grading scale
+         *     * `periods` - Timetable periods
+         *     * `fee_heads` - Fee heads
          *     * `fee_structures` - Fee structures
+         *     * `leave_types` - Leave types
          *     * `staff_invites` - Staff invitations
          *     * `students` - Students
+         *     * `guardians` - Parents and guardians
          *     * `go_live` - Go live
          * @enum {string}
          */
-        OnboardingStepKeyEnum: "profile" | "campuses" | "academic_session" | "classes" | "subjects" | "fee_structures" | "staff_invites" | "students" | "go_live";
+        OnboardingStepKeyEnum: "profile" | "campuses" | "academic_session" | "classes" | "subjects" | "curriculum" | "grading_scale" | "periods" | "fee_heads" | "fee_structures" | "leave_types" | "staff_invites" | "students" | "guardians" | "go_live";
         /** @description Every value but `billed_tax` is net of tax. */
         OrderMatch: {
             lines: components["schemas"]["OrderMatchLine"][];
@@ -25446,6 +25733,16 @@ export interface components {
                     page_size?: number;
                     total_count?: number;
                     total_pages?: number;
+                };
+            };
+        };
+        PaginatedPortalNoticeList: {
+            data?: components["schemas"]["PortalNotice"][];
+            meta?: {
+                pagination?: {
+                    next_cursor?: string | null;
+                    previous_cursor?: string | null;
+                    page_size?: number;
                 };
             };
         };
@@ -27853,6 +28150,7 @@ export interface components {
             branding?: unknown;
             timezone?: string;
             locale?: string;
+            /** @description ISO 4217. Fixed (422) once the school has recorded amounts. */
             currency?: string;
         };
         PatchedSection: {
@@ -28168,7 +28466,10 @@ export interface components {
             /** Format: date-time */
             readonly updated_at?: string;
         };
-        /** @description `PATCH`: any subset. The service refuses a slug change after `:provision`. */
+        /**
+         * @description `PATCH`: any subset. The service refuses a slug change after `:provision`, and a currency
+         *     change once the school has recorded amounts.
+         */
         PatchedTenantUpdate: {
             name?: string;
             slug?: string;
@@ -28176,6 +28477,9 @@ export interface components {
             /** Format: email */
             contact_email?: string;
             contact_phone?: string;
+            timezone?: string;
+            /** @description ISO 4217. Fixed (422) once the school has recorded amounts. */
+            currency?: string;
         };
         PatchedTerm: {
             /** Format: uuid */
@@ -28653,7 +28957,7 @@ export interface components {
          *
          *     The staff shape also carries `audience_filter` (a custom audience's user ids),
          *     `approved_by`, `status` and `show_on_website`, none of which a recipient may read.
-         *     `acknowledged_at` is the caller's own, annotated by `NoticeViewSet.get_queryset`
+         *     `acknowledged_at` is the caller's own, annotated by `received_notices`
          *     so a page costs one query rather than one per row.
          */
         PortalNotice: {
@@ -28897,9 +29201,10 @@ export interface components {
          *     * `retained` - Retained
          *     * `promoted_on_trial` - Promoted on trial
          *     * `graduated` - Graduated
+         *     * `undecided` - Undecided
          * @enum {string}
          */
-        PromotionDecisionEnum: "promoted" | "retained" | "promoted_on_trial" | "graduated";
+        PromotionDecisionEnum: "promoted" | "retained" | "promoted_on_trial" | "graduated" | "undecided";
         /**
          * @description * `draft` - Draft
          *     * `pending_approval` - Pending approval
@@ -32714,6 +33019,10 @@ export interface components {
              */
             contact_email: string;
             contact_phone?: string;
+            /** @description IANA name. Asked for: no country is assumed. */
+            timezone: string;
+            /** @description ISO 4217. Fixed once the school has recorded amounts. */
+            currency: string;
         };
         TenantFeatureOverride: {
             /** Format: uuid */
@@ -33246,6 +33555,25 @@ export interface components {
          * @enum {string}
          */
         TripShiftEnum: "morning" | "afternoon";
+        /**
+         * @description * `session_not_ended` - The session has not ended
+         *     * `unpublished_results` - Exams with unpublished results
+         *     * `pending_promotions` - Promotion batches not executed
+         *     * `students_not_promoted` - Students still enrolled in the session
+         * @enum {string}
+         */
+        UnfinishedCodeEnum: "session_not_ended" | "unpublished_results" | "pending_promotions" | "students_not_promoted";
+        UnfinishedWork: {
+            code: components["schemas"]["UnfinishedCodeEnum"];
+            count: number;
+            /** @description The first few exams or classes; `count` is the total. */
+            names: string[];
+            /**
+             * Format: date
+             * @description The session's last day, for `session_not_ended` only.
+             */
+            ends_on: string | null;
+        };
         UnreadCount: {
             unread: number;
         };
@@ -33656,6 +33984,10 @@ export interface components {
             /** Format: date */
             year_end: string;
         };
+        /** @description What is unfinished before a year-end step. Empty means it needs no acknowledgement. */
+        YearEndReadiness: {
+            unfinished: components["schemas"]["UnfinishedWork"][];
+        };
     };
     responses: never;
     parameters: never;
@@ -33804,6 +34136,27 @@ export interface operations {
             };
         };
     };
+    academic_sessions_close_readiness_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["YearEndReadiness"];
+                };
+            };
+        };
+    };
     "academic_sessions_:activate_create": {
         parameters: {
             query?: never;
@@ -33868,7 +34221,13 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AcknowledgeUnfinished"];
+                "application/x-www-form-urlencoded": components["schemas"]["AcknowledgeUnfinished"];
+                "multipart/form-data": components["schemas"]["AcknowledgeUnfinished"];
+            };
+        };
         responses: {
             200: {
                 headers: {
@@ -33880,6 +34239,13 @@ export interface operations {
             };
             /** @description Not active */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unfinished work that was not acknowledged */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -35904,6 +36270,34 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["AttendanceCorrection"];
                 };
+            };
+        };
+    };
+    "attendance_report_exports_:download_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttachmentDownload"];
+                };
+            };
+            /** @description conflict: the job has not succeeded. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -39396,6 +39790,34 @@ export interface operations {
             };
         };
     };
+    "exam_report_exports_:download_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttachmentDownload"];
+                };
+            };
+            /** @description conflict: the job has not succeeded. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     exam_schedules_list: {
         parameters: {
             query?: {
@@ -42853,6 +43275,34 @@ export interface operations {
             };
         };
     };
+    "hr_report_exports_:download_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttachmentDownload"];
+                };
+            };
+            /** @description conflict: the job has not succeeded. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     hr_reports_retrieve: {
         parameters: {
             query?: {
@@ -42992,6 +43442,34 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HrSettings"];
                 };
+            };
+        };
+    };
+    "id_card_batches_:download_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttachmentDownload"];
+                };
+            };
+            /** @description conflict: the job has not succeeded. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -46569,6 +47047,58 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PaginatedMyCertificateOptionList"];
+                };
+            };
+        };
+    };
+    my_notices_list: {
+        parameters: {
+            query?: {
+                /** @description The pagination cursor value. */
+                cursor?: string;
+                notice_type?: string;
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                requires_acknowledgment?: boolean;
+                /** @description A search term. */
+                search?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedPortalNoticeList"];
+                };
+            };
+        };
+    };
+    my_notices_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this notice. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalNotice"];
                 };
             };
         };
@@ -50999,6 +51529,34 @@ export interface operations {
             };
         };
     };
+    "question_papers_:download_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttachmentDownload"];
+                };
+            };
+            /** @description conflict: the job has not succeeded. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     receipts_list: {
         parameters: {
             query?: {
@@ -53452,6 +54010,27 @@ export interface operations {
             };
         };
     };
+    "staff_documents_:download_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttachmentDownload"];
+                };
+            };
+        };
+    };
     "staff_documents_:verify_create": {
         parameters: {
             query?: never;
@@ -53497,6 +54076,34 @@ export interface operations {
         responses: {
             /** @description {'data': {'job_id': str, 'status': 'queued'}} */
             202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "staff_exports_:download_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttachmentDownload"];
+                };
+            };
+            /** @description conflict: the job has not succeeded. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -53897,6 +54504,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StaffQualification"];
+                };
+            };
+        };
+    };
+    "staff_qualifications_:download_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttachmentDownload"];
                 };
             };
         };
@@ -55615,6 +56243,34 @@ export interface operations {
             };
         };
     };
+    "student_exports_:download_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttachmentDownload"];
+                };
+            };
+            /** @description conflict: the job has not succeeded. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     student_guardians_retrieve: {
         parameters: {
             query?: never;
@@ -55731,8 +56387,9 @@ export interface operations {
                  *     * `retained` - Retained
                  *     * `promoted_on_trial` - Promoted on trial
                  *     * `graduated` - Graduated
+                 *     * `undecided` - Undecided
                  */
-                decision?: "graduated" | "promoted" | "promoted_on_trial" | "retained";
+                decision?: "graduated" | "promoted" | "promoted_on_trial" | "retained" | "undecided";
                 from_academic_session_id?: string;
                 from_class_id?: string;
                 /** @description Which field to use when ordering the results. */
@@ -55844,6 +56501,27 @@ export interface operations {
             };
         };
     };
+    student_promotions_execute_readiness_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["YearEndReadiness"];
+                };
+            };
+        };
+    };
     "student_promotions_:approve_create": {
         parameters: {
             query?: never;
@@ -55874,10 +56552,23 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AcknowledgeUnfinished"];
+                "application/x-www-form-urlencoded": components["schemas"]["AcknowledgeUnfinished"];
+                "multipart/form-data": components["schemas"]["AcknowledgeUnfinished"];
+            };
+        };
         responses: {
             /** @description {'data': {'job_id': str, 'status': 'queued'}}. Poll GET /jobs/{id}; the per-student execution report is the finished job's `result`. */
             202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unfinished work that was not acknowledged */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -34,6 +34,8 @@ REPORT_EXPORT = registry.register(
         "application/pdf",
     },
     max_size_bytes=50 * MEGABYTE,
+    # Signed only by `/attendance-report-exports/{job_id}:download`, for the requester.
+    module_gated=True,
 )
 
 # The historical-attendance import §9 describes. Client-uploaded, unlike the
@@ -47,4 +49,6 @@ ATTENDANCE_IMPORT = registry.register(
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     },
     max_size_bytes=10 * MEGABYTE,
+    # Read by the import only; nothing serves it back.
+    module_gated=True,
 )

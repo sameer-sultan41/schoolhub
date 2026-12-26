@@ -88,7 +88,6 @@ describe("profile section", () => {
       expect(settings.updateSchoolSettings).toHaveBeenCalledWith({
         name: "City School North",
         branding: { primary_color: "#123ABC" },
-        timezone: "Asia/Karachi",
         currency: "USD",
       });
     });
