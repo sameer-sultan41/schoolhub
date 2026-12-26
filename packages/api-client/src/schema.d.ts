@@ -29999,6 +29999,14 @@ export interface components {
          * @enum {string}
          */
         QualificationTypeEnum: "degree" | "diploma" | "certification" | "training" | "license";
+        QualificationVerify: {
+            decision: components["schemas"]["DocumentVerificationDecisionEnum"];
+            /**
+             * Format: date-time
+             * @description The record's `updated_at` as the user saw it; 409 when it changed since.
+             */
+            updated_at: string;
+        };
         /**
          * @description `questions` — §5.8, with §7.2's approval gate on the wire.
          *
@@ -54541,9 +54549,9 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["VerifyRequest"];
-                "application/x-www-form-urlencoded": components["schemas"]["VerifyRequest"];
-                "multipart/form-data": components["schemas"]["VerifyRequest"];
+                "application/json": components["schemas"]["QualificationVerify"];
+                "application/x-www-form-urlencoded": components["schemas"]["QualificationVerify"];
+                "multipart/form-data": components["schemas"]["QualificationVerify"];
             };
         };
         responses: {
@@ -54555,7 +54563,7 @@ export interface operations {
                     "application/json": components["schemas"]["StaffQualification"];
                 };
             };
-            /** @description Already decided */
+            /** @description Already decided, or changed since the user opened it */
             409: {
                 headers: {
                     [name: string]: unknown;

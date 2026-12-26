@@ -16,7 +16,7 @@ from rest_framework import serializers
 
 from apps.staff_management import uploads
 from apps.staff_management.models import StaffQualification
-from apps.staff_management.serializers import READ_ONLY_FIELDS, _fk
+from apps.staff_management.serializers import READ_ONLY_FIELDS, VerifyRequestSerializer, _fk
 from apps.staff_management.staff_qualifications.services import assert_year_not_future
 from core.files.models import File
 from core.files.services import assert_file_usable
@@ -44,8 +44,8 @@ class StaffQualificationSerializer(serializers.ModelSerializer):
             "created_at",
             "updated_at",
         )
-        # verification_status/verified_by/verified_at move only through the
-        # :verify colon-action — never a plain PATCH.
+        # Never taken from a body: `:verify` sets them, and an edit that changes a decided
+        # record clears them (ADR-0069).
         read_only_fields = (
             *READ_ONLY_FIELDS,
             "verification_status",
@@ -70,3 +70,9 @@ class StaffQualificationSerializer(serializers.ModelSerializer):
                 field="document_file_id",
             )
         return value
+
+
+class QualificationVerifySerializer(VerifyRequestSerializer):
+    updated_at = serializers.DateTimeField(
+        help_text="The record's `updated_at` as the user saw it; 409 when it changed since."
+    )

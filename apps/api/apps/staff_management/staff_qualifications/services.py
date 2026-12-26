@@ -8,16 +8,18 @@ verify-with-lock helper shared with ``staff_documents``'s ``verify_document``).
 
 from __future__ import annotations
 
+import datetime
 import uuid
+from typing import Any
 
 from django.db import transaction
 from django.utils import timezone
 
 from apps.staff_management import uploads
-from apps.staff_management.models import Staff, StaffQualification
+from apps.staff_management.models import Staff, StaffQualification, VerificationStatus
 from apps.staff_management.services import _verify_record
-from core.api.exceptions import DomainRuleViolation
-from core.files.services import assert_file_usable
+from core.api.exceptions import Conflict, DomainRuleViolation
+from core.files.services import assert_file_usable, servable_file
 
 
 def assert_year_not_future(year_awarded: int) -> None:
@@ -64,9 +66,47 @@ def add_staff_qualification(
     )
 
 
-def verify_qualification(
-    *, qualification: StaffQualification, decision: str, actor_id: uuid.UUID
+def update_qualification(
+    *, locked: StaffQualification, changes: dict[str, Any], actor_id: uuid.UUID
 ) -> StaffQualification:
+    """Apply an edit to a row the caller locked.
+
+    A decision covers what the verifier saw, so changing any stored value returns a decided
+    record to pending; a save that changes nothing leaves the decision alone (ADR-0069).
+    """
+    if all(getattr(locked, field) == value for field, value in changes.items()):
+        return locked
+    for field, value in changes.items():
+        setattr(locked, field, value)
+    locked.verification_status = VerificationStatus.PENDING
+    locked.verified_by = None
+    locked.verified_at = None
+    locked.updated_by = actor_id
+    locked.save()
+    return locked
+
+
+def verify_qualification(
+    *,
+    qualification: StaffQualification,
+    decision: str,
+    seen: datetime.datetime,
+    actor_id: uuid.UUID,
+) -> StaffQualification:
+    """``seen`` is the record's ``updated_at`` as the verifier saw it (ADR-0051)."""
+
+    def check(locked: StaffQualification) -> None:
+        if locked.updated_at != seen:
+            raise Conflict("This record changed since you opened it. Reload it and check again.")
+        if decision == VerificationStatus.VERIFIED and servable_file(locked.document_file) is None:
+            raise DomainRuleViolation(
+                {"document_file_id": "Attach the certificate before verifying this qualification."}
+            )
+
     return _verify_record(
-        instance=qualification, decision=decision, actor_id=actor_id, label="qualification"
+        instance=qualification,
+        decision=decision,
+        actor_id=actor_id,
+        label="qualification",
+        check=check,
     )
