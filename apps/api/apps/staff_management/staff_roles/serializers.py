@@ -42,8 +42,7 @@ class AssignableRoleSerializer(serializers.ModelSerializer):
     """A role this school may give its staff, and what this caller may do with it."""
 
     grantable_scopes = serializers.SerializerMethodField(
-        help_text="The scopes the caller may give this role at; empty when they lack one of its "
-        "permissions."
+        help_text="The scopes the caller may give this role at; empty when they may not give it."
     )
 
     class Meta:
@@ -55,9 +54,7 @@ class AssignableRoleSerializer(serializers.ModelSerializer):
         serializers.ListField(child=serializers.ChoiceField(choices=AssignableScope.choices))
     )
     def get_grantable_scopes(self, role: Role) -> list[str]:
-        # Read from the viewset's prefetch.
-        keys = [permission.key for permission in role.permissions.all()]
-        return [scope.value for scope in grantable_scopes(self.context["request"].user, keys)]
+        return [scope.value for scope in grantable_scopes(self.context["request"].user, role)]
 
 
 class StaffRoleSerializer(serializers.ModelSerializer):

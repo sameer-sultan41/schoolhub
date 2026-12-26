@@ -16,7 +16,7 @@ exit reasons.
 
 1. **Every assignment names its scope:** `all`, `campus` (with a campus) or `assigned`. The API has
    no default. `own` belongs to the portal roles and is not offered.
-2. **Nobody gives, changes or removes more than they hold.** The caller must hold every key of the
+2. **Nobody gives, changes or removes more than they hold,** apart from rule 3. The caller must hold every key of the
    role at `all`, or, for a `campus` assignment, at that campus. `assigned` needs `all`, because
    what is assigned to the holder can be at any campus. Changing an assignment checks the old scope
    and the new one, so HR staff cannot strip an owner.
@@ -26,10 +26,17 @@ exit reasons.
    staff record's email. So the staff record shows `login_email` to whoever manages it, and the
    dashboard warns when the two differ. Refusing the role instead would lock out everyone whose
    contact address changed after they joined, as nothing changes a login address yet.
-3. **There is no exception for ordinary roles such as `teacher`.** `:invite` already refused them
-   under this rule, so an exception would widen access. With the default grants, only
-   `school_owner` can give `teacher` or `class_teacher`: `school_admin` lacks 8 and 3 of their keys
-   (for example `attendance.student-attendance.mark`), `hr_staff` 24 and 16.
+3. **One exception: `school_admin` and `hr_staff` may give, change and remove `teacher` and
+   `class_teacher`** without holding their keys (they lack 8 and 3, and 24 and 16). Schools hire
+   teachers through the office, and otherwise only the owner could. The user decided this on
+   2026-12-26. `DELEGATED_ROLES` and `DELEGATING_ROLES` in `core/rbac/role_assignments.py` name the
+   roles, and the exception is limited:
+   - only between the shared default roles, whose keys no school can change. A school's own role
+     with the same slug is not matched, on either side;
+   - never for oneself, which would raise one's own access;
+   - only as far as the office role itself reaches: at one campus, that campus only, and at
+     `assigned`, nothing;
+   - the same rule decides whether a pending account's invitation may go to a corrected address.
 4. **No scope is suggested for a role.** `assigned` fits a teacher, but the class, section, subject,
    campus and session lists, and others, are empty at that scope today (`docs/deferred-work.md`).
    The dashboard pre-selects `all` and says what `assigned` leaves out.
@@ -49,9 +56,8 @@ exit reasons.
 
 - **A new key, `staff.role.assign`.** `:invite` already gives roles under `staff.staff.update`. Two
   keys for one power would let a school grant one and forget the other.
-- **A list of ordinary roles exempt from rule 2.** It would let a school admin hire teachers alone,
-  but it lets a holder of `staff.staff.update` create a login that enters marks they cannot enter
-  themselves. That is a product decision and has not been made.
+- **Giving `school_admin` and `hr_staff` the missing keys.** They could then mark registers and
+  enter marks themselves, which nobody asked for.
 - **`PUT` of the whole role set.** A stale screen would drop a role someone else had just added.
 - **Routes keyed by user (`/users/{id}/roles`).** They would bypass the staff record's campus scope.
 - **Leaving personal fields out of the response.** It breaks the generated type, and a client could
@@ -64,6 +70,8 @@ exit reasons.
 - Someone who manages one campus and names another campus's id gets 403, and an unknown id 400, so
   the two can be told apart. Campus ids are random UUIDs and the campus list is not confidential
   within a school, so this is accepted.
+- An admin or HR user can create a login that marks registers and enters marks. Every give, change
+  and removal is audited with who did it.
 - A role with no permissions can be given by anyone who manages the staff member, at any scope. If
   permissions are added to it later, those assignments already stand.
 - A role change takes effect on the holder's next request: row saves and deletes evict the caches.

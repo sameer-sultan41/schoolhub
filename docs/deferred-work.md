@@ -630,9 +630,6 @@ either this file or `project-status.md`.
     invited from the sheet can sign in but holds no role until one is assigned through the API
     (`POST /staff/{id}/roles`, ADR-0061). The dashboard half is the PR stacked on that one.
   - **What the staff roles PR (ADR-0061) left out.**
-    - **A school admin or HR staff member cannot give the teacher roles.** They lack keys
-      `teacher` and `class_teacher` hold, and nobody gives more than they hold, so only a
-      `school_owner` can. Exempting a named list of ordinary roles is the user's decision.
     - **Every staff member can read every staff document.** `staff.document.view` is granted to all
       staff, at the scope of their role, while staff-management.md §11 keeps sensitive documents to
       the person, HR, the principal and the owner. `custom_fields` is not masked either.

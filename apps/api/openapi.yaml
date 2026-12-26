@@ -35564,7 +35564,7 @@ components:
             $ref: '#/components/schemas/AssignableScopeEnum'
           readOnly: true
           description: The scopes the caller may give this role at; empty when they
-            lack one of its permissions.
+            may not give it.
       required:
       - description
       - grantable_scopes

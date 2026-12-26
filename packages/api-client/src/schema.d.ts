@@ -16959,7 +16959,7 @@ export interface components {
             readonly slug: string;
             readonly name: string;
             readonly description: string;
-            /** @description The scopes the caller may give this role at; empty when they lack one of its permissions. */
+            /** @description The scopes the caller may give this role at; empty when they may not give it. */
             readonly grantable_scopes: components["schemas"]["AssignableScopeEnum"][];
         };
         /**

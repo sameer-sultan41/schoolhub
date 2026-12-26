@@ -20,6 +20,12 @@ from core.rbac.models import RecordScope, Role, User, UserRole
 from core.rbac.permissions import RbacUser, ScopeGrants, scope_grants
 from core.rbac.roles import SCHOOL_OWNER
 
+#: Shared default roles that a holder of one of `DELEGATING_ROLES` may give, change and take away
+#: without holding their keys (ADR-0061): schools hire teachers through their office. Neither may
+#: ever manage staff records, or its holder could hand it on.
+DELEGATED_ROLES = ("teacher", "class_teacher")
+DELEGATING_ROLES = ("school_admin", "hr_staff")
+
 
 class AssignableScope(models.TextChoices):
     """The record scopes a school may give a staff role at; `own` is the portal's."""
@@ -62,13 +68,15 @@ def live_assignments(user: User) -> QuerySet[UserRole]:
     ).select_related("role")
 
 
-def grantable_scopes(actor: RbacUser, keys: Collection[str]) -> list[AssignableScope]:
-    """The scopes at which ``actor`` may give a role holding ``keys``.
+def grantable_scopes(actor: RbacUser, role: Role) -> list[AssignableScope]:
+    """The scopes at which ``actor`` may give ``role`` to somebody else.
 
-    `campus` alone means only at a campus every one of the keys reaches.
+    `campus` alone means only at a campus the actor's own reach covers.
     """
+    keys = _role_keys(role)
     grants = scope_grants(actor)
-    if _covers(grants, keys, RecordScope.ALL, None):
+    delegated = _delegated_reach(actor, role)
+    if _covers(grants, keys, RecordScope.ALL, None) or (RecordScope.ALL, None) in delegated:
         return list(AssignableScope)
     campuses = {
         ref
@@ -76,18 +84,20 @@ def grantable_scopes(actor: RbacUser, keys: Collection[str]) -> list[AssignableS
         for ref in grants.get(key, {}).get(RecordScope.CAMPUS, ())
         if ref is not None
     }
-    if any(_covers(grants, keys, RecordScope.CAMPUS, campus) for campus in campuses):
+    if delegated or any(_covers(grants, keys, RecordScope.CAMPUS, ref) for ref in campuses):
         return [AssignableScope.CAMPUS]
     return []
 
 
 def may_manage(assignment: UserRole, *, actor: RbacUser) -> bool:
-    """Whether ``actor`` could give this role at the scope it is held at, so may take it away.
-
-    Reads `role.permissions` from a prefetch when there is one.
-    """
-    keys = [permission.key for permission in assignment.role.permissions.all()]
-    return _covers(scope_grants(actor), keys, assignment.scope, assignment.scope_ref)
+    """Whether ``actor`` could give this role at the scope it is held at, so may take it away."""
+    return _may_grant(
+        actor,
+        assignment.role,
+        assignment.scope,
+        assignment.scope_ref,
+        holder_id=assignment.user_id,
+    )
 
 
 @transaction.atomic
@@ -112,7 +122,7 @@ def assign_role(
         raise DomainRuleViolation({role_field: "This role does not exist for your school."})
     if role.is_restricted_principal:
         raise PermissionDenied("A student or guardian role can't be given to a staff member.")
-    _assert_may_grant(actor, role, scope, campus_id, verb="give")
+    _assert_may_grant(actor, role, scope, campus_id, holder_id=user.pk, verb="give")
     existing = _same_grant(user, role.pk, scope, campus_id).first()
     if existing is not None:
         if keep_existing:
@@ -136,7 +146,9 @@ def change_role_scope(
 ) -> UserRole:
     """Move an assignment to another scope. The actor must be able to give both the old and new."""
     for held_or_new in ((assignment.scope, assignment.scope_ref), (scope, campus_id)):
-        _assert_may_grant(actor, assignment.role, *held_or_new, verb="change")
+        _assert_may_grant(
+            actor, assignment.role, *held_or_new, holder_id=assignment.user_id, verb="change"
+        )
     if (assignment.scope, assignment.scope_ref) == (scope, campus_id):
         return assignment
     same = _same_grant(assignment.user, assignment.role_id, scope, campus_id)
@@ -153,7 +165,14 @@ def change_role_scope(
 @transaction.atomic
 def remove_role(assignment: UserRole, *, actor: RbacUser) -> None:
     """Take a role away. A hard delete, as an exit's is; the audit row keeps what it was."""
-    _assert_may_grant(actor, assignment.role, assignment.scope, assignment.scope_ref, verb="remove")
+    _assert_may_grant(
+        actor,
+        assignment.role,
+        assignment.scope,
+        assignment.scope_ref,
+        holder_id=assignment.user_id,
+        verb="remove",
+    )
     others = live_assignments(assignment.user).exclude(pk=assignment.pk)
     if actor and assignment.user_id == actor.pk and not others.exists():
         raise OwnLastRole()
@@ -207,12 +226,72 @@ def _covers(
     return True
 
 
+def _role_keys(role: Role) -> list[str]:
+    """Read from a prefetch when there is one."""
+    return [permission.key for permission in role.permissions.all()]
+
+
+def _delegated_reach(actor: RbacUser, role: Role) -> set[tuple[str, uuid.UUID | None]]:
+    """Where ``actor`` may give ``role`` without holding its keys: `(all, None)` or campuses.
+
+    Only between shared default roles (no tenant), whose keys no school can change: a school's
+    own role that reuses a slug neither gives this right nor is given by it. At `assigned` a
+    delegating role reaches nothing here. One query, and only for a delegated role.
+    """
+    if not (actor and actor.is_authenticated and _is_shared_default(role)):
+        return set()
+    if role.slug not in DELEGATED_ROLES:
+        return set()
+    held = live_assignments(actor).filter(
+        role__tenant__isnull=True,
+        role__is_default=True,
+        role__is_platform=False,
+        role__slug__in=DELEGATING_ROLES,
+    )
+    return {
+        (scope, ref)
+        for scope, ref in held.values_list("scope", "scope_ref")
+        if scope == RecordScope.ALL or (scope == RecordScope.CAMPUS and ref is not None)
+    }
+
+
+def _is_shared_default(role: Role) -> bool:
+    return role.tenant_id is None and role.is_default and not role.is_platform
+
+
+def _may_grant(
+    actor: RbacUser,
+    role: Role,
+    scope: str,
+    campus_id: uuid.UUID | None,
+    *,
+    holder_id: uuid.UUID,
+) -> bool:
+    """The one rule for giving, changing or taking away ``role``, held by ``holder_id``.
+
+    Nobody handles more than they hold themselves (lesson L42), except a delegated role, which
+    is never handled for oneself: that would be raising one's own access.
+    """
+    if _covers(scope_grants(actor), _role_keys(role), scope, campus_id):
+        return True
+    if actor is None or holder_id == actor.pk:
+        return False
+    reach = _delegated_reach(actor, role)
+    if (RecordScope.ALL, None) in reach:
+        return True
+    return scope == RecordScope.CAMPUS and (scope, campus_id) in reach
+
+
 def _assert_may_grant(
-    actor: RbacUser, role: Role, scope: str, campus_id: uuid.UUID | None, *, verb: str
+    actor: RbacUser,
+    role: Role,
+    scope: str,
+    campus_id: uuid.UUID | None,
+    *,
+    holder_id: uuid.UUID,
+    verb: str,
 ) -> None:
-    """Nobody gives, changes or takes away more than they hold themselves (lesson L42)."""
-    keys = role.permissions.values_list("key", flat=True)
-    if not _covers(scope_grants(actor), list(keys), scope, campus_id):
+    if not _may_grant(actor, role, scope, campus_id, holder_id=holder_id):
         raise PermissionDenied(f"You can't {verb} a role with permissions you don't hold yourself.")
 
 
