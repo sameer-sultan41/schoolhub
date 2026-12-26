@@ -13,10 +13,9 @@ outcome assertion (`InvalidLink`, first password kept), not by the wait.
 
 from __future__ import annotations
 
-import time
-from concurrent.futures import Future, ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor
 
-from django.db import connection, connections
+from django.db import connections
 from django.test import TransactionTestCase
 from django.utils import timezone
 from django.utils.encoding import force_bytes
@@ -37,32 +36,13 @@ from core.rbac.password_reset.services import confirm_password_reset
 from core.rbac.password_reset.tokens import reset_token_generator
 from core.rbac.tests.link_helpers import invited_user, without_app_eligibility_hooks
 from core.tenancy.context import tenant_atomic
-
-LOCK_WAIT_SECONDS = 10
-LOCK_POLL_SECONDS = 0.05
+from core.tenancy.tests.concurrency import LOCK_WAIT_SECONDS, LockWaitMixin
 
 
-class ConcurrentWriteTests(TransactionTestCase):
+class ConcurrentWriteTests(LockWaitMixin, TransactionTestCase):
     def setUp(self) -> None:
         super().setUp()
         self.tenant = TenantFactory()
-
-    def wait_until_blocked(self, contending: Future) -> None:
-        """Poll `pg_locks` until some backend waits on a lock, i.e. the contender is blocked.
-
-        It does not say which lock: a contender blocked on a plain UPDATE passes too, so a
-        test whose unlocked version would also wait needs its own outcome assertion.
-        """
-        deadline = time.monotonic() + LOCK_WAIT_SECONDS
-        while time.monotonic() < deadline:
-            with connection.cursor() as cursor:
-                cursor.execute("SELECT count(*) FROM pg_locks WHERE NOT granted")
-                (waiting,) = cursor.fetchone()
-            if waiting:
-                return
-            self.assertFalse(contending.done(), "the contending call returned without waiting")
-            time.sleep(LOCK_POLL_SECONDS)
-        self.fail("the contending call never waited on the row lock")
 
     def test_concurrent_invites_leave_one_pending_invitation(self) -> None:
         user = invited_user(self.tenant)

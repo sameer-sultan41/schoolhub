@@ -9,11 +9,10 @@ waits nor sees the first's uncommitted request, and both requests are stored.
 
 from __future__ import annotations
 
-import time
-from concurrent.futures import Future, ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal
 
-from django.db import connection, connections
+from django.db import connections
 from django.test import TransactionTestCase
 from django.utils import timezone
 
@@ -33,12 +32,10 @@ from apps.hr_leave.tests.factories import (
 )
 from core.api.exceptions import DomainRuleViolation
 from core.tenancy.context import tenant_atomic
-
-LOCK_WAIT_SECONDS = 10
-LOCK_POLL_SECONDS = 0.05
+from core.tenancy.tests.concurrency import LOCK_WAIT_SECONDS, LockWaitMixin
 
 
-class SubmissionLockTests(TransactionTestCase):
+class SubmissionLockTests(LockWaitMixin, TransactionTestCase):
     def setUp(self) -> None:
         super().setUp()
         self.tenant = TenantFactory()
@@ -74,19 +71,6 @@ class SubmissionLockTests(TransactionTestCase):
             on_behalf=False,
             today=self.tenant.local_date(),
         )
-
-    def wait_until_blocked(self, contending: Future) -> None:
-        """Poll `pg_locks` until some backend waits on a lock, i.e. the contender is blocked."""
-        deadline = time.monotonic() + LOCK_WAIT_SECONDS
-        while time.monotonic() < deadline:
-            with connection.cursor() as cursor:
-                cursor.execute("SELECT count(*) FROM pg_locks WHERE NOT granted")
-                (waiting,) = cursor.fetchone()
-            if waiting:
-                return
-            self.assertFalse(contending.done(), "the contender returned without waiting")
-            time.sleep(LOCK_POLL_SECONDS)
-        self.fail("the contending submission never waited on the staff lock")
 
     def test_concurrent_submissions_serialise(self) -> None:
         def contender() -> type[Exception] | None:

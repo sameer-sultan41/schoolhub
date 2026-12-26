@@ -4,16 +4,15 @@ from __future__ import annotations
 
 import csv
 import io
-import time
 import uuid
 import zipfile
-from concurrent.futures import Future, ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 from unittest import mock
 
 from django.apps import apps as django_apps
 from django.conf import settings
-from django.db import connection, connections, models
+from django.db import connections, models
 from django.test import SimpleTestCase, TransactionTestCase
 from django.utils import timezone
 from rest_framework import status
@@ -42,6 +41,7 @@ from core.jobs.models import BackgroundJob, JobStatus
 from core.tenancy.context import tenant_atomic, tenant_context
 from core.tenancy.models import Tenant, TenantStatus
 from core.tenancy.rls import tenant_owned_tables
+from core.tenancy.tests.concurrency import LOCK_WAIT_SECONDS, LockWaitMixin
 
 S = TenantStatus
 
@@ -443,11 +443,7 @@ class ExportTests(PlatformAPITestCase):
         self.assertIn("storage down", job.error)
 
 
-LOCK_WAIT_SECONDS = 10
-LOCK_POLL_SECONDS = 0.05
-
-
-class ConcurrentExportTests(TransactionTestCase):
+class ConcurrentExportTests(LockWaitMixin, TransactionTestCase):
     """Two `:export` calls at once: the school's row lock makes the second see the first's job."""
 
     def setUp(self) -> None:
@@ -459,18 +455,6 @@ class ConcurrentExportTests(TransactionTestCase):
             Tenant.objects.get(pk=self.tenant.pk), actor_id=uuid.uuid4()
         )
         return job.pk, created
-
-    def wait_until_blocked(self, contending: Future) -> None:
-        deadline = time.monotonic() + LOCK_WAIT_SECONDS
-        while time.monotonic() < deadline:
-            with connection.cursor() as cursor:
-                cursor.execute("SELECT count(*) FROM pg_locks WHERE NOT granted")
-                (waiting,) = cursor.fetchone()
-            if waiting:
-                return
-            self.assertFalse(contending.done(), "the second :export returned without waiting")
-            time.sleep(LOCK_POLL_SECONDS)
-        self.fail("the second :export never waited on the school's row lock")
 
     def test_concurrent_exports_create_one_job(self) -> None:
         def contender() -> tuple[uuid.UUID, bool]:
