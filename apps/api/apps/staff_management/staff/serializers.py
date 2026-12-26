@@ -24,6 +24,8 @@ from apps.staff_management.models import (
     Staff,
 )
 from apps.staff_management.serializers import READ_ONLY_FIELDS, _fk
+from apps.staff_management.services import staff_account
+from apps.staff_management.staff.privacy import SENSITIVE_FIELDS, sees_sensitive_fields
 from apps.staff_management.staff.services.create import (
     assert_department_active,
     assert_designation_active,
@@ -31,9 +33,13 @@ from apps.staff_management.staff.services.create import (
     assert_national_id_available,
     assert_reports_to_acyclic,
 )
+from apps.staff_management.staff_roles.serializers import StaffRoleGrantSerializer
 from core.files.models import File
 from core.files.serializers import SignedFileURLField
 from core.files.services import assert_file_usable
+
+# More roles than any one person holds; keeps an invite's checks bounded.
+MAX_INVITE_ROLES = 20
 
 
 class StaffSerializer(serializers.ModelSerializer):
@@ -62,6 +68,15 @@ class StaffSerializer(serializers.ModelSerializer):
         source="designation.name", read_only=True, allow_null=True
     )
 
+    login_email = serializers.SerializerMethodField(
+        help_text="The address the linked account signs in with, which does not follow `email`. "
+        "Null with no account, or when sensitive_fields_visible is false."
+    )
+    sensitive_fields_visible = serializers.SerializerMethodField(
+        help_text="Whether national_id, date_of_birth, address and exit_reason are shown. When "
+        "false they are null whatever is stored."
+    )
+
     class Meta:
         model = Staff
         fields = (
@@ -88,12 +103,14 @@ class StaffSerializer(serializers.ModelSerializer):
             "exit_date",
             "exit_reason",
             "email",
+            "login_email",
             "phone",
             "national_id",
             "public_bio",
             "show_on_website",
             "address",
             "custom_fields",
+            "sensitive_fields_visible",
             "created_at",
             "updated_at",
         )
@@ -108,6 +125,25 @@ class StaffSerializer(serializers.ModelSerializer):
             "exit_reason",
             "user_id",
         )
+
+    def get_login_email(self, staff: Staff) -> str | None:
+        if staff.user_id is None:  # an exit can unlink the account after the row was annotated
+            return None
+        # Annotated by the viewset's queryset; a row a service has just re-read is looked up.
+        if hasattr(staff, "login_email"):
+            return staff.login_email
+        user = staff_account(staff)
+        return user.email if user else None
+
+    def get_sensitive_fields_visible(self, staff: Staff) -> bool:
+        request = self.context.get("request")
+        return sees_sensitive_fields(request.user if request else None, staff)
+
+    def to_representation(self, instance: Staff) -> dict[str, Any]:
+        data = super().to_representation(instance)
+        if not data["sensitive_fields_visible"]:
+            data.update(dict.fromkeys((*SENSITIVE_FIELDS, "login_email")))
+        return data
 
     def validate_photo_file_id(self, value: File | None) -> File | None:
         # `_fk()` only proves the file exists in this tenant. Without this, a PATCH could
@@ -145,14 +181,33 @@ class StaffSerializer(serializers.ModelSerializer):
 
 
 class InviteRequestSerializer(serializers.Serializer):
-    """``role_ids`` apply when the account is created or re-invited after an exit;
+    """``roles`` apply when the account is created or re-invited after an exit;
 
     a resend to a pending invitee ignores them (services/invite.py's ``invite_staff``).
     """
 
-    role_ids = serializers.ListField(
-        child=serializers.UUIDField(), allow_empty=True, required=False, default=list
+    roles = StaffRoleGrantSerializer(
+        many=True, required=False, default=list, max_length=MAX_INVITE_ROLES
     )
+
+    def validate_roles(self, roles: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        seen: list[dict[str, Any]] = []
+        errors: dict[str, Any] = {}
+        for index, role in enumerate(roles):
+            if role in seen:
+                errors[str(index)] = {"role_id": "This role is listed twice."}
+            seen.append(role)
+        if errors:
+            raise serializers.ValidationError(errors)
+        return roles
+
+    def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
+        # Ignoring the field this replaced would invite someone with no role at all.
+        if "role_ids" in self.initial_data:
+            raise serializers.ValidationError(
+                {"role_ids": "Send roles, each with a role_id and a scope, instead."}
+            )
+        return attrs
 
 
 class ExitRequestSerializer(serializers.Serializer):

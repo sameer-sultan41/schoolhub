@@ -13,6 +13,7 @@ describe("portalNavItems", () => {
       "fees",
       "results",
       "timetable",
+      "transport",
       "library",
       "certificates",
       "messages",
@@ -29,6 +30,7 @@ describe("portalNavItems", () => {
       examinations: false,
       communication: false,
       timetable: false,
+      transport: false,
       library: false,
       certificates: false,
     };

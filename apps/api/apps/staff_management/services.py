@@ -26,11 +26,14 @@ by more than one of those packages, or by another app entirely:
   candidate list (ADR-0013 keeps another app out of ``staff/viewset.py``).
 - ``lock_staff_by_user`` / ``assert_staff_active`` — for another app that opens something
   for a staff account (library membership) and must not race the person's exit.
+- ``lock_staff_row`` — the lock ``:invite`` and the ``staff_roles/`` writes share.
+- ``staff_account`` / ``login_state`` — the linked login, for ``staff/`` and ``staff_roles/``.
 """
 
 from __future__ import annotations
 
 import uuid
+from typing import Any
 
 from django.db import transaction
 from django.utils import timezone
@@ -58,6 +61,26 @@ STAFF_SCOPE: ScopeKwargs = {
 def lock_staff_by_user(user_id: uuid.UUID) -> Staff | None:
     """This account's live staff row, locked until the caller's transaction ends, or None."""
     return Staff.objects.alive().select_for_update().filter(user_id=user_id).first()
+
+
+def lock_staff_row(staff_id: uuid.UUID) -> None:
+    """Take turns with `:invite` and `:exit` on this row. Read it again afterwards (L203)."""
+    Staff.objects.select_for_update(no_key=True).filter(pk=staff_id).first()
+
+
+def staff_account(staff: Staff) -> User | None:
+    """The staff member's live login in their own school; `users` has no RLS."""
+    if staff.user_id is None:
+        return None
+    return User.objects.filter(
+        pk=staff.user_id, tenant_id=staff.tenant_id, deleted_at__isnull=True
+    ).first()
+
+
+def login_state(staff: Staff) -> dict[str, Any]:
+    """The linked account and the address it signs in with, for an audit row."""
+    user = staff_account(staff)
+    return {"user_id": staff.user_id, "login_email": user.email if user else None}
 
 
 def assert_staff_active(staff: Staff) -> None:
