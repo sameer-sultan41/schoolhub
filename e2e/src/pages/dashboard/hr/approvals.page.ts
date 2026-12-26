@@ -2,11 +2,12 @@ import type { Locator } from "@playwright/test";
 import { BasePage } from "../../base.page";
 
 type Decision = "Approve" | "Reject";
-type Override = "Reassign step" | "Approve as administrator" | "Reject as administrator";
+type Override =
+  "Reassign step" | "Approve as administrator" | "Reject as administrator" | "Take back leave";
 
 /**
  * `/hr/approvals` — staff leave requests awaiting the viewer's decision ("Awaiting me"), or, for
- * HR, every pending request ("All pending"). A row carries "Approve/Reject the leave request for
+ * HR, every pending request ("All pending") or approved leave ("Approved"). A row carries "Approve/Reject the leave request for
  * {name}" (a rejection needs a comment); rows selected together are approved in one go with a
  * result per request; HR's menu reassigns a step or decides it as administrator, each with a
  * reason. See `apps/dashboard/src/features/hr/approvals/`.
@@ -15,7 +16,9 @@ export class HrApprovalsPage extends BasePage {
   readonly path = "/hr/approvals";
 
   get table(): Locator {
-    return this.page.getByRole("table", { name: "Staff leave requests awaiting approval" });
+    return this.page.getByRole("table", {
+      name: /^(Staff leave requests awaiting approval|Approved staff leave)$/,
+    });
   }
 
   row(text: string | RegExp): Locator {
@@ -47,8 +50,8 @@ export class HrApprovalsPage extends BasePage {
     return dialog.getByRole("button", { name: label, exact: true });
   }
 
-  /** Switches between "Awaiting me" and "All pending". */
-  async showQueue(name: "Awaiting me" | "All pending"): Promise<void> {
+  /** Switches to another view of the requests. */
+  async showQueue(name: "Awaiting me" | "All pending" | "Approved"): Promise<void> {
     await this.page.getByRole("combobox", { name: "Show", exact: true }).click();
     await this.page.getByRole("option", { name, exact: true }).click();
   }

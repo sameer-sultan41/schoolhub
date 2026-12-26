@@ -83,6 +83,7 @@ fails when the decision is violated. If nothing does, write `review only` — an
 | [0052](0052-student-charges.md) | Other modules charge a student through a pending charge that the normal invoice run bills | Accepted | `student_charges_source_month_unique` on `student_charges`; `fees_finance/tests/test_student_charges.py`, `test_student_charge_api.py`, `test_cross_tenant.py` |
 | [0060](0060-file-purposes-closed-by-default.md) | A file is served by the module that owns it; `/files` serves only the purposes listed as open to all staff | Accepted | `core/files/tests/test_upload_purposes.py` (the pinned open list), `core/files/tests/test_files.py`, `core/jobs/tests/downloads.py`, `staff_management/tests/test_own_records.py` |
 | [0061](0061-staff-role-assignment.md) | A staff role is given with a record scope, by someone who could hold it themselves | Accepted | `staff_management/staff_roles/tests/`, `staff_management/staff/tests/test_invite_exit.py`, `staff_management/staff/tests/test_privacy.py` |
+| [0065](0065-json-refresh-tokens-for-non-browser-clients.md) | A client that is not a browser gets, refreshes and ends its session in JSON, and the refresh cookie's token never appears in a response body | Accepted | `core/rbac/tests/test_json_tokens.py`, `core/rbac/tests/test_sessions.py` |
 
 "Planned" items land in the stacked PRs described in
 [`../superpowers/specs/2026-09-26-engineering-standards-and-agent-workflow-design.md`](../superpowers/specs/2026-09-26-engineering-standards-and-agent-workflow-design.md);

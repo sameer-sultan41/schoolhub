@@ -5,7 +5,8 @@
  */
 
 /** The row-level colon-actions an approver or HR takes on a staff leave request. */
-export type StaffLeaveRequestAction = "approve" | "reject" | "reassign" | "decide-as-admin";
+export type StaffLeaveRequestAction =
+  "approve" | "reject" | "reassign" | "decide-as-admin" | "revoke";
 
 export const hrEndpoints = {
   /** `/staff-leave-requests` (attendance keeps `/leave-requests` for students). */

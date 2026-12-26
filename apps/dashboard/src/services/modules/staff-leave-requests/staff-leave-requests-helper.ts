@@ -7,6 +7,7 @@ import {
   BULK_OUTCOMES_DECIDED,
   STAFF_LEAVE_CANCELLABLE_STATUSES,
   STAFF_LEAVE_QUERY_FIELDS,
+  STAFF_LEAVE_STATUS_APPROVED,
   STUDENT_ONLY,
 } from "./staff-leave-requests-constant";
 import type {
@@ -62,6 +63,19 @@ export function canOverrideStaffLeave(
   canManage: boolean,
 ): boolean {
   return canDecidePending(request, user, canManage) && !isOwnStaffLeave(request, user);
+}
+
+/**
+ * Whether taking approved leave back is offered, to a holder of `hr.leave-request.manage`: never
+ * on one's own leave. Unlike a decision, the person who filed it for someone else may.
+ */
+export function canRevokeStaffLeave(
+  request: StaffLeaveRequestRecord,
+  user: AuthenticatedUser | undefined,
+  canManage: boolean,
+): boolean {
+  if (user === undefined || !canManage) return false;
+  return request.status === STAFF_LEAVE_STATUS_APPROVED && request.subject_user_id !== user.id;
 }
 
 /** Whether a bulk item's current step was approved (`approved`, or `pending` at its next step). */

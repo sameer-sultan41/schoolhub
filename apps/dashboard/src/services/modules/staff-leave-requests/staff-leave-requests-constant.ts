@@ -15,9 +15,12 @@ export const STAFF_LEAVE_DETAIL_RESOURCE = "detail";
 export const STAFF_LEAVE_MINE_RESOURCE = "mine";
 
 export const STAFF_LEAVE_STATUS_PENDING: StaffLeaveStatus = APPROVAL_STATUS_PENDING;
+export const STAFF_LEAVE_STATUS_APPROVED: StaffLeaveStatus = "approved";
 
 /** Soonest start first: the request that starts next is the one to decide first. */
 export const STAFF_LEAVE_QUEUE_ORDERING = "start_date";
+/** Approved leave, newest start first: the leave HR takes back is usually recent. */
+export const STAFF_LEAVE_APPROVED_ORDERING = "-start_date";
 
 /** `REASON_MAX_LENGTH` in `hr_leave/leave_requests/services.py`: every note and reason. */
 export const STAFF_LEAVE_NOTE_MAX_LENGTH = 500;
@@ -25,11 +28,15 @@ export const STAFF_LEAVE_NOTE_MAX_LENGTH = 500;
 /** `BULK_APPROVE_MAX`: the most items one `:bulk-approve` takes. */
 export const STAFF_LEAVE_BULK_MAX = 50;
 
+/** `:revoke`'s key for its reason (`StaffLeaveRevokeSerializer.reason`). */
+export const STAFF_LEAVE_REVOKE_FIELD = "reason";
+
 /** The decision bodies' key for the note (`StaffLeaveDecisionSerializer.note`). */
 export const STAFF_LEAVE_NOTE_FIELD = "note";
 
 /** The fields a decision's server error can land under; any other folds into the form's message. */
 export const STAFF_LEAVE_DECISION_ERROR_FIELDS = ["note"] as const;
+export const STAFF_LEAVE_REVOKE_ERROR_FIELDS = ["reason"] as const;
 export const STAFF_LEAVE_REASSIGN_ERROR_FIELDS = ["assignee_user_id", "reason"] as const;
 
 /** `:approve` / `:reject` are `AnyOf(approve, create)`: a `reports_to` manager needs no approve key. */
@@ -37,13 +44,19 @@ export const HR_LEAVE_APPROVE_PERMISSION: PermissionKey = "hr.leave-request.appr
 export const HR_LEAVE_CREATE_PERMISSION: PermissionKey = "hr.leave-request.create";
 /** The wide read: every request in the key's campus scope, not only the caller's queue. */
 export const HR_LEAVE_VIEW_PERMISSION: PermissionKey = "hr.leave-request.view";
-/** HR's override: `:reassign` and `:decide-as-admin`. */
+/** HR's override: `:reassign`, `:decide-as-admin` and `:revoke`. */
 export const HR_LEAVE_MANAGE_PERMISSION: PermissionKey = "hr.leave-request.manage";
 
-/** The queue's two views: what waits on the caller, and (HR) every pending request in scope. */
+/** The queue's views: what waits on the caller and, for the wide read, every pending request
+ * and every approved one in scope. */
 export const APPROVALS_QUEUE_MINE = "mine";
 export const APPROVALS_QUEUE_ALL = "all";
-const APPROVALS_QUEUES: readonly string[] = [APPROVALS_QUEUE_MINE, APPROVALS_QUEUE_ALL];
+export const APPROVALS_QUEUE_APPROVED = "approved";
+const APPROVALS_QUEUES: readonly string[] = [
+  APPROVALS_QUEUE_MINE,
+  APPROVALS_QUEUE_ALL,
+  APPROVALS_QUEUE_APPROVED,
+];
 
 /** The queue's URL filters (`useDataGridUrlState`): the caller's own queue by default. */
 export const APPROVALS_URL_FILTERS = {
@@ -51,6 +64,8 @@ export const APPROVALS_URL_FILTERS = {
     default: APPROVALS_QUEUE_MINE,
     isValid: (value: string) => APPROVALS_QUEUES.includes(value),
   },
+  /** One staff member's approved leave; read only in the approved view. */
+  staff: { default: "", isValid: (value: string) => value === "" || isUuid(value) },
 };
 
 /** The queue has no sortable column; the sort is fixed (`STAFF_LEAVE_QUEUE_ORDERING`). */
@@ -59,7 +74,7 @@ export const APPROVALS_DEFAULT_SORTING: { id: string; desc: boolean }[] = [];
 export const APPROVALS_ACTIONS_COLUMN_ID = "actions";
 
 /** The queue's data columns, in order: the ones a viewer may hide. The select and actions
- * columns are never hidden, so this list is the same in both queues and the URL state can be
+ * columns are never hidden, so this list is the same in every queue and the URL state can be
  * read before the columns (which depend on the queue) are built. */
 export const APPROVALS_COLUMN_IDS = {
   staff: "staff",
@@ -122,6 +137,7 @@ export const STAFF_LEAVE_QUERY_FIELDS: ReadonlyArray<readonly [keyof StaffLeaveP
     ["ordering", "ordering"],
     ["status", "status"],
     ["leaveTypeId", "leave_type"],
+    ["staffId", "staff"],
     ["awaitingMe", "awaiting_me"],
   ];
 
