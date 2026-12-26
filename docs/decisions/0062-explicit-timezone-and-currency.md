@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-26
-- **Enforced by:** `platform_admin/tests/test_tenants_api.py` (creating a school without a timezone or a currency is a 400), `school_organization/school_settings/tests/test_currency.py` (a change is refused for each table that records money, and a new money column that nobody classified fails the test)
+- **Enforced by:** `platform_admin/tests/test_tenants_api.py` (creating a school without a timezone or a currency is a 400), `school_organization/school_settings/tests/test_currency.py` (a change is refused for the main tables that record money, and a new money table that nobody classified fails the test)
 
 ## Context
 
@@ -47,8 +47,8 @@ Correcting them later is not equally safe:
 - A school that has already recorded amounts in the wrong currency has no way out in the product. It
   would need a data migration written for it. This is acceptable before the beta, while no school has
   real money recorded.
-- An amount recorded at the same instant as an allowed currency change is not blocked. It counts as
-  recorded just after the change.
+- An amount in a transaction that is still open when the currency changes is not seen by the check, so
+  it does not block the change, and reads in the new currency once it commits.
 - Amounts have two decimals. The dinars and the Omani rial have three (KWD, BHD, OMR, JOD, TND, IQD,
   LYD): the code is accepted, but the third decimal cannot be recorded.
 - A new table with a money column has to be classified in `RECORDED_MONEY` or in the test's

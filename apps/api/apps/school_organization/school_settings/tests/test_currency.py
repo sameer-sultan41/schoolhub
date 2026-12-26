@@ -26,7 +26,7 @@ from apps.fees_finance.tests.factories import (
 )
 from apps.inventory_assets.models import StockItem
 from apps.inventory_assets.tests import factories as inventory
-from apps.library.tests.factories import make_copy, make_title
+from apps.library.tests.factories import make_copy, make_fine, make_loan, make_member, make_title
 from apps.school_organization.school_settings.currency import RECORDED_MONEY
 from apps.school_organization.tests.base import SchoolOrganizationAPITestCase
 from apps.school_organization.tests.factories import (
@@ -181,6 +181,20 @@ class CurrencyChangeTests(SchoolOrganizationAPITestCase):
         make_copy(make_title(self.tenant), purchase_price=Decimal("12.00"))
         self.assert_refused()
 
+    def test_a_library_fine_fixes_it(self) -> None:
+        make_fine(make_loan(make_member(self.tenant), make_copy(make_title(self.tenant))))
+        self.assert_refused()
+
+    def test_a_repair_fixes_it_only_with_a_cost(self) -> None:
+        record = inventory.maintenance(self.tenant)
+        self.assert_allowed()
+
+        with tenant_context(self.tenant.id):
+            record.cost = Decimal("40.00")
+            record.save()
+        response = self.change("USD")
+        self.assertEqual(response.status_code, status.HTTP_422_UNPROCESSABLE_ENTITY)
+
     def test_priced_stock_fixes_it(self) -> None:
         inventory.stock_item(self.tenant, quantity=5, unit_cost="2.00")
         self.assert_refused()
@@ -231,6 +245,21 @@ class CurrencyChangeTests(SchoolOrganizationAPITestCase):
         ]
         self.assertEqual(len(locks), 1, locks)
         self.assertIn("FOR NO KEY UPDATE", locks[0])
+
+    def test_every_save_of_a_tenant_field_locks_the_tenant_row_first(self) -> None:
+        for body in ({"name": "Renamed School"}, {"currency": "PKR"}):
+            with self.subTest(body=body), CaptureQueriesContext(connection) as captured:
+                response = self.client.patch(SETTINGS, body, format="json")
+                self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
+
+            locked = [
+                table
+                for query in captured.captured_queries
+                for table in ("tenants", "tenant_settings")
+                if f'FROM "{table}"' in query["sql"]
+                and ("FOR UPDATE" in query["sql"] or "FOR NO KEY UPDATE" in query["sql"])
+            ]
+            self.assertEqual(locked[:2], ["tenants", "tenant_settings"])
 
 
 class IsoCodesTests(SimpleTestCase):

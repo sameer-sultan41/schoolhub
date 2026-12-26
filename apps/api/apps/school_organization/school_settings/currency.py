@@ -58,8 +58,8 @@ def assert_currency_can_change(*, current: str, new: str) -> None:
     """422 on ``currency`` when the bound school already holds recorded amounts.
 
     Run inside the school's `tenant_context`, with its tenant row locked, so two writers cannot
-    both pass. An amount recorded at the same moment is not blocked: it counts as recorded just
-    after the change.
+    both pass. An amount in a transaction that has not committed yet is not seen, so it does not
+    block the change.
     """
     if new == current:
         return

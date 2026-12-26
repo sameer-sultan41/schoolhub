@@ -67,14 +67,19 @@ def update_school_settings(
     are written, so a concurrent PATCH, `/holiday-calendar` PUT or platform `ai` write is
     neither lost nor reverted.
 
-    A new currency is refused once the school has recorded amounts (ADR-0062). The tenant row is
-    locked for that check, before the settings row, with ``no_key``: a plain lock would block the
-    tenant foreign key check of a transaction that already holds the settings row, and deadlock.
+    A new currency is refused once the school has recorded amounts (ADR-0062).
+
+    A PATCH that writes the tenant row locks it before the settings row, always in that order, or
+    two PATCHes deadlock. ``no_key``: a plain lock would block the tenant foreign key check of a
+    transaction that already holds the settings row.
     """
-    if "currency" in changes:
+    tenant_fields = [field for field in TENANT_FIELDS if field in changes]
+    if tenant_fields:
         locked = Tenant.objects.select_for_update(no_key=True).get(pk=tenant.pk)
-        assert_currency_can_change(current=locked.currency, new=changes["currency"])
-        tenant.currency = locked.currency  # so the audit's `before` is the committed value
+        if "currency" in changes:
+            assert_currency_can_change(current=locked.currency, new=changes["currency"])
+        for field in TENANT_FIELDS:  # so the audit's `before` is the committed state
+            setattr(tenant, field, getattr(locked, field))
     settings_row = lock_settings_row(tenant_id=tenant.pk, actor_id=actor_id)
     before = represent(tenant, settings_row)
     changed: list[str] = []
@@ -89,7 +94,6 @@ def update_school_settings(
     settings_row.updated_by = actor_id
     settings_row.save(update_fields=[*changed, "updated_by", "updated_at"])
 
-    tenant_fields = [field for field in TENANT_FIELDS if field in changes]
     for field in tenant_fields:
         setattr(tenant, field, changes[field])
     if tenant_fields:
