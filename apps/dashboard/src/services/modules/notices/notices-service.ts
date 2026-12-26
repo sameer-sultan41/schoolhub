@@ -4,7 +4,13 @@ import { apiClient } from "@/lib/auth";
 import { endpoints } from "@/services/endpoints";
 import { withoutUndefined } from "@/lib/helpers";
 import { toNoticesQueryParams } from "./notices-helper";
-import type { NoticeInput, NoticeRead, NoticeRecord, NoticesQuery } from "./notices-type";
+import type {
+  NoticeInput,
+  NoticeRead,
+  NoticeRecord,
+  NoticesQuery,
+  PortalNoticeRecord,
+} from "./notices-type";
 
 /** Notices (`/notices`): a guardian gets the portal shape and acknowledges; staff draft, submit,
  * approve, return and download. Reached through `Services.notices.*`. */
@@ -17,6 +23,18 @@ export async function listNotices(query: NoticesQuery = {}): Promise<Page<Notice
 
 export async function fetchNotice(id: string): Promise<NoticeRead> {
   const { data } = await apiClient.get<NoticeRead>(endpoints.notices.detail(id));
+  return data;
+}
+
+/** The published notices sent to the caller (`communication.received-notice.view`). */
+export async function listMyNotices(query: NoticesQuery = {}): Promise<Page<PortalNoticeRecord>> {
+  return fetchPage<PortalNoticeRecord>(apiClient, endpoints.notices.mine, {
+    query: toNoticesQueryParams(query),
+  });
+}
+
+export async function fetchMyNotice(id: string): Promise<PortalNoticeRecord> {
+  const { data } = await apiClient.get<PortalNoticeRecord>(endpoints.notices.mineDetail(id));
   return data;
 }
 

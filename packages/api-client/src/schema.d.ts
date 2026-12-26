@@ -9615,6 +9615,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/my-notices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The published notices sent to the caller, staff or family. */
+        get: operations["my_notices_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/my-notices/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The published notices sent to the caller, staff or family. */
+        get: operations["my_notices_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/navigation-menus": {
         parameters: {
             query?: never;
@@ -24207,6 +24241,16 @@ export interface components {
                     page_size?: number;
                     total_count?: number;
                     total_pages?: number;
+                };
+            };
+        };
+        PaginatedPortalNoticeList: {
+            data?: components["schemas"]["PortalNotice"][];
+            meta?: {
+                pagination?: {
+                    next_cursor?: string | null;
+                    previous_cursor?: string | null;
+                    page_size?: number;
                 };
             };
         };
@@ -44731,6 +44775,58 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PaginatedMyCertificateOptionList"];
+                };
+            };
+        };
+    };
+    my_notices_list: {
+        parameters: {
+            query?: {
+                /** @description The pagination cursor value. */
+                cursor?: string;
+                notice_type?: string;
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                requires_acknowledgment?: boolean;
+                /** @description A search term. */
+                search?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedPortalNoticeList"];
+                };
+            };
+        };
+    };
+    my_notices_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this notice. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalNotice"];
                 };
             };
         };

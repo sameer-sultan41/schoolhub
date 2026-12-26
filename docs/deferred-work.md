@@ -1956,10 +1956,10 @@ period_id)` — a cell in a weekly grid whose times come from the period it
   - **The parent-engagement report** (§13, owned by reporting-analytics).
   - **Per-panel tenant toggles** (§19). A panel shows when its module flag is on and the caller
     holds its key; there is no separate portal toggle per panel.
-  - **Expired notices are still listed.** The portal lists every published notice a guardian
-    received, including one whose `valid_until` has passed: it is their received history, and
-    the spec is silent. Hiding expired notices (a `valid_until__gte=today` default on the
-    restricted-principal queryset) is deferred.
+  - **Expired notices are still listed.** The portal, and My notices for staff, list every published
+    notice the reader received, including one whose `valid_until` has passed: it is their received history, and
+    the spec is silent. Hiding expired notices (a `valid_until__gte=today` default in
+    `notices/services/received.py`) is deferred.
   - **Attendance's "today" is UTC; the summary's is the tenant's.** Attendance marks and locks
     with `timezone.localdate()` (`TIME_ZONE = "UTC"`, and nothing activates a tenant zone),
     while the dashboard summary's "today" and "current month" use `Tenant.local_date()`. Near

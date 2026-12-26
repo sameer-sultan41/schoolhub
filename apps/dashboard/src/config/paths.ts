@@ -105,6 +105,8 @@ export const Paths = {
   COMMUNICATION_MESSAGES: "/communication/messages",
   COMMUNICATION_ANNOUNCEMENTS: "/communication/announcements",
   COMMUNICATION_NOTICES: "/communication/notices",
+  COMMUNICATION_MY_NOTICES: "/communication/my-notices",
+  COMMUNICATION_MY_NOTICE: (noticeId: string) => `/communication/my-notices/${noticeId}`,
   COMMUNICATION_OVERSIGHT: "/communication/oversight",
   COMMUNICATION_BROADCAST: "/communication/broadcast",
   COMMUNICATION_DELIVERY: "/communication/delivery-logs",

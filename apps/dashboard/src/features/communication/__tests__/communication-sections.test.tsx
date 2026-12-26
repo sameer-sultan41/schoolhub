@@ -30,6 +30,7 @@ const OVERSEE: PermissionKey = "communication.thread.oversee";
 const SEND: PermissionKey = "communication.broadcast.send";
 const ANNOUNCEMENTS: PermissionKey = "communication.announcement.view";
 const NOTICES: PermissionKey = "communication.notice.view";
+const MY_NOTICES: PermissionKey = "communication.received-notice.view";
 const DELIVERY: PermissionKey = "communication.delivery-log.view";
 const TEMPLATES: PermissionKey = "communication.template.view";
 const PREFERENCES: PermissionKey = "communication.notification-preference.update";
@@ -44,6 +45,7 @@ describe("communication sections", () => {
       ["/communication/messages", VIEW],
       ["/communication/announcements", ANNOUNCEMENTS],
       ["/communication/notices", NOTICES],
+      ["/communication/my-notices", MY_NOTICES],
       ["/communication/broadcast", SEND],
       ["/communication/oversight", OVERSEE],
       ["/communication/delivery-logs", DELIVERY],
@@ -80,7 +82,7 @@ describe("communication sections", () => {
   });
 
   it("lands a school owner, who holds no thread.view, on Notices: their approval queue", async () => {
-    mockFetchCurrentUser.mockResolvedValue(buildUser([NOTICES, OVERSEE]));
+    mockFetchCurrentUser.mockResolvedValue(buildUser([NOTICES, MY_NOTICES, OVERSEE]));
 
     renderWithProviders(<ModuleLanding sections={COMMUNICATION_SECTIONS} />);
 
@@ -89,11 +91,22 @@ describe("communication sections", () => {
     });
   });
 
+  it("lands an accountant, who holds no notice.view, on My notices", async () => {
+    mockFetchCurrentUser.mockResolvedValue(buildUser([MY_NOTICES, PREFERENCES]));
+
+    renderWithProviders(<ModuleLanding sections={COMMUNICATION_SECTIONS} />);
+
+    await waitFor(() => {
+      expect(mockReplace).toHaveBeenCalledWith("/communication/my-notices");
+    });
+  });
+
   it("gives the sidebar the same children, gated the same way", () => {
     expect(sectionMenuTitles()).toEqual([
       "Messages",
       "Announcements",
       "Notices",
+      "My notices",
       "Broadcast",
       "Oversight",
       "Delivery logs",

@@ -6,6 +6,7 @@ import { cursorPageOf } from "../list";
 import type { MockModule } from "../router";
 import { PERMISSION_DENIED } from "./attendance-approvals";
 import { colonAction, fieldErrors, REQUIRED } from "./attendance-mock-utils";
+import type { PortalNotice } from "./portal-store";
 
 type Mutable<T> = { -readonly [K in keyof T]: T[K] };
 
@@ -79,6 +80,8 @@ export interface PublishingOptions {
   user: AuthenticatedUser;
   announcements?: AnnouncementRow[];
   notices?: NoticeRow[];
+  /** What `/my-notices` answers: the published notices sent to `user`. */
+  received?: PortalNotice[];
   /** Classes with at least one enrolled student's guardian: a class audience naming none of them
    * resolves to nobody (the real 422). Whole-school audiences always reach someone here. */
   populatedClassIds?: string[];
@@ -89,6 +92,7 @@ export class PublishingStore {
   readonly user: AuthenticatedUser;
   readonly announcements: AnnouncementRow[];
   readonly notices: NoticeRow[];
+  readonly received: PortalNotice[];
   readonly populatedClassIds: string[];
   private sequence = 0;
 
@@ -96,6 +100,7 @@ export class PublishingStore {
     this.user = options.user;
     this.announcements = [...(options.announcements ?? [])];
     this.notices = [...(options.notices ?? [])];
+    this.received = (options.received ?? []).map((row) => ({ ...row }));
     this.populatedClassIds = [...(options.populatedClassIds ?? [])];
   }
 
@@ -144,7 +149,8 @@ function missingText(body: DraftBody | null): MockResponse | null {
 
 /**
  * `/announcements` (list, detail, create, edit, delete, `:publish`) and the staff side of
- * `/notices` (list, detail, create, edit, `:submit`, `:publish`, `:return-to-draft`) for
+ * `/notices` (list, detail, create, edit, `:submit`, `:publish`, `:return-to-draft`), with
+ * `/my-notices` and `:acknowledge` for a recipient, for
  * `store.user`. Each route checks its key first (403), then the record (404), then the
  * service's rules in the service's order with its sentences (L5): G2's draft-only edit, the
  * empty audience, and the notice approver who submitted it. Lists are cursor paged, newest first.
@@ -259,8 +265,26 @@ export function communicationPublishingModule(store: PublishingStore): MockModul
       return ok(row);
     });
 
+    api.get("/my-notices", (request) => {
+      if (!store.holds("communication.received-notice.view")) return forbidden();
+      return cursorPageOf(store.received, request.searchParams);
+    });
+
+    api.get("/my-notices/:id", (request) => {
+      if (!store.holds("communication.received-notice.view")) return forbidden();
+      const row = store.received.find((item) => item.id === request.params["id"]);
+      return row ? ok(row) : notFound();
+    });
+
     api.post("/notices/:noticeAction", (request) => {
       const { id, action } = colonAction(request.params["noticeAction"]);
+      if (action === "acknowledge") {
+        if (!store.holds("communication.notice.acknowledge")) return forbidden();
+        const received = store.received.find((item) => item.id === id);
+        if (!received) return notFound();
+        received.acknowledged_at ??= new Date().toISOString();
+        return ok({}, { meta: { message: "Acknowledged." } });
+      }
       // `:submit` is keyed on `.update`, `:publish` and `:return-to-draft` on `.publish`.
       const key: PermissionKey =
         action === "submit" ? "communication.notice.update" : "communication.notice.publish";
