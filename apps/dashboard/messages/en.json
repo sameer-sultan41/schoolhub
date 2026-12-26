@@ -8841,7 +8841,7 @@
       "title": "Transport",
       "rides": "Rides and requests",
       "emptyTitle": "No school transport",
-      "emptyDescription": "This child doesn't ride a school route. Ask the school office to arrange one.",
+      "emptyDescription": "There is no ride on a school route. Ask the school office to arrange one.",
       "offTitle": "Transport isn't available",
       "offDescription": "The school hasn't turned transport on for your account.",
       "pickup": "Pickup",

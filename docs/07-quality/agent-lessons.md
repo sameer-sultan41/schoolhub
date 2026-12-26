@@ -987,16 +987,6 @@
 - **Mistake.** The ride form set the current session at the moment the session list arrived. Radix's hidden native select did not hold that option yet, so it reported `""`, and the default was wiped. Separately, three "sent once" tests used a reply that resolved at once, so the first request had finished before the second click (PR G, first CI run).
 - **Check.** `FormSelectField` drops `""`, which no option can hold; give a raw `Select` inside a form the same guard. In a double-click test, keep the request pending until both clicks have landed (`heldReply`).
 
-### L176. A screen that states a fact checks every record the fact rests on
-
-- **Mistake.** The portal told families that a child was "Riding", with a bus and driver, on a route the school had switched off. It named someone who was no longer a driver or whose licence had expired, and said that "the current ride continues" about a ride with an early last day (transport PR H, caught in review). The code read the ride's own status and little else.
-- **Check.** For each sentence on the screen, list the records that can make it false (route, vehicle, driver, the replaced ride). Give each one a test in the state that does.
-
-### L177. A money amount goes through `formatMoney`, and a spec reads the format from the screen
-
-- **Mistake.** The portal's fee pages used `formatDecimal` ("3,500") while its ride card and the staff screens used `formatMoney` ("3,500.00"). A live spec expected one text on both, and no test read a fee amount (transport PR H, caught in review).
-- **Check.** Search the area you touch for `formatDecimal` on an amount. Before a spec expects a formatted value, open the component that prints it.
-
 ### L178. A detail route's query parameter must not share a list filter's name
 
 - **Mistake.** `GET /routes/{id}/manifest?shift=morning` answered 404 for every route that runs both shifts. `get_object()` applies the viewset's list filters, and the routes list also filters by `shift` (transport PR E, caught by CI).
@@ -1051,6 +1041,16 @@
 
 - **Mistake.** The library reports screen drew its export buttons only after the report had loaded, so changing a date or a tab unmounted them and the export in progress never downloaded. Fixing the file name at the job's start then gave exam papers the previous paper's title, because their caller set the title in the same click (PR #264, second review).
 - **Check.** Start the job, change each input on the page, then finish it, and assert the download and its file name. A value the job needs is passed to `run`, not read from state set in the same handler.
+
+### L259. A screen that states a fact checks every record the fact rests on
+
+- **Mistake.** The portal told families that a child was "Riding", with a bus and driver, on a route the school had switched off. It named someone who was no longer a driver or whose licence had expired, and said that "the current ride continues" about a ride with an early last day (transport PR H, caught in review). The code read the ride's own status and little else.
+- **Check.** For each sentence on the screen, list the records that can make it false (route, vehicle, driver, the replaced ride). Give each one a test in the state that does.
+
+### L260. A money amount goes through `formatMoney`, and a spec reads the format from the screen
+
+- **Mistake.** The portal's fee pages used `formatDecimal` ("3,500") while its ride card and the staff screens used `formatMoney` ("3,500.00"). A live spec expected one text on both, and no test read a fee amount (transport PR H, caught in review).
+- **Check.** Search the area you touch for `formatDecimal` on an amount. Before a spec expects a formatted value, open the component that prints it.
 
 ## 4. Adding a lesson
 

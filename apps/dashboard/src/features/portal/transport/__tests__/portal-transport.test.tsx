@@ -185,6 +185,10 @@ describe("PortalTransport", () => {
     show();
 
     expect(await screen.findByText("No school transport")).toBeInTheDocument();
+    // A student reads this about their own record, so it names no child.
+    expect(
+      screen.getByText("There is no ride on a school route. Ask the school office to arrange one."),
+    ).toBeInTheDocument();
     expect(screen.queryByRole("list")).not.toBeInTheDocument();
   });
 
