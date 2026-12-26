@@ -4,12 +4,11 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from django.http import Http404
 from drf_spectacular.utils import extend_schema
 from rest_framework import viewsets
-from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from apps.transport.models import Vehicle
+from apps.transport.scope import assert_row_in_reach
 from apps.transport.vehicles import services
 from apps.transport.vehicles.filters import VehicleFilterSet
 from apps.transport.vehicles.serializers import VehicleSerializer
@@ -23,9 +22,6 @@ from core.rbac.permissions import assert_campus_in_reach
 if TYPE_CHECKING:
     from rest_framework.request import Request
     from rest_framework.response import Response
-
-
-OUT_OF_REACH = "Only a role covering every campus can change a vehicle shared by all campuses."
 
 
 class VehicleViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
@@ -61,14 +57,7 @@ class VehicleViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
         assert_campus_in_reach(self.request.user, key, campus_id, field="campus_id")
 
     def _assert_row_in_reach(self, campus_id) -> None:
-        """The vehicle's current campus: 403 on a shared vehicle, 404 on one that has just moved
-        to a campus the caller cannot reach."""
-        try:
-            self._assert_campus_in_reach(campus_id)
-        except ValidationError as exc:
-            if campus_id is not None:
-                raise Http404("No such vehicle.") from exc
-            raise PermissionDenied(OUT_OF_REACH) from exc
+        assert_row_in_reach(self.request.user, self.required_permission_map[self.action], campus_id)
 
     def perform_create(self, serializer) -> None:
         campus = serializer.validated_data.get("campus")

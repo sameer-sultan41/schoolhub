@@ -170,6 +170,15 @@ Add to `attendance/services.py`: `staff_on_leave_between(*, staff_ids: Collectio
 
 ## PR B: routes
 
+**Amended while building:**
+- The stop sequence is a partial unique index and a two-pass renumber. PostgreSQL cannot defer a unique index that has a condition, and soft-deleted stops need one.
+- `route_rider_counts` and `narrow_assignments` move to C1, where assignments exist.
+- `school_admin` and `school_owner` get route view in PR E, with `transport.report.view`.
+- Models stay in `transport/models.py` (ADR-0010).
+- `allocate_route` takes only the slots to change, and checks only those that differ.
+- A new cover reason, `driver_wrong_role`, for a standing driver whose role was changed.
+- Reversed drop times raise no warning.
+
 ### Task B1: Routes and stops
 
 **Files:** create `transport/routes/{models,serializers,filters,services,viewset}.py`, `transport/route_stops/{models,serializers,services,viewset}.py`, migration + RLS, tests.
@@ -226,7 +235,7 @@ Add to `attendance/services.py`: `staff_on_leave_between(*, staff_ids: Collectio
 - Endpoints: `POST /students/{id}:assign-transport`, `GET /student-transport-assignments`, `POST …/{id}:end`, `DELETE …/{id}`. The list takes `riding_on=<date>`, which the dashboard uses by default; `status=active` alone would hide riders with a future end date.
 - Assigning requires an ACTIVE `StudentEnrollment` in that session, read under the student lock.
 
-Lock order everywhere: student row, route rows by id, vehicle, assignment row.
+Lock order everywhere: student row, route rows by id, vehicle, assignment row. Every write that touches a route takes `lock_route(route_id, assert_reach)` first, with a query-capture test for each new write.
 
 - [ ] RED:
   - `test_last_seat_race_admits_one` (two connections, `TransactionTestCase`).

@@ -22,7 +22,7 @@ from apps.school_organization.tests.factories import (
     grant_default_role,
 )
 from apps.staff_management.tests.factories import StaffFactory
-from apps.transport.models import Driver, Vehicle, VehicleType
+from apps.transport.models import Driver, Route, RouteStop, Vehicle, VehicleType
 from core.files.tests.factories import FileFactory
 
 __all__ = [
@@ -30,6 +30,8 @@ __all__ = [
     "DriverFactory",
     "FeeHeadFactory",
     "FileFactory",
+    "RouteFactory",
+    "RouteStopFactory",
     "StaffFactory",
     "TenantFactory",
     "UserFactory",
@@ -61,3 +63,20 @@ class DriverFactory(factory.django.DjangoModelFactory):
 
     license_no = factory.Sequence(lambda n: f"LIC-{n}")
     license_expiry = datetime.date(2099, 1, 1)
+
+
+class RouteFactory(factory.django.DjangoModelFactory):
+    class Meta:
+        model = Route
+
+    name = factory.Sequence(lambda n: f"Route {n}")
+
+
+class RouteStopFactory(factory.django.DjangoModelFactory):
+    """Callers pass `route`, which must belong to the same school."""
+
+    class Meta:
+        model = RouteStop
+
+    name = factory.Sequence(lambda n: f"Stop {n}")
+    sequence = factory.Sequence(lambda n: n + 1)

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import datetime
 import uuid
-from collections.abc import Callable, Collection
+from collections.abc import Collection
 from enum import StrEnum
 
 from django.db import transaction
@@ -13,6 +13,7 @@ from django.http import Http404
 from apps.attendance.services import staff_on_leave_between
 from apps.staff_management.models import EXITED_EMPLOYMENT_STATUSES, Staff
 from apps.transport.models import Driver, DriverStatus, TransportRole
+from apps.transport.scope import CampusCheck
 from core.api.exceptions import Conflict, DomainRuleViolation
 
 ALREADY_REGISTERED = "This staff member already has a transport record."
@@ -67,10 +68,6 @@ def create_driver(
         raise Conflict(ALREADY_REGISTERED)
     driver.save()
     return driver
-
-
-#: Raises when the caller may not write a driver whose staff record is on this campus.
-type CampusCheck = Callable[[uuid.UUID | None], None]
 
 
 def lock_driver(driver: Driver, assert_reach: CampusCheck) -> Driver:

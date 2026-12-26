@@ -480,8 +480,12 @@ SPECTACULAR_SETTINGS = {
         # generation rather than deferring gracefully.
         "VehicleOwnershipEnum": "apps.transport.models.VehicleOwnership",
         "VehicleStatusEnum": "apps.transport.models.VehicleStatus",
-        # One active/inactive set, shared by drivers and suppliers.
-        "ActiveStatusEnum": "apps.transport.models.DriverStatus",
+        # A driver's, a route's and a supplier's status have the same choices, and one choice set
+        # can carry only one name.
+        "ActiveStatusEnum": "apps.transport.models.RouteStatus",
+        "RouteShiftEnum": "apps.transport.models.RouteShift",
+        "RouteUncoveredReasonEnum": "apps.transport.routes.allocation.UncoveredReason",
+        "RouteStopWarningEnum": "apps.transport.route_stops.services.StopWarning",
         "ExamStatusEnum": "apps.examinations.models.ExamStatus",
         "ExamTypeEnum": "apps.examinations.models.ExamType",
         "GradingScaleTypeEnum": "apps.examinations.models.ScaleType",

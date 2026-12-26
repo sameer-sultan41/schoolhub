@@ -6,4 +6,6 @@ urlpatterns = [
     path("", include("apps.transport.settings.urls")),
     path("", include("apps.transport.vehicles.urls")),
     path("", include("apps.transport.drivers.urls")),
+    path("", include("apps.transport.route_stops.urls")),
+    path("", include("apps.transport.routes.urls")),
 ]

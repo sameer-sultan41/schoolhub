@@ -15,6 +15,10 @@ EXPECTED_ROLES = {
     "transport.driver.view": {"transport_manager", "hr_staff"},
     "transport.driver.create": {"transport_manager"},
     "transport.driver.update": {"transport_manager"},
+    "transport.route.view": {"transport_manager", "transport_staff"},
+    "transport.route.create": {"transport_manager"},
+    "transport.route.update": {"transport_manager"},
+    "transport.route.delete": {"transport_manager"},
 }
 
 
