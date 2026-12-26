@@ -129,6 +129,7 @@ date, so once one is declined or cancelled the same period can be proposed again
 
 - Slot uniqueness: one assignment per (section, weekday, period) per active timetable version; teacher and room not double-booked at the same (weekday, period) — hard conflicts.
 - Teacher must hold a `teacher_subject_allocations` row for the slot's class/subject; room capacity ≥ section size (soft warning).
+- A slot's teacher must not have left the school or been deleted: hard conflict (`teacher_has_left`).
 - Periods must not overlap within a day template; substitution slot must belong to the absent teacher on that date; substitute must be free at that (date, period).
 - Publishing blocked while any hard conflict exists; publishing requires an active academic session/term.
 - All checks are server-side; the grid UI's live checks are UX only (RBAC doc §3).

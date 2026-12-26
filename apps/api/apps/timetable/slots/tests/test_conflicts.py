@@ -174,6 +174,21 @@ class HardConflictTests(ConflictEngineTestCase):
         self.assertEqual(finding["severity"], "hard")
         self.assertEqual(finding["slot_ids"], sorted(str(slot.pk) for slot in slots))
 
+    def test_a_teacher_who_left_is_not_also_reported_as_unallocated(self) -> None:
+        """Academics refuses to allocate a leaver, so that advice could not be followed."""
+        with tenant_context(self.tenant.id):
+            leaver = StaffFactory(
+                tenant=self.tenant,
+                campus=self.campus,
+                employment_status=EmploymentStatus.RESIGNED,
+            )
+        self.make_slot(staff=leaver)
+
+        types = self.types(self.run_engine())
+
+        self.assertIn("teacher_has_left", types)
+        self.assertNotIn("teacher_not_allocated", types)
+
     def test_a_deleted_teacher_is_hard(self) -> None:
         self.make_slot(subject=None)
         with tenant_context(self.tenant.id):
