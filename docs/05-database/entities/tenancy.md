@@ -78,6 +78,9 @@ only those keys under the row lock.
 `stock_requests_need_approval` and `default_expense_category_id`. Its only writer is
 `PATCH /inventory/settings`, under the row lock; a missing or malformed key reads as its default.
 
+`transport` (jsonb, not null, database default `'{}'`) holds `part_month`, `require_approval` and
+`fee_head_id`; its one writer is `PATCH /transport-settings` ([`transport.md`](../../03-modules/transport.md) §20).
+
 ### plans
 **Platform scope — no `tenant_id`.** Subscription tier catalog controlling modules and limits (multi-tenancy §6).
 
