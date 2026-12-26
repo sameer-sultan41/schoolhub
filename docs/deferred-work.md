@@ -299,10 +299,11 @@ either this file or `project-status.md`.
   - **`quota_exceeded` on a school's own screens names no metric.** It shows the generic
     `errors.quota_exceeded`; `meta` carries `{metric, limit, usage}`, which `resolveErrorMessage`
     does not interpolate. A school screen that creates students or staff could say which limit.
-  - **An operator sees the vendor demo menu entries** (Dashboards, Public Profile, My Account)
-    beside the Platform entry, as every signed-in user does today; following Dashboards lands on
-    the staff shell, which sends them back to `/platform`. The console wants its own menu once
-    the demo content goes.
+  - **The sidebar still lists the vendor demo entries** (Public Profile, My Account) for every
+    signed-in user, and an operator sees them and Dashboards beside the Platform entry; following
+    Dashboards lands on the staff shell, which sends them back to `/platform`. The header, user
+    menu and footer no longer carry demo content; `config/menu-config.ts` is next, and the console
+    then wants its own menu.
   - **A signed-in operator at `/login` or `/` takes one extra hop.** The proxy can't tell who is
     signed in (an opaque cookie), so it sends them to `/dashboard`, and `AudienceGate` then
     sends them to `/platform`.

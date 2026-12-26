@@ -20,7 +20,7 @@ import {
   NOTIFICATION_PREFERENCES_QUERY_MODULE,
 } from "@/services/modules/notification-preferences/notification-preferences-constant";
 import { NOTIFICATION_CHANNEL_LABEL_KEY } from "@/features/communication/communication-labels";
-import { NOTIFICATION_CATEGORY_LABEL_KEY } from "@/features/portal/notifications/notification-labels";
+import { NOTIFICATION_CATEGORY_LABEL_KEY } from "@/features/notifications/notification-labels";
 import { enumLabel } from "@/lib/enum-label";
 
 const cellKey = (category: string, channel: string) => `${category}:${channel}`;
@@ -38,7 +38,7 @@ function isLocked(category: NotificationCategory): boolean {
 export function PreferenceMatrix() {
   const t = useTranslations("communication.preferences");
   const tCommunication = useTranslations("communication");
-  const tNotifications = useTranslations("portal.notifications");
+  const tNotifications = useTranslations("notifications");
   const tErrors = useTranslations("errors");
   const queryClient = useQueryClient();
   const queryKey = queryKeys.detail(NOTIFICATION_PREFERENCES_QUERY_MODULE, "matrix", "current");

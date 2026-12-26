@@ -104,7 +104,7 @@ stateDiagram-v2
 
 The in-app channel is internal and always available, so it carries the reliability floor:
 
-- Rows land in the recipient's `notifications` inbox immediately at persist time (no provider hop); the SSE stream (`GET /api/v1/events/stream`, see [`api-architecture.md`](api-architecture.md) §3) pushes badge-count updates to open dashboard sessions.
+- Rows land in the recipient's `notifications` inbox immediately at persist time (no provider hop); the SSE stream (`GET /api/v1/events/stream`, see [`api-architecture.md`](api-architecture.md) §3) pushes badge-count updates to open dashboard sessions. Until that stream is built, both shells poll `:unread-count` (`useUnreadCount`: every 5 minutes in a visible tab, and on return to it).
 - Read/unread state is per recipient; bulk mark-as-read supported; inbox entries link to the originating record (invoice, result, announcement) via a typed deep-link payload.
 - In-app entries follow the communications retention class ([`database-architecture.md`](database-architecture.md) §5): purged after 12 months.
 

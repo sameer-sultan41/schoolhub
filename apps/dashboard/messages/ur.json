@@ -1,7 +1,8 @@
 {
   "app": {
     "name": "سکول ہب",
-    "tagline": "سکول کا انتظام، ایک جگہ"
+    "tagline": "سکول کا انتظام، ایک جگہ",
+    "copyright": "© {year} سکول ہب"
   },
   "nav": {
     "dashboard": "ڈیش بورڈ",
@@ -68,6 +69,9 @@
     "plannedHint": "{module} ابھی تیار نہیں ہے۔",
     "breadcrumb": "راستہ",
     "account": "اکاؤنٹ",
+    "darkMode": "ڈارک موڈ",
+    "profileLoading": "لوڈ ہو رہا ہے…",
+    "profileLoadFailed": "ہم آپ کا پروفائل لوڈ نہیں کر سکے۔",
     "locale": {
       "label": "زبان",
       "en": "English",
@@ -10623,6 +10627,66 @@
     "impersonation_forbidden": "یہ کام سپورٹ سیشن میں نہیں ہو سکتا۔",
     "finance_disabled": "آپ کے سکول کے لیے فیس اور مالیات فعال نہیں ہے، اس لیے یہ خرچ درج نہیں ہو سکتا۔"
   },
+  "notifications": {
+    "bell": "{count, plural, =0 {اطلاعات} other {اطلاعات، # نہ پڑھی ہوئی}}",
+    "title": "اطلاعات",
+    "emptyTitle": "کوئی اطلاع نہیں",
+    "emptyDescription": "آپ سب دیکھ چکے ہیں۔",
+    "loadError": "ہم آپ کی اطلاعات لوڈ نہیں کر سکے۔ دوبارہ کوشش کریں۔",
+    "markAllRead": "سب پڑھی ہوئی کریں",
+    "markingAll": "نشان لگ رہا ہے",
+    "markAllFailed": "ہم سب کو پڑھی ہوئی نشان نہیں کر سکے۔ دوبارہ کوشش کریں۔",
+    "markReadFailed": "ہم اس اطلاع کو پڑھی ہوئی نشان نہیں کر سکے۔ دوبارہ کھول کر کوشش کریں۔",
+    "unreadBadge": "نہ پڑھی ہوئی",
+    "filter": {
+      "label": "دکھائیں",
+      "all": "سب",
+      "unread": "نہ پڑھی ہوئی",
+      "read": "پڑھی ہوئی"
+    },
+    "categories": {
+      "attendance": "حاضری",
+      "fees": "فیس",
+      "exams": "امتحانات",
+      "library": "لائبریری",
+      "transport": "ٹرانسپورٹ",
+      "inventory": "انوینٹری",
+      "academic": "تعلیمی",
+      "hr": "ایچ آر",
+      "general": "عمومی",
+      "emergency": "ہنگامی"
+    },
+    "priorities": {
+      "normal": "عام",
+      "high": "اہم",
+      "emergency": "ہنگامی"
+    }
+  },
+  "account": {
+    "title": "اکاؤنٹ",
+    "password": {
+      "title": "پاس ورڈ تبدیل کریں",
+      "description": "کم از کم {min} حروف استعمال کریں۔",
+      "currentPassword": "موجودہ پاس ورڈ",
+      "newPassword": "نیا پاس ورڈ",
+      "confirmPassword": "نئے پاس ورڈ کی تصدیق کریں",
+      "submit": "پاس ورڈ تبدیل کریں",
+      "submitting": "تبدیل کیا جا رہا ہے",
+      "done": "پاس ورڈ تبدیل ہو گیا۔",
+      "failed": "ہم آپ کا پاس ورڈ تبدیل نہیں کر سکے۔ دوبارہ کوشش کریں۔",
+      "errors": {
+        "currentRequired": "اپنا موجودہ پاس ورڈ درج کریں۔",
+        "newTooShort": "نیا پاس ورڈ کم از کم {min} حروف کا ہونا چاہیے۔",
+        "confirmMismatch": "دونوں پاس ورڈ مختلف ہیں۔",
+        "sameAsCurrent": "موجودہ پاس ورڈ سے مختلف پاس ورڈ منتخب کریں۔"
+      }
+    }
+  },
+  "notFound": {
+    "title": "صفحہ نہیں ملا",
+    "description": "یہ صفحہ موجود نہیں ہے یا اب دستیاب نہیں۔",
+    "home": "اپنے ہوم پیج پر جائیں"
+  },
   "portal": {
     "shell": {
       "title": "والدین کا پورٹل",
@@ -10792,59 +10856,6 @@
         "general": "عمومی",
         "circular": "سرکلر",
         "event": "تقریب"
-      }
-    },
-    "notifications": {
-      "title": "اطلاعات",
-      "emptyTitle": "کوئی اطلاع نہیں",
-      "emptyDescription": "آپ سب دیکھ چکے ہیں۔",
-      "loadError": "ہم آپ کی اطلاعات لوڈ نہیں کر سکے۔ دوبارہ کوشش کریں۔",
-      "markAllRead": "سب پڑھی ہوئی کریں",
-      "markingAll": "نشان لگ رہا ہے",
-      "markAllFailed": "ہم سب کو پڑھی ہوئی نشان نہیں کر سکے۔ دوبارہ کوشش کریں۔",
-      "markReadFailed": "ہم اس اطلاع کو پڑھی ہوئی نشان نہیں کر سکے۔ دوبارہ کھول کر کوشش کریں۔",
-      "unreadBadge": "نہ پڑھی ہوئی",
-      "filter": {
-        "label": "دکھائیں",
-        "all": "سب",
-        "unread": "نہ پڑھی ہوئی",
-        "read": "پڑھی ہوئی"
-      },
-      "categories": {
-        "attendance": "حاضری",
-        "fees": "فیس",
-        "exams": "امتحانات",
-        "library": "لائبریری",
-        "transport": "ٹرانسپورٹ",
-        "inventory": "انوینٹری",
-        "academic": "تعلیمی",
-        "hr": "ایچ آر",
-        "general": "عمومی",
-        "emergency": "ہنگامی"
-      },
-      "priorities": {
-        "normal": "عام",
-        "high": "اہم",
-        "emergency": "ہنگامی"
-      }
-    },
-    "preferences": {
-      "password": {
-        "title": "پاس ورڈ تبدیل کریں",
-        "description": "کم از کم {min} حروف استعمال کریں۔",
-        "currentPassword": "موجودہ پاس ورڈ",
-        "newPassword": "نیا پاس ورڈ",
-        "confirmPassword": "نئے پاس ورڈ کی تصدیق کریں",
-        "submit": "پاس ورڈ تبدیل کریں",
-        "submitting": "تبدیل کیا جا رہا ہے",
-        "done": "پاس ورڈ تبدیل ہو گیا۔",
-        "failed": "ہم آپ کا پاس ورڈ تبدیل نہیں کر سکے۔ دوبارہ کوشش کریں۔",
-        "errors": {
-          "currentRequired": "اپنا موجودہ پاس ورڈ درج کریں۔",
-          "newTooShort": "نیا پاس ورڈ کم از کم {min} حروف کا ہونا چاہیے۔",
-          "confirmMismatch": "دونوں پاس ورڈ مختلف ہیں۔",
-          "sameAsCurrent": "موجودہ پاس ورڈ سے مختلف پاس ورڈ منتخب کریں۔"
-        }
       }
     },
     "leave": {

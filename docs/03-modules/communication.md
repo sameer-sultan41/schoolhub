@@ -320,7 +320,7 @@ viewer holds its key (`communication.thread.view`, `communication.thread.oversee
 | Oversight | The same list and thread view over `/message-thread-oversight`, read-only: no reply box, no close or reopen, no `:mark-read`, under a banner that every view is audited |
 | Emergency broadcast | A four-step wizard: Audience, Message, Confirm, Status. A section audience picks a class first, then that class's sections (the class only narrows the picker; the API sees `section_ids`). The campus picker follows `GET /broadcasts:scope`: an unrestricted sender may pick any campus or all of them; a campus-restricted sender must pick one of their own (the loaded campuses intersected with the scope, since a soft-deleted campus can stay in a role's scope), preselected when there is only one; a sender whose scope reaches no campus is told so and cannot leave the Audience step. Confirm previews the audience (count, channels with their names, and channels not delivered for want of a provider) and arms Send only when the sender types that exact count (grouping separators and Arabic-Indic or Urdu digits are accepted). A refused preview or send (an empty audience, a campus-scoped sender who named no campus) shows the server's own sentence, and a failed preview offers Try again. A `409 audience_changed` shows the new count from `error.meta`, re-previews and asks for the new number. The `Idempotency-Key` is minted per (preview, message, audience) and survives Back and Next, so a send whose reply was lost is replayed, never doubled; a changed message, count or digest gets a new key. The accepted job is polled to its end |
 | Tests | Jest for the services, the screens, the broadcast key and the job panel, and mocked Playwright journeys `e2e/tests/dashboard/communication-messages.spec.ts` (open, reply, close and reopen; a reader who never triggers `:mark-read`; read-only oversight) and `communication-broadcast.spec.ts` (preview 42, type 42, send, job succeeds; the refused-then-resent 409; a section audience; a campus-restricted sender offered only their campus, and one whose scope reaches none; no Broadcast tab without the send key). The server's behaviour stays with the live API journey above |
-| Deferred | Composer attachment upload; sender names on bubbles; a dashboard screen for the `GET /notifications` inbox (`docs/deferred-work.md`). The other staff screens are "Built (PR E)" and "Built (PR F)" |
+| Deferred | Composer attachment upload; sender names on bubbles; the staff screen for the `GET /notifications` inbox (since built, see "Built (staff inbox)"). The other staff screens are "Built (PR E)" and "Built (PR F)" |
 
 ### Built (PR E: announcements and notices dashboard)
 
@@ -369,6 +369,15 @@ Built with the parent portal's backend (PR 1 of [`docs/superpowers/plans/2026-11
 | Contract | `NoticeRead = Notice | PortalNotice` (`PolymorphicProxySerializer`, no discriminator: the shape follows the caller's role) on `GET /notices` and `GET /notices/{id}` |
 | Dashboard | The reply composer's internal-note checkbox reads `is_restricted_principal` (see PR D above) |
 | Tests | `core/notifications/tests/test_inbox.py` (own rows for a scope-`all` caller, mark-read idempotent, mark-all-read bounded by `before`, a guardian reading a staff reply, cross-tenant `404`); `communication/notices/tests/test_portal.py`; `e2e/tests/live/api/parent-portal.spec.ts` (a staff reply in the guardian's inbox, a notice listed and acknowledged, the other tenant's `404`) |
+
+### Built (staff inbox)
+
+| Area | State |
+| ---- | ----- |
+| Bell | The staff header's bell (`src/app/(app)/shell/partials/topbar/notification-bell.tsx`) links to `/notifications` and shows `:unread-count`, "99+" above 99. It is absent, and asks for nothing, without `platform.notification.view` |
+| Inbox | `/notifications` renders the same `NotificationInbox` as the portal (`src/features/notifications/`): opening a row marks it read, Mark all read stops at the newest row on screen |
+| Freshness | The count is read again every 5 minutes while the tab is visible, when the viewer returns to the tab, when the inbox opens and after a read. An open inbox re-reads its list with every new count, and keeps the row being read on screen even when the Unread filter no longer returns it. The SSE stream that would push it is not built |
+| Tests | Jest beside the bell and the inbox; mocked journey `e2e/tests/dashboard/staff-shell.spec.ts` |
 
 ### Built (parent portal PR B)
 

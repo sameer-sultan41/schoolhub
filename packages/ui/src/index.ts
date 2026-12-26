@@ -65,9 +65,6 @@ export {
   avatarStatusVariants,
 } from "./components/avatar";
 
-export { AvatarGroup } from "./components/avatar-group";
-export type { AvatarGroupAvatar, Avatars } from "./components/avatar-group";
-
 export { Badge, BadgeButton, BadgeDot, badgeVariants } from "./components/badge";
 export type { BadgeButtonProps, BadgeDotProps, BadgeProps } from "./components/badge";
 

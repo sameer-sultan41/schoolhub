@@ -1,12 +1,12 @@
 import type { Locator } from "@playwright/test";
-import { BasePage } from "../base.page";
+import { AccountPage } from "../account.page";
 
 /**
  * The portal's communication pages: `/portal/notices` (and one notice), `/portal/notifications`
  * (the inbox) and `/portal/settings` (the preference matrix). Reached through the shell's tabs
  * (`PortalPage.tab`). See `apps/dashboard/src/features/portal/{notices,notifications,preferences}/`.
  */
-export class PortalCommunicationPage extends BasePage {
+export class PortalCommunicationPage extends AccountPage {
   readonly path = "/portal";
 
   // ---- notices ----------------------------------------------------------------------------
@@ -32,44 +32,10 @@ export class PortalCommunicationPage extends BasePage {
     return this.page.getByRole("link", { name: "Back to notices", exact: true });
   }
 
-  // ---- inbox ------------------------------------------------------------------------------
-
-  /** A notification's row (the button that opens it), found by its title. */
-  notification(title: string): Locator {
-    return this.page.getByRole("button").filter({ hasText: title });
-  }
-
-  /** The "Unread" badge inside a notification's row. */
-  unreadFlag(row: Locator): Locator {
-    return row.getByText("Unread", { exact: true });
-  }
-
-  get markAllRead(): Locator {
-    return this.page.getByRole("button", { name: "Mark all read", exact: true });
-  }
-
   // ---- settings ---------------------------------------------------------------------------
 
   /** One cell of the matrix, named "{category} by {channel}", e.g. "Fees by SMS". */
   preference(category: string, channel: string): Locator {
     return this.page.getByRole("checkbox", { name: `${category} by ${channel}`, exact: true });
-  }
-
-  // ---- settings: change password ----------------------------------------------------------
-
-  get currentPassword(): Locator {
-    return this.page.getByLabel("Current password", { exact: true });
-  }
-
-  get newPassword(): Locator {
-    return this.page.getByLabel("New password", { exact: true });
-  }
-
-  get confirmPassword(): Locator {
-    return this.page.getByLabel("Confirm new password", { exact: true });
-  }
-
-  get changePassword(): Locator {
-    return this.page.getByRole("button", { name: "Change password", exact: true });
   }
 }

@@ -1,7 +1,8 @@
-import { fail, noContent, ok, type MockResponse } from "../envelope";
+import { fail, ok, type MockResponse } from "../envelope";
 import { cursorPageOf } from "../list";
 import type { MockModule } from "../router";
-import { colonAction, fieldError } from "./attendance-mock-utils";
+import { changePasswordModule, notificationsModule } from "./account";
+import { colonAction } from "./attendance-mock-utils";
 import { notificationPreferencesModule } from "./notification-preferences";
 import type { PortalStore } from "./portal-store";
 
@@ -15,9 +16,6 @@ const ACKNOWLEDGED = "Acknowledged.";
 const PDF_BODY = "%PDF-1.4 e2e receipt";
 /** `InvoiceFilter.outstanding`: issued, partially paid or overdue, none of them settled. */
 const OUTSTANDING_STATUSES: readonly string[] = ["issued", "partially_paid", "overdue"];
-
-/** `ChangePasswordSerializer.validate_current_password`'s refusal, word for word. */
-const WRONG_PASSWORD = "Current password is incorrect.";
 
 /** `?flag=true|false` as the API reads a boolean query value. */
 function flag(value: string | null): boolean | undefined {
@@ -108,16 +106,6 @@ export function portalModule(store: PortalStore): MockModule {
       return { status: 200, body: PDF_BODY, headers: { "content-type": "application/pdf" } };
     });
 
-    // `ChangePasswordSerializer`: a wrong current password is a 400 on that field.
-    api.post("/auth/change-password", (request) => {
-      const body = request.json() as { current_password: string; new_password: string };
-      if (body.current_password !== store.password) {
-        return fieldError("current_password", WRONG_PASSWORD);
-      }
-      store.passwordChanges.push(body);
-      return noContent();
-    });
-
     api.get("/results", (request) => {
       const studentId = request.searchParams.get("student_id");
       const rows = store.results
@@ -160,34 +148,9 @@ export function portalModule(store: PortalStore): MockModule {
       return ok({}, { meta: { message: ACKNOWLEDGED } });
     });
 
-    // ---- the inbox ---------------------------------------------------------------------
-    api.get("/notifications", (request) => {
-      const read = flag(request.searchParams.get("read"));
-      const rows = store.notifications
-        .filter((row) => read === undefined || (row.read_at !== null) === read)
-        .sort((a, b) => b.created_at.localeCompare(a.created_at));
-      return cursorPageOf(rows, request.searchParams);
-    });
-
-    api.get("/notifications:action", (request) => {
-      const action = (request.params["action"] ?? "").replace(/^:/, "");
-      if (action !== "unread-count") return fail(404, NOT_FOUND);
-      return ok({ unread: store.unreadCount() });
-    });
-
-    api.post("/notifications:action", (request) => {
-      const action = (request.params["action"] ?? "").replace(/^:/, "");
-      if (action !== "mark-all-read") return fail(404, NOT_FOUND);
-      const body = request.json() as { before?: string } | null;
-      return ok({ marked: store.markAllRead(body?.before) });
-    });
-
-    api.post("/notifications/:notificationAction", (request) => {
-      const { id, action } = colonAction(request.params["notificationAction"]);
-      if (action !== "mark-read") return fail(404, NOT_FOUND);
-      const readAt = store.markRead(id);
-      return readAt === undefined ? fail(404, NOT_FOUND) : ok({ read_at: readAt });
-    });
+    // ---- the inbox and password --------------------------------------------------------
+    notificationsModule(store)(api);
+    changePasswordModule(store)(api);
 
     // ---- preferences -------------------------------------------------------------------
     notificationPreferencesModule(store.preferences)(api);
