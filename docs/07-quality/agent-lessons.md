@@ -1236,6 +1236,11 @@
 - **Mistake.** Inventory and library both registered `/stock-audits`. Django serves the first match, so one module's list would have answered for the other. Only the equal schema name `StockAudit` stopped the OpenAPI generator; two paths alone raise nothing (inventory's merge of `main`).
 - **Check.** Search `router.register("<path>"` in all of `apps/api/apps`, and in the open pull requests of parallel modules. Put the module's name in front of a general word: `library-members`, `inventory-stock-audits`.
 
+### L217. An audit `before` is read after the row is locked
+
+- **Mistake.** Staff `:exit` serialized the audit's `before`, then called a service that locked and reloaded the row. A change committed in between appeared in the audit log as part of the exit (library PR B's follow-up, caught in review).
+- **Check.** In an action whose service locks a row, take the lock first, read the row again through `get_object()` (L203), then serialize `before`. Test it with a change made between loading and locking.
+
 ### L250. A test reads the real message before it asserts on it
 
 - **Mistake.** Transport PR F's vehicle and route page tests clicked a button named "Retry". `LoadErrorCard` renders `common.retry`, which reads "Try again"; the name came from the message key and the component's comment (review of PR #263).
@@ -1255,6 +1260,7 @@
 
 - **Mistake.** Transport's invoice run settles earlier months again in each later month's run, but it compared a ride only with the invoice of the month being settled. A ride that October's run had found no price for was billed by November's, and changing the part-month rule reopened every settled month (transport PR D review).
 - **Check.** When a run skips what an earlier run already decided, list every run that could have decided it, not only the one named after the period. Test three runs in a row with a price set between the second and third, and with a rule changed there.
+
 
 ## 4. Adding a lesson
 
