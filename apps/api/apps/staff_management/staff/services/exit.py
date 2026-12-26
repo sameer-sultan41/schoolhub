@@ -51,8 +51,8 @@ def is_referenced_as_house_master(*, staff: Staff) -> bool:
 def clearance_blockers(staff: Staff) -> list[str]:
     """What must be settled before this exit (§7 exit workflow), in full sentences.
 
-    Ends with what other modules registered in `exit_hooks`: the library's unreturned books.
-    Assets, advances and teaching allocations have no check yet.
+    Ends with what other modules registered in `exit_hooks`: unreturned library books
+    and school assets. Advances and teaching allocations have no check yet.
     """
     blockers = []
     if is_sole_class_teacher(staff=staff):
@@ -77,7 +77,7 @@ def clearance_blockers(staff: Staff) -> list[str]:
     return [*blockers, *exit_hooks.registered_blockers(staff)]
 
 
-def _lock_loaded_staff(staff: Staff) -> None:
+def lock_staff(staff: Staff) -> None:
     """Lock `staff`'s row and reload it, so later checks read the current row; 404 if deleted."""
     try:
         staff.refresh_from_db(from_queryset=Staff.objects.alive().select_for_update())
@@ -87,7 +87,7 @@ def _lock_loaded_staff(staff: Staff) -> None:
 
 def lock_staff_for_delete(staff: Staff) -> None:
     """Lock the staff row and refuse with a 409 while another module still has a claim on them."""
-    _lock_loaded_staff(staff)
+    lock_staff(staff)
     blockers = exit_hooks.registered_blockers(staff)
     if blockers:
         raise Conflict(f"Cannot delete this staff member. {' '.join(blockers)}")
@@ -102,7 +102,7 @@ def exit_staff(
     actor_id: uuid.UUID,
     exit_type: str = EmploymentStatus.RESIGNED,
 ) -> Staff:
-    _lock_loaded_staff(staff)
+    lock_staff(staff)
     if staff.employment_status in EXITED_EMPLOYMENT_STATUSES:
         raise Conflict(f"This staff member has already exited ({staff.employment_status}).")
     if exit_date < staff.joining_date:
