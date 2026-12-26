@@ -5,8 +5,8 @@ import { useTranslations } from "next-intl";
 import type { AuthenticatedUser } from "@schoolhub/types";
 import { Alert, Button, Card, CardContent, Form } from "@schoolhub/ui";
 
-import { ChangedElsewhereNotice } from "@/features/certificates/shared/changed-elsewhere-notice";
-import { useChangedElsewhere } from "@/features/certificates/shared/use-changed-elsewhere";
+import { ChangedElsewhereNotice } from "@/components/changed-elsewhere-notice";
+import { useChangedElsewhere } from "@/hooks/use-changed-elsewhere";
 import type { CertificateTemplate } from "@/services";
 import { StarterPicker } from "./starter-picker";
 import { TemplateFields } from "./template-fields";
@@ -36,6 +36,7 @@ export function TemplateEditor({
   renderHeader,
 }: TemplateEditorProps) {
   const t = useTranslations("certificates.templates");
+  const tChanged = useTranslations("certificates.changedElsewhere");
   const tCommon = useTranslations("common");
   const catalogue = useMergeFieldCatalogue(editable);
   const mergeFields = catalogue.data ?? [];
@@ -63,6 +64,7 @@ export function TemplateEditor({
               {formError && <Alert variant="destructive">{formError}</Alert>}
               {template && isChangedElsewhere && !isPending && (
                 <ChangedElsewhereNotice
+                  message={tChanged("notice")}
                   disabled={isUploading || isDrafting}
                   onLoad={() => {
                     fill(template);

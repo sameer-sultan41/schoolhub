@@ -23,13 +23,13 @@ from core.tenancy.context import tenant_context
 S = ApplicationStatus
 UPDATE = ("admissions.application.view", "admissions.application.update")
 
-#: Order is the API's: submit, review, draft_decision, withdraw, reissue_token.
+#: Order is the API's: edit, submit, review, draft_decision, withdraw, reissue_token.
 ACTIONS_BY_STATUS = {
-    S.DRAFT: ["submit", "withdraw", "reissue_token"],
-    S.SUBMITTED: ["review", "withdraw", "reissue_token"],
-    S.UNDER_REVIEW: ["draft_decision", "withdraw", "reissue_token"],
-    S.DOCUMENTS_PENDING: ["review", "withdraw", "reissue_token"],
-    S.INTERVIEW_SCHEDULED: ["withdraw", "reissue_token"],
+    S.DRAFT: ["edit", "submit", "withdraw", "reissue_token"],
+    S.SUBMITTED: ["edit", "review", "withdraw", "reissue_token"],
+    S.UNDER_REVIEW: ["edit", "draft_decision", "withdraw", "reissue_token"],
+    S.DOCUMENTS_PENDING: ["edit", "review", "withdraw", "reissue_token"],
+    S.INTERVIEW_SCHEDULED: ["edit", "withdraw", "reissue_token"],
     S.DECISION_PENDING: ["withdraw", "reissue_token"],
     S.WAITLISTED: ["draft_decision", "withdraw", "reissue_token"],
     S.ACCEPTED: ["withdraw", "reissue_token"],
@@ -54,6 +54,20 @@ class AllowedActionsTests(ApplicationsTestCase):
             with self.subTest(status=application_status):
                 application = self.make_application(status=application_status)
                 self.assertEqual(self.detail(application)["allowed_actions"], actions)
+
+    def test_edit_is_offered_exactly_where_the_api_accepts_one(self) -> None:
+        self.allow(*UPDATE)
+
+        for application_status in ApplicationStatus.values:
+            with self.subTest(status=application_status):
+                application = self.make_application(status=application_status)
+                offered = "edit" in self.detail(application)["allowed_actions"]
+
+                response = self.client.patch(
+                    f"{URL}/{application.pk}", {"guardian_name": "Sana Raza"}, format="json"
+                )
+
+                self.assertEqual(response.status_code == status.HTTP_200_OK, offered)
 
     def test_the_list_carries_none_of_the_detail_fields(self) -> None:
         self.allow(*UPDATE)

@@ -63,6 +63,7 @@ describe("Services", () => {
       "dashboard",
       "deliveryLogs",
       "discounts",
+      "drivers",
       "enquiries",
       "examReports",
       "examResults",
@@ -125,6 +126,7 @@ describe("Services", () => {
       "reportCards",
       "results",
       "rooms",
+      "routeStops",
       "scholarships",
       "schoolEvents",
       "schoolOrganization",
@@ -135,12 +137,14 @@ describe("Services", () => {
       "staffAttendance",
       "staffHistory",
       "staffLeaveRequests",
+      "staffRoles",
       "stockAdjustments",
       "stockAudits",
       "stockItems",
       "stockMovements",
       "stockRequests",
       "studentAttendance",
+      "studentCharges",
       "studentTransfers",
       "students",
       "suppliers",
@@ -149,6 +153,12 @@ describe("Services", () => {
       "themes",
       "threadOversight",
       "timetableSlots",
+      "transportAssignments",
+      "transportReports",
+      "transportRoutes",
+      "transportSettings",
+      "vehicleMaintenance",
+      "vehicles",
       "vouchers",
       "websitePages",
       "websiteSettings",
@@ -317,6 +327,12 @@ describe("Services", () => {
 
     expect(typeof Services.jobs.fetchJob).toBe("function");
     expect(typeof Services.jobs.fetchFileDownloadUrl).toBe("function");
+
+    expect(typeof Services.staffRoles.fetchAssignableRoles).toBe("function");
+    expect(typeof Services.staffRoles.fetchStaffRoles).toBe("function");
+    expect(typeof Services.staffRoles.giveStaffRole).toBe("function");
+    expect(typeof Services.staffRoles.changeStaffRoleScope).toBe("function");
+    expect(typeof Services.staffRoles.removeStaffRole).toBe("function");
 
     expect(typeof Services.staff.fetchStaffDirectory).toBe("function");
     expect(typeof Services.staff.fetchStaffPage).toBe("function");

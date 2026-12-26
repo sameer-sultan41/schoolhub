@@ -373,6 +373,7 @@ export const GUARDIAN_PERMISSIONS: PermissionKey[] = [
   "platform.notification.view",
   "communication.notice.view",
   "communication.notice.acknowledge",
+  "communication.received-notice.view",
   "communication.thread.view",
   "communication.thread.create",
   "communication.message.create",
@@ -389,6 +390,15 @@ export const GUARDIAN_PERMISSIONS: PermissionKey[] = [
   "library.issue.view",
   "library.fine.view",
   "library.book.view",
+];
+
+/**
+ * The communication keys the seeded `accountant` holds (`apps/api/apps/communication/permissions.py`).
+ * No `communication.notice.view`: that is the authors' and approvers' list.
+ */
+export const COMMUNICATION_ACCOUNTANT_PERMISSIONS: PermissionKey[] = [
+  "communication.received-notice.view",
+  "communication.notice.acknowledge",
 ];
 
 /**

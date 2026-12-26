@@ -18,7 +18,7 @@ import { BankHeader } from "../bank-header";
 import {
   asUser,
   assemblePaper,
-  fetchFileDownloadUrl,
+  fetchPaperUrl,
   fetchJob,
   mocked,
   stubQuestionBankServices,
@@ -105,7 +105,7 @@ describe("AssemblePaperDialog", () => {
   it("sends the blueprint, polls the job and downloads its file", async () => {
     assemblePaper.mockResolvedValue({ jobId: "job-1" });
     fetchJob.mockResolvedValue(paperJob("succeeded"));
-    fetchFileDownloadUrl.mockResolvedValue(SIGNED_URL);
+    fetchPaperUrl.mockResolvedValue(SIGNED_URL);
     const user = renderDialog();
 
     await user.type(screen.getByLabelText("Paper title"), "Term test");
@@ -124,7 +124,7 @@ describe("AssemblePaperDialog", () => {
         { difficulty: "medium", count: 2 },
       ],
     });
-    expect(fetchFileDownloadUrl).toHaveBeenCalledWith(FILE_ID);
+    expect(fetchPaperUrl).toHaveBeenCalledWith("job-1");
     expect(toast.success).toHaveBeenCalledWith("Paper downloaded: 5 questions, 12.00 marks.");
   });
 
@@ -209,7 +209,7 @@ describe("AssemblePaperDialog", () => {
     asUser("exams.question-bank.update");
     assemblePaper.mockResolvedValue({ jobId: "job-1" });
     fetchJob.mockResolvedValueOnce(paperJob("running")).mockResolvedValue(paperJob("succeeded"));
-    fetchFileDownloadUrl.mockResolvedValue(SIGNED_URL);
+    fetchPaperUrl.mockResolvedValue(SIGNED_URL);
     renderWithProviders(
       <>
         <UserLoaded />

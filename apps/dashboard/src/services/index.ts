@@ -102,13 +102,23 @@ import { StaffService } from "./modules/staff";
 import { MessageThreadsService } from "./modules/message-threads";
 import { StaffAttendanceService } from "./modules/staff-attendance";
 import { StaffHistoryService } from "./modules/staff-history";
+import { StaffRolesService } from "./modules/staff-roles";
 import { StudentAttendanceService } from "./modules/student-attendance";
 import { ThreadOversightService } from "./modules/thread-oversight";
 import { StudentsService } from "./modules/students";
 import { StudentTransfersService } from "./modules/student-transfers";
+import { StudentChargesService } from "./modules/student-charges";
 import { TeacherAllocationsService } from "./modules/teacher-allocations";
 import { TeacherSubstitutionsService } from "./modules/teacher-substitutions";
 import { TimetableSlotsService } from "./modules/timetable-slots";
+import { TransportAssignmentsService } from "./modules/transport/assignments";
+import { DriversService } from "./modules/transport/drivers";
+import { TransportReportsService } from "./modules/transport/reports";
+import { VehicleMaintenanceService } from "./modules/transport/maintenance";
+import { RouteStopsService } from "./modules/transport/route-stops";
+import { TransportRoutesService } from "./modules/transport/routes";
+import { TransportSettingsService } from "./modules/transport/transport-settings";
+import { VehiclesService } from "./modules/transport/vehicles";
 import { ContactSubmissionsService } from "./modules/website/contact-submissions";
 import { CustomDomainsService } from "./modules/website/custom-domains";
 import { GalleryAlbumsService } from "./modules/website/gallery-albums";
@@ -132,14 +142,14 @@ export { ApiError } from "@schoolhub/api-client";
 /** A failed upload, by the step that failed, for the same `instanceof` checks. */
 export { FileUploadError } from "./modules/files/files-errors";
 
-/** Every module's public types live in `./types`, `./types-communication`, `./types-hr`,
- * `./types-library` and
- * `./types-certificates` (this file stays under the 400-line cap). */
+/** Every module's public types live in `./types` and the `./types-*` files (each file stays under the 400-line cap). */
 export * from "./types";
 export * from "./types-communication";
+export * from "./types-fees";
 export * from "./types-hr";
 export * from "./types-library";
 export * from "./types-certificates";
+export * from "./types-transport";
 
 /**
  * Every domain's API calls, aggregated behind one object. A component imports `Services`
@@ -180,6 +190,7 @@ export const Services = {
   hrSettings: HrSettingsService,
   hrReports: HrReportsService,
   staffHistory: StaffHistoryService,
+  staffRoles: StaffRolesService,
   gradingScales: GradingScalesService,
   exams: ExamsService,
   examSubjects: ExamSubjectsService,
@@ -208,6 +219,7 @@ export const Services = {
   discounts: DiscountsService,
   scholarships: ScholarshipsService,
   fines: FinesService,
+  studentCharges: StudentChargesService,
   ledgerAccounts: LedgerAccountsService,
   ledgerEntries: LedgerEntriesService,
   feeHeads: FeeHeadsService,
@@ -227,6 +239,15 @@ export const Services = {
   libraryFines: LibraryFinesService,
   libraryMembers: LibraryMembersService,
   libraryCatalogue: LibraryCatalogueService,
+  transportSettings: TransportSettingsService,
+  vehicles: VehiclesService,
+  vehicleMaintenance: VehicleMaintenanceService,
+  transportReports: TransportReportsService,
+  suppliers: SuppliersService,
+  drivers: DriversService,
+  transportRoutes: TransportRoutesService,
+  transportAssignments: TransportAssignmentsService,
+  routeStops: RouteStopsService,
   websiteSettings: WebsiteSettingsService,
   themes: ThemesService,
   websitePages: WebsitePagesService,
@@ -257,7 +278,6 @@ export const Services = {
   librarySettings: LibrarySettingsService,
   stockAudits: StockAuditsService,
   libraryReports: LibraryReportsService,
-  suppliers: SuppliersService,
   assetCategories: AssetCategoriesService,
   inventorySettings: InventorySettingsService,
   assets: AssetsService,

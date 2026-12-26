@@ -21,10 +21,10 @@
 
 ### Fixed since the audit
 
-Updated 2026-12-26. The findings below keep their original text and line numbers, as evidence of what was found. In the tables, ✅ marks a finding fixed by the pull request named, and ◐ one fixed in part.
+Updated 2026-12-27. The findings below keep their original text and line numbers, as evidence of what was found. In the tables, ✅ marks a finding fixed by the pull request named, and ◐ one fixed in part.
 
 - **Blockers:** B1, B2, B3, B6 and B7 are fixed. **B4** is fixed except for the `fees.*` files, which every staff role can still open ([`deferred-work.md`](../deferred-work.md)). **B5**, the student import, is open; its pull requests are in review.
-- **Major:** M1, M3, M5 to M8, M13 to M16, M18 to M22 and M28 are fixed. **M4** still has the demo entries in the sidebar menu. **M24** still needs the screens for job titles, staff documents and qualifications. **M29** still needs two-factor sign-in for school owners.
+- **Major:** M1, M3 to M8, M13 to M16, M18 to M22 and M28 are fixed. **M24** still needs the screens for job titles, staff documents and qualifications. **M29** still needs two-factor sign-in for school owners.
 - **Still open:** M2, M9 to M12, M17, M23, M25 to M27 and M30.
 - **Not proven yet:** no live test runs the whole journey with accounts invited the real way (PR 25 in §10).
 
@@ -49,7 +49,7 @@ Updated 2026-12-26. The findings below keep their original text and line numbers
 | M1 ✅ #278 | Fees (CI) | **Due 1 January 2027.** A test expects `RCP-2026` receipt numbers (`A/fees_finance/tests/test_collection.py:282`), but numbering uses today's year (`A/fees_finance/services.py:1303`). A report test has a window ending 2027-01-01 (`A/fees_finance/tests/test_reports.py:114`). | The API check fails on every PR that runs it. | Fix the clock in these tests or derive the year. | S |
 | M2 | Notifications | SMS, push and WhatsApp have no provider (`C/notifications/adapters.py:142`). Announcements use in-app and push only (`A/communication/notifications.py:41`); late alerts are in-app only. | A parent without an email address gets no account and no alerts. Announcements reach only people who open the portal. | Your decision (§11). Add email to announcements now. | S, then L |
 | M3 ✅ #280 | Notifications | A failed email is marked failed, but the retry selects only queued ones (`C/notifications/tasks.py:53`). | One short provider fault loses the message for good. | Retry the failed rows that can succeed. | S |
-| M4 ◐ #285 | Dashboard | The staff shell still has vendor demo content: about 100 dead menu entries (`D/config/menu-config.ts:334`), invented notices (`D/app/(app)/shell/partials/topbar/notifications-sheet.tsx:44`) and a vendor footer with a Purchase link (`D/app/(app)/shell/footer.tsx:17`). | Staff see strangers' names and broken links, including a "Roles" page that does not exist. | Remove it and add a not-found page. | M |
+| M4 ✅ #285, #319 | Dashboard | The staff shell still has vendor demo content: about 100 dead menu entries (`D/config/menu-config.ts:334`), invented notices (`D/app/(app)/shell/partials/topbar/notifications-sheet.tsx:44`) and a vendor footer with a Purchase link (`D/app/(app)/shell/footer.tsx:17`). | Staff see strangers' names and broken links, including a "Roles" page that does not exist. | Remove it and add a not-found page. | M |
 | M5 ✅ #285 | Dashboard | Staff cannot see their notifications (only `D/features/portal/notifications/` reads them) or change their password while signed in (only `D/features/portal/preferences/change-password-form.tsx`). | Approval requests go unseen. Changing a password needs "Forgot password". | Reuse both portal features in the staff header. | M |
 | M6 ✅ #284 | School set-up | The section form has no class teacher or room (`D/features/school/classes/section-form-dialog.tsx:112`; DW 747). | "My registers" is empty and parent messages go to the school admin. Becomes a blocker once B3 limits teachers to their own classes. | Add the two pickers. | S |
 | M7 ✅ #287 | Platform admin | A new school starts in UTC and USD, and the console cannot change it (`C/tenancy/models.py:57`, `A/platform_admin/tenants/services.py:53`). | Wrong currency on bills, and dates that change at 5 am in Pakistan. | Ask for both when creating a school. | S |

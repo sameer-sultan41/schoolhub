@@ -9,14 +9,13 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
-import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 from unittest import mock
 from urllib.parse import parse_qs, urlsplit
 
 from django.conf import settings
-from django.db import connection, connections, transaction
+from django.db import connections, transaction
 from django.test import TransactionTestCase
 from django.utils import timezone
 from rest_framework.test import APIClient
@@ -41,6 +40,7 @@ from core.rbac import impersonation
 from core.rbac.models import Role, User, UserRole
 from core.tenancy.context import tenant_context
 from core.tenancy.models import TenantStatus
+from core.tenancy.tests.concurrency import LockWaitMixin
 
 EXCHANGE_URL = "/api/v1/auth/impersonation:exchange"
 END_URL = "/api/v1/auth/impersonation:end"
@@ -446,6 +446,20 @@ class EndingTests(ImpersonationTestCase):
         self.assertTrue(AuditLog.objects.filter(action="platform.impersonation.released").exists())
         self.assert_error(client.get(ME_URL), 401, "impersonation_ended")
 
+    def test_logout_ignores_a_refresh_token_in_the_body(self) -> None:
+        """ADR-0065: a client sending its own token still only releases the grant."""
+        access, row = self.impersonate()
+        session = RefreshToken.for_user(self.target)
+
+        response = self.as_bearer(access).post(
+            "/api/v1/auth/logout", {"refresh_token": str(session)}, format="json"
+        )
+
+        self.assertEqual(response.status_code, 204, response.content)
+        row.refresh_from_db()
+        self.assertEqual(row.end_reason, "released")
+        session.check_blacklist()  # raises if the target's own session was ended
+
     def test_end_releases_grant(self) -> None:
         access, row = self.impersonate()
         client = self.as_bearer(access)
@@ -750,7 +764,7 @@ class ReviewFixTests(ImpersonationTestCase):
         self.assertIsNone(row.released_at, "the end is not recorded without its event")
 
 
-class ConcurrentExchangeTests(TransactionTestCase):
+class ConcurrentExchangeTests(LockWaitMixin, TransactionTestCase):
     """Two exchanges of one code at once: the conditional UPDATE lets exactly one through."""
 
     def test_concurrent_exchanges_spend_the_code_once(self) -> None:
@@ -777,15 +791,7 @@ class ConcurrentExchangeTests(TransactionTestCase):
             with transaction.atomic():
                 first = impersonation_services.exchange(started.code)
                 contending = pool.submit(contender)
-                deadline = time.monotonic() + 10
-                while time.monotonic() < deadline:
-                    with connection.cursor() as cursor:
-                        cursor.execute("SELECT count(*) FROM pg_locks WHERE NOT granted")
-                        if cursor.fetchone()[0]:
-                            break
-                    time.sleep(0.05)
-                else:
-                    self.fail("the second exchange never waited on the row")
+                self.wait_until_blocked(contending)
             second = contending.result(timeout=10)
 
         self.assertIsNotNone(first.token)

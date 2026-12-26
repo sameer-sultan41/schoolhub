@@ -32,21 +32,24 @@ export function settingsToProfileValues(record: SchoolSettingsRecord): SchoolPro
 
 /**
  * Form values -> the `PATCH` body. Branding sends only the colour, which the server merges into
- * the stored keys; a blank colour is `null`. The logo and the locale are sent only when they
- * changed: an untouched logo would re-validate the saved file, and an untouched locale the
- * picker can't show (`ar`, `en-GB`) would be overwritten with the default it displays.
+ * the stored keys; a blank colour is `null`. The rest are sent only when they changed: an
+ * untouched logo, timezone or currency would be validated again, so an old value the server no
+ * longer accepts would block a rename, and an untouched locale the picker can't show (`ar`,
+ * `en-GB`) would be overwritten with the default it displays.
  */
 export function buildSchoolProfileBody(
   values: SchoolProfileFormValues,
-  record: Pick<SchoolSettingsRecord, "logo_file_id" | "locale">,
+  record: Pick<SchoolSettingsRecord, "logo_file_id" | "locale" | "timezone" | "currency">,
 ): SchoolSettingsUpdate {
   const color = values.primary_color.trim();
   const body: SchoolSettingsUpdate = {
     name: values.name.trim(),
     branding: { [PRIMARY_COLOR_KEY]: color === "" ? null : color },
-    timezone: values.timezone.trim(),
-    currency: values.currency.trim().toUpperCase(),
   };
+  const timezone = values.timezone.trim();
+  if (timezone !== record.timezone) body.timezone = timezone;
+  const currency = values.currency.trim().toUpperCase();
+  if (currency !== record.currency) body.currency = currency;
   if (values.logo_file_id !== (record.logo_file_id ?? "")) {
     body.logo_file_id = values.logo_file_id || null;
   }

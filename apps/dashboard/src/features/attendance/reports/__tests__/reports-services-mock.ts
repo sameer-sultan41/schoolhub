@@ -6,7 +6,7 @@ export function reportsServicesMock() {
     auth: ["fetchCurrentUser"],
     schoolOrganization: ["fetchClasses", "fetchSections"],
     periods: ["fetchCampusPeriods"],
-    attendanceReports: ["runReport", "exportReport"],
-    jobs: ["fetchJob", "fetchFileDownloadUrl"],
+    attendanceReports: ["runReport", "exportReport", "fetchExportUrl"],
+    jobs: ["fetchJob"],
   });
 }

@@ -28,7 +28,7 @@ from apps.fees_finance.models import (
     Scholarship,
 )
 from apps.fees_finance.tasks import export_finance_report_task
-from apps.fees_finance.tests.base import FeesFinanceAPITestCase
+from apps.fees_finance.tests.base import NOW, FeesFinanceAPITestCase
 from apps.fees_finance.tests.factories import (
     CampusFactory,
     DiscountFactory,
@@ -47,6 +47,7 @@ from core.api.exceptions import DomainRuleViolation
 from core.jobs.tests.base import assert_sent_on_commit
 from core.money import ZERO
 from core.tenancy.context import tenant_context
+from core.tenancy.tests.clock import clock_running_from
 
 TODAY = datetime.date(2026, 9, 30)
 
@@ -58,6 +59,9 @@ REPORT_VIEW = "fees.report.view"
 class ReportTestCase(FeesFinanceAPITestCase):
     def setUp(self) -> None:
         super().setUp()
+        clock = clock_running_from(NOW)
+        clock.start()
+        self.addCleanup(clock.stop)
         with tenant_context(self.tenant.id):
             self.head = FeeHeadFactory(tenant=self.tenant, ledger_account=self.fee_income)
 

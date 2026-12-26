@@ -1,8 +1,9 @@
-import { exportReport, runReport } from "./attendance-reports-service";
+import { exportReport, fetchExportUrl, runReport } from "./attendance-reports-service";
 
 export const AttendanceReportsService = {
   runReport,
   exportReport,
+  fetchExportUrl,
 };
 
 export type {

@@ -28,6 +28,7 @@ if TYPE_CHECKING:
 from apps.academics.models import PromotionStatus, StudentPromotion
 from apps.academics.promotions import services
 from apps.academics.promotions.filters import PromotionFilterSet
+from apps.academics.promotions.readiness import unfinished_before_execute
 from apps.academics.promotions.serializers import (
     CreatePromotionBatchSerializer,
     PromotionBatchCreatedSerializer,
@@ -38,6 +39,15 @@ from apps.academics.promotions.serializers import (
 )
 from apps.academics.tasks import execute_promotion_batch_task
 from apps.academics.views import FEATURE
+from apps.school_organization.academic_sessions.serializers import (
+    AcknowledgeUnfinishedSerializer,
+    YearEndReadinessSerializer,
+)
+from apps.school_organization.session_readiness import (
+    ACKNOWLEDGE_FIELD,
+    assert_acknowledged,
+    audit_summary,
+)
 from core.api.exceptions import Conflict
 from core.api.filters import StableOrderingFilter
 from core.api.pagination import PageNumberPagination
@@ -182,6 +192,7 @@ class PromotionBatchViewSet(
         "approve": "academics.promotion.approve",
         "reject": "academics.promotion.approve",
         "execute": "academics.promotion.execute",
+        "execute_readiness": "academics.promotion.execute",
         "revert": "academics.promotion.update",
     }
     http_method_names = ["get", "post", "head", "options"]
@@ -341,15 +352,24 @@ class PromotionBatchViewSet(
         )
 
     @extend_schema(
+        summary="What is unfinished before a batch executes",
+        responses={200: YearEndReadinessSerializer},
+    )
+    def execute_readiness(self, request: Request, pk: str) -> Response:
+        unfinished = unfinished_before_execute(self._batch_in_scope(request, pk))
+        return ActionResponse.ok(YearEndReadinessSerializer({"unfinished": unfinished}).data)
+
+    @extend_schema(
         summary="Execute an approved batch, creating next-session enrollments",
-        request=None,
+        request=AcknowledgeUnfinishedSerializer,
         responses={
             202: OpenApiResponse(
                 description=(
                     "{'data': {'job_id': str, 'status': 'queued'}}. Poll GET /jobs/{id}; "
                     "the per-student execution report is the finished job's `result`."
                 )
-            )
+            ),
+            422: OpenApiResponse(description="Unfinished work that was not acknowledged"),
         },
     )
     def execute(self, request: Request, pk: str) -> Response:
@@ -365,6 +385,11 @@ class PromotionBatchViewSet(
         # so the caller keeps the 409 rather than getting a job that fails out of
         # band. `execute_batch` checks again on the worker.
         services.assert_batch_executable(batch_id=batch_id)
+        payload = AcknowledgeUnfinishedSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        # Asked here only: the answer is a person's, so the worker does not ask again.
+        unfinished = unfinished_before_execute(batch_id)
+        assert_acknowledged(unfinished, acknowledged=payload.validated_data[ACKNOWLEDGE_FIELD])
 
         def run() -> Response:
             job = create_job(
@@ -375,7 +400,14 @@ class PromotionBatchViewSet(
             )
             enqueue_job(job=job, task=execute_promotion_batch_task)
             record_audit(
-                request, "execute", job, after={"job_id": str(job.pk), "batch_id": str(batch_id)}
+                request,
+                "execute",
+                job,
+                after={
+                    "job_id": str(job.pk),
+                    "batch_id": str(batch_id),
+                    "acknowledged_unfinished": audit_summary(unfinished),
+                },
             )
             return ActionResponse.accepted(str(job.pk), message="Batch execution queued.")
 
@@ -388,7 +420,9 @@ class PromotionBatchViewSet(
             tenant_id=request.tenant.pk,
             key=request.headers.get("Idempotency-Key"),
             endpoint="student-promotions:execute",
-            request_data=request.data,
+            # Consent is not part of the intent: a retry that finds the batch already executed
+            # asks for none, and must still replay the first answer.
+            request_data={k: v for k, v in request.data.items() if k != ACKNOWLEDGE_FIELD},
             execute=run,
         )
 

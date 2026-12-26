@@ -38,8 +38,8 @@ Per-tenant configuration and branding; exactly one row per tenant (multi-tenancy
 | Column | Type | Null | Default | Notes |
 | ------ | ---- | ---- | ------- | ----- |
 | locale | varchar(10) | no | `'en'` | Default tenant locale; additional locales in `settings` |
-| timezone | varchar(50) | no | `'UTC'` | Tenant-configurable, no country assumed |
-| currency | char(3) | no | — | ISO 4217, tenant-configurable |
+| timezone | varchar(50) | no | `'UTC'` | Tenant-configurable, no country assumed; required when a school is created |
+| currency | char(3) | no | — | ISO 4217, tenant-configurable until an amount is recorded ([ADR-0062](../../decisions/0062-explicit-timezone-and-currency.md)) |
 | logo_file_id | uuid | yes | — | FK → files |
 | favicon_file_id | uuid | yes | — | FK → files |
 | branding | jsonb | no | `'{}'` | Colors, fonts — consumed by dashboard theming and website theme |
@@ -50,7 +50,7 @@ Indexes: unique(tenant_id).
 Relationships: 1:1 `tenants`; referenced by website-cms and all modules for branding/workflow config.
 
 The implementation splits the spec's single `settings` column into named namespaces on the same
-row — `branding`, `academic`, `features`, `hr`, `ai`, `onboarding`, `library`, `certificates` and `inventory` — so each module reads a key it owns rather than
+row — `branding`, `academic`, `features`, `hr`, `ai`, `onboarding`, `library`, `certificates`, `inventory` and `transport` — so each module reads a key it owns rather than
 one shared bag. `academic` carries the school calendar: `working_days` (weekday numbers, 0=Monday),
 `holidays` (`[{start_date, end_date, name, campus_id}]`, null `campus_id` = every campus) and `day_window`
 (`{start, end, grace_minutes}`). `apps/school_organization/calendar.py` is the only reader;
@@ -77,6 +77,9 @@ only those keys under the row lock.
 `asset_tag_pattern`, `po_no_pattern`, `po_auto_approve_limit`, `po_approval_tiers`,
 `stock_requests_need_approval` and `default_expense_category_id`. Its only writer is
 `PATCH /inventory/settings`, under the row lock; a missing or malformed key reads as its default.
+
+`transport` (jsonb, not null, database default `'{}'`) holds `part_month`, `require_approval`,
+`fee_head_id` and `billing_starts_on` (first of a month); its one writer is `PATCH /transport-settings` ([`transport.md`](../../03-modules/transport.md) §20).
 
 ### plans
 **Platform scope — no `tenant_id`.** Subscription tier catalog controlling modules and limits (multi-tenancy §6).

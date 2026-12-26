@@ -96,6 +96,19 @@ export async function decideStaffLeaveAsAdmin(
   return data;
 }
 
+/** HR takes approved leave back, after its start too: it becomes `cancelled`, and its days and
+ * register rows are released. A pending or already closed request is refused (422, 409). */
+export async function revokeStaffLeave(
+  id: string,
+  reason: string,
+): Promise<StaffLeaveRequestRecord> {
+  const { data } = await apiClient.post<StaffLeaveRequestRecord>(
+    endpoints.staffLeaveRequests.action(id, "revoke"),
+    { reason: reason.trim() },
+  );
+  return data;
+}
+
 /** Submits leave for oneself. The server computes `days_count` (net of holidays) and refuses a
  * request outside one leave year, over an overlap, past the type's run or the balance (422). */
 export async function createStaffLeave(

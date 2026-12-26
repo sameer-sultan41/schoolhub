@@ -99,6 +99,32 @@ describe("TenantDetail", () => {
     expect(screen.getByRole("status", { name: "School status" })).toHaveTextContent("Trial");
   });
 
+  it("sends only the changed currency, and shows its refusal under the field", async () => {
+    platform.updateTenant.mockRejectedValue(
+      apiError(422, "domain_rule_violation", "Refused.", {
+        details: [{ field: "currency", issue: "The currency is fixed at PKR." }],
+      }),
+    );
+    const user = renderDetail(tenantRecord({ status: "active" }));
+
+    await user.click(await screen.findByRole("button", { name: "Edit details" }));
+    const dialog = await screen.findByRole("dialog");
+    const currency = within(dialog).getByLabelText("Currency");
+    await user.clear(currency);
+    await user.type(currency, "usd");
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+
+    expect(await within(dialog).findByText("The currency is fixed at PKR.")).toBeInTheDocument();
+    expect(currency).toHaveAttribute("aria-invalid", "true");
+    expect(platform.updateTenant).toHaveBeenCalledWith(TENANT_ID, {
+      name: "City School",
+      contact_name: "Ayesha Khan",
+      contact_email: "owner@cityschool.test",
+      contact_phone: "",
+      currency: "USD",
+    });
+  });
+
   it.each<[TenantRecord["status"], string[], string[]]>([
     ["provisioning", ["Edit details", "Provision", "Delete"], ["Suspend", "Reinstate"]],
     ["trial", ["Edit details", "Suspend"], ["Provision", "Delete", "Reinstate"]],

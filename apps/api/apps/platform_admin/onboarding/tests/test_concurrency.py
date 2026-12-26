@@ -8,10 +8,9 @@ the first stamp back. An unconditional write would overwrite it with the second,
 
 from __future__ import annotations
 
-import time
-from concurrent.futures import Future, ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor
 
-from django.db import connection, connections
+from django.db import connections
 from django.test import TransactionTestCase
 from django.utils import timezone
 
@@ -21,12 +20,10 @@ from apps.school_organization.models import SessionStatus
 from apps.school_organization.tests.factories import TenantFactory
 from core.tenancy.context import tenant_atomic
 from core.tenancy.models import TenantSettings
-
-LOCK_WAIT_SECONDS = 10
-LOCK_POLL_SECONDS = 0.05
+from core.tenancy.tests.concurrency import LOCK_WAIT_SECONDS, LockWaitMixin
 
 
-class CompletedAtConcurrencyTests(TransactionTestCase):
+class CompletedAtConcurrencyTests(LockWaitMixin, TransactionTestCase):
     def setUp(self) -> None:
         super().setUp()
         self.tenant = TenantFactory()
@@ -38,18 +35,6 @@ class CompletedAtConcurrencyTests(TransactionTestCase):
                 tenant=self.tenant,
                 onboarding={"profile_confirmed_at": timezone.now().isoformat()},
             )
-
-    def wait_until_blocked(self, contending: Future) -> None:
-        deadline = time.monotonic() + LOCK_WAIT_SECONDS
-        while time.monotonic() < deadline:
-            with connection.cursor() as cursor:
-                cursor.execute("SELECT count(*) FROM pg_locks WHERE NOT granted")
-                (waiting,) = cursor.fetchone()
-            if waiting:
-                return
-            self.assertFalse(contending.done(), "the second read returned without waiting")
-            time.sleep(LOCK_POLL_SECONDS)
-        self.fail("the second read never waited on the settings row")
 
     def test_completed_at_stamped_once_concurrently(self) -> None:
         def contender() -> dict:

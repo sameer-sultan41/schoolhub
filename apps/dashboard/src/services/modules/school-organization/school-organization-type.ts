@@ -13,7 +13,7 @@ export type ClassedSectionOption = Pick<ApiSchemas["Section"], "id" | "name" | "
 /** The slice of the generated `AcademicSession` schema a session picker reads. */
 export type AcademicSessionSummary = Pick<
   ApiSchemas["AcademicSession"],
-  "id" | "name" | "status" | "is_current"
+  "id" | "name" | "status" | "is_current" | "end_date"
 >;
 
 /** A term as `/terms` answers it: the School module lists its dates, and a picker reads its
@@ -50,10 +50,11 @@ export type HouseInput = Required<
   Pick<HouseRecord, "name" | "code" | "color" | "motto" | "is_active">
 >;
 export type ClassInput = Required<Pick<ClassRecord, "name" | "code" | "level" | "is_active">>;
-/** A section's class teacher and room are not set from this form. */
+/** The class teacher is sent only when it changed (`buildSectionInput`); the room is not set here. */
 export type SectionInput = Required<
   Pick<SectionRecord, "class_id" | "campus_id" | "name" | "capacity" | "is_active">
->;
+> &
+  Pick<SectionRecord, "class_teacher_staff_id">;
 export type SubjectInput = Required<
   Pick<
     SubjectRecord,

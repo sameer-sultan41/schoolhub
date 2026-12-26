@@ -58,7 +58,7 @@ Permissions follow the RBAC model in [`auth-and-rbac.md`](../02-architecture/aut
 5. **Class/section allocation** — initial allocation at enrollment plus mid-session section changes with capacity checks and history.
 6. **Transfers** — inter-campus transfers and outbound transfers to other schools (with transfer-certificate issuance via the certificates & documents module).
 7. **Promotion execution** — applies approved promotion batches from [`academics.md`](academics.md): closes old enrollment, creates the new one; this module records, academics decides.
-8. **Withdrawal** — guided exit with clearance checks (fees dues, library returns, transport), approval gate, and record retention.
+8. **Withdrawal** — guided exit with clearance checks (fees dues, library returns), approval gate, and record retention.
 9. **Documents, guardians & emergency contacts** — verified document vault per student; guardians as first-class persons linked N:M with per-link flags; ordered emergency contacts.
 10. **Student history** — chronological timeline per student: enrollments, allocation changes, transfers, promotions, document events, and status changes.
 
@@ -69,7 +69,7 @@ Permissions follow the RBAC model in [`auth-and-rbac.md`](../02-architecture/aut
 
 **Implementation note (as shipped):** the ID-card template carries a QR code only (encoding `{tenant_id}:{admission_number}`), no barcode — there is no verification endpoint yet to resolve either against, and api-architecture.md §17 does not mandate both appear on one card. `POST /student-imports` requires the exact template column headers (`first_name`, `last_name`, `date_of_birth`, `gender`, `campus_code`, `admission_date`, plus the optional fields) — mapping arbitrary legacy headers is not built; `gender` is matched case-insensitively against `male|female|other|unspecified`; each date and over-length column is reported against its own field. `POST /student-exports` is not record-scope-narrowed (it exports every tenant student); `students.student.export` is admin-only in practice, so this has not needed a per-caller filter yet.
 - **Transfers:** inter-campus keeps the student record, moves campus + section; outbound sets status `transferred` and feeds certificate issuance.
-- **Withdrawal:** clearance checklist aggregated cross-module (un-returned library books and unsettled library fines today; outstanding invoices and transport/asset assignments are not checked yet); refund handling delegated to fees-finance.
+- **Withdrawal:** clearance checklist aggregated cross-module (un-returned library books and unsettled library fines today; outstanding invoices and asset assignments are not checked yet, and transport ends the ride instead of blocking); refund handling delegated to fees-finance.
 - **Guardians:** one guardian may link to multiple children (and vice versa); per-link `relationship`, `is_primary`, `can_pick_up`, `is_fee_responsible`, `receives_communications`; guardian portal account optional; change-request flow via parent-portal.
 - **Documents:** typed uploads (birth certificate, prior transfer certificate, immunization, etc. — tenant-extensible types), verification status, expiry tracking with reminders.
 
@@ -97,7 +97,7 @@ Actors: `admission_staff` / `school_admin`. States on enrollment: `active` there
 ```mermaid
 flowchart TD
     A[school_admin initiates withdrawal with reason + date] --> B[System runs clearance checks]
-    B --> C{Dues cleared? Library/transport/assets returned?}
+    B --> C{Dues cleared? Library books and assets returned?}
     C -- no --> D[Blockers listed; resolved in owning modules]
     D --> B
     C -- yes --> E{principal approves? - students.withdrawal.approve}
@@ -108,7 +108,7 @@ flowchart TD
 
 Transfers follow the same shape (`requested → approved/rejected → completed`), with inter-campus transfers additionally re-allocating section and outbound transfers ending in status `transferred` plus certificate issuance.
 
-**Implementation note (as shipped):** no `student_withdrawals` entity exists — withdrawal is a single audited `POST /api/v1/students/{id}:withdraw` (`students.student.withdraw`), not a separate initiate/approve pair. It is blocked while clearance blockers are non-empty; a caller who both passes `waive_clearance` and holds `students.withdrawal.approve` with a record scope reaching that student may override. That one refusal carries `meta.reason` = `clearance_blocked`, so a client can tell it from a refusal a waiver would not change. The default `principal` role holds both keys the waiver needs; `school_admin` cannot waive. The only clearance check today is the library's: a student with an unreturned library book or an unsettled library fine cannot withdraw without the waiver, and the message names the books and gives the fines' total. Fees and transport have no check yet, so neither ever blocks a withdrawal. Other modules add a check through `apps/student_management/exit_hooks.py` (`register_clearance_check`), and a step that runs when a student leaves through `register_exit_handler`; this module never imports them ([ADR-0045](../decisions/0045-library-fines-and-clearance.md)). An outgoing transfer and a graduation run the exit steps but no clearance check, so an open loan or an unsettled library fine does not stop them. An inter-campus transfer runs neither. `DELETE /api/v1/students/{id}` is refused with 409 while a clearance check finds something, has no waiver, and otherwise runs the exit steps. `:cancel` is not implemented for transfers (only `:approve`/`:reject`/`:complete`), and `incoming` transfers have no defined execution workflow — completing one is a status-only change.
+**Implementation note (as shipped):** no `student_withdrawals` entity exists — withdrawal is a single audited `POST /api/v1/students/{id}:withdraw` (`students.student.withdraw`), not a separate initiate/approve pair. It is blocked while clearance blockers are non-empty; a caller who both passes `waive_clearance` and holds `students.withdrawal.approve` with a record scope reaching that student may override. That one refusal carries `meta.reason` = `clearance_blocked`, so a client can tell it from a refusal a waiver would not change. The default `principal` role holds both keys the waiver needs; `school_admin` cannot waive. The only clearance check today is the library's: a student with an unreturned library book or an unsettled library fine cannot withdraw without the waiver, and the message names the books and gives the fines' total. Fees have no check yet. Transport never blocks a withdrawal: its exit step ends every ride and rejects a waiting request. A rider holds nothing that has to come back, so a blocker would only force a waiver for every leaving rider; unpaid transport fees are ordinary fees, for finance's check to cover. Other modules add a check through `apps/student_management/exit_hooks.py` (`register_clearance_check`), and a step that runs when a student leaves through `register_exit_handler`; this module never imports them ([ADR-0045](../decisions/0045-library-fines-and-clearance.md)). An outgoing transfer and a graduation run the exit steps but no clearance check, so an open loan or an unsettled library fine does not stop them. An inter-campus transfer runs neither. `DELETE /api/v1/students/{id}` is refused with 409 while a clearance check finds something, has no waiver, and otherwise runs the exit steps. `:cancel` is not implemented for transfers (only `:approve`/`:reject`/`:complete`), and `incoming` transfers have no defined execution workflow — completing one is a status-only change.
 
 ## 8. User Journeys
 
@@ -200,6 +200,7 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md).
 - `GET/POST /api/v1/student-transfers` — filters: `student_id`. `POST /api/v1/student-transfers/{id}:approve` · `:reject` · `:complete`.
 - `GET /api/v1/students/{id}/history` — assembled timeline; documented response shape (`StudentHistoryEvent`, a discriminated union — see [ADR-0022](../decisions/0022-polymorphic-history-response-via-dict-dispatch.md)).
 - `POST /api/v1/student-imports` → `202` + job; `POST /api/v1/id-cards:generate` → `202` + job (batch PDF).
+- `POST /api/v1/student-exports/{job_id}:download` (`students.student.export`) · `POST /api/v1/id-card-batches/{job_id}:download` (`students.id-card.generate`) — a signed link to the finished file, for the person who started the job ([ADR-0060](../decisions/0060-file-purposes-closed-by-default.md)). No student file is served by `/files`, and a document can be attached only by the person who uploaded its file.
 - `POST /api/v1/guardians/{id}:invite` (no body; the guardian's email on file, a 400 on `email` when there is none) · `POST /api/v1/students/{id}:invite` (`{email}` required: a student has no email column) — under `students.portal-account.invite`, `Idempotency-Key` supported, `{data: {portal_status}}` back. 409 `portal_disabled` (`module.parent_portal` off), `email_in_use`, `already_active` or `not_eligible`. Students and guardians carry a read-only `portal_status` (`none`, `invited`, `expired`, `send_failed`, `active`, `inactive`) and a read-only `user_id` ([ADR-0033](../decisions/0033-account-invitations-and-auth-email.md)).
 
 ## 17. Integration Requirements
@@ -216,7 +217,7 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md).
 | academics | inbound | Approved promotion batches executed as enrollment transitions |
 | attendance / examinations | outbound | Student + enrollment identity for marking and results |
 | fees-finance | both | Enrollment triggers fee schedules; dues checked at withdrawal |
-| library / transport / inventory-assets | both | Membership/assignments; clearance checks at withdrawal and deletion, through `exit_hooks.py` (library only today; it also suspends the membership) |
+| library / transport / inventory-assets | both | Membership/assignments; clearance checks at withdrawal and deletion, through `exit_hooks.py` (only the library blocks today, and it also suspends the membership; transport ends the ride and never blocks) |
 | parent-portal / communication | outbound | Profile data, guardian links, consent flags |
 | certificates & documents module | outbound | Transfer/character/bonafide certificate issuance from student data |
 
@@ -380,6 +381,8 @@ unchanged. Mocked Playwright coverage is `e2e/tests/dashboard/list-url-state.spe
 login only through `:invite` ([ADR-0033](../decisions/0033-account-invitations-and-auth-email.md)):
 the `portal_accounts/` package creates an inactive account with the tenant's `guardian` or
 `student` role and emails a single-use link; accepting it at `/accept-invite` sets the password.
+The role is always assigned at record scope `own`, so the account reaches only the student or the
+guardian's own children, through the portal and through the API alike.
 A guardian is eligible while they hold a `has_portal_access` link to an enrolled student; a student
 while active and enrolled. Withdrawal, transfer-out, graduation and turning a link's portal access
 off re-check it, and an account that is no longer eligible is deactivated, its refresh tokens and

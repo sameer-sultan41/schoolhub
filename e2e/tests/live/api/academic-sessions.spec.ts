@@ -55,6 +55,12 @@ test.describe("academic sessions (live API)", () => {
         expect((demoted.data as { is_current: boolean }).is_current).toBe(false);
       }
 
+      // Nobody was enrolled in it, so nothing is unfinished and closing asks for nothing.
+      const readiness = await liveApiClient.get<{ unfinished: unknown[] }>(
+        `/academic-sessions/${session.id}/close-readiness`,
+      );
+      expect(readiness.data.unfinished).toEqual([]);
+
       const closed = await liveApiClient.post(`/academic-sessions/${session.id}:close`);
       expect(closed.status).toBe(200);
       expect(closed.meta?.message).toBe("Session closed.");

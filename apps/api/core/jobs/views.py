@@ -5,6 +5,7 @@ from rest_framework import mixins, viewsets
 from core.api.viewsets import TenantScopedViewSetMixin
 from core.jobs.models import BackgroundJob
 from core.jobs.serializers import BackgroundJobSerializer
+from core.jobs.services import own_jobs
 
 
 class JobViewSet(TenantScopedViewSetMixin, mixins.RetrieveModelMixin, viewsets.GenericViewSet):
@@ -23,4 +24,4 @@ class JobViewSet(TenantScopedViewSetMixin, mixins.RetrieveModelMixin, viewsets.G
     required_permission = "platform.job.view"
 
     def get_queryset(self):
-        return super().get_queryset().filter(created_by=self.request.user.pk)
+        return own_jobs(self.request.user)

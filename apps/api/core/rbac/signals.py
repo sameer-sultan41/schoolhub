@@ -7,8 +7,7 @@ is `core.rbac.cache.evict_rbac_caches`.
 
 `bulk_create` and queryset `update()` send no signals, so code that writes the role
 graph that way for a user who may already be cached calls `evict_rbac_caches` itself
-(core/rbac/seeding.py does). Staff `:invite` bulk-creates the roles of a brand-new user,
-who has no cache entry yet.
+(core/rbac/seeding.py does).
 """
 
 from __future__ import annotations

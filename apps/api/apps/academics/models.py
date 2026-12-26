@@ -28,6 +28,8 @@ class PromotionDecision(models.TextChoices):
     RETAINED = "retained", "Retained"
     PROMOTED_ON_TRIAL = "promoted_on_trial", "Promoted on trial"
     GRADUATED = "graduated", "Graduated"
+    # A proposal only: the next class is inactive or missing, so a person must choose.
+    UNDECIDED = "undecided", "Undecided"
 
 
 class PromotionStatus(models.TextChoices):
@@ -176,7 +178,7 @@ class StudentPromotion(TenantOwnedModel):
         blank=True,
         related_name="promotions_to",
         db_column="to_class_id",
-        help_text="Null when decision = graduated.",
+        help_text="Null when decision = graduated or undecided.",
     )
     to_section = models.ForeignKey(
         "school_organization.Section",
@@ -218,14 +220,17 @@ class StudentPromotion(TenantOwnedModel):
                 name="promotions_unique_student_per_batch",
                 condition=models.Q(deleted_at__isnull=True),
             ),
-            # `graduated` is the only decision with no target class, and every
-            # other one requires it. Enforced here rather than only in services
+            # `graduated` and `undecided` have no target class, and every
+            # other decision requires it. Enforced here rather than only in services
             # because an execution reading a null to_class would create an
             # enrollment with no class at all.
             models.CheckConstraint(
                 condition=(
-                    models.Q(decision="graduated", to_class__isnull=True)
-                    | (~models.Q(decision="graduated") & models.Q(to_class__isnull=False))
+                    models.Q(decision__in=("graduated", "undecided"), to_class__isnull=True)
+                    | (
+                        ~models.Q(decision__in=("graduated", "undecided"))
+                        & models.Q(to_class__isnull=False)
+                    )
                 ),
                 name="promotions_target_class_matches_decision",
             ),
