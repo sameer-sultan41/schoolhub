@@ -209,7 +209,6 @@ test.describe("someone who saves and schedules reports", () => {
   });
 
   test("a full school and a scheduled report each say why, and lose nothing", async ({
-    page,
     mockApi,
     signedIn: _signedIn,
     savedReportsPage,
@@ -235,7 +234,7 @@ test.describe("someone who saves and schedules reports", () => {
     const confirm = savedReportsPage.confirm(`Delete ${NAME}?`);
     await confirm.getByRole("button", { name: "Delete", exact: true }).click();
     await expect(confirm.getByText(/Delete the schedule first/)).toBeVisible();
-    await page.keyboard.press("Escape");
+    await confirm.getByRole("button", { name: "Cancel", exact: true }).click();
     await expect(savedReportsPage.row(NAME)).toBeVisible();
   });
 
