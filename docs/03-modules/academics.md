@@ -62,7 +62,7 @@ Permissions follow the RBAC model in [`auth-and-rbac.md`](../02-architecture/aut
 - **Curriculum:** per-campus overrides of the class curriculum where tenant-enabled; syllabus file attachment per class-subject; change history via audit log; lock on session activation with controlled amendments.
 - **Electives:** elective groups within a class ("choose 1 of 3"); student elective selections recorded against enrollment *(recommendation)*.
 - **Teacher allocation:** bulk allocation grid (class × subject × section); copy-from-previous-session; substitute/temporary reallocation deferred to [`timetable.md`](timetable.md) (`teacher_substitutions`); reassignment mid-session preserves history (old allocation end-dated, not deleted).
-- **Promotion:** rule template per tenant (pass criteria referencing grading scales in [`examinations.md`](examinations.md), attendance minimum); per-student override with mandatory reason; graduating class handled as `graduated` (no target class); retained students re-enroll in the same class next session; batch revert allowed before any downstream activity exists (audited).
+- **Promotion:** rule template per tenant (pass criteria referencing grading scales in [`examinations.md`](examinations.md), attendance minimum); per-student override with mandatory reason; graduating class handled as `graduated` (no target class), proposed only when no class, active or not, sits above it; when the next level's class is switched off or missing, the students are left `undecided` for a person to decide ([ADR-0064](../decisions/0064-year-end-steps-need-an-acknowledgement.md)); retained students re-enroll in the same class next session; batch revert allowed before any downstream activity exists (audited).
 - **Planning:** term-plan progress ticks by teachers (topic covered) enabling coverage reports *(recommendation)*.
 
 ## 7. Workflows
@@ -97,7 +97,7 @@ flowchart TD
     H --> I[Guardians notified; new session rosters ready]
 ```
 
-Batch states: `draft → pending_approval → approved → executed` (plus `reverted` before downstream data exists). Approver must differ from preparer (RBAC §2.4). Execution is idempotent and runs as a background job with a per-student result report.
+Batch states: `draft → pending_approval → approved → executed` (plus `reverted` before downstream data exists). Approver must differ from preparer (RBAC §2.4). Executing on or before the source session's last day, or while exams covering the class have unpublished results, needs an explicit acknowledgement (§11). Execution is idempotent and runs as a background job with a per-student result report.
 
 ## 8. User Journeys
 
@@ -125,7 +125,7 @@ Batch states: `draft → pending_approval → approved → executed` (plus `reve
 - `class_subjects` unique per (session, class, subject) — per campus where overrides are enabled; subjects/classes must be active tenant records.
 - Weekly period targets ≥ 1; elective groups require ≥ 2 options; term plans must reference terms of the same session.
 - Teacher allocation: teacher must be active teaching staff; duplicate (session, section, subject, teacher) rejected; load warnings at tenant-configured norm, hard cap optional; allocation to a section requires the subject to exist in that class's curriculum.
-- Promotion: batch only for the active session with published final results (cross-check with examinations); one decision per enrolled student per batch; target class must be the next `level`, and a decision or target class that differs from the proposal recorded at batch creation needs an override reason, checked when the batch is submitted (a skipped level, a cleared target and a flip between graduated and promoted all count; `retained` and `promoted_on_trial` always do — see the implementation notes in §16); execution only from `approved`; approver ≠ preparer; re-execution attempts are no-ops (idempotent); every student a batch covers must be within the actor's record scope for the action's key (and readable under `academics.promotion.view`), and creating a batch needs the same of every row it writes (see the implementation notes in §16).
+- Promotion: batch only for the active session with published final results (cross-check with examinations); one decision per enrolled student per batch; target class must be the next `level`, and a decision or target class that differs from the proposal recorded at batch creation needs an override reason, checked when the batch is submitted (a skipped level, a cleared target and a flip between graduated and promoted all count; `retained` and `promoted_on_trial` always do — see the implementation notes in §16); an `undecided` student needs a decision before submit, and a decided one cannot go back to `undecided`; execution only from `approved`; executing closes the students' current enrollments, so while the source session has not ended (its last day included) or has exams for the class with unpublished results the request must send `acknowledge_unfinished: true`, or it is a `422` listing them, and the audit entry records what was acknowledged ([ADR-0064](../decisions/0064-year-end-steps-need-an-acknowledgement.md)); approver ≠ preparer; re-execution attempts are no-ops (idempotent); every student a batch covers must be within the actor's record scope for the action's key (and readable under `academics.promotion.view`), and creating a batch needs the same of every row it writes (see the implementation notes in §16).
 - Session lock: curriculum and allocations in closed sessions are read-only.
 
 ## 12. Notifications
@@ -245,11 +245,10 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md).
 >   the rule never fired. The record freezes the ladder at creation: for every batch created
 >   from now on, a class deactivated or re-levelled afterwards no longer changes what counts as
 >   a skip. A draft created before the keys existed has no record and falls back to
->   `next_class_for(from_class)` on today's ladder, cached per from-class (two queries per
+>   `propose_for_class(from_class)` on today's ladder, cached per from-class (two queries per
 >   distinct class); its only consequence is at most one extra "reason required" prompt on a
 >   batch that is still open. `:submit` does not check that the recorded target class is still
->   active, which is listed in `deferred-work.md` with `next_class_for` stepping over a
->   deactivated level. The `422` text changed with the rule ("…the decision or the target class
+>   active, which is listed in `deferred-work.md`. The `422` text changed with the rule ("…the decision or the target class
 >   differs from the proposal. Missing for N student(s)."), and the dashboard shows it verbatim.
 >   There is **no section-required-at-submit rule**: a batch starts without sections, the
 >   proposal names a class and not a section, the review screen shows an advisory count of the
@@ -259,6 +258,11 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md).
 >   reason") whose check never fired; `decision_basis` gains two keys, read-only through the API
 >   and additive; and the in-repo consumers (the dashboard's decision editor, the e2e seed, which
 >   now sends an `override_reason` with its explicit target class) changed in the same PR.
+>   The proposal is the class exactly one `level` up. When that class is inactive, or no class has
+>   that level while a higher one exists, `propose_for_class` proposes `undecided` and records
+>   `undecided_reason` (`next_class_inactive` or `next_level_missing`), `next_level` and
+>   `next_class_name` in `decision_basis`; any decision a reviewer then makes differs from that
+>   proposal, so it needs a reason. A batch created before this keeps the proposal it recorded.
 > - **The promotion endpoints now have typed responses.** `GET /student-promotions/{id}` is
 >   `PromotionBatchDetail` (the batch plus its `decisions`), `POST /student-promotions` answers
 >   `PromotionBatchCreated` (`{batch_id, students}`) and the four transitions answer
@@ -304,7 +308,8 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md).
 - `GET/POST /api/v1/teacher-subject-allocations` · `PATCH/DELETE /api/v1/teacher-subject-allocations/{id}` — filters: `academic_session_id`, `class_id`, `campus_id`, `section_id`, `subject_id`, `staff_id`, `current` (`true`: no end date, `false`: ended, absent: both); `search` over the teacher's first and last name, the subject's name and the section's name. POST and PATCH answer `{data, meta: {warnings}}` (the over-norm warning rides in `meta`, never a `422`); a PATCH that changes the teacher of a current primary answers the **new** row, whose `id` differs from the one patched (§20). `effective_to` is the UTC date: the server runs on UTC, so the dashboard sends the UTC date. The rules behind PATCH, End and Reinstate are in §20.
 - `GET /api/v1/teacher-subject-allocations/load-summary` — per-teacher aggregates; `academic_session_id` is required and returns typed rows `{staff_id, name, weekly_periods, allocations, norm, over_norm}`.
 - `GET/POST /api/v1/student-promotions` (batches) · `GET /api/v1/student-promotions/{id}` (batch with per-student decisions, unpaginated) · `PATCH /api/v1/student-promotions/{id}/decisions/{student_id}` — the list is page-number paginated, newest batch first, with filters `status`, `decision`, `batch_id`, `student_id`, `from_academic_session_id`, `to_academic_session_id` and `from_class_id` and ordering by `status`, `students` or `started_at`. `GET …/{id}` ignores them. It returns the batch's rows within the caller's view scope, and is a `404` when none are; `students` counts those rows, so a batch an actor sees only in part answers its actions with a `422` (§11). Typed responses: `PromotionBatch` (a list row), `PromotionBatchDetail`, `PromotionBatchCreated` (`201`) and the decision row's `PromotionDecision`, with the name fields and the `PromotionStatusEnum` status described in the implementation notes above.
-- `POST /api/v1/student-promotions/{id}:submit` · `:approve` · `:reject` · `:revert` (colon-actions answering `PromotionTransitionResult` `{updated}`; they ignore `Idempotency-Key`, so a retry is a `409`) · `:execute` (`202` + job; the one that honours `Idempotency-Key`). `:submit`, `:approve` and `:execute` answer `422` when the target session is closed or archived (`:reject` and `:revert` only release or undo rows, so they do not); the job reports a student whose source enrollment ended after approval as failed, by name, and does not enrol them onward. A failure of the whole batch puts only an API error's own message in the job's `error`; anything else is logged and shows a generic line. Every one of these, and `POST /student-promotions`, needs every student the batch covers in the caller's scope for the route's key: a batch the caller cannot read is a `404`, one they can read but not wholly reach a `422` (§11).
+- `GET /api/v1/student-promotions/{id}/execute-readiness` (key `academics.promotion.execute`) lists what the source year still has unfinished for the batch, `{unfinished: [{code, count, names, ends_on}]}`; an empty list means `:execute` needs no acknowledgement. A finished batch lists nothing, so running it again stays a no-op.
+- `POST /api/v1/student-promotions/{id}:submit` · `:approve` · `:reject` · `:revert` (colon-actions answering `PromotionTransitionResult` `{updated}`; they ignore `Idempotency-Key`, so a retry is a `409`) · `:execute` (`202` + job; body `{acknowledge_unfinished}`, `false` when left out; the one that honours `Idempotency-Key`, whose replay ignores the flag). `:submit`, `:approve` and `:execute` answer `422` when the target session is closed or archived (`:reject` and `:revert` only release or undo rows, so they do not); the job reports a student whose source enrollment ended after approval as failed, by name, and does not enrol them onward. A failure of the whole batch puts only an API error's own message in the job's `error`; anything else is logged and shows a generic line. Every one of these, and `POST /student-promotions`, needs every student the batch covers in the caller's scope for the route's key: a batch the caller cannot read is a `404`, one they can read but not wholly reach a `422` (§11).
 - `POST /api/v1/curriculum-imports` → `202` + job.
 
 ## 17. Integration Requirements
@@ -518,13 +523,17 @@ Draft offers Submit for approval and Revert (`.update`); Pending approval, Appro
 none. Each opens a confirm dialog whose button reads as the one that opened it; the server's
 refusal (the preparer approving their own batch, an override reason missing for some students)
 shows inline in the open dialog, and a `409` also reloads the batch so the page behind shows its
-real status. Execute queues the job, polls it (the progress shows, and a second run cannot start
+real status. The Execute dialog first reads `execute-readiness`: it lists what is unfinished with a
+checkbox, and holds the confirm until the list is read and, when there is one, ticked. A failed
+read offers a retry. Execute queues the job, polls it (the progress shows, and a second run cannot start
 meanwhile) and, when it ends, reloads the batch and shows the report: a count per outcome, and
 each skipped or failed student by name with the server's plain message. In draft and approved an
 advisory counts the students with no target section; it never blocks, because the server decides
 what executes and execute reports each of them as failed. In approved it also says that sections
 can no longer be set in the batch (decision edits are draft-only), so the way out is Revert and a
-new batch. The API sends every decision at once, so the decision table is searched (name or
+new batch. In draft, an alert counts the `undecided` students and says why none was proposed (the
+next class is switched off, or no class has the next level); "Undecided" is offered in the edit
+dialog only on a row that still is. The API sends every decision at once, so the decision table is searched (name or
 admission number) and paged (ten a page) in the browser.
 While the batch is a draft, a viewer holding `.update` gets an Edit button on each row: a dialog
 for the decision, target class, target section, override reason and remarks that mirrors the

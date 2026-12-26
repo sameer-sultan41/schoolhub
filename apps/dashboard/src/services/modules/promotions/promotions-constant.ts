@@ -31,13 +31,20 @@ export const PROMOTION_DECISION = {
   retained: "retained",
   promoted_on_trial: "promoted_on_trial",
   graduated: "graduated",
+  undecided: "undecided",
 } as const satisfies Record<PromotionDecisionValue, PromotionDecisionValue>;
 
-/** Every decision, in the API's order: the decision picker's options. */
+/** Every decision, in the API's order. */
 export const PROMOTION_DECISIONS: readonly PromotionDecisionValue[] =
   Object.values(PROMOTION_DECISION);
 
-/** The decisions a proposal never makes (it is promoted or graduated), so the server asks for an
+/** The decisions with no target class or section. */
+export const PROMOTION_DECISIONS_WITHOUT_TARGET: readonly PromotionDecisionValue[] = [
+  PROMOTION_DECISION.graduated,
+  PROMOTION_DECISION.undecided,
+];
+
+/** The decisions a proposal never makes, so the server asks for an
  * override reason for them even on a row with no recorded proposal. */
 export const PROMOTION_UNPROPOSED_DECISIONS: readonly PromotionDecisionValue[] = [
   PROMOTION_DECISION.retained,

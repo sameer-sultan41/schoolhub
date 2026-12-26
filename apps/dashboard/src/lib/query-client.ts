@@ -76,6 +76,8 @@ export const queryKeys = {
     [module, resource, "list", params ?? {}] as const,
   detail: (module: string, resource: string, id: string) =>
     [module, resource, "detail", id] as const,
+  /** What is unfinished before a year-end step on record `id` (a session or a promotion batch). */
+  yearEndReadiness: (module: string, id: string) => [module, "year-end-readiness", id] as const,
   /** One watch of a background job (`use-job-polling.ts`) — its own entry per watch, so
    * a resumed or re-opened watch never reads a previous watch's cached poll error. */
   jobWatch: (module: string, jobId: string, watch: number) =>

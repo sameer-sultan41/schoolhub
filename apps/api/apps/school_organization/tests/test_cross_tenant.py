@@ -115,6 +115,17 @@ class CrossTenantAccessTests(APITestCase):
                 )
                 self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
 
+    def test_close_readiness_of_another_tenants_session_is_404(self) -> None:
+        for owner, expected in (
+            (self.foreign, status.HTTP_404_NOT_FOUND),
+            (self.own, status.HTTP_200_OK),
+        ):
+            session = owner["academic-sessions"]
+            with self.subTest(expected=expected):
+                url = f"/api/v1/academic-sessions/{session.pk}/close-readiness"
+                response = self.client.get(url)
+                self.assertEqual(response.status_code, expected)
+
     def test_lists_never_include_another_tenants_rows(self) -> None:
         for resource, instance in self.own.items():
             with self.subTest(resource=resource):

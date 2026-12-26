@@ -2232,7 +2232,8 @@
         "promoted": "Promoted",
         "retained": "Retained",
         "promoted_on_trial": "Promoted on trial",
-        "graduated": "Graduated"
+        "graduated": "Graduated",
+        "undecided": "Undecided"
       },
       "status": {
         "draft": "Draft",
@@ -2296,6 +2297,11 @@
         "studentCount": "{count, plural, one {# student} other {# students}}",
         "missingSections": "{count, plural, one {# student has} other {# students have}} no target section and will fail on execute",
         "missingSectionsApproved": "{count, plural, one {# student has} other {# students have}} no target section and will fail on execute. Sections can no longer be set in this batch: revert it and create a new one.",
+        "undecided": {
+          "next_class_inactive": "{count, plural, one {# student needs} other {# students need}} a decision before this batch can be submitted. None was proposed because the next class, {nextClass}, is switched off. Choose for each student and give a reason, or switch the class on, revert this batch and create it again.",
+          "next_level_missing": "{count, plural, one {# student needs} other {# students need}} a decision before this batch can be submitted. None was proposed because no class has level {level}, the next one up. Choose for each student and give a reason, or add the class, revert this batch and create it again.",
+          "unknown": "{count, plural, one {# student needs} other {# students need}} a decision before this batch can be submitted. Choose for each student and give a reason."
+        },
         "noMatches": "No students match this search",
         "noMatchesDescription": "Try a different name or admission number."
       },
@@ -2312,6 +2318,19 @@
         "stalled": "We lost track of the execution. It may still be running.",
         "resume": "Check again"
       }
+    }
+  },
+  "yearEnd": {
+    "checking": "Checking what is unfinished…",
+    "loadError": "What is unfinished couldn't be checked.",
+    "title": "This school year has unfinished work",
+    "nameSeparator": ", ",
+    "acknowledge": "I have reviewed this and want to continue anyway.",
+    "unfinished": {
+      "session_not_ended": "{names} runs until {date}. These students will leave its attendance registers now.",
+      "unpublished_results": "{count, plural, one {# exam has} other {# exams have}} no published results: {names}{more, plural, =0 {} other { and # more}}. Students who have moved on are left out when results are processed.",
+      "pending_promotions": "{count, plural, one {# promotion batch has} other {# promotion batches have}} not been executed: {names}{more, plural, =0 {} other { and # more}}.",
+      "students_not_promoted": "{count, plural, one {# student is} other {# students are}} still enrolled in this session: not promoted, retained or graduated."
     }
   },
   "timetable": {

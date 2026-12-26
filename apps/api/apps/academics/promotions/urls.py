@@ -49,6 +49,11 @@ urlpatterns = [
         name="student-promotions-execute",
     ),
     path(
+        "student-promotions/<uuid:pk>/execute-readiness",
+        PromotionBatchViewSet.as_view({"get": "execute_readiness"}),
+        name="student-promotions-execute-readiness",
+    ),
+    path(
         "student-promotions/<uuid:pk>:revert",
         PromotionBatchViewSet.as_view({"post": "revert"}),
         name="student-promotions-revert",

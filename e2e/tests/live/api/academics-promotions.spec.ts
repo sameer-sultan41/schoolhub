@@ -35,6 +35,11 @@ interface HistoryEvent {
   academic_session_id?: string;
 }
 
+/** `GET /student-promotions/{batch_id}/execute-readiness`. */
+interface Readiness {
+  unfinished: { code: string; count: number; names: string[]; ends_on: string | null }[];
+}
+
 interface ExecutionReport {
   enrolled: { student_id: string }[];
   graduated: { student_id: string }[];
@@ -118,10 +123,24 @@ test.describe("student promotions (live API)", () => {
 
     // Execution is `school_admin`'s step (§4); the worker admin holds every key, so it
     // stands in for one here — the *approval* is the step that needed a distinct person.
+    // The seeded source session ends years from now: executing ends this year's enrollments, so
+    // the API lists what is unfinished and refuses until that is acknowledged.
+    const readiness = await liveApiClient.get<Readiness>(
+      `/student-promotions/${batch.batchId}/execute-readiness`,
+    );
+    expect(readiness.data.unfinished.map((item) => item.code)).toEqual(["session_not_ended"]);
+    const unacknowledged = await liveApiClient
+      .post(`/student-promotions/${batch.batchId}:execute`)
+      .catch((error: unknown) => error);
+    expect(unacknowledged).toBeInstanceOf(ApiError);
+    expect((unacknowledged as ApiError).status).toBe(422);
+    expect((unacknowledged as ApiError).details[0]?.field).toBe("acknowledge_unfinished");
+
     // 202, not 200: execution runs on a worker, so the response carries a job id
     // and the report arrives through `GET /jobs/{id}` once it finishes.
     const executed = await liveApiClient.post<{ job_id: string }>(
       `/student-promotions/${batch.batchId}:execute`,
+      { acknowledge_unfinished: true },
     );
     expect(executed.status).toBe(202);
     const report = await awaitJobResult<ExecutionReport>(liveApiClient, executed.data.job_id);
@@ -146,7 +165,8 @@ test.describe("student promotions (live API)", () => {
     // §11: "re-execution attempts are no-ops". A *different* Idempotency-Key on purpose —
     // the 24h replay cache would return the first response verbatim and prove nothing, so
     // this exercises the service's own per-row `executed` skip, which is what keeps a
-    // re-run safe long after the replay window has closed.
+    // re-run safe long after the replay window has closed. Nothing is left to execute, so it
+    // needs no acknowledgement either.
     const reExecuted = await liveApiClient.post<{ job_id: string }>(
       `/student-promotions/${batch.batchId}:execute`,
       undefined,

@@ -128,6 +128,7 @@ export const endpoints = {
     /** The lifecycle colon-actions (`apps/school_organization/academic_sessions/urls.py`). */
     academicSessionAction: (id: string, action: "activate" | "close" | "clone") =>
       `/academic-sessions/${id}:${action}`,
+    sessionCloseReadiness: (id: string) => `/academic-sessions/${id}/close-readiness`,
     /** Filtered by `academic_session_id`; governed by the academic-session permission keys. */
     terms: "/terms",
     term: (id: string) => `/terms/${id}`,
@@ -383,6 +384,7 @@ export const endpoints = {
     approve: (id: string) => `/student-promotions/${id}:approve`,
     reject: (id: string) => `/student-promotions/${id}:reject`,
     execute: (id: string) => `/student-promotions/${id}:execute`,
+    executeReadiness: (id: string) => `/student-promotions/${id}/execute-readiness`,
     revert: (id: string) => `/student-promotions/${id}:revert`,
   },
   /** `GET /parent-portal/dashboard`: the guardian's or student's home summary. */

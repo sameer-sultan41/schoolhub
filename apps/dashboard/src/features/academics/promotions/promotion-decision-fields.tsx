@@ -18,12 +18,13 @@ import type { PromotionDecisionRecord, PromotionProposal } from "@/services";
 import {
   OVERRIDE_REASON_MAX,
   PROMOTION_DECISION,
-  PROMOTION_DECISIONS,
+  PROMOTION_DECISIONS_WITHOUT_TARGET,
   PROMOTION_NO_SECTION,
   REMARKS_MAX,
 } from "@/services/modules/promotions/promotions-constant";
 import {
   deviatesFromProposal,
+  selectableDecisions,
   targetsAfterDecisionChange,
 } from "@/services/modules/promotions/promotions-helper";
 import type { PromotionDecisionFormValues } from "@/services/modules/promotions/promotions.schema";
@@ -54,10 +55,10 @@ export interface PromotionDecisionFieldsProps {
 
 /**
  * The decision editor's inputs, with the server's rules mirrored so a reviewer isn't offered
- * what it would refuse: graduating clears and disables the target class and section, retaining
- * fixes the class to the one the student is in, and a class always has its own sections. A
- * decision or class that differs from the proposal marks the override reason as required (the
- * server asks for it when the batch is submitted).
+ * what it would refuse: graduating (or being undecided) clears and disables the target class and
+ * section, retaining fixes the class to the one the student is in, and a class always has its own
+ * sections. A decision or class that differs from the proposal marks the override reason as
+ * required (the server asks for it when the batch is submitted).
  */
 export function PromotionDecisionFields({
   form,
@@ -72,14 +73,14 @@ export function PromotionDecisionFields({
   const classesQuery = useClasses({ isActive: true });
   const sectionsQuery = useSections(classId, { isActive: true });
 
-  const isGraduating = selectedDecision === PROMOTION_DECISION.graduated;
+  const hasNoTarget = PROMOTION_DECISIONS_WITHOUT_TARGET.includes(selectedDecision);
   const isRetained = selectedDecision === PROMOTION_DECISION.retained;
   const requiresOverride = deviatesFromProposal(proposal, {
     decision: selectedDecision,
     to_class_id: classId,
   });
 
-  const decisionOptions = PROMOTION_DECISIONS.map((value) => ({
+  const decisionOptions = selectableDecisions(decision.decision).map((value) => ({
     id: value,
     name: t(`promotions.decisionValue.${value}`),
   }));
@@ -126,7 +127,7 @@ export function PromotionDecisionFields({
           label={t("promotions.fields.toClass")}
           placeholder={t("fields.selectClass")}
           options={classOptions}
-          disabled={isGraduating || isRetained}
+          disabled={hasNoTarget || isRetained}
           onPick={() => {
             form.setValue("to_section_id", "");
           }}
@@ -143,8 +144,8 @@ export function PromotionDecisionFields({
               ? undefined
               : { value: PROMOTION_NO_SECTION, label: t("promotions.fields.none") }
           }
-          disabled={isGraduating || classId === ""}
-          description={isGraduating ? undefined : t("promotions.fields.toSectionHint")}
+          disabled={hasNoTarget || classId === ""}
+          description={hasNoTarget ? undefined : t("promotions.fields.toSectionHint")}
         />
       </div>
       <FormField

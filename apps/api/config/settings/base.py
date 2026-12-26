@@ -411,6 +411,8 @@ SPECTACULAR_SETTINGS = {
         # `confirm`/`skip`/`unskip`; named so it never takes a bare `KeyEnum`.
         "OnboardingStepKeyEnum": "apps.platform_admin.onboarding.services.OnboardingStepKey",
         "PromotionDecisionEnum": "apps.academics.models.PromotionDecision",
+        # What is unfinished before a year-end step; its field is a bare `code`.
+        "UnfinishedCodeEnum": "apps.school_organization.session_readiness.UnfinishedCode",
         # An approval step's `kind`: report and import bodies elsewhere also have a `kind`.
         "ApprovalStepKindEnum": "core.approvals.chain.StepKind",
         # An hr anomaly rule (AI-HRL-01): `rule` is too generic a field name to own `RuleEnum`.

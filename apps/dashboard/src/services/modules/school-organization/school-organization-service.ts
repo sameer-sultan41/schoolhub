@@ -2,6 +2,10 @@ import { collectPages, fetchPage, MAX_PAGE_SIZE } from "@schoolhub/api-client";
 import type { Page } from "@schoolhub/types";
 import { apiClient } from "@/lib/auth";
 import { endpoints } from "@/services/endpoints";
+import type {
+  AcknowledgeUnfinishedRequest,
+  YearEndReadiness,
+} from "@/services/shared/year-end-readiness";
 import { toSessionQueryParams, toStructureQueryParams } from "./school-organization-helper";
 import type {
   AcademicSessionRecord,
@@ -330,9 +334,22 @@ export async function activateSession(id: string): Promise<AcademicSessionRecord
   return data;
 }
 
-export async function closeSession(id: string): Promise<AcademicSessionRecord> {
+/** What the session still has unfinished: closing over it needs a yes. */
+export async function fetchCloseReadiness(id: string): Promise<YearEndReadiness> {
+  const { data } = await apiClient.get<YearEndReadiness>(
+    endpoints.schoolOrganization.sessionCloseReadiness(id),
+  );
+  return data;
+}
+
+export async function closeSession(
+  id: string,
+  acknowledgeUnfinished: boolean,
+): Promise<AcademicSessionRecord> {
+  const body: AcknowledgeUnfinishedRequest = { acknowledge_unfinished: acknowledgeUnfinished };
   const { data } = await apiClient.post<AcademicSessionRecord>(
     endpoints.schoolOrganization.academicSessionAction(id, "close"),
+    body,
   );
   return data;
 }

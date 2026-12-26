@@ -436,6 +436,7 @@ List and read shapes the dashboard depends on:
 | Module | Direction | What is shared |
 | ------ | --------- | -------------- |
 | academics | inbound | Classes, sections, subjects, enrollments, sessions/terms |
+| academics, school-organization | outbound | Exams with unpublished results (`services.unpublished_results`), listed before a promotion batch executes or a session closes ([ADR-0064](../decisions/0064-year-end-steps-need-an-acknowledgement.md)) |
 | student-management | inbound | Student records for marks, results, admit cards |
 | attendance | inbound | Attendance summaries for report cards; exam-day attendance |
 | timetable | inbound | Rooms, clash checking with regular periods |

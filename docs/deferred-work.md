@@ -2724,13 +2724,14 @@ or subject)."` in English, with no plural form, so a count of one is ungrammatic
   for the helpers; the matrix, the advisory and the execution report for the actions). Tests
   are not size-linted, so it waits for a calmer moment than a review round.
 
-- **`next_class_for` steps over a deactivated level, and submit does not re-check a recorded
-  target.** The proposal is the next active class one `level` up, so a school that deactivates a
-  level is proposed past it with no flag, and `:submit` compares a row against the proposal
-  recorded at creation without checking that the recorded target class is still active: a class
-  deactivated between creation and execution is first caught when `:execute` fails that student.
-  The picker offers active classes only, so a reviewer cannot choose one, but a proposal can name
-  one.
+- **Submit does not re-check a recorded promotion target.** `:submit` compares a row against the
+  proposal recorded at creation without checking that the recorded target class is still active: a
+  class deactivated between creation and execution is first caught when `:execute` fails that
+  student. (`next_class_for` stepping over a deactivated level is fixed: ADR-0064.)
+
+- **An undecided class is decided one student at a time.** When the next level's class is switched
+  off or missing, every student of the batch needs a decision and a reason of their own; a bulk
+  "same decision for all" action would help a school that retired its top class.
 
 - **Reading a promotion batch costs a handful of small queries, unguarded.** The decision
   `PATCH` (`/student-promotions/{id}/decisions/{student_id}`) answers the full decision row, which

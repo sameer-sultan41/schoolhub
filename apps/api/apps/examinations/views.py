@@ -51,6 +51,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.examinations import conflicts, processing, services, tasks
+from apps.examinations.features import FEATURE
 from apps.examinations.filters import (
     AdmitCardFilterSet,
     ExamFilterSet,
@@ -139,8 +140,6 @@ if TYPE_CHECKING:
     from rest_framework.request import Request
 
     from core.rbac.permissions import ScopeKwargs
-
-FEATURE = "module.examinations"
 
 # The report-card remark fields' keys: §4 gives class-teacher remarks to `.create`
 # and principal remarks to `.publish`.

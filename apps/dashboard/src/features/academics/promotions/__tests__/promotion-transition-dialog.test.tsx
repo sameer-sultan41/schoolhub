@@ -14,17 +14,22 @@ import {
   PROMOTION_BATCHES_RESOURCE,
   PROMOTION_QUERY_MODULE,
 } from "@/services/modules/promotions/promotions-constant";
+import { unfinishedWork, yearEndReadiness } from "@/test-fixtures/year-end";
 import { renderWithClient } from "@/test-utils";
 
 import { PromotionTransitionDialog } from "../promotion-transition-dialog";
 
 jest.mock("@/services", () => ({
   ApiError: jest.requireActual<{ ApiError: unknown }>("@schoolhub/api-client").ApiError,
-  Services: { promotions: { transitionBatch: jest.fn() } },
+  Services: { promotions: { transitionBatch: jest.fn(), fetchExecuteReadiness: jest.fn() } },
 }));
 
 const mockTransition = Services.promotions.transitionBatch as jest.MockedFunction<
   typeof Services.promotions.transitionBatch
+>;
+
+const mockReadiness = Services.promotions.fetchExecuteReadiness as jest.MockedFunction<
+  typeof Services.promotions.fetchExecuteReadiness
 >;
 
 const DETAIL_KEY = queryKeys.detail(PROMOTION_QUERY_MODULE, PROMOTION_BATCH_RESOURCE, BATCH_ID);
@@ -63,7 +68,7 @@ function renderTransition(action: PromotionTransition) {
   return { ...view, invalidate, onOpenChange, user: userEvent.setup() };
 }
 
-function renderExecute(onExecute: () => Promise<void>) {
+async function renderExecute(onExecute: (acknowledgeUnfinished: boolean) => Promise<void>) {
   const onOpenChange = jest.fn();
   const view = renderWithClient(
     <PromotionTransitionDialog
@@ -74,6 +79,9 @@ function renderExecute(onExecute: () => Promise<void>) {
       onExecute={onExecute}
     />,
   );
+  await waitFor(() => {
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
   const invalidate = jest.spyOn(view.queryClient, "invalidateQueries");
   return { ...view, invalidate, onOpenChange, user: userEvent.setup() };
 }
@@ -89,6 +97,7 @@ function buttonIn(title: string, label: string) {
 describe("PromotionTransitionDialog", () => {
   beforeEach(() => {
     mockTransition.mockReset().mockResolvedValue({ updated: 24 });
+    mockReadiness.mockReset().mockResolvedValue(yearEndReadiness());
   });
 
   afterEach(() => {
@@ -104,8 +113,8 @@ describe("PromotionTransitionDialog", () => {
       expect(buttonIn(title, "Cancel")).toBeInTheDocument();
     });
 
-    it("titles the execute dialog for the run, and confirms it as Execute", () => {
-      renderExecute(jest.fn());
+    it("titles the execute dialog for the run, and confirms it as Execute", async () => {
+      await renderExecute(jest.fn());
 
       expect(dialogOf(EXECUTE_TITLE)).toHaveTextContent("This runs in the background");
       expect(buttonIn(EXECUTE_TITLE, "Execute")).toBeInTheDocument();
@@ -141,6 +150,7 @@ describe("PromotionTransitionDialog", () => {
       });
       expect(mockTransition).toHaveBeenCalledTimes(1);
       expect(mockTransition).toHaveBeenCalledWith(BATCH_ID, action, expect.any(String));
+      expect(mockReadiness).not.toHaveBeenCalled();
       expect(invalidate).toHaveBeenCalledTimes(2);
       expect(invalidate).toHaveBeenCalledWith({ queryKey: DETAIL_KEY });
       expect(invalidate).toHaveBeenCalledWith({ queryKey: LIST_KEY });
@@ -258,7 +268,7 @@ describe("PromotionTransitionDialog", () => {
   describe("executing", () => {
     it("hands the run to the execution and refreshes nothing itself", async () => {
       const onExecute = jest.fn().mockResolvedValue(undefined);
-      const { user, onOpenChange, invalidate } = renderExecute(onExecute);
+      const { user, onOpenChange, invalidate } = await renderExecute(onExecute);
 
       await user.click(buttonIn(EXECUTE_TITLE, "Execute"));
 
@@ -266,6 +276,7 @@ describe("PromotionTransitionDialog", () => {
         expect(onOpenChange).toHaveBeenCalledWith(false);
       });
       expect(onExecute).toHaveBeenCalledTimes(1);
+      expect(onExecute).toHaveBeenCalledWith(false);
       expect(mockTransition).not.toHaveBeenCalled();
       // Queued is not done: the job reloads the batch when it ends.
       expect(invalidate).not.toHaveBeenCalled();
@@ -274,11 +285,42 @@ describe("PromotionTransitionDialog", () => {
     it("shows a refusal of the run inline and stays open", async () => {
       const issue = "Only an approved batch can be executed.";
       const onExecute = jest.fn().mockRejectedValue(refusal(409, "conflict", "non_field", issue));
-      const { user, onOpenChange } = renderExecute(onExecute);
+      const { user, onOpenChange } = await renderExecute(onExecute);
 
       await user.click(buttonIn(EXECUTE_TITLE, "Execute"));
 
       expect(await screen.findByText(issue)).toBeInTheDocument();
+      expect(onOpenChange).not.toHaveBeenCalled();
+    });
+
+    it("lists unfinished work, and passes the acknowledgement on", async () => {
+      mockReadiness.mockResolvedValue(yearEndReadiness(unfinishedWork()));
+      const onExecute = jest.fn().mockResolvedValue(undefined);
+      const { user } = await renderExecute(onExecute);
+
+      expect(mockReadiness).toHaveBeenCalledWith(BATCH_ID);
+      expect(screen.getByText(/2 exams have no published results/)).toBeInTheDocument();
+      expect(buttonIn(EXECUTE_TITLE, "Execute")).toBeDisabled();
+      await user.click(screen.getByRole("checkbox"));
+      await user.click(buttonIn(EXECUTE_TITLE, "Execute"));
+
+      await waitFor(() => {
+        expect(onExecute).toHaveBeenCalledWith(true);
+      });
+    });
+
+    it("lists what turned up since it opened, when the server refuses", async () => {
+      mockReadiness.mockResolvedValueOnce(yearEndReadiness());
+      mockReadiness.mockResolvedValue(yearEndReadiness(unfinishedWork()));
+      const onExecute = jest
+        .fn()
+        .mockRejectedValue(unprocessable("acknowledge_unfinished", "Unfinished work."));
+      const { user, onOpenChange } = await renderExecute(onExecute);
+
+      await user.click(buttonIn(EXECUTE_TITLE, "Execute"));
+
+      expect(await screen.findByRole("checkbox")).not.toBeChecked();
+      expect(buttonIn(EXECUTE_TITLE, "Execute")).toBeDisabled();
       expect(onOpenChange).not.toHaveBeenCalled();
     });
   });

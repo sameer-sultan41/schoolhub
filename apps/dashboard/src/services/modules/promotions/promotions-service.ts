@@ -3,6 +3,10 @@ import type { Page } from "@schoolhub/types";
 import { apiClient } from "@/lib/auth";
 import { endpoints } from "@/services/endpoints";
 import type { JobAccepted } from "@/services/modules/jobs/jobs-service";
+import type {
+  AcknowledgeUnfinishedRequest,
+  YearEndReadiness,
+} from "@/services/shared/year-end-readiness";
 import { toDecisionBody, toPromotionQueryParams } from "./promotions-helper";
 import type {
   CreatePromotionBatchInput,
@@ -87,13 +91,25 @@ export async function transitionBatch(
   return data;
 }
 
-/** Queues the execution as a job (`202`): poll it for the `PromotionExecutionReport`. A retry
- * with the same `idempotencyKey` rejoins the job already queued rather than starting another. */
-export async function executeBatch(batchId: string, idempotencyKey: string): Promise<JobAccepted> {
-  const { data } = await apiClient.post<JobAccepted>(
-    endpoints.promotions.execute(batchId),
-    undefined,
-    { idempotencyKey },
+/** What this year still has unfinished for the batch's class: executing over it needs a yes. */
+export async function fetchExecuteReadiness(batchId: string): Promise<YearEndReadiness> {
+  const { data } = await apiClient.get<YearEndReadiness>(
+    endpoints.promotions.executeReadiness(batchId),
   );
+  return data;
+}
+
+/** Queues the execution as a job (`202`): poll it for the `PromotionExecutionReport`. A retry
+ * with the same `idempotencyKey` rejoins the job already queued rather than starting another,
+ * whatever `acknowledgeUnfinished` says by then. */
+export async function executeBatch(
+  batchId: string,
+  idempotencyKey: string,
+  acknowledgeUnfinished: boolean,
+): Promise<JobAccepted> {
+  const body: AcknowledgeUnfinishedRequest = { acknowledge_unfinished: acknowledgeUnfinished };
+  const { data } = await apiClient.post<JobAccepted>(endpoints.promotions.execute(batchId), body, {
+    idempotencyKey,
+  });
   return data;
 }

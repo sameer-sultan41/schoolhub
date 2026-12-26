@@ -97,6 +97,7 @@
 
 - **Mistake.** Adding Promotions to the Academics sidebar made the allocations spec ("a user with only the promotion view key sees no Academics group") false, in a PR that was already open.
 - **Mistake (again, #119).** Registering `Services.periods`/`Services.rooms` broke `services/__tests__/index.test.ts`, which lists every domain; CI's coverage job caught it.
+- **Mistake (again, year-end guards, ADR-0064).** A promotion proposal stopped guessing past a missing level, and a record-scope fixture in the same test file had a class two levels below the next one, so its batch could no longer be submitted (caught by CI).
 - **Check.** When you change shared navigation, permissions, barrels or fixtures, grep the specs and tests on sibling branches and open PRs for the behaviour, and fix them in the PR that causes the change. A new `Services` domain also updates the aggregate test that enumerates them.
 
 ### L8. Row ids must be unique in the data the API returns
@@ -1232,6 +1233,16 @@
 
 - **Mistake.** Inventory and library both registered `/stock-audits`. Django serves the first match, so one module's list would have answered for the other. Only the equal schema name `StockAudit` stopped the OpenAPI generator; two paths alone raise nothing (inventory's merge of `main`).
 - **Check.** Search `router.register("<path>"` in all of `apps/api/apps`, and in the open pull requests of parallel modules. Put the module's name in front of a general word: `library-members`, `inventory-stock-audits`.
+
+### L217. A count of enrollments leaves out deleted students
+
+- **Mistake.** The close check counted active enrollments with `StudentEnrollment.objects.alive()` alone. A deleted student can keep a live enrollment, so the school would have been asked about a student no screen shows (ADR-0064, caught in review).
+- **Check.** A query that counts or lists students through `StudentEnrollment` also filters `student__deleted_at__isnull=True`, with a test that deletes the student and keeps the enrollment.
+
+### L218. A confirm that waits for a read is held by a failed reload too
+
+- **Mistake.** `useYearEndReadiness` held the confirm on `!data`. TanStack Query keeps `data` when a refetch fails (L173), so after a refusal and a failed reload the button was enabled over an answer the server had just denied (caught in review).
+- **Check.** Where an action depends on fresh data, ask about `error` as well as `data`, and test a good read followed by a failed one.
 
 ## 4. Adding a lesson
 
