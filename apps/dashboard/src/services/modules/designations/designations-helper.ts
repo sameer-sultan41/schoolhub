@@ -1,3 +1,4 @@
+import { changedFields } from "@/lib/helpers";
 import type { DesignationInput, DesignationRecord } from "./designations-type";
 import type { DesignationFormValues } from "./designations.schema";
 
@@ -25,16 +26,13 @@ export function buildDesignationInput(values: DesignationFormValues): Designatio
   };
 }
 
-/** The body for an edit: only what the user changed, so a value someone else saved since the form
- * opened is not sent back. */
+/** The body for an edit: only what the user changed. */
 export function buildDesignationChanges(
   values: DesignationFormValues,
   record: DesignationRecord,
 ): Partial<DesignationInput> {
-  const before = buildDesignationInput(designationToFormValues(record));
-  return Object.fromEntries(
-    Object.entries(buildDesignationInput(values)).filter(
-      ([field, value]) => value !== before[field as keyof DesignationInput],
-    ),
+  return changedFields(
+    buildDesignationInput(values),
+    buildDesignationInput(designationToFormValues(record)),
   );
 }
