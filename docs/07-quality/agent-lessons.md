@@ -1022,7 +1022,7 @@
 - **Mistake.** The template editor filled its form once. A refetch brought a colleague's edit into the cache but not into the form, so the next save erased it and nothing told the user (certificates PR F review).
 - **Check.** Keep the `updated_at` the form was filled from. When a later one arrives, refill a form with nothing unsaved, and otherwise show a notice and let the user choose. Set the stored value from the user's own save, and compare with "later than", because an older read can arrive after the save. Test a clean form, a changed one and an own save.
 - **Mistake (again, certificates PR G).** The draft edit dialog filled its form once too. It also waited for `isFetchedAfterMount`, which is true after a refetch that failed, so it could open on an old cached copy.
-- **Check.** Reuse `useChangedElsewhere` (`features/certificates/shared/`). A form that must start from a fresh read waits for `isFetchedAfterMount && isSuccess`, then stays open when a later read fails (L173). Test the opening read failing over a cached copy.
+- **Check.** Reuse `useChangedElsewhere` (`hooks/use-changed-elsewhere.ts`) and `ChangedElsewhereNotice` (`components/changed-elsewhere-notice.tsx`). A field the API replaces whole (`form_data`) is built from the latest read plus the user's own changes. A form that must start from a fresh read waits for `isFetchedAfterMount && isSuccess`, then stays open when a later read fails (L173). Test the opening read failing over a cached copy.
 
 ### L175. A limit on each part does not limit the whole
 
@@ -1310,6 +1310,11 @@
 
 - **Mistake.** Role changes were limited to roles the caller could give, but a resent invitation goes to the staff record's current email. Anyone who edits staff records could put their own address on an owner who had not accepted yet, resend, and sign in as owner (staff roles PR A, caught in review).
 - **Check.** For each rule about who may give a role, list every other way to obtain it: re-addressing an invitation, a password reset, linking an existing account. Apply the same check there, show who will receive a role given later, and test it with an account that holds more than the caller.
+
+### L272. A test that waits for a lock looks only at its own database
+
+- **Mistake.** Twelve race tests waited on `pg_locks`, which covers the whole server. Under `--parallel`, a test could see another worker's waiter, commit early and pass without proving the lock (PR #309 review).
+- **Check.** Inherit `LockWaitMixin` or `RaceMixin` from `core/tenancy/tests/concurrency.py`. A query on `pg_locks` of your own filters by the current database.
 
 ### L253. A new file purpose is closed, and a key granted to everyone for their own record is checked against the record
 

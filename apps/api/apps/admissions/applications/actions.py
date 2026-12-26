@@ -18,6 +18,8 @@ S = ApplicationStatus
 def allowed_actions(application: Application) -> list[str]:
     """The colon-actions and writes the current status admits, in display order."""
     actions: list[str] = []
+    if application.status in services.EDITABLE_STATUSES:
+        actions.append("edit")
     if can_transition(application, S.SUBMITTED):
         actions.append("submit")
     if application.status in services.REVIEW_SOURCES:
