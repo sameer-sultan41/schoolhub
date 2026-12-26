@@ -135,6 +135,7 @@ describe("Services", () => {
       "staffAttendance",
       "staffHistory",
       "staffLeaveRequests",
+      "staffRoles",
       "stockAdjustments",
       "stockAudits",
       "stockItems",
@@ -317,6 +318,12 @@ describe("Services", () => {
 
     expect(typeof Services.jobs.fetchJob).toBe("function");
     expect(typeof Services.jobs.fetchFileDownloadUrl).toBe("function");
+
+    expect(typeof Services.staffRoles.fetchAssignableRoles).toBe("function");
+    expect(typeof Services.staffRoles.fetchStaffRoles).toBe("function");
+    expect(typeof Services.staffRoles.giveStaffRole).toBe("function");
+    expect(typeof Services.staffRoles.changeStaffRoleScope).toBe("function");
+    expect(typeof Services.staffRoles.removeStaffRole).toBe("function");
 
     expect(typeof Services.staff.fetchStaffDirectory).toBe("function");
     expect(typeof Services.staff.fetchStaffPage).toBe("function");
