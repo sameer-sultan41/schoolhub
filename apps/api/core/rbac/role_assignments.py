@@ -78,7 +78,7 @@ def office_reach(actor: RbacUser) -> OfficeReach:
     Only the shared default roles count, whose keys no school can change: a school's own role
     that reuses a slug gives nothing. Neither does a delegating role held at `assigned`.
     """
-    if not (actor and actor.is_authenticated):
+    if not isinstance(actor, User):
         return frozenset()
     held = live_assignments(actor).filter(
         role__tenant__isnull=True,
