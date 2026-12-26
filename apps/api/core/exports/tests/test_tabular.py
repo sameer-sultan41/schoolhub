@@ -12,8 +12,10 @@ against the reader's spreadsheet — it stops us authoring one ourselves.
 
 from __future__ import annotations
 
+import csv
 import datetime
 import io
+from decimal import Decimal
 
 from django.test import SimpleTestCase
 
@@ -80,6 +82,19 @@ class ExportFormatTests(SimpleTestCase):
         self.assertEqual(sheet.title, "Register")
         self.assertEqual([cell.value for cell in sheet[1]], ["note", "formula", "lines"])
         self.assertEqual([cell.value for cell in sheet[2]], ["Left early", "'=1+1", "a\tb\nc"])
+
+    def test_a_sheet_name_does_not_start_or_end_with_an_apostrophe(self) -> None:
+        import openpyxl
+
+        for title, expected in (
+            ("Inventory asset register, King's Campus", "Inventory asset register, King"),
+            ("'Aisha's register'", "Aisha's register"),
+        ):
+            with self.subTest(title):
+                data, _, _ = tabular.render(ROWS, fmt="xlsx", title=title)
+
+                sheet = openpyxl.load_workbook(io.BytesIO(data)).active
+                self.assertEqual(sheet.title, expected)
 
     def test_pdf_renders_and_escapes_its_values(self) -> None:
         data, mime_type, extension = tabular.render(ROWS, fmt="pdf", title="Summary")
@@ -160,6 +175,81 @@ class SpreadsheetInjectionTests(SimpleTestCase):
         data, _, _ = tabular.render(self.DANGEROUS, fmt="pdf", title="Register")
 
         self.assertTrue(data.startswith(b"%PDF"))
+
+
+class NumberCellTests(SimpleTestCase):
+    """A negative number stays a number; text that starts with a minus sign does not."""
+
+    ROWS = [
+        {"variance": Decimal("-2.00"), "count": -3, "note": "-2+3"},
+        {"variance": Decimal("4.00"), "count": 5, "note": "-2.00"},
+    ]
+    EXPECTED = [["-2.00", "-3", "'-2+3"], ["4.00", "5", "'-2.00"]]
+
+    def test_csv_guards_text_and_not_numbers(self) -> None:
+        data, _, _ = tabular.render(self.ROWS, fmt="csv", title="Variance")
+
+        self.assertEqual(list(csv.reader(io.StringIO(data.decode())))[1:], self.EXPECTED)
+
+    def xlsx_cells(self, rows: list[dict]) -> list[list[tuple]]:
+        """Each cell as (type, value, number format); "n" is a number, "s" is text."""
+        import openpyxl
+
+        data, _, _ = tabular.render(rows, fmt="xlsx", title="Variance")
+        sheet = openpyxl.load_workbook(io.BytesIO(data)).active
+        return [
+            [(cell.data_type, cell.value, cell.number_format) for cell in row]
+            for row in sheet.iter_rows(min_row=2)
+        ]
+
+    def test_xlsx_guards_text_and_not_numbers(self) -> None:
+        self.assertEqual(
+            self.xlsx_cells(self.ROWS),
+            [
+                [("n", -2, "0.00"), ("n", -3, "General"), ("s", "'-2+3", "General")],
+                [("n", 4, "0.00"), ("n", 5, "General"), ("s", "'-2.00", "General")],
+            ],
+        )
+
+    def test_xlsx_drops_control_characters_beside_a_number_that_stays_one(self) -> None:
+        """One character openpyxl refuses would otherwise fail the whole workbook."""
+        rows = [{"cost": Decimal("-2.00"), "name": "Lab\x0b 4\nleft", "note": "\x0b=1+1"}]
+
+        self.assertEqual(
+            self.xlsx_cells(rows),
+            [
+                [
+                    ("n", -2, "0.00"),
+                    ("s", "Lab 4\nleft", "General"),
+                    ("s", "'=1+1", "General"),
+                ]
+            ],
+        )
+
+    def test_xlsx_drops_control_characters_from_the_title_and_headers(self) -> None:
+        import openpyxl
+
+        rows = [{"note\x0b": "Kept", "cost": 1}]
+        data, _, _ = tabular.render(rows, fmt="xlsx", title="Reg\x0bister")
+
+        sheet = openpyxl.load_workbook(io.BytesIO(data)).active
+        self.assertEqual(sheet.title, "Register")
+        self.assertEqual(list(sheet.values), [("note", "cost"), ("Kept", 1)])
+
+    def test_xlsx_shows_the_decimals_a_number_carries(self) -> None:
+        rows = [{"rate": Decimal("92.5"), "days": Decimal("7"), "cost": Decimal("1234.560")}]
+
+        self.assertEqual(
+            self.xlsx_cells(rows), [[("n", 92.5, "0.0"), ("n", 7, "0"), ("n", 1234.56, "0.000")]]
+        )
+
+    def test_xlsx_keeps_values_that_are_not_numbers_as_text(self) -> None:
+        rows = [{"active": True, "typed": "-2", "code": "007", "missing": Decimal("NaN")}]
+
+        self.assertEqual(
+            [cell[:2] for cell in self.xlsx_cells(rows)[0]],
+            [("s", "True"), ("s", "'-2"), ("s", "007"), ("s", "NaN")],
+        )
 
 
 class SpreadsheetSafeTests(SimpleTestCase):

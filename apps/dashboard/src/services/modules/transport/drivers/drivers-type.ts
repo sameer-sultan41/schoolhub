@@ -18,8 +18,8 @@ export type DriversQuery = {
   licenseExpiryLte?: string;
 };
 
-/** An edit body. The licence texts are `""` when empty, never null. */
-export interface DriverUpdateInput {
+/** What the driver form sets. The licence texts are `""` when empty, never null. */
+export interface DriverFields {
   transport_role: TransportRole;
   license_no: string;
   license_type: string;
@@ -29,6 +29,9 @@ export interface DriverUpdateInput {
 }
 
 /** A create body. The staff member is fixed once the record exists. */
-export interface DriverCreateInput extends DriverUpdateInput {
+export interface DriverCreateInput extends DriverFields {
   staff_id: string;
 }
+
+/** An edit body: only the fields that changed. */
+export type DriverUpdateInput = Partial<DriverFields>;

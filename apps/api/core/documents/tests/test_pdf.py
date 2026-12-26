@@ -3,11 +3,34 @@
 from __future__ import annotations
 
 import ast
+import base64
 import inspect
+import struct
+import tempfile
+import threading
+import zlib
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 
 from django.test import SimpleTestCase
 
 from core.documents import pdf
+
+
+def _png_chunk(kind: bytes, body: bytes) -> bytes:
+    checksum = struct.pack(">I", zlib.crc32(kind + body))
+    return struct.pack(">I", len(body)) + kind + body + checksum
+
+
+# One red RGB pixel.
+PNG = (
+    b"\x89PNG\r\n\x1a\n"
+    + _png_chunk(b"IHDR", struct.pack(">II", 1, 1) + bytes([8, 2, 0, 0, 0]))
+    + _png_chunk(b"IDAT", zlib.compress(b"\x00\xff\x00\x00"))
+    + _png_chunk(b"IEND", b"")
+)
+# An embedded image is a PDF stream object, whose dictionary is never compressed.
+EMBEDDED_IMAGE = b"/Subtype /Image"
 
 
 class RenderTests(SimpleTestCase):
@@ -31,6 +54,41 @@ class RenderTests(SimpleTestCase):
 
         self.assertNotIn("size: A4;", document)
         self.assertTrue(pdf.render_pdf(document).startswith(b"%PDF"))
+
+    def render_image(self, url: str) -> bytes:
+        return pdf.render_pdf(f'<html><head></head><body><img src="{url}"></body></html>')
+
+    def test_render_pdf_refuses_file_and_http_urls(self) -> None:
+        """WeasyPrint only logs a refused URL, so each case checks that nothing was read."""
+        requested: list[str] = []
+
+        class Handler(BaseHTTPRequestHandler):
+            def do_GET(self) -> None:
+                requested.append(self.path)
+                self.send_response(200)
+                self.send_header("Content-Type", "image/png")
+                self.end_headers()
+                self.wfile.write(PNG)
+
+            def log_message(self, format: str, *args: object) -> None:
+                pass
+
+        server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.addCleanup(server.server_close)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.shutdown)
+
+        with tempfile.TemporaryDirectory() as folder:
+            image = Path(folder) / "secret.png"
+            image.write_bytes(PNG)
+            from_file = self.render_image(image.as_uri())
+        from_http = self.render_image(f"http://127.0.0.1:{server.server_port}/secret.png")
+        from_data = self.render_image(f"data:image/png;base64,{base64.b64encode(PNG).decode()}")
+
+        self.assertIn(EMBEDDED_IMAGE, from_data)
+        self.assertNotIn(EMBEDDED_IMAGE, from_file)
+        self.assertNotIn(EMBEDDED_IMAGE, from_http)
+        self.assertEqual(requested, [])
 
 
 class ImportDisciplineTests(SimpleTestCase):

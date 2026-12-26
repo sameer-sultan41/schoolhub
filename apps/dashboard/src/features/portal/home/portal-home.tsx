@@ -14,7 +14,7 @@ export function PortalHome() {
 
   if (summary.isPending) return <Skeleton className="h-40 w-full" />;
   // The shell already shows the summary's load error and retry; render nothing under it.
-  if (summary.isError) return null;
+  if (!summary.data) return null;
   if (summary.data.children.length === 0) {
     return <EmptyState icon={Users} title={t("emptyTitle")} description={t("emptyDescription")} />;
   }

@@ -1,5 +1,5 @@
 import { Regex } from "@/lib/regex";
-import { isUuid } from "@/lib/helpers";
+import { isIsoDate, isUuid } from "@/lib/helpers";
 
 /** What the transport modules (vehicles, drivers, routes, stops, assignments, settings) share. */
 
@@ -70,3 +70,6 @@ export const isBlankOrMoney = (value: string) => value === "" || Regex.MONEY_AMO
 
 /** Whether `value` is blank or a `YYYY-MM-DD` date. */
 export const isBlankOrDate = (value: string) => value === "" || Regex.ISO_DATE.test(value);
+
+/** Whether `value` is blank or a `YYYY-MM` month. */
+export const isBlankOrMonth = (value: string) => value === "" || isIsoDate(`${value}-01`);

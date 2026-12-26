@@ -23,11 +23,11 @@ WINDOW = (datetime.date(2026, 9, 1), datetime.date(2026, 9, LAST_DAY))
 SETTLED = (Status.INVOICED, Status.WAIVED)
 # A new route by its fee for one day; 100 a day is 3000.00 a month. None: no price yet.
 ROUTES = {"up": 200, "down": 50, "same": 100, "unpriced": None}
-# Two structures bill September itself. "october" is the next month's run, which catches it up.
+# Two structures bill September itself. The runs of later months catch it up.
 SEPTEMBER_RUNS = ("first", "second")
-RUNS = (*SEPTEMBER_RUNS, "october")
+RUNS = (*SEPTEMBER_RUNS, "october", "november")
 CANCELS = {f"cancel {run}": run for run in RUNS}
-EVENTS = (*RUNS, *CANCELS, *ROUTES, "assign", "stop", "price", "waive")
+EVENTS = (*RUNS, *CANCELS, *ROUTES, "assign", "assign unpriced", "stop", "price", "waive")
 
 
 @dataclass
@@ -79,7 +79,7 @@ class SimMonth:
             return CANCELS[event] in self.invoices
         if event in ROUTES or event == "stop":
             return bool(self.rides and self.change_days)
-        if event == "assign":
+        if event.startswith("assign"):
             return not self.rides
         if event == "price":
             return any(ride.daily is None for ride in self.rides)
@@ -100,9 +100,10 @@ class SimMonth:
         elif event == "stop":
             self.rides[-1].end = self.change_days[0] - 1
             self.change_days = ()
-        elif event == "assign":
+        elif event.startswith("assign"):
             start = 1 if self.change_days[0] == 11 else 16
-            self.rides.append(SimRide(start=start, daily=100, born=self.clock))
+            daily = 100 if event == "assign" else None
+            self.rides.append(SimRide(start=start, daily=daily, born=self.clock))
         elif event == "price":
             for ride in self.rides:
                 ride.daily = ride.daily or 100
@@ -120,11 +121,12 @@ class SimMonth:
         for run in list(self.invoices):
             self.cancel(run)
 
-    def last_seen(self) -> int | None:
-        return max((at for run, at in self.invoices.items() if run in SEPTEMBER_RUNS), default=None)
+    def last_look(self, run: str) -> int:
+        """When another run last settled September. Only asked while it has an invoice."""
+        return max(at for other, at in self.invoices.items() if other != run)
 
     def decide(self, run: str) -> dict[uuid.UUID, NewCharge]:
-        seen = None if run in SEPTEMBER_RUNS else self.last_seen()
+        seen = None if run in SEPTEMBER_RUNS else self.last_look(run)
         return settle_month(
             [
                 MonthRide(
@@ -133,7 +135,7 @@ class SimMonth:
                     end=datetime.date(2026, 9, ride.end),
                     price=None if ride.daily is None else Decimal(ride.daily * LAST_DAY),
                     charge=ride.status and HeldCharge(ride.status, ride.amount, ride.rate),
-                    invoiced_since=seen is not None and seen > ride.born,
+                    passed_over=ride.status is None and seen is not None and seen > ride.born,
                 )
                 for ride in self.rides
             ],
@@ -149,15 +151,15 @@ class SimMonth:
         return min(priced, key=lambda ride: ride.start).daily * LAST_DAY if priced else 0
 
     def reaches(self, run: str) -> bool:
-        """October's run looks at September only while an invoice of September stands."""
-        return run in SEPTEMBER_RUNS or self.last_seen() is not None
+        """A later month's run looks at September only while an invoice of September stands."""
+        return run in SEPTEMBER_RUNS or any(own in self.invoices for own in SEPTEMBER_RUNS)
 
     def expected_after(self, run: str) -> int:
         """What must be settled after ``run``: the month's debt, or what was settled if more."""
         if not self.reaches(run):
             return self.settled()
         for ride in self.rides:
-            is_new = run in SEPTEMBER_RUNS or ride.born > self.last_seen()
+            is_new = run in SEPTEMBER_RUNS or ride.born > self.last_look(run)
             ride.counts = ride.counts or (ride.daily is not None and is_new)
         return max(self.owed_by([ride for ride in self.rides if ride.counts]), self.settled())
 
@@ -193,6 +195,7 @@ OPENINGS = (
     (("assign", "first", "unpriced", "second"), (11, 21)),
     (("assign", "first", "same", "second", "up", "october"), (11, 21)),
     (("first", "assign", "october"), (21, 26)),
+    (("first", "assign unpriced", "october"), (21, 26)),
 )
 # A full month has fewer outcomes, so a shorter walk keeps the file quick.
 DEPTHS = {PartMonth.DAILY: 4, PartMonth.FULL_MONTH: 3}
@@ -283,6 +286,14 @@ class NamedSequenceTests(SimpleTestCase):
             *("assign", "first", "unpriced", "second", "price", "up", "october"),
             billed=0,
             settled=3000,
+        )
+
+    def test_a_price_set_after_a_catch_up_run_is_not_billed_by_the_next(self) -> None:
+        self.check(
+            *("first", "assign unpriced", "october", "price", "november"),
+            billed=0,
+            settled=0,
+            days=(21, 26),
         )
 
 

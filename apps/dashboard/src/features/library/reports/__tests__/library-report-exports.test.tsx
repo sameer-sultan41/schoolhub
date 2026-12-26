@@ -47,6 +47,9 @@ const CIRCULATION_FILE = {
 };
 const OVERDUE_FILE = { href: `${FILE_URL}/job-overdue`, name: "library-report-overdue.csv" };
 
+const setFrom = (value: string) => {
+  fireEvent.change(screen.getByLabelText("From"), { target: { value } });
+};
 const setTo = (value: string) => {
   fireEvent.change(screen.getByLabelText("To"), { target: { value } });
 };
@@ -162,6 +165,13 @@ describe("library report exports that are still running", () => {
       expect(watch.downloads()).toEqual([OVERDUE_FILE]);
     });
     await user.click(screen.getByRole("tab", { name: "Circulation" }));
+    // The tab change cleared the dates, so this is another report and it can be exported too.
+    expect(await screen.findByLabelText("From")).toHaveValue("");
+    expect(screen.getByRole("button", { name: "Export CSV" })).toBeEnabled();
+
+    setFrom("2026-11-01");
+    expect(await screen.findByText("Check the dates")).toBeInTheDocument();
+    setTo("2026-11-30");
     expect(await screen.findByRole("button", { name: "Exporting CSV…" })).toBeDisabled();
 
     finish();

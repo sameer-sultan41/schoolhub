@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, type ReactNode } from "react";
+import { createContext, useContext, useMemo, type ReactNode } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@schoolhub/ui";
 
 import { ResponsiveSheetBody } from "@/components/responsive-dialog";
@@ -17,7 +17,7 @@ const StaffDetailTabsContext = createContext<readonly StaffDetailExtraTab[]>([])
 /**
  * The staff detail sheet's extension point: a feature that owns more about a staff member (HR's
  * history timeline) provides its tabs here, from the route, so the staff feature imports none of
- * it.
+ * it. Nested providers add up, the outer one's tabs first.
  */
 export function StaffDetailTabsProvider({
   tabs,
@@ -26,7 +26,9 @@ export function StaffDetailTabsProvider({
   tabs: readonly StaffDetailExtraTab[];
   children: ReactNode;
 }) {
-  return <StaffDetailTabsContext value={tabs}>{children}</StaffDetailTabsContext>;
+  const outer = useContext(StaffDetailTabsContext);
+  const all = useMemo(() => [...outer, ...tabs], [outer, tabs]);
+  return <StaffDetailTabsContext value={all}>{children}</StaffDetailTabsContext>;
 }
 
 const BODY_CLASS = "flex flex-1 flex-col gap-4 overflow-y-auto px-4 py-3 md:gap-6 md:px-6 md:py-5";

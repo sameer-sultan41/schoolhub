@@ -1,7 +1,8 @@
 """Expenses another module hands to finance (ADR-0046), and the receipt download route.
 
-`record_module_expense` is driven directly because no module calls it yet; the approval,
-edit and receipt cases go through the API or `decide_expense`, as finance's users do.
+`record_module_expense` is driven directly, for the rules every calling module shares; the
+calls inventory makes are tested in `inventory_assets/asset_maintenance`. The approval, edit
+and receipt cases go through the API or `decide_expense`, as finance's users do.
 """
 
 from __future__ import annotations

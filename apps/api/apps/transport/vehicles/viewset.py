@@ -75,9 +75,10 @@ class VehicleViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
         if "campus" in serializer.validated_data:
             campus = serializer.validated_data["campus"]
             self._assert_campus_in_reach(campus.pk if campus else None)
-        before = self.get_serializer(serializer.instance).data
+        locked = services.lock_vehicle(serializer.instance, self._assert_row_in_reach)
+        before = self.get_serializer(locked).data
         vehicle = services.update_vehicle(
-            vehicle=serializer.instance,
+            vehicle=locked,
             data=serializer.validated_data,
             actor_id=self.request.user.pk,
             assert_reach=self._assert_row_in_reach,
@@ -87,7 +88,7 @@ class VehicleViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
 
     @extend_schema(summary="Retire a vehicle", request=None, responses={200: VehicleSerializer})
     def retire(self, request: Request, pk=None) -> Response:
-        vehicle = self.get_object()
+        vehicle = services.lock_vehicle(self.get_object(), self._assert_row_in_reach)
         before = self.get_serializer(vehicle).data
         retired = services.retire_vehicle(
             vehicle=vehicle, actor_id=request.user.pk, assert_reach=self._assert_row_in_reach

@@ -401,6 +401,8 @@ describe("lead import", () => {
     jest.mocked(Services.jobs.fetchJob).mockResolvedValue({
       id: "job-leads-1",
       job_type: "import.leads",
+      created_at: "2026-12-20T09:00:00Z",
+      started_at: "2026-12-20T09:00:01Z",
       status: "succeeded",
       progress: 100,
       result: {

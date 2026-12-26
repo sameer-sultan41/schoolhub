@@ -1,6 +1,6 @@
 import "@testing-library/jest-dom";
 
-import { matchesForWidth } from "./src/test-utils";
+import { matchesForWidth } from "./src/test-viewport";
 
 // Required by lib/env.ts's schema; only set in .env.local (gitignored, and Next skips
 // .env.local under NODE_ENV=test anyway), so every test run needs its own default.

@@ -462,9 +462,12 @@ def bulk_assign(
 def _lock_ride(
     assignment: StudentTransportAssignment, assert_reach: CampusCheck
 ) -> StudentTransportAssignment:
-    """The live row, locked after its student and route and checked on the route's campus."""
+    """The live row, locked after its student and route and checked on the route's campus.
+
+    The route may be deleted since: its past rides can still be corrected.
+    """
     lock_student(assignment.student_id)
-    lock_route(assignment.route_id, assert_reach)
+    lock_route(assignment.route_id, assert_reach, include_deleted=True)
     ride = (
         StudentTransportAssignment.objects.select_for_update()
         .alive()

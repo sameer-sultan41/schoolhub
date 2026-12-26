@@ -29,6 +29,8 @@ function toJobRecord(id: string, stub: JobStub) {
     progress: stub.progress ?? 0,
     result: stub.result ?? null,
     error: stub.error ?? null,
+    created_at: new Date().toISOString(),
+    started_at: stub.status === "queued" ? null : new Date().toISOString(),
   };
 }
 

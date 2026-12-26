@@ -53,13 +53,17 @@ def stop_time_warnings(stops: Sequence[RouteStop]) -> dict[uuid.UUID, list[StopW
     }
 
 
-def lock_route(route_id: uuid.UUID, assert_reach: CampusCheck) -> Route:
+def lock_route(
+    route_id: uuid.UUID, assert_reach: CampusCheck, *, include_deleted: bool = False
+) -> Route:
     """The live route under a lock, checked on the campus it is on now.
 
     Every change to a route, its stops, crew or riders takes this lock first. The services
-    below expect the route it returns.
+    below expect the route it returns. ``include_deleted`` is for correcting an old ride, which
+    outlives its route.
     """
-    route = Route.objects.select_for_update().alive().filter(pk=route_id).first()
+    routes = Route.objects.all() if include_deleted else Route.objects.alive()
+    route = routes.select_for_update().filter(pk=route_id).first()
     if route is None:
         raise Http404("No such route.")
     assert_reach(route.campus_id)

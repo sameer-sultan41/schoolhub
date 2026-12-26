@@ -11,6 +11,7 @@ export const NO_PORTAL_MODULES: PortalModules = {
   timetable: false,
   transport: false,
   library: false,
+  certificates: false,
 };
 
 /** Portal pages that read nothing from the summary, so a failed summary never blocks them. */
@@ -30,6 +31,7 @@ export interface PortalNavItem {
     | "timetable"
     | "transport"
     | "library"
+    | "certificates"
     | "messages"
     | "notices"
     | "notifications"
@@ -67,6 +69,9 @@ export function portalNavItems(
     }
     if (modules.library) {
       items.push({ labelKey: "library", href: Paths.PORTAL_LIBRARY(studentId) });
+    }
+    if (modules.certificates) {
+      items.push({ labelKey: "certificates", href: Paths.PORTAL_CERTIFICATES(studentId) });
     }
   }
   if (modules.communication) {

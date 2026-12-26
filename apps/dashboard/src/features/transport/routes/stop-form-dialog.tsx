@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useTranslations } from "next-intl";
 import { useForm } from "react-hook-form";
@@ -20,6 +20,7 @@ import {
 } from "@/services/modules/transport/route-stops/route-stops-constant";
 import {
   buildRouteStopInput,
+  buildRouteStopUpdate,
   routeStopToFormValues,
 } from "@/services/modules/transport/route-stops/route-stops-helper";
 import {
@@ -53,19 +54,23 @@ export function StopFormDialog({ open, onOpenChange, routeId, record }: StopForm
       }),
     [t, tCommon],
   );
+  // What the form was filled from: an edit sends only what differs from it.
+  const [initial] = useState(() => routeStopToFormValues(record));
   const form = useForm<RouteStopFormValues>({
     resolver: zodResolver(schema),
-    defaultValues: routeStopToFormValues(record),
+    defaultValues: initial,
   });
 
   const { handleSubmit, formError, isPending } = useFormDialogSubmit({
     form,
-    mutationFn: (values: RouteStopFormValues) => {
-      const input = buildRouteStopInput(values);
-      return record
-        ? Services.routeStops.updateRouteStop(routeId, record.id, input)
-        : Services.routeStops.createRouteStop(routeId, input);
-    },
+    mutationFn: (values: RouteStopFormValues) =>
+      record
+        ? Services.routeStops.updateRouteStop(
+            routeId,
+            record.id,
+            buildRouteStopUpdate(values, initial),
+          )
+        : Services.routeStops.createRouteStop(routeId, buildRouteStopInput(values)),
     knownFields: ROUTE_STOP_ERROR_FIELDS,
     onSuccess: () => {
       invalidate();
@@ -86,6 +91,7 @@ export function StopFormDialog({ open, onOpenChange, routeId, record }: StopForm
       formError={formError}
       isPending={isPending}
       submittingLabel={tCommon("saving")}
+      submitDisabled={record !== undefined && !form.formState.isDirty}
     >
       <FormTextField
         form={form}

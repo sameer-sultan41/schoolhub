@@ -3,9 +3,11 @@ import userEvent from "@testing-library/user-event";
 
 import type { BackgroundJobRecord } from "@/services/modules/jobs/jobs-service";
 import { USER_LOADED, UserLoaded } from "@/test-fixtures/user-loaded";
-import { renderWithProviders } from "@/test-utils";
+import { renderWithClient } from "@/test-utils";
 
 import { InvoicesHome } from "@/features/fees/invoices/invoices-home";
+import { queryKeys } from "@/lib/query-client";
+import { STUDENT_CHARGES_QUERY_MODULE } from "@/services/modules/student-charges/student-charges-constant";
 import {
   asUser,
   fetchJob,
@@ -37,6 +39,8 @@ function job(overrides: Partial<BackgroundJobRecord> = {}): BackgroundJobRecord 
   return {
     id: "job-1",
     job_type: "fees.generate-invoices",
+    created_at: "2026-12-20T09:00:00Z",
+    started_at: "2026-12-20T09:00:01Z",
     status: "succeeded",
     progress: 100,
     result: { issued: 3, skipped: 2, rows: [] },
@@ -46,7 +50,7 @@ function job(overrides: Partial<BackgroundJobRecord> = {}): BackgroundJobRecord 
 }
 
 async function openDialog() {
-  renderWithProviders(
+  const { queryClient } = renderWithClient(
     <>
       <UserLoaded />
       <InvoicesHome />
@@ -56,7 +60,7 @@ async function openDialog() {
   const user = userEvent.setup();
   await user.click(await screen.findByRole("button", { name: "Generate invoices" }));
   const dialog = await screen.findByRole("dialog", { name: "Generate invoices" });
-  return { user, dialog };
+  return { user, dialog, queryClient };
 }
 
 /** Picks the active structure and types the month, then submits. */
@@ -77,6 +81,16 @@ describe("generate invoices", () => {
     asUser(...INVOICING_PERMISSIONS);
     generateFeeInvoices.mockResolvedValue({ jobId: "job-1" });
     fetchJob.mockResolvedValue(job());
+  });
+
+  it("reloads the student charges the run billed", async () => {
+    const { user, dialog, queryClient } = await openDialog();
+    const spy = jest.spyOn(queryClient, "invalidateQueries");
+
+    await generateForMonth(user, dialog);
+
+    await within(dialog).findByText("3 invoices created");
+    expect(spy).toHaveBeenCalledWith({ queryKey: queryKeys.module(STUDENT_CHARGES_QUERY_MODULE) });
   });
 
   it("queues the month's run with an Idempotency-Key and shows the job's created and skipped counts", async () => {

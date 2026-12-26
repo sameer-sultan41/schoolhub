@@ -9,7 +9,7 @@ class Migration(migrations.Migration):
         ('fees_finance', '0013_merge_online_payments_and_expense_submitted_by'),
         ('files', '0002_rls_policies'),
         ('school_organization', '0003_show_on_website'),
-        ('tenancy', '0012_tenantsettings_inventory'),
+        ('tenancy', '0014_tenantsettings_inventory'),
     ]
 
     operations = [

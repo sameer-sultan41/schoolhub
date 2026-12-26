@@ -35,7 +35,11 @@ function MyRoutes() {
   const tErrors = useTranslations("errors");
   const { data: currentUser, isError: isUserError } = useCurrentUser();
   const seesAllRoutes = hasAnyPermission(currentUser, ALL_ROUTES_KEYS);
-  const routes = useActiveRoutes({ enabled: currentUser !== undefined && !seesAllRoutes });
+  // A phone keeps this page open overnight, so coming back to it reads today's routes.
+  const routes = useActiveRoutes({
+    enabled: currentUser !== undefined && !seesAllRoutes,
+    refetchOnWindowFocus: true,
+  });
 
   if (seesAllRoutes) {
     return (

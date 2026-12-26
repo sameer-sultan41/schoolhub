@@ -6,6 +6,9 @@ import { Tabs, TabsContent } from "@schoolhub/ui";
 
 import { ResponsiveSheetBody } from "@/components/responsive-dialog";
 import { ResponsiveTabsList, type ResponsiveTabItem } from "@/components/responsive-tabs-list";
+// Imported directly: unlike the staff sheet, this one has no provider for other modules' tabs.
+import { SubjectCertificates } from "@/features/certificates/profile/subject-certificates";
+import { CERTIFICATE_VIEW } from "@/features/certificates/registry/registry-permissions";
 import { hasPermission } from "@/lib/permissions";
 import type { AuthenticatedUser } from "@schoolhub/types";
 import type { StudentEnrollmentTabPermissions } from "./student-enrollment-tab";
@@ -13,6 +16,9 @@ import { StudentDocumentsTab } from "./student-documents-tab";
 import { StudentEmergencyContactsTab } from "./student-emergency-contacts-tab";
 import { StudentEnrollmentTab } from "./student-enrollment-tab";
 import { StudentGuardiansTab } from "./student-guardians-tab";
+
+/** The one tab with no step of its own in the edit form. */
+export const STUDENT_CERTIFICATES_TAB = "certificates";
 
 export interface StudentDetailTabsProps {
   studentId: string;
@@ -62,6 +68,8 @@ export function StudentDetailTabs({
   onActiveTabChange,
 }: StudentDetailTabsProps) {
   const t = useTranslations("students");
+  const tCertificates = useTranslations("certificates.profile");
+  const canViewCertificates = hasPermission(currentUser, CERTIFICATE_VIEW);
 
   // Memoized: `ResponsiveTabsList`'s own measurement effect depends on `items`
   // by reference, and remounting its `ResizeObserver` on every render (a new
@@ -76,8 +84,19 @@ export function StudentDetailTabs({
         : []),
       ...(canViewDocuments ? [{ value: "documents", label: t("tabs.documents") }] : []),
       ...(canViewEnrollment ? [{ value: "enrollment", label: t("tabs.history") }] : []),
+      ...(canViewCertificates
+        ? [{ value: STUDENT_CERTIFICATES_TAB, label: tCertificates("tab") }]
+        : []),
     ],
-    [t, canViewGuardians, canViewEmergencyContacts, canViewDocuments, canViewEnrollment],
+    [
+      t,
+      tCertificates,
+      canViewGuardians,
+      canViewEmergencyContacts,
+      canViewDocuments,
+      canViewEnrollment,
+      canViewCertificates,
+    ],
   );
 
   return (
@@ -144,6 +163,14 @@ export function StudentDetailTabs({
               campusId={campusId}
               permissions={enrollmentPermissions}
             />
+          </ResponsiveSheetBody>
+        </TabsContent>
+      )}
+
+      {canViewCertificates && (
+        <TabsContent value={STUDENT_CERTIFICATES_TAB} className="flex min-h-0 flex-1 flex-col">
+          <ResponsiveSheetBody className="flex-1 overflow-y-auto px-6 py-5">
+            <SubjectCertificates holder={{ studentId }} />
           </ResponsiveSheetBody>
         </TabsContent>
       )}

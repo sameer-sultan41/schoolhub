@@ -19,7 +19,7 @@ export type RoutesQuery = {
   campusId?: string;
 };
 
-/** A create or edit body. The code is `""` when empty; a null campus shares the route. */
+/** A create body. The code is `""` when empty; a null campus shares the route. */
 export interface RouteInput {
   name: string;
   code: string;
@@ -28,6 +28,9 @@ export interface RouteInput {
   default_fee_amount: string | null;
   status: TransportActiveStatus;
 }
+
+/** An edit body: only the fields that changed. */
+export type RouteUpdateInput = Partial<RouteInput>;
 
 /** `:allocate`: null clears a slot, one left out stays as it is. */
 export type AllocateRouteInput = ApiSchemas["AllocateRoute"];

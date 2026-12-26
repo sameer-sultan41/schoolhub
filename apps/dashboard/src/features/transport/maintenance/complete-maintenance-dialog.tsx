@@ -16,6 +16,7 @@ import { useInvalidateModule } from "@/hooks/use-invalidate-module";
 import { todayIsoDate } from "@/lib/helpers";
 import { queryKeys } from "@/lib/query-client";
 import { Services, type MaintenanceRecord, type TransportExpenseCategories } from "@/services";
+import { EXPENSES_QUERY_MODULE } from "@/services/modules/expenses/expenses-constant";
 import {
   COMPLETE_MAINTENANCE_ERROR_FIELDS,
   MAINTENANCE_CATEGORIES_RESOURCE,
@@ -51,6 +52,7 @@ export function CompleteMaintenanceDialog({ onOpenChange, job }: MaintenanceDial
   const t = useTranslations("transport");
   const tCommon = useTranslations("common");
   const invalidate = useInvalidateModule(TRANSPORT_QUERY_MODULE);
+  const invalidateExpenses = useInvalidateModule(EXPENSES_QUERY_MODULE);
   const name = job.vehicle_registration_no;
 
   const schema = useMemo(
@@ -100,6 +102,7 @@ export function CompleteMaintenanceDialog({ onOpenChange, job }: MaintenanceDial
     onSuccess: (done) => {
       idempotencyKey.clear();
       invalidate();
+      if (done.expense_id) invalidateExpenses();
       announce(done);
       onOpenChange(false);
     },

@@ -235,3 +235,7 @@ export const authProxyClient: ApiClient = createApiClient({
   baseUrl: AUTH_PROXY_BASE_URL,
   getAccessToken: () => accessTokenStore.get(),
 });
+
+/** For the API's public endpoints: no token, no refresh and no sign-out on a 401, whoever is signed
+ * in. Send its requests with `credentials: "omit"`, so no session cookie goes either. */
+export const publicApiClient: ApiClient = createApiClient({ baseUrl: browserApiBaseUrl });

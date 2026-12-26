@@ -442,6 +442,8 @@ describe("StudentDirectoryTable", () => {
     const runningJob: BackgroundJobRecord = {
       id: "job-1",
       job_type: "id-cards.generate",
+      created_at: "2026-12-20T09:00:00Z",
+      started_at: "2026-12-20T09:00:01Z",
       status: "running",
       progress: 40,
       result: null,

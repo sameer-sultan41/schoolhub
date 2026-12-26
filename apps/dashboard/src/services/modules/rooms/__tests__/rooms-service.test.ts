@@ -84,6 +84,25 @@ describe("rooms-service", () => {
     );
   });
 
+  it("reads every page of a campus's rooms in service", async () => {
+    const { fetchActiveRooms } = await import("../rooms-service");
+    const page = (number: number, id: string) => ({
+      data: [{ id }],
+      meta: { pagination: { page: number, page_size: 100, total_count: 101, total_pages: 2 } },
+    });
+    mockGet.mockResolvedValueOnce(page(1, "room-1")).mockResolvedValueOnce(page(2, "room-101"));
+
+    await expect(fetchActiveRooms("campus-1")).resolves.toEqual([
+      { id: "room-1" },
+      { id: "room-101" },
+    ]);
+    const query = { campus_id: "campus-1", is_active: true, ordering: "code", page_size: 100 };
+    expect(mockGet.mock.calls).toEqual([
+      ["/rooms", expect.objectContaining({ query: { ...query, page: 1 } })],
+      ["/rooms", expect.objectContaining({ query: { ...query, page: 2 } })],
+    ]);
+  });
+
   it("creates, updates and deletes through the snake_case body", async () => {
     const { createRoom, deleteRoom, updateRoom } = await import("../rooms-service");
     mockPost.mockResolvedValue({ data: { id: "p1" } });

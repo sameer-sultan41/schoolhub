@@ -131,7 +131,10 @@ schoolhub/
   is debt to record in [`../deferred-work.md`](../deferred-work.md), not a pattern to follow. The known cases
   today are `_fk` serializer helpers in six apps and the staff and student document pipelines.
   Bulk-import parsing was a case too, until it moved to `core/imports/`
-  ([ADR-0023](../decisions/0023-shared-bulk-import-parser.md)).
+  ([ADR-0023](../decisions/0023-shared-bulk-import-parser.md)), and so were number patterns, now in
+  `core/tenancy/number_patterns.py`. Approval chains moved to `core/approvals/` at the second use,
+  because one stored JSON shape needs one validator
+  ([ADR-0047](../decisions/0047-shared-approval-chains-and-number-patterns.md)).
 
 ## 6. Integration Between the Apps
 

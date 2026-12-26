@@ -19,7 +19,9 @@ of **SchoolHub**, an AI-powered multi-tenant School Management SaaS.
 
 ```
 config/            settings (base/dev/prod/test), root urls, api_v1 route table, celery
-core/tenancy/      Tenant model, TenantOwnedModel base, RLS helpers, context, middleware, advisory locks
+core/tenancy/      Tenant model, TenantOwnedModel base, RLS helpers, context, middleware, advisory locks,
+                   number patterns (number_patterns.py: invoice, admission, notice numbers)
+core/approvals/    approval chains: step kinds, the one chain validator, who may approve (ADR-0047)
 core/rbac/         User, Role, Permission, UserRole, permission registry, DRF permission classes
 core/audit/        append-only audit log + recording services
 core/api/          response envelope, error handler, pagination, throttling, base viewsets

@@ -90,6 +90,8 @@ function exportJob(
   return {
     id,
     job_type: "export.students",
+    created_at: "2026-12-20T09:00:00Z",
+    started_at: "2026-12-20T09:00:01Z",
     status,
     progress: status === "succeeded" ? 100 : 40,
     result: fileId ? { result_file_id: fileId } : null,

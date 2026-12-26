@@ -7,7 +7,7 @@ import { Gavel } from "lucide-react";
 
 import { FilterSelect } from "@/components/filter-select";
 import { PagedGridCard } from "@/components/paged-grid-card";
-import { ReasonDialog } from "@/features/fees/shared/reason-dialog";
+import { ReasonDialog } from "@/components/reason-dialog";
 import {
   FINE_STATUS_LABEL_KEY,
   FINE_TYPE_LABEL_KEY,

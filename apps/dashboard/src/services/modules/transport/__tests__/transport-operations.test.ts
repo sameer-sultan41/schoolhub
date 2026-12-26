@@ -2,7 +2,7 @@ import type * as ApiClientModule from "@schoolhub/api-client";
 import type { ApiClientConfig } from "@schoolhub/api-client";
 
 import type { TransportReportKind } from "@/services";
-import { maintenanceRecord, routeRecord } from "@/test-fixtures/transport";
+import { maintenanceRecord, routeRecord, transportSettings } from "@/test-fixtures/transport";
 
 import {
   buildCompleteInput,
@@ -15,6 +15,8 @@ import {
   toTransportReportParams,
   toTransportReportQuery,
 } from "../reports/transport-reports-helper";
+import { transportSettingsToFormValues } from "../transport-settings/transport-settings-helper";
+import { createTransportSettingsSchema } from "../transport-settings/transport-settings.schema";
 
 const mockGet = jest.fn();
 const mockPost = jest.fn();
@@ -56,7 +58,7 @@ describe("the maintenance service", () => {
       maintenanceType: "repair",
       vehicleId: "v1",
       campusId: "c1",
-      nextDueOnLte: "2027-01-24",
+      dueBy: "2027-01-24",
       performedOnGte: "2026-11-01",
       performedOnLte: "2026-11-30",
     });
@@ -77,7 +79,7 @@ describe("the maintenance service", () => {
           maintenance_type: "repair",
           vehicle_id: "v1",
           campus_id: "c1",
-          next_due_on__lte: "2027-01-24",
+          due_by: "2027-01-24",
           performed_on__gte: "2026-11-01",
           performed_on__lte: "2026-11-30",
         }) as unknown,
@@ -92,17 +94,6 @@ describe("the maintenance service", () => {
       ["/vehicle-maintenance/m1:cancel"],
       ["/vehicle-maintenance/m1:correct-odometer", { odometer_km: 99000 }],
     ]);
-  });
-
-  it("reads only active suppliers", async () => {
-    const { fetchActiveSuppliers } = await import("../../suppliers/suppliers-service");
-
-    await fetchActiveSuppliers();
-
-    expect(mockGet).toHaveBeenCalledWith(
-      "/suppliers",
-      expect.objectContaining({ query: expect.objectContaining({ status: "active" }) as unknown }),
-    );
   });
 
   it("sends the workshop only when it changed, null for a cleared one", () => {
@@ -209,4 +200,15 @@ describe("a route's runs", () => {
     expect([tripAt(both, 11), tripAt(both, 12)]).toEqual(["morning", "afternoon"]);
     expect(tripAt(routeRecord({ shift: "morning" }), 15)).toBe("morning");
   });
+});
+
+it("refuses a billing start that is not a month, with the form's own message", () => {
+  const schema = createTransportSettingsSchema({ monthInvalid: "Enter a month" });
+  const values = transportSettingsToFormValues(transportSettings());
+
+  expect(schema.safeParse({ ...values, billing_starts_on: "2026-10" }).success).toBe(true);
+  const refused = schema.safeParse({ ...values, billing_starts_on: "Oct 2026" });
+  expect(refused.error?.issues).toEqual([
+    expect.objectContaining({ path: ["billing_starts_on"], message: "Enter a month" }),
+  ]);
 });

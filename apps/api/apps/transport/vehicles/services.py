@@ -74,8 +74,11 @@ def _assert_seats_enough(vehicle: Vehicle, capacity: int) -> None:
             )
 
 
-def _lock(vehicle: Vehicle, assert_reach: CampusCheck) -> Vehicle:
-    """The live row under a lock, checked on the campus it is on now."""
+def lock_vehicle(vehicle: Vehicle, assert_reach: CampusCheck) -> Vehicle:
+    """The live row under a lock, checked on the campus it is on now.
+
+    A caller that records what a write changed reads `before` from this row.
+    """
     locked = Vehicle.objects.select_for_update().alive().filter(pk=vehicle.pk).first()
     if locked is None:
         raise Http404("No such vehicle.")
@@ -97,7 +100,7 @@ def create_vehicle(*, data: dict, tenant_id: uuid.UUID, actor_id: uuid.UUID) -> 
 def update_vehicle(
     *, vehicle: Vehicle, data: dict, actor_id: uuid.UUID, assert_reach: CampusCheck
 ) -> Vehicle:
-    locked = _lock(vehicle, assert_reach)
+    locked = lock_vehicle(vehicle, assert_reach)
     if "registration_no" in data:
         _assert_registration_free(data["registration_no"], exclude=locked.pk)
     _assert_documents_usable(data, actor_id=actor_id, vehicle=locked)
@@ -121,7 +124,7 @@ def retire_vehicle(*, vehicle: Vehicle, actor_id: uuid.UUID, assert_reach: Campu
 
     Refused while work on it is in progress; work not yet started is canceled.
     """
-    locked = _lock(vehicle, assert_reach)
+    locked = lock_vehicle(vehicle, assert_reach)
     cancel_for_retirement(vehicle=locked, actor_id=actor_id)
     locked.status = VehicleStatus.RETIRED
     locked.updated_by = actor_id

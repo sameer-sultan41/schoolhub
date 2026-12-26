@@ -204,7 +204,7 @@ describe("drivers section", () => {
     expect(createDriver).not.toHaveBeenCalled();
   });
 
-  it("edits a record without a staff picker, and never sends the staff member", async () => {
+  it("edits a record without a staff picker, and sends only what changed", async () => {
     updateDriver.mockResolvedValue(driverRecord({ status: "inactive" }));
     const user = await renderDrivers();
     await user.click(await screen.findByRole("button", { name: "Edit Aslam Khan" }));
@@ -220,10 +220,7 @@ describe("drivers section", () => {
     await waitFor(() => {
       expect(updateDriver).toHaveBeenCalledTimes(1);
     });
-    const [id, input] = updateDriver.mock.calls[0] ?? [];
-    expect(id).toBe(DRIVER_ID);
-    expect(input).toMatchObject({ status: "inactive" });
-    expect(input).not.toHaveProperty("staff_id");
+    expect(updateDriver).toHaveBeenCalledWith(DRIVER_ID, { status: "inactive" });
     expect(toast.success).toHaveBeenCalledWith("Transport record saved.");
   });
 
@@ -244,8 +241,11 @@ describe("drivers section", () => {
     const user = await renderDrivers();
     await user.click(await screen.findByRole("button", { name: "Edit Aslam Khan" }));
     const dialog = await screen.findByRole("dialog", { name: "Edit Aslam Khan" });
+    const save = within(dialog).getByRole("button", { name: "Save" });
+    expect(save).toBeDisabled();
 
-    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    await user.type(within(dialog).getByLabelText("Licence number"), "9");
+    await user.click(save);
 
     expect(await within(dialog).findByText(message)).toBeInTheDocument();
   });

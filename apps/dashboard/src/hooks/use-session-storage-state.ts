@@ -35,6 +35,20 @@ function writeItem(key: string, value: string | null): void {
   for (const listener of listeners) listener();
 }
 
+/** Starts the key of anything typed and not saved yet, so that signing out can drop it all. */
+export const DRAFT_KEY_PREFIX = "sh-draft:";
+
+/** Removes every key that starts with `prefix`; nothing where storage is unavailable. */
+export function removeSessionItems(prefix: string): void {
+  let keys: string[] = [];
+  try {
+    keys = Object.keys(window.sessionStorage).filter((key) => key.startsWith(prefix));
+  } catch {
+    // Storage blocked: nothing was kept.
+  }
+  for (const key of keys) writeItem(key, null);
+}
+
 /**
  * A string kept in `sessionStorage` under `key` — per tab, so it survives a remount, a
  * client-side navigation and a reload, and is gone once the tab closes. Reads `null`

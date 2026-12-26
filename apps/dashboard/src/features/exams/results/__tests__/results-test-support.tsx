@@ -60,6 +60,8 @@ export function processJob(overrides: Partial<BackgroundJobRecord> = {}): Backgr
   return {
     id: "job-1",
     job_type: "exams.process-results",
+    created_at: "2026-12-20T09:00:00Z",
+    started_at: "2026-12-20T09:00:01Z",
     status: "succeeded",
     progress: 100,
     result: { created: 0, updated: 2, students: 2 },

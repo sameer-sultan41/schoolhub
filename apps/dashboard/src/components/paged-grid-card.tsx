@@ -36,6 +36,8 @@ export interface PagedGridCardProps<TRow extends object> {
   /** Shown when the read fails and the error names nothing more specific. */
   loadErrorMessage: string;
   filters: ReactNode;
+  /** Shown beside the column menu: what the ticked rows can have done to them. */
+  bulkActions?: ReactNode;
   emptyState: ReactElement;
 }
 
@@ -49,6 +51,7 @@ export function PagedGridCard<TRow extends object>({
   caption,
   loadErrorMessage,
   filters,
+  bulkActions,
   emptyState,
 }: PagedGridCardProps<TRow>) {
   const tErrors = useTranslations("errors");
@@ -80,6 +83,7 @@ export function PagedGridCard<TRow extends object>({
             <div className="flex flex-wrap items-center gap-2.5">{filters}</div>
           </CardHeading>
           <CardToolbar>
+            {bulkActions}
             <DataGridColumnVisibility />
           </CardToolbar>
         </CardHeader>

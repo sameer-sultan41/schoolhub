@@ -50,6 +50,7 @@ cacheonly
 chainguard
 Chandni
 chartable
+chartsheet
 choosable
 Chowk
 cityschool
@@ -69,6 +70,7 @@ datname
 dblink
 dbname
 deactivatable
+decompressobj
 destructures
 deuteranopia
 diffable
@@ -135,6 +137,8 @@ Jumu
 Kalma
 Kashif
 Keyspace
+Kufi
+Kiritimati
 Laiba
 Laravel
 lastgroup
@@ -161,6 +165,7 @@ msdownload
 myschool
 nahi
 narrowings
+Naskh
 Nastaliq
 navigations
 navs
@@ -439,6 +444,20 @@ otpauth
 timecode
 unskip
 unskipped
+bonafides
+requestable
+idat
+iend
+ihdr
+تصدیق
+جاتی
+اسکول
+طالب
+سرٹیفکیٹ
+کارآمد
+نہیں
+کالعدم
+logformat
 kiritimati
 unpriced
 prereqs
@@ -447,8 +466,6 @@ siteverify
 hcaptcha
 tftests
 tstzrange
-recased
-tenantsettings
 uninvoiced
 extrasaction
 kahaniyan
@@ -457,3 +474,5 @@ khadija
 mastoor
 libfine
 austen
+recased
+tenantsettings

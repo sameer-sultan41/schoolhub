@@ -1,4 +1,5 @@
 import { isIsoDate, isUuid } from "@/lib/helpers";
+import { PDF_ROW_LIMIT } from "@/services/shared/report-export";
 import type {
   HrReportKind,
   HrReportKindFields,
@@ -21,8 +22,9 @@ export const HR_REPORT_MAX_RANGE_DAYS = 366;
 /** Mirrors `lop.services.MAX_LOP_RANGE_DAYS` (inclusive); the server re-validates the range. */
 export const LOP_MAX_RANGE_DAYS = 62;
 
-/** Mirrors `builders.SYNCHRONOUS_ROW_LIMIT`: a larger report is built as a file. */
-export const HR_REPORT_INLINE_ROW_LIMIT = 2000;
+/** Mirrors `builders.SYNCHRONOUS_ROW_LIMIT`, which is the PDF limit: a larger report is built as
+ * a file, and never as a PDF. */
+export const HR_REPORT_INLINE_ROW_LIMIT = PDF_ROW_LIMIT;
 
 /** The AI summary facts the panel labels: the keys `summary_facts` in
  * `apps/api/apps/hr_leave/ai.py` emits, minus the internal `rows_shown`. Any other key is not

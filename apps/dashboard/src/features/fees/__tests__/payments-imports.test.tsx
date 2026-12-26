@@ -45,6 +45,8 @@ function job(
   return {
     id: "job-1",
     job_type: "fees.import-settlement-file",
+    created_at: "2026-12-20T09:00:00Z",
+    started_at: "2026-12-20T09:00:01Z",
     status,
     progress: status === "succeeded" ? 100 : 40,
     result: status === "succeeded" ? { row_count: 4, matched: 3, exceptions: 1 } : null,

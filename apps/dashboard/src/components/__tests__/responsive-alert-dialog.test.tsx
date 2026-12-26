@@ -90,6 +90,35 @@ describe("ResponsiveAlertDialog", () => {
     expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
   });
 
+  it.each([false, true])("stays open on Escape when isPending is %s", async (isPending) => {
+    const onOpenChange = jest.fn();
+    renderWithProviders(
+      <ResponsiveAlertDialog {...baseProps()} isPending={isPending} onOpenChange={onOpenChange} />,
+    );
+
+    await userEvent.keyboard("{Escape}");
+
+    expect(onOpenChange).not.toHaveBeenCalled();
+  });
+
+  it("closes without confirming when Cancel is clicked on desktop", async () => {
+    const props = baseProps();
+    renderWithProviders(<ResponsiveAlertDialog {...props} />);
+
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+    expect(props.onOpenChange).toHaveBeenCalledWith(false);
+    expect(props.onConfirm).not.toHaveBeenCalled();
+  });
+
+  it("offers no way out of the mobile Drawer while isPending", () => {
+    setMatchesMobile(true);
+    renderWithProviders(<ResponsiveAlertDialog {...baseProps()} isPending />);
+
+    expect(screen.queryByLabelText("Close")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
+  });
+
   it.each([false, true])("holds only the confirm back (mobile: %s)", (isMobile) => {
     setMatchesMobile(isMobile);
     renderWithProviders(<ResponsiveAlertDialog {...baseProps()} isConfirmDisabled />);

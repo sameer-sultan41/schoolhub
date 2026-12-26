@@ -10,10 +10,10 @@ from rest_framework import serializers
 from apps.attendance.models import LeavePolicy, LeaveType
 from apps.hr_leave.leave_policies import chain, services
 from apps.hr_leave.settings import services as settings_services
-from apps.hr_leave.settings.serializers import ChainStepSerializer
 from apps.school_organization.models import Campus, Department
 from apps.school_organization.serializer_helpers import READ_ONLY_FIELDS
 from apps.staff_management.models import Designation, StaffType
+from core.approvals.serializers import ChainStepSerializer
 from core.rbac.models import Role
 
 HALF_DAY = Decimal("0.5")

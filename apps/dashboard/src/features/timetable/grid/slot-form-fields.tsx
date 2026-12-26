@@ -19,6 +19,7 @@ import { useClassSubjectOptions } from "@/hooks/use-class-subject-options";
 import { useTeachingStaffOptions } from "@/hooks/use-reference-data";
 import { queryKeys } from "@/lib/query-client";
 import { Services } from "@/services";
+import { roomOptions } from "@/services/modules/rooms/rooms-helper";
 import {
   ALLOCATION_QUERY_MODULE,
   ALLOCATION_SECTION_RESOURCE,
@@ -74,10 +75,6 @@ export function SlotFormFields({
     id: teacher.id,
     name: teacher.allocated ? t("slot.form.allocated", { name: teacher.name }) : teacher.name,
   }));
-  const roomOptions = (roomsQuery.data ?? []).map((room) => ({
-    id: room.id,
-    name: `${room.code} · ${room.name}`,
-  }));
   const none = { value: SLOT_NONE, label: t("fields.none") };
 
   return (
@@ -105,7 +102,7 @@ export function SlotFormFields({
         name="room_id"
         label={t("fields.room")}
         placeholder={roomsQuery.isPending ? tCommon("loading") : t("fields.selectRoom")}
-        options={roomOptions}
+        options={roomOptions(roomsQuery.data ?? [])}
         emptyOption={none}
       />
       <FormField

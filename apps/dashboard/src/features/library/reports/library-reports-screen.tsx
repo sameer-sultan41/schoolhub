@@ -136,6 +136,12 @@ export function LibraryReportsScreen() {
         <div key={item} hidden={item !== kind}>
           <ReportExportButtons
             module={LIBRARY_QUERY_MODULE}
+            report={exported}
+            label={{
+              title: enumLabel(t, REPORT_KIND_LABEL_KEY, item),
+              from: exported.startDate,
+              to: exported.endDate,
+            }}
             formats={LIBRARY_EXPORT_FORMATS}
             start={(format) => Services.libraryReports.exportReport(exported, format)}
             filenameFor={(format) => libraryReportFilename(exported, format)}

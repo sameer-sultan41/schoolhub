@@ -27,7 +27,7 @@ from apps.transport.tests.factories import (
 from core.notifications.models import Notification
 from core.rbac.models import RecordScope
 from core.tenancy.context import tenant_context
-from core.tenancy.models import TenantSettings
+from core.tenancy.models import Tenant, TenantSettings
 
 EXPIRY = "transport.compliance-expiry"
 DUE = "transport.vehicle-maintenance-due"
@@ -325,12 +325,33 @@ class UncoveredRouteTests(ReminderTestCase):
 class DailySweepTests(ReminderTestCase):
     def setUp(self) -> None:
         super().setUp()
+        self.at(self.today, hour=reminders.NOTICE_HOUR)
         self.other = TenantFactory()
         enable_feature(self.other, "module.transport")
         for tenant in (self.tenant, self.other):
             self.holder(VEHICLE_VIEW, tenant=tenant)
             with tenant_context(tenant.id):
-                VehicleFactory(tenant=tenant, insurance_expiry=tenant.local_date())
+                VehicleFactory(tenant=tenant, insurance_expiry=self.today)
+
+    def at(self, day: datetime.date, *, hour: int) -> None:
+        """Set the clock to half past this hour, UTC."""
+        moment = datetime.datetime.combine(day, datetime.time(hour, 30), tzinfo=datetime.UTC)
+        patcher = mock.patch("django.utils.timezone.now", return_value=moment)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_each_school_is_told_in_its_own_early_morning(self) -> None:
+        # Zones without daylight saving time: 05:30 is 12:30 UTC there and 21:30 UTC.
+        zones = {self.tenant: ("America/Phoenix", 12), self.other: ("Asia/Singapore", 21)}
+        for tenant, (zone, _) in zones.items():
+            Tenant.objects.filter(pk=tenant.pk).update(timezone=zone)
+
+        for hour in range(24):
+            self.at(self.today, hour=hour)
+            transport_daily_notices()
+            for tenant, (zone, due) in zones.items():
+                with self.subTest(zone=zone, hour=hour):
+                    self.assertEqual(len(self.notices(EXPIRY, tenant)), int(hour >= due))
 
     def test_disabled_tenant_is_skipped(self) -> None:
         disable_feature(self.other, "module.transport")
@@ -358,6 +379,11 @@ class DailySweepTests(ReminderTestCase):
         self.assertEqual(len(self.notices(EXPIRY, self.other)), 1)
 
     def test_the_sweep_is_on_the_beat_schedule(self) -> None:
-        scheduled = {entry["task"] for entry in settings.CELERY_BEAT_SCHEDULE.values()}
+        (schedule,) = [
+            entry["schedule"]
+            for entry in settings.CELERY_BEAT_SCHEDULE.values()
+            if entry["task"] == "apps.transport.tasks.transport_daily_notices"
+        ]
 
-        self.assertIn("apps.transport.tasks.transport_daily_notices", scheduled)
+        # Every hour, or a school in another time zone would never be told.
+        self.assertEqual(schedule.hour, set(range(24)))

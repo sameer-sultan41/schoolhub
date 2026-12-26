@@ -3718,10 +3718,14 @@ def expense_problems(
     return problems
 
 
-def _live_module_expense(
+def live_module_expense(
     *, tenant_id: uuid.UUID, source_module: str, source_reference: uuid.UUID
 ) -> Expense | None:
-    """The expense `expenses_source_unique` allows one of per source."""
+    """The expense that stands for a source record; None once finance rejected or reversed it.
+
+    `expenses_source_unique` allows one per source. The calling module reads it too, to know
+    whether what it sent can still change.
+    """
     return (
         Expense.objects.alive()
         .filter(tenant_id=tenant_id, source_module=source_module, source_reference=source_reference)
@@ -3765,7 +3769,7 @@ def record_module_expense(
     category, an amount or the payment method differs. The ids are checked against the
     tenant; whether the actor may use that campus or file is the calling module's rule.
     """
-    if not is_feature_enabled("module.fees_finance", tenant_id=tenant_id):
+    if not is_feature_enabled(FEATURE, tenant_id=tenant_id):
         raise FinanceDisabled()
 
     amount = quantize_money(amount)
@@ -3773,7 +3777,7 @@ def record_module_expense(
     payment_method = payment_method or None
 
     def existing_match() -> Expense | None:
-        existing = _live_module_expense(
+        existing = live_module_expense(
             tenant_id=tenant_id, source_module=source_module, source_reference=source_reference
         )
         if existing is None:
@@ -4333,3 +4337,10 @@ def outstanding_invoices(queryset: models.QuerySet[FeeInvoice]) -> models.QueryS
     while an overdue one with a zero balance does not.
     """
     return queryset.filter(balance_due__gt=0).exclude(status=InvoiceStatus.CANCELED)
+
+
+def student_dues(*, student_id: uuid.UUID) -> Decimal:
+    """What a student owes on every issued invoice, due yet or not; a draft is not owed yet."""
+    invoices = FeeInvoice.objects.alive().filter(student_id=student_id)
+    owed = outstanding_invoices(invoices).exclude(status=InvoiceStatus.DRAFT)
+    return owed.aggregate(total=models.Sum("balance_due"))["total"] or ZERO

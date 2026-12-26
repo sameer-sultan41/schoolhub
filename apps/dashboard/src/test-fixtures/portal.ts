@@ -28,6 +28,7 @@ export const ALL_MODULES_ON: PortalModules = {
   timetable: true,
   transport: true,
   library: true,
+  certificates: true,
 };
 
 /** A ride under way that runs until the session ends; override what a test needs. */

@@ -96,6 +96,7 @@ class PortalModulesSerializer(serializers.Serializer):
     timetable = serializers.BooleanField()
     transport = serializers.BooleanField()
     library = serializers.BooleanField()
+    certificates = serializers.BooleanField()
 
 
 class PortalDashboardSerializer(serializers.Serializer):

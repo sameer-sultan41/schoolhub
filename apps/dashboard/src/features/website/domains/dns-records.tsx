@@ -2,8 +2,8 @@
 
 import { useTranslations } from "next-intl";
 
+import { CopyButton } from "@/components/copy-button";
 import type { DnsRecord } from "@/services";
-import { CopyButton } from "@/features/website/shared/copy-button";
 
 /**
  * The records a domain needs at its DNS provider, each name and value with a copy button. The

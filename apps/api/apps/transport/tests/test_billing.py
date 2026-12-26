@@ -83,3 +83,15 @@ class MonthAmountsTests(SimpleTestCase):
     def test_a_part_month_is_rounded_to_two_places(self) -> None:
         # 1000 x 1 / 30 = 33.333...
         self.assertEqual(self.amounts(ride("2026-06-30", rate="1000.00")), [Decimal("33.33")])
+
+    def test_rides_at_one_price_add_up_to_the_month(self) -> None:
+        thirds = [
+            ride("2026-06-01", "2026-06-10", rate="2000.00"),
+            ride("2026-06-11", "2026-06-20", rate="2000.00"),
+            ride("2026-06-21", rate="2000.00"),
+        ]
+
+        # 666.67 three times would be 2000.01.
+        self.assertEqual(
+            self.amounts(*thirds), [Decimal("666.67"), Decimal("666.67"), Decimal("666.66")]
+        )

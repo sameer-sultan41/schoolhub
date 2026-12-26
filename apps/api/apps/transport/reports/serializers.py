@@ -129,7 +129,7 @@ class RouteUtilizationRowSerializer(serializers.Serializer):
     )
 
 
-class MaintenanceCostRowSerializer(serializers.Serializer):
+class VehicleMaintenanceCostRowSerializer(serializers.Serializer):
     kind = _report_kind(builders.MAINTENANCE_COST)
     vehicle_id = serializers.UUIDField(read_only=True)
     registration_no = serializers.CharField(read_only=True)
@@ -172,6 +172,6 @@ class BillingReconciliationRowSerializer(serializers.Serializer):
 REPORT_ROW_SERIALIZERS: dict[str, type[serializers.Serializer]] = {
     builders.FLEET_REGISTER: FleetRegisterRowSerializer,
     builders.ROUTE_UTILIZATION: RouteUtilizationRowSerializer,
-    builders.MAINTENANCE_COST: MaintenanceCostRowSerializer,
+    builders.MAINTENANCE_COST: VehicleMaintenanceCostRowSerializer,
     builders.BILLING_RECONCILIATION: BillingReconciliationRowSerializer,
 }

@@ -47,6 +47,8 @@ export function hrReportJob(status: JobStatus): BackgroundJobRecord {
   return {
     id: HR_JOB_ID,
     job_type: "hr-leave.report-export",
+    created_at: "2026-12-20T09:00:00Z",
+    started_at: "2026-12-20T09:00:01Z",
     status,
     progress: status === "succeeded" ? 100 : 40,
     result:

@@ -44,8 +44,8 @@ class MonthRide:
     end: date | None
     price: Decimal | None
     charge: HeldCharge | None = None
-    # An invoice of the month is newer than the ride, and this run bills a later month.
-    invoiced_since: bool = False
+    # This run bills a later month, and an earlier run found nothing to charge the ride.
+    passed_over: bool = False
 
     @property
     def is_settled(self) -> bool:
@@ -72,7 +72,7 @@ class MonthReview:
     charges: dict[UUID, NewCharge]
     # A ride the month does not count, because it has no price today.
     no_price: bool
-    # A ride the month does not count, because an earlier invoice left it out.
+    # A ride the month does not count, because an earlier run passed it over.
     passed_over: bool
 
     @property
@@ -92,6 +92,8 @@ def month_amounts(
     """What each of one student's rides owes for ``window``, a month clamped to the session.
 
     ``full_month`` charges the earliest ride of the month in full and the others nothing.
+    ``daily`` rounds the total once, and the ride that owes most takes the difference, so equal
+    prices add up to a whole month's.
     """
     amounts = {ride.assignment_id: ZERO for ride in rides}
     ridden = [ride for ride in rides if _days_ridden(ride, window) > 0]
@@ -104,10 +106,14 @@ def month_amounts(
         return amounts
 
     days_in_window = (window[1] - window[0]).days + 1
+    total = ZERO
     for ride in ridden:
-        amounts[ride.assignment_id] = quantize_money(
-            ride.rate * _days_ridden(ride, window) / days_in_window
-        )
+        price_of_days = ride.rate * _days_ridden(ride, window)
+        total += price_of_days
+        amounts[ride.assignment_id] = quantize_money(price_of_days / days_in_window)
+    difference = quantize_money(total / days_in_window) - sum(amounts.values(), ZERO)
+    largest = max(ridden, key=lambda ride: (amounts[ride.assignment_id], ride.start))
+    amounts[largest.assignment_id] += difference
     return amounts
 
 
@@ -117,7 +123,7 @@ def _rates(rides: Sequence[MonthRide], charged: Decimal) -> dict[UUID, Decimal]:
     for ride in rides:
         if ride.charge is not None and (ride.is_settled or (ride.is_covered and charged > ZERO)):
             rates[ride.assignment_id] = ride.charge.rate
-        elif ride.price is not None and not (ride.charge is None and ride.invoiced_since):
+        elif ride.price is not None and not ride.passed_over:
             rates[ride.assignment_id] = ride.price
     return rates
 
@@ -154,15 +160,15 @@ def settle_month(
     An open charge of a ride that is not in the result is no longer owed.
     ``charged_to_removed`` is the settled charges of rides since removed.
 
-    The month owes what its rides add up to, less what is settled. Left out is a ride with no
-    charge that a newer invoice saw: it had no price then. A ride that had one was charged, or
-    recorded as covered. A settled charge counts at its own price, and so does a covered one
-    while anything in the month is settled. The last ride takes all that is left, because a
-    settled charge may hold less than its ride now owes.
+    The month owes what its rides add up to, less what is settled. Left out is a ride that an
+    earlier run passed over: it had no price then, or owed nothing by the rule then in force. A
+    settled charge counts at its own price, and so does a covered one while anything in the
+    month is settled. The last ride takes all that is left, because a settled charge may hold
+    less than its ride now owes.
 
     Always true (ADR-0052):
     - the month's live charges never exceed what its rides add up to, unless they already did;
-    - a later month's run never bills a ride that was passed over for having no price;
+    - a later month's run never bills a ride that an earlier run passed over;
     - cancelling every invoice of the month and running it again charges exactly what is owed,
       or what was waived if that is more;
     - running again with nothing changed charges nothing.

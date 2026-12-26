@@ -41,6 +41,8 @@ function idCardJob(
   return {
     id,
     job_type: "id-cards.generate",
+    created_at: "2026-12-20T09:00:00Z",
+    started_at: "2026-12-20T09:00:01Z",
     status,
     progress,
     result: status === "succeeded" ? { result_file_id: "f1", count: 2 } : null,

@@ -40,7 +40,7 @@ export function toMaintenanceFilters(
     maintenanceType: enumFilter(MAINTENANCE_TYPES, filters.type),
     vehicleId: filters.vehicle || undefined,
     campusId: filters.campus || undefined,
-    nextDueOnLte: filters.due === "" ? undefined : expiryWarningLimit(today),
+    dueBy: filters.due === "" ? undefined : expiryWarningLimit(today),
     performedOnGte: filters.from || undefined,
     performedOnLte: filters.to || undefined,
   };

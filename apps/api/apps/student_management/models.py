@@ -20,9 +20,9 @@ already owned at this school (ADR-0033).
 
 ``Student.photo_file_id`` and ``StudentDocument.file_id`` ARE real FKs to
 ``core.files.File`` — that table now exists (PR2) — while
-``student_transfers.certificate_document_id`` stays a plain UUID column, since
-its target (``generated_documents``, the certificates & documents module) is
-Tier 7 and does not exist.
+``student_transfers.certificate_document_id`` stays a plain UUID column: its target
+(``generated_documents``) belongs to certificates_documents, which itself depends
+on this app and sets the link through ``services.attach_transfer_certificate``.
 
 ``StudentTransfer.decided_by`` is a plain UUID column too, matching
 ``StudentDocument.verified_by`` — it is always set server-side from

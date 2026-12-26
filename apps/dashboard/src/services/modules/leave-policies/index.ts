@@ -13,8 +13,6 @@ export const LeavePoliciesService = {
 };
 export type {
   ApproverRoleRecord,
-  ChainStep,
-  ChainStepFormValue,
   LeavePolicyInput,
   LeavePolicyPageQuery,
   LeavePolicyRecord,

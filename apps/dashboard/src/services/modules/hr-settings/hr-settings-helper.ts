@@ -1,7 +1,4 @@
-import {
-  chainToFormSteps,
-  toChainBody,
-} from "@/services/modules/leave-policies/leave-policies-helper";
+import { chainToFormSteps, toChainBody } from "@/lib/approval-chain";
 import type { HrSettings, HrSettingsUpdate } from "./hr-settings-type";
 import type { HrSettingsFormValues } from "./hr-settings.schema";
 

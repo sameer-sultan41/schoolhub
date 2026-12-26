@@ -22,7 +22,7 @@ Every candidate is scored against: (a) long-term maintainability, (b) scalabilit
 
 - **Background jobs / queue:** Celery + Redis (scheduled reports, notification fan-out, imports, AI batch jobs). Alternatives considered: Dramatiq (lighter, smaller community), RQ (too minimal for workflow chains).
 - **Authentication:** JWT (short-lived access + rotating refresh) via `djangorestframework-simplejwt`, mobile-ready from day one. See [`auth-and-rbac.md`](auth-and-rbac.md).
-- **File processing:** Pillow (images), WeasyPrint (PDF generation for report cards/certificates/receipts), openpyxl (Excel import/export).
+- **File processing:** Pillow (images), WeasyPrint (PDF generation for report cards/certificates/receipts), nh3 (cleans school-written certificate HTML), openpyxl (Excel import/export).
 - **Notification services:** provider-agnostic adapter layer — see [`notifications.md`](notifications.md).
 
 ## 3. Frontend (Admin Dashboard)

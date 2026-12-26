@@ -23,7 +23,7 @@ export type VehiclesQuery = {
   fitnessExpiryLte?: string;
 };
 
-/** A create or edit body. A null campus shares the vehicle with every campus. */
+/** A create body. A null campus shares the vehicle with every campus. */
 export interface VehicleInput {
   registration_no: string;
   vehicle_type: VehicleType;
@@ -33,6 +33,9 @@ export interface VehicleInput {
   ownership: VehicleOwnership;
   insurance_expiry: string | null;
   fitness_expiry: string | null;
-  registration_file_id?: string | null;
-  insurance_file_id?: string | null;
+  registration_file_id: string | null;
+  insurance_file_id: string | null;
 }
+
+/** An edit body: only the fields that changed. */
+export type VehicleUpdateInput = Partial<VehicleInput>;

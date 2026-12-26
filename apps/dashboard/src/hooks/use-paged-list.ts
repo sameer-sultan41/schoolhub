@@ -1,8 +1,13 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { getCoreRowModel, useReactTable, type ColumnDef } from "@tanstack/react-table";
+import {
+  getCoreRowModel,
+  useReactTable,
+  type ColumnDef,
+  type RowSelectionState,
+} from "@tanstack/react-table";
 import { isOffsetPagination, type Page } from "@schoolhub/types";
 
 import {
@@ -46,6 +51,8 @@ export interface PagedListOptions<
   showActions: boolean;
   /** True lets every row open onto its first column's `expandedContent`. */
   expandableRows?: boolean;
+  /** Which rows a select column may tick; leave it out for a list without one. */
+  canSelectRow?: (row: TRow) => boolean;
   /** The URL's filter values as the page query's own filters. */
   toFilterQuery: (filters: Record<F, string>) => Omit<TQuery, keyof PagedListQuery>;
   fetchPage: (query: PageQueryOf<TQuery>) => Promise<Page<TRow>>;
@@ -72,6 +79,7 @@ export function usePagedList<
   actionsColumnId,
   showActions,
   expandableRows = false,
+  canSelectRow,
   toFilterQuery,
   fetchPage,
 }: PagedListOptions<TRow, F, TQuery>) {
@@ -109,6 +117,7 @@ export function usePagedList<
     setPageIndex,
   });
 
+  const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
   const rows = useMemo(() => query.data?.items ?? [], [query.data]);
   const visibility = useMemo(
     () => ({ ...columnVisibility, [actionsColumnId]: showActions }),
@@ -119,10 +128,12 @@ export function usePagedList<
     data: rows,
     columns,
     pageCount,
-    state: { pagination, sorting, columnVisibility: visibility },
+    state: { pagination, sorting, columnVisibility: visibility, rowSelection },
     onPaginationChange: urlState.onPaginationChange,
     onSortingChange: urlState.onSortingChange,
     onColumnVisibilityChange: urlState.onColumnVisibilityChange,
+    onRowSelectionChange: setRowSelection,
+    enableRowSelection: (row) => canSelectRow?.(row.original) ?? false,
     manualPagination: true,
     manualSorting: true,
     getRowCanExpand: () => expandableRows,
@@ -130,5 +141,18 @@ export function usePagedList<
     getCoreRowModel: getCoreRowModel(),
   });
 
-  return { ...urlState, query, table, totalCount, isStalePage };
+  /** The ticked rows on this page that may still be selected. */
+  const selectedRows = rows.filter((row) => rowSelection[row.id] && canSelectRow?.(row));
+
+  return {
+    ...urlState,
+    query,
+    table,
+    totalCount,
+    isStalePage,
+    selectedRows,
+    selectRows: (ids: readonly string[]) => {
+      setRowSelection(Object.fromEntries(ids.map((id) => [id, true])));
+    },
+  };
 }

@@ -51,7 +51,7 @@ const updateMaintenance = mocked(service.updateMaintenance);
 const startMaintenance = mocked(service.startMaintenance);
 const cancelMaintenance = mocked(service.cancelMaintenance);
 const correctOdometer = mocked(service.correctOdometer);
-const fetchSuppliers = mocked(Services.suppliers.fetchActiveSuppliers);
+const fetchSuppliers = mocked(Services.suppliers.fetchAllSuppliers);
 
 const SUPPLIER_ID = "89898989-0000-4000-8000-000000000001";
 const OLD_SUPPLIER_ID = "89898989-0000-4000-8000-000000000002";
@@ -66,9 +66,17 @@ const MANAGER_KEYS = [
 const supplier = {
   id: SUPPLIER_ID,
   name: "Lahore Motors",
+  status: "active",
   created_at: "2026-12-01T08:00:00Z",
   updated_at: "2026-12-01T08:00:00Z",
-};
+} as const;
+
+const closedSupplier = {
+  ...supplier,
+  id: "89898989-0000-4000-8000-000000000003",
+  name: "Shut Down Motors",
+  status: "inactive",
+} as const;
 
 const renderMaintenance = () => renderTransport(<MaintenanceSection />);
 
@@ -129,7 +137,7 @@ describe("maintenance section", () => {
       "Due again",
       "Due within 30 days or late",
       "due",
-      { nextDueOnLte: addIsoDays(today, EXPIRY_WARNING_DAYS) },
+      { dueBy: addIsoDays(today, EXPIRY_WARNING_DAYS) },
     ],
   ])("reads the jobs again for the %s filter", async (label, option, param, sent) => {
     const user = await renderMaintenance();
@@ -276,7 +284,7 @@ describe("maintenance section", () => {
           maintenanceRecord({ supplier_id: OLD_SUPPLIER_ID, supplier_name: "Closed Garage" }),
         ]),
       );
-      fetchSuppliers.mockResolvedValue([supplier]);
+      fetchSuppliers.mockResolvedValue({ items: [supplier, closedSupplier], isTruncated: false });
       updateMaintenance.mockResolvedValue(maintenanceRecord());
     });
 
@@ -292,6 +300,15 @@ describe("maintenance section", () => {
       await waitFor(() => {
         expect(updateMaintenance.mock.calls[0]?.[1]).toMatchObject({ supplier_id: SUPPLIER_ID });
       });
+    });
+
+    it("offers no inactive supplier", async () => {
+      const { user, dialog } = await openDialog("Edit LEB-1234's maintenance");
+
+      await user.click(await within(dialog).findByRole("combobox", { name: "Workshop" }));
+
+      expect(await screen.findByRole("option", { name: "Lahore Motors" })).toBeInTheDocument();
+      expect(screen.queryByRole("option", { name: "Shut Down Motors" })).not.toBeInTheDocument();
     });
 
     it("is not asked while inventory is off", async () => {

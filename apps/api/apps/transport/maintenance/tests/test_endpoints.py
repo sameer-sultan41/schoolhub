@@ -170,12 +170,27 @@ class MaintenanceJobTests(MaintenanceTestCase):
             {"vehicle_id": str(due.vehicle_id)},
             {"campus_id": str(self.campus.pk)},
             {"status": "completed"},
-            {"next_due_on__lte": self.today.isoformat()},
+            {"due_by": self.today.isoformat()},
             {"performed_on__gte": self.today.isoformat()},
         ):
             with self.subTest(params=params):
                 self.assertEqual(self.listed(JOBS, **params), [str(due.pk)])
-        self.assertEqual(self.listed(JOBS, next_due_on__lte=(self.today - DAY).isoformat()), [])
+        self.assertEqual(self.listed(JOBS, due_by=(self.today - DAY).isoformat()), [])
+
+    def test_due_by_leaves_out_work_done_again_and_retired_vehicles(self) -> None:
+        self.allow(VIEW)
+        bus, retired = self.vehicle(), self.vehicle(status=VehicleStatus.RETIRED)
+        older = self.done(bus, self.today - 180 * DAY, 10)
+        newer = self.done(bus, self.today - DAY, 20)
+        gone = self.done(retired, self.today - 180 * DAY, 10)
+        with tenant_context(self.tenant.id):
+            rows = VehicleMaintenance.objects
+            rows.filter(pk__in=[older.pk, gone.pk]).update(next_due_on=self.today)
+            rows.filter(pk=newer.pk).update(next_due_on=self.today + 180 * DAY)
+
+        self.assertEqual(self.listed(JOBS, due_by=self.today.isoformat()), [])
+        later = (self.today + 180 * DAY).isoformat()
+        self.assertEqual(self.listed(JOBS, due_by=later), [str(newer.pk)])
 
 
 class VehicleStatusTests(MaintenanceTestCase):

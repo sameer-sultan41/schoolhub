@@ -7,6 +7,9 @@ import type { PermissionKey } from "@schoolhub/types";
  * a second TS consumer greps to this file instead of hardcoding a second copy.
  */
 
+/** Mirrors the name seed_e2e_data.py gives the `e2e-school` tenant. */
+export const E2E_SCHOOL_NAME = "E2E School";
+
 /** Mirrors seed_e2e_data.py's E2E_OTHER_ADMIN_EMAIL. */
 export const E2E_OTHER_ADMIN_EMAIL = "e2e-admin-other@schoolhub.test";
 
@@ -90,6 +93,7 @@ export const E2E_PRINCIPAL_PERMISSIONS: PermissionKey[] = [
   "communication.notice.publish",
   "admissions.decision.view",
   "admissions.decision.approve",
+  "certificates.certificate.approve",
 ];
 
 /**

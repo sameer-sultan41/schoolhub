@@ -1,19 +1,9 @@
 import type { QueryParams } from "@schoolhub/api-client";
 
+import { chainToFormSteps, toChainBody } from "@/lib/approval-chain";
 import { copyMappedFields } from "@/lib/helpers";
-import {
-  CHAIN_FIRST_ONLY_KIND,
-  CHAIN_MAX_STEPS,
-  CHAIN_MIN_STEPS,
-  CHAIN_ROLE_KIND,
-  CHAIN_STEP_KINDS,
-  LEAVE_POLICIES_QUERY_FIELDS,
-} from "./leave-policies-constant";
+import { LEAVE_POLICIES_QUERY_FIELDS } from "./leave-policies-constant";
 import type {
-  ChainProblem,
-  ChainStep,
-  ChainStepFormValue,
-  ChainStepKind,
   LeavePolicyInput,
   LeavePolicyPageQuery,
   LeavePolicyRecord,
@@ -21,7 +11,7 @@ import type {
 } from "./leave-policies-type";
 import type { LeavePolicyFormValues } from "./leave-policies.schema";
 
-/** The leave-policies module's pure helpers: the list query, the chain rules and the form mapping. */
+/** The leave-policies module's pure helpers: the list query and the form mapping. */
 
 /** The list's query string: only the filters given are sent. */
 export function toLeavePolicyQueryParams(query: LeavePolicyPageQuery): QueryParams {
@@ -33,57 +23,6 @@ export function toLeavePolicyQueryParams(query: LeavePolicyPageQuery): QueryPara
     params,
   );
   return params as QueryParams;
-}
-
-/** The kinds a step may take at `index`: `reports_to` only as the first step. */
-export function chainKindsAt(index: number): ChainStepKind[] {
-  return index === 0
-    ? CHAIN_STEP_KINDS
-    : CHAIN_STEP_KINDS.filter((kind) => kind !== CHAIN_FIRST_ONLY_KIND);
-}
-
-/** Why the chain cannot be saved, mirroring `leave_policies/chain.py::validate_chain`; `null`
- * when it can. */
-export function chainProblem(steps: readonly ChainStepFormValue[]): ChainProblem | null {
-  if (steps.length < CHAIN_MIN_STEPS) return "empty";
-  if (steps.length > CHAIN_MAX_STEPS) return "tooMany";
-  if (steps.some((step, index) => index > 0 && step.kind === CHAIN_FIRST_ONLY_KIND)) {
-    return "reportsToNotFirst";
-  }
-  if (steps.some((step) => step.kind === CHAIN_ROLE_KIND && step.role_id === "")) {
-    return "roleMissing";
-  }
-  return null;
-}
-
-/** Whether swapping steps `from` and `to` keeps `reports_to` first (or absent). */
-export function canMoveChainStep(
-  steps: readonly ChainStepFormValue[],
-  from: number,
-  to: number,
-): boolean {
-  if (to < 0 || to >= steps.length) return false;
-  const moved = [...steps];
-  const [step] = moved.splice(from, 1);
-  if (!step) return false;
-  moved.splice(to, 0, step);
-  return chainProblem(moved) !== "reportsToNotFirst";
-}
-
-/** A stored chain as the editor's steps. */
-export function chainToFormSteps(
-  chain: readonly ChainStep[] | null | undefined,
-): ChainStepFormValue[] {
-  return (chain ?? []).map((step) => ({ kind: step.kind, role_id: step.role_id ?? "" }));
-}
-
-/** The editor's steps as the API's chain: a role id only on a role step. */
-export function toChainBody(steps: readonly ChainStepFormValue[]): ChainStep[] {
-  return steps.map((step) =>
-    step.kind === CHAIN_ROLE_KIND
-      ? { kind: step.kind, role_id: step.role_id }
-      : { kind: step.kind },
-  );
 }
 
 /** The form's starting values: the record's, or a new open-ended annual policy from `today`. */

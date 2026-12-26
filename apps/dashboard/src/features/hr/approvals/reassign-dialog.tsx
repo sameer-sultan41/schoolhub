@@ -17,6 +17,7 @@ import {
 } from "@schoolhub/ui";
 
 import { FormDialogLayout } from "@/components/form-dialog-layout";
+import { StaffAccountPicker, type PickedStaffAccount } from "@/components/staff-account-picker";
 import { useLeaveDates } from "@/features/attendance/leave/use-leave-dates";
 import { useFormDialogSubmit } from "@/hooks/use-form-dialog-submit";
 import { HTTP_STATUS_CONFLICT } from "@/lib/constants";
@@ -32,7 +33,6 @@ import {
   createStaffLeaveReassignSchema,
   type StaffLeaveReassignFormValues,
 } from "@/services/modules/staff-leave-requests/staff-leave-requests.schema";
-import { AssigneePicker, type PickedAssignee } from "./assignee-picker";
 
 export interface ReassignDialogProps {
   request: StaffLeaveRequestRecord;
@@ -53,7 +53,7 @@ export function ReassignDialog({ request, open, onOpenChange }: ReassignDialogPr
   const tCommon = useTranslations("common");
   const queryClient = useQueryClient();
   const leaveDates = useLeaveDates();
-  const [picked, setPicked] = useState<PickedAssignee | null>(null);
+  const [picked, setPicked] = useState<PickedStaffAccount | null>(null);
 
   const schema = useMemo(
     () =>
@@ -118,8 +118,13 @@ export function ReassignDialog({ request, open, onOpenChange }: ReassignDialogPr
         render={({ field }) => (
           <FormItem>
             <FormLabel>{t("approvals.reassign.assignee")}</FormLabel>
-            <AssigneePicker
+            <StaffAccountPicker
               value={picked}
+              labels={{
+                choose: t("approvals.reassign.choose"),
+                search: t("approvals.reassign.search"),
+                searchFailed: t("approvals.reassign.searchFailed"),
+              }}
               excludeUserIds={staffLeaveSelfIds(request)}
               onChange={(assignee) => {
                 setPicked(assignee);

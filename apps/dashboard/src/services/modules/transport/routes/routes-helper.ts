@@ -1,6 +1,6 @@
 import type { QueryParams } from "@schoolhub/api-client";
 
-import { copyMappedFields } from "@/lib/helpers";
+import { changedFields, copyMappedFields } from "@/lib/helpers";
 import {
   TRANSPORT_ACTIVE_STATUSES,
   TRANSPORT_STATUS_ACTIVE,
@@ -19,6 +19,7 @@ import type {
   RouteInput,
   RouteRecord,
   RoutesQuery,
+  RouteUpdateInput,
   TripShift,
 } from "./routes-type";
 import type { AllocateRouteFormValues, RouteFormValues } from "./routes.schema";
@@ -69,12 +70,21 @@ export function routeToFormValues(record?: RouteRecord): RouteFormValues {
   };
 }
 
+/** A create's body. */
 export function buildRouteInput(values: RouteFormValues): RouteInput {
   return {
     ...values,
     campus_id: blankToNull(values.campus_id),
     default_fee_amount: blankToNull(values.default_fee_amount),
   };
+}
+
+/** An edit's body: only what differs from `initial`, the values the form was filled from. */
+export function buildRouteUpdate(
+  values: RouteFormValues,
+  initial: RouteFormValues,
+): RouteUpdateInput {
+  return changedFields(buildRouteInput(values), buildRouteInput(initial));
 }
 
 export function routeToAllocateValues(route: RouteRecord): AllocateRouteFormValues {

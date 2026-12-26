@@ -48,6 +48,8 @@ export function reportJob(status: JobStatus) {
   return {
     id: JOB_ID,
     job_type: "fees.export-report",
+    created_at: "2026-12-20T09:00:00Z",
+    started_at: "2026-12-20T09:00:01Z",
     status,
     progress: status === "succeeded" ? 100 : 40,
     result: status === "succeeded" ? { result_file_id: FILE_ID, rows: 1200, format: "xlsx" } : null,

@@ -126,6 +126,12 @@ export function ReportsScreen() {
     const exportButtons = (
       <ReportExportButtons
         module={ATTENDANCE_REPORTS_QUERY_MODULE}
+        report={applied}
+        label={{
+          title: t(`reports.kinds.${applied.kind}`),
+          from: applied.startDate,
+          to: applied.endDate,
+        }}
         start={(format) => Services.attendanceReports.exportReport(applied, format)}
         filenameFor={(format) => reportFilename(applied, format)}
         disabledReason={exportDisabledReason}

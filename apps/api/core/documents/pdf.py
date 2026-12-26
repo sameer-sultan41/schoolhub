@@ -38,9 +38,14 @@ def render_pdf(html: str, *, page_size: str = "A4") -> bytes:
     `page_size` is passed through to an ``@page`` rule only when the caller has
     not written its own; a document that sets its own margins and orientation
     (a landscape register, a portrait report card) is left alone.
+
+    Only `data:` URLs load, so a document cannot read a server file or call an internal
+    address. WeasyPrint logs any other URL and leaves it out of the PDF.
     """
     from weasyprint import HTML
+    from weasyprint.urls import URLFetcher
 
     if "@page" not in html:
         html = html.replace("<head>", f"<head><style>@page {{ size: {page_size}; }}</style>", 1)
-    return HTML(string=html).write_pdf()
+    fetcher = URLFetcher(allowed_protocols=("data",))
+    return HTML(string=html, url_fetcher=fetcher).write_pdf()

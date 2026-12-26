@@ -21,16 +21,23 @@ interface HarnessProps {
   mutationFn: (values: Values) => Promise<string>;
   knownFields?: readonly string[] | (() => readonly string[]);
   onSuccess?: (result: string, values: Values) => void;
+  close?: (result: string) => void;
 }
 
 /** A form wired to the hook the way a dialog is: errors under the inputs, the rest above. */
-function Harness({ mutationFn, knownFields = ["name", "note"], onSuccess = noop }: HarnessProps) {
+function Harness({
+  mutationFn,
+  knownFields = ["name", "note"],
+  onSuccess = noop,
+  close,
+}: HarnessProps) {
   const form = useForm<Values>({ defaultValues: { name: "Ayesha", note: "" } });
   const { handleSubmit, formError, isPending } = useFormDialogSubmit({
     form,
     mutationFn,
     knownFields,
     onSuccess,
+    close,
     fallbackMessage: FALLBACK,
   });
   const { errors } = form.formState;
@@ -235,5 +242,46 @@ describe("useFormDialogSubmit", () => {
     await waitFor(() => {
       expect(mutationFn).toHaveBeenCalledTimes(2);
     });
+  });
+
+  it("closes after a success", async () => {
+    const close = jest.fn();
+    renderWithProviders(<Harness mutationFn={() => Promise.resolve("saved")} close={close} />);
+
+    await submit();
+
+    await waitFor(() => {
+      expect(close).toHaveBeenCalledWith("saved");
+    });
+  });
+
+  it("does not close after a refusal", async () => {
+    const close = jest.fn();
+    renderWithProviders(
+      <Harness mutationFn={() => Promise.reject(refusal("non_field", "Closed."))} close={close} />,
+    );
+
+    await submit();
+
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(close).not.toHaveBeenCalled();
+  });
+
+  it("reports a success that comes after the dialog has gone, and closes nothing", async () => {
+    const request = deferred<string>();
+    const onSuccess = jest.fn();
+    const close = jest.fn();
+    const { unmount } = renderWithProviders(
+      <Harness mutationFn={() => request.promise} onSuccess={onSuccess} close={close} />,
+    );
+    await submit();
+    await screen.findByText("pending");
+    unmount();
+    request.resolve("saved");
+
+    await waitFor(() => {
+      expect(onSuccess).toHaveBeenCalled();
+    });
+    expect(close).not.toHaveBeenCalled();
   });
 });

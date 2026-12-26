@@ -70,6 +70,15 @@ class PublicFormThrottle(SimpleRateThrottle):
         return self.cache_format % {"scope": self.scope, "ident": client_ip(request) or "unknown"}
 
 
+class CertificateVerifyThrottle(SimpleRateThrottle):
+    """The public certificate check, per `client_ip`, apart from the other anonymous limits."""
+
+    scope = "certificate_verify"
+
+    def get_cache_key(self, request, view):
+        return self.cache_format % {"scope": self.scope, "ident": client_ip(request) or "unknown"}
+
+
 class PublicReadThrottle(PublicFormThrottle):
     """Anonymous public reads a browser makes (the open admission campaigns), per client IP.
 
@@ -153,6 +162,16 @@ class AIRequestThrottle(UserRateThrottle):
     """
 
     scope = "ai"
+
+
+class CertificateRequestThrottle(UserRateThrottle):
+    """Per-user bucket for asking for a certificate (scope ``certificate_request``).
+
+    Stacked on the default throttles. Each request can notify the whole school office, and one
+    that is cancelled can be made again.
+    """
+
+    scope = "certificate_request"
 
 
 class PublicFileThrottle(SimpleRateThrottle):

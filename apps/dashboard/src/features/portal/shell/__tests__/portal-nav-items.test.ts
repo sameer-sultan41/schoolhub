@@ -15,6 +15,7 @@ describe("portalNavItems", () => {
       "timetable",
       "transport",
       "library",
+      "certificates",
       "messages",
       "notices",
       "notifications",
@@ -31,6 +32,7 @@ describe("portalNavItems", () => {
       timetable: false,
       transport: false,
       library: false,
+      certificates: false,
     };
 
     expect(labels(portalNavItems(modules, AYESHA_ID))).toEqual([

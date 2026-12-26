@@ -175,6 +175,12 @@ class TenantSettings(TimestampedModel):
         help_text="Library policy (loan limits, fine rates, number patterns), owned by the "
         "library module and written by `/library-settings`.",
     )
+    certificates = models.JSONField(
+        default=dict,
+        db_default={},
+        blank=True,
+        help_text="Certificate settings: default_approval_chain and tc_requires_clear_dues.",
+    )
     inventory = models.JSONField(
         default=dict,
         db_default={},

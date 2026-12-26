@@ -49,7 +49,7 @@ export function transportServicesMock() {
       "fetchTransportReportDownloadUrl",
     ],
     jobs: ["fetchJob", "fetchFileDownloadUrl"],
-    suppliers: ["fetchActiveSuppliers"],
+    suppliers: ["fetchAllSuppliers"],
     drivers: ["fetchDriverPage", "fetchActiveDrivers", "createDriver", "updateDriver"],
     transportRoutes: [
       "fetchRoutePage",

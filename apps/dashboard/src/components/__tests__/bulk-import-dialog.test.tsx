@@ -81,6 +81,8 @@ function importJob(
   return {
     id,
     job_type: "import.things",
+    created_at: "2026-12-20T09:00:00Z",
+    started_at: "2026-12-20T09:00:01Z",
     status,
     progress: status === "succeeded" ? 100 : 40,
     result: status === "succeeded" ? { total: 1, succeeded: 1, failed: 0, errors: [] } : null,

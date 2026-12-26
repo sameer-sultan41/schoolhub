@@ -47,6 +47,7 @@ export interface ResponsiveAlertDialogProps {
   description: string;
   confirmLabel: string;
   onConfirm: () => void;
+  /** Disables both buttons and refuses to close, so the answer always has a dialog to land in. */
   isPending: boolean;
   /** Holds the confirm back while the cancel stays open, e.g. until what it confirms is read. */
   isConfirmDisabled?: boolean;
@@ -81,6 +82,11 @@ export function ResponsiveAlertDialog({
   const isDesktop = useIsDesktopShell();
   const tCommon = useTranslations("common");
 
+  function handleOpenChange(next: boolean) {
+    if (!next && isPending) return;
+    onOpenChange(next);
+  }
+
   const onCloseAutoFocus = onCloseFocus
     ? (event: Event) => {
         event.preventDefault();
@@ -96,7 +102,7 @@ export function ResponsiveAlertDialog({
 
   if (isDesktop) {
     return (
-      <AlertDialog open={open} onOpenChange={onOpenChange}>
+      <AlertDialog open={open} onOpenChange={handleOpenChange}>
         <AlertDialogContent onCloseAutoFocus={onCloseAutoFocus}>
           <AlertDialogHeader>
             <AlertDialogTitle>{title}</AlertDialogTitle>
@@ -123,10 +129,11 @@ export function ResponsiveAlertDialog({
   }
 
   return (
-    <Drawer open={open} onOpenChange={onOpenChange} dismissible={false}>
+    <Drawer open={open} onOpenChange={handleOpenChange} dismissible={false}>
       <DrawerContent
         role="alertdialog"
         closeLabel={tCommon("close")}
+        close={!isPending}
         onCloseAutoFocus={onCloseAutoFocus}
       >
         <DrawerHeader>

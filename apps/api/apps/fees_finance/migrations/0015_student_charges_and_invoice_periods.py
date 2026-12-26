@@ -6,103 +6,219 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('fees_finance', '0014_expense_source'),
-        ('school_organization', '0003_show_on_website'),
-        ('student_management', '0008_user_id_read_only_help_text'),
-        ('tenancy', '0016_merge_module_settings'),
+        ("fees_finance", "0014_expense_source"),
+        ("school_organization", "0003_show_on_website"),
+        ("student_management", "0008_user_id_read_only_help_text"),
+        ("tenancy", "0015_tenantsettings_transport"),
     ]
 
     operations = [
         migrations.CreateModel(
-            name='StudentCharge',
+            name="StudentCharge",
             fields=[
-                ('id', models.UUIDField(default=uuid.uuid4, editable=False, primary_key=True, serialize=False)),
-                ('created_at', models.DateTimeField(auto_now_add=True, db_index=True)),
-                ('updated_at', models.DateTimeField(auto_now=True)),
-                ('created_by', models.UUIDField(blank=True, editable=False, null=True)),
-                ('updated_by', models.UUIDField(blank=True, editable=False, null=True)),
-                ('deleted_at', models.DateTimeField(blank=True, db_index=True, null=True)),
-                ('description', models.CharField(help_text="The invoice line's text.", max_length=255)),
-                ('unit_amount', models.DecimalField(decimal_places=2, help_text='The full-month price when it was raised.', max_digits=12)),
-                ('amount', models.DecimalField(decimal_places=2, help_text='What is billed. Zero when covered.', max_digits=12)),
-                ('period_start', models.DateField(help_text='First day of the month charged.')),
-                ('period_end', models.DateField(help_text='Last day charged, in the same month.')),
-                ('source_module', models.CharField(help_text='Module that raised this, e.g. `transport`.', max_length=30)),
-                ('source_reference', models.UUIDField(help_text='Id of the originating record in that module.')),
-                ('status', models.CharField(choices=[('pending', 'Pending'), ('invoiced', 'Invoiced'), ('canceled', 'Canceled'), ('waived', 'Waived'), ('covered', 'Covered by another charge')], default='pending', max_length=15)),
-                ('waived_by', models.UUIDField(blank=True, null=True)),
-                ('waived_reason', models.TextField(blank=True, null=True)),
-                ('fixed_discount_given', models.BooleanField(default=False)),
+                (
+                    "id",
+                    models.UUIDField(
+                        default=uuid.uuid4, editable=False, primary_key=True, serialize=False
+                    ),
+                ),
+                ("created_at", models.DateTimeField(auto_now_add=True, db_index=True)),
+                ("updated_at", models.DateTimeField(auto_now=True)),
+                ("created_by", models.UUIDField(blank=True, editable=False, null=True)),
+                ("updated_by", models.UUIDField(blank=True, editable=False, null=True)),
+                ("deleted_at", models.DateTimeField(blank=True, db_index=True, null=True)),
+                (
+                    "description",
+                    models.CharField(help_text="The invoice line's text.", max_length=255),
+                ),
+                (
+                    "unit_amount",
+                    models.DecimalField(
+                        decimal_places=2,
+                        help_text="The full-month price when it was raised.",
+                        max_digits=12,
+                    ),
+                ),
+                (
+                    "amount",
+                    models.DecimalField(
+                        decimal_places=2,
+                        help_text="What is billed. Zero when covered.",
+                        max_digits=12,
+                    ),
+                ),
+                ("period_start", models.DateField(help_text="First day of the month charged.")),
+                ("period_end", models.DateField(help_text="Last day charged, in the same month.")),
+                (
+                    "source_module",
+                    models.CharField(
+                        help_text="Module that raised this, e.g. `transport`.", max_length=30
+                    ),
+                ),
+                (
+                    "source_reference",
+                    models.UUIDField(help_text="Id of the originating record in that module."),
+                ),
+                (
+                    "status",
+                    models.CharField(
+                        choices=[
+                            ("pending", "Pending"),
+                            ("invoiced", "Invoiced"),
+                            ("canceled", "Canceled"),
+                            ("waived", "Waived"),
+                            ("covered", "Covered by another charge"),
+                        ],
+                        default="pending",
+                        max_length=15,
+                    ),
+                ),
+                ("waived_by", models.UUIDField(blank=True, null=True)),
+                ("waived_reason", models.TextField(blank=True, null=True)),
+                ("fixed_discount_given", models.BooleanField(default=False)),
             ],
             options={
-                'db_table': 'student_charges',
-                'ordering': ['-period_start', '-created_at'],
+                "db_table": "student_charges",
+                "ordering": ["-period_start", "-created_at"],
             },
         ),
         migrations.AddField(
-            model_name='feeinvoice',
-            name='period_end',
-            field=models.DateField(blank=True, help_text='Last day billed.', null=True),
+            model_name="feeinvoice",
+            name="period_end",
+            field=models.DateField(blank=True, help_text="Last day billed.", null=True),
         ),
         migrations.AddField(
-            model_name='feeinvoice',
-            name='period_start',
-            field=models.DateField(blank=True, help_text='First day billed. Null on an invoice raised by hand.', null=True),
+            model_name="feeinvoice",
+            name="period_start",
+            field=models.DateField(
+                blank=True,
+                help_text="First day billed. Null on an invoice raised by hand.",
+                null=True,
+            ),
         ),
         migrations.AlterField(
-            model_name='feeinvoiceline',
-            name='source_id',
-            field=models.UUIDField(blank=True, help_text='The fee_schedules, fines or student_charges row per source_type. Null for an adjustment.', null=True),
+            model_name="feeinvoiceline",
+            name="source_id",
+            field=models.UUIDField(
+                blank=True,
+                help_text="The fee_schedules, fines or student_charges row per source_type. Null for an adjustment.",
+                null=True,
+            ),
         ),
         migrations.AlterField(
-            model_name='feeinvoiceline',
-            name='source_type',
-            field=models.CharField(choices=[('schedule', 'Fee schedule'), ('fine', 'Fine'), ('charge', 'Student charge'), ('adjustment', 'Adjustment')], default='schedule', max_length=20),
+            model_name="feeinvoiceline",
+            name="source_type",
+            field=models.CharField(
+                choices=[
+                    ("schedule", "Fee schedule"),
+                    ("fine", "Fine"),
+                    ("charge", "Student charge"),
+                    ("adjustment", "Adjustment"),
+                ],
+                default="schedule",
+                max_length=20,
+            ),
         ),
         migrations.AddConstraint(
-            model_name='feeinvoice',
-            constraint=models.CheckConstraint(condition=models.Q(models.Q(('period_end__isnull', True), ('period_start__isnull', True)), models.Q(('period_end__gte', models.F('period_start')), ('period_end__isnull', False), ('period_start__isnull', False)), _connector='OR'), name='fee_invoices_period_is_complete'),
+            model_name="feeinvoice",
+            constraint=models.CheckConstraint(
+                condition=models.Q(
+                    models.Q(("period_end__isnull", True), ("period_start__isnull", True)),
+                    models.Q(
+                        ("period_end__gte", models.F("period_start")),
+                        ("period_end__isnull", False),
+                        ("period_start__isnull", False),
+                    ),
+                    _connector="OR",
+                ),
+                name="fee_invoices_period_is_complete",
+            ),
         ),
         migrations.AddField(
-            model_name='studentcharge',
-            name='academic_session',
-            field=models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name='student_charges', to='school_organization.academicsession'),
+            model_name="studentcharge",
+            name="academic_session",
+            field=models.ForeignKey(
+                on_delete=django.db.models.deletion.PROTECT,
+                related_name="student_charges",
+                to="school_organization.academicsession",
+            ),
         ),
         migrations.AddField(
-            model_name='studentcharge',
-            name='fee_head',
-            field=models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name='student_charges', to='fees_finance.feehead'),
+            model_name="studentcharge",
+            name="fee_head",
+            field=models.ForeignKey(
+                on_delete=django.db.models.deletion.PROTECT,
+                related_name="student_charges",
+                to="fees_finance.feehead",
+            ),
         ),
         migrations.AddField(
-            model_name='studentcharge',
-            name='student',
-            field=models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name='student_charges', to='student_management.student'),
+            model_name="studentcharge",
+            name="student",
+            field=models.ForeignKey(
+                on_delete=django.db.models.deletion.PROTECT,
+                related_name="student_charges",
+                to="student_management.student",
+            ),
         ),
         migrations.AddField(
-            model_name='studentcharge',
-            name='tenant',
-            field=models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='+', to='tenancy.tenant'),
+            model_name="studentcharge",
+            name="tenant",
+            field=models.ForeignKey(
+                on_delete=django.db.models.deletion.CASCADE, related_name="+", to="tenancy.tenant"
+            ),
         ),
         migrations.AddIndex(
-            model_name='studentcharge',
-            index=models.Index(fields=['tenant', 'student', 'status'], name='student_cha_tenant__5b484b_idx'),
+            model_name="studentcharge",
+            index=models.Index(
+                fields=["tenant", "student", "status"], name="student_cha_tenant__5b484b_idx"
+            ),
         ),
         migrations.AddConstraint(
-            model_name='studentcharge',
-            constraint=models.CheckConstraint(condition=models.Q(('unit_amount__gt', 0), models.Q(models.Q(('amount__gt', 0), models.Q(('status', 'covered'), _negated=True)), models.Q(('amount', 0), ('status__in', ['covered', 'canceled'])), _connector='OR')), name='student_charges_amounts_positive'),
+            model_name="studentcharge",
+            constraint=models.CheckConstraint(
+                condition=models.Q(
+                    ("unit_amount__gt", 0),
+                    models.Q(
+                        models.Q(("amount__gt", 0), models.Q(("status", "covered"), _negated=True)),
+                        models.Q(("amount", 0), ("status__in", ["covered", "canceled"])),
+                        _connector="OR",
+                    ),
+                ),
+                name="student_charges_amounts_positive",
+            ),
         ),
         migrations.AddConstraint(
-            model_name='studentcharge',
-            constraint=models.CheckConstraint(condition=models.Q(('period_end__gte', models.F('period_start'))), name='student_charges_period_in_order'),
+            model_name="studentcharge",
+            constraint=models.CheckConstraint(
+                condition=models.Q(("period_end__gte", models.F("period_start"))),
+                name="student_charges_period_in_order",
+            ),
         ),
         migrations.AddConstraint(
-            model_name='studentcharge',
-            constraint=models.CheckConstraint(condition=models.Q(models.Q(('status', 'waived'), _negated=True), models.Q(('waived_by__isnull', False), ('waived_reason__isnull', False), models.Q(('waived_reason', ''), _negated=True)), _connector='OR'), name='student_charges_waiver_is_attributable'),
+            model_name="studentcharge",
+            constraint=models.CheckConstraint(
+                condition=models.Q(
+                    models.Q(("status", "waived"), _negated=True),
+                    models.Q(
+                        ("waived_by__isnull", False),
+                        ("waived_reason__isnull", False),
+                        models.Q(("waived_reason", ""), _negated=True),
+                    ),
+                    _connector="OR",
+                ),
+                name="student_charges_waiver_is_attributable",
+            ),
         ),
         migrations.AddConstraint(
-            model_name='studentcharge',
-            constraint=models.UniqueConstraint(condition=models.Q(('deleted_at__isnull', True), models.Q(('status', 'canceled'), _negated=True)), fields=('tenant', 'source_module', 'source_reference', 'period_start'), name='student_charges_source_month_unique'),
+            model_name="studentcharge",
+            constraint=models.UniqueConstraint(
+                condition=models.Q(
+                    ("deleted_at__isnull", True), models.Q(("status", "canceled"), _negated=True)
+                ),
+                fields=("tenant", "source_module", "source_reference", "period_start"),
+                name="student_charges_source_month_unique",
+            ),
         ),
     ]

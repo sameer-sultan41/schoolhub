@@ -6,7 +6,7 @@ import uuid
 
 from django.utils import timezone
 
-from apps.inventory_assets.settings.services import MAX_TIER_ROLES
+from apps.inventory_assets.settings.services import MAX_TIER_ROLES, PO_APPROVE_KEY
 from apps.inventory_assets.tests.base import SETTINGS_URL, InventoryAPITestCase
 from apps.inventory_assets.tests.factories import (
     UserFactory,
@@ -15,9 +15,10 @@ from apps.inventory_assets.tests.factories import (
     disable_feature,
     expense_category,
     grant_default_role,
+    store_inventory,
 )
 from core.audit.models import AuditLog
-from core.rbac.models import Role
+from core.rbac.models import Permission, Role
 from core.tenancy.context import tenant_context
 
 DEFAULTS = {
@@ -25,6 +26,7 @@ DEFAULTS = {
     "po_no_pattern": "PO-{year}-{seq:05d}",
     "po_auto_approve_limit": "0.00",
     "po_approval_tiers": [],
+    "po_approval_tiers_malformed": False,
     "stock_requests_need_approval": False,
     "default_expense_category_id": None,
 }
@@ -34,7 +36,13 @@ class InventorySettingsTests(InventoryAPITestCase):
     def setUp(self) -> None:
         super().setUp()
         self.allow_everything()
-        self.role = Role.objects.create(tenant=self.tenant, slug="buyer", name="Buyer")
+        self.approve_permission = Permission.objects.get(key=PO_APPROVE_KEY)
+        self.role = self.approver_role(slug="buyer")
+
+    def approver_role(self, **fields) -> Role:
+        role = Role.objects.create(**({"tenant": self.tenant, "name": "Buyer"} | fields))
+        role.permissions.add(self.approve_permission)
+        return role
 
     def tiers(self, *limits: str | None) -> list[dict]:
         """One tier per limit, each approved by this school's own role."""
@@ -61,7 +69,65 @@ class InventorySettingsTests(InventoryAPITestCase):
             default_expense_category_id="not-a-uuid",
         )
 
-        self.assertEqual(self.read(), DEFAULTS)
+        self.assertEqual(self.read(), DEFAULTS | {"po_approval_tiers_malformed": True})
+
+    def test_malformed_tiers_are_flagged_until_valid_ones_are_saved(self) -> None:
+        unusable = {
+            "not a list": "everyone",
+            "null": None,
+            "no limitless last tier": self.tiers("10.00"),
+            "a bad tier": [*self.tiers("10.00"), {"up_to": None, "role_ids": "buyer"}],
+            "out of order": self.tiers("20.00", "10.00", None),
+        }
+        for name, stored in unusable.items():
+            with self.subTest(name):
+                configure_inventory(self.tenant, po_approval_tiers=stored)
+                self.assertIs(self.read()["po_approval_tiers_malformed"], True)
+
+        other_key = self.patch_settings(stock_requests_need_approval=True).json()["data"]
+        self.assertIs(other_key["po_approval_tiers_malformed"], True)
+        ignored = self.patch_settings(po_approval_tiers_malformed=False)
+        self.assertEqual(ignored.status_code, 200, ignored.content)
+        self.assertIs(self.read()["po_approval_tiers_malformed"], True)
+
+        repaired = self.patch_settings(po_approval_tiers=self.tiers(None)).json()["data"]
+        self.assertIs(repaired["po_approval_tiers_malformed"], False)
+        self.assertIs(self.read()["po_approval_tiers_malformed"], False)
+        self.assertNotIn("po_approval_tiers_malformed", self.stored_settings())
+
+    def test_settings_that_are_not_an_object_read_as_malformed_tiers(self) -> None:
+        for stored in ([], "everyone", 7):
+            with self.subTest(stored=stored):
+                store_inventory(self.tenant, stored)
+                self.assertEqual(self.read(), DEFAULTS | {"po_approval_tiers_malformed": True})
+
+        other_key = self.patch_settings(stock_requests_need_approval=True).json()["data"]
+        self.assertIs(other_key["po_approval_tiers_malformed"], True)
+        repaired = self.patch_settings(po_approval_tiers=self.tiers(None)).json()["data"]
+        self.assertIs(repaired["po_approval_tiers_malformed"], False)
+
+    def test_tiers_that_are_unset_are_not_malformed(self) -> None:
+        configure_inventory(self.tenant, po_approval_tiers=[])
+
+        self.assertIs(self.read()["po_approval_tiers_malformed"], False)
+
+    def test_a_tier_role_must_hold_the_approve_key(self) -> None:
+        clerk = Role.objects.create(tenant=self.tenant, slug="clerk", name="Clerk")
+        tiers = [
+            *self.tiers("20000"),
+            {"up_to": None, "role_ids": [str(self.role.pk), str(clerk.pk)]},
+        ]
+
+        refused = self.patch_settings(po_approval_tiers=tiers)
+
+        self.assert_refused(refused, "po_approval_tiers.1.role_ids")
+        (detail,) = refused.json()["error"]["details"]
+        self.assertEqual(
+            detail["issue"], f"This role is not allowed to approve purchase orders: {clerk.pk}."
+        )
+        clerk.permissions.add(self.approve_permission)
+        accepted = self.patch_settings(po_approval_tiers=tiers)
+        self.assertEqual(accepted.status_code, 200, accepted.content)
 
     def test_patch_keeps_keys_it_did_not_send(self) -> None:
         configure_inventory(
@@ -137,16 +203,10 @@ class InventorySettingsTests(InventoryAPITestCase):
         self.assertEqual(below.status_code, 200, below.content)
 
     def test_a_tier_role_must_be_one_the_school_can_use(self) -> None:
-        shared = Role.objects.create(tenant=None, slug="shared-buyer", name="Shared")
-        deleted = Role.objects.create(
-            tenant=self.tenant, slug="gone", name="Gone", deleted_at=timezone.now()
-        )
-        platform = Role.objects.create(
-            tenant=None, slug="platform-buyer", name="Platform", is_platform=True
-        )
-        restricted = Role.objects.create(
-            tenant=self.tenant, slug="parent-like", name="Parent", is_restricted_principal=True
-        )
+        shared = self.approver_role(tenant=None, slug="shared-buyer")
+        deleted = self.approver_role(slug="gone", deleted_at=timezone.now())
+        platform = self.approver_role(tenant=None, slug="platform-buyer", is_platform=True)
+        restricted = self.approver_role(slug="parent-like", is_restricted_principal=True)
         cases = {
             "deleted": deleted.pk,
             "platform": platform.pk,
@@ -165,10 +225,7 @@ class InventorySettingsTests(InventoryAPITestCase):
         self.assertEqual(accepted.status_code, 200, accepted.content)
 
     def test_a_tier_names_each_role_once_and_no_more_than_the_maximum(self) -> None:
-        roles = [
-            str(Role.objects.create(tenant=self.tenant, slug=f"buyer-{n}", name=f"Buyer {n}").pk)
-            for n in range(MAX_TIER_ROLES + 1)
-        ]
+        roles = [str(self.approver_role(slug=f"buyer-{n}").pk) for n in range(MAX_TIER_ROLES + 1)]
         cases = {"twice": [roles[0], roles[0]], "too many": roles}
         for name, role_ids in cases.items():
             with self.subTest(name):

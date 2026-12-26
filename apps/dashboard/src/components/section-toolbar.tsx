@@ -37,7 +37,12 @@ export function SectionToolbar({
   renderAddDialog,
   extraActions,
 }: SectionToolbarProps) {
-  const [addOpen, setAddOpen] = useState(false);
+  // A new object per opening: a dialog whose answer comes after it was closed must not close the one
+  // opened since.
+  const [opening, setOpening] = useState<object | null>(null);
+  const onAddOpenChange = (open: boolean) => {
+    if (!open) setOpening((current) => (current === opening ? null : current));
+  };
   const tCommon = useTranslations("common");
 
   const { data: currentUser, isError: isCurrentUserError } = useCurrentUser();
@@ -65,7 +70,7 @@ export function SectionToolbar({
                   variant="primary"
                   disabled={!permissionsKnown}
                   onClick={() => {
-                    setAddOpen(true);
+                    setOpening({});
                   }}
                 >
                   <Plus aria-hidden="true" />
@@ -76,7 +81,7 @@ export function SectionToolbar({
           </ToolbarActions>
         )}
       </Toolbar>
-      {addOpen && renderAddDialog(setAddOpen)}
+      {opening && renderAddDialog(onAddOpenChange)}
     </>
   );
 }

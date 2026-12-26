@@ -9,10 +9,11 @@ export interface RemovableChipProps {
   label: string;
   onRemove: () => void;
   className?: string;
+  disabled?: boolean;
 }
 
 /** A picker's choice: its name and a button that removes it (the recipient and student pickers). */
-export function RemovableChip({ label, onRemove, className }: RemovableChipProps) {
+export function RemovableChip({ label, onRemove, className, disabled }: RemovableChipProps) {
   const t = useTranslations("communication.messages.picker");
 
   return (
@@ -24,6 +25,7 @@ export function RemovableChip({ label, onRemove, className }: RemovableChipProps
         mode="icon"
         size="sm"
         className="size-4"
+        disabled={disabled}
         aria-label={t("remove", { name: label })}
         onClick={onRemove}
       >

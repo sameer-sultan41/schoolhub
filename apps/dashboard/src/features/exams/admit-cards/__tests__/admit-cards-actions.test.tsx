@@ -42,6 +42,8 @@ function renderJob(overrides: Partial<BackgroundJobRecord> = {}): BackgroundJobR
   return {
     id: "job-1",
     job_type: "exams.admit-cards",
+    created_at: "2026-12-20T09:00:00Z",
+    started_at: "2026-12-20T09:00:01Z",
     status: "succeeded",
     progress: 100,
     result: { rendered: 2, failed: [], cards: 2 },

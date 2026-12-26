@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 
 import { Services } from "@/services";
 import type { StudentRecord } from "@/services";
+import { numberedPage } from "@/test-fixtures/list-screen";
 import { renderWithProviders, setMatchesMobile } from "@/test-utils";
 
 import { StudentDetailSheet } from "../student-detail-sheet";
@@ -28,6 +29,9 @@ jest.mock("@/services", () => ({
     },
     dashboard: {
       fetchCampuses: jest.fn(),
+    },
+    certificateRegistry: {
+      fetchCertificatePage: jest.fn(),
     },
   },
 }));
@@ -61,6 +65,11 @@ const mockFetchStudentTransfers = Services.studentTransfers
 >;
 const mockFetchCampuses = Services.dashboard.fetchCampuses as jest.MockedFunction<
   typeof Services.dashboard.fetchCampuses
+>;
+
+const mockFetchCertificatePage = Services.certificateRegistry
+  .fetchCertificatePage as jest.MockedFunction<
+  typeof Services.certificateRegistry.fetchCertificatePage
 >;
 
 interface MockCurrentUserResult {
@@ -354,6 +363,39 @@ describe("StudentDetailSheet", () => {
     expect(onEdit).toHaveBeenCalledWith("stu-9", "profile");
   });
 
+  it("lists the student's certificates, and edits the profile from there", async () => {
+    mockUseCurrentUser.mockReturnValue({
+      data: {
+        ...PERMITTED_USER,
+        permissions: [...PERMITTED_USER.permissions, "certificates.document.view"],
+      },
+      isError: false,
+    });
+    mockFetchStudentById.mockResolvedValue(studentDetail());
+    mockFetchCertificatePage.mockResolvedValue(numberedPage([]));
+    const onEdit = jest.fn();
+    const user = userEvent.setup();
+
+    renderWithProviders(
+      <StudentDetailSheet
+        row={studentRow({ id: "stu-9" })}
+        canUpdate
+        canWithdraw
+        onOpenChange={jest.fn()}
+        onEdit={onEdit}
+        onWithdraw={jest.fn()}
+      />,
+    );
+    await user.click(await screen.findByRole("tab", { name: "Certificates" }));
+
+    expect(await screen.findByText("No certificates yet")).toBeInTheDocument();
+    expect(mockFetchCertificatePage).toHaveBeenCalledWith(
+      expect.objectContaining({ studentId: "stu-9" }),
+    );
+    await user.click(screen.getByRole("button", { name: /^edit$/i }));
+    expect(onEdit).toHaveBeenCalledWith("stu-9", "profile");
+  });
+
   it("calls onWithdraw with the row's id and name when the footer's Withdraw button is clicked", async () => {
     mockFetchStudentById.mockResolvedValue(studentDetail({ status: "active" }));
     const onWithdraw = jest.fn();
@@ -394,6 +436,8 @@ describe("StudentDetailSheet", () => {
     expect(screen.getByRole("tab", { name: /emergency contacts/i })).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: /^documents$/i })).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: /^history$/i })).toBeInTheDocument();
+    // This viewer doesn't hold `certificates.document.view`.
+    expect(screen.queryByRole("tab", { name: /^certificates$/i })).not.toBeInTheDocument();
     // Pins the `asChild`-dropped fix: a real tabpanel role must reach the DOM, not get
     // silently swallowed by `ResponsiveSheetBody` (which doesn't forward arbitrary props).
     expect(screen.getByRole("tabpanel")).toBeInTheDocument();

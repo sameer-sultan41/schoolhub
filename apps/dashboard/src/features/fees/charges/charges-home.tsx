@@ -8,10 +8,10 @@ import { ReceiptText } from "lucide-react";
 import { Toolbar, ToolbarHeading } from "@/app/(app)/shell/toolbar";
 import { CursorDataGridCard } from "@/components/cursor-data-grid-card";
 import { FilterSelect } from "@/components/filter-select";
+import { ReasonDialog } from "@/components/reason-dialog";
 import { SearchInput } from "@/components/search-input";
 import { CHARGE_STATUS_LABEL_KEY } from "@/features/fees/shared/charge-labels";
 import { FeesTabHeader } from "@/features/fees/shared/fees-tab-header";
-import { ReasonDialog } from "@/features/fees/shared/reason-dialog";
 import { useCollectionList } from "@/hooks/use-collection-list";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { FILTER_ALL } from "@/lib/constants";
@@ -162,6 +162,7 @@ export function ChargesHome() {
           queryModule={STUDENT_CHARGES_QUERY_MODULE}
           action={(reason) => Services.studentCharges.waiveStudentCharge(waiving.id, reason)}
           onDone={invalidateTransport}
+          refreshOnRefusal
           knownFields={CHARGE_WAIVE_ERROR_FIELDS}
         />
       )}

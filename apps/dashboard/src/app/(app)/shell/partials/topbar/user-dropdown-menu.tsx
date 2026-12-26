@@ -14,9 +14,8 @@ import {
   UserCircle,
   Users,
 } from "lucide-react";
-import { useLocale, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import { useTheme } from "next-themes";
-import { useRouter } from "next/navigation";
 
 import {
   Avatar,
@@ -38,8 +37,7 @@ import {
 } from "@schoolhub/ui";
 
 import { useCurrentUser } from "@/hooks/use-current-user";
-import { LOCALE_COOKIE_MAX_AGE_SECONDS } from "@/lib/constants";
-import { Cookies } from "@/lib/cookies";
+import { useSelectLocale } from "@/hooks/use-select-locale";
 import { SUPPORTED_LOCALES, type SupportedLocale } from "@/lib/locale";
 import { getInitials, stableSignedUrl } from "@/lib/helpers";
 import { useSignOut } from "@/hooks/use-sign-out";
@@ -68,9 +66,8 @@ const LOCALE_FLAGS: Record<SupportedLocale, string> = {
 
 export function UserDropdownMenu() {
   const t = useTranslations("nav");
-  const locale = useLocale();
+  const { locale, selectLocale } = useSelectLocale();
   const { theme, setTheme } = useTheme();
-  const router = useRouter();
   const signOut = useSignOut();
   const { data: user, isPending, isError } = useCurrentUser();
 
@@ -85,14 +82,6 @@ export function UserDropdownMenu() {
   // blinks this avatar to initials and re-downloads the same image.
   const avatarUrl = stableSignedUrl(user?.avatar_url ?? null);
 
-  // Mirrors the pre-deletion user-menu.tsx's selectLocale: the locale is resolved
-  // server-side from this same cookie (src/i18n/request.ts), including <html
-  // lang>/<dir>, so nothing changes until the server re-renders — hence router.refresh().
-  function selectLocale(next: string) {
-    if (next === locale) return;
-    document.cookie = `${Cookies.LOCALE}=${next}; path=/; max-age=${LOCALE_COOKIE_MAX_AGE_SECONDS}; samesite=lax`;
-    router.refresh();
-  }
   const handleThemeToggle = (checked: boolean) => {
     setTheme(checked ? "dark" : "light");
   };

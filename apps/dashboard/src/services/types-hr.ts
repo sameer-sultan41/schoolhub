@@ -31,8 +31,6 @@ export type {
 } from "./modules/leave-balances";
 export type {
   ApproverRoleRecord,
-  ChainStep,
-  ChainStepFormValue,
   LeavePolicyInput,
   LeavePolicyPageQuery,
   LeavePolicyRecord,

@@ -62,7 +62,6 @@ from apps.hr_leave.leave_requests.eligibility import (
     APPROVE_KEY,
     assert_staff_step_eligibility,
     decidable_request_ids,
-    scope_reaches_campus,
     step_refusal,
     subject_of,
 )
@@ -70,6 +69,7 @@ from apps.hr_leave.leave_year import leave_year_for
 from apps.hr_leave.locks import staff_leave_lock
 from apps.staff_management.models import EmploymentStatus, Staff
 from core.api.exceptions import Conflict, DomainRuleViolation
+from core.approvals.approvers import scope_reaches_campus
 from core.files.models import File, FileStatus
 from core.files.services import assert_file_usable, get_download_url
 from core.rbac.models import User

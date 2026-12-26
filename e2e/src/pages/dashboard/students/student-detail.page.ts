@@ -2,7 +2,7 @@ import type { Locator, Page } from "@playwright/test";
 import { BasePage } from "../../base.page";
 import { StudentRelationsPanel } from "./student-relations.panel";
 
-type DetailTab = "Guardians" | "Emergency contacts" | "Documents" | "History";
+type DetailTab = "Guardians" | "Emergency contacts" | "Documents" | "History" | "Certificates";
 
 /**
  * The student detail sheet — `apps/dashboard/src/features/students/student-detail-sheet.tsx`

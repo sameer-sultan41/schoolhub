@@ -249,9 +249,11 @@ It creates and submits the expense. A repeat call for the same source returns th
 
 Needs library's `apps/staff_management/exit_hooks.py` on `main`. If it is not there when PR B is ready, open PR B without this task and ship B3 in the next PR; until then exit clearance stays as it is today.
 
-**Files:** modify `inventory_assets/{apps,services}.py`. No edits in `staff_management`.
+**Amended 2026-12-25:** the user asked for it before library merges. It ships as PR J (`feat/inventory-staff-exit`), on top of PR I, with library's four exit files copied unchanged, so the same change merges cleanly from either side. The check is `staff_clearance` in `inventory_assets/clearance.py`; `open_custody_for_staff` is not needed.
 
-**Produces:** `open_custody_for_staff(*, staff_id) -> list[AssetSummary]`, registered through `register_clearance_check` in `AppConfig.ready()`.
+**Files:** create `inventory_assets/clearance.py`; modify `inventory_assets/apps.py`. In `staff_management`, only library's copied files.
+
+**Produces:** `staff_clearance(staff) -> list[str]`, registered through `register_clearance_check` in `AppConfig.ready()`.
 
 - [ ] Failing tests: `test_staff_holding_an_asset_cannot_exit` (message has the count and tags); `test_exit_succeeds_after_return`; `test_exit_is_unaffected_when_module_is_off`; `test_exit_and_assign_cannot_both_succeed` (`TransactionTestCase`, two connections)
 - [ ] Implement
@@ -285,7 +287,7 @@ Needs library's `apps/staff_management/exit_hooks.py` on `main`. If it is not th
 **Produces:** `POST /assets:import` and `POST /assets:print-labels` (202 + job; QR code, tag, name; max 500 per job); `inventory_daily_notices` task.
 
 - [ ] Failing tests: `test_import_reports_bad_rows_and_keeps_good_ones`; `test_import_refuses_duplicate_tags_within_the_file`; `test_import_rejects_an_unknown_category_or_campus`; `test_labels_pdf_has_one_label_per_asset`; `test_label_job_ignores_other_tenants_ids`; `test_warranty_notice_is_sent_once_at_30_days`; `test_daily_task_skips_tenants_with_the_module_off`; `test_overdue_return_notice_goes_to_holder_and_keepers`
-- [ ] Implement on the existing patterns: `staff/services/import_staff.py`, `student_management/tasks.py:generate_id_cards_task`, HR's `notifications.py` with its `once` check
+- [ ] Implement on the existing patterns: `staff/services/import_staff.py`, `student_management/tasks.py:generate_id_cards_task`, HR's `notifications.py`. Amended during execution: each daily notice is one digest per campus, and the date it was sent for is stamped on the row, so many assets sharing a warranty date send one email and a changed date notifies again
 - [ ] Docs, `change-reviewer`, fix pass, rebase, regenerate, open PR C, read CI
 
 ## PR D: `feat/inventory-stock`
@@ -332,7 +334,7 @@ def transfer_stock(*, from_item_id, to_item_id, quantity, actor_id, reason="") -
 
 **Files:** create `stock_audits/` package; models `StockAudit` (`campus_id` required, `asset_category_id` null = all, `status counting/closed/canceled, started_at, closed_at, closed_by`), `StockAuditItem` (`expected_quantity, counted_quantity, counted_at, note`).
 
-**Produces:** `GET/POST /stock-audits`, `PATCH /stock-audits/{id}/items` (bulk counts), `:close`, `:cancel`.
+**Produces:** `GET/POST /inventory-stock-audits`, `PATCH /inventory-stock-audits/{id}/items` (bulk counts), `:close`, `:cancel`.
 
 - [ ] Failing tests: `test_closing_an_audit_keeps_issues_made_during_the_count` (expected 10, counted 8, issue 3 after the count, approve → 5); `test_expected_quantity_is_taken_when_the_count_is_entered`; `test_close_creates_one_pending_adjustment_per_variance`; `test_uncounted_items_are_listed_not_treated_as_zero`; `test_one_open_audit_per_campus_and_category_including_null_category` (`nulls_distinct=False`); `test_second_close_is_refused`; `test_counts_are_refused_after_close`
 - [ ] Implement; docs, ADR-0048, `change-reviewer`, fix pass, rebase, regenerate, open PR D, read CI

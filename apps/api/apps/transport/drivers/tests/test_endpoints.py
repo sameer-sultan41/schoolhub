@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import datetime
 from decimal import Decimal
+from unittest import mock
 
 from django.db import IntegrityError, transaction
 from django.utils import timezone
@@ -11,8 +12,9 @@ from rest_framework import status
 
 from apps.attendance.models import LeaveRequest, LeaveStatus, RequesterType
 from apps.hr_leave.tests.factories import LeaveTypeFactory
-from apps.staff_management.models import EmploymentStatus
+from apps.staff_management.models import EmploymentStatus, Staff
 from apps.transport.drivers.services import unavailable_reasons
+from apps.transport.drivers.viewset import DriverViewSet
 from apps.transport.models import Driver, DriverStatus, TransportRole
 from apps.transport.tests.base import TransportAPITestCase
 from apps.transport.tests.factories import (
@@ -240,6 +242,46 @@ class DriverTests(DriverTestCase):
         )
         self.assertEqual(refused.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertEqual(self.field_errors(refused), {"staff_id"})
+
+    def patch_after(self, change, driver: Driver, **fields):
+        """PATCH ``driver``, with ``change`` committed between the view's read and the lock."""
+        found = DriverViewSet.get_object
+
+        def then_changed(view):
+            row = found(view)
+            change()
+            return row
+
+        with mock.patch.object(DriverViewSet, "get_object", then_changed):
+            return self.patch(driver, **fields)
+
+    def test_a_driver_moved_out_of_reach_meanwhile_is_404(self) -> None:
+        with tenant_context(self.tenant.id):
+            elsewhere = CampusFactory(tenant=self.tenant)
+        grant(self.user, *ALL_KEYS, scope=RecordScope.CAMPUS, scope_ref=self.campus.pk)
+        driver = self.driver()
+
+        response = self.patch_after(
+            lambda: Staff.objects.filter(pk=driver.staff_id).update(campus=elsewhere),
+            driver,
+            status="inactive",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(self.reload(driver).status, DriverStatus.ACTIVE)
+
+    def test_the_audit_entry_leaves_out_a_colleagues_change(self) -> None:
+        self.allow(VIEW, UPDATE)
+        driver = self.driver(license_type="LTV")
+
+        self.patch_after(
+            lambda: Driver.objects.filter(pk=driver.pk).update(license_type="HTV"),
+            driver,
+            status="inactive",
+        )
+
+        entry = AuditLog.objects.get(resource_id=driver.pk, action="update")
+        self.assertEqual(entry.before["license_type"], "HTV")
 
     def test_a_wide_create_role_cannot_name_staff_its_holder_may_not_read(self) -> None:
         with tenant_context(self.tenant.id):

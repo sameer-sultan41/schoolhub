@@ -46,6 +46,8 @@ export function reportJob(status: JobStatus, overrides: Partial<BackgroundJobRec
   return {
     id: JOB_ID,
     job_type: "attendance.report-export",
+    created_at: "2026-12-20T09:00:00Z",
+    started_at: "2026-12-20T09:00:01Z",
     status,
     progress: status === "succeeded" ? 100 : 40,
     result:

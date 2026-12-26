@@ -74,7 +74,7 @@ class Migration(migrations.Migration):
     dependencies = [
         ("fees_finance", "0015_student_charges_and_invoice_periods"),
         ("school_organization", "0003_show_on_website"),
-        ("tenancy", "0016_merge_module_settings"),
+        ("tenancy", "0015_tenantsettings_transport"),
     ]
 
     operations = [

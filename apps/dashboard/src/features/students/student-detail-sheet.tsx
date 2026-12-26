@@ -32,7 +32,7 @@ import { formatLastUpdated } from "@/services/modules/students/students-helper";
 import type { StudentRow } from "@/services/modules/students/students-type";
 import { statusVariant } from "./student-columns";
 import { StudentDetailFooter } from "./student-detail-footer";
-import { StudentDetailTabs } from "./student-detail-tabs";
+import { STUDENT_CERTIFICATES_TAB, StudentDetailTabs } from "./student-detail-tabs";
 import { PortalInviteButton } from "./portal-invite-button";
 import { PortalStatusBadge } from "./portal-status-badge";
 import type { StepKey } from "./student-create-stepper";
@@ -313,11 +313,12 @@ export function StudentDetailSheet({
               canWithdraw={canWithdraw}
               isDrawer={!isDesktop}
               onEdit={() => {
-                // `activeTab`'s value only ever comes from the literal tab keys
-                // `StudentDetailTabs` registers, which are exactly `StepKey`'s
-                // members — safe to assert, not safe to widen `onEdit`'s own
-                // signature to plain `string` just to avoid it.
-                onEdit(row.id, activeTab as StepKey);
+                // Every other tab key `StudentDetailTabs` registers is a `StepKey`, so the
+                // assertion is safe.
+                onEdit(
+                  row.id,
+                  activeTab === STUDENT_CERTIFICATES_TAB ? "profile" : (activeTab as StepKey),
+                );
               }}
               onWithdraw={onWithdraw}
             />

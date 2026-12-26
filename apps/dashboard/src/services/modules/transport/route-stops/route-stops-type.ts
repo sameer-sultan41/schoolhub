@@ -5,7 +5,7 @@ export type RouteStopRecord = ApiSchemas["RouteStop"];
 /** A time out of order along the route: advice, never a refusal. */
 export type RouteStopWarning = ApiSchemas["RouteStopWarningEnum"];
 
-/** A create or edit body. A new stop joins at the end; `:reorder-stops` moves it. */
+/** A create body. A new stop joins at the end; `:reorder-stops` moves it. */
 export interface RouteStopInput {
   name: string;
   pickup_time: string | null;
@@ -14,3 +14,6 @@ export interface RouteStopInput {
   longitude: string | null;
   fee_amount: string | null;
 }
+
+/** An edit body: only the fields that changed. */
+export type RouteStopUpdateInput = Partial<RouteStopInput>;

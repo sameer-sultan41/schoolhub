@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
@@ -40,7 +40,7 @@ import {
   transportSettingsToFormValues,
 } from "@/services/modules/transport/transport-settings/transport-settings-helper";
 import {
-  transportSettingsSchema,
+  createTransportSettingsSchema,
   type TransportSettingsFormValues,
 } from "@/services/modules/transport/transport-settings/transport-settings.schema";
 import { isoToMonth, NO_PICK, TRANSPORT_QUERY_MODULE } from "@/services/shared/transport";
@@ -105,7 +105,7 @@ function expenseCategoryHintKey(offered: TransportExpenseCategories | undefined)
   return "settings.expenseCategoryHint";
 }
 
-/** Mounted once the settings are known, so the form always starts from them. */
+/** Mounted once the settings are known. A refetch fills in the fields the user hasn't changed. */
 function SettingsFormBody({ settings }: { settings: TransportSettings }) {
   const t = useTranslations("transport");
   const tCommon = useTranslations("common");
@@ -113,9 +113,6 @@ function SettingsFormBody({ settings }: { settings: TransportSettings }) {
   const queryClient = useQueryClient();
   const invalidate = useInvalidateModule(TRANSPORT_QUERY_MODULE);
   const { data: currentUser } = useCurrentUser();
-  // What the form was filled from: a background refetch must not make an untouched field look
-  // changed and overwrite what another manager just saved.
-  const [baseline, setBaseline] = useState(settings);
   // Read-only, with no notice, until the viewer's permissions are known.
   const permissionsKnown = currentUser !== undefined;
   const canUpdate = hasPermission(currentUser, TRANSPORT_SETTINGS_KEYS.update);
@@ -130,22 +127,33 @@ function SettingsFormBody({ settings }: { settings: TransportSettings }) {
     queryKey: queryKeys.list(TRANSPORT_QUERY_MODULE, TRANSPORT_EXPENSE_CATEGORIES_RESOURCE),
     queryFn: () => Services.transportSettings.fetchSettingsExpenseCategories(),
   });
+  const filledWith = useMemo(() => transportSettingsToFormValues(settings), [settings]);
+  const schema = useMemo(
+    () => createTransportSettingsSchema({ monthInvalid: t("settings.billingStartInvalid") }),
+    [t],
+  );
   const form = useForm<TransportSettingsFormValues>({
-    resolver: zodResolver(transportSettingsSchema),
-    defaultValues: transportSettingsToFormValues(baseline),
+    resolver: zodResolver(schema),
+    defaultValues: filledWith,
   });
+  const { reset } = form;
+  useEffect(() => {
+    reset(filledWith, { keepDirtyValues: true });
+  }, [reset, filledWith]);
 
   const { handleSubmit, formError, isPending } = useFormDialogSubmit({
     form,
-    mutationFn: (values: TransportSettingsFormValues) =>
-      Services.transportSettings.updateTransportSettings(
-        buildTransportSettingsUpdate(values, baseline),
-      ),
+    mutationFn: async (values: TransportSettingsFormValues) => {
+      // A read that began before this save would put the old values back when it arrives.
+      await queryClient.cancelQueries({ queryKey: settingsQueryKey() });
+      return Services.transportSettings.updateTransportSettings(
+        buildTransportSettingsUpdate(values, settings),
+      );
+    },
     knownFields: TRANSPORT_SETTINGS_ERROR_FIELDS,
     onSuccess: (saved) => {
       queryClient.setQueryData(settingsQueryKey(), saved);
-      setBaseline(saved);
-      form.reset(transportSettingsToFormValues(saved));
+      reset(transportSettingsToFormValues(saved));
       invalidate();
       toast.success(t("settings.saved"));
     },
@@ -154,9 +162,10 @@ function SettingsFormBody({ settings }: { settings: TransportSettings }) {
     describeError: transportRefusal,
   });
 
+  const isLocked = !canUpdate || isPending;
   const billingStart = form.watch("billing_starts_on");
   const isBillingStartMoved =
-    billingStart !== "" && billingStart !== isoToMonth(baseline.billing_starts_on);
+    billingStart !== "" && billingStart !== isoToMonth(settings.billing_starts_on);
 
   return (
     <Card>
@@ -176,17 +185,17 @@ function SettingsFormBody({ settings }: { settings: TransportSettings }) {
               placeholder={t("settings.partMonth")}
               options={TRANSPORT_PART_MONTHS.map((id) => ({ id, name: t(PART_MONTH_KEYS[id]) }))}
               description={t("settings.partMonthHint")}
-              disabled={!canUpdate}
+              disabled={isLocked}
             />
             <FormSelectField
               form={form}
               name="fee_head_id"
               label={t("settings.feeHead")}
               placeholder={t("settings.feeHead")}
-              options={savedOptions(feeHeads.data, baseline.fee_head_id, t("settings.feeHeadGone"))}
+              options={savedOptions(feeHeads.data, settings.fee_head_id, t("settings.feeHeadGone"))}
               emptyOption={{ value: NO_PICK, label: t("settings.noFeeHead") }}
               description={t("settings.feeHeadHint")}
-              disabled={!canUpdate || !feeHeads.data}
+              disabled={isLocked || !feeHeads.data}
             />
             {feeHeads.isError && (
               <Alert variant="destructive" appearance="light">
@@ -199,7 +208,7 @@ function SettingsFormBody({ settings }: { settings: TransportSettings }) {
               type="month"
               label={t("settings.billingStart")}
               description={t("settings.billingStartHint")}
-              disabled={!canUpdate}
+              disabled={isLocked}
             />
             {isBillingStartMoved && (
               <Alert variant="warning" appearance="light">
@@ -213,12 +222,12 @@ function SettingsFormBody({ settings }: { settings: TransportSettings }) {
               placeholder={t("settings.expenseCategory")}
               options={savedOptions(
                 categories.data?.categories,
-                baseline.default_expense_category_id,
+                settings.default_expense_category_id,
                 t("settings.expenseCategoryGone"),
               )}
               emptyOption={{ value: NO_PICK, label: t("settings.noExpenseCategory") }}
               description={t(expenseCategoryHintKey(categories.data))}
-              disabled={!canUpdate || !categories.data}
+              disabled={isLocked || !categories.data}
             />
             {categories.isError && (
               <Alert variant="destructive" appearance="light">
@@ -238,7 +247,7 @@ function SettingsFormBody({ settings }: { settings: TransportSettings }) {
                   ? t("settings.approvalNeedsSchoolKey")
                   : t("settings.requireApprovalHint")
               }
-              disabled={!canUpdateApproval}
+              disabled={!canUpdateApproval || isPending}
             />
             {canUpdate && (
               <Button

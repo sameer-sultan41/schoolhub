@@ -1,8 +1,7 @@
 import { z } from "zod";
 
+import { chainProblem, chainStepFormSchema } from "@/lib/approval-chain";
 import { Regex } from "@/lib/regex";
-import { chainStepFormSchema } from "@/services/modules/leave-policies/leave-policies.schema";
-import { chainProblem } from "@/services/modules/leave-policies/leave-policies-helper";
 import { LEAVE_YEAR_BASES } from "./hr-settings-constant";
 import type { LeaveYearBasis } from "./hr-settings-type";
 
