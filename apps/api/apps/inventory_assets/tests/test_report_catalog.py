@@ -226,12 +226,16 @@ class AssetCategoryOptionTests(ReportTestCase):
     def test_every_reader_sees_the_schools_whole_list_with_parents(self) -> None:
         furniture = asset_category(self.tenant, name="Furniture")
         asset_category(self.tenant, name="Chairs", parent=furniture)
+        asset_category(self.tenant, name="Vehicles")
         asset_category(self.tenant, name="Removed", deleted_at=timezone.now())
         campus_reader, nobody = UserFactory(tenant=self.tenant), UserFactory(tenant=self.tenant)
         grant(campus_reader, VIEW, scope=RecordScope.CAMPUS, scope_ref=self.campus.pk)
 
-        self.assertEqual(self.category_labels(campus_reader), ["Furniture / Chairs", "Furniture"])
+        both = ["Furniture / Chairs", "Furniture"]
+        self.assertEqual(self.category_labels(campus_reader), [*both, "Vehicles"])
         self.assertEqual(self.category_labels(campus_reader, "chair"), ["Furniture / Chairs"])
+        # The label shows the parent, so its name finds the child too.
+        self.assertEqual(self.category_labels(campus_reader, "furniture"), both)
         self.assertEqual(self.category_labels(nobody), [])
 
     def test_another_schools_category_is_not_a_choice(self) -> None:

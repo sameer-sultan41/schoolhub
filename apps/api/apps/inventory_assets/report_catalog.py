@@ -44,7 +44,10 @@ def _category_label(category: AssetCategory) -> str:
 
 
 options.register_queryset(
-    "asset-category", _asset_categories, label=_category_label, search_fields=("name",)
+    "asset-category",
+    _asset_categories,
+    label=_category_label,
+    search_fields=("name", "parent__name"),
 )
 
 
