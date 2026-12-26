@@ -38,6 +38,7 @@ from apps.student_management.tasks import (
 from apps.student_management.tests.factories import StudentFactory, enable_feature
 from core.files.models import File
 from core.jobs.models import BackgroundJob, JobStatus
+from core.jobs.services import IMPORT_FILE_KEY
 from core.jobs.tests.base import assert_sent_on_commit, run_on_commit
 from core.rbac.models import RecordScope
 from core.tenancy.context import tenant_atomic, tenant_context
@@ -110,7 +111,7 @@ class StudentImportTests(StudentManagementJobsAPITestCase):
         self.assertEqual(job.status, JobStatus.SUCCEEDED)
         self.assertEqual(job.result["succeeded"], 1)
         self.assertEqual(job.result["failed"], 0)
-        self.assertEqual(job.payload, {"filename": "students.csv"})
+        self.assertNotIn(IMPORT_FILE_KEY, job.payload)
 
     def test_records_a_row_level_error_for_an_unknown_campus(self) -> None:
         self.allow("students.student.import")
