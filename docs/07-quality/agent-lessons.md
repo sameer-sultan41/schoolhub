@@ -1246,6 +1246,11 @@
 - **Mistake.** Transport PR F's vehicle and route page tests clicked a button named "Retry". `LoadErrorCard` renders `common.retry`, which reads "Try again"; the name came from the message key and the component's comment (review of PR #263).
 - **Check.** For every label, button name or message a new test or page object looks up, find the exact text in `messages/en.json` (or the API's message constant). After writing the tests, search the catalogue for each quoted string; one that is not there is test data or a mistake.
 
+### L270. Every assignment of a restricted role names its scope
+
+- **Mistake.** The portal invite called `UserRole.objects.create` without a `scope`. The column defaults to `all`, so an invited parent could read the whole school's records through the API. Seeded accounts had `own`, so every test looked right (Phase 2 exit audit, B1).
+- **Check.** Pass `scope=` whenever you create a `UserRole`. Test the endpoint with an account made by the real flow, not one from a factory or a seed. After narrowing a scope, list every key the role holds and check that each model says what `own` means: one that does not returns an empty list, not an error.
+
 
 ## 4. Adding a lesson
 
