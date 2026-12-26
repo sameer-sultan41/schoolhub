@@ -64,8 +64,10 @@ erDiagram
    **Giving a staff role** ([ADR-0061](../decisions/0061-staff-role-assignment.md)). Every assignment
    names its scope (`all`, `campus` or `assigned`). `core.rbac.role_assignments` is the only
    code that gives, changes or takes away a single staff role (`:exit`, `DELETE` and school
-   provisioning write their own rows): the caller must hold every key of the role at least as widely as the assignment gives it, also to
-   change or remove one, and a school's last active owner cannot be removed or narrowed.
+   provisioning write their own rows): the caller must hold every key of the role at least as widely
+   as the assignment gives it, also to change or remove one, except that `school_admin` and
+   `hr_staff` may handle the shared `teacher` and `class_teacher` roles for other people. A school's
+   last active owner cannot be removed or narrowed.
 
    **Scope is evaluated per role assignment** ([ADR-0031](../decisions/0031-record-scope-per-role-assignment.md)).
    Effective *keys* are the union of every role (§2.2), but a scope narrows only the keys its own

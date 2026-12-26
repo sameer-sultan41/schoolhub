@@ -10,7 +10,20 @@ from rest_framework import serializers
 from apps.school_organization.models import Campus
 from apps.staff_management.serializers import _fk
 from core.rbac.models import RecordScope, Role, UserRole
-from core.rbac.role_assignments import AssignableScope, grantable_scopes, may_manage
+from core.rbac.role_assignments import (
+    AssignableScope,
+    OfficeReach,
+    grantable_scopes,
+    may_manage,
+    office_reach,
+)
+
+
+def _office_reach(context: dict[str, Any]) -> OfficeReach:
+    """The caller's, read once for all the rows that share ``context``."""
+    if "office_reach" not in context:
+        context["office_reach"] = office_reach(context["request"].user)
+    return context["office_reach"]
 
 
 class RoleScopeSerializer(serializers.Serializer):
@@ -42,8 +55,7 @@ class AssignableRoleSerializer(serializers.ModelSerializer):
     """A role this school may give its staff, and what this caller may do with it."""
 
     grantable_scopes = serializers.SerializerMethodField(
-        help_text="The scopes the caller may give this role at; empty when they lack one of its "
-        "permissions."
+        help_text="The scopes the caller may give this role at; empty when they may not give it."
     )
 
     class Meta:
@@ -55,9 +67,9 @@ class AssignableRoleSerializer(serializers.ModelSerializer):
         serializers.ListField(child=serializers.ChoiceField(choices=AssignableScope.choices))
     )
     def get_grantable_scopes(self, role: Role) -> list[str]:
-        # Read from the viewset's prefetch.
-        keys = [permission.key for permission in role.permissions.all()]
-        return [scope.value for scope in grantable_scopes(self.context["request"].user, keys)]
+        actor = self.context["request"].user
+        scopes = grantable_scopes(actor, role, _office_reach(self.context))
+        return [scope.value for scope in scopes]
 
 
 class StaffRoleSerializer(serializers.ModelSerializer):
@@ -71,7 +83,7 @@ class StaffRoleSerializer(serializers.ModelSerializer):
     # An annotation: `scope_ref` is a plain UUID, not a foreign key.
     campus_name = serializers.CharField(read_only=True, allow_null=True)
     can_manage = serializers.SerializerMethodField(
-        help_text="Whether the caller holds enough to change or remove this role."
+        help_text="Whether the caller may change or remove this role."
     )
 
     class Meta:
@@ -90,4 +102,5 @@ class StaffRoleSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
     def get_can_manage(self, assignment: UserRole) -> bool:
-        return may_manage(assignment, actor=self.context["request"].user)
+        actor = self.context["request"].user
+        return may_manage(assignment, actor=actor, office=_office_reach(self.context))

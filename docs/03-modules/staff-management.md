@@ -129,7 +129,7 @@ Exit workflow (summary): initiate with reason + last working day → clearance c
 - Qualification year plausible (not in the future); verification requires attached evidence.
 - Performance review approver ≠ review subject (segregation of duties per RBAC §2.4); reviews immutable after approval.
 - Document type/size whitelist + AV scan; sensitive documents visible only to subject, `hr_staff`, `principal`, `school_owner`.
-- **Roles** ([ADR-0061](../decisions/0061-staff-role-assignment.md)): the scope is required, and a campus goes with scope `campus` only; a caller gives, changes or removes a role only if they hold all its keys at that scope or wider; student, guardian and platform roles are never given to staff; nobody removes their own last role; the school's last active, school-wide `school_owner` cannot be removed or narrowed.
+- **Roles** ([ADR-0061](../decisions/0061-staff-role-assignment.md)): the scope is required, and a campus goes with scope `campus` only; a caller gives, changes or removes a role only if they hold all its keys at that scope or wider, except that `school_admin` and `hr_staff` may do so with the shared `teacher` and `class_teacher` roles, for other people, as far as their own role reaches; student, guardian and platform roles are never given to staff; nobody removes their own last role; the school's last active, school-wide `school_owner` cannot be removed or narrowed.
 - **Plan quota** ([`platform-admin.md`](platform-admin.md) §7.8): a create that would take the school past its plan's `staff` limit is refused 409 `quota_exceeded` (`error.meta` `{metric, limit, usage, adding}`); a create from 80 % of the limit (`PLATFORM_QUOTA_WARN_RATIO`) succeeds with a `quota_warning` in `meta.warnings`. `POST /staff-imports` counts the file's rows and is refused before any job is created when they exceed the places left (`adding` is the row count; an accepted upload carries no warning, which comes from the job's creates); a row the job cannot create because the limit was reached meanwhile is reported as that row's error. A school with no plan, or no limit on `staff`, is unlimited.
 
 ## 12. Notifications
@@ -181,8 +181,8 @@ Performance reviews are stored as structured records; see §19 for the proposed 
 Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md).
 
 - `GET/POST /api/v1/staff` · `GET/PATCH/DELETE /api/v1/staff/{id}` — filters: `campus_id`, `department_id`, `designation_id`, `staff_type`, `employment_status`, `search`.
-- `POST /api/v1/staff/{id}:invite` (account invite, [ADR-0033](../decisions/0033-account-invitations-and-auth-email.md): creates an inactive account with `roles`, each `{role_id, scope, campus_id}`, and emails a single-use link, or resends while the account is pending, ignoring `roles` and sending to the current `Staff.email` (403 when that address is new and the account holds a role the caller could not give); 400 for a role with no scope, listed twice, or sent in the former `role_ids`; 403 when a role is a student's or guardian's or holds a key the inviter lacks at that scope; 422 for a role the school does not have; 409 `already_active` for an active account, `email_in_use` for an address on another account or a linked guardian/student login; `Idempotency-Key` supported) · `POST /api/v1/staff/{id}:exit` (exit workflow, colon-actions, audited; also revokes the account's refresh tokens and pending invitations). `DELETE` ends the account the same way; both are refused while a library book is unreturned (`:exit` 422, `DELETE` 409). `user_id` is read-only: only `:invite` links an account.
-- `GET /api/v1/staff-assignable-roles`: the roles a school may give its staff, each with `grantable_scopes`, the scopes this caller may give it at (empty when they lack one of its keys).
+- `POST /api/v1/staff/{id}:invite` (account invite, [ADR-0033](../decisions/0033-account-invitations-and-auth-email.md): creates an inactive account with `roles`, each `{role_id, scope, campus_id}`, and emails a single-use link, or resends while the account is pending, ignoring `roles` and sending to the current `Staff.email` (403 when that address is new and the account holds a role the caller could not give); 400 for a role with no scope, listed twice, or sent in the former `role_ids`; 403 when a role is a student's or guardian's, or one the inviter may not give at that scope (ADR-0061); 422 for a role the school does not have; 409 `already_active` for an active account, `email_in_use` for an address on another account or a linked guardian/student login; `Idempotency-Key` supported) · `POST /api/v1/staff/{id}:exit` (exit workflow, colon-actions, audited; also revokes the account's refresh tokens and pending invitations). `DELETE` ends the account the same way; both are refused while a library book is unreturned (`:exit` 422, `DELETE` 409). `user_id` is read-only: only `:invite` links an account.
+- `GET /api/v1/staff-assignable-roles`: the roles a school may give its staff, each with `grantable_scopes`, the scopes this caller may give it at (empty when they may not give it, ADR-0061).
 - `GET/POST /api/v1/staff/{id}/roles` · `PATCH/DELETE /api/v1/staff/{id}/roles/{assignment_id}`, all under `staff.staff.update`: the roles a staff member's account holds, each with `can_manage` (whether this caller may change or remove it). `POST` takes `{role_id, scope, campus_id}`, `PATCH` `{scope, campus_id}`. 403 for a role beyond the caller; 409 `role_already_assigned`, `own_last_role`, `last_school_owner`, `email_in_use` (a guardian's or student's login) or an exited staff member; 422 for an unknown role or a staff member with no account. A pending account can be given roles. Every change is audited.
 - `GET/POST /api/v1/designations` · `GET/PATCH/DELETE /api/v1/designations/{id}`.
 - `GET/POST /api/v1/staff/{id}/qualifications` · `POST /api/v1/staff-qualifications/{id}:verify`.
@@ -283,7 +283,7 @@ concurrent invites resend rather than create two users. A staff member invited b
 (inactive, unusable password, no invitation) is simply re-sent one. A resend to an account nobody
 has activated goes to the current `Staff.email`, so correcting a mistyped address and resending
 recovers the invite. `:invite` assigns a role only if the inviter could hold it: a student or
-guardian role, or one carrying a key the inviter does not hold at the scope given, is a 403, so
+guardian role, or one the inviter may not give (ADR-0061), is a 403, so
 `staff.staff.update` cannot mint a login stronger than its holder's. Exit and `DELETE` share `staff/services/access.py`: the
 login is deactivated, its roles removed, its pending invitations and refresh tokens revoked, and
 `auth.account.deactivated` recorded; a login shared with a guardian or student loses only its staff
@@ -294,15 +294,16 @@ still pending, so an active one is told by the API's 409 `already_active` (`defe
 
 **Roles and record scope (as shipped, [ADR-0061](../decisions/0061-staff-role-assignment.md)).**
 `staff_roles/` holds the routes and `core/rbac/role_assignments.py` the rules, which `:invite` shares.
-The staff row is locked for each change, so a role change, an invite and an exit take turns. With the
-default grants only `school_owner` can give `teacher` or `class_teacher`: `school_admin` and
-`hr_staff` lack keys those roles hold (marking the register, entering marks). At scope `assigned` a
-teacher still reads their own record, qualifications and documents, but many reference lists are
-empty (`deferred-work.md`), so no scope is suggested for them. On the dashboard (`features/staff/roles/`),
-**Send invitation** asks for a first role, which can wait, and the staff detail sheet lists the
-roles held, with add, change and remove under `staff.staff.update`. Roles the viewer may not give
-are disabled with the reason, `assigned` carries a hint about the empty lists, and a withheld
-national ID or birth date reads "Hidden".
-The section warns when the account signs in with another address than the one on the record.
+The staff row is locked for each change, so a role change, an invite and an exit take turns.
+`school_admin` and `hr_staff` may handle `teacher` and `class_teacher` without holding their keys,
+for other people only and no further than their own role reaches; every other role needs all its keys.
+At scope `assigned` a teacher still reads their own record, qualifications and documents, but many
+reference lists are empty (`deferred-work.md`), so no scope is suggested for them.
+
+On the dashboard (`features/staff/roles/`), **Send invitation** asks for a first role, which can
+wait, and the staff detail sheet lists the roles held, with add, change and remove under
+`staff.staff.update`. Roles the viewer may not give are disabled with the reason, `assigned` carries
+a hint about the empty lists, and a withheld national ID or birth date reads "Hidden". The section
+warns when the account signs in with another address than the one on the record.
 
 **`public.py` (website read surface).** `public.py` is the only module website_cms imports from this app (ADR-0013); it is read-only, called inside a bound tenant, returns frozen dataclasses and runs a constant number of queries. `public_teachers(limit)` lists opted-in (`show_on_website`), employed staff. `visibility.py` registers a public-reference provider so a listed person's photo is public; the staff services call `sync_staff_photos` on a flag toggle, photo change, exit and delete.

@@ -18,11 +18,13 @@ from apps.school_organization.tests.factories import (
 )
 from apps.staff_management.models import EmploymentStatus, Staff
 from apps.staff_management.tests.base import StaffManagementAPITestCase
-from apps.staff_management.tests.factories import StaffFactory
+from apps.staff_management.tests.factories import StaffFactory, give_shared
 from apps.student_management.tests.factories import GuardianFactory
 from core.audit.models import AuditLog
 from core.rbac.models import RecordScope, Role, User, UserRole
 from core.rbac.permissions import scope_grants
+from core.rbac.registry import registry
+from core.rbac.role_assignments import DELEGATED_ROLES, DELEGATING_ROLES
 from core.rbac.roles import PLATFORM_SUPER_ADMIN, SCHOOL_OWNER
 from core.rbac.seeding import ensure_school_owner_role
 from core.tenancy.context import tenant_context
@@ -106,23 +108,41 @@ class AssignableRoleTests(StaffRolesTestCase):
         slugs = {row["slug"] for row in rows.values()}
         self.assertTrue(slugs.isdisjoint({"student", "guardian", PLATFORM_SUPER_ADMIN}))
 
-    def test_only_an_owner_may_give_the_teacher_role(self) -> None:
-        """ADR-0061: an admin can't mark a register or enter marks, so can't hand that out."""
-        users = {slug: UserFactory(tenant=self.tenant) for slug in ("school_admin", "hr_staff")}
-        for slug, user in users.items():
-            grant_default_role(user, slug)
-        users[SCHOOL_OWNER] = UserFactory(tenant=self.tenant)
-        UserRole.objects.create(
-            user=users[SCHOOL_OWNER],
-            role=ensure_school_owner_role(),
-            tenant=self.tenant,
-        )
-        teacher = Role.objects.get(slug="teacher", tenant=None)
-        for slug, user in users.items():
+    def test_who_may_give_the_teacher_roles(self) -> None:
+        """An owner holds their keys; the office is trusted with these two roles only."""
+        ensure_school_owner_role()
+        shared = {
+            slug: str(Role.objects.get(slug=slug, tenant=None).pk)
+            for slug in ("teacher", "class_teacher", "principal", "accountant")
+        }
+        teachers = {"teacher", "class_teacher"}
+        for slug, expected in {
+            SCHOOL_OWNER: set(shared),
+            "school_admin": teachers,
+            "hr_staff": teachers,
+        }.items():
             with self.subTest(slug=slug):
+                user = UserFactory(tenant=self.tenant)
+                give_shared(user, slug)
                 authenticate(self.client, user)
-                offered = self.rows()[str(teacher.pk)]["grantable_scopes"]
-                self.assertEqual(bool(offered), slug == SCHOOL_OWNER)
+                rows = self.rows()
+                self.assertEqual(
+                    {name for name, pk in shared.items() if rows[pk]["grantable_scopes"]}, expected
+                )
+
+    def test_the_office_may_give_a_teacher_role_as_far_as_it_reaches(self) -> None:
+        teacher = str(Role.objects.get(slug="teacher", tenant=None).pk)
+        for scope, ref, expected in [
+            ("all", None, ["all", "campus", "assigned"]),
+            ("campus", self.campus.pk, ["campus"]),
+            ("assigned", None, []),
+        ]:
+            with self.subTest(scope=scope):
+                user = UserFactory(tenant=self.tenant)
+                give_shared(user, "hr_staff", scope=scope, scope_ref=ref)
+                grant(user, *MANAGE)
+                authenticate(self.client, user)
+                self.assertEqual(self.rows()[teacher]["grantable_scopes"], expected)
 
     def test_says_which_scopes_the_caller_may_give_each_role_at(self) -> None:
         grant(self.user, *MANAGE)
@@ -332,6 +352,21 @@ class ReadRolesTests(StaffRolesTestCase):
         with self.assertNumQueries(len(before)):
             self.client.get(self.url(self.staff))
 
+    def test_the_query_count_does_not_grow_with_the_teacher_roles_held(self) -> None:
+        """Where the office role reaches is read once, not for each row."""
+        give_shared(self.user, "hr_staff")
+        authenticate(self.client, self.user)
+        give_shared(self.member, "teacher")
+        self.client.get(self.url(self.staff))  # fill the caches first
+        with CaptureQueriesContext(connection) as before:
+            self.client.get(self.url(self.staff))
+        for campus in (self.campus, self.north):
+            give_shared(self.member, "teacher", scope="campus", scope_ref=campus.pk)
+
+        with self.assertNumQueries(len(before)):
+            rows = self.client.get(self.url(self.staff)).json()["data"]
+        self.assertEqual([row["can_manage"] for row in rows], [True, True, True])
+
     def test_no_account_is_an_empty_list(self) -> None:
         self.allow(*MANAGE)
         with tenant_context(self.tenant.id):
@@ -532,3 +567,123 @@ class ChangeAndRemoveRoleTests(StaffRolesTestCase):
             ),
             {"auth.role.assigned", "auth.role.scope_changed", "auth.role.removed"},
         )
+
+
+class DelegatedTeacherRoleTests(StaffRolesTestCase):
+    """`school_admin` and `hr_staff` handle the teacher roles without holding their keys."""
+
+    def office(self, slug: str = "hr_staff", **scope) -> User:
+        user = UserFactory(tenant=self.tenant)
+        give_shared(user, slug, **scope)
+        authenticate(self.client, user)
+        return user
+
+    def shared(self, slug: str) -> Role:
+        return Role.objects.get(slug=slug, tenant=None)
+
+    def at(self, campus) -> dict:
+        return {"scope": RecordScope.CAMPUS, "scope_ref": campus.pk}
+
+    def test_gives_changes_and_removes_each(self) -> None:
+        for office in DELEGATING_ROLES:
+            for slug in DELEGATED_ROLES:
+                with self.subTest(office=office, slug=slug):
+                    self.office(office)
+                    given = self.give(self.shared(slug))
+                    self.assertEqual(given.status_code, 201, given.json())
+                    self.assertIs(given.json()["data"]["can_manage"], True)
+                    held = UserRole.objects.get(user=self.member)
+                    url = self.url(self.staff, held)
+                    changed = self.client.patch(url, {"scope": "assigned"}, format="json")
+                    self.assertEqual(changed.status_code, 200, changed.json())
+                    self.assertEqual(self.client.delete(url).status_code, 204)
+
+    def test_every_other_role_they_lack_a_key_of_is_still_refused(self) -> None:
+        self.office("school_admin")
+        for slug in ("principal", SCHOOL_OWNER):
+            with self.subTest(slug=slug):
+                ensure_school_owner_role()
+                self.assert_refused(self.give(self.shared(slug)), 403, "permission_denied")
+                held = give_shared(self.member, slug)
+                removal = self.client.delete(self.url(self.staff, held))
+                self.assert_refused(removal, 403, "permission_denied")
+
+    def test_not_for_oneself(self) -> None:
+        user = self.office()
+        with tenant_context(self.tenant.id):
+            mine = StaffFactory(tenant=self.tenant, campus=self.campus, user_id=user.pk)
+
+        self.assert_refused(self.give(self.shared("teacher"), staff=mine), 403, "permission_denied")
+        held = give_shared(user, "teacher", **self.at(self.campus))
+        widen = self.client.patch(self.url(mine, held), {"scope": "all"}, format="json")
+        self.assert_refused(widen, 403, "permission_denied")
+        # Held at `assigned`, which holding the keys at one campus doesn't cover.
+        own = give_shared(user, "teacher", scope=RecordScope.ASSIGNED)
+        rows = {row["id"]: row for row in self.client.get(self.url(mine)).json()["data"]}
+        self.assertIs(rows[str(own.pk)]["can_manage"], False)
+        self.assert_refused(self.client.delete(self.url(mine, own)), 403, "permission_denied")
+
+    def test_a_campus_office_stays_at_its_campus(self) -> None:
+        self.office(**self.at(self.campus))
+        teacher = self.shared("teacher")
+
+        here = self.give(teacher, "campus", campus_id=str(self.campus.pk))
+        self.assertEqual(here.status_code, 201, here.json())
+        for scope, extra in [
+            ("all", {}),
+            ("assigned", {}),
+            ("campus", {"campus_id": str(self.north.pk)}),
+        ]:
+            with self.subTest(scope=scope, **extra):
+                self.assert_refused(self.give(teacher, scope, **extra), 403, "permission_denied")
+                held = UserRole.objects.get(user=self.member)
+                change = {"scope": scope, **extra}
+                self.assert_refused(
+                    self.client.patch(self.url(self.staff, held), change, format="json"),
+                    403,
+                    "permission_denied",
+                )
+
+    def test_the_campus_is_the_delegating_roles_not_another_roles(self) -> None:
+        user = self.office(**self.at(self.campus))
+        grant(user, *MANAGE)  # reaches every campus, but is not the office role
+
+        response = self.give(self.shared("teacher"), "campus", campus_id=str(self.north.pk))
+
+        self.assert_refused(response, 403, "permission_denied")
+
+    def test_an_office_role_at_assigned_delegates_nothing(self) -> None:
+        user = self.office(scope=RecordScope.ASSIGNED)
+        grant(user, *MANAGE)
+
+        self.assert_refused(self.give(self.shared("teacher")), 403, "permission_denied")
+
+    def test_a_schools_own_role_with_the_same_slug_is_not_matched(self) -> None:
+        """Its keys are the school's choice: neither end of the rule may go by the slug."""
+        own_teacher = self.role(OTHER_KEY, slug="teacher", is_default=True)
+        self.office()
+        self.assert_refused(self.give(own_teacher), 403, "permission_denied")
+
+        own_office = self.role(*MANAGE, slug="hr_staff", is_default=True)
+        user = UserFactory(tenant=self.tenant)
+        UserRole.objects.create(user=user, role=own_office, tenant=self.tenant)
+        authenticate(self.client, user)
+        self.assert_refused(self.give(self.shared("teacher")), 403, "permission_denied")
+
+    def test_a_removed_office_role_delegates_nothing(self) -> None:
+        user = self.office()
+        grant(user, *MANAGE)
+        for row in UserRole.objects.filter(user=user, role__slug="hr_staff"):
+            row.deleted_at = row.created_at
+            row.save()
+
+        self.assert_refused(self.give(self.shared("teacher")), 403, "permission_denied")
+
+    def test_no_delegated_role_can_manage_staff(self) -> None:
+        """Whoever held it could then give roles in turn."""
+        for slug in DELEGATED_ROLES:
+            keys = set(registry.keys_for_role(slug))
+            self.assertTrue(keys)
+            self.assertTrue(
+                keys.isdisjoint(f"staff.staff.{verb}" for verb in ("create", "update", "delete"))
+            )

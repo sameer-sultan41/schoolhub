@@ -7,6 +7,7 @@ zero call sites anywhere in the codebase).
 from __future__ import annotations
 
 import datetime
+import uuid
 
 from rest_framework import status
 from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken
@@ -22,7 +23,7 @@ from apps.school_organization.tests.factories import (
 )
 from apps.staff_management.models import EmploymentStatus, Staff
 from apps.staff_management.tests.base import StaffManagementAPITestCase
-from apps.staff_management.tests.factories import DEFAULT_JOINING_DATE, StaffFactory
+from apps.staff_management.tests.factories import DEFAULT_JOINING_DATE, StaffFactory, give_shared
 from apps.student_management.tests.factories import GuardianFactory
 from core.audit.models import AuditLog
 from core.rbac.cache import evict_rbac_caches
@@ -674,8 +675,8 @@ class InviteRoleGrantTests(StaffManagementAPITestCase):
             staff = StaffFactory(tenant=self.tenant, campus=self.campus, email="o@example.test")
         for field, body in [
             ("role_ids", {"role_ids": [str(role.pk)]}),
-            ("roles.0.scope", {"roles": [{"role_id": str(role.pk)}]}),
-            ("roles.1.role_id", {"roles": [role_grant(role), role_grant(role)]}),
+            ("roles[0].scope", {"roles": [{"role_id": str(role.pk)}]}),
+            ("roles[1].role_id", {"roles": [role_grant(role), role_grant(role)]}),
         ]:
             with self.subTest(field=field):
                 response = self.client.post(f"/api/v1/staff/{staff.pk}:invite", body, format="json")
@@ -684,6 +685,18 @@ class InviteRoleGrantTests(StaffManagementAPITestCase):
         with tenant_context(self.tenant.id):
             staff.refresh_from_db()
         self.assertIsNone(staff.user_id)
+
+    def test_an_unknown_role_is_422_and_says_which(self) -> None:
+        self.allow("staff.staff.update", "staff.staff.view")
+        role = grant(UserFactory(tenant=self.tenant), "staff.staff.view")
+        with tenant_context(self.tenant.id):
+            staff = StaffFactory(tenant=self.tenant, campus=self.campus, email="u@example.test")
+        body = {"roles": [role_grant(role), {"role_id": str(uuid.uuid4()), "scope": "all"}]}
+
+        response = self.client.post(f"/api/v1/staff/{staff.pk}:invite", body, format="json")
+
+        self.assertEqual(response.status_code, status.HTTP_422_UNPROCESSABLE_ENTITY)
+        self.assertEqual(response.json()["error"]["details"][0]["field"], "roles[1].role_id")
 
     def test_a_reinvite_keeps_a_role_the_account_still_holds(self) -> None:
         self.allow("staff.staff.update", "staff.staff.view")
@@ -827,6 +840,22 @@ class InviteReaddressTests(StaffManagementAPITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN, response.json())
         self.assert_nothing_sent()
+
+    def test_the_office_may_readdress_a_pending_teacher_but_not_a_principal(self) -> None:
+        """The same rule as giving the role (ADR-0061)."""
+        office = UserFactory(tenant=self.tenant)
+        give_shared(office, "hr_staff")
+        authenticate(self.client, office)
+        give_shared(self.user, "teacher")
+
+        allowed = self.correct_email("typo.fixed@example.test")
+        self.assertEqual(allowed.status_code, status.HTTP_200_OK, allowed.json())
+
+        give_shared(self.user, "principal")
+        refused = self.correct_email("mine@example.test")
+        self.assertEqual(refused.status_code, status.HTTP_403_FORBIDDEN, refused.json())
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.email, "typo.fixed@example.test")
 
     def test_an_account_whose_roles_the_caller_could_give_is_readdressed(self) -> None:
         grant(self.user, "staff.staff.view")

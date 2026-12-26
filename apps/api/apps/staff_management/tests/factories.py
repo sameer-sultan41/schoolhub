@@ -22,6 +22,7 @@ from apps.staff_management.models import (
     StaffType,
 )
 from core.files.tests.factories import FileFactory
+from core.rbac.models import RecordScope, Role, User, UserRole
 
 DEFAULT_JOINING_DATE = datetime.date(2026, 4, 1)
 
@@ -96,3 +97,15 @@ __all__ = [
     "StaffQualificationFactory",
     "enable_feature",
 ]
+
+
+def give_shared(user: User, slug: str, *, scope: str = RecordScope.ALL, scope_ref=None) -> UserRole:
+    """Give ``user`` the shared default role itself, as a real school has it: `grant_default_role`
+    makes a copy that belongs to the school."""
+    return UserRole.objects.create(
+        user=user,
+        role=Role.objects.get(slug=slug, tenant=None),
+        tenant=user.tenant,
+        scope=scope,
+        scope_ref=scope_ref,
+    )

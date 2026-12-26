@@ -626,9 +626,6 @@ either this file or `project-status.md`.
     linked account and lets the API's 409 `already_active` say when it is not. A
     `portal_status`-style field on staff would let the sheet show the state up front.
   - **What the staff roles PR (ADR-0061) left out.**
-    - **A school admin or HR staff member cannot give the teacher roles.** They lack keys
-      `teacher` and `class_teacher` hold, and nobody gives more than they hold, so only a
-      `school_owner` can. Exempting a named list of ordinary roles is the user's decision.
     - **Every staff member can read every staff document.** `staff.document.view` is granted to all
       staff, at the scope of their role, while staff-management.md §11 keeps sensitive documents to
       the person, HR, the principal and the owner. `custom_fields` is not masked either.
