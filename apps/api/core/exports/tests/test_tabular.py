@@ -16,6 +16,7 @@ import csv
 import datetime
 import io
 from decimal import Decimal
+from unittest import mock
 
 from django.test import SimpleTestCase
 
@@ -44,6 +45,21 @@ class ExportFormatTests(SimpleTestCase):
         data, _, _ = tabular.render([], fmt="csv", title="Summary")
 
         self.assertIn("no rows matched", data.decode())
+
+    def test_a_file_without_rows_keeps_the_columns_its_caller_names(self) -> None:
+        import openpyxl
+
+        def rendered(fmt: str) -> bytes:
+            return tabular.render_columns([], columns=["name", "total"], fmt=fmt, title="T")[0]
+
+        self.assertEqual(rendered("csv").decode().splitlines(), ["name,total"])
+        sheet = openpyxl.load_workbook(io.BytesIO(rendered("xlsx"))).active
+        self.assertEqual([[cell.value for cell in row] for row in sheet], [["name", "total"]])
+        with mock.patch.object(tabular, "render_pdf") as render_pdf:
+            rendered("pdf")
+        (html,) = render_pdf.call_args.args
+        self.assertIn("<th>Name</th><th>Total</th>", html)
+        self.assertIn("no rows matched", html)
 
     def test_xlsx_is_a_real_workbook_with_a_frozen_header(self) -> None:
         import openpyxl

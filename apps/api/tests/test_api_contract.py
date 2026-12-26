@@ -70,6 +70,7 @@ CLIENT_KNOWN_SERVER_CODES = {
     "upload_missing",
     "finance_disabled",
     "no_matching_term",
+    "too_many_exports",
 }
 
 
@@ -197,6 +198,7 @@ class ErrorCodeContractTests(APITestCase):
         )
         from apps.platform_admin.usage.limits import LimitBelowUsage
         from apps.reporting_analytics.catalog.periods import NoMatchingTerm
+        from apps.reporting_analytics.exports.services import TooManyExports
         from core.ai.exceptions import AIQuotaExceeded, AIUnavailable
         from core.api.exceptions import (
             Conflict,
@@ -277,6 +279,8 @@ class ErrorCodeContractTests(APITestCase):
             FinanceDisabled.default_code,
             # A report over a term or session the school's calendar does not have.
             NoMatchingTerm.default_code,
+            # A report export past the limit of unfinished ones.
+            TooManyExports.default_code,
         }
         self.assertEqual(
             emitted - CLIENT_KNOWN_SERVER_CODES,

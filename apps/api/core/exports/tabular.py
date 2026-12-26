@@ -23,7 +23,7 @@ from __future__ import annotations
 import csv
 import datetime
 import io
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from decimal import Decimal
 
 from core.documents import html as document_html
@@ -54,15 +54,22 @@ class ReportTooLargeForFormat(Exception):
 
 def render(rows: list[dict], *, fmt: str, title: str) -> tuple[bytes, str, str]:
     """Render `rows` as `fmt`. Returns `(bytes, mime_type, extension)`."""
+    return render_columns(rows, columns=_headers(rows), fmt=fmt, title=title)
+
+
+def render_columns(
+    rows: list[dict], *, columns: Sequence[str], fmt: str, title: str
+) -> tuple[bytes, str, str]:
+    """`render` for a caller that knows its columns, so a file without rows still has headers."""
     if fmt not in FORMATS:
         raise ValueError(f"Unknown export format {fmt!r}")
     mime_type, extension = FORMATS[fmt]
 
     if fmt == "csv":
-        return _csv(rows), mime_type, extension
+        return _csv(rows, headers=columns), mime_type, extension
     if fmt == "xlsx":
-        return _xlsx(rows, title=title), mime_type, extension
-    return _pdf(rows, title=title), mime_type, extension
+        return _xlsx(rows, headers=columns, title=title), mime_type, extension
+    return _pdf(rows, headers=columns, title=title), mime_type, extension
 
 
 def _headers(rows: list[dict]) -> list[str]:
@@ -173,21 +180,21 @@ def _decimal_format(value: Decimal) -> str:
     return f"0.{'0' * places}" if places > 0 else "0"
 
 
-def _csv(rows: list[dict]) -> bytes:
+def _csv(rows: list[dict], *, headers: Sequence[str]) -> bytes:
     buffer = io.StringIO()
-    if not rows:
+    if not headers:
         # An empty file is indistinguishable from a failed export when someone
         # opens it, so it says which it is.
         buffer.write("no rows matched this report\n")
         return buffer.getvalue().encode()
 
-    writer = csv.DictWriter(buffer, fieldnames=_headers(rows))
+    writer = csv.DictWriter(buffer, fieldnames=headers)
     writer.writeheader()
     writer.writerows({key: _spreadsheet_cell(value) for key, value in row.items()} for row in rows)
     return buffer.getvalue().encode()
 
 
-def _xlsx(rows: list[dict], *, title: str) -> bytes:
+def _xlsx(rows: list[dict], *, headers: Sequence[str], title: str) -> bytes:
     import openpyxl
     from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
     from openpyxl.styles import Font
@@ -204,7 +211,6 @@ def _xlsx(rows: list[dict], *, title: str) -> bytes:
     # here instead of being trusted.
     sheet.title = _sheet_name(writable(title))
 
-    headers = _headers(rows)
     if not headers:
         sheet["A1"] = "no rows matched this report"
         return _workbook_bytes(workbook)
@@ -251,14 +257,13 @@ def _sheet_name(title: str) -> str:
     return title[:31].strip("'") or "Report"
 
 
-def _pdf(rows: list[dict], *, title: str) -> bytes:
+def _pdf(rows: list[dict], *, headers: Sequence[str], title: str) -> bytes:
     if len(rows) > PDF_ROW_LIMIT:
         raise ReportTooLargeForFormat(
             f"{len(rows)} rows is too many to print; export CSV or XLSX instead "
             f"(the PDF limit is {PDF_ROW_LIMIT})."
         )
 
-    headers = _headers(rows)
     # **Every value escaped**, through `core.documents.html`, which is
     # escape-by-default and has no `raw()` to reach for. These are student and
     # staff names straight out of the database, and a name containing `&` or `<`
@@ -272,8 +277,9 @@ def _pdf(rows: list[dict], *, title: str) -> bytes:
         for row in rows
     )
     if not rows:
-        body_html = "<tr><td>no rows matched this report</td></tr>"
-        header_html = "<th>Result</th>"
+        width = max(len(headers), 1)
+        body_html = f'<tr><td colspan="{width}">no rows matched this report</td></tr>'
+        header_html = header_html or "<th>Result</th>"
 
     document = f"""
     <html>

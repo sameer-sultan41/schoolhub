@@ -1003,6 +1003,8 @@ either this file or `project-status.md`.
     them the other five (L55). An exam-name source readable with `exams.result.view` (a slim
     `/exams` options read keyed on either key, or exam names in a results-side endpoint) would
     open those reports to the `school_owner`, `accountant` and the other result-viewing roles.
+    The report catalog already does this with its own `exam` choices (reporting-analytics.md §20);
+    the exams screen still needs it.
   - **The Reports section's exam picker lists the newest 100 exams.** It reads one page of
     `/exams` at the API's maximum page size, ordered by `-starts_on`
     (`features/exams/use-exam-options.ts`), as the exam form's grading-scale picker does. A school
@@ -3272,3 +3274,17 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
   should only open the menu, for every table at once.
 - **`RowIconButton` belongs in `components/`.** The inventory lists import it from
   `features/admissions/row-icon-button.tsx`. Move it once no admissions branch is open.
+
+## Reporting & analytics
+
+- **A finished export keeps the record scope it was made with.** The download checks the person's
+  keys again, not whether their campus or sections became narrower since, so they can still fetch
+  their own older, wider file. Admissions' exports do the same. Storing the scope with the job and
+  comparing it at the download would close it for both.
+- **`library.overdue` is dated when the export job runs.** It has no period, so an export asked for
+  just before midnight can list the next day's overdue books. A date in `ReportContext` for reports
+  without a period is the fix.
+- **A worker killed while it makes an export leaves the job `running`.** The page keeps polling it,
+  although the export's place in the limits is free again after an hour. Every export job in the
+  platform shares this. A periodic task that fails jobs running longer than their time limit would
+  fix it for all of them.
