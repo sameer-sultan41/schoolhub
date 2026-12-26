@@ -145,7 +145,7 @@ def _assign_roles(*, user: User, roles: list[RoleGrant], actor: Actor) -> None:
             scope=grant["scope"],
             campus_id=grant["campus_id"],
             actor=actor,
-            role_field=f"roles[{index}].role_id",
+            role_field=f"roles.{index}.role_id",
             keep_existing=True,
         )
 
