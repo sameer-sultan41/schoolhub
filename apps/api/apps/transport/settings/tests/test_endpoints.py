@@ -310,6 +310,19 @@ class TransportSettingsTests(TransportAPITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
         self.assertEqual([row["id"] for row in response.json()["data"]], [str(category.pk)])
+        self.assertIs(response.json()["meta"]["finance_enabled"], True)
+
+    def test_an_empty_category_list_says_whether_finance_is_off(self) -> None:
+        self.allow(VIEW)
+
+        empty = self.client.get(EXPENSE_CATEGORIES).json()
+        disable_feature(self.tenant, "module.fees_finance")
+        off = self.client.get(EXPENSE_CATEGORIES).json()
+
+        self.assertEqual(empty["data"], [])
+        self.assertIs(empty["meta"]["finance_enabled"], True)
+        self.assertEqual(off["data"], [])
+        self.assertIs(off["meta"]["finance_enabled"], False)
 
     def test_another_school_reads_its_own_settings(self) -> None:
         self.allow(VIEW, UPDATE)

@@ -36,6 +36,7 @@ const CURRENT_SESSION = {
   name: "2026-27",
   status: "active" as const,
   is_current: true,
+  end_date: "2027-03-31",
 };
 
 describe("EarningsChart", () => {

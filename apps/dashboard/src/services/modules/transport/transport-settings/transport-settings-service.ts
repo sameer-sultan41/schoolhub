@@ -1,6 +1,9 @@
 import { apiClient } from "@/lib/auth";
 import { endpoints } from "@/services/endpoints";
+import { toExpenseCategories } from "./transport-settings-helper";
 import type {
+  TransportExpenseCategories,
+  TransportExpenseCategory,
   TransportFeeHead,
   TransportSettings,
   TransportSettingsUpdate,
@@ -29,4 +32,11 @@ export async function updateTransportSettings(
 export async function fetchTransportFeeHeads(): Promise<TransportFeeHead[]> {
   const { data } = await apiClient.get<TransportFeeHead[]>(endpoints.transportSettings.feeHeads);
   return data;
+}
+
+/** The active expense categories, unpaginated, and whether finance is on. */
+export async function fetchSettingsExpenseCategories(): Promise<TransportExpenseCategories> {
+  return toExpenseCategories(
+    await apiClient.get<TransportExpenseCategory[]>(endpoints.transportSettings.expenseCategories),
+  );
 }

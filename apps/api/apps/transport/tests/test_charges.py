@@ -356,6 +356,15 @@ class CatchUpTests(RiderBillingTestCase):
         self.assertEqual(self.months_billed(), {march: Decimal("1548.39")})
         self.assertIsNone(self.bill_now(datetime.date(2027, 3, 31)))
 
+    def test_billing_now_leaves_out_an_earlier_month_never_invoiced(self) -> None:
+        self.ride(start=AUG)
+
+        self.bill_now(SEP_END)
+        self.assertEqual(self.months_billed(), {SEP: MONTHLY})
+
+        self.bill_now(AUG)
+        self.assertEqual(self.months_billed(), {AUG: MONTHLY, SEP: MONTHLY})
+
     def test_a_leaver_is_billed_for_the_days_ridden(self) -> None:
         self.ride(end=datetime.date(2026, 9, 15))
         with tenant_context(self.tenant.id):

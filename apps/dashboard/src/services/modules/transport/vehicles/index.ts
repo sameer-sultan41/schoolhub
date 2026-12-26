@@ -1,6 +1,7 @@
 import {
   createVehicle,
   fetchActiveVehicles,
+  fetchAllVehicles,
   fetchVehicleDocumentUrl,
   fetchVehiclePage,
   retireVehicle,
@@ -10,6 +11,7 @@ import {
 export const VehiclesService = {
   fetchVehiclePage,
   fetchActiveVehicles,
+  fetchAllVehicles,
   createVehicle,
   updateVehicle,
   retireVehicle,

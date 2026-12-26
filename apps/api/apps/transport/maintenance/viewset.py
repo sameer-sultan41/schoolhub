@@ -9,7 +9,6 @@ from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import viewsets
 from rest_framework.views import APIView
 
-from apps.fees_finance.services import expense_category_options
 from apps.transport.maintenance import services
 from apps.transport.maintenance.filters import VehicleMaintenanceFilterSet
 from apps.transport.maintenance.serializers import (
@@ -20,7 +19,11 @@ from apps.transport.maintenance.serializers import (
 )
 from apps.transport.models import VehicleMaintenance
 from apps.transport.scope import MAINTENANCE_UPDATE, MAINTENANCE_VIEW, assert_row_in_reach
-from apps.transport.settings.serializers import TransportExpenseCategorySerializer
+from apps.transport.settings.serializers import (
+    TransportExpenseCategoryListSerializer,
+    TransportExpenseCategorySerializer,
+)
+from apps.transport.settings.viewset import expense_categories_response
 from apps.transport.views import FEATURE, STAFF_PERMISSIONS
 from core.api.pagination import PageNumberPagination
 from core.api.viewsets import ActionResponse, TenantScopedViewSetMixin
@@ -204,8 +207,7 @@ class MaintenanceExpenseCategoriesView(TenantScopedViewSetMixin, APIView):
 
     @extend_schema(
         summary="List the expense categories a maintenance cost can be filed under",
-        responses={200: TransportExpenseCategorySerializer(many=True)},
+        responses={200: TransportExpenseCategoryListSerializer},
     )
     def get(self, request: Request) -> Response:
-        categories = expense_category_options()
-        return ActionResponse.ok(TransportExpenseCategorySerializer(categories, many=True).data)
+        return expense_categories_response(request)

@@ -692,6 +692,18 @@ tables, staff leave _policy_ and accrual do not exist yet.
 - **Period on old invoices.** Migration `0016` fills `period_start` and `period_end` from the label of invoices a run created. An invoice entered by hand, or one named after a term that has since been renamed, has none.
 - **Route order.** `config/api_v1.py` includes this module before student-management, whose `students/{pk}` route would otherwise take `students/{id}:invoice-charges`.
 
+### Built (staff dashboard: student charges)
+
+**`/fees/charges`** ("Student charges", `apps/dashboard/src/features/fees/charges/`) opens to a holder of `fees.charge.view`.
+
+- **The list** opens on pending charges, latest month first, and can show any status or all of them. A covered charge is labelled, says that another charge pays for the month, and has no button.
+- **Waive** (`fees.charge.waive`) shows on a pending charge and asks for a reason.
+- **Bill now** (`fees.invoice.create`) issues one invoice for the chosen month, not for one row, plus earlier invoiced months that missed a charge (none while the school has set no first month to bill). An earlier month that was never invoiced is left out and needs its own Bill now. The dialog says so. One `Idempotency-Key` covers double clicks and retries.
+  - The button above the list picks any student and session, because the server raises charges as it bills: a leaver may have no row yet. It also needs `students.student.view` and `school.academic-session.view`.
+  - When there is nothing to bill for the month, no invoice is issued and the screen names the month.
+- `finance_staff` hold `fees.invoice.create` but not `fees.charge.view`, so they do not have this screen.
+- **Tests.** Jest `features/fees/__tests__/charges.test.tsx`; mocked `e2e/tests/dashboard/fees-charges.spec.ts`.
+
 ### Built (AI gateway: AI-FEE-02)
 
 | Area | State |

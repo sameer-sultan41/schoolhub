@@ -18,7 +18,7 @@ export interface FormTextFieldProps<TFieldValues extends FieldValues> {
   label: string;
   maxLength?: number;
   description?: string;
-  type?: "text" | "email" | "tel" | "date" | "time" | "datetime-local";
+  type?: "text" | "email" | "tel" | "date" | "month" | "time" | "datetime-local";
   placeholder?: string;
   disabled?: boolean;
   /** Shown and still submitted, but not editable: a `disabled` field drops its value. */

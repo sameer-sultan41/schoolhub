@@ -18,7 +18,7 @@ export interface DeleteTransportDialogProps {
   remove: () => Promise<unknown>;
 }
 
-/** Confirms deleting a route or a stop. A refusal shows inline and the dialog stays open. Mounted
+/** Confirms deleting a route, a stop or a ride. A refusal shows inline and the dialog stays open. Mounted
  * only while open. */
 export function DeleteTransportDialog({
   open,
@@ -41,6 +41,8 @@ export function DeleteTransportDialog({
     },
     fallbackMessage: tCommon("submitFailed"),
     describeError: transportRefusal,
+    // Already gone, or in use by now: the list is out of date.
+    onError: invalidate,
   });
 
   return (

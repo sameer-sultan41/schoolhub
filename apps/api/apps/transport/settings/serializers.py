@@ -58,3 +58,16 @@ class TransportExpenseCategorySerializer(serializers.Serializer):
     id = serializers.UUIDField(read_only=True)
     code = serializers.CharField(read_only=True)
     name = serializers.CharField(read_only=True)
+
+
+class TransportExpenseCategoryMetaSerializer(serializers.Serializer):
+    finance_enabled = serializers.BooleanField(
+        help_text="False: finance is off. True with an empty list: it has no active category."
+    )
+
+
+class TransportExpenseCategoryListSerializer(serializers.Serializer):
+    """The documented envelope of both expense category lists; the view builds it itself."""
+
+    data = TransportExpenseCategorySerializer(many=True)
+    meta = TransportExpenseCategoryMetaSerializer()

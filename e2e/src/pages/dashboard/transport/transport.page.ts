@@ -49,6 +49,22 @@ export class TransportDriversPage extends TransportPage {
   }
 }
 
+/** `/transport/assignments`: who rides on which route, and the requests to decide. */
+export class TransportRidersPage extends TransportPage {
+  readonly path = "/transport/assignments";
+
+  /** The approver's queue above the list. */
+  get queue(): Locator {
+    return this.page.getByRole("region", { name: "Requests to approve" });
+  }
+
+  /** Picks a student in the assign dialog's search popover. */
+  async pickStudent(name: string): Promise<void> {
+    await this.button("Student Choose a student").click();
+    await this.page.getByRole("button", { name }).last().click();
+  }
+}
+
 /** `/transport/routes` and one route's page: its cover, crew and stops. */
 export class TransportRoutesPage extends TransportPage {
   readonly path = "/transport/routes";
@@ -63,5 +79,37 @@ export class TransportRoutesPage extends TransportPage {
 
   stop(name: string): Locator {
     return this.page.getByRole("listitem", { name, exact: true });
+  }
+}
+
+/** `/transport/maintenance`: the work planned and done on each vehicle. */
+export class TransportMaintenancePage extends TransportPage {
+  readonly path = "/transport/maintenance";
+}
+
+/** `/transport/reports`: four reports, each run and exported from its own tab. */
+export class TransportReportsPage extends TransportPage {
+  readonly path = "/transport/reports";
+
+  kindTab(name: string): Locator {
+    return this.page.getByRole("tab", { name, exact: true });
+  }
+
+  table(report: string): Locator {
+    return this.page.getByRole("table", { name: `${report} report` });
+  }
+}
+
+/** `/transport/my-route`: a driver's or attendant's own riders today. Opened through
+ * `/transport`, which sends a crew member there. */
+export class TransportMyRoutePage extends TransportPage {
+  readonly path = "/transport";
+
+  route(name: string): Locator {
+    return this.page.getByRole("region", { name, exact: true });
+  }
+
+  get riders(): Locator {
+    return this.page.getByRole("list", { name: "Riders" }).getByRole("listitem");
   }
 }

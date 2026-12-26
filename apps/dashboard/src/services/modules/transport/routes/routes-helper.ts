@@ -7,10 +7,12 @@ import {
 } from "@/services/modules/transport/drivers/drivers-constant";
 import { blankToNull, enumFilter } from "@/services/shared/transport";
 import {
+  AFTERNOON_STARTS_AT,
   ALLOCATE_ERROR_FIELDS,
   DEFAULT_ROUTE_SHIFT,
   ROUTE_SHIFTS,
   ROUTES_QUERY_FIELDS,
+  TRIPS_OF_SHIFT,
 } from "./routes-constant";
 import type {
   AllocateRouteInput,
@@ -18,10 +20,22 @@ import type {
   RouteRecord,
   RoutesQuery,
   RouteUpdateInput,
+  TripShift,
 } from "./routes-type";
 import type { AllocateRouteFormValues, RouteFormValues } from "./routes.schema";
 
 /** The routes module's pure helpers. */
+
+/** The runs a route makes in a day. */
+export const tripsOf = (route: Pick<RouteRecord, "shift">): readonly TripShift[] =>
+  TRIPS_OF_SHIFT[route.shift ?? DEFAULT_ROUTE_SHIFT];
+
+/** The run to show first at `hour`: the next one, or the only one the route makes. */
+export function tripAt(route: Pick<RouteRecord, "shift">, hour: number): TripShift {
+  const trip = hour < AFTERNOON_STARTS_AT ? "morning" : "afternoon";
+  const trips = tripsOf(route);
+  return trips.includes(trip) ? trip : (trips[0] ?? trip);
+}
 
 /** The list's query string: only the filters given are sent. */
 export function toRoutesQueryParams(query: RoutesQuery): QueryParams {

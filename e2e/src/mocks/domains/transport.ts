@@ -22,7 +22,7 @@ const bodyOf = (request: MockRequest) => (request.json() as Record<string, unkno
 const sharedRefusal = () => fail(403, TRANSPORT_MESSAGES.sharedRecord);
 const gone = () => fail(404, "Not found.");
 
-interface ListRules<T> {
+export interface ListRules<T> {
   /** Query parameter to column: equality, or "on or before" for a `__lte` one (null never is). */
   filters: Record<string, keyof T>;
   /** The columns `?search=` reads; every word must be in one of them. */
@@ -74,7 +74,7 @@ const ROUTE_LIST: ListRules<RouteRecord> = {
 
 /** One page of `rows` as the viewset filters, searches and orders them. A parameter the API does
  * not have is a harness error: Django would ignore it and hide the mistake. */
-function listPage<T>(rows: readonly T[], params: URLSearchParams, rules: ListRules<T>) {
+export function listPage<T>(rows: readonly T[], params: URLSearchParams, rules: ListRules<T>) {
   const unknown = [...params.keys()].find(
     (key) => !PAGE_PARAMS.includes(key) && !(key in rules.filters),
   );
@@ -106,7 +106,7 @@ function listPage<T>(rows: readonly T[], params: URLSearchParams, rules: ListRul
 
 /**
  * The fleet and routes: `/vehicles` (with `:retire`), `/drivers`, `/routes` (with `:allocate` and
- * `:reorder-stops`) and a route's stops, over one store. It also serves the two named `/campuses`.
+ * `:reorder-stops`), a route's stops, its manifest and `:report-delay`, over one store. It also serves the two named `/campuses`.
  * Whether the server agrees is the Django suite's job (`apps/transport/`).
  */
 export function transportModule(store: TransportStore): MockModule {
@@ -253,7 +253,38 @@ function routeRoutes(store: TransportStore): MockModule {
     return ok(store.stopsOf(route.id));
   }
 
+  /** The refusal of a run the route does not make. */
+  const otherShift = (route: RouteRecord, shift: unknown) =>
+    route.shift === "both" || route.shift === shift
+      ? undefined
+      : refusal("shift", `This route does not run in the ${String(shift)}.`);
+
+  function reportDelay(route: RouteRecord, request: MockRequest) {
+    if (!request.headers["idempotency-key"]) return fieldError("idempotency_key", REQUIRED);
+    if (route.status !== "active") return refusal("non_field", TRANSPORT_MESSAGES.inactiveRoute);
+    const refused = otherShift(route, bodyOf(request)["shift"]);
+    return refused ?? ok({ riders: store.manifests[route.id]?.length ?? 0 });
+  }
+
   return (api) => {
+    api.get("/routes/:id/manifest", ({ params, searchParams }) => {
+      const route = find(params["id"]);
+      if (!route) return gone();
+      const shift = searchParams.get("shift");
+      const refused = otherShift(route, shift);
+      if (refused) return refused;
+      if (searchParams.get("format") === "pdf") {
+        const body = "%PDF-1.4 e2e manifest";
+        return { status: 200, body, headers: { "content-type": "application/pdf" } };
+      }
+      return ok({
+        route_id: route.id,
+        route_name: route.name,
+        date: new Date().toISOString().slice(0, 10),
+        shift,
+        riders: store.manifests[route.id] ?? [],
+      });
+    });
     api.get("/routes", ({ searchParams }) =>
       listPage(store.readableRoutes(), searchParams, ROUTE_LIST),
     );
@@ -270,6 +301,7 @@ function routeRoutes(store: TransportStore): MockModule {
       const { id, action } = colonAction(request.params["action"]);
       const route = find(id);
       if (!route) return gone();
+      if (action === "report-delay") return reportDelay(route, request);
       if (store.refusesShared(route)) return sharedRefusal();
       if (action === "allocate") return allocate(route, bodyOf(request));
       if (action === "reorder-stops") return reorder(route, bodyOf(request));

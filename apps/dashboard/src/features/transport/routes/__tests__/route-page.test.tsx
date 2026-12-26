@@ -114,8 +114,24 @@ describe("route page", () => {
 
     expect(screen.getByRole("heading", { level: 1, name: "Gulberg" })).toBeInTheDocument();
     expect(screen.getByText("Driver on leave")).toBeInTheDocument();
+    expect(screen.getByText("12 of 40")).toBeInTheDocument();
     expect(shownOrder()).toEqual(["Main Market", "Liberty"]);
-    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual([
+      "Riders PDF: Morning",
+      "Riders PDF: Afternoon",
+    ]);
+  });
+
+  it.each([
+    ["on an active route", "active", 1],
+    ["not on an inactive one", "inactive", 0],
+  ] as const)("offers Report delay to a holder of its key, %s", async (_case, status, count) => {
+    stubTransport(URL_PATH, "transport.route.view", "transport.trip-alert.create");
+    fetchRoute.mockResolvedValue(routeRecord({ status }));
+    await renderPage();
+
+    await screen.findByRole("button", { name: "Riders PDF: Morning" });
+    expect(screen.queryAllByRole("button", { name: "Report delay" })).toHaveLength(count);
   });
 
   it("says when the route has no stop, and when the stops fail", async () => {
