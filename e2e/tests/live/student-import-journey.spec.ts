@@ -12,6 +12,7 @@ import { awaitJobResult, LIVE_JOB_TIMEOUT_MS } from "@/lib/live-jobs";
 import {
   buildImportFile,
   guardianIdsOf,
+  importStudents,
   seedImportPlacement,
   studentsNamed,
 } from "@/lib/live-student-import";
@@ -31,7 +32,7 @@ import {
  * every screen after it is reached by a click. The API side uses the worker's cached sessions
  * (the admin's and the accountant's).
  *
- * Waits: four background jobs (check, import, check again, invoices), each given
+ * Waits: five background jobs (check, import, check again, import again, invoices), each given
  * `LIVE_JOB_TIMEOUT_MS`.
  */
 test.use({ storageState: { cookies: [], origins: [] } });
@@ -44,7 +45,7 @@ test("an imported student is on the register and in an invoice run", async ({
   attendanceRegisterPage,
   liveApiClient,
 }) => {
-  test.setTimeout(4 * LIVE_JOB_TIMEOUT_MS + SETUP_MARGIN_MS);
+  test.setTimeout(5 * LIVE_JOB_TIMEOUT_MS + SETUP_MARGIN_MS);
   const jobWait = { timeout: LIVE_JOB_TIMEOUT_MS };
   const session = await todaysSession(liveApiClient);
   const placement = await seedImportPlacement(liveApiClient);
@@ -107,9 +108,19 @@ test("an imported student is on the register and in an invoice run", async ({
     await studentsPage.importSubmit.click();
     await expect(dialog.getByText("3 skipped")).toBeVisible(jobWait);
     await expect(dialog.getByText("0 ready to import")).toBeVisible();
+    await expect(dialog.getByText("1 with problems")).toBeVisible();
     await expect(studentsPage.importConfirm).toHaveCount(0);
     await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
+
+    // The screen offers no second import, so send it to the API as another client could.
+    const jobId = await importStudents(liveApiClient, upload.file, session.id);
+    expect(await awaitJobResult(liveApiClient, jobId)).toMatchObject({
+      succeeded: 0,
+      skipped: 3,
+      failed: 1,
+    });
+    expect(await studentsNamed(liveApiClient, upload.familyName)).toHaveLength(3);
   });
 
   await test.step("they are on today's register", async () => {

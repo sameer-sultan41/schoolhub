@@ -123,6 +123,20 @@ export async function studentsNamed(
   return listed.data;
 }
 
+/** Imports `file` without checking it first, and returns the job's id. */
+export async function importStudents(
+  client: ApiClient,
+  file: ImportFile["file"],
+  sessionId: string,
+): Promise<string> {
+  const body = new FormData();
+  body.append("file", new File([new Uint8Array(file.buffer)], file.name, { type: file.mimeType }));
+  body.append("mode", "save");
+  body.append("academic_session_id", sessionId);
+  const accepted = await client.post<{ job_id: string }>("/student-imports", body);
+  return accepted.data.job_id;
+}
+
 /** The ids of a student's guardians. */
 export async function guardianIdsOf(client: ApiClient, studentId: string): Promise<string[]> {
   const links = await client.get<{ guardian_id: string }[]>(`/students/${studentId}/guardians`);
