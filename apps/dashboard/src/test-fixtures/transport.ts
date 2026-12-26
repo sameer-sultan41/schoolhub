@@ -106,5 +106,11 @@ export function routeStop(
 }
 
 export function transportSettings(overrides: Partial<TransportSettings> = {}): TransportSettings {
-  return { part_month: "daily", require_approval: false, fee_head_id: null, ...overrides };
+  return {
+    part_month: "daily",
+    require_approval: false,
+    fee_head_id: null,
+    billing_starts_on: null,
+    ...overrides,
+  };
 }

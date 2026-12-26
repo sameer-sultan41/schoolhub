@@ -40,7 +40,9 @@ def any_campus(campus_id) -> None:
     """These tests are about seats, not reach."""
 
 
-class SeatRaceTests(TransactionTestCase):
+class RaceTestCase(TransactionTestCase):
+    """One bus with one seat, and two connections."""
+
     def setUp(self) -> None:
         super().setUp()
         self.tenant = TenantFactory()
@@ -115,6 +117,8 @@ class SeatRaceTests(TransactionTestCase):
         with tenant_atomic(self.tenant.id):
             return StudentTransportAssignment.objects.alive().count()
 
+
+class SeatRaceTests(RaceTestCase):
     def test_last_seat_race_admits_one(self) -> None:
         outcome = self.race(self.assign(self.student()), self.assign(self.student()))
 

@@ -30788,6 +30788,95 @@ paths:
                   $ref: '#/components/schemas/StudentAttendance'
           description: The marked rows, plus `meta.marked`/`meta.updated`/`meta.alerts_queued`
             counts.
+  /api/v1/student-charges:
+    get:
+      operationId: student_charges_list
+      description: '`/student-charges`: what other modules charge students by the
+        month (ADR-0052).'
+      parameters:
+      - name: cursor
+        required: false
+        in: query
+        description: The pagination cursor value.
+        schema:
+          type: string
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: source_module
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+      - in: query
+        name: student_id
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - student-charges
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedStudentChargeList'
+          description: ''
+  /api/v1/student-charges/{id}:waive:
+    post:
+      operationId: student_charges_:waive_create
+      description: '`POST /student-charges/{id}:waive` — forgive a pending charge
+        for good.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - student-charges
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Waive'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Waive'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Waive'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudentCharge'
+          description: ''
   /api/v1/student-documents/{id}:
     get:
       operationId: student_documents_retrieve
@@ -32430,6 +32519,43 @@ paths:
           description: ''
         '409':
           description: portal_disabled, email_in_use, not_eligible or already_active
+  /api/v1/students/{id}:invoice-charges:
+    post:
+      operationId: students_:invoice_charges_create
+      description: ⚿ `POST /students/{id}:invoice-charges` — for a leaver, or after
+        the last run.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - students
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvoiceStudentCharges'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/InvoiceStudentCharges'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/InvoiceStudentCharges'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          description: 'Nothing is owed: `data` is null.'
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FeeInvoice'
+          description: ''
   /api/v1/students/{id}:withdraw:
     post:
       operationId: students_:withdraw_create
@@ -42611,8 +42737,8 @@ components:
           format: uuid
           readOnly: true
           nullable: true
-          description: The fee_schedules or fines row per source_type. Null for an
-            adjustment.
+          description: The fee_schedules, fines or student_charges row per source_type.
+            Null for an adjustment.
       required:
       - amount
       - description
@@ -42627,11 +42753,13 @@ components:
       enum:
       - schedule
       - fine
+      - charge
       - adjustment
       type: string
       description: |-
         * `schedule` - Fee schedule
         * `fine` - Fine
+        * `charge` - Student charge
         * `adjustment` - Adjustment
     FeeInvoiceStatusEnum:
       enum:
@@ -45244,6 +45372,20 @@ components:
           items:
             type: string
             format: uuid
+    InvoiceStudentCharges:
+      type: object
+      description: '`POST /students/{id}:invoice-charges`.'
+      properties:
+        academic_session:
+          type: string
+          format: uuid
+        through:
+          type: string
+          format: date
+          description: Any day in the last month to bill.
+      required:
+      - academic_session
+      - through
     IssuanceExport:
       type: object
       description: A report with no filters.
@@ -51545,6 +51687,27 @@ components:
                   nullable: true
                 page_size:
                   type: integer
+    PaginatedStudentChargeList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/StudentCharge'
+        meta:
+          type: object
+          properties:
+            pagination:
+              type: object
+              properties:
+                next_cursor:
+                  type: string
+                  nullable: true
+                previous_cursor:
+                  type: string
+                  nullable: true
+                page_size:
+                  type: integer
     PaginatedStudentDocumentList:
       type: object
       properties:
@@ -56330,6 +56493,12 @@ components:
           type: string
           format: uuid
           nullable: true
+        billing_starts_on:
+          type: string
+          format: date
+          nullable: true
+          description: Any day of the first month to bill. Set to the current month
+            when a fee head is first set; it can be moved but not removed.
     PatchedUpdateFine:
       type: object
       properties:
@@ -64130,6 +64299,122 @@ components:
       - student_id
       - student_name
       - updated_at
+    StudentCharge:
+      type: object
+      description: A month's charge another module raised; it changes only through
+        `:waive` and invoicing.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        student:
+          type: string
+          format: uuid
+          readOnly: true
+        student_name:
+          type: string
+          readOnly: true
+        academic_session:
+          type: string
+          format: uuid
+          readOnly: true
+        fee_head:
+          type: string
+          format: uuid
+          readOnly: true
+        fee_head_code:
+          type: string
+          readOnly: true
+        description:
+          type: string
+          readOnly: true
+          description: The invoice line's text.
+        unit_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          readOnly: true
+          description: The full-month price when it was raised.
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          readOnly: true
+          description: What is billed. Zero when covered.
+        period_start:
+          type: string
+          format: date
+          readOnly: true
+          description: First day of the month charged.
+        period_end:
+          type: string
+          format: date
+          readOnly: true
+          description: Last day charged, in the same month.
+        source_module:
+          type: string
+          readOnly: true
+          description: Module that raised this, e.g. `transport`.
+        source_reference:
+          type: string
+          format: uuid
+          readOnly: true
+          description: Id of the originating record in that module.
+        status:
+          allOf:
+          - $ref: '#/components/schemas/StudentChargeStatusEnum'
+          readOnly: true
+        waived_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        waived_reason:
+          type: string
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - academic_session
+      - amount
+      - created_at
+      - description
+      - fee_head
+      - fee_head_code
+      - id
+      - period_end
+      - period_start
+      - source_module
+      - source_reference
+      - status
+      - student
+      - student_name
+      - unit_amount
+      - updated_at
+      - waived_by
+      - waived_reason
+    StudentChargeStatusEnum:
+      enum:
+      - pending
+      - invoiced
+      - canceled
+      - waived
+      - covered
+      type: string
+      description: |-
+        * `pending` - Pending
+        * `invoiced` - Invoiced
+        * `canceled` - Canceled
+        * `waived` - Waived
+        * `covered` - Covered by another charge
     StudentDocument:
       type: object
       properties:
@@ -66553,7 +66838,15 @@ components:
           nullable: true
           description: 'The fee head transport is billed under. Null: riders are not
             billed.'
+        billing_starts_on:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+          description: First of the first month riders are billed for. Null until
+            a fee head is first set.
       required:
+      - billing_starts_on
       - fee_head_id
       - part_month
       - require_approval

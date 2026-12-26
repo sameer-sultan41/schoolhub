@@ -8,9 +8,13 @@ class TransportConfig(AppConfig):
     verbose_name = "Transport"
 
     def ready(self) -> None:
+        from apps.fees_finance.charge_sources import register_charge_source
         from apps.student_management import exit_hooks
         from apps.transport.assignments.exit import end_on_exit
+        from apps.transport.charges import bills_riders, raise_transport_charges
 
         # Student-management asks through its registry and never imports this app (ADR-0013).
         # No clearance check: a rider owes nothing back, and unpaid fees are finance's blocker.
         exit_hooks.register_exit_handler(end_on_exit)
+        # Finance asks for riders' charges on every invoice run (ADR-0052).
+        register_charge_source(raise_transport_charges, applies=bills_riders)

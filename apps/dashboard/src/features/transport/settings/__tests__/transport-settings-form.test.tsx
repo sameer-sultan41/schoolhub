@@ -101,11 +101,13 @@ describe("transport settings", () => {
     const { queryClient } = await renderTransportWithClient(<TransportSettingsForm />);
     expect(await approval()).not.toBeChecked();
 
-    fetchSettings.mockResolvedValue({
-      part_month: "full_month",
-      require_approval: true,
-      fee_head_id: FEE_HEAD_ID,
-    });
+    fetchSettings.mockResolvedValue(
+      transportSettings({
+        part_month: "full_month",
+        require_approval: true,
+        fee_head_id: FEE_HEAD_ID,
+      }),
+    );
     await refetchAll(queryClient);
 
     await waitFor(() => {

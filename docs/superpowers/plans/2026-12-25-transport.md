@@ -33,8 +33,8 @@ Transport has not started: no app, plan or branch. Everything it reads (students
 | 1 | Billing | Transport is a line on the normal invoice, through a finance-owned `student_charges` table. This is the "pending invoice item" pattern Stripe uses. Recorded in ADR-0052. |
 | 2 | Part months | Per-school setting `part_month`: `daily` (default, same day-count rule as tuition's `proration_factor`) or `full_month`. Published school policies differ, so it cannot be fixed in code. |
 | 3 | When charges are made | Inside `generate_invoices`, in its transaction, for the students that run will bill. A term run raises one charge per calendar month in its window. There is no transport billing cron. |
-| 4 | Assigned after the month was invoiced | The next run also bills that earlier month, only if the student's live invoice for it was created **before the ride became active** (`activated_at`: the approval time, else the creation time). Setting a missing fee later never back-bills. |
-| 5 | Route change mid-month | A student-month is never billed above what its rides add up to. New charge = `min(this ride's amount, max(total owed − live charges for that month, 0))`. Already charged rides use the rate stored on the charge. |
+| 4 | Assigned after the month was invoiced | The next run also bills that earlier month, only if the student's live invoice for it was created **before the ride became active** (`activated_at`: the approval time, else the creation time). Setting a missing fee later never back-bills. **Amended (PR review):** the invoice of any later month counts too, because its run looked at the earlier month again. **Amended (money review):** no month before the setting `billing_starts_on` is charged, by any route. It is set to the current month when the fee head is first set, and a settings editor can move it. While it is null (a head chosen before the setting existed) a run bills only its own months. A charge released by a cancelled invoice is still due, whatever was invoiced since. |
+| 5 | Route change mid-month | A student-month is never billed above what its rides add up to. New charge = `min(this ride's amount, max(total owed − live charges for that month, 0))`. Already charged rides use the rate stored on the charge. **Amended (money review):** one pure function, `settle_month`, decides the month. The last uncharged ride takes all that is left, `max(total owed − charged, 0)`. A ride another charge already pays for is stored as `covered`, at zero. A ride with no charge that a newer invoice saw had no price then, and is left out. |
 | 6 | Stopped after invoicing | No automatic credit (invoice lines cannot be negative). The reconciliation report shows the over-billed amount. Automatic credit is deferred. |
 | 6a | Waive, and bill now | Finance gets `:waive` for a pending charge (reason required; a waived charge is never raised again). It also gets `:invoice-charges`, which bills one student's charges at once on an invoice with no fee structure. That is how a leaver, or a rider added after the session's last run, is billed. |
 | 7 | Price | Pickup stop `fee_amount`, else route `default_fee_amount`, read when the charge is raised and stored on it. Both amounts are **per month**. No price means no charge, and the report says so. |
@@ -113,7 +113,7 @@ If #231 or #234 is still open when its PR starts, stop and tell the user. Do not
 - Docs: this plan; `docs/project-status.md` (transport row; also remove admissions' stale "once its stacked PRs merge")
 
 **Interfaces — produces:**
-- `transport_settings() -> TransportSettings` (frozen dataclass: `part_month: PartMonth`, `require_approval: bool`, `fee_head_id: UUID | None`)
+- `transport_settings() -> TransportSettings` (frozen dataclass: `part_month: PartMonth`, `require_approval: bool`, `fee_head_id: UUID | None`, `billing_starts_on: date | None`)
 - `update_transport_settings(*, tenant_id, changes: dict, actor_id) -> TransportSettings`, using `lock_settings_row`; copy the shape of `hr_leave/settings/services.py:150`
 - `GET/PATCH /transport-settings`: read `transport.settings.view`, write `transport.settings.update` (both `transport_manager`, `school_admin`)
 - `GET /transport-settings/fee-heads`, key `transport.settings.view`: active transport heads from a new `fees_finance.services.fee_heads_in_category(category) -> list[FeeHeadOption]`, because the manager cannot read `/fee-heads`
@@ -329,7 +329,8 @@ class Ride:
 
 def month_amounts(rides: Sequence[Ride], *, window: tuple[date, date],
                   part_month: PartMonth) -> dict[UUID, Decimal]: ...
-def new_charge(*, ride_amount: Decimal, month_owed: Decimal, month_charged: Decimal) -> Decimal: ...
+def settle_month(rides: Sequence[MonthRide], *, window: tuple[date, date], part_month: PartMonth,
+                 charged_to_removed: Decimal = ZERO) -> dict[UUID, NewCharge]: ...
 ```
 
 `window` is the calendar month clamped to the session. `daily` is `rate × days ridden ÷ days in window`, both ends inclusive. `full_month` charges the earliest-starting ride in the window its full rate and every other ride zero.
@@ -340,7 +341,7 @@ def new_charge(*, ride_amount: Decimal, month_owed: Decimal, month_charged: Deci
   - Two rides, 1–10 at 3000.00 and 11–30 at 6000.00 → 1000.00 and 4000.00.
   - The same two rides under `full_month` → 3000.00 and 0.00.
   - A session starting on the 15th, ridden throughout → the full rate.
-  - `new_charge(4000, 5000, 3000)` → 2000.00; `new_charge(1000, 2000, 3000)` → 0.00.
+  - `settle_month`: owed 1000 + 4000 with 3000 charged → 2000.00; every short sequence keeps the rules in ADR-0052.
 - [ ] Implement, GREEN, commit.
 
 ### Task D2: `student_charges` and the invoice hook
@@ -356,8 +357,8 @@ def new_charge(*, ride_amount: Decimal, month_owed: Decimal, month_charged: Deci
 ```python
 class StudentCharge(TenantOwnedModel):
     # student, academic_session, fee_head (FKs, PROTECT); description
-    # unit_amount (full-month price), amount > 0; period_start (first of month), period_end
-    # source_module, source_reference; status: pending | invoiced | canceled | waived; waived_by, waived_reason
+    # unit_amount (full-month price), amount > 0 (0 when covered); period_start (first of month), period_end
+    # source_module, source_reference; status: pending | invoiced | canceled | waived | covered; waived_by, waived_reason, fixed_discount_given
     # unique (tenant, source_module, source_reference, period_start) where live and not canceled
 
 # charge_sources.py
@@ -369,7 +370,7 @@ class ChargeRun:
     student_ids: tuple[UUID, ...]
     window: tuple[date, date]
     actor_id: UUID | None
-def register_charge_source(fn: ChargeSource) -> None: ...
+def register_charge_source(fn: ChargeSource, *, applies: Callable[[UUID], bool] = ...) -> None: ...
 
 # services.py
 def raise_student_charge(*, tenant_id, student_id, academic_session_id, fee_head_id, description,
@@ -387,7 +388,7 @@ def charges_for_source(*, source_module, source_references) -> QuerySet[StudentC
    Otherwise lock the assignment rows being charged, so `:end` and delete wait for the run.
 2. Months are those in the window, plus earlier ones allowed by decision 4.
 3. Recompute existing pending charges, and cancel one that now owes zero.
-4. Raise the rest through `new_charge`. Return every confirmed id.
+4. Raise the rest through `settle_month`. Return every confirmed id.
 
 - `build_draft(..., charges: list)` appends charge lines before `apply_grants`, with `source_type = InvoiceLineSource.CHARGE`.
 - `cancel_invoice` returns its charges to `pending`.
