@@ -226,8 +226,11 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md).
 **A leaving teacher's lessons (`clearance.py`).** Reassigning a subject does not change published lessons,
 so the timetable has its own check: a current published slot in the person's name, in a session that is
 not closed or archived, refuses the exit with 422 and `DELETE /staff/{id}` with 409. The message gives
-the number of weekly lessons and up to five sections. Publishing a draft with another teacher in those
-cells clears it. Drafts do not count, and the check is skipped while `module.timetable` is off.
+the number of weekly lessons and up to five sections. Publishing a draft with another teacher, or with
+none, in those cells clears it; a new teacher needs their allocation first. The check is skipped while
+`module.timetable` is off. Drafts do not count, because the conflict engine reports a teacher who has left
+or was deleted as the hard conflict `teacher_has_left`, with or without a subject, so they cannot be
+published.
 
 **File-per-action layout refactor.** `apps/timetable` restructured from
 shared `views.py`/`services.py`/`serializers.py`/`filters.py` files into one

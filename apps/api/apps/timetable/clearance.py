@@ -18,7 +18,7 @@ MAX_SECTIONS_NAMED = 5
 
 
 def staff_clearance(staff: Staff) -> list[str]:
-    """Drafts are left out: nobody is taught from them, and a publish checks them."""
+    """Drafts are left out: a publish refuses a teacher who has left (`teacher_has_left`)."""
     if not is_feature_enabled(FEATURE, tenant_id=staff.tenant_id):
         return []
     sections = list(
@@ -41,5 +41,5 @@ def staff_clearance(staff: Staff) -> list[str]:
     verb = "weekly lesson is" if lessons == 1 else "weekly lessons are"
     return [
         f"{lessons} {verb} still in their name on the published timetable, for {named}{more}. "
-        "Each must be given to another teacher and published first."
+        "Publish each with another teacher, or with none, first."
     ]

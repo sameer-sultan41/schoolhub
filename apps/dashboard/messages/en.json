@@ -2441,6 +2441,7 @@
         "teacher_double_booked": "This teacher is already teaching in this period.",
         "room_double_booked": "This room is already in use in this period.",
         "teacher_not_allocated": "This teacher has no allocation for this section and subject. Allocate them in academics first.",
+        "teacher_has_left": "This teacher has left the school. Choose another teacher, or none.",
         "period_is_break": "This period is a break and cannot be scheduled.",
         "period_wrong_campus": "This period belongs to a different campus than the section.",
         "period_not_on_weekday": "This period does not run on that weekday.",

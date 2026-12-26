@@ -102,7 +102,7 @@ def collect_scope(*, session, section=None) -> Scope:
         list(
             TimetableSlot.objects.alive()
             .filter(academic_session=session, effective_to__isnull=True)
-            .select_related("period")
+            .select_related("period", "staff")
         )
     )
 
@@ -183,6 +183,7 @@ def detect_conflicts(*, session, section=None, thresholds: Thresholds | None = N
     findings: list[Conflict] = []
     findings.extend(_double_bookings(scope))
     findings.extend(_unallocated_teachers(scope))
+    findings.extend(_teachers_who_left(scope))
     findings.extend(_break_and_campus_mismatches(scope))
     findings.extend(_room_over_capacity(scope))
     findings.extend(_subject_repeated_in_a_day(scope, limits))
@@ -275,6 +276,35 @@ def _unallocated_teachers(scope: Scope) -> list[Conflict]:
             ),
         )
         for slots in missing.values()
+    ]
+
+
+def _teachers_who_left(scope: Scope) -> list[Conflict]:
+    """Hard: a staff exit leaves drafts alone, so publish must not bring the leaver back.
+
+    One finding per teacher, whether or not the cell has a subject.
+    """
+    from apps.staff_management.models import EXITED_EMPLOYMENT_STATUSES
+
+    left: dict = defaultdict(list)
+    for slot in scope.slots:
+        teacher = slot.staff
+        if teacher is None:
+            continue
+        if (
+            teacher.deleted_at is not None
+            or teacher.employment_status in EXITED_EMPLOYMENT_STATUSES
+        ):
+            left[teacher.pk].append(slot)
+
+    return [
+        Conflict(
+            type="teacher_has_left",
+            severity="hard",
+            slot_ids=sorted(str(s.pk) for s in slots),
+            message="This teacher has left the school. Choose another teacher, or none.",
+        )
+        for slots in left.values()
     ]
 
 

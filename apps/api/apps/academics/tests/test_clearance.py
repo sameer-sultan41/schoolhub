@@ -80,8 +80,12 @@ class StaffClearanceTests(AcademicsAPITestCase):
             "Each must be given to another teacher or ended first."
         )
 
-    def test_a_co_teacher_and_next_session_block_too(self) -> None:
+    def test_a_co_teachers_allocation_blocks_too(self) -> None:
         self.allocate(is_primary=False)
+
+        self.assertEqual(self.leave().status_code, 422)
+
+    def test_an_allocation_in_the_next_session_blocks_too(self) -> None:
         self.allocate(academic_session=self.next_session, section=self.next_section)
 
         self.assertEqual(self.leave().status_code, 422)

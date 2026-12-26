@@ -51,7 +51,7 @@ class StaffClearanceTests(TimetableAPITestCase):
             detail["issue"],
             "3 weekly lessons are still in their name on the published timetable, for "
             f"{grade} {first}, {grade} {second}. "
-            "Each must be given to another teacher and published first.",
+            "Publish each with another teacher, or with none, first.",
         )
         self.assertEqual(self.employment_status(), EmploymentStatus.ACTIVE)
 
