@@ -379,6 +379,7 @@ E2E_PRINCIPAL_PERMISSIONS = [
     "communication.notice.publish",
     # Admissions §4's decision approver. The drafter may not approve its own decision
     # (`DrafterCannotApprove`), so the live admissions journey approves as this identity.
+    "admissions.application.view",
     "admissions.decision.view",
     "admissions.decision.approve",
     # Certificates §4's approver. Nobody who prepared a document may approve it, so the live
