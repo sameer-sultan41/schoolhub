@@ -42,6 +42,7 @@ from apps.student_management.student_imports.columns import (
     Column,
 )
 from apps.student_management.student_imports.text import (
+    has_number,
     id_key,
     lost_digits,
     tidy,
@@ -61,6 +62,7 @@ DAMAGED_TEXT = (
 LOST_DIGITS = "Excel shortened this number. Format the column as text and type it again."
 BAD_PHONE = "Enter a phone number with at least 7 digits and no letters."
 TWO_PHONES = "Enter one phone number, with at most 15 digits."
+BAD_ADMISSION_NUMBER = "Enter the full number, or leave this cell blank to get one."
 BAD_ID = "Enter the full national ID, or leave this cell blank."
 UNKNOWN_HEADING = (
     "The import does not know this heading, so its column was ignored. Headings must match the "
@@ -170,7 +172,7 @@ def read_file(*, filename: str, data: bytes) -> list[dict[str, str]]:
         sheet_name=SHEET_NAME,
         max_rows=MAX_IMPORT_ROWS,
     )
-    # Excel saves formatted but empty rows to CSV as commas.
+    # A row with text only under a heading the import does not know is not a student.
     return [row for row in rows if any((row.get(name) or "").strip() for name in _BY_NAME)]
 
 
@@ -218,6 +220,7 @@ class RowReader:
         return values, cells.issues()
 
     def _read_student(self, cells: _Cells) -> dict[str, Any]:
+        cells.check_admission_number("admission_number")
         if gender := cells.text["gender"].lower():
             cells.text["gender"] = _GENDER_ALIASES.get(gender, gender)
         values = {name: cells.check(self._student, name) for name in _StudentColumns.Meta.fields}
@@ -347,6 +350,11 @@ class _Cells:
             self.refuse(column, BAD_PHONE)
         elif digits > MAX_PHONE_DIGITS:
             self.refuse(column, TWO_PHONES)
+
+    def check_admission_number(self, column: str) -> None:
+        number = self.take(column)
+        if number is not None and not has_number(number):
+            self.refuse(column, BAD_ADMISSION_NUMBER)
 
     def check_id(self, column: str) -> None:
         number = self.take(column)

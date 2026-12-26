@@ -1332,8 +1332,11 @@ not keep that ID. The next row with a different ID linked to the same person, so
 or not, depending on the row order. A national ID of `N/A` also counted as an ID, so everybody
 typed that way was one person.
 
+**Mistake (again, #294).** The fix covered national IDs only. `N/A` as an admission number was still
+saved, on a number that cannot be changed afterwards.
+
 **Check:** For any matching key, test the rows in every order (none, first, second), and test a
-filler value (`N/A`, `0`, `-`) shared by two different people.
+filler value (`N/A`, `0`, `-`) shared by two different people. Do so for every number column.
 
 ### L277. Look somebody up by the same values you save them with
 
@@ -1344,6 +1347,16 @@ filler value (`N/A`, `0`, `-`) shared by two different people.
 
 - **Mistake.** The student import screen (#305) offered "Import" when some check had finished and some file was chosen. A check that finished late could approve another file, a refetch could change the year between check and import, and the kept `File` still pointed at a document the clerk might edit.
 - **Check.** For any "check, then confirm" screen, store what was checked (a copy of the bytes, the answers, the job id) in one object and confirm that object only. Test a late answer from an unmounted screen and a refetch between the two steps.
+
+### L280. An assertion must fail when the thing it names is wrong
+
+**Mistake:** Three tests of the student import (#305, #307) passed with their behaviour broken. One
+picked a row by a text containing "section", then asserted the row contains "section". One checked
+the page for a raw error but not the mocked toast, where it would show. One used `not.toEqual` on a
+list, which an empty list also passes.
+
+**Check:** For each assertion, name the wrong value that would still pass: the text used to find the
+element, an output that is mocked, an empty list. Then assert the exact value.
 
 ## 4. Adding a lesson
 

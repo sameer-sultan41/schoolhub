@@ -67,6 +67,11 @@ class ParseCsvTests(SimpleTestCase):
         rows = parse_rows(filename="s.csv", data=b"first_name\nAmina\n\nBilal\n")
         self.assertEqual([r[ROW_NUMBER_KEY] for r in rows], ["2", "4"])
 
+    def test_csv_rows_of_only_commas_are_dropped_and_not_counted(self) -> None:
+        data = b"first_name,last_name\nAmina,Khan\n,\n , \nBilal,Khan\n"
+        rows = parse_rows(filename="s.csv", data=data, max_rows=2)
+        self.assertEqual([r[ROW_NUMBER_KEY] for r in rows], ["2", "5"])
+
     def test_non_utf8_csv_raises_a_readable_error(self) -> None:
         with self.assertRaisesMessage(ImportFileError, "CSV UTF-8"):
             parse_rows(filename="s.csv", data="first_name\nZoë\n".encode("cp1252"))
