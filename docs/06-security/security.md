@@ -18,6 +18,7 @@
 **Requirement:** All human and machine access authenticates via the central auth layer; no alternative login paths.
 **Implementation** (full detail: [`auth-and-rbac.md`](../02-architecture/auth-and-rbac.md) §1):
 - JWT access (15 min) + rotating refresh (30 days); refresh reuse revokes the whole token family (theft detection).
+  *As built ([ADR-0065](../decisions/0065-json-refresh-tokens-for-non-browser-clients.md)):* a reused token is refused; revoking its family is not built yet. A client that is not a browser carries its refresh token in JSON; the browser's cookie token never appears in a response body.
 - Login rate limiting per account and per IP; lockout with exponential backoff; secure one-time-token reset.
 - Machine access (website renderer → API) uses scoped, read-only tokens ([`api-architecture.md`](../02-architecture/api-architecture.md) §2.2) — never shared human credentials.
 - Impersonation by platform support only via audited, time-boxed elevation grants with visible banner. *As built ([ADR-0037](../decisions/0037-impersonation-grants.md)):* a hashed, single-use, two-minute handoff code becomes an access-only token (`act`, `grant_id`, `amr=["impersonation"]`, no refresh); the grant and its holder are re-checked on every request (401 `impersonation_ended`); password and MFA changes are refused under it; every grant, exchange, release, revocation and expiry is a security event.
@@ -40,12 +41,12 @@
 ## SEC-04 Password Security
 
 **Requirement:** Argon2id hashing (no reversible storage anywhere, including logs); minimum 10 characters with breach-list (k-anonymity) check; no forced periodic rotation (NIST-aligned); no password hints or security questions.
-**Implementation:** Password fields excluded from serializers, logs, and audit `before/after` snapshots. Reset tokens single-use, 15-minute expiry, delivered via verified email/SMS. Bulk-created student accounts get random initial passwords with forced change on first login.
+**Implementation:** Password fields excluded from serializers, logs, and audit `before/after` snapshots. Reset tokens single-use, 15-minute expiry, delivered via verified email/SMS. Bulk-created student accounts get random initial passwords with forced change on first login. A password reset ends every session; a password change ends every session but the caller's, whose refresh token is replaced ([ADR-0065](../decisions/0065-json-refresh-tokens-for-non-browser-clients.md)).
 
 ## SEC-05 Session Management
 
 **Requirement:** Users can list and revoke their active sessions/devices; admins can force logout; refresh-token theft is detected and contained.
-**Implementation:** Server-side refresh-token registry with rotation; reuse of a rotated token revokes the whole family. Web refresh token in HttpOnly, Secure, SameSite=Lax cookie; access token in memory only (never localStorage). Idle and absolute session lifetimes configurable per tenant for staff roles (recommendation: 12 h idle / 30 d absolute).
+**Implementation:** Server-side refresh-token registry with rotation; reuse of a rotated token revokes the whole family. Web refresh token in HttpOnly, Secure, SameSite=Lax cookie; access token in memory only (never localStorage). A client that is not a browser opts in to JSON at sign-in and keeps its refresh token in the platform's secure storage ([ADR-0065](../decisions/0065-json-refresh-tokens-for-non-browser-clients.md); family revocation is not built yet). Idle and absolute session lifetimes configurable per tenant for staff roles (recommendation: 12 h idle / 30 d absolute).
 
 ## SEC-06 MFA / 2FA Readiness
 
@@ -90,7 +91,7 @@
 ## SEC-11 CSRF Protection
 
 **Requirement:** All cookie-authenticated flows are CSRF-protected.
-**Implementation:** The refresh-token cookie endpoint uses SameSite=Lax plus a double-submit CSRF token; bearer-token API calls are inherently CSRF-safe. Public website forms (admissions/contact) use per-form tokens plus SEC-16 throttles.
+**Implementation:** The refresh-token cookie endpoint uses SameSite=Lax plus a double-submit CSRF token; bearer-token API calls are inherently CSRF-safe, and so is a refresh token sent in the body ([ADR-0065](../decisions/0065-json-refresh-tokens-for-non-browser-clients.md)): the request then ignores the cookie. Public website forms (admissions/contact) use per-form tokens plus SEC-16 throttles.
 
 ## SEC-12 Secure File Uploads
 

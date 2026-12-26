@@ -1022,7 +1022,7 @@
 - **Mistake.** The template editor filled its form once. A refetch brought a colleague's edit into the cache but not into the form, so the next save erased it and nothing told the user (certificates PR F review).
 - **Check.** Keep the `updated_at` the form was filled from. When a later one arrives, refill a form with nothing unsaved, and otherwise show a notice and let the user choose. Set the stored value from the user's own save, and compare with "later than", because an older read can arrive after the save. Test a clean form, a changed one and an own save.
 - **Mistake (again, certificates PR G).** The draft edit dialog filled its form once too. It also waited for `isFetchedAfterMount`, which is true after a refetch that failed, so it could open on an old cached copy.
-- **Check.** Reuse `useChangedElsewhere` (`features/certificates/shared/`). A form that must start from a fresh read waits for `isFetchedAfterMount && isSuccess`, then stays open when a later read fails (L173). Test the opening read failing over a cached copy.
+- **Check.** Reuse `useChangedElsewhere` (`hooks/use-changed-elsewhere.ts`) and `ChangedElsewhereNotice` (`components/changed-elsewhere-notice.tsx`). A field the API replaces whole (`form_data`) is built from the latest read plus the user's own changes. A form that must start from a fresh read waits for `isFetchedAfterMount && isSuccess`, then stays open when a later read fails (L173). Test the opening read failing over a cached copy.
 
 ### L175. A limit on each part does not limit the whole
 
@@ -1306,7 +1306,10 @@
 - **Mistake.** The portal invite called `UserRole.objects.create` without a `scope`. The column defaults to `all`, so an invited parent could read the whole school's records through the API. Seeded accounts had `own`, so every test looked right (Phase 2 exit audit, B1).
 - **Check.** Pass `scope=` whenever you create a `UserRole`. Test the endpoint with an account made by the real flow, not one from a factory or a seed. After narrowing a scope, list every key the role holds and check that each model says what `own` means: one that does not returns an empty list, not an error.
 
+### L271. Changing where an account's link goes is giving away what the account holds
 
+- **Mistake.** Role changes were limited to roles the caller could give, but a resent invitation goes to the staff record's current email. Anyone who edits staff records could put their own address on an owner who had not accepted yet, resend, and sign in as owner (staff roles PR A, caught in review).
+- **Check.** For each rule about who may give a role, list every other way to obtain it: re-addressing an invitation, a password reset, linking an existing account. Apply the same check there, show who will receive a role given later, and test it with an account that holds more than the caller.
 
 ## 4. Adding a lesson
 

@@ -16,6 +16,8 @@ export const DEFAULT_QUERY_STALE_TIME_MS = 30_000;
 export const DEFAULT_QUERY_GC_TIME_MS = 5 * 60_000;
 export const SESSION_QUERY_STALE_TIME_MS = 5 * 60_000;
 export const TENANT_QUERY_STALE_TIME_MS = 10 * 60_000;
+/** How often a visible tab re-reads its unread count, until the event stream pushes it. */
+export const UNREAD_COUNT_POLL_MS = 5 * 60_000;
 
 /**
  * Debounce window for every list screen's search input — long enough to skip most

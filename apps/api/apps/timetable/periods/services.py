@@ -25,7 +25,12 @@ from core.api.exceptions import DomainRuleViolation
 
 
 def assert_period_does_not_overlap(
-    *, campus_id: uuid.UUID | None, start_time, end_time, exclude_pk=None
+    *,
+    campus_id: uuid.UUID | None,
+    start_time,
+    end_time,
+    weekdays: list[int] | None = None,
+    exclude_pk=None,
 ) -> None:
     """§11: periods must not overlap within a day template.
 
@@ -33,6 +38,10 @@ def assert_period_does_not_overlap(
     (`campus_id IS NULL`), because a tenant-wide period applies to that campus too.
     A tenant-wide period applies to every campus, so it is compared with all of them;
     filtering on `campus_id=None` would only ever find other tenant-wide rows.
+
+    Periods that share no weekday are different day templates and may overlap: a short
+    Friday next to the usual bells (§5.1). No weekdays means every day, as the slot
+    conflict check reads it (`slots/conflicts.py`).
     """
     siblings = Period.objects.alive()
     if campus_id is not None:
@@ -40,13 +49,21 @@ def assert_period_does_not_overlap(
     if exclude_pk is not None:
         siblings = siblings.exclude(pk=exclude_pk)
 
-    clash = siblings.filter(start_time__lt=end_time, end_time__gt=start_time).first()
+    days = set(weekdays or [])
+    clash = next(
+        (
+            period
+            for period in siblings.filter(start_time__lt=end_time, end_time__gt=start_time)
+            if not days or not period.weekdays or days & set(period.weekdays)
+        ),
+        None,
+    )
     if clash is not None:
         raise DomainRuleViolation(
             {
                 "start_time": (
                     f"This overlaps '{clash.name}' ({clash.start_time}-{clash.end_time}). "
-                    "Periods in one day template may not overlap."
+                    "Periods that run on the same weekday may not overlap."
                 )
             }
         )

@@ -50,10 +50,11 @@ export type HouseInput = Required<
   Pick<HouseRecord, "name" | "code" | "color" | "motto" | "is_active">
 >;
 export type ClassInput = Required<Pick<ClassRecord, "name" | "code" | "level" | "is_active">>;
-/** A section's class teacher and room are not set from this form. */
+/** The class teacher is sent only when it changed (`buildSectionInput`); the room is not set here. */
 export type SectionInput = Required<
   Pick<SectionRecord, "class_id" | "campus_id" | "name" | "capacity" | "is_active">
->;
+> &
+  Pick<SectionRecord, "class_teacher_staff_id">;
 export type SubjectInput = Required<
   Pick<
     SubjectRecord,
