@@ -48,6 +48,11 @@ def id_key(number: str) -> str:
     return "".join(character for character in normal if character.isalnum()).casefold()
 
 
+def has_number(text: str) -> bool:
+    """False for a filler such as `N/A`, `-` or `0`."""
+    return any(character.isdigit() and unicodedata.digit(character) for character in text)
+
+
 def whole_number(text: str) -> str:
     """Excel may hand a long number over as `3520212345671.0`."""
     match = _WHOLE_FLOAT.fullmatch(text)

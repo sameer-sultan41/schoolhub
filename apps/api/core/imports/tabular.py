@@ -99,6 +99,9 @@ def _parse_csv(
         reader.fieldnames = [name.strip() for name in reader.fieldnames]
         for row in reader:
             entry = {k: (v or "") for k, v in row.items() if k is not None}
+            # Excel saves formatted but empty rows as commas; the .xlsx reader drops them too.
+            if not any(value.strip() for value in entry.values()):
+                continue
             # DictReader skips a fully blank line; line_num still counts it.
             entry[ROW_NUMBER_KEY] = str(reader.line_num)
             rows.append(entry)
