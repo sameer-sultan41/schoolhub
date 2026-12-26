@@ -50,7 +50,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.examinations import conflicts, processing, services, tasks
+from apps.examinations import conflicts, processing, services, tasks, uploads
 from apps.examinations.filters import (
     AdmitCardFilterSet,
     ExamFilterSet,
@@ -124,6 +124,7 @@ from core.api.viewsets import ActionResponse, TenantScopedViewSetMixin
 from core.audit.services import record_audit
 from core.exports.scope import SCOPE_PERMISSION, scope_permission_payload
 from core.idempotency.services import replay_or_execute
+from core.jobs.downloads import JobFileDownloadViewSet
 from core.jobs.services import create_job, enqueue_job
 from core.rbac.permissions import (
     AnyOf,
@@ -138,9 +139,12 @@ if TYPE_CHECKING:
     from django.db.models import Model, QuerySet
     from rest_framework.request import Request
 
+    from core.jobs.models import BackgroundJob
     from core.rbac.permissions import ScopeKwargs
 
 FEATURE = "module.examinations"
+PAPER_JOB = "exams.assemble-paper"
+REPORT_EXPORT_JOB = "exams.report-export"
 
 # The report-card remark fields' keys: §4 gives class-teacher remarks to `.create`
 # and principal remarks to `.publish`.
@@ -1524,7 +1528,7 @@ class QuestionBankViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
 
         job = create_job(
             tenant_id=request.tenant.pk,
-            job_type="exams.assemble-paper",
+            job_type=PAPER_JOB,
             payload={
                 "question_bank_id": str(bank.pk),
                 "title": serializer.validated_data["title"],
@@ -1547,6 +1551,22 @@ class QuestionBankViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
         enqueue_job(job=job, task=tasks.assemble_paper_task)
         record_audit(request, "generate", bank, after={"job_id": str(job.pk)})
         return ActionResponse.accepted(str(job.pk), message="Paper assembly queued.")
+
+
+class QuestionPaperDownloadViewSet(JobFileDownloadViewSet):
+    """`POST /question-papers/{job_id}:download`."""
+
+    permission_classes = STAFF_PERMISSIONS
+    job_type = PAPER_JOB
+    file_purpose = uploads.EXAM_PAPER.key
+    required_feature = FEATURE
+    required_permission = "exams.question-bank.view"
+    required_permission_map = {"download": "exams.question-bank.update"}
+
+    def assert_still_allowed(self, job: BackgroundJob) -> None:
+        """A teacher moved off the subject loses its papers with its bank."""
+        super().assert_still_allowed(job)
+        scoped_question_bank(self.request, self, job.payload.get("question_bank_id"))
 
 
 class QuestionViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
@@ -1703,7 +1723,7 @@ class ExamReportView(TenantScopedViewSetMixin, APIView):
     ):
         job = create_job(
             tenant_id=request.tenant.pk,
-            job_type="exams.report-export",
+            job_type=REPORT_EXPORT_JOB,
             payload={
                 "kind": kind,
                 "exam_id": str(exam.pk) if exam is not None else None,
@@ -1720,3 +1740,17 @@ class ExamReportView(TenantScopedViewSetMixin, APIView):
         enqueue_job(job=job, task=tasks.export_exam_report_task)
         record_audit(request, "export", job)
         return ActionResponse.accepted(str(job.pk), message=message)
+
+
+class ExamReportDownloadViewSet(JobFileDownloadViewSet):
+    """`POST /exam-report-exports/{job_id}:download`.
+
+    Under the view key: a read too large to return inline queues the same job as an export.
+    """
+
+    permission_classes = STAFF_PERMISSIONS
+    job_type = REPORT_EXPORT_JOB
+    file_purpose = uploads.RESULT_EXPORT.key
+    required_feature = FEATURE
+    required_permission = "exams.result.view"
+    required_permission_map = {"download": "exams.result.view"}

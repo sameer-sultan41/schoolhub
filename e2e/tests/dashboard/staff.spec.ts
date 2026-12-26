@@ -208,6 +208,7 @@ test.describe("staff directory", () => {
           },
           // An opaque, storage-key-shaped name, as the presigner returns it. This asserts a
           // download happens, not its name — `Content-Disposition` names it in production.
+          downloadRoute: "staff-exports",
           files: [
             {
               id: "file-export-1",

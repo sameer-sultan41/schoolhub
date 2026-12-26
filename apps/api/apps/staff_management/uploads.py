@@ -13,6 +13,8 @@ STAFF_PHOTO = registry.register(
     "Staff profile photograph.",
     mime_types={"image/jpeg", "image/png"},
     max_size_bytes=5 * MEGABYTE,
+    # Shown through the record's own `photo_url`.
+    module_gated=True,
 )
 
 STAFF_DOCUMENT = registry.register(
@@ -20,6 +22,8 @@ STAFF_DOCUMENT = registry.register(
     "A staff document (contract, CNIC, police verification).",
     mime_types={"image/jpeg", "image/png", "application/pdf"},
     max_size_bytes=10 * MEGABYTE,
+    # Signed only by `/staff-documents/{id}:download` (ADR-0021).
+    module_gated=True,
 )
 
 STAFF_QUALIFICATION = registry.register(
@@ -27,4 +31,16 @@ STAFF_QUALIFICATION = registry.register(
     "A qualification certificate attached to a staff qualification record.",
     mime_types={"image/jpeg", "image/png", "application/pdf"},
     max_size_bytes=10 * MEGABYTE,
+    # Signed only by `/staff-qualifications/{id}:download` (ADR-0021).
+    module_gated=True,
+)
+
+# Written by the export job, never client-uploaded.
+STAFF_EXPORT = registry.register(
+    "staff.export",
+    "A generated CSV of the school's staff.",
+    mime_types={"text/csv"},
+    max_size_bytes=50 * MEGABYTE,
+    # Signed only by `/staff-exports/{job_id}:download`, for the requester.
+    module_gated=True,
 )

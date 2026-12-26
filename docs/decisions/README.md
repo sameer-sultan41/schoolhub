@@ -80,6 +80,7 @@ fails when the decision is violated. If nothing does, write `review only` — an
 | [0049](0049-school-written-templates-are-untrusted-html.md) | A certificate template is untrusted HTML: cleaned with nh3, filled by plain substitution, and rendered without network access | Accepted | `certificates_documents/templates/tests/test_sanitise.py`, `merge/tests/`, `rendering/tests/` |
 | [0050](0050-public-certificate-check.md) | Anyone can check a certificate by its code: a public route table, a permanent link, and five facts | Accepted | `certificates_documents/public/tests/test_verify.py`, `core/api/tests/test_logging.py`, `PublicEndpointContractTests` |
 | [0051](0051-stale-action-version-conflict.md) | An action on a record that moves through steps sends the version the user saw, and a stale one gets 409 | Accepted | `hr_leave/leave_requests/tests/test_endpoints.py`, `attendance/tests/test_leave_api.py`, `certificates_documents/approvals/tests/` (stale `level` → 409) |
+| [0060](0060-file-purposes-closed-by-default.md) | A file is served by the module that owns it; `/files` serves only the purposes listed as open to all staff | Accepted | `core/files/tests/test_upload_purposes.py` (the pinned open list), `core/files/tests/test_files.py`, `core/jobs/tests/downloads.py`, `staff_management/tests/test_own_records.py` |
 
 "Planned" items land in the stacked PRs described in
 [`../superpowers/specs/2026-09-26-engineering-standards-and-agent-workflow-design.md`](../superpowers/specs/2026-09-26-engineering-standards-and-agent-workflow-design.md);

@@ -147,6 +147,7 @@ export function StudentToolbar() {
   const exportJob = useJobFileDownload({
     module: "students",
     start: () => Services.students.triggerStudentExport(),
+    fetchDownloadUrl: ({ jobId }) => Services.students.fetchExportUrl(jobId),
     filename: STUDENT_EXPORT_FILENAME,
     messages: {
       startFailed: t("export.startFailed"),

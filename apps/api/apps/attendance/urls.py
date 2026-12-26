@@ -16,6 +16,7 @@ from rest_framework.routers import SimpleRouter
 from apps.attendance.views import (
     AttendanceCorrectionViewSet,
     AttendanceImportViewSet,
+    AttendanceReportDownloadViewSet,
     AttendanceReportView,
     AttendanceSettingsView,
     LeaveRequestViewSet,
@@ -42,6 +43,11 @@ urlpatterns = [
         "reports/attendance-summary",
         AttendanceReportView.as_view(),
         name="attendance-report-summary",
+    ),
+    path(
+        "attendance-report-exports/<uuid:pk>:download",
+        AttendanceReportDownloadViewSet.as_view({"post": "download"}),
+        name="attendance-report-exports-download",
     ),
     path(
         "student-attendance:bulk-mark",

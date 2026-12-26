@@ -9,7 +9,13 @@ import { useJobPolling } from "@/hooks/use-job-polling";
 import { resolveErrorMessage } from "@/lib/error-message";
 import { downloadFile } from "@/lib/helpers";
 import { ApiError, Services } from "@/services";
-import type { ExportJobResult } from "@/services/modules/jobs/jobs-service";
+import type {
+  ExportJobResult,
+  FinishedFileJob,
+  StartedFileJob,
+} from "@/services/modules/jobs/jobs-service";
+
+export type { FinishedFileJob };
 
 export interface JobFileDownloadMessages {
   startFailed: string;
@@ -24,8 +30,8 @@ interface FileJobOptions {
   /** Namespaces the polling query key (see `useJobPolling`). */
   module: string;
   messages: Omit<JobFileDownloadMessages, "startFailed" | "timedOut">;
-  /** Fetches the finished file's link from the job's own route (the admissions exports), in
-   * place of the generic `/files/{id}:download` link `result_file_id` names. */
+  /** Fetches the finished file's link from the module's own route. Left out, the generic
+   * `/files/{id}:download` is asked, which answers only for files open to all staff. */
   fetchDownloadUrl?: (job: FinishedFileJob) => Promise<string>;
 }
 
@@ -50,19 +56,13 @@ export interface JobFileWatch {
 }
 
 export interface UseJobFileDownloadOptions<TArgs> extends FileJobOptions {
-  start: (args: TArgs) => Promise<{ jobId: string }>;
+  start: (args: TArgs) => Promise<StartedFileJob>;
   /** Fixed when `run` starts a job: a later change does not rename that job's file. A function
    * when the name depends on what `run` was given. */
   filename: string | ((args: TArgs) => string);
   messages: JobFileDownloadMessages;
   /** The field a refused start names, whose own reason is then shown (the labels' `copy_ids`). */
   errorField?: string;
-}
-
-/** A succeeded file job, as `fetchDownloadUrl` receives it. */
-export interface FinishedFileJob {
-  jobId: string;
-  result: Record<string, unknown> | null;
 }
 
 export interface JobFileDownload<TArgs> {
@@ -180,14 +180,14 @@ export function useJobFileDownload<TArgs = void>({
   ...options
 }: UseJobFileDownloadOptions<TArgs>): JobFileDownload<TArgs> {
   const tErrors = useTranslations("errors");
-  const [started, setStarted] = useState<{ jobId: string; filename: string } | null>(null);
+  const [started, setStarted] = useState<(StartedFileJob & { filename: string }) | null>(null);
 
   const trigger = useMutation({
     // Not `mutationFn: start` — TanStack passes a second (context) argument, which would
     // reach a `start` that happens to take an optional second parameter.
     mutationFn: ({ args }: { args: TArgs; filename: string }) => start(args),
-    onSuccess: ({ jobId }, { filename: startedFilename }) => {
-      setStarted({ jobId, filename: startedFilename });
+    onSuccess: (job, { filename: startedFilename }) => {
+      setStarted({ ...job, filename: startedFilename });
     },
     onError: (error: unknown) => {
       toast.error(resolveErrorMessage(error, tErrors, options.messages.startFailed, errorField));
@@ -195,6 +195,7 @@ export function useJobFileDownload<TArgs = void>({
   });
   const { isBusy, isStalled, resume, progress } = useJobFileWatch({
     ...options,
+    fetchDownloadUrl: options.fetchDownloadUrl ?? started?.fetchDownloadUrl,
     jobId: started?.jobId ?? null,
     filename: started?.filename ?? "",
     onStalled: (reason) => {

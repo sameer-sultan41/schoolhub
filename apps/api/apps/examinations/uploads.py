@@ -22,6 +22,8 @@ ADMIT_CARD = registry.register(
     "A rendered admit card for one student for one exam (§5.3).",
     mime_types={"application/pdf"},
     max_size_bytes=5 * MEGABYTE,
+    # Signed only by `/admit-cards/{id}:download` (ADR-0021).
+    module_gated=True,
 )
 
 MARKS_IMPORT = registry.register(
@@ -35,6 +37,8 @@ MARKS_IMPORT = registry.register(
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     },
     max_size_bytes=10 * MEGABYTE,
+    # Read by the import only; nothing serves it back.
+    module_gated=True,
 )
 
 REPORT_CARD = registry.register(
@@ -42,6 +46,8 @@ REPORT_CARD = registry.register(
     "A rendered report card for one student for one exam (§5.7).",
     mime_types={"application/pdf"},
     max_size_bytes=5 * MEGABYTE,
+    # Signed only by `/report-cards/{id}:download` (ADR-0021).
+    module_gated=True,
 )
 
 EXAM_PAPER = registry.register(
@@ -49,6 +55,8 @@ EXAM_PAPER = registry.register(
     "An assembled exam paper, rendered from a question bank (§5.8).",
     mime_types={"application/pdf"},
     max_size_bytes=10 * MEGABYTE,
+    # Secret until the exam: signed only by `/question-papers/{job_id}:download`, for its author.
+    module_gated=True,
 )
 
 # §13's exports, in all three of the formats `core.exports.tabular` renders.
@@ -61,4 +69,6 @@ RESULT_EXPORT = registry.register(
         "application/pdf",
     },
     max_size_bytes=50 * MEGABYTE,
+    # Signed only by `/exam-report-exports/{job_id}:download`, for the requester.
+    module_gated=True,
 )

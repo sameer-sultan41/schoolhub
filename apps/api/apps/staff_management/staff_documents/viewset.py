@@ -11,15 +11,16 @@ from rest_framework.response import Response
 
 from apps.staff_management.models import StaffDocument
 from apps.staff_management.serializers import VerifyRequestSerializer
+from apps.staff_management.services import DOCUMENT_MANAGERS
 from apps.staff_management.staff_documents.serializers import StaffDocumentSerializer
 from apps.staff_management.staff_documents.services import add_staff_document, verify_document
-from apps.staff_management.views import _NestedUnderStaffMixin, _StaffModuleViewSetMixin
+from apps.staff_management.views import _StaffRecordMixin
 from core.api.viewsets import ActionResponse
+from core.files.serializers import AttachmentDownloadSerializer
 
 
 class StaffDocumentLinkViewSet(
-    _NestedUnderStaffMixin,
-    _StaffModuleViewSetMixin,
+    _StaffRecordMixin,
     mixins.ListModelMixin,
     mixins.CreateModelMixin,
     viewsets.GenericViewSet,
@@ -35,10 +36,10 @@ class StaffDocumentLinkViewSet(
     required_feature = "module.staff"
     required_permission = "staff.document.view"
     required_permission_map = {"create": "staff.document.create"}
-    scope_campus_field = "staff__campus_id"
+    managers = DOCUMENT_MANAGERS
 
     def get_queryset(self):
-        return super().get_queryset().filter(staff=self.get_staff())
+        return StaffDocument.objects.alive().filter(staff=self.get_staff())
 
     def perform_create(self, serializer) -> None:
         from core.audit.services import record_audit
@@ -58,12 +59,12 @@ class StaffDocumentLinkViewSet(
 
 
 class StaffDocumentViewSet(
-    _StaffModuleViewSetMixin,
+    _StaffRecordMixin,
     mixins.RetrieveModelMixin,
     mixins.DestroyModelMixin,
     viewsets.GenericViewSet,
 ):
-    """Top-level access for `DELETE /staff-documents/{id}` and `:verify`."""
+    """Top-level access for `DELETE /staff-documents/{id}`, `:verify` and `:download`."""
 
     queryset = StaffDocument.objects
     serializer_class = StaffDocumentSerializer
@@ -72,8 +73,12 @@ class StaffDocumentViewSet(
     required_permission_map = {
         "destroy": "staff.document.delete",
         "verify": "staff.document.verify",
+        "download": "staff.document.view",
     }
-    scope_campus_field = "staff__campus_id"
+    managers = DOCUMENT_MANAGERS
+
+    def get_queryset(self):
+        return StaffDocument.objects.alive().filter(staff__in=self.reachable_staff())
 
     @extend_schema(
         summary="Verify or reject a staff document",
@@ -99,3 +104,11 @@ class StaffDocumentViewSet(
         after = self.get_serializer(document).data
         record_audit(request, "verify", document, before=before, after=after)
         return ActionResponse.ok(after, message=f"Document {document.verification_status}.")
+
+    @extend_schema(
+        summary="Get a signed download URL for a staff document",
+        request=None,
+        responses={200: AttachmentDownloadSerializer},
+    )
+    def download(self, request, pk=None) -> Response:
+        return self.signed_link(self.get_object().file)

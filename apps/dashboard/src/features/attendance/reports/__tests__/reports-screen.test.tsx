@@ -4,7 +4,6 @@ import { screen, waitFor } from "@testing-library/react";
 import { todayIsoDate } from "@/lib/helpers";
 import {
   defaulterRow,
-  FILE_ID,
   JOB_ID,
 } from "@/services/modules/attendance-reports/__tests__/attendance-reports-fixtures";
 import { defaultReportRange } from "@/services/modules/attendance-reports/attendance-reports-helper";
@@ -14,7 +13,7 @@ import {
   CLASS_ID,
   EXPORT,
   exportReport,
-  fetchFileDownloadUrl,
+  fetchExportUrl,
   fetchJob,
   lastRun,
   PERIOD_ID,
@@ -157,7 +156,7 @@ describe("Reports", () => {
     setUrlAndStub(DEFAULTERS_LINK);
     runReport.mockResolvedValue({ jobId: JOB_ID });
     fetchJob.mockResolvedValue(reportJob("succeeded"));
-    fetchFileDownloadUrl.mockResolvedValue("https://storage.test/attendance-defaulters.csv");
+    fetchExportUrl.mockResolvedValue("https://storage.test/attendance-defaulters.csv");
     const clickSpy = jest.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
     const user = await renderReports();
 
@@ -169,7 +168,7 @@ describe("Reports", () => {
     await user.click(await screen.findByRole("button", { name: "Download CSV" }));
 
     await waitFor(() => {
-      expect(fetchFileDownloadUrl).toHaveBeenCalledWith(FILE_ID);
+      expect(fetchExportUrl).toHaveBeenCalledWith(JOB_ID);
     });
     await waitFor(() => {
       expect(clickSpy).toHaveBeenCalled();
@@ -194,7 +193,7 @@ describe("Reports", () => {
     asUser(EXPORT);
     exportReport.mockResolvedValue({ jobId: JOB_ID });
     fetchJob.mockResolvedValue(reportJob("succeeded"));
-    fetchFileDownloadUrl.mockResolvedValue("https://storage.test/attendance-defaulters.xlsx");
+    fetchExportUrl.mockResolvedValue("https://storage.test/attendance-defaulters.xlsx");
     const clickSpy = jest.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
     const user = await renderReports();
 
@@ -208,7 +207,7 @@ describe("Reports", () => {
       expect(exportReport).toHaveBeenCalledWith(DEFAULTERS_QUERY, "xlsx");
     });
     await waitFor(() => {
-      expect(fetchFileDownloadUrl).toHaveBeenCalledWith(FILE_ID);
+      expect(fetchExportUrl).toHaveBeenCalledWith(JOB_ID);
     });
     await waitFor(() => {
       expect(clickSpy).toHaveBeenCalled();

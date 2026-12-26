@@ -2,6 +2,7 @@ import { apiClient } from "@/lib/auth";
 import { endpoints } from "@/services/endpoints";
 import type { JobAccepted } from "@/services/modules/jobs/jobs-service";
 import type { ReportFormat } from "@/services/shared/report-export";
+import { fetchSignedDownloadUrl } from "@/services/shared/signed-download";
 import { toExamReportQueryParams } from "./exam-reports-helper";
 import type { ExamReportQuery, ExamReportRow, ExamReportRun } from "./exam-reports-type";
 
@@ -31,4 +32,9 @@ export async function exportReport(
     format,
   });
   return { jobId: data.job_id };
+}
+
+/** The link to a finished report job's file, for whoever ran it. */
+export async function fetchExportUrl(jobId: string): Promise<string> {
+  return fetchSignedDownloadUrl(endpoints.examReports.exportDownload(jobId));
 }

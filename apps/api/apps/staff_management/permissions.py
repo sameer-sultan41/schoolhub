@@ -108,12 +108,12 @@ registry.register(
 
 registry.register(
     "staff.qualification.view",
-    "View staff qualifications (own qualifications are always visible to their owner).",
+    "View your own qualifications (a colleague's also need `.update` or `.verify`).",
     ALL_STAFF,
 )
 registry.register(
     "staff.qualification.create",
-    "Add a qualification (own-create is allowed for every staff member).",
+    "Add your own qualification (a colleague's also needs `.update` or `.verify`).",
     ALL_STAFF,
 )
 registry.register(
@@ -129,13 +129,18 @@ registry.register(
 
 registry.register(
     "staff.document.view",
-    "View staff documents (own documents are always visible to their owner).",
+    "View your own staff documents (a colleague's also need `.manage`, `.verify` or `.delete`).",
     ALL_STAFF,
 )
 registry.register(
     "staff.document.create",
-    "Upload a staff document (own-upload is allowed for every staff member).",
+    "Upload your own staff document (a colleague's also needs `.manage`, `.verify` or `.delete`).",
     ALL_STAFF,
+)
+registry.register(
+    "staff.document.manage",
+    "Reach every staff member's documents, not only your own.",
+    ("hr_staff", "principal"),
 )
 registry.register(
     "staff.document.verify",

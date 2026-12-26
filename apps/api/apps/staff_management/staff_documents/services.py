@@ -45,7 +45,9 @@ def add_staff_document(
     tenant_id: uuid.UUID,
 ) -> StaffDocument:
     assert_document_type_allowed(document_type=document_type, tenant_id=tenant_id)
-    assert_file_usable(file=file, purpose=uploads.STAFF_DOCUMENT.key)
+    assert_file_usable(
+        file=file, purpose=uploads.STAFF_DOCUMENT.key, uploaded_by=actor_id, field="file_id"
+    )
 
     return StaffDocument.objects.create(
         tenant_id=tenant_id,

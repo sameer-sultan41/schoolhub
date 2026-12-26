@@ -30,5 +30,10 @@ urlpatterns = [
         StaffQualificationViewSet.as_view({"post": "verify"}),
         name="staff-qualifications-verify",
     ),
+    path(
+        "staff-qualifications/<uuid:pk>:download",
+        StaffQualificationViewSet.as_view({"post": "download"}),
+        name="staff-qualifications-download",
+    ),
     *router.urls,
 ]

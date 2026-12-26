@@ -32,9 +32,17 @@ from apps.attendance.models import (
     StaffAttendanceStatus,
 )
 from apps.staff_management.models import StaffDocument, StaffQualification
-from apps.staff_management.services import STAFF_SCOPE
+from apps.staff_management.services import (
+    DOCUMENT_MANAGERS,
+    DOCUMENT_VIEW,
+    QUALIFICATION_MANAGERS,
+    QUALIFICATION_VIEW,
+    STAFF_SCOPE,
+    STAFF_VIEW,
+    may_read_records_of,
+)
 from core.audit.models import AuditLog
-from core.rbac.permissions import holds_key_for, scope_queryset
+from core.rbac.permissions import scope_queryset
 from core.tenancy.features import is_feature_enabled
 
 if TYPE_CHECKING:
@@ -45,10 +53,7 @@ if TYPE_CHECKING:
 HistoryEvent = dict[str, Any]
 
 STAFF_FEATURE = "module.staff"
-STAFF_VIEW = "staff.staff.view"
 HISTORY_VIEW = "hr.staff-history.view"
-QUALIFICATION_VIEW = "staff.qualification.view"
-DOCUMENT_VIEW = "staff.document.view"
 
 ATTENDANCE_MONTHS = 12
 
@@ -113,16 +118,21 @@ def readable_staff(staff: QuerySet[Staff], user) -> QuerySet[Staff]:
 def visible_kinds(user, staff: Staff) -> frozenset[str]:
     """The kinds `user` may see for `staff`: never more than staff-management would show.
 
-    Qualification and document events need `module.staff` on and that record's own view key
-    for this staff member; with the module off, its endpoints answer 403 `module_disabled`.
+    Qualification and document events need `module.staff` on and follow those records' own rule
+    (`may_read_records_of`: your own, or a colleague's for a manager); with the module off,
+    its endpoints answer 403 `module_disabled`.
     Call it with the staff member's tenant bound (a request, or `tenant_atomic`), since the
     flag's override is read under RLS (L139).
     """
     kinds = set(KINDS)
     staff_on = is_feature_enabled(STAFF_FEATURE, tenant_id=staff.tenant_id)
-    if not staff_on or not holds_key_for(user, QUALIFICATION_VIEW, staff, **STAFF_SCOPE):
+    if not staff_on or not may_read_records_of(
+        user, staff, view=QUALIFICATION_VIEW, managers=QUALIFICATION_MANAGERS
+    ):
         kinds.discard("qualification_added")
-    if not staff_on or not holds_key_for(user, DOCUMENT_VIEW, staff, **STAFF_SCOPE):
+    if not staff_on or not may_read_records_of(
+        user, staff, view=DOCUMENT_VIEW, managers=DOCUMENT_MANAGERS
+    ):
         kinds.discard("document_added")
     return frozenset(kinds)
 

@@ -409,6 +409,16 @@ describe("students-service — bulk import, export and ID cards", () => {
     expect(result).toEqual({ jobId: "job-1" });
   });
 
+  it("asks each job's own route for its file's link", async () => {
+    const { fetchExportUrl, fetchIdCardsUrl } = await import("../students-service");
+    mockPost.mockResolvedValue({ data: { download_url: "https://files.test/x" } });
+
+    await expect(fetchExportUrl("j1")).resolves.toBe("https://files.test/x");
+    expect(mockPost).toHaveBeenLastCalledWith("/student-exports/j1:download");
+    await expect(fetchIdCardsUrl("j2")).resolves.toBe("https://files.test/x");
+    expect(mockPost).toHaveBeenLastCalledWith("/id-card-batches/j2:download");
+  });
+
   it("inviteStudent posts the email to the colon-action path with an Idempotency-Key", async () => {
     const { inviteStudent } = await import("../students-service");
     mockPost.mockResolvedValue({ data: { portal_status: "invited" } });

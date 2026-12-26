@@ -155,7 +155,11 @@ export class AttendanceStaffReportsStore {
   }
 
   jobsOptions(): JobsOptions {
-    return { jobs: this.jobs, files: this.files };
+    return {
+      jobs: this.jobs,
+      files: this.files,
+      downloadRoute: "attendance-report-exports",
+    };
   }
 
   holds(...keys: PermissionKey[]): boolean {

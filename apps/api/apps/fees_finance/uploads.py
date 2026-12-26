@@ -51,3 +51,27 @@ SETTLEMENT_FILE = registry.register(
     },
     max_size_bytes=25 * MEGABYTE,
 )
+
+# Gated by ADR-0060; until then a manual expense could take one of these files as its
+# receipt. A frozen record of the past: the form refuses them now, so never add a purpose.
+RECEIPT_PURPOSES_BEFORE_GATING = frozenset(
+    {
+        "attendance.import",
+        "attendance.report-export",
+        "exams.admit-card",
+        "exams.exam-paper",
+        "exams.marks-import",
+        "exams.report-card",
+        "exams.result-export",
+        "guardian.photo",
+        "hr.report-export",
+        "staff.document",
+        "staff.export",
+        "staff.photo",
+        "staff.qualification",
+        "student.document",
+        "student.export",
+        "student.id-card-batch",
+        "student.photo",
+    }
+)

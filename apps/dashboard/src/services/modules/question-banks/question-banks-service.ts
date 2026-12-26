@@ -2,6 +2,7 @@ import { fetchPage } from "@schoolhub/api-client";
 import type { Page } from "@schoolhub/types";
 import { apiClient } from "@/lib/auth";
 import { endpoints } from "@/services/endpoints";
+import { fetchSignedDownloadUrl } from "@/services/shared/signed-download";
 import {
   toBankBody,
   toBankQueryParams,
@@ -114,4 +115,9 @@ export async function assemblePaper(
     blueprint,
   );
   return { jobId: data.job_id };
+}
+
+/** The link to an assembled paper, for whoever assembled it. */
+export async function fetchPaperUrl(jobId: string): Promise<string> {
+  return fetchSignedDownloadUrl(endpoints.questionBanks.paperDownload(jobId));
 }

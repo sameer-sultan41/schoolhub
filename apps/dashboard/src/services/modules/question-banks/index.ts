@@ -7,6 +7,7 @@ import {
   deleteQuestion,
   fetchBank,
   fetchBanksPage,
+  fetchPaperUrl,
   fetchQuestionsPage,
   updateBank,
   updateQuestion,
@@ -24,6 +25,7 @@ export const QuestionBanksService = {
   deleteQuestion,
   approveQuestion,
   assemblePaper,
+  fetchPaperUrl,
 };
 export type {
   PaperBlueprint,

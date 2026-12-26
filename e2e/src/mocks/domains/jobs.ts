@@ -19,6 +19,10 @@ export interface JobsOptions {
    * then succeeded" with exactly the polls it wants to assert on. */
   jobs?: Record<string, JobStub[]>;
   files?: FileDownloadStub[];
+  /** The module's own route for its jobs' files (`student-exports` serves
+   * `POST /student-exports/{job}:download`). The files are then a 404 on `/files`, as a
+   * module-gated file is on the server. */
+  downloadRoute?: string;
 }
 
 function toJobRecord(id: string, stub: JobStub) {
@@ -34,7 +38,7 @@ function toJobRecord(id: string, stub: JobStub) {
   };
 }
 
-/** `GET /jobs/{id}` and `POST /files/{id}:download` — core platform infra
+/** `GET /jobs/{id}`, and `POST /files/{id}:download` or `downloadRoute` — core platform infra
  * (`core.jobs`, `core.files`), reusable by any module's background-job flow. Mirrors
  * `staffModule`'s shape. */
 export function jobsModule(options: JobsOptions = {}): MockModule {
@@ -63,8 +67,18 @@ export function jobsModule(options: JobsOptions = {}): MockModule {
       const [fileId, action] = (request.params["fileAction"] ?? "").split(":");
       if (action === "confirm") return ok({ id: fileId });
       const file = files.find((candidate) => candidate.id === fileId);
-      if (action !== "download" || !file) return fail(404, "Not found.");
+      if (action !== "download" || !file || options.downloadRoute) return fail(404, "Not found.");
       return ok({ download_url: file.downloadUrl });
     });
+
+    if (options.downloadRoute) {
+      api.post(`/${options.downloadRoute}/:jobAction`, (request) => {
+        const [jobId = "", action] = (request.params["jobAction"] ?? "").split(":");
+        const fileId = jobs[jobId]?.at(-1)?.result?.["result_file_id"];
+        const file = files.find((candidate) => candidate.id === fileId);
+        if (action !== "download" || !file) return fail(404, "Not found.");
+        return ok({ download_url: file.downloadUrl });
+      });
+    }
   };
 }

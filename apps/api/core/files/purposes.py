@@ -38,6 +38,9 @@ class UploadPurposeSpec:
     record-gated endpoint instead, because ``platform.file.view`` (every staff
     role) says nothing about who may read, say, a private conversation's files.
 
+    Gate every purpose whose files are not for all staff. The pinned list in
+    ``core/files/tests/test_upload_purposes.py`` makes leaving one open a decision (ADR-0060).
+
     ``portal_uploadable`` lets a guardian or student request an upload slot for the
     purpose; every purpose is staff-only until its owning module opts in.
 
@@ -110,6 +113,10 @@ class UploadPurposeRegistry:
     def module_gated_keys(self) -> frozenset[str]:
         """Purposes whose files only their owning module may list or sign a download for."""
         return frozenset(key for key, spec in self._specs.items() if spec.module_gated)
+
+    def open_keys(self) -> frozenset[str]:
+        """Purposes the generic ``/files`` may list and sign: declared, and not module-gated."""
+        return frozenset(self._specs) - self.module_gated_keys()
 
     def __contains__(self, key: str) -> bool:
         return key in self._specs

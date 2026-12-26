@@ -497,6 +497,8 @@ class StaffHistoryReportAccessTests(HrReportTestCase):
 
         self.assertFalse(kinds() & guarded, "without their keys")
         self.allow("staff.qualification.view", "staff.document.view")
+        self.assertFalse(kinds() & guarded, "a colleague's, under the keys all staff hold")
+        self.allow("staff.qualification.verify", "staff.document.manage")
         self.assertEqual(kinds() & guarded, guarded)
         disable_feature(self.tenant, "module.staff")
         self.assertFalse(kinds() & guarded, "with module.staff off")

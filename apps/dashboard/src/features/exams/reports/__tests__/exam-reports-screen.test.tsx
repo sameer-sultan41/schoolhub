@@ -40,7 +40,7 @@ const runReport = mocked(Services.examReports.runReport);
 const exportReport = mocked(Services.examReports.exportReport);
 const fetchExamsPage = mocked(Services.exams.fetchExamsPage);
 const fetchJob = mocked(Services.jobs.fetchJob);
-const fetchFileDownloadUrl = mocked(Services.jobs.fetchFileDownloadUrl);
+const fetchExportUrl = mocked(Services.examReports.fetchExportUrl);
 
 const VIEW: PermissionKey = "exams.result.view";
 const EXAM_VIEW: PermissionKey = "exams.exam.view";
@@ -174,7 +174,7 @@ describe("Exam reports", () => {
       result: { result_file_id: FILE_ID, rows: 1500, format: "csv" },
       error: null,
     });
-    fetchFileDownloadUrl.mockResolvedValue("https://storage.test/exam-report.csv");
+    fetchExportUrl.mockResolvedValue("https://storage.test/exam-report.csv");
     const clickSpy = jest.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
     const user = await renderReports(REGISTER_LINK);
 
@@ -183,7 +183,7 @@ describe("Exam reports", () => {
     await user.click(await screen.findByRole("button", { name: "Download CSV" }));
 
     await waitFor(() => {
-      expect(fetchFileDownloadUrl).toHaveBeenCalledWith(FILE_ID);
+      expect(fetchExportUrl).toHaveBeenCalledWith(JOB_ID);
     });
     await waitFor(() => {
       expect(clickSpy).toHaveBeenCalled();
@@ -212,7 +212,7 @@ describe("Exam reports", () => {
       result: { result_file_id: FILE_ID },
       error: null,
     });
-    fetchFileDownloadUrl.mockResolvedValue("https://storage.test/exam-report.pdf");
+    fetchExportUrl.mockResolvedValue("https://storage.test/exam-report.pdf");
     const clickSpy = jest.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
     const user = await renderReports(REGISTER_LINK);
 
@@ -227,6 +227,7 @@ describe("Exam reports", () => {
     await waitFor(() => {
       expect(clickSpy).toHaveBeenCalled();
     });
+    expect(fetchExportUrl).toHaveBeenCalledWith(JOB_ID);
     expect(toast.success).toHaveBeenCalledWith(
       "Exported Result register: Term 1 Midterm · 2026-27 (PDF).",
     );

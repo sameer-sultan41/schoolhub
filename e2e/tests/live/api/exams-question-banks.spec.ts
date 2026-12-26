@@ -22,7 +22,8 @@ import { awaitJobResult } from "@/lib/live-jobs";
  *
  * Endpoints covered: `POST /question-banks`, `GET /question-banks/{id}`,
  * `POST /question-banks/{id}/questions`, `GET /question-banks/{id}/questions`,
- * `POST /question-banks/{id}:assemble-paper`, `GET /jobs/{id}`, `POST /files/{id}:download`.
+ * `POST /question-banks/{id}:assemble-paper`, `GET /jobs/{id}`,
+ * `POST /question-papers/{id}:download`.
  */
 
 interface Identified {
@@ -161,9 +162,12 @@ test.describe("question banks and paper assembly", () => {
     // Two easy at their own 1.00, two medium at the section's 5.00.
     expect(paper).toMatchObject({ questions: 4, total_marks: "12.00" });
     const link = await staff.post<{ download_url: string }>(
-      `/files/${paper.result_file_id}:download`,
+      `/question-papers/${accepted.data.job_id}:download`,
     );
     expect(link.data.download_url).toMatch(/^https?:\/\//);
+    // Every staff role holds the `/files` key, so the paper must not be reachable there.
+    const generic = await refusal(staff.post(`/files/${paper.result_file_id}:download`));
+    expect(generic.status).toBe(404);
   });
 
   test("refuses an over-asking blueprint, naming every short section", async ({

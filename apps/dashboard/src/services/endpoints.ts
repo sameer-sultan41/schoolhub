@@ -70,6 +70,7 @@ export const endpoints = {
      * (`apps/api/apps/staff_management/staff/urls.py`) — each queues a `core.jobs`
      * background job; poll it via `jobs.detail` below. */
     staffExports: "/staff-exports",
+    staffExportDownload: (jobId: string) => `/staff-exports/${jobId}:download`,
     staffImports: "/staff-imports",
     classes: "/classes",
     sections: "/sections",
@@ -185,6 +186,7 @@ export const endpoints = {
   /** `GET` runs a report (rows inline, or `202` + job when large); `POST` exports it as a job. */
   attendanceReports: {
     summary: "/reports/attendance-summary",
+    exportDownload: (jobId: string) => `/attendance-report-exports/${jobId}:download`,
   },
   /** `FinanceReportView`: `GET` runs a report inline (`fees.report.view`; a 422 with `meta.row_limit` past 1000 rows), `POST` exports it as a job (`fees.report.export`). */
   financeReports: {
@@ -195,6 +197,7 @@ export const endpoints = {
   /** `ExamReportView`: `GET` runs a report inline (a `202` + job past 1000 rows), `POST` exports. */
   examReports: {
     summary: "/reports/exam-summary",
+    exportDownload: (jobId: string) => `/exam-report-exports/${jobId}:download`,
   },
   /** `apps/api/apps/attendance/urls.py`: the register is routed before the router; check-out
    * is a colon-action on the row. */
@@ -235,6 +238,7 @@ export const endpoints = {
     detail: (id: string) => `/question-banks/${id}`,
     /** Colon-action: `202` + a job rendering the paper PDF, keyed `exams.question-bank.update`. */
     assemblePaper: (id: string) => `/question-banks/${id}:assemble-paper`,
+    paperDownload: (jobId: string) => `/question-papers/${jobId}:download`,
     questions: (bankId: string) => `/question-banks/${bankId}/questions`,
     question: (bankId: string, id: string) => `/question-banks/${bankId}/questions/${id}`,
     /** Colon-action keyed `exams.question.approve`: an AI draft into the bank's usable pool. */
@@ -331,12 +335,14 @@ export const endpoints = {
      * (`apps/api/apps/student_management/urls.py`) — poll it via `jobs.detail` below. */
     imports: "/student-imports",
     exports: "/student-exports",
+    exportDownload: (jobId: string) => `/student-exports/${jobId}:download`,
   },
   /** A colon-action on the collection, not a nested path — the real registered route is
    * `POST /id-cards:generate` (`apps/api/apps/student_management/urls.py`) -> `202` + job
    * whose result is one merged PDF. `POST` only. */
   idCards: {
     generate: "/id-cards:generate",
+    batchDownload: (jobId: string) => `/id-card-batches/${jobId}:download`,
   },
   /** Top-level access to a single document — `DELETE` and the `:verify`/`:download`
    * colon-actions. Upload (create) always goes through the nested `students.documents`

@@ -42,7 +42,12 @@ def add_staff_qualification(
     if year_awarded is not None:
         assert_year_not_future(year_awarded)
     if document_file is not None:
-        assert_file_usable(file=document_file, purpose=uploads.STAFF_QUALIFICATION.key)
+        assert_file_usable(
+            file=document_file,
+            purpose=uploads.STAFF_QUALIFICATION.key,
+            uploaded_by=actor_id,
+            field="document_file_id",
+        )
 
     return StaffQualification.objects.create(
         tenant_id=tenant_id,

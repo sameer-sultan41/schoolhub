@@ -76,16 +76,16 @@ class FileViewSet(
         # teacher) hits list/retrieve/confirm/download. Access control here is tenant
         # RLS + the platform.file.* permission, not record-scope narrowing.
         #
-        # A module-gated purpose (core/files/purposes.py) is the exception: its files are
-        # listed and signed only by the owning module's record-gated endpoint, so here they
-        # are absent from the list and a 404 on retrieve and :download.
+        # So only an open purpose (core/files/purposes.py) is readable here. A module-gated
+        # file is signed by its owning module's record-gated endpoint, and one whose purpose
+        # nobody declared by nothing: both are absent from the list and a 404 (ADR-0060).
         queryset = File.objects.alive()
         if self.action in MODULE_GATED_ACTIONS_ALLOWED:
             # A guardian or student confirms only the slot they requested themselves.
             if is_restricted_principal(self.request.user):
                 queryset = queryset.filter(created_by=self.request.user.pk)
             return queryset
-        return queryset.exclude(purpose__in=upload_purposes.module_gated_keys())
+        return queryset.filter(purpose__in=upload_purposes.open_keys())
 
     @extend_schema(
         summary="Request a presigned upload slot",

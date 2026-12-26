@@ -46,6 +46,7 @@ export const hrEndpoints = {
     run: (kind: string) => `/hr-reports/${kind}`,
     export: (kind: string) => `/hr-reports/${kind}:export`,
     summarize: (kind: string) => `/hr-reports/${kind}:summarize`,
+    exportDownload: (jobId: string) => `/hr-report-exports/${jobId}:download`,
   },
   lopSummary: "/lop-summary",
   /** AI-HRL-01's advisory flags. */

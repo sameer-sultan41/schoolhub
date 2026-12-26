@@ -36,10 +36,12 @@ from apps.hr_leave.reports.serializers import (
     HrReportQuerySerializer,
 )
 from apps.hr_leave.tasks import export_hr_report_task
+from apps.hr_leave.uploads import REPORT_EXPORT as REPORT_FILE
 from apps.hr_leave.views import FEATURE, STAFF_PERMISSIONS
 from core.api.viewsets import ActionResponse, TenantScopedViewSetMixin
 from core.audit.services import record_audit
 from core.exports.scope import SCOPE_PERMISSION, scope_permission_payload
+from core.jobs.downloads import JobFileDownloadViewSet
 from core.jobs.services import create_job, enqueue_job
 from core.rbac.permissions import route_permission
 
@@ -184,3 +186,17 @@ class HrReportExportView(TenantScopedViewSetMixin, APIView):
             permission=permission,
             reason="export requested",
         )
+
+
+class HrReportDownloadViewSet(JobFileDownloadViewSet):
+    """`POST /hr-report-exports/{job_id}:download`.
+
+    Under the view key: a read too large to return inline queues the same job as an export.
+    """
+
+    permission_classes = STAFF_PERMISSIONS
+    job_type = JOB_TYPE
+    file_purpose = REPORT_FILE.key
+    required_feature = FEATURE
+    required_permission = REPORT_VIEW
+    required_permission_map = {"download": REPORT_VIEW}
