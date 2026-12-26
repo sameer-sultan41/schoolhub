@@ -8,13 +8,20 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.transport.assignments.riders import rides_from
-from apps.transport.models import Route, RouteStatus, RouteStop
+from apps.transport.models import Route, RouteStatus, RouteStop, TripShift
 from apps.transport.notifications import route_changed
-from core.api.exceptions import Conflict
+from core.api.exceptions import Conflict, DomainRuleViolation
 from core.tenancy.dates import local_date_for
 
 DUPLICATE_NAME = "Another route already has this name."
 IN_USE = "Students ride this route. End their rides or move them to another route first."
+
+OTHER_SHIFT = "This route does not run in the {shift}."
+
+
+def assert_runs(route: Route, shift: TripShift) -> None:
+    if not route.runs(shift):
+        raise DomainRuleViolation({"shift": OTHER_SHIFT.format(shift=shift.label.lower())})
 
 
 def _assert_name_free(name: str, *, exclude: uuid.UUID | None = None) -> None:

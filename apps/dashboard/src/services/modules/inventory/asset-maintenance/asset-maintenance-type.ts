@@ -5,7 +5,7 @@ import type { InventoryListQuery } from "@/services/shared/inventory";
 /** The generated wire shapes (ADR-0017). */
 export type AssetMaintenanceRecord = ApiSchemas["AssetMaintenance"];
 export type AssetMaintenanceType = ApiSchemas["AssetMaintenanceTypeEnum"];
-export type AssetMaintenanceStatus = ApiSchemas["AssetMaintenanceStatusEnum"];
+export type AssetMaintenanceStatus = ApiSchemas["MaintenanceStatusEnum"];
 export type AssetMaintenanceCompleteInput = ApiSchemas["AssetMaintenanceComplete"];
 
 /** The fields the forms write; the rest is the server's own. */

@@ -9,6 +9,7 @@ SETTINGS_MANAGERS = ("transport_manager", "school_admin")
 FLEET_MANAGERS = ("transport_manager",)
 FLEET_VIEWERS = ("transport_manager", "school_admin")
 ASSIGNMENT_APPROVERS = ("school_admin", "school_owner")
+REPORT_EXPORTERS = ("transport_manager", "school_admin", "school_owner")
 
 registry.register(
     "transport.settings.view",
@@ -36,14 +37,21 @@ registry.register("transport.driver.update", "Edit transport staff records.", FL
 
 registry.register(
     "transport.route.view",
-    "View routes and stops; without transport.route.update, only the routes one runs.",
-    ("transport_manager", "transport_staff"),
+    "View routes, stops and manifests: with transport.route.update or transport.report.view, "
+    "all in scope; otherwise only the routes one runs.",
+    ("transport_manager", "transport_staff", "school_admin", "school_owner"),
 )
 registry.register("transport.route.create", "Add routes.", FLEET_MANAGERS)
 registry.register(
     "transport.route.update", "Edit routes and stops; allocate vehicle and crew.", FLEET_MANAGERS
 )
 registry.register("transport.route.delete", "Delete routes.", FLEET_MANAGERS)
+
+registry.register(
+    "transport.trip-alert.create",
+    "Tell today's riders that a route is running late.",
+    ("transport_manager", "transport_staff"),
+)
 
 registry.register(
     "transport.assignment.view",
@@ -60,3 +68,18 @@ registry.register(
     "Approve or reject a requested ride; never one's own request.",
     ASSIGNMENT_APPROVERS,
 )
+
+registry.register(
+    "transport.maintenance.view", "View vehicle maintenance and its costs.", FLEET_MANAGERS
+)
+registry.register("transport.maintenance.create", "Schedule vehicle maintenance.", FLEET_MANAGERS)
+registry.register(
+    "transport.maintenance.update",
+    "Edit, start, complete and cancel vehicle maintenance; completing sends its cost to finance.",
+    FLEET_MANAGERS,
+)
+
+registry.register(
+    "transport.report.view", "View the transport reports.", (*REPORT_EXPORTERS, "accountant")
+)
+registry.register("transport.report.export", "Export the transport reports.", REPORT_EXPORTERS)

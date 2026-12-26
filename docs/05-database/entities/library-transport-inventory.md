@@ -266,16 +266,23 @@ Scheduled and reactive maintenance events per vehicle, with cost posting to fina
 
 | Column | Type | Null | Default | Notes |
 | ------ | ---- | ---- | ------- | ----- |
-| vehicle_id | uuid | NO | — | FK → `vehicles.id` |
+| vehicle_id | uuid | NO | — | FK → `vehicles.id`; never changes |
 | maintenance_type | varchar(15) | NO | — | Enum: `service`, `repair`, `inspection`, `tires`, `other` |
-| description | text | YES | — | |
+| description | text | NO | `''` | |
 | scheduled_on | date | YES | — | |
-| performed_on | date | YES | — | |
+| performed_on | date | YES | — | Set on completion; required once `completed` |
+| down_from | date | YES | — | First day off the road; set by `:start` |
+| down_until | date | YES | — | Last day off the road; ≥ `down_from` |
 | odometer_km | integer | YES | — | Feeds cost-per-km reporting |
-| cost | numeric(12,2) | YES | — | |
+| cost | numeric(12,2) | YES | — | Net of tax; ≥ 0 |
+| tax_amount | numeric(12,2) | YES | — | ≥ 0 |
 | supplier_id | uuid | YES | — | FK → `suppliers.id` (workshop) |
-| expense_id | uuid | YES | — | FK → `expenses.id` ([`finance.md`](finance.md)); set on completion, idempotent |
-| next_due_on | date | YES | — | Computed for recurring services |
+| expense_category_id | uuid | YES | — | FK → `expense_categories.id` ([`finance.md`](finance.md)) |
+| payment_method | varchar(20) | NO | `''` | Finance's payment methods |
+| expense_id | uuid | YES | — | FK → `expenses.id` ([`finance.md`](finance.md)), UNIQUE; null when there was no cost or finance was off |
+| repeat_months | smallint | YES | — | Months to the next service |
+| next_due_on | date | YES | — | Set on completion from `repeat_months` |
+| due_notified_for | date | YES | — | The due date the manager was already reminded of |
 | status | varchar(15) | NO | `'scheduled'` | Enum: `scheduled`, `in_progress`, `completed`, `canceled` |
 
 Indexes: `(tenant_id, vehicle_id, status)`; `(tenant_id, next_due_on)`.
