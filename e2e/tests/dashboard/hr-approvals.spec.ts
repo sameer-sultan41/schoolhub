@@ -20,7 +20,8 @@ import {
 /**
  * `/hr/approvals` against a stubbed API: a manager rejects only with a comment and the decided
  * request leaves their queue; a bulk approval reports the one request reassigned away in the
- * meantime and approves the rest; HR reassigns a stuck step only with a reason. The stub
+ * meantime and approves the rest; HR reassigns a stuck step, and takes approved leave back, only
+ * with a reason. The stub
  * (`hrApprovalsModule`) refuses in the service's order with its sentences (L5); whether the
  * server agrees is the Django suite's job (`apps/hr_leave/leave_requests/tests/`).
  */
@@ -41,6 +42,7 @@ const hr = buildUser({
 
 const DECIDE_PATH = /\/staff-leave-requests\/[^/]+:(approve|reject)$/;
 const BULK_PATH = /\/staff-leave-requests:bulk-approve$/;
+const REVOKE_PATH = /\/staff-leave-requests\/[^/]+:revoke$/;
 const REASSIGN_PATH = /\/staff-leave-requests\/[^/]+:reassign$/;
 
 /** A fresh server per test. */
@@ -189,5 +191,35 @@ test.describe("as HR", () => {
     });
     await expect(page.getByText("Step reassigned to Omar Raza.")).toBeVisible();
     await expect(hrApprovalsPage.row("Hina Aslam")).toContainText("Omar Raza");
+  });
+
+  test("takes approved leave back only with a reason", async ({
+    page,
+    mockApi,
+    hrApprovalsPage,
+    signedIn: _signedIn,
+  }) => {
+    const hina = buildStaffLeaveRequest({ staff_name: "Hina Aslam", status: "approved" });
+    const bilal = buildStaffLeaveRequest({ staff_name: "Bilal Ahmed", status: "approved" });
+    const store = stubApprovals(mockApi, { user: hr, requests: [hina, bilal] });
+    await hrApprovalsPage.goto();
+
+    await hrApprovalsPage.showQueue("Approved");
+    await hrApprovalsPage.override("Hina Aslam", "Take back leave");
+    const dialog = hrApprovalsPage.dialog("Take back leave");
+    await hrApprovalsPage.submit(dialog, "Take back leave").click();
+
+    await expect(dialog.getByText("Say why the leave is taken back.")).toBeVisible();
+    expect(mockApi.calls.some((call) => REVOKE_PATH.test(call.path))).toBe(false);
+
+    await dialog.getByRole("textbox", { name: "Reason" }).fill("Hina came to work that day.");
+    const request = page.waitForRequest((r) => isApiCall(r, "POST", REVOKE_PATH));
+    await hrApprovalsPage.submit(dialog, "Take back leave").click();
+
+    expect((await request).postDataJSON()).toEqual({ reason: "Hina came to work that day." });
+    await expect(page.getByText("Leave taken back for Hina Aslam.")).toBeVisible();
+    await expect(hrApprovalsPage.row("Hina Aslam")).toHaveCount(0);
+    await expect(hrApprovalsPage.row("Bilal Ahmed")).toBeVisible();
+    expect(store.request(hina.id)?.status).toBe("cancelled");
   });
 });

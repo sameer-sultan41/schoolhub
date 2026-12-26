@@ -5,6 +5,7 @@ export * from "./dashboard/academics/curriculum.page";
 export * from "./dashboard/academics/promotion-batch.page";
 export * from "./dashboard/academics/promotions.page";
 export * from "./dashboard/admissions/admissions-base.page";
+export * from "./dashboard/admissions/applications.page";
 export * from "./dashboard/admissions/enquiries.page";
 export * from "./dashboard/admissions/leads.page";
 export * from "./dashboard/attendance/corrections.page";

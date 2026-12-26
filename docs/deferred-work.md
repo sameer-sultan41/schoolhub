@@ -10,6 +10,15 @@ either this file or `project-status.md`.
 
 ## Deliberately NOT done
 
+- **Staff exit and teaching, what the check leaves out.**
+  - **No reassignment from the exit screen.** §11 of the module doc asks for "guided reassignment". The
+    refusal names the subjects and sections, and the school changes them on the allocations and timetable
+    screens.
+  - **Teaching saved at the same moment as the exit is not caught.** `create_allocation`, a teacher change
+    or a reinstatement on an allocation, and a timetable publish read the staff row without locking it, so
+    each can commit just after the exit. Lock the row there, as `inventory_assets` does for an asset.
+  - **Cover is not checked.** A leaver can still be the substitute on an upcoming proposed or confirmed
+    `teacher_substitutions` row, and the class then has nobody.
 - **Student and staff actions that read the row before locking it** (found reviewing #275, which fixed staff `:exit`; lessons L203 and L217).
   - **Audit `before`.** Student `:withdraw` (`student_management/views.py`) serializes it before its service locks the row, so an edit committed in between is logged as part of the action.
   - **Record scope.** Staff `DELETE` locks the row but does not check the caller's scope again, so a staff member moved to another campus at that moment is still deleted.
@@ -66,7 +75,7 @@ either this file or `project-status.md`.
   - **The renderer's enquiry form still posts as a contact submission** (`subject="Admission enquiry"`). The admissions endpoint now exists (`POST /api/v1/public/admissions/enquiries`, admissions PR D); the renderer switches to it, with the Turnstile widget, in the admissions website PR (PR E).
   - **The admissions form limits are hand-copied between Python and TypeScript.** `packages/types/src/admissions-form.ts` repeats the caps in `apps/admissions/constants.py` (D12; `form_schema.py` only imports them), and nothing checks the two agree. A cross-language sync check was parked; the fix is to serialise the limits from the API (a typed serializer) so the renderer reads them instead of copying them.
   - **§19 recommendations: publish scheduling, slug-rename redirects, CAPTCHA, RSS, the analytics embed.** All wait on client confirmation. `analytics_id` is stored but not emitted.
-  - **`AI-WEB-01`, `-02`, `-03`** (content drafting, the SEO assistant, alt-text). The AI gateway is still in review (#182). Every AI draft stays behind the publish permission (invariant 5).
+  - **`AI-WEB-01`, `-02`, `-03`** (content drafting, the SEO assistant, alt-text). The AI gateway they waited for has merged (#182). Every AI draft stays behind the publish permission (invariant 5).
   - **Page duplication and a submit-for-review queue.** Drafts wait for a publisher; the content inventory shows them.
   - **Multi-locale content.** The `locale` column and its (tenant, slug, locale) uniqueness ship; v1 is single-locale. The client has not decided between full translation and a single-locale site (module doc §19).
   - **Outbound `website.*` webhooks** (`website.page.published`, `website.contact-submission.created`). No webhook system exists.
@@ -76,7 +85,6 @@ either this file or `project-status.md`.
     - **Plan-gating of custom domains.** Waits on platform-admin's plan resolver; every school may bind up to five domains until it ships.
     - **Apex custom domains.** Verification requires a CNAME from the domain to `WEBSITE_CNAME_TARGET`, and DNS forbids a CNAME at a zone apex, so a school binds `www.myschool.tld`, not `myschool.tld`. Accepting an apex needs an A/ALIAS check against the edge's addresses, which depends on the real edge provider above.
     - **Disabling a custom domain without deleting it.** `custom_domains.status` has `disabled`, but no route sets it in v1 (the module doc's §16 has no disable action); remove the domain instead, and re-add it to restore it.
-    - ~~**Terraform names settings modules that do not exist**~~ **Closed by the website launch-infra PR** (plan `docs/superpowers/plans/2026-11-23-website-launch-infra.md`): both environments run `config.settings.prod`, and a `repo-hygiene` check fails when Terraform names a settings module with no file. The website feature blockers are closed by the same PR (below).
   - **Coordination note for the platform-admin session** (handoff from `website-cms` PR D; nothing here blocks either module):
     - **`custom_domains` and `custom_domain_routes` live in `website_cms`**, not platform-admin. Ownership moved because the claim lifecycle (DNS verification, the route table the renderer resolves, revalidation and the domain notifications) is website behaviour, and `core/` and platform-admin must not import `website_cms`. Platform-admin's docs carry the same note (`platform-admin.md` §6, §15, §18; `tenancy.md`).
     - **`provision_tenant` may call `website_cms.settings.services.ensure_default_site(tenant)`** so a new school has a default site at once; until then it is created on the first CMS write.
@@ -171,7 +179,6 @@ either this file or `project-status.md`.
   - **Preview of an unpublished or maintenance site.** `RenderPage` returns `UnavailableNotice` before any page read, so the renderer can't preview a site that isn't live, though the API allows it.
   - **The preview token is in the editor's link.** `POST …:preview` returns `/api/preview?token=…` (`pages/viewset.py`), so for its 600 s life the token can appear in the renderer's access log and the browser's history; the renderer → API hop is header-only. A POST-based hand-off (or a one-time code exchanged for the token) would keep it out of URLs.
   - **External-host logos load unoptimised.** `branding.logo_url` may be any https host, so the navigation logo bypasses `next/image`'s optimiser instead of widening its allow-list. Serving logos through the API's file route would let them be optimised.
-  - ~~**Image config is fixed at build time.**~~ **Closed by the website launch-infra PR.** The one build input is `WEBSITE_IMAGE_HOSTNAME` (the exact list `api.<prod domain>,api.staging.<prod domain>`), the same value for every environment; the contact form's origin is the runtime `API_PUBLIC_ORIGIN`, passed as a prop. The Dockerfile takes it as its one build argument and CI builds the runner image.
   - **The custom-domain redirect is a 308**, not a 301 (`permanentRedirect` in the root layout; a layout cannot return a 301). Both are permanent; a literal 301 needs a route-level response.
   - **`header_config` and `footer_config` are not rendered.** They have no schema yet (PR A); the renderer reads menus and social links only.
   - **Duplicate menu items warn in React.** Navigation keys are `href` plus label; two identical items in one menu are not unique.
@@ -187,21 +194,7 @@ either this file or `project-status.md`.
   small records a proxy's address, too large trusts a client-supplied `X-Forwarded-For` entry).
   An unset value in dev and test keeps keying on the raw header.
 
-- ~~**LAUNCH BLOCKER: restrict the ALB to CloudFront before trusting `num_proxies = 2`.**~~
-  **Closed by the website launch-infra PR.** The ALB security group admits HTTPS from the
-  `com.amazonaws.global.cloudfront.origin-facing` managed prefix list only, and the port-80
-  listener is gone. Operators check the `L-0EA8095F` quota (≥ 55) before the first apply
-  (`infra/terraform/README.md`). ([ADR-0039](decisions/0039-public-content-api.md) Consequences.)
-  The prefix list admits every customer's CloudFront distribution, so the listener also
-  forwards only requests carrying our distribution's secret `X-Origin-Verify` header and
-  answers everything else with 403 (`docs/06-security/security.md` SEC-16).
 
-- ~~**Terraform wiring for the public website is incomplete**~~ **Closed by the website
-  launch-infra PR.** Three required ARNs per environment (`website_machine_tokens_arn`,
-  `website_machine_token_arn`, `website_revalidate_secret_arn`) reach the API and the renderer;
-  `WEBSITE_REVALIDATE_URL` is `https://<platform_domain>/api/revalidate` through CloudFront; the
-  renderer reads `API_BASE_URL`, `API_PUBLIC_ORIGIN` and `PLATFORM_DOMAIN` at runtime. Nothing
-  is applied yet: the real secret ARNs, domains and `website_cname_target` are operator inputs.
 
 - **Website launch-infra follow-ups** (plan `docs/superpowers/plans/2026-11-23-website-launch-infra.md`):
   - **Multi-task revalidation.** `revalidateTag()` invalidates one renderer task only (Next 16
@@ -209,12 +202,6 @@ either this file or `project-status.md`.
     (300 s) stale after a publish. The fix is the singular `cacheHandler` (with
     `cacheMaxMemorySize: 0`) backed by shared storage, implementing `refreshTags`/`updateTags`,
     which means giving the renderer Redis access. It is a renderer design change.
-  - ~~**Terraform sets neither `CORS_ALLOWED_ORIGINS` nor `CSRF_TRUSTED_ORIGINS`.**~~ **Closed
-    by the deploy-pipeline PR** for `app.<domain>`: both environments set them
-    ([ADR-0040](decisions/0040-deploy-pipeline-github-actions-oidc.md)). The tenant dashboards on
-    `*.app.<domain>` are still left out (deploy-pipeline follow-ups, below).
-  - ~~**The ALB reuses the CloudFront certificate**~~ **Closed by the deploy-pipeline PR:** the
-    ALB has its own regional ACM certificate with the CloudFront certificate's names.
   - **Tenant slugs are not validated against reserved subdomain labels.** `sites` (the
     custom-domain CNAME target), `www`, `api` and the rest are refused only by host resolution
     (`website_cms.hosts`, the renderer's `RESERVED_LABELS`), so a school created with such a slug
@@ -283,6 +270,21 @@ either this file or `project-status.md`.
     No AWS command runs, but the `PreToolUse` guardrail (`base` plugin, `guardrails.sh`) matches
     the text and blocks it; implementers wrote those files with the Write tool instead. A
     guardrail false positive, to report to the plugin's owners.
+
+- **Refresh tokens and sessions, what JSON sign-in leaves out**
+  ([ADR-0065](decisions/0065-json-refresh-tokens-for-non-browser-clients.md)).
+  - **Reusing a refresh token does not end the sign-in's other tokens.** A token that was already
+    rotated is refused (401), but the ones descended from it stay live, so a thief who refreshed
+    first keeps the session. RFC 9700 §4.14.2 recommends ending them all. It needs an id shared by
+    one sign-in's tokens, and a rule for two browser tabs that refresh at the same moment, which
+    would otherwise be signed out. Build it before the first mobile app ships.
+  - **A refresh at the same moment as a password change or reset can survive it.** The new token is
+    written after the revocation has read the live ones. Closing it needs a lock that refresh,
+    change and reset all take, without signing out two tabs that refresh together.
+  - **MFA enrolment does not ask for the current password.** A stolen access token of a platform
+    operator with no second factor yet is enough for `/auth/mfa:enroll` and `:confirm`, and
+    `:confirm` answers with a new 30-day session. Ask for the password on `:enroll`, in the API
+    and in the dashboard's enrolment page together.
 
 - **TOTP MFA, what platform-admin PR A leaves out** (Task 2, `apps/api/core/rbac/mfa.py`,
   auth-and-rbac §1). v1 builds the shared TOTP machinery and enforces it for platform users only.
@@ -650,10 +652,6 @@ either this file or `project-status.md`.
     whether that account is still pending, so the staff sheet reads "Resend invitation" for any
     linked account and lets the API's 409 `already_active` say when it is not. A
     `portal_status`-style field on staff would let the sheet show the state up front.
-  - **Staff invites assign no roles from the dashboard.** `:invite` takes `roles`, but the
-    dashboard has no role picker or role-management screen yet, so it sends none: a staff member
-    invited from the sheet can sign in but holds no role until one is assigned through the API
-    (`POST /staff/{id}/roles`, ADR-0061). The dashboard half is the PR stacked on that one.
   - **What the staff roles PR (ADR-0061) left out.**
     - **Every staff member can read every staff document.** `staff.document.view` is granted to all
       staff, at the scope of their role, while staff-management.md §11 keeps sensitive documents to
@@ -673,9 +671,8 @@ either this file or `project-status.md`.
     `inactive` cases apart, so the dialog's hint names both; a status that did would let the
     dialog skip the field for the second.
   - **SSO** (Google or Microsoft sign-in for a school). Accounts sign in with a password only.
-  - **Students sign in with the username on their ID card** (`auth.login.identifierHint`), but
-    an invited student sets a password for their email address; nothing issues or resets a
-    username-based login.
+  - **Nothing issues or resets a username-based login.** No code sets a username, so every
+    account signs in with its email address.
   - **A staff member who is also a parent needs two accounts.** A guardian invite on a staff
     email is a 409 `email_in_use` (the user's decision, plan "Shared email"), so the parent uses
     a second address. Merging the two into one login with both role sets is not built.
@@ -1085,9 +1082,9 @@ either this file or `project-status.md`.
     plan's user ruling (2026-11-01) kept this flow for the paper, since papers have no row to hang
     a `:download` on; the fix arrives with the table above (a `:download` on the paper, scoped by
     its bank) or with C1's per-purpose check on `core/files`.
-  - **`:generate-questions` is not built; it waits on `core/ai`.** §16 lists
-    `POST /question-banks/{id}:generate-questions` (AI, job), but the AI gateway does not exist and
-    AGENTS.md hard rule 6 forbids a provider SDK in an app, so neither the endpoint nor a Generate
+  - **`:generate-questions` is not built.** §16 lists
+    `POST /question-banks/{id}:generate-questions` (AI, job). It waited on `core/ai`, which has
+    merged (#182), so it can be built now; neither the endpoint nor a Generate
     button exists. The rest of §7.2's gate is built and tested against drafts a client posts with
     `source: "ai_generated"`: the draft is saved unapproved whatever the body says, carries the
     "AI-generated" label (ai-governance.md §8) in the questions table before and after approval,
@@ -1165,18 +1162,14 @@ either this file or `project-status.md`.
   caught by this CI role, since it already has them unconditionally.
 - **No `node_modules` locally.** Nothing is installed, built, linted, or tested
   locally — CI is the source of truth.
-- **No module screens beyond the dashboard home + student-management +
-  staff-management + academics + timetable + attendance + communication (#146, merged
-  with #145) + fees-finance (five stacked PRs, A–E), and examinations' five open PRs.**
-  Parent-portal, … are untouched — the gap against
-  [`01-phases/phase-2-core-build.md`](01-phases/phase-2-core-build.md) tier 2+.
+- **Which modules have dashboard screens** is in [`project-status.md`](project-status.md).
   Attendance's screens followed its API as three dashboard PRs (register, Records and
   Settings; the corrections and leave queues; staff attendance, reports and the import),
   once the dashboard shell had settled. Examinations' are five PRs (plan
-  `superpowers/plans/2026-11-01-examinations-dashboard.md`), built as a stack, all open: PR A
+  `superpowers/plans/2026-11-01-examinations-dashboard.md`), built as a stack and merged on 2026-11-06: PR A
   #147 (grading scales, exams and their subjects), PR B #149 (the Schedule and Admit cards
   tabs), PR C #152 (the Marks tab), PR D #154 (Results, Report cards and the Reports section)
-  and PR E #155 (question banks and paper assembly). Full-stack once they merge.
+  and PR E #155 (question banks and paper assembly).
 - **Tier 2's three modules are all in.** `apps/api/apps/` now also has
   `academics`, `timetable` and `attendance`, attendance with all three of its
   halves: marking, leave, and staff attendance with reports (see above).
@@ -1304,7 +1297,9 @@ either this file or `project-status.md`.
   weekday from it, is not checked against the cells that use it (`periods/services.py` guards
   only overlap and removal). Those cells then raise hard `period_is_break` /
   `period_not_on_weekday` findings and block publish; the week grid still shows them, with
-  Discard on a draft, but a _published_ cell in that state can't be cleared (the entry below).
+  Discard on a draft, but a _published_ cell in that state can't be cleared (the entry below). It also blocks its
+  teacher's exit: restore the period, publish the cell with another teacher or none, then edit
+  the period again.
   A guard on the period edit, like the delete guard, is the fix.
 - **The write-fallback contract test doesn't see a write mapped to a read key by name.**
   `WritePermissionContractTests` skips any action that is explicitly in `required_permission_map`,
@@ -1840,7 +1835,7 @@ period_id)` — a cell in a weekly grid whose times come from the period it
   - **The `message_participants` join table** (§19). Participants are a JSON array fixed at
     creation; adding or removing someone, or per-participant state beyond `read_by`, needs it.
   - **§10's webhook events** (`broadcast.sent`, `message.created`). No webhook machinery exists.
-  - **`AI-COM-03`** emergency drafting (§14). No AI gateway yet.
+  - **`AI-COM-03`** emergency drafting (§14). The AI gateway has merged (#182); the feature is not built.
   - **Parent-portal §7's topic category** when a guardian starts a thread. Threads carry a
     subject only; routing does not vary by topic.
   - **§13's thread SLA report** (first-response and resolution times).
@@ -1952,10 +1947,6 @@ period_id)` — a cell in a weekly grid whose times come from the period it
     under an approver): a guardian cancels and submits again.
   - **The portal lists only `issued` vouchers.** A voided, expired or paid slip is no use to a
     parent, so the list asks for `status=issued`; a parent who wants an older one asks the office.
-  - **Password change may leave other sessions signed in.** `ChangePasswordView`
-    (`core/rbac/views.py`) sets the password and records a security event; it calls nothing that
-    revokes the user's other refresh tokens. Whether a stolen session survives a change is worth
-    confirming, and revoking on change is a security-hardening follow-up, not a portal one.
 
 - **Parent portal PR 1 (backend) left these out** (`docs/03-modules/parent-portal.md` §20;
   plan `docs/superpowers/plans/2026-11-04-parent-portal.md`). The summary, the inbox, guardian
@@ -1987,7 +1978,7 @@ period_id)` — a cell in a weekly grid whose times come from the period it
   - **An office-hours auto-notice** on a guardian's thread.
   - **The SSE badge stream** for the unread count (api-architecture §3). The client polls
     `GET /notifications:unread-count`.
-  - **AI-PAR-01, AI-PAR-02 and AI-PAR-03** (§14). No AI gateway exists yet.
+  - **AI-PAR-01, AI-PAR-02 and AI-PAR-03** (§14). The AI gateway has merged (#182); the features are not built.
   - **The parent-engagement report** (§13, owned by reporting-analytics).
   - **Per-panel tenant toggles** (§19). A panel shows when its module flag is on and the caller
     holds its key; there is no separate portal toggle per panel.
@@ -2061,12 +2052,6 @@ period_id)` — a cell in a weekly grid whose times come from the period it
   via boto3's `upload_fileobj`) instead of `bytes`, which is a `core/files` change affecting every
   caller of `create_ready_file()`, not just these two exports — out of scope for that fix.
 
-- ~~**CSV formula injection in the staff/student full-tenant exports**~~ **Closed by students
-  Phase 4.** `core.exports.tabular.spreadsheet_safe` is now public, and `build_staff_export_csv`/
-  `build_student_export_csv` pass every data cell through it inside their own row loops — not
-  through `tabular.render`, so the exports still stream instead of re-materializing as `list[dict]`.
-  A crafted `first_name`/`last_name` starting with `=`/`+`/`-`/`@` now exports as text, not a live
-  formula.
 
 - **Staff/student exports hold a pooled DB connection for the whole export.**
   `build_staff_export_csv`/`build_student_export_csv` keep one `tenant_atomic` transaction open
@@ -2114,10 +2099,6 @@ first_name, id) > (<previous chunk's last row>) ORDER BY last_name, first_name, 
   `docs/superpowers/plans/2026-09-30-students-dashboard-phase-1.md`'s Phases 2-4 Roadmap — its
   own small follow-up (a backend field plus a client "create anyway" affordance).
 
-- ~~**`/students`' directory filters stop at search/status/campus/house**~~ **Closed by students
-  Phase 3.** `academic_session_id`/`class_id`/`section_id` are now live `Select`s in
-  `student-directory-filters.tsx`, showing every option regardless of status (a historical
-  register-style filter, deliberately unlike the enroll/change-section/complete pickers).
 
 - **`incoming` transfers have no request UI.** A deliberate Phase 3 scope decision, not an
   oversight: `request_transfer` requires the student to already be `active`, a precondition
@@ -2885,6 +2866,13 @@ or subject)."` in English, with no plural form, so a count of one is ungrammatic
   - **`:enroll` checks one student-management key.** D11 runs the handoff under `admissions.application.enroll` plus `students.student.create`. It does not also check `students.guardian.create`, `students.enrollment.enroll` or `students.document.create`, although it creates a guardian, an enrollment and documents in the caller's name. A role holding the two keys but not those can therefore create them through `:enroll`. The follow-up is to list those keys in `also_required_permissions["enroll"]` once the default roles are checked to hold them.
   - **The dashboard copies the D12 form limits by hand.** `form_schema` is a `JSONField`, so the generated contract types it `unknown`, and `apps/dashboard/src/services/shared/admissions-form.ts` restates the field types, the 30-field cap, the byte budgets and the label, option and key lengths from `apps/api/apps/admissions/form_schema.py`. A change on one side alone is caught only by a server 400 at save. The fix is to type `form_schema` with a nested DRF serializer (`fields` a list capped by `max_length`, each `type` a `ChoiceField`, each string bounded by `max_length`), so OpenAPI carries the enum and the bounds, and the dashboard reads them from `ApiSchemas` instead.
   - **The convert dialog lists every active campus.** A school-wide campaign asks for the application's campus, and the dashboard cannot narrow the list to the caller's reach under `admissions.lead.convert`: `/auth/me` returns roles with their scopes, not the campuses each key reaches. The API refuses an outside campus with a 400 on `campus_id`, shown under the picker. A per-key reach in `/auth/me` (or a `campuses?reachable_for=<key>` filter) would let the picker show only what will be accepted.
+  - **The application form, what it leaves out** (`application-create-dialog.tsx`, `application-edit-dialog.tsx`).
+    - It lists every active campus, as the convert dialog does; the API refuses one outside the caller's reach.
+    - A campaign manager cannot enter an application outside the campaign's dates from it, though the API allows that (without a reason; `:submit` asks for one).
+    - Changing the guardian's email does not send the tracking link to the new address. The form says to reissue it.
+    - An answer to a question since removed from the campaign is dropped the next time an answer is edited, because the API refuses an unknown key.
+    - Its Urdu text needs a native reader.
+  - **An application edit's audit entry can hold an out-of-date `before`.** `perform_update` (`applications/viewset.py`) serializes the row before `update_application` locks it, so an edit that commits in between is missing from `before`. Read it inside the lock. The entries also hold the applicant's and guardian's personal data in full; decide what they should keep.
   - **No "New lead" form.** Leads come from converting an enquiry or from the import; `POST /leads` has no dashboard form yet, so a lead with no enquiry behind it is entered through the import.
   - **The handoff's student-management rows have no audit entries of their own.** The student, guardian, guardian link, emergency contact, enrollment and document rows `enroll_applicant` creates are written through services that leave auditing to their views, so the only trail is the decision's `enroll` entry (with `student_id` and `guardian_created`). The follow-up is a `record_audit` call per created row (or a service-level audit hook in student-management), so the student's own history shows how it was created.
   - **A campus-scoped enroller cannot pick an unlinked guardian.** Guardians reach a campus scope only through their students' campuses (`GUARDIAN_SCOPE`), so a guardian with no student yet is visible only to a school-wide `students.guardian.view`; a campus-scoped enroller sends `new_guardian` instead, which can duplicate that guardian.
@@ -2997,6 +2985,9 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
 ### Review follow-ups (PR #224, ADR-0051)
 
 - **Policy applicability options are one page of 100.** The leave-policy editor reads campuses, departments and designations with a single `MAX_PAGE_SIZE` page (`services/modules/dashboard/dashboard-service.ts`), so a stored id past the first 100 shows as "Not found (deleted, or not in the first 100)". Fetch every page, or switch these three lists to a searchable picker, when a school has more than 100 of any of them.
+- **HR screens still missing (audit M24).** Job titles (`/designations`), staff documents and
+  qualifications have an API and no screen. They change the same staff files as #286, #290 and #291,
+  so they are built once those are merged. Taking approved leave back is built.
 
 ## transport
 

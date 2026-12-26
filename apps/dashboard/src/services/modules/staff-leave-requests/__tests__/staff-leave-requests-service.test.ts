@@ -148,6 +148,30 @@ describe("staff-leave-requests-service", () => {
     );
   });
 
+  it("takes approved leave back with the reason", async () => {
+    const { revokeStaffLeave } = await import("../staff-leave-requests-service");
+    mockPost.mockResolvedValue({ data: staffLeaveRecord({ status: "cancelled" }) });
+
+    await revokeStaffLeave(STAFF_LEAVE_ID, " Came to work ");
+    expect(mockPost).toHaveBeenCalledWith(`/staff-leave-requests/${STAFF_LEAVE_ID}:revoke`, {
+      reason: "Came to work",
+    });
+  });
+
+  it("filters the requests by staff member", async () => {
+    const { fetchStaffLeavePage } = await import("../staff-leave-requests-service");
+    mockGet.mockResolvedValue({
+      data: [],
+      meta: { pagination: { page: 1, page_size: 10, total_count: 0, total_pages: 1 } },
+    });
+
+    await fetchStaffLeavePage({ page: 1, staffId: "staff-1" });
+    expect(mockGet).toHaveBeenCalledWith(
+      "/staff-leave-requests",
+      expect.objectContaining({ query: expect.objectContaining({ staff: "staff-1" }) as unknown }),
+    );
+  });
+
   it("pages the requests by number with the status, type and ordering", async () => {
     const { fetchStaffLeavePage } = await import("../staff-leave-requests-service");
     mockGet.mockResolvedValue({
