@@ -101,6 +101,11 @@ export const Paths = {
   HR_SETTINGS: "/hr/settings",
   HR_REPORTS: "/hr/reports",
   HR_LOP: "/hr/lop",
+  TRANSPORT: "/transport",
+  TRANSPORT_ROUTES: "/transport/routes",
+  TRANSPORT_VEHICLES: "/transport/vehicles",
+  TRANSPORT_DRIVERS: "/transport/drivers",
+  TRANSPORT_SETTINGS: "/transport/settings",
   COMMUNICATION: "/communication",
   COMMUNICATION_MESSAGES: "/communication/messages",
   COMMUNICATION_ANNOUNCEMENTS: "/communication/announcements",
@@ -238,3 +243,6 @@ export const galleryAlbumPath = (albumId: string) => `${Paths.WEBSITE_GALLERY}/$
 
 /** One fee structure's page, under the structures list. */
 export const feeStructurePath = (structureId: string) => `${Paths.FEES_STRUCTURES}/${structureId}`;
+
+/** One transport route's page (its crew and stops), under the routes list. */
+export const transportRoutePath = (routeId: string) => `${Paths.TRANSPORT_ROUTES}/${routeId}`;

@@ -109,6 +109,11 @@ import { StudentTransfersService } from "./modules/student-transfers";
 import { TeacherAllocationsService } from "./modules/teacher-allocations";
 import { TeacherSubstitutionsService } from "./modules/teacher-substitutions";
 import { TimetableSlotsService } from "./modules/timetable-slots";
+import { DriversService } from "./modules/transport/drivers";
+import { RouteStopsService } from "./modules/transport/route-stops";
+import { TransportRoutesService } from "./modules/transport/routes";
+import { TransportSettingsService } from "./modules/transport/transport-settings";
+import { VehiclesService } from "./modules/transport/vehicles";
 import { ContactSubmissionsService } from "./modules/website/contact-submissions";
 import { CustomDomainsService } from "./modules/website/custom-domains";
 import { GalleryAlbumsService } from "./modules/website/gallery-albums";
@@ -133,13 +138,14 @@ export { ApiError } from "@schoolhub/api-client";
 export { FileUploadError } from "./modules/files/files-errors";
 
 /** Every module's public types live in `./types`, `./types-communication`, `./types-hr`,
- * `./types-library` and
- * `./types-certificates` (this file stays under the 400-line cap). */
+ * `./types-library`, `./types-certificates` and
+ * `./types-transport` (this file stays under the 400-line cap). */
 export * from "./types";
 export * from "./types-communication";
 export * from "./types-hr";
 export * from "./types-library";
 export * from "./types-certificates";
+export * from "./types-transport";
 
 /**
  * Every domain's API calls, aggregated behind one object. A component imports `Services`
@@ -227,6 +233,11 @@ export const Services = {
   libraryFines: LibraryFinesService,
   libraryMembers: LibraryMembersService,
   libraryCatalogue: LibraryCatalogueService,
+  transportSettings: TransportSettingsService,
+  vehicles: VehiclesService,
+  drivers: DriversService,
+  transportRoutes: TransportRoutesService,
+  routeStops: RouteStopsService,
   websiteSettings: WebsiteSettingsService,
   themes: ThemesService,
   websitePages: WebsitePagesService,
