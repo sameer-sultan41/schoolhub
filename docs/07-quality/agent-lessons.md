@@ -1332,8 +1332,11 @@ not keep that ID. The next row with a different ID linked to the same person, so
 or not, depending on the row order. A national ID of `N/A` also counted as an ID, so everybody
 typed that way was one person.
 
+**Mistake (again, #294).** The fix covered national IDs only. `N/A` as an admission number was still
+saved, on a number that cannot be changed afterwards.
+
 **Check:** For any matching key, test the rows in every order (none, first, second), and test a
-filler value (`N/A`, `0`, `-`) shared by two different people.
+filler value (`N/A`, `0`, `-`) shared by two different people. Do so for every number column.
 
 ### L277. Look somebody up by the same values you save them with
 
