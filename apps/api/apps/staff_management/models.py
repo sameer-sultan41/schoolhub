@@ -344,6 +344,18 @@ class StaffQualification(TenantOwnedModel):
     def __str__(self) -> str:
         return f"{self.title} ({self.staff_id})"
 
+    @classmethod
+    def filter_owned_by_user(cls, queryset, user):
+        """Record scope ``own``: the person's own rows, through their staff record."""
+        if user is None or not getattr(user, "is_authenticated", False):
+            return queryset.none()
+        return queryset.filter(staff__user_id=user.pk)
+
+    @classmethod
+    def filter_assigned_to_user(cls, queryset, user):
+        """``assigned`` reaches the person's own rows only (§4), not their direct reports'."""
+        return cls.filter_owned_by_user(queryset, user)
+
 
 class StaffDocument(TenantOwnedModel):
     """A typed, verifiable document in a staff member's document vault."""
@@ -400,3 +412,15 @@ class StaffDocument(TenantOwnedModel):
 
     def __str__(self) -> str:
         return f"{self.title} ({self.staff_id})"
+
+    @classmethod
+    def filter_owned_by_user(cls, queryset, user):
+        """Record scope ``own``: the person's own rows, through their staff record."""
+        if user is None or not getattr(user, "is_authenticated", False):
+            return queryset.none()
+        return queryset.filter(staff__user_id=user.pk)
+
+    @classmethod
+    def filter_assigned_to_user(cls, queryset, user):
+        """``assigned`` reaches the person's own rows only (§4), not their direct reports'."""
+        return cls.filter_owned_by_user(queryset, user)
