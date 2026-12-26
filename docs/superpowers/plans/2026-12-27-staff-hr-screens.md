@@ -19,7 +19,7 @@ Two pull requests, each from `main`: **A** designations (rows 1 to 5), then **B*
 | 5 | The staff form offers active designations, plus the inactive one the person already holds | `staff-form-dialog.tsx`, `useDesignations({ isActive })` | The API refuses a move to an inactive one (§11) |
 | 6 | Verifying a qualification needs a certificate that opens (`servable_file`): 422 on `document_file_id`. Rejecting does not | `staff_qualifications/services.py`, a hook in `_verify_record` | §11 requires it and nothing enforces it |
 | 7 | A qualification edit that changes a stored value returns a decided record to `pending`; one that changes nothing leaves it | a locked `update_qualification` service, `viewset.py` | Otherwise a verified record can be changed and stay verified, and a rejected one can never be corrected: there is no delete |
-| 8 | `:verify` on a qualification sends the `updated_at` the user saw; 409 when it changed | `staff_qualifications/serializers.py`, `services.py` | [ADR-0051](../../decisions/0051-stale-action-step-token.md): with row 7 a record can change and still be `pending` |
+| 8 | `:verify` on a qualification sends the `updated_at` the user saw; 409 when it changed | `staff_qualifications/serializers.py`, `services.py` | [ADR-0051](../../decisions/0051-stale-action-version-conflict.md): with row 7 a record can change and still be `pending` |
 | 9 | **Documents** tab on the staff sheet: list, upload, download, verify, reject, delete | `features/staff/records/`, `services/modules/staff-records/` | §5.6 |
 | 10 | **Qualifications** tab: list, add with an optional certificate, edit, download, verify, reject | same | §5.5 |
 
