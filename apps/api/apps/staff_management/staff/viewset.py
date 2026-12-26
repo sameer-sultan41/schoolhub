@@ -38,7 +38,11 @@ from apps.staff_management.staff.serializers import (
 )
 from apps.staff_management.staff.services.access import end_staff_access
 from apps.staff_management.staff.services.create import create_staff
-from apps.staff_management.staff.services.exit import exit_staff, lock_staff_for_delete
+from apps.staff_management.staff.services.exit import (
+    exit_staff,
+    lock_staff,
+    lock_staff_for_delete,
+)
 from apps.staff_management.staff.services.invite import invite_staff
 from apps.staff_management.staff_roles.services import held_role_states
 from apps.staff_management.tasks import export_staff_task, import_staff_task
@@ -56,7 +60,16 @@ from core.tenancy.quotas import QUOTA_EXCEEDED_RESPONSE, assert_room
 
 
 @extend_schema_view(
-    create=extend_schema(responses={201: StaffSerializer, 409: QUOTA_EXCEEDED_RESPONSE})
+    create=extend_schema(responses={201: StaffSerializer, 409: QUOTA_EXCEEDED_RESPONSE}),
+    destroy=extend_schema(
+        responses={
+            204: None,
+            409: OpenApiResponse(
+                description="conflict: another module still has a claim on this staff member, "
+                "such as an unreturned library book or school asset."
+            ),
+        }
+    ),
 )
 class StaffViewSet(_StaffModuleViewSetMixin, viewsets.ModelViewSet):
     """Staff master records (module doc §5.1)."""
@@ -282,9 +295,12 @@ class StaffViewSet(_StaffModuleViewSetMixin, viewsets.ModelViewSet):
         data = payload.validated_data
 
         def execute() -> Response:
-            before = self.get_serializer(staff).data
+            lock_staff(staff)
+            # Read again under the lock: the row, or the caller's reach to it, may have changed.
+            current = self.get_object()
+            before = self.get_serializer(current).data
             updated = exit_staff(
-                staff=staff,
+                staff=current,
                 exit_date=data["exit_date"],
                 exit_reason=data["exit_reason"],
                 exit_type=data["exit_type"],
