@@ -1262,6 +1262,11 @@ typed that way was one person.
 **Check:** For any matching key, test the rows in every order (none, first, second), and test a
 filler value (`N/A`, `0`, `-`) shared by two different people.
 
+### L277. Look somebody up by the same values you save them with
+
+- **Mistake.** The student import saved a guardian with a national ID that another row had given, but looked for an existing guardian with this row's cells only. When an earlier row failed, or somebody added that ID meanwhile, a second person got the same ID (student import PR C review).
+- **Check.** Before a create that follows a "does this exist?" lookup, compare the two sets of values field by field. A value added between the lookup and the create belongs in the lookup too. Do every lookup of a transaction before its first insert, and compare a cached match with the locked record before linking it. Test each with the first row refused.
+
 ## 4. Adding a lesson
 
 1. Number it next (`L14`) and give it a short title that states the rule.

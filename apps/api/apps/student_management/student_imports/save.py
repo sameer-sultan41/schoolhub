@@ -10,6 +10,7 @@ from __future__ import annotations
 import uuid
 from collections.abc import Callable, Mapping
 from collections.abc import Set as AbstractSet
+from dataclasses import replace
 from typing import Any, NamedTuple
 
 from django.db import DataError, IntegrityError
@@ -75,6 +76,8 @@ SESSION_CLOSED = "The academic year was closed while the file was being imported
 LIMIT_REACHED = "The school reached its plan's limit of students."
 CONFLICT = "This row conflicts with something saved at the same time. Import the file again."
 CANNOT_SAVE = "A value in this row could not be saved."
+DATES_CHANGED = "The academic year's dates changed during the import. Import the file again."
+NUMBERING_BROKEN = "The school's admission number pattern has a mistake. Correct it in settings."
 
 _ROLL_NUMBER_CONSTRAINT = "student_enrollments_unique_roll_per_section"
 
@@ -204,9 +207,11 @@ class RowSaver:
                 **self._owner,
             )
         except DomainRuleViolation as refusal:
-            if isinstance(refusal.detail, dict) and "admission_number" in refusal.detail:
+            if _is_about(refusal, "admission_number"):
                 raise _Refused("admission_number", NUMBER_TAKEN) from refusal
-            raise _Refused("first_name", HERE_ELSEWHERE) from refusal
+            if _is_about(refusal, WHOLE_ROW):
+                raise _Refused("first_name", HERE_ELSEWHERE) from refusal
+            raise _Refused("admission_number", NUMBERING_BROKEN) from refusal
         extra = {"duplicate_override_reason": reason} if reason else {}
         self._audit(student, StudentSerializer, **extra)
         return student
@@ -233,7 +238,12 @@ class RowSaver:
                 **self._owner,
             )
         except DomainRuleViolation as refusal:
-            # The plan and this row's locks settled every other rule the service has.
+            # The session is locked, but its dates may have changed since the plan.
+            if _is_about(refusal, "enrollment_date"):
+                raise _Refused("admission_date", DATES_CHANGED) from refusal
+            # The capacity rule is the only one that names no field.
+            if isinstance(refusal.detail, dict):
+                raise _Refused(WHOLE_ROW, CONFLICT) from refusal
             raise _Refused("section", SECTION_FULL) from refusal
         # After the service, which locks the section: nobody can switch it off any more.
         is_open = (
@@ -257,14 +267,20 @@ class RowSaver:
         if version != self._guardian_version:
             self._directory = load_guardians(importer)
             self._guardian_version = version
-        return [
-            self._guardian(person, link.guardian, importer)
+        people = [
+            (_with_planned_id(person, link.guardian), link.guardian)
             for person, link in zip(row.values.guardians, row.guardians, strict=True)
         ]
+        # Both are looked up before either is added, so a reloaded directory holds only saved ones.
+        known = [self._known_guardian(person, planned, importer) for person, planned in people]
+        return [
+            guardian or self._add_guardian(person, planned)
+            for guardian, (person, planned) in zip(known, people, strict=True)
+        ]
 
-    def _guardian(
+    def _known_guardian(
         self, person: GuardianValues, planned: PlannedGuardian, importer: User
-    ) -> Guardian:
+    ) -> Guardian | None:
         """The planned person if that still holds, otherwise the matching rules decide again."""
         if planned.guardian_id is not None:
             guardian = self._unchanged(planned, importer)
@@ -272,19 +288,24 @@ class RowSaver:
                 self._matched.append((planned, guardian))
                 return guardian
         elif self._directory is None:
-            return self._add_guardian(person, planned)
+            return None
 
-        if self._directory is None:
-            self._directory = load_guardians(importer)
-        try:
-            match = self._directory.resolve(person)
-        except UnclearGuardian as unclear:
-            raise _Refused(person.prefix + unclear.column, unclear.issue) from unclear
-        if match.guardian.guardian_id is None:
-            return self._add_guardian(person, planned)
-        guardian = Guardian.objects.alive().get(pk=match.guardian.guardian_id)
-        self._matched.append((planned, guardian))
-        return guardian
+        # Twice: a match may be edited after the directory was read, and is never linked unchecked.
+        for _ in range(2):
+            if self._directory is None:
+                self._directory = load_guardians(importer)
+            try:
+                match = self._directory.resolve(person)
+            except UnclearGuardian as unclear:
+                raise _Refused(person.prefix + unclear.column, unclear.issue) from unclear
+            if match.guardian.guardian_id is None:
+                return None
+            guardian = self._unchanged(match.guardian, importer)
+            if guardian is not None:
+                self._matched.append((planned, guardian))
+                return guardian
+            self._directory = None
+        raise _Refused(WHOLE_ROW, CONFLICT)
 
     def _unchanged(self, planned: PlannedGuardian, importer: User) -> Guardian | None:
         guardian: Guardian | None = scope_queryset(
@@ -302,15 +323,13 @@ class RowSaver:
         return guardian
 
     def _add_guardian(self, person: GuardianValues, planned: PlannedGuardian) -> Guardian:
-        # A later row may be the one that gives this person's ID.
-        later = planned.values.national_id if planned.values else None
         guardian = create_guardian(
             first_name=person.first_name,
             last_name=person.last_name,
             phone=person.phone,
             email=person.email,
             occupation=person.occupation,
-            national_id=person.national_id or later,
+            national_id=person.national_id or None,
             **self._owner,
         )
         self._audit(guardian, GuardianSerializer)
@@ -353,6 +372,17 @@ class RowSaver:
             context={**serializer(instance).data, **extra},
             actor_id=self._owner["actor_id"],
         )
+
+
+def _with_planned_id(person: GuardianValues, planned: PlannedGuardian) -> GuardianValues:
+    """Another row may be the one that gives this person's ID: match and save them by it."""
+    if person.national_id or planned.values is None:
+        return person
+    return replace(person, national_id=planned.values.national_id)
+
+
+def _is_about(refusal: DomainRuleViolation, field: str) -> bool:
+    return isinstance(refusal.detail, dict) and field in refusal.detail
 
 
 def _keys(guardian: Guardian) -> tuple[str, str, str]:

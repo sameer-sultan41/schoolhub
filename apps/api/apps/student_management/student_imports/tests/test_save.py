@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
 from typing import Any
 from unittest import mock
 
@@ -25,9 +26,12 @@ from apps.student_management.models import (
     StudentGuardian,
 )
 from apps.student_management.services import create_student
+from apps.student_management.student_imports import save
 from apps.student_management.student_imports import tasks as import_tasks
 from apps.student_management.student_imports.columns import IMPORT_PERMISSION
+from apps.student_management.student_imports.guardian_matching import ID_HAS_OTHER_NAME
 from apps.student_management.student_imports.plan import (
+    HERE_ELSEWHERE,
     NUMBER_TAKEN,
     ROLL_NUMBER_TAKEN,
     SECTION_FULL,
@@ -35,6 +39,7 @@ from apps.student_management.student_imports.plan import (
     UNKNOWN_SECTION,
 )
 from apps.student_management.student_imports.save import (
+    DATES_CHANGED,
     LIMIT_REACHED,
     SESSION_CLOSED,
     save_file,
@@ -439,6 +444,95 @@ class RefusedRowTests(SaveTestCase):
 
         self.assert_counts(report, succeeded=1, guardians_created=1, guardians_linked=0)
 
+    def saved_guardian(self, **values) -> Guardian:
+        with tenant_context(self.tenant.id):
+            return GuardianFactory(
+                tenant=self.tenant,
+                **{
+                    "first_name": ROW["guardian_first_name"],
+                    "last_name": ROW["guardian_last_name"],
+                    "phone": ROW["guardian_phone"],
+                    **values,
+                },
+            )
+
+    def test_an_id_from_another_row_adds_no_second_guardian(self) -> None:
+        """Row 2 fails; row 3 adds the person with the second phone; row 4 has no ID of its own."""
+        national_id = "35202-1234567-1"
+        plan = self.plan(
+            {"guardian_national_id": national_id, "roll_number": "1"},
+            child("Bilal", guardian_national_id=national_id, guardian_phone="0300 9999999"),
+            child("Hamza"),
+        )
+        self.assertEqual(len(plan.ready), 3)
+        self.take_roll_number("1")
+
+        report = save_file(plan, saver=self.saver(plan))
+
+        self.assert_counts(report, succeeded=2, failed=1, guardians_created=1)
+        self.assertEqual(self.count(Guardian), 1)
+
+    def test_an_id_saved_for_somebody_else_since_the_plan_is_refused(self) -> None:
+        national_id = "35202-1234567-1"
+        plan = self.plan({}, child("Bilal", guardian_national_id=national_id))
+        self.saved_guardian(first_name="Yusuf", national_id=national_id)
+
+        report = save_file(plan, saver=self.saver(plan))
+
+        self.assertEqual(
+            self.reasons(report),
+            [(row, "guardian_national_id", ID_HAS_OTHER_NAME) for row in ("2", "3")],
+        )
+        self.assertEqual(self.count(Guardian), 1)
+
+    def test_a_reloaded_match_edited_since_is_not_linked(self) -> None:
+        plan = self.plan({})
+        saved = self.saved_guardian()
+        load = save.load_guardians
+
+        def load_then_rename(user):
+            directory = load(user)
+            Guardian.objects.filter(pk=saved.pk).update(first_name="Bilal")
+            return directory
+
+        with mock.patch.object(save, "load_guardians", side_effect=load_then_rename):
+            report = save_file(plan, saver=self.saver(plan))
+
+        self.assert_counts(report, succeeded=1, guardians_created=1, guardians_linked=0)
+
+    def test_a_refused_rows_new_guardian_is_not_matched_later(self) -> None:
+        """Looking up the second guardian reloads the directory, which must not hold the first."""
+        mother = self.saved_guardian(first_name="Hina", phone="0300 7654321")
+        plan = self.plan({"roll_number": "1", **SECOND_GUARDIAN}, child("Bilal"))
+        self.change(mother, phone="0300 5555555")
+        self.take_roll_number("1")
+
+        report = save_file(plan, saver=self.saver(plan))
+
+        self.assertEqual(self.reasons(report), [("2", "roll_number", ROLL_NUMBER_TAKEN)])
+        self.assert_counts(report, succeeded=1, guardians_created=1)
+
+    def test_changed_session_dates_are_not_called_a_full_section(self) -> None:
+        plan = self.plan({})
+        self.change(self.session, start_date=self.session.end_date - timedelta(days=1))
+
+        report = save_file(plan, saver=self.saver(plan))
+
+        self.assertEqual(self.reasons(report), [("2", "admission_date", DATES_CHANGED)])
+
+    def test_a_service_refusal_never_repeats_its_own_words(self) -> None:
+        plan = self.plan({})
+        self.imported({})
+
+        # The row's own checks find nobody, so the service is what refuses, naming the student.
+        with (
+            mock.patch.object(save, "saved_student", return_value=None),
+            mock.patch.object(save, "identity_refusal", return_value=None),
+        ):
+            report = save_file(plan, saver=self.saver(plan))
+
+        self.assertEqual(self.reasons(report), [("2", "first_name", HERE_ELSEWHERE)])
+
 
 class RepeatedImportTests(SaveTestCase):
     def test_the_same_file_twice_adds_nobody(self) -> None:
@@ -509,11 +603,14 @@ class SavePrivacyTests(SaveTestCase):
 
         with (
             mock.patch.object(import_tasks, "save_file", side_effect=fail),
-            self.assertLogs(import_tasks.logger, "ERROR"),
+            self.assertLogs(import_tasks.logger, "ERROR") as logged,
         ):
             job = self.job(csv_file({}), mode="save")
 
         self.assertEqual((job.status, job.error), (JobStatus.FAILED, import_tasks.SAVE_FAILED))
+        (line,) = logged.output
+        # The stack shows this test's own source line; the failure's text must not be there.
+        self.assertNotIn("Zara Khan", line.replace('raise ValueError("Zara Khan")', ""))
 
 
 class SaveQueryTests(SaveTestCase):
@@ -521,9 +618,12 @@ class SaveQueryTests(SaveTestCase):
         plan = self.plan(*(child(f"Child{n}", guardian_first_name=f"Parent{n}") for n in range(20)))
         saver = self.saver(plan)
         queries = []
-        for row in plan.ready:
-            with CaptureQueriesContext(connection) as captured:
-                self.assertIsNone(saver.save(row).error)
-            queries.append(len(captured))
+        with mock.patch.object(save, "load_guardians", wraps=save.load_guardians) as reload:
+            for row in plan.ready:
+                with CaptureQueriesContext(connection) as captured:
+                    self.assertIsNone(saver.save(row).error)
+                queries.append(len(captured))
 
         self.assertEqual(queries[4], queries[19])
+        # One query, but it reads every guardian of the school.
+        reload.assert_not_called()
