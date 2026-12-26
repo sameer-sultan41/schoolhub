@@ -142,6 +142,19 @@ describe("structure helpers", () => {
     ).toBeNull();
   });
 
+  it("sends a section's class teacher only when it changed", () => {
+    const record = sectionRecord({ class_teacher_staff_id: "t-1" });
+    const values = recordToSectionFormValues(record);
+
+    expect(buildSectionInput(values, record)).not.toHaveProperty("class_teacher_staff_id");
+    expect(buildSectionInput({ ...values, class_teacher_staff_id: "t-2" }, record)).toMatchObject({
+      class_teacher_staff_id: "t-2",
+    });
+    expect(buildSectionInput({ ...values, class_teacher_staff_id: "" }, record)).toMatchObject({
+      class_teacher_staff_id: null,
+    });
+  });
+
   it("round-trips a subject, a blank department meaning none", () => {
     expect(buildSubjectInput(recordToSubjectFormValues(subjectRecord()))).toEqual({
       name: "Mathematics",

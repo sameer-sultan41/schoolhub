@@ -6,7 +6,13 @@ import {
   SCHOOL_SETUP_PERMISSIONS,
 } from "@/data/factories";
 import { isApiCall } from "@/lib/request-matchers";
-import { buildCampus, buildDepartment, schoolOrganizationModule } from "@/mocks";
+import {
+  buildCampus,
+  buildDepartment,
+  buildStaff,
+  schoolOrganizationModule,
+  staffModule,
+} from "@/mocks";
 
 /**
  * The School module's year setup, `/school/sessions`, `/school/classes` and `/school/subjects`,
@@ -18,6 +24,7 @@ import { buildCampus, buildDepartment, schoolOrganizationModule } from "@/mocks"
 
 const mainCampus = buildCampus({ id: ORG_IDS.mainCampus, name: "Main Campus", code: "MAIN" });
 const science = buildDepartment({ name: "Science", code: "SCI" });
+const teacher = buildStaff({ first_name: "Amna", last_name: "Raza", staff_type: "teaching" });
 
 test.use({
   authUser: buildUser({ permissions: [...SCHOOL_ADMIN_PERMISSIONS, ...SCHOOL_SETUP_PERMISSIONS] }),
@@ -25,7 +32,10 @@ test.use({
 
 test.beforeEach(({ signedIn: _signedIn, mockApi }) => {
   // A school with its campus and departments, and no year yet.
-  mockApi.use(schoolOrganizationModule({ campuses: [mainCampus], departments: [science] }));
+  mockApi.use(
+    schoolOrganizationModule({ campuses: [mainCampus], departments: [science] }),
+    staffModule({ staff: [teacher] }),
+  );
 });
 
 test("sets up a school year from nothing and activates it", async ({ page, schoolSetupPage }) => {
@@ -109,6 +119,8 @@ test("sets up a school year from nothing and activates it", async ({ page, schoo
     await schoolSetupPage.formSelect("Campus").click();
     await schoolSetupPage.option("Main Campus").click();
     await schoolSetupPage.field("Capacity").fill("30");
+    await schoolSetupPage.formSelect("Class teacher").click();
+    await schoolSetupPage.option("Amna Raza").click();
 
     const sectionRequest = page.waitForRequest((r) => isApiCall(r, "POST", /\/sections$/));
     await schoolSetupPage.saveButton.click();
@@ -116,6 +128,7 @@ test("sets up a school year from nothing and activates it", async ({ page, schoo
       campus_id: mainCampus.id,
       name: "A",
       capacity: 30,
+      class_teacher_staff_id: teacher.id,
       is_active: true,
     });
     await expect(

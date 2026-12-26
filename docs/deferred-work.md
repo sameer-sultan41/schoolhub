@@ -748,9 +748,9 @@ either this file or `project-status.md`.
     campus. `AcademicSessionSerializer`, `TermSerializer`, `ClassSerializer`, `SubjectSerializer`
     and `SectionSerializer` each need a validator naming the field, as `ClassSerializer` now has
     for `level`, the one the class form's brief required.
-  - A section's class teacher and default room (`class_teacher_staff_id`, `room_id`) are not on
-    the section form; an edit leaves them as stored, the same as the campus head above. They need
-    a staff picker and a room picker the form does not have yet.
+  - A section's default room (`room_id`) is not on the section form; an edit leaves it as stored.
+    Nothing reads the column yet and `SectionSerializer` does not check that the room exists, so
+    it needs a reader (the timetable grid's first pick) and that check before a picker.
   - A class's sections panel reads one page of the largest size (100) from `/sections?class_id=`;
     a class with more sections than that across every campus would show only the first 100.
   - The dashboard hides Edit on a closed or archived session, but

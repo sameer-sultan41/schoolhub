@@ -9,6 +9,7 @@ import {
   sectionRecord,
   structurePage,
 } from "@/services/modules/school-organization/__tests__/structure-fixtures";
+import { staffDirectoryRecord } from "@/services/modules/staff/__tests__/staff-fixtures";
 import { CAMPUS_ID, CLASS_ID } from "@/test-fixtures/academics";
 import { buildUser, renderWithProviders, setUrl } from "@/test-utils";
 
@@ -28,6 +29,7 @@ jest.mock("@/services", () => ({
   Services: {
     auth: { fetchCurrentUser: jest.fn() },
     dashboard: { fetchCampuses: jest.fn() },
+    staff: { fetchTeachingStaffOptions: jest.fn() },
     schoolOrganization: {
       fetchClasses: jest.fn(),
       fetchClassPage: jest.fn(),
@@ -75,6 +77,8 @@ const retired = classRecord({
 /** What `ClassSerializer.validate_level` answers for a level another live class holds. */
 const LEVEL_TAKEN = "Level 1 is already used by class 'Grade 1'.";
 
+const TEACHER_ID = "4c5d6e7f-8a9b-4c0d-9e1f-2a3b4c5d6e7f";
+const UNLISTED_TEACHER_ID = "5d6e7f8a-9b0c-4d1e-8f2a-3b4c5d6e7f8a";
 const OLD_CAMPUS_ID = "3b4c5d6e-7f8a-4b9c-8d0e-1f2a3b4c5d6e";
 
 /** `services.assert_deletable`'s 422, naming the relations that still point at the row. */
@@ -102,6 +106,15 @@ describe("classes section", () => {
     mockFetchCurrentUser.mockReset().mockResolvedValue(buildUser(STRUCTURE_KEYS));
     mockFetchCampuses.mockReset().mockResolvedValue([{ id: CAMPUS_ID, name: "Main Campus" }]);
     so.fetchClassPage.mockReset().mockResolvedValue(structurePage([grade1, grade10, retired]));
+    (
+      Services.staff.fetchTeachingStaffOptions as jest.MockedFunction<
+        typeof Services.staff.fetchTeachingStaffOptions
+      >
+    )
+      .mockReset()
+      .mockResolvedValue([
+        staffDirectoryRecord({ id: TEACHER_ID, first_name: "Amna", last_name: "Raza" }),
+      ]);
     // The API's own `is_active` filter: a picker asks for the live classes only.
     so.fetchClasses
       .mockReset()
@@ -202,6 +215,94 @@ describe("classes section", () => {
       });
     });
     expect(mockFetchCampuses).toHaveBeenCalledWith({ isActive: true });
+  });
+
+  it("replaces a class teacher outside the viewer's staff list", async () => {
+    mockFetchCurrentUser.mockResolvedValue(buildUser([...STRUCTURE_KEYS, "staff.staff.view"]));
+    const section = sectionRecord({ class_teacher_staff_id: UNLISTED_TEACHER_ID });
+    so.fetchClassSections.mockResolvedValue([section]);
+    so.updateSection.mockResolvedValue(section);
+    const user = renderSection();
+
+    await user.click(await screen.findByRole("button", { name: "Show sections for Grade 1" }));
+    await user.click(await screen.findByRole("button", { name: "Edit A" }));
+    const dialog = await screen.findByRole("dialog");
+    const teacher = await within(dialog).findByRole("combobox", { name: "Class teacher" });
+    await waitFor(() => {
+      expect(teacher).toHaveTextContent("Current class teacher (not in your staff list)");
+    });
+    expect(teacher).toBeEnabled();
+    await user.click(teacher);
+    await user.click(await screen.findByRole("option", { name: "Amna Raza" }));
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+
+    await waitFor(() => {
+      expect(so.updateSection).toHaveBeenCalledWith(
+        section.id,
+        expect.objectContaining({ class_teacher_staff_id: TEACHER_ID }),
+      );
+    });
+  });
+
+  it("keeps the stored class teacher when the staff list fails to load", async () => {
+    mockFetchCurrentUser.mockResolvedValue(buildUser([...STRUCTURE_KEYS, "staff.staff.view"]));
+    (
+      Services.staff.fetchTeachingStaffOptions as jest.MockedFunction<
+        typeof Services.staff.fetchTeachingStaffOptions
+      >
+    ).mockRejectedValue(new Error("offline"));
+    so.fetchClassSections.mockResolvedValue([
+      sectionRecord({ class_teacher_staff_id: UNLISTED_TEACHER_ID }),
+    ]);
+    const user = renderSection();
+
+    await user.click(await screen.findByRole("button", { name: "Show sections for Grade 1" }));
+    await user.click(await screen.findByRole("button", { name: "Edit A" }));
+    const dialog = await screen.findByRole("dialog");
+
+    expect(
+      await within(dialog).findByText(/The staff list couldn't be loaded/),
+    ).toBeInTheDocument();
+    const teacher = within(dialog).getByRole("combobox", { name: "Class teacher" });
+    expect(teacher).toBeDisabled();
+    expect(teacher).toHaveTextContent("Current class teacher (not in your staff list)");
+
+    so.updateSection.mockResolvedValue(sectionRecord());
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      expect(so.updateSection).toHaveBeenCalled();
+    });
+    expect(so.updateSection.mock.calls[0]?.[1]).not.toHaveProperty("class_teacher_staff_id");
+  });
+
+  it("holds the class teacher picker closed while the staff list loads", async () => {
+    mockFetchCurrentUser.mockResolvedValue(buildUser([...STRUCTURE_KEYS, "staff.staff.view"]));
+    (
+      Services.staff.fetchTeachingStaffOptions as jest.MockedFunction<
+        typeof Services.staff.fetchTeachingStaffOptions
+      >
+    ).mockReturnValue(new Promise(() => undefined));
+    so.fetchClassSections.mockResolvedValue([sectionRecord()]);
+    const user = renderSection();
+
+    await user.click(await screen.findByRole("button", { name: "Show sections for Grade 1" }));
+    await user.click(await screen.findByRole("button", { name: "Edit A" }));
+
+    expect(await screen.findByRole("combobox", { name: "Class teacher" })).toBeDisabled();
+  });
+
+  it("offers no class teacher picker to a viewer who can't see staff", async () => {
+    so.fetchClassSections.mockResolvedValue([sectionRecord()]);
+    const user = renderSection();
+
+    await user.click(await screen.findByRole("button", { name: "Show sections for Grade 1" }));
+    await user.click(await screen.findByRole("button", { name: "Edit A" }));
+    const dialog = await screen.findByRole("dialog");
+
+    expect(
+      within(dialog).queryByRole("combobox", { name: "Class teacher" }),
+    ).not.toBeInTheDocument();
+    expect(Services.staff.fetchTeachingStaffOptions).not.toHaveBeenCalled();
   });
 
   it("asks for a campus before sending a section", async () => {
