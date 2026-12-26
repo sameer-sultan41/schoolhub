@@ -60,9 +60,21 @@ export interface ImportJobResult {
 
 /** A finished export job's `result` — `{result_file_id}`, the same shape every
  * `export.<module>` task returns (`mark_succeeded(job=job, result={"result_file_id":
- * ...})`). Pass `result_file_id` to `fetchFileDownloadUrl` for the actual URL. */
+ * ...})`). The module's own `:download` route signs the file; the generic one refuses it. */
 export interface ExportJobResult {
   result_file_id: string;
+}
+
+/** A succeeded file job, as `fetchDownloadUrl` receives it. */
+export interface FinishedFileJob {
+  jobId: string;
+  result: Record<string, unknown> | null;
+}
+
+/** An accepted file job. `fetchDownloadUrl` asks its module's own route for the file's link. */
+export interface StartedFileJob {
+  jobId: string;
+  fetchDownloadUrl?: (job: FinishedFileJob) => Promise<string>;
 }
 
 /** `GET /jobs/{id}` — the one poll a `useJobPolling` caller repeats until this reaches
@@ -72,10 +84,10 @@ export async function fetchJob(id: string): Promise<BackgroundJobRecord> {
   return data;
 }
 
-/** `POST /files/{id}:download` — a signed, time-limited URL for a finished job's result
- * file (or any other `core.files` record). Not proxied: the browser navigates to this
- * URL directly, the same object-storage-URL pattern `files-service.ts`'s upload flow
- * already uses for `upload_url`. */
+/** `POST /files/{id}:download` — a signed, time-limited URL for a file every staff member may
+ * read (`core/files/purposes.py`); any other file is a 404 here and has its own route. Not
+ * proxied: the browser navigates to this URL directly, the same object-storage-URL pattern
+ * `files-service.ts`'s upload flow already uses for `upload_url`. */
 export async function fetchFileDownloadUrl(fileId: string): Promise<string> {
   const { data } = await apiClient.post<{ download_url: string }>(endpoints.files.download(fileId));
   return data.download_url;

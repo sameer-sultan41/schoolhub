@@ -17,6 +17,7 @@ export const PROMOTION_DECISION_VARIANT: Record<PromotionDecisionValue, BadgeVar
   [PROMOTION_DECISION.retained]: "warning",
   [PROMOTION_DECISION.promoted_on_trial]: "info",
   [PROMOTION_DECISION.graduated]: "primary",
+  [PROMOTION_DECISION.undecided]: "destructive",
 };
 
 export interface PromotionDecisionBadgeProps {

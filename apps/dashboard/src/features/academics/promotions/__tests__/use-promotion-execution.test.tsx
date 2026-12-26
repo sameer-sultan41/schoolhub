@@ -76,8 +76,8 @@ describe("usePromotionExecution", () => {
     let first: Promise<void> = Promise.resolve();
     let second: Promise<void> = Promise.resolve();
     act(() => {
-      first = result.current.start();
-      second = result.current.start();
+      first = result.current.start(false);
+      second = result.current.start(false);
     });
 
     expect(result.current.isRunning).toBe(true);
@@ -89,7 +89,19 @@ describe("usePromotionExecution", () => {
       await first;
     });
     expect(mockExecute).toHaveBeenCalledTimes(1);
-    expect(mockExecute).toHaveBeenCalledWith(BATCH_ID, expect.any(String));
+    expect(mockExecute).toHaveBeenCalledWith(BATCH_ID, expect.any(String), false);
+  });
+
+  it("passes the acknowledgement on", async () => {
+    mockExecute.mockResolvedValue(ACCEPTED);
+    mockFetchJob.mockResolvedValue(jobRecord("running"));
+    const { result } = setup();
+
+    await act(async () => {
+      await result.current.start(true);
+    });
+
+    expect(mockExecute).toHaveBeenCalledWith(BATCH_ID, expect.any(String), true);
   });
 
   it("retries a failed request under the same key, and a later run under a new one", async () => {
@@ -99,13 +111,13 @@ describe("usePromotionExecution", () => {
     const { result } = setup();
 
     await act(async () => {
-      await expect(result.current.start()).rejects.toBe(offline);
+      await expect(result.current.start(false)).rejects.toBe(offline);
     });
     expect(result.current.isRunning).toBe(false);
 
     // The retry: the first request may have been queued with its response lost.
     await act(async () => {
-      await result.current.start();
+      await result.current.start(false);
     });
     await waitFor(() => {
       expect(result.current.hasFailed).toBe(true);
@@ -113,7 +125,7 @@ describe("usePromotionExecution", () => {
 
     // The run was accepted and ended: running again is a new intent, so a new key.
     await act(async () => {
-      await result.current.start();
+      await result.current.start(false);
     });
 
     const keys = mockExecute.mock.calls.map(([, key]) => key);
@@ -130,7 +142,7 @@ describe("usePromotionExecution", () => {
     const { result, invalidate } = setup();
 
     await act(async () => {
-      await result.current.start();
+      await result.current.start(false);
     });
     await waitFor(() => {
       expect(result.current.progress).toBe(40);
@@ -161,7 +173,7 @@ describe("usePromotionExecution", () => {
     const { result, invalidate } = setup();
 
     await act(async () => {
-      await result.current.start();
+      await result.current.start(false);
     });
 
     await waitFor(() => {
@@ -180,7 +192,7 @@ describe("usePromotionExecution", () => {
     const { result } = setup();
 
     await act(async () => {
-      await result.current.start();
+      await result.current.start(false);
     });
 
     await waitFor(() => {
@@ -196,7 +208,7 @@ describe("usePromotionExecution", () => {
     const { result } = setup();
 
     await act(async () => {
-      await result.current.start();
+      await result.current.start(false);
     });
     await waitFor(() => {
       expect(mockFetchJob).toHaveBeenCalled();
@@ -231,7 +243,7 @@ describe("usePromotionExecution", () => {
     const { result } = setup();
 
     await act(async () => {
-      await result.current.start();
+      await result.current.start(false);
     });
 
     await waitFor(() => {
@@ -247,7 +259,7 @@ describe("usePromotionExecution", () => {
     const { result } = setup();
 
     await act(async () => {
-      await result.current.start();
+      await result.current.start(false);
     });
 
     await waitFor(() => {
@@ -263,7 +275,7 @@ describe("usePromotionExecution", () => {
     const { result, invalidate } = setup();
 
     await act(async () => {
-      await expect(result.current.start()).rejects.toBe(conflict);
+      await expect(result.current.start(false)).rejects.toBe(conflict);
     });
 
     expect(invalidate).toHaveBeenCalledTimes(1);
@@ -276,7 +288,7 @@ describe("usePromotionExecution", () => {
     const { result, invalidate } = setup();
 
     await act(async () => {
-      await expect(result.current.start()).rejects.toBeInstanceOf(ApiError);
+      await expect(result.current.start(false)).rejects.toBeInstanceOf(ApiError);
     });
 
     expect(invalidate).not.toHaveBeenCalled();

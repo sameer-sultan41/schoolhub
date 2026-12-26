@@ -321,11 +321,10 @@ either this file or `project-status.md`.
   - **`quota_exceeded` on a school's own screens names no metric.** It shows the generic
     `errors.quota_exceeded`; `meta` carries `{metric, limit, usage}`, which `resolveErrorMessage`
     does not interpolate. A school screen that creates students or staff could say which limit.
-  - **The sidebar still lists the vendor demo entries** (Public Profile, My Account) for every
-    signed-in user, and an operator sees them and Dashboards beside the Platform entry; following
-    Dashboards lands on the staff shell, which sends them back to `/platform`. The header, user
-    menu and footer no longer carry demo content; `config/menu-config.ts` is next, and the console
-    then wants its own menu.
+  - **The console shares the staff sidebar.** An operator sees Dashboard and an empty School
+    heading beside the Platform entry; following Dashboard lands on the staff shell, which sends
+    them back to `/platform`. The console wants its own menu. A school account with no module keys
+    sees the empty School heading too: `filterMenuByAccess` always keeps headings.
   - **A signed-in operator at `/login` or `/` takes one extra hop.** The proxy can't tell who is
     signed in (an opaque cookie), so it sends them to `/dashboard`, and `AudienceGate` then
     sends them to `/platform`.
@@ -554,6 +553,17 @@ either this file or `project-status.md`.
     website reads `branding.logo_url`, and the API has no `/public/tenants/by-host` route to serve
     a public logo from. The wizard's profile step uploads the logo, so a school that finishes
     setup still shows no logo publicly until that route lands.
+
+- **New-school defaults, what PR #287 leaves out**
+  ([ADR-0062](decisions/0062-explicit-timezone-and-currency.md), platform-admin §11, §16).
+  - **A job titles step on the setup checklist.** No dashboard screen creates a designation (the
+    staff form only picks one), so the step would have nothing to link to. It comes with that screen.
+  - **Correcting the currency of a school that already has recorded amounts.** The change is refused,
+    and nothing in the product gets round it. Needed before a school with real amounts can be fixed.
+  - **Currencies with three decimals** (KWD, BHD, OMR, JOD, TND, IQD, LYD). The code is accepted, but
+    amounts are `numeric(12,2)`. Needed before a school that charges in one of them.
+  - **A default grading scale for schools provisioned earlier.** Only `:provision` adds one; an older
+    school sees the open checklist step and creates its own.
 
 - **AI gateway and AI-FEE-02 follow-ups** (`feat/ai-gateway`, plan
   `docs/superpowers/plans/2026-11-07-ai-gateway.md`, [ADR-0035](decisions/0035-ai-gateway-shape.md)).
@@ -1073,15 +1083,6 @@ either this file or `project-status.md`.
     gives the same paper, with every question's `usage_count` raised a second time). A
     `question_papers` table
     (title, blueprint, file, who assembled it) with a list and its own `:download` is the fix.
-  - **The paper downloads through the generic job-file flow, so it carries audit C1.** The dialog
-    reads the job's `result_file_id` and fetches `POST /files/{id}:download` through
-    `useJobFileDownload`, keyed `platform.file.view` (every staff role) with no record scope
-    (`core/files` above; C1 in `07-quality/2026-09-module-audit-findings.md`): any staff member
-    who learns the id can fetch a paper before it is sat. The id reaches the dashboard only through
-    the assembling user's own job, which bounds it in the UI but not at the API. The examinations
-    plan's user ruling (2026-11-01) kept this flow for the paper, since papers have no row to hang
-    a `:download` on; the fix arrives with the table above (a `:download` on the paper, scoped by
-    its bank) or with C1's per-purpose check on `core/files`.
   - **`:generate-questions` is not built.** §16 lists
     `POST /question-banks/{id}:generate-questions` (AI, job). It waited on `core/ai`, which has
     merged (#182), so it can be built now; neither the endpoint nor a Generate
@@ -1982,10 +1983,10 @@ period_id)` — a cell in a weekly grid whose times come from the period it
   - **The parent-engagement report** (§13, owned by reporting-analytics).
   - **Per-panel tenant toggles** (§19). A panel shows when its module flag is on and the caller
     holds its key; there is no separate portal toggle per panel.
-  - **Expired notices are still listed.** The portal lists every published notice a guardian
-    received, including one whose `valid_until` has passed: it is their received history, and
-    the spec is silent. Hiding expired notices (a `valid_until__gte=today` default on the
-    restricted-principal queryset) is deferred.
+  - **Expired notices are still listed.** The portal, and My notices for staff, list every published
+    notice the reader received, including one whose `valid_until` has passed: it is their received history, and
+    the spec is silent. Hiding expired notices (a `valid_until__gte=today` default in
+    `notices/services/received.py`) is deferred.
   - **Attendance's "today" is UTC; the summary's is the tenant's.** Attendance marks and locks
     with `timezone.localdate()` (`TIME_ZONE = "UTC"`, and nothing activates a tenant zone),
     while the dashboard summary's "today" and "current month" use `Tenant.local_date()`. Near
@@ -2208,38 +2209,24 @@ first_name, id) > (<previous chunk's last row>) ORDER BY last_name, first_name, 
   guard students' own version now has: add `populatedStaffId !== staffDetailQuery.data.id`
   to the `if`, and add `populatedStaffId` to the effect's dependency array.
 
-- **`core/files`' generic `GET /files` and `POST /files/{id}:download` remain open to
-  any `platform.file.view` holder, including for student documents.** `platform.file.view`
-  is granted to every staff role (`apps/api/core/files/permissions.py`), so a staff member
-  without `students.document.view` can still list a tenant's files (seeing each one's
-  `purpose`/`original_name`) and download one directly through the generic endpoint,
-  bypassing the students-phase-2 `:download` action's own gate entirely. This predates the
-  students-phase-2 work (`docs/superpowers/plans/2026-10-03-students-phase2-relations.md`),
-  which adds a properly `students.document.view`-gated `:download` action on
-  `StudentDocumentViewSet` for the dashboard's own path, but deliberately does not also
-  restrict the generic `core/files` routes — those are cross-cutting infrastructure shared
-  by every module (e.g. `/staff`'s own export download), and narrowing them is a separate,
-  `core/files`-wide authorization decision (SEC-17.3, `docs/06-security/security.md`, calls
-  for every document-bearing endpoint to carry its own permission key — `core/files`'
-  generic routes do not yet). Closing this means adding an owning-permission check to
-  `FileViewSet`'s list and download, keyed by each file's `purpose` — not something to
-  improvise inside one module's PR. The mechanism now exists: a purpose registered with
-  `module_gated=True` (`core/files/purposes.py`) is left out of `FileViewSet`'s list and is a
-  404 on its retrieve and `:download`, and its module serves its own gated download.
-  `communication.thread-attachment` is the first such purpose (communication PR C), and
-  `attendance.leave-attachment` the second (`/leave-requests/{id}/attachment:download`);
-  `student.document` and the roster exports below can opt in once each has its module-owned
-  download for every caller that needs one. The same gap covers whole-roster files: any staff role
-  holding `platform.file.view` can also list and download the `student.export`,
-  `student.id-card-batch` and `staff.export` purposes, which are whole-roster PII (every
-  student's or staff member's record in one file). Students Phase 4 adds the first dashboard
-  buttons that generate the two student ones but changes nothing in `core/files`; these
-  purposes need the same per-purpose permission check (`students.student.export`,
-  `students.id-card.generate`, `staff.staff.export`). The fees, attendance and
-  HR report exports (`fees.report-export`, `attendance.report-export`, `hr.report-export`) are
-  not gated either. `admissions.report-export` and `transport.report-export` are, each with its
-  own requester-only download (`/reports/admissions-exports/{job_id}:download`,
-  `/transport-reports/exports/{job_id}:download`).
+- **File access: what [ADR-0060](decisions/0060-file-purposes-closed-by-default.md) left open.**
+  - **The `fees.*` files are still open to every staff member through `/files`:** receipts,
+    vouchers, report exports and settlement files. Finance needs a `:download` for each, and
+    then `module_gated=True`.
+  - **An expense receipt has no upload purpose of its own.** The API takes any openly servable
+    file. Register one (`fees.expense-receipt`) before the dashboard's expense form gets an upload.
+  - **Attaching a student or guardian photo does not check who uploaded the file (L142).**
+  - **`Staff.photo_url` signs the photo without checking its purpose**
+    (`staff/serializers.py`; the student and guardian ones check). New photos are checked when
+    attached, so only a row older than that check could show another kind of file.
+  - **The library, admissions, certificates, inventory and transport job downloads are separate copies.**
+    Move them onto `core/jobs/downloads.py`.
+  - **The student and staff exports ignore campus scope:** a campus-scoped holder of the export
+    key gets the whole school. This is older than ADR-0060, and the download only hands back
+    the file the caller's own job wrote.
+  - **`/staff`'s export gets its download route from the started job** (`triggerStaffExport`),
+    because another branch was changing `features/staff`. Pass `fetchDownloadUrl` in
+    `staff-toolbar.tsx` like the other screens, then drop it from `StartedFileJob`.
 
 - **The students Phase 2 branch's final pre-PR review (`change-reviewer`, round 8) found
   eleven gaps** — two Medium-severity bugs (`guardian-picker-dialog.tsx`'s retry-safety
@@ -2750,13 +2737,14 @@ or subject)."` in English, with no plural form, so a count of one is ungrammatic
   for the helpers; the matrix, the advisory and the execution report for the actions). Tests
   are not size-linted, so it waits for a calmer moment than a review round.
 
-- **`next_class_for` steps over a deactivated level, and submit does not re-check a recorded
-  target.** The proposal is the next active class one `level` up, so a school that deactivates a
-  level is proposed past it with no flag, and `:submit` compares a row against the proposal
-  recorded at creation without checking that the recorded target class is still active: a class
-  deactivated between creation and execution is first caught when `:execute` fails that student.
-  The picker offers active classes only, so a reviewer cannot choose one, but a proposal can name
-  one.
+- **Submit does not re-check a recorded promotion target.** `:submit` compares a row against the
+  proposal recorded at creation without checking that the recorded target class is still active: a
+  class deactivated between creation and execution is first caught when `:execute` fails that
+  student. (`next_class_for` stepping over a deactivated level is fixed: ADR-0064.)
+
+- **An undecided class is decided one student at a time.** When the next level's class is switched
+  off or missing, every student of the batch needs a decision and a reason of their own; a bulk
+  "same decision for all" action would help a school that retired its top class.
 
 - **Reading a promotion batch costs a handful of small queries, unguarded.** The decision
   `PATCH` (`/student-promotions/{id}/decisions/{student_id}`) answers the full decision row, which
@@ -3289,7 +3277,6 @@ What the module leaves out. The first items were decided in the plan (`docs/supe
   subject misses their rows (lesson L212).
 - **NUL characters in the other CSV imports.** Only the asset import refuses them on the cell. The
   students, staff, admissions, attendance and examinations imports are unchecked.
-- **Removing the "Store - Admin" demo menu.** It goes when the inventory screens replace it.
 - **Typed report totals.** `meta.totals` has no type in the contract, for these reports as for the
   admissions ones. Type it for all report modules together.
 - **The insight rules in the dashboard.** The API does not send the numbers its insights use (90 days of

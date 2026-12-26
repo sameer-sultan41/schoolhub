@@ -8,25 +8,20 @@ also what lets the race test hold a real transaction open across two connections
 
 from __future__ import annotations
 
-import time
 import uuid
-from concurrent.futures import Future, ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor
 
-from django.db import connection, connections
+from django.db import connections
 from django.test import TransactionTestCase
 
 from apps.school_organization.tests.factories import TenantFactory, UserFactory
 from core.jobs.models import BackgroundJob, JobStatus
 from core.jobs.services import claim_queued_job, create_job
 from core.tenancy.context import tenant_atomic
-
-# A row-lock wait starts within milliseconds on a local database; the bound only
-# stops a broken claim from hanging the suite.
-LOCK_WAIT_SECONDS = 10
-LOCK_POLL_SECONDS = 0.05
+from core.tenancy.tests.concurrency import LOCK_WAIT_SECONDS, LockWaitMixin
 
 
-class ClaimQueuedJobTests(TransactionTestCase):
+class ClaimQueuedJobTests(LockWaitMixin, TransactionTestCase):
     def setUp(self) -> None:
         super().setUp()
         self.tenant = TenantFactory()
@@ -118,16 +113,3 @@ class ClaimQueuedJobTests(TransactionTestCase):
 
         self.assertIsNone(lost)
         self.assertEqual(self.reload(self.job).status, JobStatus.RUNNING)
-
-    def wait_until_blocked(self, contending: Future) -> None:
-        """Poll `pg_locks` until a backend waits on a lock, i.e. the contender is blocked."""
-        deadline = time.monotonic() + LOCK_WAIT_SECONDS
-        while time.monotonic() < deadline:
-            with connection.cursor() as cursor:
-                cursor.execute("SELECT count(*) FROM pg_locks WHERE NOT granted")
-                (waiting,) = cursor.fetchone()
-            if waiting:
-                return
-            self.assertFalse(contending.done(), "the contending claim returned without waiting")
-            time.sleep(LOCK_POLL_SECONDS)
-        self.fail("the contending claim never waited on the row lock")

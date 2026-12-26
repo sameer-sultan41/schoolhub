@@ -27,11 +27,7 @@ from apps.fees_finance.models import (
     PaymentMethod,
 )
 from apps.fees_finance.tests.base import FEATURE
-from apps.fees_finance.tests.concurrency import (
-    LOCK_WAIT_SECONDS,
-    BlockingMixin,
-    call_in_thread,
-)
+from apps.fees_finance.tests.concurrency import call_in_thread
 from apps.fees_finance.tests.factories import (
     CampusFactory,
     ExpenseCategoryFactory,
@@ -45,13 +41,16 @@ from apps.fees_finance.tests.factories import (
     grant,
 )
 from apps.fees_finance.tests.test_spend import SpendTestCase
+from apps.fees_finance.uploads import RECEIPT_PURPOSES_BEFORE_GATING
 from core.api.exceptions import DomainRuleViolation
 from core.audit.models import AuditLog
 from core.files.models import FileStatus
+from core.files.purposes import registry as upload_purposes
 from core.files.tests.factories import FileFactory
 from core.rbac.impersonation import LiveGrant, bind_impersonation, unbind_impersonation
 from core.rbac.models import RecordScope
 from core.tenancy.context import tenant_atomic, tenant_context
+from core.tenancy.tests.concurrency import LOCK_WAIT_SECONDS, LockWaitMixin
 
 SOURCE_MODULE = "inventory_assets"
 # A medical note, which only attendance's own route may sign.
@@ -392,6 +391,17 @@ class ExpenseReceiptTests(ModuleExpenseTestCase):
         self.assertEqual(self.open_receipt(from_module).status_code, status.HTTP_200_OK)
         self.assertEqual(self.open_receipt(by_hand).status_code, status.HTTP_404_NOT_FOUND)
 
+    def test_a_receipt_attached_before_its_purpose_was_gated_still_opens(self) -> None:
+        """Stored rows only: `ExpenseReceiptFormTests` shows the form refusing a new one."""
+        self.assertLessEqual(RECEIPT_PURPOSES_BEFORE_GATING, upload_purposes.module_gated_keys())
+        with tenant_context(self.tenant.id):
+            grant(self.viewer, "fees.expense.view")
+            stored = FileFactory(tenant=self.tenant, purpose="student.document")
+
+        response = self.open_receipt(self._expense(receipt_file=stored))
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.content)
+
     def test_an_ordinary_receipt_opens_on_a_manual_expense(self) -> None:
         with tenant_context(self.tenant.id):
             grant(self.viewer, "fees.expense.view")
@@ -446,7 +456,11 @@ class ExpenseReceiptFormTests(ModuleExpenseTestCase):
         self.assertIsNone(response.json()["data"]["receipt_file"])
 
     def test_a_module_gated_file_is_refused_on_create(self) -> None:
+        with tenant_context(self.tenant.id):
+            newly_gated = FileFactory(tenant=self.tenant, purpose="student.document")
+
         self.assert_receipt_refused(self.create(self.gated.pk))
+        self.assert_receipt_refused(self.create(newly_gated.pk))
 
     def test_a_module_gated_file_is_refused_on_change(self) -> None:
         expense = self._expense(receipt_file=self.ordinary)
@@ -473,7 +487,7 @@ class ExpenseReceiptFormTests(ModuleExpenseTestCase):
         self.assertEqual(issue(self.gated.pk.hex), issue(unknown.hex))
 
 
-class SimultaneousModuleExpenseTests(BlockingMixin, TransactionTestCase):
+class SimultaneousModuleExpenseTests(LockWaitMixin, TransactionTestCase):
     """Two first calls for one source, each on its own connection (L30).
 
     `TransactionTestCase`, as in `website_cms/pages/tests/test_concurrency.py`: the second

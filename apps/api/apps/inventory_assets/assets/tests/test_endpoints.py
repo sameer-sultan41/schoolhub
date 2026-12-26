@@ -440,7 +440,7 @@ class AssetPhotoTests(AssetTestCase):
         self.allow_everything()
         self.allow("platform.file.view")
         photo = asset_photo(self.tenant)
-        ordinary = asset_photo(self.tenant, purpose="student.document")
+        ordinary = asset_photo(self.tenant, purpose="school.logo")
 
         self.assertEqual(self.client.get(f"/api/v1/files/{ordinary.pk}").status_code, 200)
         self.assertEqual(self.client.get(f"/api/v1/files/{photo.pk}").status_code, 404)

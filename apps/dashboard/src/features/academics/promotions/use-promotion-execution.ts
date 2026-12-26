@@ -12,9 +12,10 @@ export interface PromotionExecution {
   /**
    * Queues the execution (`202`) and starts watching its job. Rejects with the server's refusal,
    * for the caller to show. Called while a request is already in flight, it joins that request
-   * rather than sending a second one.
+   * rather than sending a second one. `acknowledgeUnfinished` is the person's yes to executing
+   * while the year has unfinished work.
    */
-  start: () => Promise<void>;
+  start: (acknowledgeUnfinished: boolean) => Promise<void>;
   /** From the request until the job ends: it is queued or running, watched or not. */
   isRunning: boolean;
   /** Running, but no longer watched (it timed out, or a poll failed): `resume` watches again. */
@@ -48,27 +49,30 @@ export function usePromotionExecution(batchId: string): PromotionExecution {
   // The job whose end was already acted on, so a re-render never reloads for it twice.
   const handledJobRef = useRef<string | null>(null);
 
-  const start = useCallback((): Promise<void> => {
-    if (inFlightRef.current) return inFlightRef.current;
-    keyRef.current ??= crypto.randomUUID();
-    const idempotencyKey = keyRef.current;
-    // A new run: the last one's outcome is no longer what the page is about.
-    setJobId(null);
-    setIsQueueing(true);
-    const request = refreshOnConflict(() =>
-      Services.promotions.executeBatch(batchId, idempotencyKey),
-    )
-      .then((accepted) => {
-        keyRef.current = null;
-        setJobId(accepted.job_id);
-      })
-      .finally(() => {
-        inFlightRef.current = null;
-        setIsQueueing(false);
-      });
-    inFlightRef.current = request;
-    return request;
-  }, [batchId, refreshOnConflict]);
+  const start = useCallback(
+    (acknowledgeUnfinished: boolean): Promise<void> => {
+      if (inFlightRef.current) return inFlightRef.current;
+      keyRef.current ??= crypto.randomUUID();
+      const idempotencyKey = keyRef.current;
+      // A new run: the last one's outcome is no longer what the page is about.
+      setJobId(null);
+      setIsQueueing(true);
+      const request = refreshOnConflict(() =>
+        Services.promotions.executeBatch(batchId, idempotencyKey, acknowledgeUnfinished),
+      )
+        .then((accepted) => {
+          keyRef.current = null;
+          setJobId(accepted.job_id);
+        })
+        .finally(() => {
+          inFlightRef.current = null;
+          setIsQueueing(false);
+        });
+      inFlightRef.current = request;
+      return request;
+    },
+    [batchId, refreshOnConflict],
+  );
 
   const { job, isTimedOut, isError, error, resume } = useJobPolling(
     PROMOTION_EXECUTE_JOB_MODULE,

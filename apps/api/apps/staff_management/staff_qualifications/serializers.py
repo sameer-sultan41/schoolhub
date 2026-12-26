@@ -59,6 +59,14 @@ class StaffQualificationSerializer(serializers.ModelSerializer):
         return value
 
     def validate_document_file_id(self, value: File | None) -> File | None:
-        if value is not None:
-            assert_file_usable(file=value, purpose=uploads.STAFF_QUALIFICATION.key)
+        # The file already attached may have been uploaded by someone else, and re-sending it
+        # changes nothing. Any other must be the caller's own upload (lesson L142).
+        attached = self.instance.document_file_id if self.instance else None
+        if value is not None and value.pk != attached:
+            assert_file_usable(
+                file=value,
+                purpose=uploads.STAFF_QUALIFICATION.key,
+                uploaded_by=self.context["request"].user.pk,
+                field="document_file_id",
+            )
         return value

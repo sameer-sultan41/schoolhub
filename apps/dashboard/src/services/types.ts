@@ -185,6 +185,7 @@ export type {
   UnmarkableReason,
 } from "./modules/student-attendance";
 export type { RowIssue } from "./shared/row-issues";
+export type { UnfinishedWork, YearEndReadiness } from "./shared/year-end-readiness";
 export type {
   MarkableStaffStatus,
   MarkStaffAttendanceInput,

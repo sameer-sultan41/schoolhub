@@ -196,8 +196,6 @@ test.describe("school sections", () => {
     expect((await request).postDataJSON()).toEqual({
       name: "City School North",
       branding: { primary_color: "#123ABC" },
-      timezone: "Asia/Karachi",
-      currency: "PKR",
     });
     await expect(schoolSetupPage.button("Save")).toBeDisabled();
     await expect(schoolSetupPage.pageField("School name")).toHaveValue("City School North");

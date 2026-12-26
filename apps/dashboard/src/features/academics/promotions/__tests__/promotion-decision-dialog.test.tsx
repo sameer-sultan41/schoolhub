@@ -123,6 +123,37 @@ describe("PromotionDecisionDialog", () => {
       expect(screen.getByText(intro)).toBeInTheDocument();
     });
 
+    it("offers Undecided, with no target to pick, only on a row that still is", async () => {
+      const { user } = await renderDialog({
+        decision: "undecided",
+        to_class_id: null,
+        to_class_name: null,
+        to_section_id: null,
+        to_section_name: null,
+        decision_basis: { proposed_decision: "undecided", proposed_to_class_id: null },
+      });
+
+      expect(field("Decision")).toHaveTextContent("Undecided");
+      expect(field("Target class")).toBeDisabled();
+      expect(textField("Override reason")).not.toHaveAttribute("aria-required");
+      await user.type(textField("Remarks"), "Asked the principal.");
+      await save(user);
+      await waitFor(() => {
+        expect(mockUpdate).toHaveBeenCalledWith(BATCH_ID, STUDENT_ID, {
+          remarks: "Asked the principal.",
+        });
+      });
+    });
+
+    it("does not offer Undecided on a decided row", async () => {
+      const { user } = await renderDialog();
+
+      await user.click(field("Decision"));
+
+      expect(await screen.findByRole("option", { name: "Graduated" })).toBeInTheDocument();
+      expect(screen.queryByRole("option", { name: "Undecided" })).not.toBeInTheDocument();
+    });
+
     it("explains that a section is needed before execution, unless graduating", async () => {
       await renderDialog();
 

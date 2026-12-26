@@ -16,12 +16,15 @@ from rest_framework.response import Response
 from apps.school_organization.academic_sessions.filters import AcademicSessionFilterSet
 from apps.school_organization.academic_sessions.serializers import (
     AcademicSessionSerializer,
+    AcknowledgeUnfinishedSerializer,
     SessionCloneSerializer,
+    YearEndReadinessSerializer,
 )
 from apps.school_organization.academic_sessions.services.activate import activate_session
 from apps.school_organization.academic_sessions.services.clone import clone_session
 from apps.school_organization.academic_sessions.services.close import close_session
 from apps.school_organization.models import AcademicSession
+from apps.school_organization.session_readiness import audit_summary, unfinished_before_close
 from core.api.viewsets import ActionResponse, TenantScopedViewSetMixin
 from core.audit.services import record_audit
 
@@ -55,6 +58,7 @@ class AcademicSessionViewSet(
         "partial_update": "school.academic-session.update",
         "activate": "school.academic-session.activate",
         "close": "school.academic-session.close",
+        "close_readiness": "school.academic-session.close",
         "clone": "school.academic-session.create",
     }
 
@@ -75,16 +79,33 @@ class AcademicSessionViewSet(
         return ActionResponse.ok(after, message="Session activated.")
 
     @extend_schema(
+        summary="What is unfinished before an academic session closes",
+        responses={200: YearEndReadinessSerializer},
+    )
+    def close_readiness(self, request, pk=None) -> Response:
+        unfinished = unfinished_before_close(self.get_object())
+        return ActionResponse.ok(YearEndReadinessSerializer({"unfinished": unfinished}).data)
+
+    @extend_schema(
         summary="Close an academic session",
-        request=None,
-        responses={200: AcademicSessionSerializer, 409: OpenApiResponse(description="Not active")},
+        request=AcknowledgeUnfinishedSerializer,
+        responses={
+            200: AcademicSessionSerializer,
+            409: OpenApiResponse(description="Not active"),
+            422: OpenApiResponse(description="Unfinished work that was not acknowledged"),
+        },
     )
     def close(self, request, pk=None) -> Response:
         session = self.get_object()
+        payload = AcknowledgeUnfinishedSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
         before = self.get_serializer(session).data
-        session = close_session(session, actor_id=request.user.pk)
+        session, unfinished = close_session(
+            session, actor_id=request.user.pk, **payload.validated_data
+        )
         after = self.get_serializer(session).data
-        record_audit(request, "close", session, before=before, after=after)
+        acknowledged = {"acknowledged_unfinished": audit_summary(unfinished)}
+        record_audit(request, "close", session, before=before, after={**after, **acknowledged})
         return ActionResponse.ok(after, message="Session closed.")
 
     @extend_schema(

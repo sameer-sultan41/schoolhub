@@ -21,8 +21,21 @@ export type PromotionAction = PromotionTransition | "execute";
 /** What the server proposed when it drafted a row, read back from `decision_basis`. */
 export interface PromotionProposal {
   decision: PromotionDecisionValue;
-  /** `null` for a graduating proposal. */
+  /** `null` for a graduating or undecided proposal. */
   toClassId: string | null;
+}
+
+/** Why the server left a batch's students undecided, read back from `decision_basis`. */
+export type UndecidedReason = "next_class_inactive" | "next_level_missing" | "unknown";
+
+/** The students of a batch still waiting for a decision, and why the server proposed none. */
+export interface UndecidedStudents {
+  count: number;
+  reason: UndecidedReason;
+  /** The switched-off class's name; empty for any other reason. */
+  nextClass: string;
+  /** The level that has no class; empty when not recorded. */
+  level: string;
 }
 
 /**

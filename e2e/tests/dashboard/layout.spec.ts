@@ -121,8 +121,7 @@ test.describe("mobile navigation drawer", () => {
 
     const nav = page.getByRole("navigation", { name: "Primary navigation" });
     await expect(nav).toBeVisible();
-    // A link to a genuinely different route, not "Light Sidebar" (the current entry for
-    // /dashboard, menu-config.ts's original Metronic demo naming): the close-on-navigate
+    // A link to a genuinely different route, not "Dashboard" (the current page): the close-on-navigate
     // behaviour below is keyed on the pathname actually changing (header.tsx's
     // `pathname !== prevPathname` effect), so clicking a same-page link would never
     // exercise it — that isn't a bug, it's correctly a no-op.
