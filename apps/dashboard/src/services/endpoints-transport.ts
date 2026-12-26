@@ -1,0 +1,34 @@
+/**
+ * The transport paths (`apps/api/apps/transport`), spread into `endpoints` (`./endpoints`); split
+ * out so that file stays small. Retire, allocate and reorder are colon-actions on the row.
+ */
+export const transportEndpoints = {
+  /** `/transport-settings`: one row per school, so its detail path has no id. */
+  transportSettings: {
+    detail: "/transport-settings",
+    /** The active transport fee heads: a transport manager cannot read `/fee-heads`. */
+    feeHeads: "/transport-settings/fee-heads",
+  },
+  vehicles: {
+    list: "/vehicles",
+    detail: (id: string) => `/vehicles/${id}`,
+    retire: (id: string) => `/vehicles/${id}:retire`,
+    registrationFile: (id: string) => `/vehicles/${id}/registration-file:download`,
+    insuranceFile: (id: string) => `/vehicles/${id}/insurance-file:download`,
+  },
+  /** `/drivers`: every transport record, so conductors and attendants too. */
+  drivers: {
+    list: "/drivers",
+    detail: (id: string) => `/drivers/${id}`,
+  },
+  transportRoutes: {
+    list: "/routes",
+    detail: (id: string) => `/routes/${id}`,
+    allocate: (id: string) => `/routes/${id}:allocate`,
+    reorderStops: (id: string) => `/routes/${id}:reorder-stops`,
+  },
+  routeStops: {
+    list: (routeId: string) => `/routes/${routeId}/route-stops`,
+    detail: (routeId: string, stopId: string) => `/routes/${routeId}/route-stops/${stopId}`,
+  },
+} as const;

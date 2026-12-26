@@ -2750,7 +2750,8 @@
         "searchRecipients": "Search colleagues",
         "chooseStaff": "Choose staff member",
         "searchStaff": "Search staff",
-        "staffSearchFailed": "We couldn't search staff."
+        "staffSearchFailed": "We couldn't search staff.",
+        "staffPicked": "Selected staff member"
       },
       "newThread": {
         "open": "New conversation",
@@ -4224,8 +4225,7 @@
           "rangeTooLong": "Choose a range of {days} days or fewer.",
           "rangeIncomplete": "Enter both dates, or neither.",
           "staffMissing": "Choose a staff member."
-        },
-        "staffPicked": "Selected staff member"
+        }
       }
     },
     "lop": {
@@ -11529,6 +11529,262 @@
         "body": "The link works once, shortly after it is created. The session ends at {time}.",
         "open": "Open {school}'s dashboard"
       }
+    }
+  },
+  "transport": {
+    "nav": {
+      "label": "Transport sections",
+      "routes": "Routes",
+      "vehicles": "Vehicles",
+      "drivers": "Drivers and attendants",
+      "settings": "Transport settings"
+    },
+    "vehicleType": {
+      "bus": "Bus",
+      "van": "Van",
+      "coaster": "Coaster",
+      "car": "Car",
+      "other": "Other"
+    },
+    "ownership": {
+      "owned": "Owned",
+      "leased": "Leased",
+      "contracted": "Contracted"
+    },
+    "vehicleStatus": {
+      "active": "Active",
+      "in_maintenance": "In maintenance",
+      "retired": "Retired"
+    },
+    "role": {
+      "driver": "Driver",
+      "conductor": "Conductor",
+      "attendant": "Attendant"
+    },
+    "activeStatus": {
+      "active": "Active",
+      "inactive": "Inactive"
+    },
+    "shift": {
+      "morning": "Morning",
+      "afternoon": "Afternoon",
+      "both": "Morning and afternoon"
+    },
+    "partMonth": {
+      "daily": "By days ridden",
+      "full_month": "The full month"
+    },
+    "uncovered": {
+      "no_vehicle": "No vehicle",
+      "vehicle_in_maintenance": "Vehicle in maintenance",
+      "vehicle_retired": "Vehicle retired",
+      "no_driver": "No driver",
+      "driver_wrong_role": "Not registered as a driver",
+      "driver_inactive": "Driver inactive",
+      "driver_staff_exited": "Driver has left",
+      "driver_license_expired": "Driver's licence expired",
+      "driver_on_leave": "Driver on leave",
+      "driver_unavailable": "Driver unavailable"
+    },
+    "stopWarning": {
+      "pickup_out_of_order": "Pickup time is earlier than the stop before",
+      "drop_out_of_order": "Drop time is out of order"
+    },
+    "expiry": {
+      "expired": "Expired",
+      "due": "Due soon"
+    },
+    "fields": {
+      "registration": "Registration number",
+      "vehicleType": "Vehicle type",
+      "makeModel": "Make and model",
+      "capacity": "Seats",
+      "campus": "Campus",
+      "allCampuses": "All campuses",
+      "campusHint": "Only a role covering every campus can change a record shared by all of them.",
+      "campusesLoadError": "The campuses couldn't be loaded.",
+      "ownership": "Ownership",
+      "insuranceExpiry": "Insurance expires",
+      "fitnessExpiry": "Fitness expires",
+      "documents": "Documents",
+      "status": "Status",
+      "staffName": "Staff member",
+      "role": "Role",
+      "licenceNo": "Licence number",
+      "licenceType": "Licence type",
+      "licenceExpiry": "Licence expires",
+      "verificationDate": "Verified on",
+      "routeName": "Route name",
+      "code": "Code",
+      "shift": "Shift",
+      "vehicle": "Vehicle",
+      "driver": "Driver",
+      "attendant": "Attendant",
+      "cover": "Today",
+      "defaultFee": "Monthly fee",
+      "stopName": "Stop name",
+      "pickupTime": "Pickup time",
+      "dropTime": "Drop time",
+      "latitude": "Latitude",
+      "longitude": "Longitude",
+      "stopFee": "Monthly fee for this stop"
+    },
+    "actions": {
+      "editRow": "Edit {name}",
+      "deleteRow": "Delete {name}",
+      "retireRow": "Retire {name}",
+      "delete": "Delete"
+    },
+    "list": {
+      "clearSearch": "Clear search",
+      "allStatuses": "All statuses",
+      "allTypes": "All types",
+      "allRoles": "All roles",
+      "allShifts": "All shifts",
+      "anyCampus": "Any campus",
+      "due": "Expiry",
+      "anyExpiry": "Any expiry",
+      "noMatches": "Nothing matches",
+      "noMatchesDescription": "Try a different search, or clear the filters."
+    },
+    "form": {
+      "capacityInvalid": "Enter a whole number from 1 to {max, number}.",
+      "dateInvalid": "Enter a valid date.",
+      "staffRequired": "Choose a staff member.",
+      "licenceRequired": "A driver needs a licence number and an expiry date.",
+      "amountInvalid": "Enter an amount with at most 2 decimals.",
+      "coordinateInvalid": "Enter a number from -{limit} to {limit}, with at most 6 decimals."
+    },
+    "vehicles": {
+      "title": "Vehicles",
+      "summary": "The fleet, with each vehicle's seats, documents and expiry dates.",
+      "caption": "Vehicles",
+      "loadError": "The vehicles couldn't be loaded.",
+      "search": "Search vehicles",
+      "searchPlaceholder": "Registration, make or model",
+      "add": "Add vehicle",
+      "editTitle": "Edit vehicle",
+      "saved": "Vehicle saved.",
+      "emptyTitle": "No vehicles yet",
+      "emptyDescription": "Vehicles the school owns, leases or contracts appear here.",
+      "due": {
+        "insurance": "Insurance due or expired",
+        "fitness": "Fitness due or expired"
+      },
+      "documents": {
+        "registration": "Registration",
+        "insurance": "Insurance",
+        "registrationLabel": "Registration document",
+        "insuranceLabel": "Insurance document",
+        "onFile": "Document on file",
+        "downloadFailed": "The document couldn't be downloaded.",
+        "download": {
+          "registration": "Download {name}'s registration",
+          "insurance": "Download {name}'s insurance"
+        }
+      },
+      "retire": {
+        "title": "Retire {name}?",
+        "description": "It leaves the fleet for good and can no longer be changed. Any route it serves will need another vehicle.",
+        "confirm": "Retire vehicle",
+        "done": "{name} retired."
+      }
+    },
+    "drivers": {
+      "title": "Drivers and attendants",
+      "summary": "The staff who run the routes, with their licences.",
+      "caption": "Drivers and attendants",
+      "loadError": "The transport staff couldn't be loaded.",
+      "search": "Search transport staff",
+      "searchPlaceholder": "Name, employee number or licence",
+      "add": "Register staff member",
+      "editTitle": "Edit {name}",
+      "saved": "Transport record saved.",
+      "licenceDue": "Licence due or expired",
+      "verificationHint": "Background or police verification.",
+      "emptyTitle": "No transport staff yet",
+      "emptyDescription": "Staff registered as drivers, conductors or attendants appear here."
+    },
+    "routes": {
+      "title": "Routes",
+      "summary": "Each route's vehicle and driver, and whether it can run today.",
+      "caption": "Routes",
+      "loadError": "The routes couldn't be loaded.",
+      "loadOneError": "The route couldn't be loaded.",
+      "search": "Search routes",
+      "searchPlaceholder": "Name or code",
+      "add": "Add route",
+      "editTitle": "Edit route",
+      "saved": "Route saved.",
+      "covered": "Covered",
+      "seats": "{count, plural, one {# seat} other {# seats}}",
+      "defaultFeeHint": "Charged per month. A stop with its own fee uses that instead.",
+      "emptyTitle": "No routes yet",
+      "emptyDescription": "Routes appear here with their vehicle, driver and stops.",
+      "emptyOwnTitle": "You have no route",
+      "emptyOwnDescription": "You see the routes you drive or attend. The transport manager allocates them.",
+      "notFound": "Route not found",
+      "notFoundDescription": "It may have been deleted, or you may no longer have access to it.",
+      "back": "Back to routes",
+      "deleteTitle": "Delete {name}?",
+      "deleteDescription": "The route and its stops are removed. This can't be undone.",
+      "deleted": "{name} deleted."
+    },
+    "allocate": {
+      "open": "Allocate vehicle and crew",
+      "title": "Allocate {name}",
+      "description": "The vehicle must be active, and the driver and attendant available today.",
+      "none": "None",
+      "vehicleOption": "{registration} ({count, plural, one {# seat} other {# seats}})",
+      "loadError": "The vehicles or staff couldn't be loaded.",
+      "needsVehicleKey": "You need permission to view vehicles to change this.",
+      "needsDriverKey": "You need permission to view transport staff to change this.",
+      "saved": "Route allocated."
+    },
+    "stops": {
+      "title": "Stops",
+      "description": "Drag a stop, or use its arrows, to change the order.",
+      "caption": "Route stops",
+      "loading": "Loading the stops",
+      "loadError": "The stops couldn't be loaded.",
+      "empty": "No stops yet. Add the first one to start.",
+      "emptyView": "No stops yet.",
+      "add": "Add stop",
+      "editTitle": "Edit stop",
+      "saved": "Stop saved.",
+      "times": "Pickup {pickup}, drop {drop}",
+      "fee": "{amount} a month",
+      "feeHint": "Leave blank to charge the route's monthly fee.",
+      "moveUp": "Move {name} up",
+      "moveDown": "Move {name} down",
+      "dragHandle": "Drag {name} to reorder",
+      "reordered": "Order saved.",
+      "dragInstructions": "To reorder, press space or enter on the handle, move with the arrow keys, then press space or enter to drop, or escape to cancel.",
+      "dragStart": "Picked up {name}.",
+      "dragOver": "{name} is over position {position}.",
+      "dragEnd": "{name} dropped at position {position}.",
+      "dragCancel": "Reordering cancelled.",
+      "removeTitle": "Delete {name}?",
+      "removeDescription": "The stop is taken off this route. This can't be undone.",
+      "removed": "{name} deleted."
+    },
+    "settings": {
+      "title": "Transport settings",
+      "summary": "How transport is charged, and whether putting a student on a route needs approval.",
+      "loadError": "The transport settings couldn't be loaded.",
+      "loading": "Loading the transport settings",
+      "readOnly": "You can view these settings but not change them.",
+      "saved": "Transport settings saved.",
+      "partMonth": "Charge for a part month",
+      "partMonthHint": "What a student pays for a month they ride for only part of.",
+      "feeHead": "Fee head",
+      "feeHeadHint": "Transport fees are billed under this head.",
+      "noFeeHead": "None: don't bill transport",
+      "feeHeadGone": "A fee head that is no longer active",
+      "feeHeadsLoadError": "The fee heads couldn't be loaded.",
+      "requireApproval": "Assignments need approval",
+      "requireApprovalHint": "A second person approves each student's place on a route.",
+      "approvalNeedsSchoolKey": "Only someone who can edit the school settings can change this."
     }
   },
   "verify": {

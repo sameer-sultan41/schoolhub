@@ -50,6 +50,7 @@
 26. A badge or label next to a title sits outside the title element, so the title's accessible name is the title alone (L157).
 27. Every "today" or date of a timestamp in tenant code comes from `Tenant.local_date()` or the tenant's zone, never bare `timezone.localdate()` (L158).
 28. No class-level `queryset` in the diff matches `queryset = \w+\.objects\.` (L165).
+29. Every label or message a test looks up was read from `messages/en.json` or the component, not from memory (L250).
 
 ## 3. Lessons
 
@@ -1240,10 +1241,16 @@
 - **Mistake.** Staff `:exit` serialized the audit's `before`, then called a service that locked and reloaded the row. A change committed in between appeared in the audit log as part of the exit (library PR B's follow-up, caught in review).
 - **Check.** In an action whose service locks a row, take the lock first, read the row again through `get_object()` (L203), then serialize `before`. Test it with a change made between loading and locking.
 
+### L250. A test reads the real message before it asserts on it
+
+- **Mistake.** Transport PR F's vehicle and route page tests clicked a button named "Retry". `LoadErrorCard` renders `common.retry`, which reads "Try again"; the name came from the message key and the component's comment (review of PR #263).
+- **Check.** For every label, button name or message a new test or page object looks up, find the exact text in `messages/en.json` (or the API's message constant). After writing the tests, search the catalogue for each quoted string; one that is not there is test data or a mistake.
+
 ### L270. Every assignment of a restricted role names its scope
 
 - **Mistake.** The portal invite called `UserRole.objects.create` without a `scope`. The column defaults to `all`, so an invited parent could read the whole school's records through the API. Seeded accounts had `own`, so every test looked right (Phase 2 exit audit, B1).
 - **Check.** Pass `scope=` whenever you create a `UserRole`. Test the endpoint with an account made by the real flow, not one from a factory or a seed. After narrowing a scope, list every key the role holds and check that each model says what `own` means: one that does not returns an empty list, not an error.
+
 
 ## 4. Adding a lesson
 
