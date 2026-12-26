@@ -316,11 +316,9 @@ either this file or `project-status.md`.
   - **`quota_exceeded` on a school's own screens names no metric.** It shows the generic
     `errors.quota_exceeded`; `meta` carries `{metric, limit, usage}`, which `resolveErrorMessage`
     does not interpolate. A school screen that creates students or staff could say which limit.
-  - **The sidebar still lists the vendor demo entries** (Public Profile, My Account) for every
-    signed-in user, and an operator sees them and Dashboards beside the Platform entry; following
-    Dashboards lands on the staff shell, which sends them back to `/platform`. The header, user
-    menu and footer no longer carry demo content; `config/menu-config.ts` is next, and the console
-    then wants its own menu.
+  - **The console shares the staff sidebar.** An operator sees Dashboard and an empty School
+    heading beside the Platform entry; following Dashboard lands on the staff shell, which sends
+    them back to `/platform`. The console wants its own menu.
   - **A signed-in operator at `/login` or `/` takes one extra hop.** The proxy can't tell who is
     signed in (an opaque cookie), so it sends them to `/dashboard`, and `AudienceGate` then
     sends them to `/platform`.
@@ -3284,7 +3282,6 @@ What the module leaves out. The first items were decided in the plan (`docs/supe
   subject misses their rows (lesson L212).
 - **NUL characters in the other CSV imports.** Only the asset import refuses them on the cell. The
   students, staff, admissions, attendance and examinations imports are unchecked.
-- **Removing the "Store - Admin" demo menu.** It goes when the inventory screens replace it.
 - **Typed report totals.** `meta.totals` has no type in the contract, for these reports as for the
   admissions ones. Type it for all report modules together.
 - **The insight rules in the dashboard.** The API does not send the numbers its insights use (90 days of

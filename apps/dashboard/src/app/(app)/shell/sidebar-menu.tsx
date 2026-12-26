@@ -27,9 +27,8 @@ import { collectMenuPaths, filterMenuByAccess, isActiveMenuPath } from "./menu-a
 // real nested Metronic nav, built on this repo's own AccordionMenu port.
 export function SidebarMenu() {
   const pathname = usePathname();
-  // Same query as UserDropdownMenu/EntryCallout (one cache entry, one request). Only a
-  // handful of MENU_SIDEBAR entries carry a `module` or `permission` key at all — every
-  // vendor-demo item without one renders exactly as before, permission check or not.
+  // Same query as UserDropdownMenu/EntryCallout (one cache entry, one request). An
+  // item without a `module` or `permission` key (Dashboard) shows for everyone.
   const { data: user } = useCurrentUser();
   // Memoised on `user`: `filterMenuByAccess` builds a new array each call, which would
   // otherwise invalidate `menuPaths` below on every render.
@@ -92,11 +91,7 @@ export function SidebarMenu() {
         {/* Deliberately dropped the vendor's own `justify-between` here (verified
             verbatim in the real Metronic source) — with only an icon and a title as
             children, `justify-between` pushes the title to the row's far end instead of
-            immediately after the icon. The vendor's own menu config never actually hits
-            this branch (every root item with an `icon` also has `children`, which takes
-            the `AccordionMenuSubTrigger` path below instead), so this was latent,
-            unexercised markup — "Staff" (a real root-level icon item with no children)
-            is the first item anywhere to ever render through it. */}
+            immediately after the icon. */}
         <Link href={item.path || "#"} className="flex grow items-center gap-2">
           {item.icon && (
             <item.icon

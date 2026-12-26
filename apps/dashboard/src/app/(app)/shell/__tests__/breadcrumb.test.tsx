@@ -12,7 +12,7 @@ jest.mock("next/navigation", () => ({
 
 describe("Breadcrumb", () => {
   it("never warns on a duplicate key, even when Home and the active leaf share a path", () => {
-    // On /dashboard itself, HOME_CRUMB and the active "Light Sidebar" leaf both point at
+    // On /dashboard itself, HOME_CRUMB and the active "Dashboard" item both point at
     // "/dashboard" — a real collision the first version of this component keyed on path.
     const consoleError = jest.spyOn(console, "error").mockImplementation(() => {});
     pathname = "/dashboard";
@@ -43,10 +43,8 @@ describe("Breadcrumb", () => {
     pathname = "/dashboard";
     render(<Breadcrumb />);
 
-    // MENU_SIDEBAR nests /dashboard under a "Dashboards" parent with no path of its own.
     expect(screen.getByRole("link", { name: "Home" })).toBeInTheDocument();
-    expect(screen.getByText("Dashboards")).toBeInTheDocument();
-    expect(screen.getByText("Light Sidebar")).toBeInTheDocument();
+    expect(screen.getByText("Dashboard")).toHaveAttribute("aria-current", "page");
   });
 
   it("renders nothing on a route with no place in the menu", () => {

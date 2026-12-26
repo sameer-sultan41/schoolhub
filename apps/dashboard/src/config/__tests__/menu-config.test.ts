@@ -1,6 +1,9 @@
+import { existsSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+
 import type { MenuConfig } from "@schoolhub/ui";
 
-import { filterMenuByAccess } from "@/app/(app)/shell/menu-access";
+import { collectMenuPaths, filterMenuByAccess } from "@/app/(app)/shell/menu-access";
 import { Paths } from "@/config/paths";
 import { buildUser } from "@/test-utils";
 
@@ -9,6 +12,32 @@ import { MENU_SIDEBAR } from "../menu-config";
 function websiteGroup(menu: MenuConfig) {
   return menu.find((item) => item.title === "Website");
 }
+
+/** The address of every page under `app/`, without its route groups: `(app)/staff` is `/staff`. */
+function pageAddresses(directory: string, address = ""): string[] {
+  const own = existsSync(join(directory, "page.tsx")) ? [address || "/"] : [];
+  const nested = readdirSync(directory, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .flatMap(({ name }) =>
+      pageAddresses(join(directory, name), name.startsWith("(") ? address : `${address}/${name}`),
+    );
+  return [...own, ...nested];
+}
+
+describe("MENU_SIDEBAR", () => {
+  it("lists only addresses that have a page", () => {
+    const pages = new Set(pageAddresses(join(__dirname, "../../app")));
+
+    expect(pages).toContain(Paths.STAFF);
+    expect(collectMenuPaths(MENU_SIDEBAR).filter((path) => !pages.has(path))).toEqual([]);
+  });
+
+  it("shows an account with no keys the dashboard and nothing to open besides it", () => {
+    const menu = filterMenuByAccess(MENU_SIDEBAR, buildUser([]));
+
+    expect(menu.filter((item) => !item.heading).map((item) => item.title)).toEqual(["Dashboard"]);
+  });
+});
 
 describe("MENU_SIDEBAR's Website group", () => {
   it("shows every content section, and no site section, to a content reader", () => {
