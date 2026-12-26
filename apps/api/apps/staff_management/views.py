@@ -72,6 +72,7 @@ class _StaffRecordMixin(_StaffModuleViewSetMixin):
         action: str
 
     managers: AnyOf
+    scope_campus_field = "staff__campus_id"
     # Changing, verifying and deleting are for managers, on their own record too.
     own_record_actions = frozenset({"list", "retrieve", "create", "download"})
 

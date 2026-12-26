@@ -131,9 +131,10 @@ class OpenPurposeTests(APITestCase):
 
     def test_a_module_gated_or_undeclared_file_is_unreachable(self) -> None:
         open_file = self.file(purpose="school.logo")
-        hidden = [self.file(purpose=key) for key in sorted(upload_purposes.module_gated_keys())]
-        # No module declared this one: nobody decided that all staff may read it.
-        hidden.append(self.file(purpose="demo.undeclared"))
+        for key in sorted(upload_purposes.module_gated_keys()):
+            self.file(purpose=key)
+        # No module declared the second one: nobody decided that all staff may read it.
+        hidden = [self.file(purpose="exams.exam-paper"), self.file(purpose="demo.undeclared")]
 
         rows = self.client.get("/api/v1/files", {"page_size": 100}).json()["data"]
 
