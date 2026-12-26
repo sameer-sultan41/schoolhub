@@ -12,7 +12,7 @@ import base64
 from typing import TYPE_CHECKING
 
 from django.db import transaction
-from django.db.models import F
+from django.db.models import F, QuerySet
 from django.http import Http404
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import (
@@ -213,11 +213,15 @@ class StudentViewSet(TenantModelViewSet):
         ``select_related`` is what keeps this to the three joins the serializer already
         needed (campus, house, photo_file) rather than one query per row.
         """
+        return self._with_display_fields(super().get_queryset())
+
+    @staticmethod
+    def _with_display_fields(queryset: QuerySet[Student]) -> QuerySet[Student]:
+        """The joins and annotations the serializer reads."""
         return with_portal_status(
-            super()
-            .get_queryset()
-            .select_related("campus", "house", "photo_file")
-            .annotate(campus_name=F("campus__name"), house_name=F("house__name"))
+            queryset.select_related("campus", "house", "photo_file").annotate(
+                campus_name=F("campus__name"), house_name=F("house__name")
+            )
         )
 
     def _may_override_capacity(self, user, student: Student, section: Section) -> bool:
@@ -385,8 +389,9 @@ class StudentViewSet(TenantModelViewSet):
                 and self.holds_key_for_row(request.user, WITHDRAWAL_APPROVE, current),
                 actor_id=request.user.pk,
             )
-            # Re-read: the row's `portal_status` annotation predates the deactivation.
-            withdrawn = self.get_queryset().get(pk=withdrawn.pk)
+            # Re-read: the row's `portal_status` annotation predates the deactivation. Not through
+            # the caller's scope, since the withdrawal ends what `assigned` reaches a student by.
+            withdrawn = self._with_display_fields(Student.objects.alive()).get(pk=withdrawn.pk)
             after = self.get_serializer(withdrawn).data
             record_audit(
                 request,

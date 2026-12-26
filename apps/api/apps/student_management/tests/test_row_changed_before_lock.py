@@ -7,6 +7,7 @@ from unittest import mock
 
 from apps.school_organization.tests.factories import CampusFactory, grant
 from apps.student_management.models import Student
+from apps.student_management.services import lock_loaded_student
 from apps.student_management.tests.base import StudentManagementAPITestCase
 from apps.student_management.tests.factories import StudentFactory
 from apps.student_management.views import StudentViewSet
@@ -31,17 +32,20 @@ class RowChangedBeforeLockTests(StudentManagementAPITestCase):
     def allow_on_campus(self, *keys: str) -> None:
         grant(self.user, *keys, scope=RecordScope.CAMPUS, scope_ref=self.campus.pk)
 
-    def withdraw_after(self, change: Callable[[], None], **body: object):
+    def withdraw(self, **body: object):
+        return self.client.post(
+            f"/api/v1/students/{self.student.pk}:withdraw",
+            {"reason": "Family relocation", "effective_date": "2026-06-01", **body},
+            format="json",
+        )
+
+    def withdraw_after(self, change: Callable[[], None]):
         def change_then_execute(*, execute, **_):
             change()
             return execute()
 
         with mock.patch("apps.student_management.views.replay_or_execute", change_then_execute):
-            return self.client.post(
-                f"/api/v1/students/{self.student.pk}:withdraw",
-                {"reason": "Family relocation", "effective_date": "2026-06-01", **body},
-                format="json",
-            )
+            return self.withdraw()
 
     def test_withdrawal_audits_the_row_as_it_was_when_locked(self) -> None:
         self.allow(WITHDRAW, VIEW)
@@ -62,16 +66,22 @@ class RowChangedBeforeLockTests(StudentManagementAPITestCase):
         self.assertEqual(response.status_code, 404, response.content)
 
     def test_waiver_needs_the_approve_key_on_the_campus_moved_to(self) -> None:
+        """The key is checked after the lock, so a move committed while waiting for it counts."""
         self.allow(WITHDRAW, VIEW)
         self.allow_on_campus("students.withdrawal.approve")
 
-        with mock.patch(
-            "apps.student_management.services.clearance_blockers",
-            return_value=["Outstanding fee dues"],
+        def move_then_lock(student: Student) -> None:
+            self.change(campus=self.other_campus)
+            lock_loaded_student(student)
+
+        with (
+            mock.patch("apps.student_management.views.lock_loaded_student", move_then_lock),
+            mock.patch(
+                "apps.student_management.services.clearance_blockers",
+                return_value=["Outstanding fee dues"],
+            ),
         ):
-            response = self.withdraw_after(
-                lambda: self.change(campus=self.other_campus), waive_clearance=True
-            )
+            response = self.withdraw(waive_clearance=True)
 
         self.assertEqual(response.status_code, 422, response.content)
         self.assertIn("waive_clearance", response.content.decode())
