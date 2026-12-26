@@ -20,8 +20,9 @@ export type PasswordResetRequest = ApiSchemas["PasswordResetRequest"];
 export type PasswordResetConfirm = ApiSchemas["PasswordResetConfirm"];
 /** `/auth/impersonation:exchange`'s answer: an access token with no refresh token (ADR-0037). */
 export type ImpersonationExchange = ApiSchemas["ImpersonationExchangeResponse"];
-/** `POST /auth/change-password`'s body (generated, ADR-0017). */
-export type ChangePasswordInput = ApiSchemas["ChangePassword"];
+/** `POST /auth/change-password`'s body (generated, ADR-0017). `refresh_token` is left out: it is
+ * for clients that are not browsers (ADR-0065). */
+export type ChangePasswordInput = Omit<ApiSchemas["ChangePassword"], "refresh_token">;
 
 /** `:enroll`'s generated wire shape (`core/rbac/views.py`). */
 export type MfaEnrollResponse = ApiSchemas["MfaEnrollResponse"];

@@ -110,6 +110,39 @@ export class StaffPage extends BasePage {
     await this.field("Phone").fill(values.phone);
   }
 
+  // ---- Detail sheet: invitation and roles ----
+
+  /** The sheet a row click opens. */
+  detailSheet(name: string): Locator {
+    return this.page.getByRole("dialog", { name: `${name} — staff details` });
+  }
+
+  sendInvitation(name: string): Locator {
+    return this.detailSheet(name).getByRole("button", { name: `Send invitation — ${name}` });
+  }
+
+  inviteDialog(name: string): Locator {
+    return this.page.getByRole("dialog", { name: `Invite ${name}` });
+  }
+
+  giveRoleDialog(name: string): Locator {
+    return this.page.getByRole("dialog", { name: `Give ${name} a role` });
+  }
+
+  rolesOf(name: string): Locator {
+    return this.detailSheet(name).getByRole("region", { name: "Roles" });
+  }
+
+  removeRoleDialog(role: string): Locator {
+    return this.page.getByRole("alertdialog", { name: `Remove ${role}?` });
+  }
+
+  /** Options render in a portal outside the dialog, hence the page-level lookup. */
+  async pickIn(dialog: Locator, label: string, option: string): Promise<void> {
+    await dialog.getByRole("combobox", { name: label, exact: true }).click();
+    await this.page.getByRole("option", { name: option, exact: true }).click();
+  }
+
   // ---- Exit dialog ----
 
   get exitDialog(): Locator {

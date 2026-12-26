@@ -28,7 +28,8 @@ export const endpoints = {
     login: "/login",
     logout: "/logout",
     me: "/auth/me",
-    changePassword: "/auth/change-password",
+    /** Through the auth proxy: it renews the refresh cookie (ADR-0065). */
+    changePassword: "/change-password",
     refresh: "/refresh",
     /** Unauthenticated, straight to the API (no refresh cookie involved): the emailed
      * invitation and reset links (ADR-0033). Colon-actions, not nested paths. */
@@ -196,6 +197,12 @@ export const endpoints = {
   /** `ExamReportView`: `GET` runs a report inline (a `202` + job past 1000 rows), `POST` exports. */
   examReports: {
     summary: "/reports/exam-summary",
+  },
+  /** A staff member's roles (`staff_management/staff_roles/urls.py`, ADR-0061). */
+  staffRoles: {
+    assignable: "/staff-assignable-roles",
+    list: (staffId: string) => `/staff/${staffId}/roles`,
+    detail: (staffId: string, assignmentId: string) => `/staff/${staffId}/roles/${assignmentId}`,
   },
   /** `apps/api/apps/attendance/urls.py`: the register is routed before the router; check-out
    * is a colon-action on the row. */
