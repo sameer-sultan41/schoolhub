@@ -3333,3 +3333,5 @@ What the module leaves out. The first items were decided in the plan (`docs/supe
   `features/admissions/row-icon-button.tsx`. Move it once no admissions branch is open.
 
 <!-- retarget proof: parent -->
+
+<!-- retarget proof: child -->
