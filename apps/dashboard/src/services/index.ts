@@ -92,6 +92,7 @@ import { MyCertificatesService } from "./modules/my-certificates";
 import { PeriodsService } from "./modules/periods";
 import { PromotionsService } from "./modules/promotions";
 import { QuestionBanksService } from "./modules/question-banks";
+import { ReportCatalogService } from "./modules/reporting/catalog";
 import { ReportCardsService } from "./modules/report-cards";
 import { RoomsService } from "./modules/rooms";
 import { ScholarshipsService } from "./modules/scholarships";
@@ -142,12 +143,15 @@ export { ApiError } from "@schoolhub/api-client";
 /** A failed upload, by the step that failed, for the same `instanceof` checks. */
 export { FileUploadError } from "./modules/files/files-errors";
 
-/** Every module's public types live in `./types` and the `./types-*` files (each file stays under the 400-line cap). */
+/** Every module's public types live in `./types`, `./types-communication`, `./types-hr`,
+ * `./types-library`, `./types-reporting` and `./types-certificates` (this file stays under the
+ * 400-line cap). */
 export * from "./types";
 export * from "./types-communication";
 export * from "./types-fees";
 export * from "./types-hr";
 export * from "./types-library";
+export * from "./types-reporting";
 export * from "./types-certificates";
 export * from "./types-transport";
 
@@ -293,4 +297,5 @@ export const Services = {
   purchaseInvoices: PurchaseInvoicesService,
   inventoryReports: InventoryReportsService,
   inventoryInsights: InventoryInsightsService,
+  reportCatalog: ReportCatalogService,
 } as const;

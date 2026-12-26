@@ -30,9 +30,8 @@ export const Regex = {
   MONEY_AMOUNT: /^\d{1,10}(\.\d{1,2})?$/,
   /** A percentage from 0 to 100 with up to 2 decimals (`numeric(5,2)`). */
   PERCENT: /^(?:\d{1,2}(?:\.\d{1,2})?|100(?:\.0{1,2})?)$/,
-  /** A number typed as an answer. At most 15 whole digits: a longer one would lose digits as a
-   * JSON number. */
-  NUMBER_ANSWER: /^-?\d{1,15}(?:\.\d+)?$/,
+  /** A plain decimal number, with an optional sign: "75", "-2.5". */
+  SIGNED_DECIMAL: /^-?\d+(?:\.\d+)?$/,
   /** The running number in a numbering pattern, `{seq}` or zero-padded `{seq:05d}`. */
   SEQUENCE_TOKEN: /\{seq(?::0\d+d)?\}/,
   /** A combining mark (an accent after NFKD), dropped from a slug. Global: use with `replace`. */

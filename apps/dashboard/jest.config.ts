@@ -25,10 +25,11 @@ const config: Config = {
     // Compile-time-only: never imported by anything (see its own docstring) —
     // importing it under Jest would trip the `declare const` it deliberately
     // leaves unassigned. tsc/ESLint still walk it via their own glob include.
-    "!src/i18n/messages.types-check.ts",
-    // The vendor Metronic demo1 shell, ported as-is: the layout frame. What this app wires
-    // to real data stays measured — shell/dashboard/*, the bell, the user menu, the footer,
-    // menu-config, toolbar, data-grid-labels. `**` rather than `(app)`: the glob engine reads bare
+    "!src/i18n/*.types-check.ts",
+    // The vendor Metronic demo1 shell, ported as-is: the layout frame and the topbar's
+    // dummy-content widgets (fake notifications, chat, apps, search). What this app wires
+    // to real data stays measured — shell/dashboard/*, the user menu, menu-config,
+    // toolbar, data-grid-labels. `**` rather than `(app)`: the glob engine reads bare
     // parentheses as a regex group, so a literal `(app)` segment would never match.
     "!src/app/**/shell/{breadcrumb,content,header,shell,sidebar,sidebar-header,sidebar-menu}.tsx",
     "!src/app/**/shell/settings.ts",

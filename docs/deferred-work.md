@@ -3380,3 +3380,15 @@ What the module leaves out. The first items were decided in the plan (`docs/supe
   inserts the row second, so a worker that dies between the two leaves an object that no prune finds.
   Every module that makes files has this gap. Inserting a `pending` row before the upload, for
   `expire_pending_uploads` to clean up, would close it.
+- **Urdu review.** The `reporting` namespace in `apps/dashboard/messages/ur.json` (report titles,
+  columns, values and the two new entries in `errors`) was written without a native reader and
+  needs their review.
+- **The Reports menu entry shows while `module.reports` is off.** The dashboard is not told which
+  modules a school has on, so no menu group can hide for it; the page explains the refusal.
+  Sending the module flags with the signed-in user would fix it for every module.
+- **Some English shows in an Urdu report page.** The API's 422 sentence for one filter, and the
+  text of the `approvals` column of `fees.grant-register`, are written by the server in English.
+  Codes in place of sentences would let the dashboard translate them.
+- **A PDF of a cut-off list can fail after it was asked for.** The run does not say how many rows
+  there are, so the page cannot turn Export PDF off above 2,000 rows as the older report screens
+  do; the job fails instead. A row count in the run's answer would allow it.

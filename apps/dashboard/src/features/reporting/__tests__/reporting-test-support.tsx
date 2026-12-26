@@ -1,0 +1,88 @@
+import type { PermissionKey } from "@schoolhub/types";
+import { screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+
+import { ReportExportsProvider } from "@/components/reports/report-exports-provider";
+import { ReportRunnerScreen } from "@/features/reporting/run/report-runner-screen";
+import { ApiError, Services, type CatalogRun, type ReportDefinition } from "@/services";
+import type { BackgroundJobRecord, JobStatus } from "@/services/modules/jobs/jobs-service";
+import {
+  byMethod,
+  byMethodRun,
+  EXPORT_JOB_ID,
+} from "@/services/modules/reporting/catalog/__tests__/catalog-fixtures";
+import { schoolSettingsRecord } from "@/services/modules/school-settings/__tests__/school-settings-fixtures";
+import { mocked } from "@/test-fixtures/list-screen";
+import { buildUser, renderWithProviders, setUrl } from "@/test-utils";
+
+/** Shared setup for the reporting tests; each file keeps its own `jest.mock` calls (hoisting). */
+
+export const fetchReports = mocked(Services.reportCatalog.fetchReports);
+export const fetchReport = mocked(Services.reportCatalog.fetchReport);
+export const fetchFilterOptions = mocked(Services.reportCatalog.fetchFilterOptions);
+export const fetchFilterOption = mocked(Services.reportCatalog.fetchFilterOption);
+export const runReport = mocked(Services.reportCatalog.runReport);
+export const exportReport = mocked(Services.reportCatalog.exportReport);
+export const fetchExportDownloadUrl = mocked(Services.reportCatalog.fetchExportDownloadUrl);
+export const fetchJob = mocked(Services.jobs.fetchJob);
+
+const RUNNER: PermissionKey[] = ["reports.report.run", "school.settings.view"];
+
+/** The `beforeEach` of the reporting tests: a viewer at a Karachi school, on `url`. */
+export function stubReporting(url: string) {
+  jest.clearAllMocks();
+  setUrl(url);
+  mocked(Services.auth.fetchCurrentUser).mockResolvedValue(buildUser(RUNNER));
+  mocked(Services.schoolSettings.fetchSchoolSettings).mockResolvedValue(schoolSettingsRecord());
+  fetchReport.mockResolvedValue(byMethod());
+  fetchFilterOptions.mockResolvedValue([]);
+  fetchFilterOption.mockResolvedValue(null);
+  runReport.mockResolvedValue(byMethodRun());
+}
+
+export function stubReport(definition: ReportDefinition, run?: CatalogRun) {
+  fetchReport.mockResolvedValue(definition);
+  if (run) runReport.mockResolvedValue(run);
+}
+
+export function refusal(
+  status: number,
+  code: string,
+  details: { field: string; issue: string }[] = [],
+  message = "Refused.",
+) {
+  return new ApiError({ code, message, status, url: "/reports", details });
+}
+
+/** An export job at `status`; a succeeded one carries the file. */
+export function exportJob(status: JobStatus): BackgroundJobRecord {
+  return {
+    id: EXPORT_JOB_ID,
+    job_type: "reporting.report-export",
+    created_at: "2026-12-20T09:00:00Z",
+    started_at: "2026-12-20T09:00:01Z",
+    status,
+    progress: status === "succeeded" ? 100 : 40,
+    result: status === "succeeded" ? { format: "csv" } : null,
+    error: null,
+  };
+}
+
+/** The runner as its page renders it: keyed by the report, inside the layout's exports. */
+export function Runner({ reportKey }: { reportKey: string }) {
+  return (
+    <ReportExportsProvider>
+      <ReportRunnerScreen key={reportKey} reportKey={reportKey} />
+    </ReportExportsProvider>
+  );
+}
+
+export function renderRunner(reportKey = "fees.collection-by-method") {
+  renderWithProviders(<Runner reportKey={reportKey} />);
+  return userEvent.setup();
+}
+
+/** The report's table, once it has run. */
+export function findReportTable() {
+  return screen.findByRole("table");
+}

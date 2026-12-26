@@ -270,6 +270,19 @@ describe("MENU_SIDEBAR's Library group", () => {
   });
 });
 
+describe("MENU_SIDEBAR's Reports group", () => {
+  const reportsGroup = (...keys: Parameters<typeof buildUser>[0]) =>
+    filterMenuByAccess(MENU_SIDEBAR, buildUser(keys)).find((item) => item.title === "Reports");
+
+  it("shows only with the run key: a module's own report key is not enough", () => {
+    expect(reportsGroup("reports.report.run")?.children?.map((child) => child.path)).toEqual([
+      Paths.REPORTS,
+    ]);
+    expect(reportsGroup("reports.report.export")).toBeUndefined();
+    expect(reportsGroup("fees.report.view")).toBeUndefined();
+  });
+});
+
 describe("MENU_SIDEBAR's Inventory group", () => {
   const inventoryGroup = (menu: MenuConfig) => menu.find((item) => item.title === "Inventory");
 
