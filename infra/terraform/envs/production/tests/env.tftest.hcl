@@ -120,6 +120,10 @@ variables {
   website_revalidate_secret_arn    = "arn:aws:secretsmanager:me-central-1:111111111111:secret:schoolhub-production/website/revalidate-secret-AbCdEf"
   turnstile_secret_key_arn         = "arn:aws:secretsmanager:me-central-1:111111111111:secret:schoolhub-production/turnstile/secret-key-AbCdEf"
   turnstile_site_key               = "0x4-test-key"
+  email_host                       = "smtp.mail-provider.example"
+  default_from_email               = "no-reply@schoolhub.example"
+  email_host_user_arn              = "arn:aws:secretsmanager:me-central-1:111111111111:secret:schoolhub-production/email/smtp-user-AbCdEf"
+  email_host_password_arn          = "arn:aws:secretsmanager:me-central-1:111111111111:secret:schoolhub-production/email/smtp-password-AbCdEf"
   app_database_url_arn             = "arn:aws:secretsmanager:me-central-1:111111111111:secret:schoolhub-production/db/app-url-AbCdEf"
   migrator_database_url_arn        = "arn:aws:secretsmanager:me-central-1:111111111111:secret:schoolhub-production/db/migrator-url-AbCdEf"
   db_role_password_arns = {
@@ -285,6 +289,30 @@ run "alb_forwards_only_through_our_cloudfront" {
     condition     = alltrue([for r in concat(module.api.listener_rules, module.dashboard.listener_rules, module.website.listener_rules) : length(r.hosts) <= 3])
     error_message = "An ALB host condition takes at most three values."
   }
+}
+
+run "api_gets_the_mail_relay" {
+  command = plan
+
+  assert {
+    condition     = local.api_environment["EMAIL_HOST"] == var.email_host && local.api_environment["DEFAULT_FROM_EMAIL"] == var.default_from_email
+    error_message = "The API must get EMAIL_HOST and DEFAULT_FROM_EMAIL, or prod.py refuses to boot."
+  }
+
+  assert {
+    condition     = local.api_secrets["EMAIL_HOST_USER"] == var.email_host_user_arn && local.api_secrets["EMAIL_HOST_PASSWORD"] == var.email_host_password_arn
+    error_message = "The API must read the SMTP credentials as secrets, by ARN."
+  }
+}
+
+run "empty_email_host_is_refused" {
+  command = plan
+
+  variables {
+    email_host = ""
+  }
+
+  expect_failures = [var.email_host]
 }
 
 run "empty_turnstile_site_key_is_refused" {

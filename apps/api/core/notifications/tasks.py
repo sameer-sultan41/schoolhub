@@ -14,8 +14,9 @@ The retry has to be *taken*, not merely configured. `_attempt` previously caught
 every adapter exception and returned `False`, so `self.retry()` was never called
 and `max_retries`/`RETRY_BACKOFF_SECONDS` were decoration: a transient SMTP
 timeout was recorded `failed` on the first try and never tried again. The task
-now re-raises transient failures so Celery can retry the batch, and records
-`attempts` and `error_message` on the row either way so the gap stays visible.
+now re-raises transient failures so Celery can retry the batch. A row with a retry
+left stays `queued`, because the retry selects `queued` rows; `attempts` and
+`error_message` are recorded either way so the gap stays visible.
 """
 
 from __future__ import annotations
@@ -59,8 +60,9 @@ def deliver_notifications(self, *, tenant_id: str, notification_ids: list[str]) 
 
     sent = failed = 0
     retryable = False
+    retries_left = self.request.retries < MAX_RETRIES
     for delivery in deliveries:
-        outcome = _attempt(tenant_uuid, delivery, addresses)
+        outcome = _attempt(tenant_uuid, delivery, addresses, retries_left=retries_left)
         if outcome == "sent":
             sent += 1
             continue
@@ -70,17 +72,23 @@ def deliver_notifications(self, *, tenant_id: str, notification_ids: list[str]) 
     # Re-raise only after every delivery has had its attempt recorded, so a
     # retry re-runs a strictly smaller set: anything that succeeded is no longer
     # `queued` and the next pass skips it.
-    if retryable and self.request.retries < MAX_RETRIES:
+    if retryable:
         raise self.retry(countdown=RETRY_BACKOFF_SECONDS)
 
     return {"sent": sent, "failed": failed}
 
 
-def _attempt(tenant_id: uuid.UUID, delivery: DeliveryLog, addresses: dict[uuid.UUID, str]) -> str:
+def _attempt(
+    tenant_id: uuid.UUID,
+    delivery: DeliveryLog,
+    addresses: dict[uuid.UUID, str],
+    *,
+    retries_left: bool,
+) -> str:
     """Returns "sent", "retry" or "failed".
 
-    "retry" is reserved for a provider error, which is the only kind that might
-    succeed on a second attempt — a missing adapter never will.
+    "retry" is reserved for a provider error while ``retries_left``, the only kind that
+    might succeed on a second attempt — a missing adapter never will.
     """
     notification = delivery.notification
     # An external recipient's address lives only on its row (ADR-0042), so every
@@ -120,9 +128,12 @@ def _attempt(tenant_id: uuid.UUID, delivery: DeliveryLog, addresses: dict[uuid.U
             notification.pk,
         )
         _record(
-            tenant_id, delivery, status=DeliveryStatus.FAILED, error=_provider_error(exc, address)
+            tenant_id,
+            delivery,
+            status=DeliveryStatus.QUEUED if retries_left else DeliveryStatus.FAILED,
+            error=_provider_error(exc, address),
         )
-        return "retry"
+        return "retry" if retries_left else "failed"
 
     # In-app goes straight to `delivered`: there is no provider hop between "we
     # sent it" and "it arrived" (§8), so leaving it at `sent` would imply a

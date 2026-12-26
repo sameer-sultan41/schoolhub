@@ -125,6 +125,36 @@ variable "turnstile_site_key" {
   }
 }
 
+variable "email_host" {
+  description = "Host name of the mail provider's SMTP relay, reached on port 587 with STARTTLS. The API's EMAIL_HOST; it refuses to boot without one."
+  type        = string
+
+  validation {
+    condition     = trimspace(var.email_host) != ""
+    error_message = "email_host must name the provider's SMTP relay; without it no invitation or password reset is sent."
+  }
+}
+
+variable "default_from_email" {
+  description = "The From address of every platform email. Its domain must be verified with the mail provider (SPF and DKIM)."
+  type        = string
+
+  validation {
+    condition     = strcontains(var.default_from_email, "@")
+    error_message = "default_from_email must be an email address on a domain verified with the mail provider."
+  }
+}
+
+variable "email_host_user_arn" {
+  description = "Secrets Manager ARN holding the SMTP relay's user name, the API's EMAIL_HOST_USER."
+  type        = string
+}
+
+variable "email_host_password_arn" {
+  description = "Secrets Manager ARN holding the SMTP relay's password, the API's EMAIL_HOST_PASSWORD."
+  type        = string
+}
+
 variable "app_database_url_arn" {
   description = "Secrets Manager ARN holding the application DATABASE_URL — schoolhub_app, directly on 5432 in v1 (no pooler, ADR-0040). Never the master URL."
   type        = string

@@ -653,14 +653,13 @@ def redis_settings(host: str, port: int, token: str) -> dict:
     }
 
 
-# Outbound email goes through core.notifications' EmailAdapter, which is a thin
-# wrapper over whatever EMAIL_BACKEND points at — the console backend in dev, a
-# locmem one in tests, and a real provider (SES/Postmark) in prod by configuration
-# alone. `dev.py`/`test.py` set their own backend; the default here stays the
-# console so a misconfigured environment prints mail rather than silently
-# attempting an unauthenticated SMTP connection to localhost.
+# Outbound email goes through core.notifications' EmailAdapter, a thin wrapper over
+# EMAIL_BACKEND: the console in dev, locmem in tests, and the provider's SMTP relay in
+# prod, whose settings `prod.py` requires.
 EMAIL_BACKEND = env("EMAIL_BACKEND", default="django.core.mail.backends.console.EmailBackend")
 DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="no-reply@schoolhub.local")
+# Seconds. Django's default is no limit, so a silent mail server would hold a worker for good.
+EMAIL_TIMEOUT = 10
 
 CELERY_BROKER_URL = env("CELERY_BROKER_URL", default="redis://localhost:6379/1")
 CELERY_RESULT_BACKEND = env("CELERY_RESULT_BACKEND", default="redis://localhost:6379/2")
