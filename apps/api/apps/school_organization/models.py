@@ -404,6 +404,27 @@ class ClassSubject(TenantOwnedModel):
     def __str__(self) -> str:
         return f"{self.school_class_id}/{self.subject_id}"
 
+    @classmethod
+    def filter_owned_by_user(cls, queryset, user):
+        """Record scope `own`: what the family's students study where they are enrolled now.
+
+        A row naming a campus applies only to a student whose section is on it.
+        """
+        # Imported here: student_management.models imports this module.
+        from apps.student_management.models import EnrollmentStatus, Student, StudentEnrollment
+
+        placements = StudentEnrollment.objects.alive().filter(
+            student__in=Student.filter_owned_by_user(Student.objects.alive(), user),
+            status=EnrollmentStatus.ACTIVE,
+            academic_session_id=models.OuterRef("academic_session_id"),
+            school_class_id=models.OuterRef("school_class_id"),
+        )
+        on_campus = placements.filter(section__campus_id=models.OuterRef("campus_id"))
+        return queryset.filter(
+            models.Q(models.Exists(on_campus))
+            | models.Q(models.Exists(placements), campus__isnull=True)
+        )
+
 
 class House(TenantOwnedModel):
     """Student grouping for sports, discipline and points. Clubs are houses with a label."""
