@@ -1446,7 +1446,10 @@
     },
     "formErrors": {
       "tooLong": "This is too long.",
-      "emailInvalid": "Enter a valid email address."
+      "emailInvalid": "Enter a valid email address.",
+      "numberInvalid": "Enter a number.",
+      "dateInvalid": "Enter a date.",
+      "optionInvalid": "Pick one of the listed options."
     },
     "enquiries": {
       "title": "Enquiries",
@@ -1598,7 +1601,7 @@
         "caption": "Applications",
         "searchPlaceholder": "Search by name, number, phone or email",
         "emptyTitle": "No applications yet",
-        "emptyDescription": "Applications appear here once a lead is converted or a family applies.",
+        "emptyDescription": "Applications appear here once staff enter one, a lead is converted or a family applies.",
         "noMatches": "No applications match these filters",
         "noMatchesDescription": "Try a different search, or clear a filter.",
         "loadError": "The applications couldn't be loaded."
@@ -1747,6 +1750,34 @@
         "submit": "Draft decision",
         "submitting": "Drafting",
         "drafted": "Decision drafted."
+      },
+      "form": {
+        "newTitle": "New application",
+        "editTitle": "Edit application",
+        "createDescription": "Saves a draft. You can complete it, attach documents and submit it from its page.",
+        "editDescription": "Only what you change is saved.",
+        "campaign": "Campaign",
+        "selectCampaign": "Select a campaign",
+        "noCampaigns": "No campaign is taking applications today.",
+        "campaignsFailed": "The campaigns couldn't be loaded, so an application can't be started.",
+        "campus": "Campus",
+        "selectCampus": "Select a campus",
+        "campusHint": "This campaign is for every campus. Pick the campus the application belongs to.",
+        "selectClass": "Select a class",
+        "campaignFirst": "Pick a campaign first",
+        "noGender": "Not recorded",
+        "emailHint": "A new address doesn't receive the tracking link already sent. Reissue the link to share it again.",
+        "answers": "Application form",
+        "neededBeforeSubmit": "Needed before submitting.",
+        "notAnswered": "Not answered",
+        "yes": "Yes",
+        "no": "No",
+        "noLongerOffered": "{name} (no longer offered)",
+        "answersUnavailable": "The campaign couldn't be read, so its own questions can't be changed here.",
+        "changedElsewhere": "This application was changed somewhere else after you opened it. Saving replaces the fields you changed. Loading the changes drops yours.",
+        "create": "Save draft",
+        "created": "Draft application {number} saved.",
+        "saved": "Application saved."
       }
     },
     "interviews": {
@@ -8933,8 +8964,7 @@
   },
   "certificates": {
     "changedElsewhere": {
-      "notice": "This draft was changed somewhere else after you opened it. Saving replaces those changes. Loading them drops yours.",
-      "load": "Load the changes"
+      "notice": "This draft was changed somewhere else after you opened it. Saving replaces those changes. Loading them drops yours."
     },
     "nav": {
       "label": "Certificates sections",
@@ -10583,7 +10613,8 @@
     "copy": {
       "done": "Copied.",
       "failed": "Couldn't copy. Select the text and copy it instead."
-    }
+    },
+    "loadChanges": "Load the changes"
   },
   "errors": {
     "validation_error": "Please correct the highlighted fields.",

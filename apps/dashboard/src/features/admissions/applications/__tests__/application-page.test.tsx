@@ -40,6 +40,7 @@ jest.mock("@/services", () => ({
     auth: { fetchCurrentUser: jest.fn() },
     applications: {
       fetchApplication: jest.fn(),
+      updateApplication: jest.fn(),
       submitApplication: jest.fn(),
       reviewApplication: jest.fn(),
       withdrawApplication: jest.fn(),
@@ -57,6 +58,7 @@ jest.mock("@/services", () => ({
     admissionDecisions: { fetchDecisionPage: jest.fn(), draftDecision: jest.fn() },
     files: { uploadFile: jest.fn() },
     schoolOrganization: { fetchClasses: jest.fn() },
+    dashboard: { fetchCampuses: jest.fn().mockResolvedValue([]) },
   },
 }));
 
@@ -281,6 +283,65 @@ describe("application actions", () => {
     const user = await renderPage();
     await user.click(await screen.findByRole("button", { name: "Submit application" }));
     expect(await screen.findByText("Missing class.")).toBeInTheDocument();
+  });
+});
+
+describe("editing", () => {
+  it("offers Edit when the server lists it, and opens the form with the record", async () => {
+    applications.fetchApplication.mockResolvedValue(
+      applicationDetailRecord({ allowed_actions: ["edit", "withdraw", "reissue_token"] }),
+    );
+    const user = await renderPage();
+    const edit = screen.getByRole("button", { name: "Edit" });
+    await waitFor(() => {
+      expect(edit).toBeEnabled();
+    });
+
+    await user.click(edit);
+
+    const dialog = await screen.findByRole("dialog", { name: "Edit application" });
+    expect(within(dialog).getByLabelText("Guardian name")).toHaveValue("Sara Raza");
+    expect(within(dialog).getByLabelText("Previous school")).toHaveValue("Little Stars");
+  });
+
+  it("offers no Edit once the server stops listing it", async () => {
+    applications.fetchApplication.mockResolvedValue(
+      applicationDetailRecord({ status: "accepted", allowed_actions: ["withdraw"] }),
+    );
+    await renderPage();
+
+    expect(await screen.findByRole("button", { name: "Withdraw application" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Edit" })).not.toBeInTheDocument();
+  });
+
+  it("hides Edit from a viewer without application.update", async () => {
+    mockFetchCurrentUser.mockResolvedValue(buildUser(["admissions.application.view"]));
+    applications.fetchApplication.mockResolvedValue(
+      applicationDetailRecord({ allowed_actions: ["edit"] }),
+    );
+    await renderPage();
+
+    expect(screen.queryByRole("button", { name: "Edit" })).not.toBeInTheDocument();
+  });
+
+  it("keeps the open form when a later read of the application fails", async () => {
+    applications.fetchApplication
+      .mockResolvedValueOnce(applicationDetailRecord({ allowed_actions: ["edit"] }))
+      .mockRejectedValue(new Error("offline"));
+    const user = await renderPage();
+    const edit = screen.getByRole("button", { name: "Edit" });
+    await waitFor(() => {
+      expect(edit).toBeEnabled();
+    });
+
+    // Opening the form reads the application again, and that read fails.
+    await user.click(edit);
+    await waitFor(() => {
+      expect(applications.fetchApplication).toHaveBeenCalledTimes(2);
+    });
+
+    expect(await screen.findByRole("dialog", { name: "Edit application" })).toBeInTheDocument();
+    expect(screen.queryByText("The application couldn't be loaded.")).not.toBeInTheDocument();
   });
 });
 
@@ -573,6 +634,22 @@ describe("overview tab", () => {
     expect(screen.getByText("Previous school")).toBeInTheDocument();
     expect(screen.getByText("Sara Raza")).toBeInTheDocument();
     expect(screen.getByText("Grade 1")).toBeInTheDocument();
+  });
+
+  it("shows a yes/no answer in words", async () => {
+    applications.fetchApplication.mockResolvedValue(
+      applicationDetailRecord({ form_data: { needs_transport: false } }),
+    );
+    jest.mocked(Services.admissionCampaigns.fetchCampaign).mockResolvedValue(
+      openCampaign({
+        form_schema: {
+          fields: [{ key: "needs_transport", label: "Needs transport", type: "boolean" }],
+        },
+      }),
+    );
+    await renderPage();
+
+    expect((await screen.findByText("Needs transport")).nextElementSibling).toHaveTextContent("No");
   });
 
   it("says the application does not exist or is not the school's on a 404", async () => {

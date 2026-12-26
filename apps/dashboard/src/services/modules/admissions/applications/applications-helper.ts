@@ -23,7 +23,8 @@ export function readDuplicateIds(meta: Record<string, unknown> | undefined): str
   return Array.isArray(value) ? value.filter((id): id is string => typeof id === "string") : [];
 }
 
-export type ApplicationAction = "submit" | "review" | "draftDecision" | "withdraw" | "reissueToken";
+export type ApplicationAction =
+  "edit" | "submit" | "review" | "draftDecision" | "withdraw" | "reissueToken";
 
 export type MissingItem =
   | { kind: "field"; key: string }
@@ -32,6 +33,7 @@ export type MissingItem =
 
 /** The server's `allowed_actions` names as the header's action names. */
 const ACTION_BY_SERVER_NAME: Readonly<Record<string, ApplicationAction>> = {
+  edit: "edit",
   submit: "submit",
   review: "review",
   draft_decision: "draftDecision",

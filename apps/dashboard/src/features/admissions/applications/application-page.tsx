@@ -87,14 +87,17 @@ export function ApplicationPage({ applicationId }: { applicationId: string }) {
         />
       );
     }
-    return (
-      <LoadErrorCard
-        message={resolveErrorMessage(error, tErrors, t("page.loadError"))}
-        onRetry={() => {
-          void applicationQuery.refetch();
-        }}
-      />
-    );
+    // A later read that fails keeps the page, and so anything typed in its Edit dialog.
+    if (!application) {
+      return (
+        <LoadErrorCard
+          message={resolveErrorMessage(error, tErrors, t("page.loadError"))}
+          onRetry={() => {
+            void applicationQuery.refetch();
+          }}
+        />
+      );
+    }
   }
   if (!application) {
     return (
@@ -114,7 +117,11 @@ export function ApplicationPage({ applicationId }: { applicationId: string }) {
 
   return (
     <>
-      <ApplicationHeader application={application} campaignName={campaign?.name} />
+      <ApplicationHeader
+        application={application}
+        campaign={campaign}
+        isCampaignPending={campaignQuery.isPending}
+      />
       {missing.length > 0 && <ApplicationMissingCard items={missing} />}
       <Tabs defaultValue="overview">
         <TabsList>

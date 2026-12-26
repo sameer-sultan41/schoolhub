@@ -16,31 +16,43 @@ import { useCurrentUser } from "@/hooks/use-current-user";
 import { useInvalidateModule } from "@/hooks/use-invalidate-module";
 import { foldUnknownFieldErrors, NON_FIELD, resolveErrorMessage } from "@/lib/error-message";
 import { hasPermission } from "@/lib/permissions";
-import { Services, type ApplicationDetailRecord, type SubmittedApplication } from "@/services";
+import {
+  Services,
+  type AdmissionCampaignRecord,
+  type ApplicationDetailRecord,
+  type SubmittedApplication,
+} from "@/services";
 import { parseAllowedActions } from "@/services/modules/admissions/applications/applications-helper";
 import { ADMISSIONS_QUERY_MODULE } from "@/services/shared/admissions";
+import { ApplicationEditDialog } from "./application-edit-dialog";
 import { DraftDecisionDialog } from "./draft-decision-dialog";
 import { LateSubmitDialog } from "./late-submit-dialog";
 import { ReissueTokenDialogs } from "./reissue-token-dialogs";
 import { WithdrawApplicationDialog } from "./withdraw-application-dialog";
 
-type OpenDialog = "withdraw" | "late" | "reissue" | "decision" | null;
+type OpenDialog = "edit" | "withdraw" | "late" | "reissue" | "decision" | null;
 
 export interface ApplicationHeaderProps {
   application: ApplicationDetailRecord;
-  /** The campaign's name; none while it loads or when the viewer may not read campaigns. */
-  campaignName?: string;
+  /** None while it loads or when the viewer may not read campaigns. */
+  campaign?: AdmissionCampaignRecord;
+  isCampaignPending: boolean;
 }
 
 /**
  * The application's title, status and the actions the server lists (`allowed_actions`) that the
- * viewer's keys allow. Submit, withdraw, review and the tracking link need
+ * viewer's keys allow. Edit, submit, withdraw, review and the tracking link need
  * `admissions.application.update`; drafting a decision needs `admissions.decision.create` and
  * nothing missing. A submit the server says is late asks a campaign manager for the override
  * and is blocked, with the reason, for anyone else.
  */
-export function ApplicationHeader({ application, campaignName }: ApplicationHeaderProps) {
+export function ApplicationHeader({
+  application,
+  campaign,
+  isCampaignPending,
+}: ApplicationHeaderProps) {
   const t = useTranslations("admissions.applications");
+  const tCommon = useTranslations("common");
   const tErrors = useTranslations("errors");
   const { data: user } = useCurrentUser();
   const invalidateAdmissions = useInvalidateModule(ADMISSIONS_QUERY_MODULE);
@@ -103,7 +115,7 @@ export function ApplicationHeader({ application, campaignName }: ApplicationHead
             <>
               <span className="tabular-nums">{application.application_no}</span>
               <AdmissionsStatusBadge status={application.status} style={APPLICATION_STATUS_STYLE} />
-              {campaignName && <span>{campaignName}</span>}
+              {campaign && <span>{campaign.name}</span>}
             </>
           }
         />
@@ -114,6 +126,19 @@ export function ApplicationHeader({ application, campaignName }: ApplicationHead
               {t("actions.backToList")}
             </Link>
           </Button>
+          {canUpdate && actions.has("edit") && (
+            <Button
+              variant="outline"
+              onClick={() => {
+                // Read again, so the form starts from what is saved now.
+                invalidateAdmissions();
+                setDialog("edit");
+              }}
+              disabled={isCampaignPending}
+            >
+              {tCommon("edit")}
+            </Button>
+          )}
           {canUpdate && actions.has("submit") && (
             <Button onClick={onSubmitClick} disabled={lateBlocked || submit.isPending}>
               {t("actions.submit")}
@@ -189,6 +214,14 @@ export function ApplicationHeader({ application, campaignName }: ApplicationHead
           </Alert>
         )}
       </div>
+      {dialog === "edit" && (
+        <ApplicationEditDialog
+          open
+          onOpenChange={closeDialog}
+          application={application}
+          campaign={campaign}
+        />
+      )}
       {dialog === "withdraw" && (
         <WithdrawApplicationDialog
           open

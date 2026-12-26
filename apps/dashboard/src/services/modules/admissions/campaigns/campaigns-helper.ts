@@ -180,3 +180,9 @@ export function campaignErrorFields(fieldCount: number): string[] {
   );
   return [...CAMPAIGN_ERROR_FIELDS, ...rows.flat()];
 }
+
+/** Whether the campaign has no campus of its own, which leaves the application's to pick. */
+export function isSchoolWide(campaigns: readonly AdmissionCampaignRecord[], id: string): boolean {
+  const campaign = campaigns.find((item) => item.id === id);
+  return campaign !== undefined && !campaign.campus_id;
+}
