@@ -156,7 +156,8 @@ jobs:
 
       - name: Tests with coverage
         run: |
-          uv run coverage run manage.py test
+          uv run coverage run manage.py test --parallel auto
+          uv run coverage combine
           uv run coverage report
 
       - name: Per-package coverage floors
