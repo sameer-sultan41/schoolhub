@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  useCallback,
   useEffect,
   useId,
   useState,
@@ -37,6 +38,22 @@ const IMPORT_STALE_AFTER_MS = 60 * 60 * 1000;
 
 type StartImport = (file: File) => Promise<{ jobId: string }>;
 type WatchedJob = BackgroundJobRecord & { isStale: boolean };
+
+/** What one check was of: its import sends this file with these answers, whatever changed since. */
+interface CheckedFile {
+  jobId: string;
+  file: File;
+  start: StartImport;
+}
+interface StartedJob {
+  jobId: string;
+  checked: CheckedFile | null;
+}
+
+/** The bytes as they are now: a picked `File` points at the disk, where it may be edited later. */
+async function copyFile(file: File): Promise<File> {
+  return new File([await file.arrayBuffer()], file.name, { type: file.type });
+}
 
 /** Judged by the job's own times when it is read: a killed worker leaves it `running` for good. */
 async function fetchImportJob(id: string): Promise<WatchedJob> {
@@ -76,8 +93,8 @@ export interface BulkImportDialogProps {
  * (a succeeded count and a failed count are never mutually exclusive — the import task
  * commits each row independently).
  *
- * With `checkFirst` it is file -> check -> report -> import -> report. The file is kept only in
- * this mount, so a check reopened after a reload asks for it again.
+ * With `checkFirst` it is file -> check -> report -> import -> report. A copy of the checked file
+ * is kept only in this mount, so a check reopened after a reload asks for it again.
  */
 export function BulkImportDialog({
   open,
@@ -103,6 +120,9 @@ export function BulkImportDialog({
   const isCheckedImport = checkFirst !== undefined;
 
   const [file, setFile] = useState<File | null>(null);
+  // A new key empties the file input, which React does not control.
+  const [fileInputKey, setFileInputKey] = useState(0);
+  const [checked, setChecked] = useState<CheckedFile | null>(null);
   // This mount's own job, plus a sessionStorage copy of it: "Run in background" must
   // survive closing the dialog, navigating away and back, or a reload, so reopening
   // reconnects to the job instead of a blank slate. The state stays primary — where
@@ -117,18 +137,20 @@ export function BulkImportDialog({
     setMountJobId(next);
     setStoredJobId(next);
   }
+  // Another mount's check may finish under this one, so the job must be the checked file's own.
+  const readyFile = checked?.jobId === jobId ? checked : null;
 
   const trigger = useMutation({
-    mutationFn: (request: { file: File; isCheck: boolean }) =>
-      request.isCheck && checkFirst ? checkFirst.start(request.file) : start(request.file),
+    mutationFn: (run: () => Promise<StartedJob>) => run(),
     // Also fires if this component unmounted mid-upload (a `useMutation`-level
     // callback, not a `mutate()` one) — the server created the job either way, so it
     // is persisted for the next mount to reconnect to rather than silently lost.
-    onSuccess: (result, request) => {
-      setJobId(result.jobId);
+    onSuccess: (started) => {
+      setJobId(started.jobId);
       // Uploaded and never read again — don't hold a file of up to 5 MB for the job's
       // whole lifetime. A checked file is sent once more, by its import.
-      if (!request.isCheck) setFile(null);
+      setFile(null);
+      setChecked(started.checked);
     },
     onError: (error: unknown) => {
       // A field-level detail (e.g. the size-cap check's `{"file": "Import file
@@ -186,7 +208,12 @@ export function BulkImportDialog({
   // A server's own error text is untranslated, so an import that checks first never shows it.
   const failureText = checkFirst ? t("stopped") : (job?.error ?? t("failed"));
 
-  // Depends only on `job` (plus the stable `queryClient`/`t`/`module`) — never on a value
+  const refreshLists = useCallback(() => {
+    void queryClient.invalidateQueries({ queryKey: queryKeys.module(module) });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.module("dashboard") });
+  }, [queryClient, module]);
+
+  // Depends only on `job` (plus the stable `refreshLists`/`t`) — never on a value
   // derived from `job` inside the body — so `react-hooks/exhaustive-deps` is
   // satisfied without a disable comment. `job`'s reference changes on every poll
   // while running, so this re-runs on each tick, but the status checks below are
@@ -195,19 +222,23 @@ export function BulkImportDialog({
     if (job?.status === "succeeded") {
       const succeededResult = job.result as ImportJobResult | null;
       if (succeededResult && !succeededResult.check_only && succeededResult.succeeded > 0) {
-        void queryClient.invalidateQueries({ queryKey: queryKeys.module(module) });
-        void queryClient.invalidateQueries({ queryKey: queryKeys.module("dashboard") });
+        refreshLists();
       }
     }
     if (job?.status === "failed") {
       toast.error(isCheckedImport ? t("stopped") : (job.error ?? t("failed")));
+      // It may have saved rows before it failed.
+      if (isCheckedImport) refreshLists();
     }
-  }, [job, queryClient, t, module, isCheckedImport]);
+  }, [job, t, isCheckedImport, refreshLists]);
 
   function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
     setFile(event.target.files?.[0] ?? null);
     // Another file needs its own check.
-    if (checkFirst) setJobId(null);
+    if (checkFirst) {
+      setChecked(null);
+      setJobId(null);
+    }
   }
 
   function handleFileClick(event: MouseEvent<HTMLInputElement>) {
@@ -215,10 +246,33 @@ export function BulkImportDialog({
     // A browser reports no change when the same file is picked again after it was corrected.
     event.currentTarget.value = "";
     setFile(null);
+    setChecked(null);
   }
 
-  function handleStart(isCheck: boolean) {
-    if (file) trigger.mutate({ file, isCheck });
+  function handleUpload() {
+    if (!file) return;
+    if (!checkFirst) {
+      trigger.mutate(async () => ({ ...(await start(file)), checked: null }));
+      return;
+    }
+    trigger.mutate(async () => {
+      const copy = await copyFile(file);
+      const { jobId: checkId } = await checkFirst.start(copy);
+      return { jobId: checkId, checked: { jobId: checkId, file: copy, start } };
+    });
+  }
+
+  function handleImportChecked({ file: checkedFile, start: startChecked }: CheckedFile) {
+    trigger.mutate(async () => ({ ...(await startChecked(checkedFile)), checked: null }));
+  }
+
+  function handleStartAgain() {
+    // A job nobody could follow to its end may have saved rows.
+    if (isStopped) refreshLists();
+    setFile(null);
+    setFileInputKey((key) => key + 1);
+    setChecked(null);
+    setJobId(null);
   }
 
   function handleOpenChange(next: boolean) {
@@ -232,7 +286,11 @@ export function BulkImportDialog({
       trigger.reset();
       // "Run in background" keeps the job (in state and in sessionStorage) so
       // reopening reconnects to it; anything else closes to a fresh dialog.
-      if (!canReconnect) setJobId(null);
+      if (!canReconnect) {
+        if (isStopped) refreshLists();
+        setChecked(null);
+        setJobId(null);
+      }
     }
     onOpenChange(next);
   }
@@ -240,8 +298,9 @@ export function BulkImportDialog({
   const isBusy = trigger.isPending || (hasActiveJob && !isStopped);
   const readyRows = result?.check_only ? result.succeeded : 0;
   let hint: string | null = null;
-  if (result?.check_only && readyRows === 0) hint = t("nothingReady");
-  else if (result?.check_only && file === null) hint = t("chooseAgain");
+  if (result?.check_only && readyRows === 0) {
+    hint = result.failed === 0 && result.skipped ? t("nobodyNew") : t("nothingReady");
+  } else if (result?.check_only && readyFile === null) hint = t("chooseAgain");
 
   return (
     <ResponsiveDialog open={open} onOpenChange={handleOpenChange}>
@@ -273,13 +332,14 @@ export function BulkImportDialog({
           )}
 
           {/* A check is of one file with one set of answers, so both stay as they were checked. */}
-          {checkFirst && jobId !== null && file === null
+          {checkFirst && jobId !== null && readyFile === null
             ? null
             : renderFields?.(isBusy || (isCheckedImport && jobId !== null))}
 
           <div className="space-y-1.5">
             <Label htmlFor={fileInputId}>{t("fields.file")}</Label>
             <Input
+              key={fileInputKey}
               id={fileInputId}
               type="file"
               accept={IMPORT_FILE_EXTENSIONS}
@@ -318,7 +378,7 @@ export function BulkImportDialog({
               the reason the file input is still locked needs to stay visible too. */}
           {isStopped ? (
             <Alert variant="destructive">
-              <AlertDescription>{t("stopped")}</AlertDescription>
+              <AlertDescription>{t(isPollRefused ? "cannotFollow" : "stopped")}</AlertDescription>
             </Alert>
           ) : null}
           {hasActiveJob && isError && !isStopped ? (
@@ -354,31 +414,20 @@ export function BulkImportDialog({
             {jobId === null ? tCommon("cancel") : canReconnect ? t("runInBackground") : t("close")}
           </Button>
           {jobId === null ? (
-            <Button
-              onClick={() => {
-                handleStart(isCheckedImport);
-              }}
-              disabled={!file || !canUpload || trigger.isPending}
-            >
+            <Button onClick={handleUpload} disabled={!file || !canUpload || trigger.isPending}>
               {checkFirst ? t("check") : t("upload")}
             </Button>
           ) : null}
           {checkFirst && (hasFinished || isStopped) ? (
-            <Button
-              variant="outline"
-              disabled={trigger.isPending}
-              onClick={() => {
-                setJobId(null);
-              }}
-            >
+            <Button variant="outline" disabled={trigger.isPending} onClick={handleStartAgain}>
               {t("startAgain")}
             </Button>
           ) : null}
-          {checkFirst && readyRows > 0 && file !== null ? (
+          {checkFirst && readyRows > 0 && readyFile !== null ? (
             <Button
               disabled={trigger.isPending}
               onClick={() => {
-                handleStart(false);
+                handleImportChecked(readyFile);
               }}
             >
               {checkFirst.importLabel(readyRows)}

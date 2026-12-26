@@ -1,19 +1,7 @@
 import { toCsvBlob } from "../csv";
 
-/** jsdom's `Blob` has no `text()`. */
-function read(blob: Blob): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      resolve(
-        [...new Uint8Array(reader.result as ArrayBuffer)].map((b) => b.toString(16)).join(" "),
-      );
-    };
-    reader.onerror = () => {
-      reject(new Error("unreadable"));
-    };
-    reader.readAsArrayBuffer(blob);
-  });
+async function read(blob: Blob): Promise<string> {
+  return [...new Uint8Array(await blob.arrayBuffer())].map((b) => b.toString(16)).join(" ");
 }
 
 function bytes(text: string): string {
