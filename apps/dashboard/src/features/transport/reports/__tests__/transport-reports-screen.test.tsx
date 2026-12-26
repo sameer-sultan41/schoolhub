@@ -119,6 +119,8 @@ function job(status: JobStatus): BackgroundJobRecord {
   return {
     id: JOB_ID,
     job_type: "transport.report-export",
+    created_at: "2026-12-20T09:00:00Z",
+    started_at: "2026-12-20T09:00:01Z",
     status,
     progress: status === "succeeded" ? 100 : 40,
     result: status === "succeeded" ? { result_file_id: "f1", rows: 2400, format: "csv" } : null,
