@@ -52140,6 +52140,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description conflict: another module still has a claim on this student, such as an unreturned library book. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     students_partial_update: {

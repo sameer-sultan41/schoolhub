@@ -30786,6 +30786,9 @@ paths:
       responses:
         '204':
           description: No response body
+        '409':
+          description: 'conflict: another module still has a claim on this student,
+            such as an unreturned library book.'
   /api/v1/students/{id}/history:
     get:
       operationId: students_history_list

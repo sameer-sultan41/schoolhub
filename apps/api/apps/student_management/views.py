@@ -12,7 +12,7 @@ import base64
 from typing import TYPE_CHECKING
 
 from django.db import transaction
-from django.db.models import F
+from django.db.models import F, QuerySet
 from django.http import Http404
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import (
@@ -82,6 +82,7 @@ from apps.student_management.services import (
     create_student,
     enroll_student,
     link_guardian,
+    lock_loaded_student,
     lock_student_for_delete,
     reject_transfer,
     request_transfer,
@@ -126,7 +127,16 @@ _HISTORY_EVENT_SERIALIZERS: dict[str, type[serializers.Serializer]] = {
 
 
 @extend_schema_view(
-    create=extend_schema(responses={201: StudentSerializer, 409: QUOTA_EXCEEDED_RESPONSE})
+    create=extend_schema(responses={201: StudentSerializer, 409: QUOTA_EXCEEDED_RESPONSE}),
+    destroy=extend_schema(
+        responses={
+            204: None,
+            409: OpenApiResponse(
+                description="conflict: another module still has a claim on this student, "
+                "such as an unreturned library book."
+            ),
+        }
+    ),
 )
 class StudentViewSet(TenantModelViewSet):
     """Student master records (module doc §5.1-2)."""
@@ -203,11 +213,15 @@ class StudentViewSet(TenantModelViewSet):
         ``select_related`` is what keeps this to the three joins the serializer already
         needed (campus, house, photo_file) rather than one query per row.
         """
+        return self._with_display_fields(super().get_queryset())
+
+    @staticmethod
+    def _with_display_fields(queryset: QuerySet[Student]) -> QuerySet[Student]:
+        """The joins and annotations the serializer reads."""
         return with_portal_status(
-            super()
-            .get_queryset()
-            .select_related("campus", "house", "photo_file")
-            .annotate(campus_name=F("campus__name"), house_name=F("house__name"))
+            queryset.select_related("campus", "house", "photo_file").annotate(
+                campus_name=F("campus__name"), house_name=F("house__name")
+            )
         )
 
     def _may_override_capacity(self, user, student: Student, section: Section) -> bool:
@@ -361,19 +375,23 @@ class StudentViewSet(TenantModelViewSet):
         def execute() -> Response:
             from core.audit.services import record_audit
 
-            before = self.get_serializer(student).data
+            lock_loaded_student(student)
+            # Read again under the lock: the row, or the caller's reach to it, may have changed.
+            current = self.get_object()
+            before = self.get_serializer(current).data
             withdrawn = withdraw_student(
-                student=student,
+                student=current,
                 reason=data["reason"],
                 effective_date=data["effective_date"],
                 waive_clearance=data.get("waive_clearance", False),
                 # Held for this student, and read only when a waiver is asked for.
                 actor_has_withdrawal_approval=data.get("waive_clearance", False)
-                and self.holds_key_for_row(request.user, WITHDRAWAL_APPROVE, student),
+                and self.holds_key_for_row(request.user, WITHDRAWAL_APPROVE, current),
                 actor_id=request.user.pk,
             )
-            # Re-read: the row's `portal_status` annotation predates the deactivation.
-            withdrawn = self.get_queryset().get(pk=withdrawn.pk)
+            # Re-read: the row's `portal_status` annotation predates the deactivation. Not through
+            # the caller's scope, since the withdrawal ends what `assigned` reaches a student by.
+            withdrawn = self._with_display_fields(Student.objects.alive()).get(pk=withdrawn.pk)
             after = self.get_serializer(withdrawn).data
             record_audit(
                 request,
@@ -419,6 +437,9 @@ class StudentViewSet(TenantModelViewSet):
     @transaction.atomic
     def perform_destroy(self, instance: Student) -> None:
         """Soft-delete, then end the memberships and portal accounts that hung on this student."""
+        lock_loaded_student(instance)
+        # Read again under the lock: the caller's reach to the row may have changed.
+        instance = self.get_object()
         lock_student_for_delete(instance)
         super().perform_destroy(instance)
         exit_hooks.run_exit_handlers(student_id=instance.pk, actor_id=self.request.user.pk)

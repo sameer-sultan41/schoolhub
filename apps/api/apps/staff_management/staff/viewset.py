@@ -179,6 +179,9 @@ class StaffViewSet(_StaffModuleViewSetMixin, viewsets.ModelViewSet):
     @transaction.atomic
     def perform_destroy(self, instance: Staff) -> None:
         """Soft-delete, then end the login as `:exit` does, so a deleted record signs nobody in."""
+        lock_staff(instance)
+        # Read again under the lock: the caller's reach to the row may have changed.
+        instance = self.get_object()
         lock_staff_for_delete(instance)
         super().perform_destroy(instance)
         # Before `end_staff_access`, which can unlink the account the handlers go by.
