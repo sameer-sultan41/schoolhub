@@ -1312,6 +1312,11 @@
 - **Mistake.** Role changes were limited to roles the caller could give, but a resent invitation goes to the staff record's current email. Anyone who edits staff records could put their own address on an owner who had not accepted yet, resend, and sign in as owner (staff roles PR A, caught in review).
 - **Check.** For each rule about who may give a role, list every other way to obtain it: re-addressing an invitation, a password reset, linking an existing account. Apply the same check there, show who will receive a role given later, and test it with an account that holds more than the caller.
 
+### L272. A test that waits for a lock looks only at its own database
+
+- **Mistake.** Twelve race tests waited on `pg_locks`, which covers the whole server. Under `--parallel`, a test could see another worker's waiter, commit early and pass without proving the lock (PR #309 review).
+- **Check.** Inherit `LockWaitMixin` or `RaceMixin` from `core/tenancy/tests/concurrency.py`. A query on `pg_locks` of your own filters by the current database.
+
 ### L253. A new file purpose is closed, and a key granted to everyone for their own record is checked against the record
 
 - **Mistake.** `/files` hid only the purposes whose module set `module_gated=True`, and three job files had no registered purpose. Any staff login could download exam papers and whole rosters. `staff.document.view` was given to all staff "for their own", with nothing limiting it to their own (audit C1 and C2, open for three months while new modules copied the default).
