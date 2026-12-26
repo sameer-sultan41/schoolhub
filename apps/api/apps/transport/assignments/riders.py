@@ -5,6 +5,7 @@ from __future__ import annotations
 import datetime
 import uuid
 from collections.abc import Collection, Iterable
+from decimal import Decimal
 from itertools import accumulate
 from typing import TYPE_CHECKING
 
@@ -39,6 +40,12 @@ def rides_from(on: datetime.date) -> QuerySet[StudentTransportAssignment]:
         .filter(_runs_until(on))
         .exclude(status=AssignmentStatus.REJECTED)
     )
+
+
+def monthly_fee(ride: StudentTransportAssignment) -> Decimal | None:
+    """The pickup stop's fee, else the route's; None when neither is set. Zero is a free ride."""
+    stop_fee = ride.pickup_stop.fee_amount
+    return stop_fee if stop_fee is not None else ride.route.default_fee_amount
 
 
 type Span = tuple[datetime.date, datetime.date]

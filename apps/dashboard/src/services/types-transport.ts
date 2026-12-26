@@ -14,6 +14,7 @@ export type {
   BulkAssignResult,
   RideState,
 } from "./modules/transport/assignments";
+export type { PortalRide } from "./modules/parent-portal";
 export type {
   DriverCreateInput,
   DriverRecord,

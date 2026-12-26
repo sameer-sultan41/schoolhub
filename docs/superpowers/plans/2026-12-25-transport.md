@@ -573,8 +573,8 @@ The payload shows route, stop, times, vehicle registration, driver's name and mo
 
 **Files:** `transport/management/commands/seed_e2e_transport.py`, called by name from `seed_e2e_data.py`; `e2e/tests/live/api/transport.spec.ts`; one live browser spec.
 
-- [ ] Live: another tenant's vehicle, route, assignment and manifest are 404; a driver sees one route; assign → generate invoice → guardian sees the transport line.
-- [ ] Close the transport items in `deferred-work.md` (:1586, :1886, :2032). Record why there is no clearance blocker in `student-management.md` §7.2. Set `project-status.md` to full-stack done.
+- [x] (written, never run) Live: another tenant's vehicle, route, assignment and manifest are 404; a driver sees one route; assign → generate invoice → guardian sees the transport line.
+- [x] Close the transport items in `deferred-work.md` (:1586, :1886, :2032). Record why there is no clearance blocker in `student-management.md` §7.2. Update `project-status.md`; "full-stack done" waits for the merge and the first live run.
 - [ ] Run `change-reviewer`, then open the PR.
 
 ---

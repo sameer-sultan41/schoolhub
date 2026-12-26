@@ -27,7 +27,8 @@ abstract class TransportPage extends BasePage {
     return scope.getByRole("combobox", { name: label, exact: true });
   }
 
-  async pick(label: string, option: string, scope?: Locator): Promise<void> {
+  /** `option` is the whole label, or a pattern where part of it varies (the seats left). */
+  async pick(label: string, option: string | RegExp, scope?: Locator): Promise<void> {
     await this.select(label, scope).click();
     await this.page.getByRole("option", { name: option, exact: true }).click();
   }
@@ -58,9 +59,13 @@ export class TransportRidersPage extends TransportPage {
     return this.page.getByRole("region", { name: "Requests to approve" });
   }
 
-  /** Picks a student in the assign dialog's search popover. */
-  async pickStudent(name: string): Promise<void> {
+  /** Picks a student in the assign dialog's search popover. Pass `search` where the first page
+   * of students may not hold them. */
+  async pickStudent(name: string, search?: string): Promise<void> {
     await this.button("Student Choose a student").click();
+    if (search !== undefined) {
+      await this.page.getByRole("textbox", { name: "Search students", exact: true }).fill(search);
+    }
     await this.page.getByRole("button", { name }).last().click();
   }
 }
