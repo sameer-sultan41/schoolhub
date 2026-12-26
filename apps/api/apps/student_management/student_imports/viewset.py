@@ -17,6 +17,7 @@ from apps.student_management.student_imports.columns import (
     GUARDIAN_PHONE,
     IMPORT_JOB,
     IMPORT_PERMISSION,
+    SHEET_NAME,
 )
 from apps.student_management.student_imports.plan import count_new_students
 from apps.student_management.student_imports.rows import read_file
@@ -113,7 +114,7 @@ class StudentImportViewSet(TenantScopedViewSetMixin, viewsets.GenericViewSet):
     def _assert_old_file(self, filename: str, content: bytes) -> int:
         """The older student-only file. It would drop the new file's guardians without a word."""
         try:
-            rows = parse_rows(filename=filename, data=content)
+            rows = parse_rows(filename=filename, data=content, sheet_name=SHEET_NAME)
         except ImportFileError:
             return 0  # The job reports why.
         if rows and GUARDIAN_PHONE in rows[0]:

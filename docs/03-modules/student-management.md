@@ -127,9 +127,10 @@ Transfers follow the same shape (`requested → approved/rejected → completed`
 **Implementation note (as shipped):** `mode=check` reads the complete file (one row per student, with guardian, emergency contact, class and section columns) and reports what an import would do. It creates nothing. The columns are declared once in `student_imports/columns.py`, and the template is built from them with the school's own campuses, classes and sections to pick from.
 
 - **Report:** each refused cell is listed by row and column, without the cell's text. `succeeded` is the number of rows ready to import, `failed` counts rows, and `errors` has one entry per cell. Each list holds at most 500 entries beside its true total.
-- **Guardians:** the same national ID and name is one person. Without an ID on both sides, the same name and phone is one person, with a note. A shared phone alone never matches. One ID with two names, or one name and phone with two IDs, is refused.
-- **Students:** a row whose student is already at the school is skipped (same admission number, name and birth date; or, without a number, same name and birth date).
-- **Limits:** 5 MB and 5,000 rows a file. The plan limit counts only rows that would add a student.
+- **Guardians:** the same national ID and name is one person. Without an ID on both sides, the same name and phone is one person, with a note. A shared phone alone never matches. An ID one row gives counts for the rows after it, and a filler such as `N/A` is refused as an ID. One ID with two names, or one name and phone with two IDs, is refused.
+- **Students:** a row whose student is already at the school is skipped (same admission number, name and birth date; or, without a number, same name and birth date). A student at a campus the importer cannot reach gets one message whatever number the row has.
+- **Limits:** 5 MB and 5,000 rows a file. The plan limit leaves out rows with a bad cell, students already at the school and repeats within the file.
+- **Headings:** an unknown heading is a note on row 1, and its column is ignored.
 - **Not yet:** `mode=save` still runs the older student-only import, and refuses a file with guardian columns.
 - File uploads: photos, documents (two-step presigned flow per [`api-architecture.md`](../02-architecture/api-architecture.md) §2.8); promotion batch execution payloads from the academics module.
 

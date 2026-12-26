@@ -14,6 +14,7 @@ _SAME_LETTER = str.maketrans({"ي": "ی", "ى": "ی", "ك": "ک", "ه": "ہ", "\
 
 #: Drops the country code or the leading zero, which people write either way.
 _PHONE_DIGITS = 9
+_MIN_ID_DIGITS = 5
 
 _SCIENTIFIC = re.compile(r"\d(\.\d+)?[eE]\+\d+")
 _WHOLE_FLOAT = re.compile(r"(\d+)\.0")
@@ -38,8 +39,12 @@ def phone_key(phone: str) -> str:
 
 
 def id_key(number: str) -> str:
-    """`35202-1234567-1` and `3520212345671` are one ID."""
+    """`35202-1234567-1` and `3520212345671` are one ID. Blank for a filler such as `N/A` or `0`,
+    which would make everybody who has it one person."""
     normal = unicodedata.normalize("NFKC", number)
+    digits = [character for character in normal if character.isdigit()]
+    if len(digits) < _MIN_ID_DIGITS or len(set(digits)) == 1:
+        return ""
     return "".join(character for character in normal if character.isalnum()).casefold()
 
 

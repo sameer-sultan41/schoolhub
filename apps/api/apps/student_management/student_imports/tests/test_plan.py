@@ -17,6 +17,7 @@ from apps.school_organization.tests.factories import (
 from apps.student_management.models import EnrollmentStatus, Student
 from apps.student_management.student_imports.columns import IMPORT_PERMISSION
 from apps.student_management.student_imports.guardian_matching import SAME_NAME_AND_PHONE
+from apps.student_management.student_imports.lookups import load_lookups
 from apps.student_management.student_imports.plan import (
     ALREADY_HERE,
     BOTH_GUARDIANS_SAME,
@@ -29,12 +30,20 @@ from apps.student_management.student_imports.plan import (
     UNCLEAR_CLASS,
     UNKNOWN_CAMPUS,
     UNKNOWN_SECTION,
+    plan_file,
+)
+from apps.student_management.student_imports.rows import (
+    LOST_DIGITS,
+    UNKNOWN_HEADING,
+    Issue,
+    read_file,
 )
 from apps.student_management.student_imports.tests.base import (
     ROW,
     SECOND_GUARDIAN,
     StudentImportTestCase,
     child,
+    csv_file,
 )
 from apps.student_management.tests.factories import (
     GuardianFactory,
@@ -250,6 +259,27 @@ class RepeatedStudentTests(PlanTestCase):
 
         self.assertEqual(len(self.plan({"admission_number": "GR-7"}).ready), 1)
 
+    def test_an_unreadable_number_is_refused_not_skipped(self) -> None:
+        self.saved_student()
+
+        plan = self.plan({"admission_number": "3.52E+12"})
+
+        self.assertEqual(plan.skipped, [])
+        self.assertEqual([issue.issue for issue in plan.issues], [LOST_DIGITS])
+
+    def test_a_misspelled_heading_is_noted(self) -> None:
+        with tenant_context(self.tenant.id):
+            lookups = load_lookups(actor_id=self.user.pk, session_id=self.session.pk)
+            content = csv_file({}).replace(b"guardian_national_id", b"guardian_cnic")
+            plan = plan_file(
+                read_file(filename="students.csv", data=content),
+                lookups=lookups,
+                date_format="iso",
+            )
+
+        self.assertEqual(plan.notes, [Issue("1", "guardian_cnic", UNKNOWN_HEADING)])
+        self.assertEqual(len(plan.ready), 1)
+
     def test_same_name_and_birth_date_needs_a_reason_and_a_number(self) -> None:
         self.saved_student(admission_number="GR-7")
 
@@ -322,9 +352,21 @@ class CampusImporterTests(PlanTestCase):
         self.assertEqual([issue.issue for issue in plan.issues], [UNKNOWN_CAMPUS] * 2)
 
     def test_a_student_out_of_reach_gets_the_fixed_message(self) -> None:
-        self.saved_student(campus=self.campus_called("NORTH"))
+        """Whatever number is typed, so guessing does not confirm that student's own."""
+        self.saved_student(campus=self.campus_called("NORTH"), admission_number="GR-7")
 
-        self.assertEqual([skipped.issue for skipped in self.plan({}).skipped], [HERE_ELSEWHERE])
+        for number in ("", "GR-7", "GR-8"):
+            with self.subTest(number=number):
+                plan = self.plan({"admission_number": number})
+
+                self.assertEqual([skipped.issue for skipped in plan.skipped], [HERE_ELSEWHERE])
+        for name in (ROW["first_name"], "Bilal"):
+            with self.subTest(name=name):
+                plan = self.plan(
+                    {"first_name": name, "admission_number": "GR-7", "same_name_reason": "cousins"}
+                )
+
+                self.assertEqual([issue.issue for issue in plan.issues], [NUMBER_TAKEN])
 
     def test_a_guardian_out_of_reach_is_not_matched_or_mentioned(self) -> None:
         saved = self.saved_guardian()

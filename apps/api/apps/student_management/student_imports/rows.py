@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import datetime
 import re
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any, NamedTuple
 
@@ -41,9 +41,14 @@ from apps.student_management.student_imports.columns import (
     SHEET_NAME,
     Column,
 )
-from apps.student_management.student_imports.text import lost_digits, tidy, whole_number
+from apps.student_management.student_imports.text import (
+    id_key,
+    lost_digits,
+    tidy,
+    whole_number,
+)
 from core.exports.tabular import undo_spreadsheet_safe
-from core.imports.tabular import ROW_NUMBER_KEY, ImportFileError, parse_rows
+from core.imports.tabular import ROW_NUMBER_KEY, parse_rows
 
 type Row = Mapping[str, str]
 
@@ -55,6 +60,12 @@ DAMAGED_TEXT = (
 )
 LOST_DIGITS = "Excel shortened this number. Format the column as text and type it again."
 BAD_PHONE = "Enter a phone number with at least 7 digits and no letters."
+TWO_PHONES = "Enter one phone number, with at most 15 digits."
+BAD_ID = "Enter the full national ID, or leave this cell blank."
+UNKNOWN_HEADING = (
+    "The import does not know this heading, so its column was ignored. Headings must match the "
+    "template exactly."
+)
 BAD_DATE = {
     "iso": "Enter the date as YYYY-MM-DD, or choose DD/MM/YYYY when you upload the file.",
     "dmy": "Enter the date as DD/MM/YYYY.",
@@ -66,6 +77,8 @@ REASON_NEEDS_NUMBER = "A row with same_name_reason also needs an admission numbe
 
 MAX_REASON_LENGTH = 200
 MIN_PHONE_DIGITS = 7
+MAX_PHONE_DIGITS = 15
+HEADING_ROW = "1"
 
 _GENDER_ALIASES = {"m": "male", "f": "female"}
 _ISO_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
@@ -151,14 +164,24 @@ class _RollNumberColumn(ModelSerializer):
 
 def read_file(*, filename: str, data: bytes) -> list[dict[str, str]]:
     rows = parse_rows(
-        filename=filename, data=data, required_columns=REQUIRED_COLUMNS, sheet_name=SHEET_NAME
+        filename=filename,
+        data=data,
+        required_columns=REQUIRED_COLUMNS,
+        sheet_name=SHEET_NAME,
+        max_rows=MAX_IMPORT_ROWS,
     )
-    if len(rows) > MAX_IMPORT_ROWS:
-        raise ImportFileError(
-            f"The file has {len(rows)} rows. One file can have at most {MAX_IMPORT_ROWS}. "
-            "Split it into smaller files."
-        )
-    return rows
+    # Excel saves formatted but empty rows to CSV as commas.
+    return [row for row in rows if any((row.get(name) or "").strip() for name in _BY_NAME)]
+
+
+def unknown_headings(rows: Sequence[Row]) -> list[Issue]:
+    """A misspelled optional heading would otherwise drop its column without a word."""
+    if not rows:
+        return []
+    known = {*_BY_NAME, ROW_NUMBER_KEY, ""}
+    return [
+        Issue(HEADING_ROW, heading, UNKNOWN_HEADING) for heading in rows[0] if heading not in known
+    ]
 
 
 class RowReader:
@@ -245,6 +268,7 @@ class RowReader:
             if relationship not in Relationship.values:
                 cells.refuse(relationship_column, _one_of(Relationship.values))
         cells.check_phone(f"{prefix}phone")
+        cells.check_id(f"{prefix}national_id")
         values = {
             name: cells.check(self._guardian, name, column=f"{prefix}{name}")
             for name in _GuardianColumns.Meta.fields
@@ -321,6 +345,13 @@ class _Cells:
         digits = sum(character.isdigit() for character in phone)
         if digits < MIN_PHONE_DIGITS or not _PHONE.fullmatch(phone):
             self.refuse(column, BAD_PHONE)
+        elif digits > MAX_PHONE_DIGITS:
+            self.refuse(column, TWO_PHONES)
+
+    def check_id(self, column: str) -> None:
+        number = self.take(column)
+        if number is not None and not id_key(number):
+            self.refuse(column, BAD_ID)
 
     def issues(self) -> list[Issue]:
         """In the file's column order, which is the order a clerk reads the row in."""

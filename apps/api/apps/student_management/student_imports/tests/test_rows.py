@@ -13,11 +13,13 @@ from django.test import SimpleTestCase
 from apps.student_management.student_imports.columns import REQUIRED_COLUMNS
 from apps.student_management.student_imports.rows import (
     BAD_DATE,
+    BAD_ID,
     BAD_PHONE,
     DAMAGED_TEXT,
     ENTER_VALUE,
     LOST_DIGITS,
     REASON_NEEDS_NUMBER,
+    TWO_PHONES,
     RowReader,
     RowValues,
     read_file,
@@ -146,6 +148,18 @@ class ReadRowTests(SimpleTestCase):
             with self.subTest(phone=phone):
                 self.assertEqual(read({"guardian_phone": phone})[1], {"guardian_phone": BAD_PHONE})
 
+    def test_two_phones_in_one_cell_are_refused(self) -> None:
+        _, issues = read({"guardian_phone": "0300 1234567 / 0311 7654321"})
+
+        self.assertEqual(issues, {"guardian_phone": TWO_PHONES})
+
+    def test_a_filler_is_not_a_national_id(self) -> None:
+        for filler in ("N/A", "nil", "0", "-", "1234", "00000-0000000-0"):
+            with self.subTest(filler=filler):
+                self.assertEqual(
+                    read({"guardian_national_id": filler})[1], {"guardian_national_id": BAD_ID}
+                )
+
     def test_a_phone_id_or_number_in_scientific_notation_is_refused(self) -> None:
         for column in ("guardian_phone", "guardian_national_id", "admission_number"):
             with self.subTest(column=column):
@@ -177,6 +191,11 @@ class ReadRowTests(SimpleTestCase):
 
 
 class ReadFileTests(SimpleTestCase):
+    def test_rows_of_only_commas_are_not_students(self) -> None:
+        content = csv_file({}) + b",,,,\n , ,\n"
+
+        self.assertEqual(len(read_file(filename="students.csv", data=content)), 1)
+
     def test_the_older_file_is_refused_with_the_missing_columns(self) -> None:
         with self.assertRaisesMessage(ImportFileError, "guardian_phone"):
             read_file(filename="students.csv", data=b"first_name,last_name\nZara,Khan\n")

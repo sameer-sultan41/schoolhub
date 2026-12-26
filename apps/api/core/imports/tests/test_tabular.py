@@ -168,6 +168,18 @@ class ParseXlsxTests(SimpleTestCase):
 
         self.assertEqual([row["first_name"] for row in rows], ["Amina"])
 
+    def test_reading_stops_just_past_the_row_limit(self) -> None:
+        # The last cell is over the reader's limit, so reaching it gives another error.
+        text = b"name\nA\nB\nC\n" + b"x" * (csv.field_size_limit() + 1)
+        workbook = _xlsx([["name"], ["A"], ["B"], ["C"]])
+        for filename, data in (("f.csv", text), ("f.xlsx", workbook)):
+            with (
+                self.subTest(filename),
+                self.assertRaisesMessage(ImportFileError, "at most 2 rows"),
+            ):
+                parse_rows(filename=filename, data=data, max_rows=2)
+        self.assertEqual(len(parse_rows(filename="f.xlsx", data=workbook, max_rows=3)), 3)
+
     def test_falls_back_to_the_open_sheet(self) -> None:
         data = _xlsx([["first_name"], ["Amina"]])
 

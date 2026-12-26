@@ -9,6 +9,7 @@ from __future__ import annotations
 import datetime
 import uuid
 from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Set as AbstractSet
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -28,7 +29,12 @@ from apps.student_management.student_imports.lookups import (
     SectionSeats,
     StudentIndex,
 )
-from apps.student_management.student_imports.rows import Issue, RowReader, RowValues
+from apps.student_management.student_imports.rows import (
+    Issue,
+    RowReader,
+    RowValues,
+    unknown_headings,
+)
 from apps.student_management.student_imports.text import name_key
 from core.api.exceptions import DomainRuleViolation
 
@@ -36,8 +42,12 @@ ALREADY_HERE = "This student is already at the school. Nothing was changed."
 HERE_WITHOUT_CLASS = (
     "This student is already at the school but is not in a class. Enrol them from their profile."
 )
-# The same words wherever the other student is, so they say nothing about another campus.
-HERE_ELSEWHERE = "A student with this name and date of birth is already at the school."
+# For a student at a campus the importer cannot reach. The same whatever admission number the row
+# has, so guessing numbers does not confirm that child's own.
+HERE_ELSEWHERE = (
+    "A student with this name and date of birth is already at the school. If they are two people, "
+    "give this one an admission number and say why in same_name_reason."
+)
 NUMBER_TAKEN = "Another student has this admission number."
 SAME_NAME_AND_BIRTH = (
     "A student with this name and date of birth is already at the school under another admission "
@@ -103,31 +113,64 @@ def _number(student: Mapping[str, Any]) -> str:
     return student.get("admission_number", "").upper()
 
 
-def _saved_student(values: RowValues, students: StudentIndex) -> KnownStudent | None:
+def saved_student(
+    values: RowValues, students: StudentIndex, *, reachable_campus_ids: AbstractSet[uuid.UUID]
+) -> KnownStudent | None:
     """The saved student this row is about, so the row is skipped."""
     identity, number = _identity(values.student), _number(values.student)
     if identity is None:
         return None
-    if number:
-        holder = students.by_number.get(number)
-        return holder if holder and holder.identity == identity else None
-    # A reason says this is somebody else, so the row is refused for its missing number instead.
-    return None if values.same_name_reason else students.by_identity.get(identity)
+    # A reason says this is somebody else.
+    namesake = None if values.same_name_reason else students.by_identity.get(identity)
+    holder = students.by_number.get(number)
+    is_same = holder is not None and holder.identity == identity
+    if holder and is_same and (namesake or holder.campus_id in reachable_campus_ids):
+        return holder
+    if namesake and (not number or namesake.campus_id not in reachable_campus_ids):
+        return namesake
+    return None
+
+
+def identity_refusal(values: RowValues, students: StudentIndex) -> tuple[str, str] | None:
+    """The column and reason, when the row's number or name belongs to another saved student."""
+    if _number(values.student) in students.by_number:
+        return "admission_number", NUMBER_TAKEN
+    if not values.same_name_reason and _identity(values.student) in students.by_identity:
+        return "admission_number", SAME_NAME_AND_BIRTH
+    return None
+
+
+def skipped_row(
+    values: RowValues, known: KnownStudent, *, reachable_campus_ids: AbstractSet[uuid.UUID]
+) -> Issue:
+    reason = HERE_ELSEWHERE
+    if known.campus_id in reachable_campus_ids:
+        reason = ALREADY_HERE if known.is_in_a_class else HERE_WITHOUT_CLASS
+    return Issue(values.row, "first_name", reason)
 
 
 def count_new_students(rows: Sequence[Mapping[str, str]], *, date_format: str) -> int:
     """How many students the file would add at most, for the plan limit.
 
-    A row with a bad cell adds none, and a student repeated in the file counts once.
+    A bad cell, a saved student or a repeat within the file adds none. Classes and guardians are
+    not checked here.
     """
     students = StudentIndex()
     reader = RowReader(date_format=date_format)
-    new: set[str | Identity | None] = set()
+    numbers: set[str] = set()
+    identities: set[Identity | None] = set()
+    new = 0
     for row in rows:
         values, issues = reader.read(row)
-        if not issues and _saved_student(values, students) is None:
-            new.add(_number(values.student) or _identity(values.student))
-    return len(new)
+        number, identity = _number(values.student), _identity(values.student)
+        is_repeat = number in numbers or (identity in identities and not values.same_name_reason)
+        if issues or is_repeat or identity_refusal(values, students):
+            continue
+        new += 1
+        identities.add(identity)
+        if number:
+            numbers.add(number)
+    return new
 
 
 def plan_file(
@@ -138,6 +181,7 @@ def plan_file(
     on_row: Callable[[int], None] = lambda done: None,
 ) -> FilePlan:
     planner = _Planner(lookups, total=len(rows))
+    planner.plan.notes += unknown_headings(rows)
     reader = RowReader(date_format=date_format)
     for done, row in enumerate(rows, start=1):
         planner.plan_row(*reader.read(row))
@@ -155,12 +199,14 @@ class _Planner:
         self._roll_numbers: dict[tuple[uuid.UUID, str], str] = {}
 
     def plan_row(self, values: RowValues, read_issues: list[Issue]) -> None:
-        # First: a row imported before may name a section that has since filled up.
-        known = _saved_student(values, self._lookups.students)
-        if known is not None:
-            self.plan.skipped.append(self._skip(values, known))
-            return
         found = {issue.field: issue.issue for issue in read_issues}
+        # First: a row imported before may name a section that has since filled up. A number that
+        # cannot be read may be somebody else's, so that row is refused instead.
+        reachable = self._lookups.reachable_campus_ids
+        known = saved_student(values, self._lookups.students, reachable_campus_ids=reachable)
+        if known is not None and "admission_number" not in found:
+            self.plan.skipped.append(skipped_row(values, known, reachable_campus_ids=reachable))
+            return
         notes: dict[str, str] = {}
 
         self._check_identity(values, found)
@@ -186,26 +232,16 @@ class _Planner:
             )
         )
 
-    def _skip(self, values: RowValues, known: KnownStudent) -> Issue:
-        reason = HERE_ELSEWHERE
-        if known.campus_id in self._lookups.reachable_campus_ids:
-            reason = ALREADY_HERE if known.is_in_a_class else HERE_WITHOUT_CLASS
-        return Issue(values.row, "first_name", reason)
-
     def _check_identity(self, values: RowValues, found: dict[str, str]) -> None:
-        students = self._lookups.students
+        refusal = identity_refusal(values, self._lookups.students)
+        if refusal is not None:
+            found.setdefault(*refusal)
         number, identity = _number(values.student), _identity(values.student)
-        if number in students.by_number:
-            found.setdefault("admission_number", NUMBER_TAKEN)
-        elif number in self._numbers:
+        if number in self._numbers:
             found.setdefault(
                 "admission_number", f"Row {self._numbers[number]} has the same admission number."
             )
-        if identity is None or values.same_name_reason:
-            return
-        if identity in students.by_identity:
-            found.setdefault("admission_number", SAME_NAME_AND_BIRTH)
-        elif identity in self._identities:
+        if identity in self._identities and not values.same_name_reason:
             found.setdefault(
                 "first_name",
                 f"Row {self._identities[identity]} has the same name and date of birth. If they "
@@ -294,9 +330,8 @@ class _Planner:
         seats.occupied += 1
         if values.roll_number is not None:
             self._roll_numbers[(seats.section.pk, values.roll_number)] = values.row
-        for link in guardians:
-            if not link.guardian.is_listed:
-                self._lookups.guardians.add(link.guardian)
+        for person, link in zip(values.guardians, guardians, strict=True):
+            self._lookups.guardians.take(link.guardian, person)
 
 
 def _is_same_person(first: PlannedGuardian, second: PlannedGuardian) -> bool:

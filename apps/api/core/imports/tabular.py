@@ -17,6 +17,7 @@ from __future__ import annotations
 import csv
 import datetime
 import io
+import itertools
 import zipfile
 import zlib
 from collections.abc import Sequence
@@ -43,13 +44,15 @@ def parse_rows(
     data: bytes,
     required_columns: Sequence[str] = (),
     sheet_name: str | None = None,
+    max_rows: int | None = None,
 ) -> list[dict[str, str]]:
     """``sheet_name`` is the sheet a template keeps its rows on; a workbook without it is read
-    from the sheet it was saved on."""
+    from the sheet it was saved on. Reading stops just past ``max_rows``: a small .xlsx can hold
+    far more text than its size says."""
     if filename.lower().endswith(".xlsx"):
-        header, rows = _parse_xlsx(data, sheet_name)
+        header, rows = _parse_xlsx(data, sheet_name, max_rows)
     else:
-        header, rows = _parse_csv(data)
+        header, rows = _parse_csv(data, max_rows)
     if required_columns:
         if header is None:
             raise ImportFileError("The file is empty — it needs a header row.")
@@ -59,6 +62,10 @@ def parse_rows(
                 f"Missing required column(s): {', '.join(missing)}. "
                 "Header names must match the template exactly."
             )
+    if max_rows is not None and len(rows) > max_rows:
+        raise ImportFileError(
+            f"One file can have at most {max_rows} rows. Split it into smaller files."
+        )
     return rows
 
 
@@ -73,7 +80,9 @@ def count_rows(*, filename: str, data: bytes) -> int:
         return 0
 
 
-def _parse_csv(data: bytes) -> tuple[list[str] | None, list[dict[str, str]]]:
+def _parse_csv(
+    data: bytes, max_rows: int | None = None
+) -> tuple[list[str] | None, list[dict[str, str]]]:
     try:
         # utf-8-sig strips a BOM if Excel's "CSV UTF-8" added one.
         text = data.decode("utf-8-sig")
@@ -93,6 +102,8 @@ def _parse_csv(data: bytes) -> tuple[list[str] | None, list[dict[str, str]]]:
             # DictReader skips a fully blank line; line_num still counts it.
             entry[ROW_NUMBER_KEY] = str(reader.line_num)
             rows.append(entry)
+            if max_rows is not None and len(rows) > max_rows:
+                break
     except csv.Error as exc:
         # In practice a cell over csv.field_size_limit(), often from an unclosed quote.
         raise ImportFileError(
@@ -119,11 +130,11 @@ _UNREADABLE_WORKBOOK_ERRORS = (
 
 
 def _parse_xlsx(
-    data: bytes, sheet_name: str | None = None
+    data: bytes, sheet_name: str | None = None, max_rows: int | None = None
 ) -> tuple[list[str] | None, list[dict[str, str]]]:
     # Only openpyxl's own work is inside the `try`, so a mistake in ours is not blamed on the file.
     try:
-        sheet_rows = _read_sheet_rows(data, sheet_name)
+        sheet_rows = _read_sheet_rows(data, sheet_name, max_rows)
     except _UNREADABLE_WORKBOOK_ERRORS as exc:
         raise ImportFileError("The file is not a readable .xlsx workbook.") from exc
     if not sheet_rows:
@@ -134,7 +145,9 @@ def _parse_xlsx(
     ]
 
 
-def _read_sheet_rows(data: bytes, sheet_name: str | None) -> list[tuple[int, tuple[object, ...]]]:
+def _read_sheet_rows(
+    data: bytes, sheet_name: str | None, max_rows: int | None
+) -> list[tuple[int, tuple[object, ...]]]:
     """The named (or active) sheet's first row, then its non-blank rows, each with its number."""
     import openpyxl
     from openpyxl.chartsheet import Chartsheet
@@ -148,11 +161,13 @@ def _read_sheet_rows(data: bytes, sheet_name: str | None) -> list[tuple[int, tup
         # Read-only mode trusts the file's stored size record, which some exporters
         # omit or get wrong (rows silently truncated, or only the header read).
         sheet.reset_dimensions()
-        return [
+        filled = (
             (sheet_row, values)
             for sheet_row, values in enumerate(sheet.iter_rows(values_only=True), start=1)
             if sheet_row == 1 or any(value is not None for value in values)
-        ]
+        )
+        # The header, the allowed rows, and one more to show there were too many.
+        return list(filled if max_rows is None else itertools.islice(filled, max_rows + 2))
     finally:
         workbook.close()
 

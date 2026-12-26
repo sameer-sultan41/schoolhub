@@ -9,7 +9,7 @@ from __future__ import annotations
 import uuid
 from collections import defaultdict
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from apps.student_management.student_imports.rows import GuardianValues
 from apps.student_management.student_imports.text import id_key, name_key, phone_key
@@ -23,6 +23,10 @@ PERSON_HAS_OTHER_ID = (
 )
 SEVERAL_MATCHES = (
     "More than one guardian has this name and phone. Add the national ID to say which one it is."
+)
+SEVERAL_WITHOUT_ID = (
+    "More than one guardian has this name and phone, and none has a national ID. Add this ID to "
+    "the right guardian's profile first, then import the row again."
 )
 SAME_NAME_AND_PHONE = (
     "Linked to a guardian who has the same name and phone. Add national IDs to be certain."
@@ -45,6 +49,12 @@ class PlannedGuardian:
     guardian_id: uuid.UUID | None = None
     values: GuardianValues | None = None
     is_listed: bool = False
+    #: An ID a row gave for a saved guardian who has none. It is compared, never saved.
+    learned_id: str = ""
+
+    @property
+    def known_id(self) -> str:
+        return self.national_id or self.learned_id
 
 
 @dataclass(frozen=True)
@@ -79,6 +89,23 @@ class GuardianDirectory:
             self._by_id[guardian.national_id].append(guardian)
         self._by_phone[guardian.phone].append(guardian)
 
+    def take(self, guardian: PlannedGuardian, values: GuardianValues) -> None:
+        """A good row named this person: list them, and remember an ID only this row gave.
+
+        Without it a later row with another ID would be merged, depending on the rows' order.
+        """
+        if not guardian.is_listed:
+            self.add(guardian)
+        given_id = id_key(values.national_id or "")
+        if not given_id or guardian.known_id:
+            return
+        if guardian.guardian_id is None and guardian.values is not None:
+            guardian.national_id = given_id
+            guardian.values = replace(guardian.values, national_id=values.national_id)
+        else:
+            guardian.learned_id = given_id
+        self._by_id[given_id].append(guardian)
+
     def resolve(self, values: GuardianValues) -> Match:
         """The person these values name; `UnclearGuardian` when that cannot be told."""
         person = PlannedGuardian(
@@ -98,12 +125,13 @@ class GuardianDirectory:
 
         same_phone = self._by_phone.get(person.phone, [])
         same_person = [other for other in same_phone if other.name == person.name]
-        if person.national_id and any(other.national_id for other in same_person):
+        if person.national_id and any(other.known_id for other in same_person):
             raise UnclearGuardian("national_id", PERSON_HAS_OTHER_ID)
         if len(same_person) > 1:
-            raise UnclearGuardian("national_id", SEVERAL_MATCHES)
+            issue = SEVERAL_WITHOUT_ID if person.national_id else SEVERAL_MATCHES
+            raise UnclearGuardian("national_id", issue)
         if same_person:
-            if person.national_id:
+            if person.national_id and same_person[0].guardian_id is not None:
                 return Match(same_person[0], is_known=True, column="national_id", note=ID_NOT_SAVED)
             return Match(same_person[0], is_known=True, column="phone", note=SAME_NAME_AND_PHONE)
         if same_phone:

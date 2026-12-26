@@ -54,6 +54,7 @@ class CheckRunTests(StudentImportTestCase):
             StudentFactory(
                 tenant=self.tenant,
                 campus=self.campus,
+                admission_number="GR-7",
                 **{name: ROW[name] for name in ("first_name", "last_name", "date_of_birth")},
             )
 
@@ -122,6 +123,11 @@ class CheckRunTests(StudentImportTestCase):
         # One is already here and one has a bad cell, so one place is needed.
         accepted = self.upload(csv_file({}, child("Bilal"), child("Sana", gender="girl")))
         self.assertEqual(accepted.status_code, 202, accepted.content)
+        # A number that is taken and a student repeated in the file add nobody either.
+        clash = child("Hamza", admission_number="GR-7")
+        repeat = child("Bilal", admission_number="GR-8")
+        accepted = self.upload(csv_file({}, child("Bilal"), repeat, clash))
+        self.assertEqual(accepted.status_code, 202, accepted.content)
         refused = self.upload(csv_file({}, child("Bilal"), child("Sana")))
         self.assertEqual(refused.status_code, 409, refused.content)
 
@@ -145,7 +151,7 @@ class CheckRunTests(StudentImportTestCase):
         with mock.patch.object(rows, "MAX_IMPORT_ROWS", 1):
             response = self.upload(csv_file({}, child("Bilal")))
 
-        self.assert_refused(response, status=422, text="2 rows")
+        self.assert_refused(response, status=422, text="at most 1 rows")
 
     def test_the_older_file_is_refused_with_the_missing_columns(self) -> None:
         response = self.upload(b"first_name,last_name\nZara,Khan\n")

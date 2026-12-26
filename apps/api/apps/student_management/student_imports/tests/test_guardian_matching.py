@@ -4,6 +4,8 @@
 
 from __future__ import annotations
 
+import uuid
+
 from django.test import SimpleTestCase
 
 from apps.student_management.student_imports.guardian_matching import (
@@ -13,6 +15,7 @@ from apps.student_management.student_imports.guardian_matching import (
     PERSON_HAS_OTHER_ID,
     SAME_NAME_AND_PHONE,
     SEVERAL_MATCHES,
+    SEVERAL_WITHOUT_ID,
     SHARED_PHONE,
     GuardianDirectory,
     Match,
@@ -40,8 +43,12 @@ def typed(
 
 
 def known(name: str = "Omar", *, phone: str = "0300 1234567", national_id: str = ""):
+    """A saved guardian."""
     return PlannedGuardian(
-        name=name_key(name, "Khan"), phone=phone_key(phone), national_id=id_key(national_id)
+        name=name_key(name, "Khan"),
+        phone=phone_key(phone),
+        national_id=id_key(national_id),
+        guardian_id=uuid.uuid4(),
     )
 
 
@@ -89,6 +96,7 @@ class GuardianMatchingTests(SimpleTestCase):
 
     def test_two_saved_matches_need_the_id(self) -> None:
         self.assert_unclear([known(), known()], typed(), SEVERAL_MATCHES)
+        self.assert_unclear([known(), known()], typed(national_id=ID), SEVERAL_WITHOUT_ID)
 
     def test_a_shared_phone_does_not_merge_parents(self) -> None:
         self.assert_new(known(), typed("Hina"), SHARED_PHONE)
@@ -114,3 +122,28 @@ class GuardianMatchingTests(SimpleTestCase):
         directory.add(first)
 
         self.assertIs(directory.resolve(typed()).guardian, first)
+
+    def test_two_ids_are_never_merged_whatever_the_row_order(self) -> None:
+        for case, saved in (("new", []), ("saved without an ID", [known()])):
+            with self.subTest(case):
+                directory = GuardianDirectory(saved)
+                for row in (typed(), typed(national_id=ID)):
+                    directory.take(directory.resolve(row).guardian, row)
+
+                for other in (typed(national_id=OTHER_ID), typed("Bilal", national_id=ID)):
+                    with self.assertRaises(UnclearGuardian):
+                        directory.resolve(other)
+
+    def test_a_new_guardian_keeps_the_id_a_later_row_gives(self) -> None:
+        directory = GuardianDirectory()
+        for row in (typed(), typed(national_id=ID)):
+            guardian = directory.resolve(row).guardian
+            directory.take(guardian, row)
+
+        self.assertEqual(guardian.national_id, id_key(ID))
+        self.assertEqual(guardian.values.national_id, ID)
+        moved = typed(national_id=ID, phone="0311 0000000")
+        self.assertIs(directory.resolve(moved).guardian, guardian)
+
+    def test_a_saved_filler_id_matches_nobody(self) -> None:
+        self.assert_new(known(national_id="N/A"), typed(phone="0311 0000000", national_id=ID))
