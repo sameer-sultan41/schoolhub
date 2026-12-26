@@ -29,6 +29,8 @@ const AREAS: Record<ReportArea, true> = {
   certificates: true,
   library: true,
   hr: true,
+  inventory: true,
+  transport: true,
   engagement: true,
 };
 

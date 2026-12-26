@@ -157,12 +157,12 @@ describe("the home page's figures", () => {
 
   it("names a tile newer than this build by its server title", async () => {
     fetchTiles.mockResolvedValue([
-      { ...libraryOverdue, key: "transport.late" as never, title: "Late buses" },
+      { ...libraryOverdue, key: "website.visits" as never, title: "Website visits" },
     ]);
-    stubReadings({ "transport.late": () => Promise.resolve(overdueReading("2")) });
+    stubReadings({ "website.visits": () => Promise.resolve(overdueReading("2")) });
     renderRow();
 
-    expect(await (await findTile("Late buses")).findByText("2")).toBeInTheDocument();
+    expect(await (await findTile("Website visits")).findByText("2")).toBeInTheDocument();
   });
 
   it("asks for nothing and shows nothing without the permission", async () => {

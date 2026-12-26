@@ -245,6 +245,12 @@ them: it is `GET /stock-movements`.
   the school's today; the sheet name of an XLSX is cut at 31 characters, so rely on the file name. Only the user who asked for the file can download it; the request and each download are
   audited.
 
+**In the reporting catalog** ([reporting-analytics](reporting-analytics.md) §20) the same seven
+reports hold the same rows and totals, by the same keys and record scope. The reports over a period
+always need one there, of at most 366 days. The holder filter is only in this module, because the
+catalog has no list of people to choose from. The home page's low-stock figure counts by the rule of
+the stock list's filter, so an inactive item counts too.
+
 ## 14. AI Capabilities
 
 Cross-referenced to [`ai-features.md`](../04-ai/ai-features.md).

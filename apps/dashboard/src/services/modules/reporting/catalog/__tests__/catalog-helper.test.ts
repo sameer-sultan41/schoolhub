@@ -48,7 +48,8 @@ function read(definition: ReturnType<typeof byMethod>, params: Record<string, st
 describe("reportArea", () => {
   it("is the first part of the key, or null for one this build does not know", () => {
     expect(reportArea("hr.lop")).toBe("hr");
-    expect(reportArea("transport.routes")).toBeNull();
+    expect(reportArea("transport.fleet-register")).toBe("transport");
+    expect(reportArea("website.visits")).toBeNull();
   });
 });
 

@@ -21,6 +21,8 @@ _WHOLE_SCHOOL = (
     "hr.on-leave-today",
     "certificates.pending",
     "library.overdue",
+    "inventory.low-stock",
+    "transport.maintenance-due",
 )
 _ACADEMIC = (
     "attendance.today",
@@ -46,6 +48,9 @@ ROLE_TILES: dict[str, tuple[str, ...]] = {
     "admission_staff": ("admissions.open-applications",),
     "reception": ("admissions.open-applications", "attendance.today"),
     "librarian": ("library.overdue",),
+    "transport_manager": ("transport.maintenance-due",),
+    "store_keeper": ("inventory.low-stock",),
+    "it_admin": ("inventory.low-stock",),
     "class_teacher": ("attendance.today", "library.overdue"),
     "teacher": ("attendance.today", "library.overdue"),
 }
