@@ -248,7 +248,11 @@ class SeedE2EDataTests(TestCase):
 
     def test_the_principal_can_approve_admission_decisions(self) -> None:
         """The live journey's drafter cannot approve its own decision; this identity does."""
-        for key in ("admissions.decision.view", "admissions.decision.approve"):
+        for key in (
+            "admissions.application.view",
+            "admissions.decision.view",
+            "admissions.decision.approve",
+        ):
             self.assertIn(key, E2E_PRINCIPAL_PERMISSIONS)
 
     def test_communication_is_enabled_on_both_tenants(self) -> None:

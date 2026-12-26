@@ -24,6 +24,8 @@ FRONT_DESK = ("reception", "admission_staff")
 ADMISSION_STAFF = ("admission_staff",)
 APPROVERS = ("principal", "school_admin")
 ENROLLERS = ("school_admin", "admission_staff")
+# An approver reads the application they decide on, and its documents.
+APPLICATION_READERS = ADMISSION_STAFF + APPROVERS
 REPORT_READERS = ("admission_staff", "school_admin", "school_owner", "principal")
 CAMPAIGN_READERS = tuple(dict.fromkeys(CAMPAIGN_MANAGERS + REPORT_READERS))
 INTERVIEW_READERS = tuple(dict.fromkeys(ADMISSION_STAFF + REPORT_READERS))
@@ -51,7 +53,7 @@ registry.register(
 registry.register("admissions.lead.convert", "Convert a lead to an application.", ADMISSION_STAFF)
 
 registry.register("admissions.application.create", "Enter an application.", ADMISSION_STAFF)
-registry.register("admissions.application.view", "View applications.", ADMISSION_STAFF)
+registry.register("admissions.application.view", "View applications.", APPLICATION_READERS)
 registry.register(
     "admissions.application.update",
     "Manage an application: review, submit, withdraw, reissue its tracking link.",

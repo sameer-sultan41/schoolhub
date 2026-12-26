@@ -38,7 +38,8 @@ Permissions follow the RBAC model in [`auth-and-rbac.md`](../02-architecture/aut
 | `admissions.enquiry.create` / `.view` / `.update` | Capture and work enquiries | `reception`, `admission_staff` |
 | `admissions.lead.create` / `.view` / `.update` | Manage leads, stages, follow-ups | `admission_staff`, `reception` (view/create) |
 | `admissions.lead.convert` | Convert a lead to an application | `admission_staff` |
-| `admissions.application.create` / `.view` / `.update` | Enter/manage applications (public submissions arrive unauthenticated via the website channel); `.update` covers `:submit`, `:withdraw`, `:review` and `:reissue-token` | `admission_staff` |
+| `admissions.application.view` | Read applications and their documents: whoever works on them, and whoever approves the decision | `admission_staff`, `principal`, `school_admin` |
+| `admissions.application.create` / `.update` | Enter/manage applications (public submissions arrive unauthenticated via the website channel); `.update` covers `:submit`, `:withdraw`, `:review` and `:reissue-token` | `admission_staff` |
 | `admissions.application.enroll` | Enroll an accepted applicant as a student (the student-management handoff; the caller also needs `students.student.create`, §17) | `school_admin`, `admission_staff` |
 | `admissions.application-document.verify` | Attach, verify or reject applicant documents (reading them takes `admissions.application.view`) | `admission_staff` |
 | `admissions.interview.view` | Read interviews and their results | `admission_staff`, `school_admin`, `school_owner`, `principal` |
