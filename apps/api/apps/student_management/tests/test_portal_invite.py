@@ -16,10 +16,11 @@ from rest_framework import status
 from apps.school_organization.tests.factories import (
     TenantFactory,
     UserFactory,
+    authenticate,
     grant,
     grant_default_role,
 )
-from apps.student_management.models import Guardian
+from apps.student_management.models import Guardian, Student
 from apps.student_management.portal_accounts.services import invite_to_portal
 from apps.student_management.tests.base import StudentManagementAPITestCase
 from apps.student_management.tests.factories import (
@@ -37,7 +38,7 @@ from apps.student_management.tests.portal_helpers import (
 )
 from core.rbac.invitations.exceptions import EmailInUse
 from core.rbac.invitations.services import create_invited_user
-from core.rbac.models import Invitation, User, UserRole
+from core.rbac.models import Invitation, RecordScope, User, UserRole
 from core.rbac.tests.link_helpers import LINK_SETTINGS
 from core.tenancy.context import tenant_atomic, tenant_context
 
@@ -104,6 +105,53 @@ class PortalInviteTests(StudentManagementAPITestCase):
             user = User.objects.get(pk=self.student.user_id)
         self.assertEqual(user.email, "pupil@example.test")
         self.assertEqual(UserRole.objects.get(user=user).role.slug, "student")
+
+    def visible_students(self, person: Guardian | Student) -> list[str]:
+        """The ids `GET /students` lists to the account the real invite created."""
+        with tenant_context(self.tenant.id):
+            person.refresh_from_db()
+            user = User.objects.get(pk=person.user_id)
+            user.is_active = True
+            user.save(update_fields=["is_active"])
+        self.assertEqual(UserRole.objects.get(user=user).scope, RecordScope.OWN)
+        client = self.client_class()
+        authenticate(client, user)
+        response = client.get("/api/v1/students")
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
+        return [row["id"] for row in response.json()["data"]]
+
+    def test_an_invited_guardian_lists_only_their_own_child(self) -> None:
+        self.allow(INVITE_KEY)
+        with tenant_context(self.tenant.id):
+            StudentFactory(tenant=self.tenant, campus=self.campus)
+
+        self.assertEqual(self.invite_guardian().status_code, status.HTTP_200_OK)
+
+        self.assertEqual(self.visible_students(self.guardian), [str(self.student.pk)])
+
+    def test_an_invited_student_lists_only_themself(self) -> None:
+        self.allow(INVITE_KEY, STUDENT_VIEW)
+        with tenant_context(self.tenant.id):
+            StudentFactory(tenant=self.tenant, campus=self.campus)
+
+        self.assertEqual(self.invite_student().status_code, status.HTTP_200_OK)
+
+        self.assertEqual(self.visible_students(self.student), [str(self.student.pk)])
+
+    def test_resending_an_invite_narrows_a_school_wide_assignment(self) -> None:
+        """A server still on the old code can write one after the migration has run."""
+        self.allow(INVITE_KEY)
+        self.assertEqual(self.invite_guardian().status_code, status.HTTP_200_OK)
+        with tenant_context(self.tenant.id):
+            self.guardian.refresh_from_db()
+        assignment = UserRole.objects.get(user_id=self.guardian.user_id)
+        assignment.scope = RecordScope.ALL
+        assignment.save()
+
+        self.assertEqual(self.invite_guardian().status_code, status.HTTP_200_OK)
+
+        assignment.refresh_from_db()
+        self.assertEqual(assignment.scope, RecordScope.OWN)
 
     def test_student_invite_without_email_is_400_on_email(self) -> None:
         self.allow(INVITE_KEY, STUDENT_VIEW)

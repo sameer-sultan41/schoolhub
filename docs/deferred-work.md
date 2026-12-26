@@ -14,6 +14,10 @@ either this file or `project-status.md`.
   - **Audit `before`.** Student `:withdraw` (`student_management/views.py`) serializes it before its service locks the row, so an edit committed in between is logged as part of the action.
   - **Record scope.** Staff `DELETE` locks the row but does not check the caller's scope again, so a staff member moved to another campus at that moment is still deleted.
   - **Contract.** Student `DELETE` can answer 409 while another module has a claim on the student, and the OpenAPI contract does not declare it.
+- **`/student-transfers` is empty for families.** It reads with `students.student.view`, which parents and
+  students hold, but `StudentTransfer` does not say what `own` means, so their list is always empty. No
+  screen shows it and the module doc promises families nothing here. Add the hook if a family should
+  follow a transfer.
 - **Library, what the catalogue (PR A) and the plan leave out** ([ADR-0045](decisions/0045-library-fines-and-clearance.md), plan `docs/superpowers/plans/2026-12-22-library.md`).
   - **`book_copies.supplier_id`.** The entity spec has it, and the `suppliers` table (inventory-assets) is now on `main`, but the column is not built. Add the nullable foreign key in a library migration.
   - **An invoice for a single fine.** A fine posted to finance is billed on the student's next invoice run, and invoice generation reads only active enrolments. A student who leaves first is never billed for it. This needs a finance feature that invoices one fine.
@@ -1647,7 +1651,8 @@ period_id)` — a cell in a weekly grid whose times come from the period it
   or record id in the fingerprint, or in the `endpoint` string.
 - **Withdrawal is a single audited action**, not initiate/approve — no
   `student_withdrawals` entity exists. The library registers a clearance
-  check (unreturned books); fees and transport have none yet, so neither blocks a withdrawal.
+  check (unreturned books and unsettled fines); fees have none yet, so unpaid dues do not block a withdrawal.
+  Transport needs none: leaving ends the ride (student-management.md §7.2).
   `student-transfers`' `:cancel` action and the `incoming` transfer type's
   execution workflow are both undefined — documented gaps, not oversights.
 - **`core.jobs` and `core.tenancy.tasks.TenantAwareTask` now exist** (PR 4):
@@ -1947,7 +1952,6 @@ period_id)` — a cell in a weekly grid whose times come from the period it
     on the inbox until someone grants it. Role management has to grant it by default.
   - **Portal users can create unlimited pending upload slots.** Only the per-user throttle
     caps `POST /files` for a guardian or student; nothing expires or counts unconfirmed slots.
-  - **Transport panel** (§5.8). The module is not built.
   - **Renewing a loan online, and a library card on the portal home.** The Library page is
     read-only; `:renew` needs a staff key, and `/parent-portal/dashboard` carries only the
     `modules.library` flag, no loan count.
@@ -2234,9 +2238,11 @@ first_name, id) > (<previous chunk's last row>) ORDER BY last_name, first_name, 
   student's or staff member's record in one file). Students Phase 4 adds the first dashboard
   buttons that generate the two student ones but changes nothing in `core/files`; these
   purposes need the same per-purpose permission check (`students.student.export`,
-  `students.id-card.generate`, `staff.staff.export`). The fees and attendance
-  `report-export` purposes are not gated either. `admissions.report-export` is, with its own
-  download at `/reports/admissions-exports/{job_id}:download`.
+  `students.id-card.generate`, `staff.staff.export`). The fees, attendance and
+  HR report exports (`fees.report-export`, `attendance.report-export`, `hr.report-export`) are
+  not gated either. `admissions.report-export` and `transport.report-export` are, each with its
+  own requester-only download (`/reports/admissions-exports/{job_id}:download`,
+  `/transport-reports/exports/{job_id}:download`).
 
 - **The students Phase 2 branch's final pre-PR review (`change-reviewer`, round 8) found
   eleven gaps** — two Medium-severity bugs (`guardian-picker-dialog.tsx`'s retry-safety
@@ -2970,11 +2976,48 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
 - **No flag read for the AI panels.** The API does not tell the dashboard whether `ai.hr-report-summary` or the anomaly detector is on, so each panel hides when its endpoint answers 403 `module_disabled`. The anomaly panel learns this on load. The summary panel offers "Summarize report" once and hides after the first refusal. Revisit when `/auth/me` or `/hr-settings` exposes the school's AI flags: then hide both before any request.
 - **Other job screens still show a raw `job.error` (L153).** PR G fixed the shared `ReportJobPanel` and `useJobFileDownload`. `bulk-import-dialog.tsx`, `broadcast-job-panel.tsx`, the fees settlement and invoice-generation results, `tenant-export-panel.tsx`, and the exams admit-card, report-card and process-results buttons still render `job.error ?? <fixed>`. Some producers write a sentence on purpose (`examinations/tasks._job_error` for an API error), but each falls back to `str(exc)` for any other exception. Revisit with a typed error code on the job that the dashboard maps to a translated message.
 - **The paper dialog lost its shortfall sentence.** `useJobFileDownload` now toasts `questionBanks.paper.failed` for every failed paper job, so the rare "the bank changed after the blueprint was accepted" case reads as a generic failure. The typed error code above would bring the specific message back.
-- **Hoist `PickerPopover` and `RemovableChip` into `components/`.** Both live in `features/communication/messages/`, and `student-picker.tsx`, `staff-picker.tsx` and `staff-account-picker.tsx` in `components/` import them from there. Move them to `components/` and update the importers.
+- **Hoist `PickerPopover` and `RemovableChip` into `components/`.** Both live in `features/communication/messages/`, and `student-picker.tsx`, `staff-picker.tsx` and `staff-account-picker.tsx` in `components/`, plus some feature screens, import them from there. Move them to `components/` and update the importers.
 
 ### Review follow-ups (PR #224, ADR-0051)
 
 - **Policy applicability options are one page of 100.** The leave-policy editor reads campuses, departments and designations with a single `MAX_PAGE_SIZE` page (`services/modules/dashboard/dashboard-service.ts`), so a stored id past the first 100 shows as "Not found (deleted, or not in the first 100)". Fetch every page, or switch these three lists to a searchable picker, when a school has more than 100 of any of them.
+
+## transport
+
+What the module leaves out. The first items were decided in the plan (`docs/superpowers/plans/2026-12-25-transport.md`); the rest came up while building:
+
+- **AI-TRN-01, 02 and 03.** Route optimisation, predictive maintenance and delay notices need months of route and service history first.
+- **GPS and RFID tracking.** `vehicles.gps_device_id` reserves the slot. Revisit when a school names a device.
+- **Waitlist for a full route.** Capacity is a hard block. Revisit when a school asks to queue riders.
+- **Dated driver substitutions and the duty roster.** Allocation will change the standing driver only.
+- **Automatic credit when a ride stops after invoicing.** Invoice lines cannot be negative, so the reconciliation report shows the amount instead.
+- **Assignment `suspended` status, bulk assign by area, sibling grouping, printable route sheet and km-based service schedules.**
+- **Ending a ride automatically on an inter-campus transfer.** Changing a route's campus does not check its riders either; both leave a rider whose campus the route no longer serves.
+- **Telling approvers about a new ride request.** They find it in the queue on `/transport/assignments`. Families hear only of an approval, not of a request or a rejection.
+- **Who already rides, in the bulk assign list.** `/students` cannot say, so such a student can be ticked and is refused in the results. Needs a filter on `/students`.
+- **More than 100 requests in the approval queue.** It shows the oldest 100; deciding those brings in the rest.
+- **What became of the ride a request replaces.** "Change route" on such a request says that the current ride continues or ends the day before, even when that ride has since ended or been deleted: the row carries `replaces_id` only. Needs the replaced ride's state on `/student-transport-assignments`.
+- **Webhooks for the §10 events.** There is no event bus yet; notices carry them.
+- **Assigning a ride waits for an invoice run.** Assign, bulk assign and approve wait until a run in progress commits. So does an edit to a student the run bills, in a school that bills transport, and so does a second invoice run. A run longer than the database's 60-second `statement_timeout` would fail whichever is waiting: the user has to try again, or start the second run again. Revisit when a real run takes that long.
+- **A deleted ride can leave its month under-billed.** After a route change, the first ride's charge may hold part of what the second one owes. If the first invoice is cancelled and that ride is then deleted, only the second ride's invoiced charge is left, and it is not edited. Workaround: cancel the invoice that holds it and run it again. With `full_month` pricing the whole month can be missed, because a later ride owes nothing while the first one stands, so it gets no covered charge. September is invoiced, ride A is caught up on October's invoice, the student changes to ride B, a second structure is run for September or the normal run for November, October's invoice is cancelled, A is deleted and October is run again: 0 is billed for September where B's full 3000.00 is owed. Workaround: `POST /students/{id}:invoice-charges` with `through` in that month.
+- **A run judges an earlier month by its invoices, not by a record of its own.** A run counts as having looked at a month when a newer invoice exists. Two rare cases go wrong (review of PR D):
+  - Transport was off, or its fee head inactive, when a later month was invoiced for tuition. A ride assigned between the two invoices is then never caught up for the earlier month. The reconciliation report shows it. Workaround: `POST /students/{id}:invoice-charges` with `through` in each month missed.
+  - A run found no price and had nothing else to bill, so it left no invoice. If a price is set before the next run, that run bills the earlier month too. Workaround: cancel that invoice, `:waive` the charge it releases, and run again.
+
+  Fix for both: store when the source last settled each student's month, and say what cancelling that run's invoice does to it. Revisit if a school reports either case.
+- **A new part-month rule can reopen a covered ride's month.** It needs a waived charge on a ride that was then deleted, a second ride covered by it, and a change from `daily` to `full_month`. Workaround: the same.
+- **Moving `billing_starts_on` back does not catch up every ride.** The next run bills the earlier months only for rides newer than every invoice of those months and later ones. Workaround: `POST /students/{id}:invoice-charges` with `through` in each month bills the rest.
+- **An old export keeps the scope it was made with.** Someone whose role was later narrowed to one campus can still download a wider transport report they exported before, while they hold `transport.report.view`. Admissions exports behave the same way. Checking the scope again at download would fix both.
+- **A deleted student's unbilled ride cannot be billed.** The reconciliation report shows a student who was withdrawn and then deleted as `needs_bill_now`, but `POST /students/{id}:invoice-charges` answers 404, because it finds only students who are not deleted. Bill a leaver before deleting the record.
+- **Finance staff cannot open Student charges.** They hold `fees.invoice.create` but not `fees.charge.view`, so only accountants and owners bill a student now from the dashboard. Revisit if a school wants its cashiers to.
+- **`:invoice-charges` leaves pending fines out.** It bills charges only, so a leaver's fine is still never billed (see the library entry on invoicing a single fine).
+- **`/transport-settings` checks the key, not its scope.** A manager whose role covers one campus can change the school-wide settings, as `/hr-settings` allows today. Revisit both together.
+- **A vehicle document's file name.** `/vehicles` returns the file ids only, so the form shows "Document on file" and not the name. Needs a field on the serializer.
+- **Sorting `/drivers` by name.** The API has no such ordering, so the list opens in the server's order and the name column does not sort.
+- **Retired vehicles in the "due or expired" filters.** `/vehicles` has no "not retired" filter, so the insurance and fitness filters also list retired vehicles, whose dates carry no badge. Needs a filter on `/vehicles`. `/drivers` has no such gap: its filter sends `status=active`.
+- **"Today" in the dashboard is the UTC date.** Expiry badges, due filters, the riders list, the late-approval message and two form defaults (the first day in the assign forms, the last day in "End ride") use `todayIsoDate()`, while transport's API uses the school's local date (L158), so the two can differ by a day for some hours. Put the school's timezone on `TenantSummary` (`/auth/me`) and work the date out in one shared helper. Attendance, teacher allocations, fees and timetable still compare against the UTC date on the server: move each to `Tenant.local_date()` before its screens switch, or they would send a date the server reads as the future.
+- **The website gallery's move buttons lose the keyboard focus.** `gallery-item-tile.tsx` sets `disabled` on the button that made the move, so the browser drops focus. Use `aria-disabled` with a guard, as `transport/routes/route-stop-row.tsx` does.
+- **A disabled Edit on a record shared by every campus.** `/auth/me` does not expose a role's campuses, so a campus-scoped manager learns of the rule from the 403.
 
 ## certificates-documents
 
@@ -3132,6 +3175,9 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
   2,000 rows, but these reports become a file, or are refused, from 1,000 rows, and the answer
   doesn't say how many rows there are. So the dashboard can't tell when Export PDF will fail. Send
   the row count (or an "over the PDF limit" flag) with that answer, then pass `exceedsPdfLimit`.
+
+- **A maintenance cost cannot be sent to finance again.** If finance rejects the expense, or was off when the work was completed, an accountant enters the expense by hand, because completed work is final. Revisit when a school asks to correct a completed job.
+- **No bill attached to a maintenance cost.** The expense reaches finance without a receipt file. Add an upload to the completion form when approvers ask to see the workshop's bill.
 
 ## Inventory & assets
 

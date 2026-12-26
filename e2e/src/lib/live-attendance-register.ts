@@ -1,7 +1,7 @@
 import type { ApiClient } from "@schoolhub/api-client";
+import { baselineSession } from "@/lib/live-sessions";
 import { createStudentReadyToEnrol } from "@/lib/live-student";
 import { seedTimetableScaffold, type TimetableScaffold } from "@/lib/live-timetable-grid";
-import { E2E_BASELINE_SESSION_NAME } from "@/lib/seed-constants";
 
 /**
  * A section with real enrolled students, which is the least an attendance register
@@ -36,22 +36,14 @@ const ROSTER_SIZE = 3;
 const ISO_DATE_LENGTH = 10;
 
 /**
- * The session whose dates contain today: the seeded baseline (`seed_e2e_data` starts it 30
- * days back). A screen asks for a register by section and date only, and the server reads
- * the roster of the session containing the date (`services.session_for_date`), so a register
- * opened in the browser shows students only when they are enrolled here, not in the scaffold's
- * far-future session. Found by name, not `is_current`: the sessions spec briefly moves
- * "current" to a session of its own.
+ * The session whose dates contain today (`baselineSession`), to enrol in from today. A screen
+ * asks for a register by section and date only, and the server reads the roster of the session
+ * containing the date (`services.session_for_date`), so a register opened in the browser shows
+ * students only when they are enrolled here, not in the scaffold's far-future session.
  */
 export async function todaysSession(client: ApiClient): Promise<RegisterSession> {
-  const listed = await client.get<{ id: string; name: string }[]>("/academic-sessions", {
-    query: { search: E2E_BASELINE_SESSION_NAME },
-  });
-  const found = listed.data.find((row) => row.name === E2E_BASELINE_SESSION_NAME);
-  if (!found) {
-    throw new Error("the seeded baseline session is missing — run manage.py seed_e2e_data");
-  }
-  return { id: found.id, name: found.name, enrollmentDate: today() };
+  const { id, name } = await baselineSession(client);
+  return { id, name, enrollmentDate: today() };
 }
 
 /**
