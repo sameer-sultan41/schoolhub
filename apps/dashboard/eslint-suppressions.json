@@ -4,11 +4,6 @@
       "count": 1
     }
   },
-  "src/app/(app)/shell/dashboard/dashboard-page-content.tsx": {
-    "react/jsx-no-literals": {
-      "count": 3
-    }
-  },
   "src/app/(app)/shell/dashboard/earnings-chart.tsx": {
     "react/jsx-no-literals": {
       "count": 2
@@ -40,101 +35,14 @@
       "count": 3
     }
   },
-  "src/app/(app)/shell/footer.tsx": {
-    "react/jsx-no-literals": {
-      "count": 7
-    }
-  },
   "src/app/(app)/shell/header.tsx": {
     "@next/next/no-img-element": {
       "count": 1
     }
   },
-  "src/app/(app)/shell/partials/topbar/apps-dropdown-menu.tsx": {
-    "@next/next/no-img-element": {
-      "count": 1
-    },
-    "react/jsx-no-literals": {
-      "count": 3
-    }
-  },
-  "src/app/(app)/shell/partials/topbar/chat-sheet.tsx": {
-    "@next/next/no-img-element": {
-      "count": 2
-    },
-    "no-restricted-syntax": {
-      "count": 1
-    },
-    "react/jsx-no-literals": {
-      "count": 18
-    }
-  },
-  "src/app/(app)/shell/partials/topbar/notification-item.tsx": {
-    "react/jsx-no-literals": {
-      "count": 2
-    }
-  },
-  "src/app/(app)/shell/partials/topbar/notifications-sheet.tsx": {
-    "react/jsx-no-literals": {
-      "count": 13
-    }
-  },
-  "src/app/(app)/shell/partials/topbar/search-dialog.tsx": {
-    "react/jsx-no-literals": {
-      "count": 7
-    }
-  },
-  "src/app/(app)/shell/partials/topbar/search/search-docs.tsx": {
-    "@next/next/no-img-element": {
-      "count": 1
-    },
-    "react/jsx-no-literals": {
-      "count": 1
-    }
-  },
-  "src/app/(app)/shell/partials/topbar/search/search-empty.tsx": {
-    "@next/next/no-img-element": {
-      "count": 2
-    },
-    "react/jsx-no-literals": {
-      "count": 4
-    }
-  },
-  "src/app/(app)/shell/partials/topbar/search/search-integrations.tsx": {
-    "@next/next/no-img-element": {
-      "count": 1
-    },
-    "react/jsx-no-literals": {
-      "count": 1
-    }
-  },
-  "src/app/(app)/shell/partials/topbar/search/search-mixed.tsx": {
-    "react/jsx-no-literals": {
-      "count": 3
-    }
-  },
-  "src/app/(app)/shell/partials/topbar/search/search-no-results.tsx": {
-    "@next/next/no-img-element": {
-      "count": 2
-    },
-    "react/jsx-no-literals": {
-      "count": 3
-    }
-  },
-  "src/app/(app)/shell/partials/topbar/search/search-users.tsx": {
-    "@next/next/no-img-element": {
-      "count": 1
-    },
-    "react/jsx-no-literals": {
-      "count": 2
-    }
-  },
   "src/app/(app)/shell/partials/topbar/user-dropdown-menu.tsx": {
     "@next/next/no-img-element": {
       "count": 2
-    },
-    "react/jsx-no-literals": {
-      "count": 12
     }
   },
   "src/app/(app)/shell/sidebar-header.tsx": {

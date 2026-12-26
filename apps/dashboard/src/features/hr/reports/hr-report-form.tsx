@@ -6,8 +6,8 @@ import { Button, cn } from "@schoolhub/ui";
 
 import { DateRangeInputs } from "@/components/date-range-inputs";
 import { FilterSelect } from "@/components/filter-select";
+import { StaffIdPicker } from "@/components/staff-id-picker";
 import { staffLeaveTypes } from "@/features/hr/config/shared/staff-leave-types";
-import { UrlStaffPicker } from "@/features/hr/shared/url-staff-picker";
 import {
   useCampuses,
   useDepartments,
@@ -67,7 +67,7 @@ export function HrReportForm({
       noValidate
     >
       {fields.staff && (
-        <UrlStaffPicker
+        <StaffIdPicker
           value={values.staff}
           onChange={(staff) => {
             onChange({ staff });

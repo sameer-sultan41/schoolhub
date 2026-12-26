@@ -24,6 +24,21 @@ class ProductionRequiredSettingsTests(SimpleTestCase):
         with self.assertRaises(ImproperlyConfigured):
             load_prod_settings(WEBSITE_CNAME_TARGET="")
 
+    def test_mail_goes_to_the_configured_relay_over_tls(self) -> None:
+        # An environment naming the console backend must not switch real mail off.
+        prod = load_prod_settings(EMAIL_BACKEND="django.core.mail.backends.console.EmailBackend")
+        self.assertEqual(prod.EMAIL_BACKEND, "django.core.mail.backends.smtp.EmailBackend")
+        self.assertEqual(prod.EMAIL_HOST, PROD_REQUIRED_ENV["EMAIL_HOST"])
+        self.assertEqual(prod.DEFAULT_FROM_EMAIL, PROD_REQUIRED_ENV["DEFAULT_FROM_EMAIL"])
+        self.assertTrue(prod.EMAIL_USE_TLS)
+        self.assertGreater(prod.EMAIL_TIMEOUT, 0)
+
+    def test_an_empty_mail_setting_is_refused(self) -> None:
+        names = ("EMAIL_HOST", "EMAIL_HOST_USER", "EMAIL_HOST_PASSWORD", "DEFAULT_FROM_EMAIL")
+        for name in names:
+            with self.subTest(empty=name), self.assertRaises(ImproperlyConfigured):
+                load_prod_settings(**{name: ""})
+
     def test_an_empty_dashboard_client_ip_key_list_is_refused(self) -> None:
         with self.assertRaises(ImproperlyConfigured):
             load_prod_settings(DASHBOARD_CLIENT_IP_SECRETS="")

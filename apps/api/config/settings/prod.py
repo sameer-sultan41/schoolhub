@@ -39,6 +39,20 @@ WEBSITE_CNAME_TARGET = env("WEBSITE_CNAME_TARGET")
 if not WEBSITE_CNAME_TARGET:
     raise ImproperlyConfigured("WEBSITE_CNAME_TARGET must name the custom-domain CNAME target.")
 
+# Required: base.py's console backend prints mail to the log and reports it sent, so invitations
+# and password resets would vanish. Any provider's SMTP relay fits.
+EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
+EMAIL_HOST = env("EMAIL_HOST")
+EMAIL_PORT = env.int("EMAIL_PORT", default=587)
+EMAIL_USE_TLS = True
+EMAIL_HOST_USER = env("EMAIL_HOST_USER")
+EMAIL_HOST_PASSWORD = env("EMAIL_HOST_PASSWORD")
+DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL")
+if not all((EMAIL_HOST, EMAIL_HOST_USER, EMAIL_HOST_PASSWORD, DEFAULT_FROM_EMAIL)):
+    raise ImproperlyConfigured(
+        "EMAIL_HOST, EMAIL_HOST_USER, EMAIL_HOST_PASSWORD and DEFAULT_FROM_EMAIL must be set."
+    )
+
 # Required (0 means the API is reached directly): per-IP throttles and stored IPs trust
 # X-Forwarded-For only as far as this says, so a wrong default would be spoofable or blind.
 NUM_PROXIES = env.int("NUM_PROXIES")

@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@schoolhub/ui";
 
-import { UrlStaffPicker } from "@/features/hr/shared/url-staff-picker";
+import { StaffIdPicker } from "@/components/staff-id-picker";
 import {
   APPROVALS_QUEUE_ALL,
   APPROVALS_QUEUE_APPROVED,
@@ -40,7 +40,7 @@ export function ApprovalFilters({
           <SelectItem value={APPROVALS_QUEUE_APPROVED}>{t("approvals.queue.approved")}</SelectItem>
         </SelectContent>
       </Select>
-      {onStaffChange && <UrlStaffPicker value={staffId} onChange={onStaffChange} />}
+      {onStaffChange && <StaffIdPicker value={staffId} onChange={onStaffChange} />}
     </>
   );
 }

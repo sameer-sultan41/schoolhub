@@ -10,8 +10,13 @@ from rest_framework.parsers import JSONParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.fees_finance.services import FEATURE as FINANCE_FEATURE
+from apps.fees_finance.services import expense_category_options
 from apps.transport.settings import services
 from apps.transport.settings.serializers import (
+    TransportExpenseCategoryListSerializer,
+    TransportExpenseCategoryMetaSerializer,
+    TransportExpenseCategorySerializer,
     TransportFeeHeadSerializer,
     TransportSettingsSerializer,
     TransportSettingsUpdateSerializer,
@@ -20,11 +25,20 @@ from apps.transport.views import FEATURE, STAFF_PERMISSIONS
 from core.api.viewsets import ActionResponse, TenantScopedViewSetMixin
 from core.audit.services import record_audit
 from core.rbac.permissions import effective_permission_keys
+from core.tenancy.features import is_feature_enabled
 
 if TYPE_CHECKING:
     from rest_framework.request import Request
 
 SCHOOL_SETTINGS_UPDATE = "school.settings.update"
+
+
+def expense_categories_response(request: Request) -> Response:
+    """The active expense categories, and whether finance is on: an empty list alone can't say."""
+    finance_enabled = is_feature_enabled(FINANCE_FEATURE, tenant_id=request.tenant.pk)
+    meta = TransportExpenseCategoryMetaSerializer({"finance_enabled": finance_enabled})
+    rows = TransportExpenseCategorySerializer(expense_category_options(), many=True)
+    return Response({"data": rows.data, "meta": meta.data})
 
 
 class TransportSettingsView(TenantScopedViewSetMixin, APIView):
@@ -81,3 +95,19 @@ class TransportFeeHeadsView(TenantScopedViewSetMixin, APIView):
     def get(self, request: Request) -> Response:
         heads = services.transport_fee_heads()
         return ActionResponse.ok(TransportFeeHeadSerializer(heads, many=True).data)
+
+
+class TransportExpenseCategoriesView(TenantScopedViewSetMixin, APIView):
+    """The same options as the maintenance form's; whoever edits the settings may lack its key."""
+
+    permission_classes = STAFF_PERMISSIONS
+    required_feature = FEATURE
+    required_permission = "transport.settings.view"
+    serializer_class = TransportExpenseCategorySerializer
+
+    @extend_schema(
+        summary="List the expense categories maintenance costs can default to",
+        responses={200: TransportExpenseCategoryListSerializer},
+    )
+    def get(self, request: Request) -> Response:
+        return expense_categories_response(request)
