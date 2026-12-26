@@ -36,6 +36,7 @@ import {
   ExamSchedulePage,
   ExamsPage,
   FeeCounterPage,
+  FeeChargesPage,
   FeeGrantsPage,
   FeeInvoicesPage,
   FeeExpensesPage,
@@ -107,6 +108,13 @@ import {
   TimetablePeriodsPage,
   TimetableRoomsPage,
   TimetableSubstitutionsPage,
+  TransportDriversPage,
+  TransportMaintenancePage,
+  TransportMyRoutePage,
+  TransportReportsPage,
+  TransportRidersPage,
+  TransportRoutesPage,
+  TransportVehiclesPage,
   VerifyPage,
   WeekGridPage,
 } from "@/pages";
@@ -143,6 +151,9 @@ export interface SecondIdentity {
    * The sheet has no URL, so the approver reaches it through its own directory. */
   studentsPage: StudentsPage;
   studentDetailPage: StudentDetailPage;
+  /** The family's half of a journey staff start: a child's invoices and ride. */
+  portalPage: PortalPage;
+  portalChildPage: PortalChildPage;
 }
 
 export interface E2EFixtures {
@@ -243,6 +254,7 @@ export interface E2EFixtures {
   examReportsPage: ExamReportsPage;
   gradingScalesPage: GradingScalesPage;
   feeCounterPage: FeeCounterPage;
+  feeChargesPage: FeeChargesPage;
   feeGrantsPage: FeeGrantsPage;
   feeInvoicesPage: FeeInvoicesPage;
   feeExpensesPage: FeeExpensesPage;
@@ -254,6 +266,13 @@ export interface E2EFixtures {
   websiteContentPage: WebsiteContentPage;
   websitePagesPage: WebsitePagesPage;
   websiteSitePage: WebsiteSitePage;
+  transportDriversPage: TransportDriversPage;
+  transportMaintenancePage: TransportMaintenancePage;
+  transportMyRoutePage: TransportMyRoutePage;
+  transportReportsPage: TransportReportsPage;
+  transportRidersPage: TransportRidersPage;
+  transportRoutesPage: TransportRoutesPage;
+  transportVehiclesPage: TransportVehiclesPage;
   /**
    * Signs a **second** identity in, on its own browser context, and hands back that
    * context's page objects.
@@ -708,6 +727,38 @@ export const test = base.extend<E2EOptions & E2EFixtures, E2EWorkerFixtures>({
     await use(new WebsiteSitePage(page));
   },
 
+  transportDriversPage: async ({ page }, use) => {
+    await use(new TransportDriversPage(page));
+  },
+
+  transportMaintenancePage: async ({ page }, use) => {
+    await use(new TransportMaintenancePage(page));
+  },
+
+  transportMyRoutePage: async ({ page }, use) => {
+    await use(new TransportMyRoutePage(page));
+  },
+
+  transportReportsPage: async ({ page }, use) => {
+    await use(new TransportReportsPage(page));
+  },
+
+  transportRidersPage: async ({ page }, use) => {
+    await use(new TransportRidersPage(page));
+  },
+
+  transportRoutesPage: async ({ page }, use) => {
+    await use(new TransportRoutesPage(page));
+  },
+
+  transportVehiclesPage: async ({ page }, use) => {
+    await use(new TransportVehiclesPage(page));
+  },
+
+  feeChargesPage: async ({ page }, use) => {
+    await use(new FeeChargesPage(page));
+  },
+
   feeGrantsPage: async ({ page }, use) => {
     await use(new FeeGrantsPage(page));
   },
@@ -763,6 +814,8 @@ export const test = base.extend<E2EOptions & E2EFixtures, E2EWorkerFixtures>({
         promotionBatchPage: new PromotionBatchPage(page),
         studentsPage: new StudentsPage(page),
         studentDetailPage: new StudentDetailPage(page),
+        portalPage: new PortalPage(page),
+        portalChildPage: new PortalChildPage(page),
       };
     });
 

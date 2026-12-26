@@ -22,7 +22,15 @@ from apps.school_organization.tests.factories import (
     grant_default_role,
 )
 from apps.staff_management.tests.factories import StaffFactory
-from apps.transport.models import Driver, Route, RouteStop, Vehicle, VehicleType
+from apps.transport.models import (
+    Driver,
+    MaintenanceType,
+    Route,
+    RouteStop,
+    Vehicle,
+    VehicleMaintenance,
+    VehicleType,
+)
 from core.files.tests.factories import FileFactory
 
 __all__ = [
@@ -36,6 +44,7 @@ __all__ = [
     "TenantFactory",
     "UserFactory",
     "VehicleFactory",
+    "VehicleMaintenanceFactory",
     "authenticate",
     "disable_feature",
     "enable_feature",
@@ -80,3 +89,12 @@ class RouteStopFactory(factory.django.DjangoModelFactory):
 
     name = factory.Sequence(lambda n: f"Stop {n}")
     sequence = factory.Sequence(lambda n: n + 1)
+
+
+class VehicleMaintenanceFactory(factory.django.DjangoModelFactory):
+    """Callers pass `vehicle`, which must belong to the same school."""
+
+    class Meta:
+        model = VehicleMaintenance
+
+    maintenance_type = MaintenanceType.SERVICE

@@ -139,6 +139,14 @@ export function formatDate(value: string, locale: string = "en"): string {
     : format(parsed, "PPP", { locale: resolveDateFnsLocale(locale) });
 }
 
+/** The month a `YYYY-MM-DD` date falls in ("November 2026"); the raw value when it isn't a date. */
+export function formatMonth(value: string, locale: string): string {
+  const parsed = parseISO(value);
+  return Number.isNaN(parsed.getTime())
+    ? value
+    : new Intl.DateTimeFormat(locale, { month: "long", year: "numeric" }).format(parsed);
+}
+
 /** The instant a `YYYY-MM-DD` day (plus `addDays`) starts at in the viewer's time zone, as an
  * offset-aware ISO string. A day's exclusive upper bound is `localMidnight(day, 1)` (L60). */
 export function localMidnight(day: string, addDays = 0): string {
@@ -182,10 +190,10 @@ export function isIsoDate(value: string): boolean {
 }
 
 /**
- * Today's date as `YYYY-MM-DD`, in UTC. The server runs on UTC (`TIME_ZONE`), so its "today"
- * (`timezone.localdate()`: the ceiling for an end date, the load summary's current window) is
- * the UTC date. The viewer's local date, east of UTC, is ahead of it for part of every day and
- * would be refused as "in the future".
+ * Today's date as `YYYY-MM-DD`, in UTC. It matches the server where a module still uses the UTC date
+ * (attendance, teacher allocations, fees, timetable). Transport and others use the school's local
+ * date (`Tenant.local_date()`, L158), which the dashboard cannot work out without its timezone, so
+ * there this is a day behind for the first hours of the day in a school ahead of UTC.
  */
 export function todayIsoDate(): string {
   return new Date().toISOString().slice(0, ISO_DATE_LENGTH);
