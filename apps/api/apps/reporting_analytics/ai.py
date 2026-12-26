@@ -18,10 +18,11 @@ from __future__ import annotations
 import datetime
 import json
 import re
+import unicodedata
 import uuid
-from collections import Counter
+from collections import Counter, defaultdict
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from itertools import islice
 from pathlib import Path
 from typing import Any
@@ -67,12 +68,18 @@ ANSWER_KEYS = frozenset(
 )
 PERIOD_KEYS = frozenset({"name", "start_date", "end_date", "date"})
 
-#: A whole date in digits, with no other number beside it.
+#: Three numbers written like a date, with no other number beside them.
 _DATE = re.compile(
     r"(?<!\d)(?<!\d\W)"
     r"(?:(?:19|20)\d{2}[-/.]\d{1,2}[-/.]\d{1,2}|\d{1,2}[-/.]\d{1,2}[-/.](?:19|20)\d{2})"
     r"(?!\W?\d)"
 )
+
+#: An exam's name in a list: its own name, then its session in brackets.
+_EXAM_LABEL = re.compile(r"(.+)\(([^()]+)\)\s*")
+
+#: Arabic letters typed in place of the Urdu ones that look the same.
+_URDU_LETTERS = str.maketrans("\u064a\u0649\u0643\u0647", "\u06cc\u06cc\u06a9\u06c1")
 
 
 @dataclass(frozen=True)
@@ -145,11 +152,28 @@ def _keyed(name: str, choices: Choices) -> dict[str, str]:
     return {f"{name}-{number}": pk for number, pk in enumerate(choices.names, start=1)}
 
 
+def _is_date(text: str) -> bool:
+    """Whether the numbers are a real day, with the year first or with the day or month first."""
+    first, second, third = (int(number) for number in re.split(r"[-/.]", text))
+    orders = (
+        [(first, second, third)] if first > 31 else [(third, second, first), (third, first, second)]
+    )
+    for order in orders:
+        try:
+            datetime.date(*order)
+        except ValueError:
+            continue
+        return True
+    return False
+
+
 def _mask_contacts(question: str, names: Pseudonymizer) -> str:
     """Alias email addresses and long numbers, but not dates, which would look like numbers."""
     parts: list[str] = []
     end = 0
     for date in _DATE.finditer(question):
+        if not _is_date(date.group(0)):
+            continue
         parts += [names.alias_contacts(question[end : date.start()]), date.group(0)]
         end = date.end()
     return "".join([*parts, names.alias_contacts(question[end:])])
@@ -316,6 +340,67 @@ def read_answer(text: str, context: QuestionContext) -> Reading | None:
     )
 
 
+def _phrase(text: str) -> str:
+    """``text`` as lower-case words and numbers with one space between them.
+
+    Accents and vowel marks are dropped and every script's digits become 0-9, so a name compares
+    equal however it was typed.
+    """
+    plain = "".join(
+        str(unicodedata.decimal(char, char))
+        for char in unicodedata.normalize("NFKD", text.casefold())
+        if not unicodedata.category(char).startswith("M")
+    )
+    return " ".join(re.findall(r"\d+|[^\W\d]+", plain.translate(_URDU_LETTERS)))
+
+
+def _missed_lists(question: str, chosen: set[str], context: QuestionContext) -> set[str]:
+    """The lists with a name that is in the question and an id that is not in ``chosen``."""
+    named: defaultdict[str, defaultdict[str, set[str]]] = defaultdict(lambda: defaultdict(set))
+    exam_sessions: set[str] = set()
+    for name, choices in context.choices.items():
+        for pk, label in choices.names.items():
+            named[_phrase(label)][name].add(pk)
+            exam = _EXAM_LABEL.fullmatch(label) if name == "exam" else None
+            if exam is not None:
+                named[_phrase(exam[1])][name].add(pk)
+                if pk in chosen:
+                    exam_sessions.add(_phrase(exam[2]))
+
+    missed: set[str] = set()
+    asked = f" {_phrase(question)} "
+    # The longest first, each taken out once found: "Grade 1 Blue" does not also name "Grade 1".
+    for phrase in sorted(filter(None, named), key=len, reverse=True):
+        if f" {phrase} " not in asked:
+            continue
+        asked = asked.replace(f" {phrase} ", " | ")
+        missed |= {
+            name
+            for name, ids in named[phrase].items()
+            if ids.isdisjoint(chosen) and not (name == "session" and phrase in exam_sessions)
+        }
+    return missed
+
+
+def check_names(question: str, reading: Reading, context: QuestionContext) -> Reading:
+    """``reading``, incomplete when the question holds an offered name that it did not choose.
+
+    The model's own ``complete`` cannot be trusted for this: without the filter the report would
+    show more than was asked for.
+    """
+    report = next((item for item in context.reports if item.key == reading.report), None)
+    if report is None:
+        return reading
+    chosen = {value for value in reading.filters.values() if value is not None}
+    missed = _missed_lists(question, chosen, context)
+    if not missed:
+        return reading
+    filters: dict[str, str | None] = {
+        spec.name: None for spec in report.filters if spec.options in missed
+    }
+    return replace(reading, filters=filters | dict(reading.filters), complete=False)
+
+
 def interpret(
     *, question: str, context: QuestionContext, user: User, tenant: Tenant
 ) -> Interpretation:
@@ -342,8 +427,9 @@ def interpret(
         return Interpretation(reading=None, budget_warning=True)
     except AIUnavailable:
         return Interpretation(reading=None)
+    reading = read_answer(run.text, context)
     return Interpretation(
-        reading=read_answer(run.text, context),
+        reading=None if reading is None else check_names(question, reading, context),
         request_id=run.request_id,
         budget_warning=run.budget_warning,
     )
@@ -387,7 +473,8 @@ def eval_context(case: Mapping[str, Any]) -> QuestionContext:
 def _meets(expected: Mapping[str, Any] | None, reading: Reading | None) -> bool:
     """Whether ``reading`` is the one a case names; None expects suggestions only.
 
-    ``period`` lists every period that is right; an empty list means none.
+    ``period`` lists every period that is right; an empty list means none. `check_names` is left
+    out, so a case scores the model's own ``complete``.
     """
     if reading is None:
         return False

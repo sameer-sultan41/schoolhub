@@ -11,11 +11,12 @@ from typing import TYPE_CHECKING, Any
 from apps.reporting_analytics.ai import MAX_SUGGESTIONS, Reading
 from apps.reporting_analytics.catalog.engine import (
     ROW_LIMIT,
+    ReportConfig,
     ReportRun,
     parse_config,
     run_report,
 )
-from apps.reporting_analytics.catalog.periods import NoMatchingTerm
+from apps.reporting_analytics.catalog.periods import NoMatchingTerm, resolve_period
 from core.api.exceptions import DomainRuleViolation
 from core.reports.access import runnable
 
@@ -87,8 +88,23 @@ def suggest(
     return tuple(chosen[:MAX_SUGGESTIONS])
 
 
-def _refused_fields(exc: DomainRuleViolation) -> set[str]:
-    return set(exc.detail) if isinstance(exc.detail, dict) else set()
+def _open_parts(exc: DomainRuleViolation, resolved: ResolvedReport) -> set[str]:
+    """The parts of ``resolved`` that ``exc`` refuses. With none, the person gets `:run`'s 422."""
+    parts = {"period", "compare", *(f"filters.{name}" for name in resolved.filters)}
+    refused = parts & set(exc.detail) if isinstance(exc.detail, dict) else set()
+    if not refused:
+        raise exc
+    return refused
+
+
+def _part_without_a_term(config: ReportConfig, *, on: datetime.date, tenant: Tenant) -> str:
+    """Whether the calendar lacks the period itself or only the one to compare it with."""
+    if config.period is not None:
+        try:
+            resolve_period(config.period, on=on, tenant=tenant)
+        except NoMatchingTerm:
+            return "period"
+    return "compare"
 
 
 def _refused(definition: ReportDefinition, resolved: ResolvedReport, *, user: User) -> set[str]:
@@ -104,7 +120,7 @@ def _refused(definition: ReportDefinition, resolved: ResolvedReport, *, user: Us
         try:
             parse_config(part, config, user=user, mode="view")
         except DomainRuleViolation as exc:
-            refused |= _refused_fields(exc)
+            refused |= _open_parts(exc, resolved)
     return refused
 
 
@@ -131,18 +147,20 @@ def answer_question(
     refused = _refused(definition, resolved, user=user)
     if refused or not reading.complete:
         return Answer(resolved=resolved.without(refused))
+    config = parse_config(definition, resolved.config, user=user, mode="view")
     try:
         run = run_report(
             definition=definition,
             user=user,
             tenant=tenant,
-            config=parse_config(definition, resolved.config, user=user, mode="view"),
+            config=config,
             on=on,
             mode="view",
             limit=ROW_LIMIT,
         )
     except NoMatchingTerm:
-        return Answer(resolved=resolved.without({"period"}))
+        part = _part_without_a_term(config, on=on, tenant=tenant)
+        return Answer(resolved=resolved.without({part}))
     except DomainRuleViolation as exc:
-        return Answer(resolved=resolved.without(_refused_fields(exc)))
+        return Answer(resolved=resolved.without(_open_parts(exc, resolved)))
     return Answer(resolved=resolved, result=run)

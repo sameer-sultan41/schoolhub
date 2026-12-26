@@ -11,7 +11,9 @@ import json
 from typing import Any
 from unittest import mock
 
+from django.db import connection
 from django.test import SimpleTestCase
+from django.test.utils import CaptureQueriesContext
 
 from apps.fees_finance.tests.factories import disable_feature, enable_feature, jwt_only_client
 from apps.reporting_analytics import ai
@@ -20,9 +22,11 @@ from apps.reporting_analytics.catalog.engine import ROW_LIMIT
 from apps.reporting_analytics.permissions import QUERY_KEY
 from apps.reporting_analytics.tests.base import BASE, RUN, ReportingTestCase
 from apps.reporting_analytics.tests.factories import RecordingBuilder
+from apps.school_organization.models import Campus
 from apps.school_organization.tests.factories import (
     AcademicSessionFactory,
     CampusFactory,
+    TermFactory,
     UserFactory,
     authenticate,
     grant,
@@ -34,13 +38,14 @@ from core.ai.providers.base import ProviderUnavailable
 from core.ai.providers.fake import fake_provider, ok_result
 from core.ai.redaction import Pseudonymizer
 from core.ai.tests.base import set_budget, set_flag
+from core.api.exceptions import DomainRuleViolation
 from core.api.tests.rollback import rollback_as_in_production
 from core.api.throttling import AIRequestThrottle
 from core.audit.models import AuditLog
 from core.rbac.cache import evict_rbac_caches
 from core.rbac.models import RecordScope, UserRole
 from core.reports.tests.support import VIEW_KEY, fake_report, only_reports
-from core.reports.types import Column, FilterSpec
+from core.reports.types import Column, FilterSpec, ReportContext, ReportRows
 from core.tenancy.context import tenant_context
 from core.tenancy.tests.clock import school_clock
 
@@ -194,8 +199,74 @@ class AskRunTests(AskTestCase):
         self.assertIn("today: 2026-09-01, Tuesday", self.prompt())
         self.assertEqual(data["result"]["filters"], {"as_of": "2026-09-01"})
 
+    def test_more_rows_and_choices_add_no_queries(self) -> None:
+        def campuses(context: ReportContext) -> ReportRows:
+            return ReportRows(rows=list(Campus.objects.alive().values("name")))
+
+        self.register(filters=(CAMPUS,), build=campuses)
+        self.campus("Alpha")
+        self.answered(answer())  # fills the permission and flag caches
+
+        with CaptureQueriesContext(connection) as one:
+            first = self.answered(answer())
+        for name in ("Beta", "Delta", "Gamma", "Omega"):
+            self.campus(name)
+        with CaptureQueriesContext(connection) as five:
+            second = self.answered(answer())
+
+        self.assertEqual([len(data["result"]["rows"]) for data in (first, second)], [1, 5])
+        self.assertIn('- campus-5 "Omega"', self.prompt())
+        self.assertEqual(len(five), len(one), [query["sql"] for query in five.captured_queries])
+
 
 class AskIncompleteTests(AskTestCase):
+    def test_a_name_the_model_left_out_is_not_run_without_it(self) -> None:
+        self.campus("Girls Campus")
+        question = "overdue books at the GIRLS campus"
+        with_filter = fake_report(filters=(CAMPUS,), build=self.builder)
+        without = fake_report(build=self.builder)
+        # Its campus filter is what puts the campus names in the prompt.
+        other = fake_report(key="library.other", filters=(CAMPUS,), build=self.builder)
+
+        with only_reports(with_filter):
+            open_filter = self.answered(answer(filters={}, complete=True), question)
+        with only_reports(without, other):
+            no_filter = self.answered(answer(filters={}, complete=True), question)
+
+        self.assert_not_run(open_filter, filters={"campus": None})
+        self.assert_not_run(no_filter)
+
+    def test_a_first_term_with_none_before_it_keeps_its_period(self) -> None:
+        with tenant_context(self.tenant.id):
+            TermFactory(
+                tenant=self.tenant,
+                academic_session=AcademicSessionFactory(tenant=self.tenant),
+                start_date=datetime.date(2026, 4, 1),
+                end_date=datetime.date(2026, 8, 31),
+            )
+        self.register(period="range", compare_on="name", build=self.builder)
+
+        with school_clock(self.tenant, datetime.datetime(2026, 6, 1, 9, 0)):
+            data = self.answered(answer(period={"name": "this_term"}, compare="previous_period"))
+
+        self.assert_not_run(data, period={"name": "this_term"})
+
+    def test_a_refusal_no_filter_can_fix_is_the_one_a_run_gives(self) -> None:
+        def refuse(context: ReportContext) -> ReportRows:
+            raise DomainRuleViolation({"rows": "Too many to show."})
+
+        self.register(build=refuse)
+        fake_provider.script(ok_result(answer()))
+
+        asked, by_hand = self.ask(), self.run_report()
+
+        self.assert_refused(asked, "rows")
+        self.assert_refused(by_hand, "rows")
+        self.assertEqual(
+            asked.json()["error"]["details"],
+            by_hand.json()["error"]["details"],
+        )
+
     def test_unknown_filter_from_model_is_dropped_not_run_unfiltered(self) -> None:
         campus = self.campus("North")
         self.register(filters=(CAMPUS, SECTION, STATUS, MINIMUM), build=self.builder)
@@ -556,10 +627,82 @@ class QuestionTextTests(SimpleTestCase):
             ("call 0300-1234567 on 2026-01-01.", "call Number-1 on 2026-01-01."),
             ("card 42101-1234567-1", "card Number-1"),
             ("12-10-2026-555", "Number-1"),
+            ("due 12/25/2026", "due 12/25/2026"),
+            ("roll no 45-67-2026", "roll no Number-1"),
+            ("form 2026-13-45", "form Number-1"),
+            ("on 31/02/2026", "on Number-1"),
         ):
             with self.subTest(typed=typed):
                 prompt = ai.build_prompt(typed, context, Pseudonymizer())
                 self.assertIn(f"<question>\n{sent}\n</question>", prompt)
+
+
+class NameCheckTests(SimpleTestCase):
+    """`check_names` over a report with a class filter, whose reading the model called complete."""
+
+    def missed(self, question: str, *chosen: str, **lists: dict[str, str]) -> bool:
+        """Whether the question is held back. ``lists`` holds names by id for each kind."""
+        report = fake_report(filters=(FilterSpec("class", "reference", options="class"),))
+        context = ai.QuestionContext(
+            today=datetime.date(2026, 9, 1),
+            reports=(report,),
+            choices={name: ai.Choices(names) for name, names in lists.items()},
+        )
+        filters = {f"filter-{number}": pk for number, pk in enumerate(chosen)}
+        reading = ai.Reading(report=report.key, filters=filters, complete=True)
+        return not ai.check_names(question, reading, context).complete
+
+    def test_a_whole_name_is_found_however_it_is_typed(self) -> None:
+        for name, question, found in (
+            ("Grade 5", "attendance of grade  5?", True),
+            ("Grade 5", "attendance of Grade5, please", True),
+            ("Grade 5", "attendance of Grade 50", False),
+            ("Grade 5", "upgrade 5 books", False),
+            ("Main", "maintenance costs", False),
+            ("Café", "books in cafe", True),
+            # cspell:disable
+            ("جماعت پنجم", "جماعت پنجم کی حاضری", True),
+            ("پنجم", "کیا جماعت پنجم، حاضر تھی؟", True),
+            ("گریڈ ۵", "گریڈ 5 کی حاضری", True),
+            ("نرسری", "نرسريوں کی حاضری", False),
+            ("نرسری", "نرسري کی حاضری", True),
+            # cspell:enable
+            ("???", "how many???", False),
+        ):
+            with self.subTest(name=name, question=question):
+                self.assertEqual(self.missed(question, **{"class": {"c": name}}), found)
+
+    def test_every_name_in_the_question_must_be_chosen(self) -> None:
+        classes = {"class": {"c1": "Grade 1", "c5": "Grade 5", "blue": "Grade 1 Blue"}}
+        for question, chosen, held in (
+            ("Grade 5 books", ("c5",), False),
+            ("Grade 5 and Grade 1 books", ("c5",), True),
+            ("Grade 1 Blue books", ("blue",), False),
+            ("Grade 1 Blue books", ("c1",), True),
+            ("Grade 1 Blue and Grade 1 books", ("blue",), True),
+        ):
+            with self.subTest(question=question, chosen=chosen):
+                self.assertEqual(self.missed(question, *chosen, **classes), held)
+
+    def test_one_name_in_two_lists_needs_both(self) -> None:
+        lists = {"campus": {"p": "Junior"}, "class": {"c": "Junior"}}
+        self.assertTrue(self.missed("junior books", "p", **lists))
+        self.assertFalse(self.missed("junior books", "p", "c", **lists))
+
+    def test_an_exam_is_found_by_its_own_name_and_brings_its_session(self) -> None:
+        lists = {
+            "exam": {"new": "Mid Term (2026-27)", "old": "Mid Term (2025-26)"},
+            "session": {"s26": "2026-27", "s25": "2025-26"},
+        }
+        for question, chosen, held in (
+            ("mid term results", (), True),
+            ("mid term results", ("new",), False),
+            ("mid term results of 2026-27", ("new",), False),
+            ("mid term results of 2025-26", ("new",), True),
+            ("Mid Term (2025-26) results", ("new",), True),
+        ):
+            with self.subTest(question=question, chosen=chosen):
+                self.assertEqual(self.missed(question, *chosen, **lists), held)
 
 
 class SuggestTests(SimpleTestCase):

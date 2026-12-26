@@ -3340,11 +3340,17 @@ What the module leaves out. The first items were decided in the plan (`docs/supe
 
 ## Reporting & analytics
 
-- **AI-RPT-01 has no eval baseline.** Its 26 golden cases exist, but nothing has been scored. Run the
+- **AI-RPT-01 has no eval baseline.** Its 28 golden cases exist, but nothing has been scored. Run the
   `ai-evals` workflow by hand on the branch with `feature` set to `reports.question` and
   `write_baseline` on, then commit the uploaded `baseline.json`: the `ai-evals:write-baseline` label
   alone scores the fees suite. It needs the `ai-evals` environment's key. No school's
   `ai.report_question` may be turned on before that and the governance §10 checklist.
+- **The cost of a report question is an estimate.** For a person who can run every module's reports,
+  one prompt is estimated at 5,000 to 8,000 input tokens. The default allowances are 50,000 tokens a
+  day for a person (`AI_USER_DAILY_TOKEN_CAP`) and 1,000,000 a month for a school
+  (`AI_MONTHLY_TOKEN_BUDGET_DEFAULT`), so that is about 6 to 10 questions a day, and 125 to 200 a
+  month for the whole school. The first eval run should measure the real figure. If it holds, send
+  fewer reports or names, or raise the allowances, before a school's flag is turned on.
 - **A question cannot fill every filter.** Section, lesson period, campaign, department, designation,
   leave type and book category names are not sent to the provider, so the person picks those. Sections
   matter most, because four attendance reports filter by section and not by class. Add them to

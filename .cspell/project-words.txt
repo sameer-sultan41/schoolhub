@@ -172,6 +172,7 @@ navigations
 navs
 negotiables
 networkidle
+NFKD
 NOBYPASSRLS
 NOCREATEDB
 NOCREATEROLE

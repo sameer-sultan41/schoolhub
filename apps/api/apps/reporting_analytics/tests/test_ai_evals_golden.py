@@ -81,6 +81,22 @@ class GoldenSetTests(SimpleTestCase):
                 )
                 self.assertFalse(case.matches(self.answer(raw, **wrong)))
 
+    def test_the_name_check_lets_every_complete_answer_run(self) -> None:
+        for raw in self.raw:
+            if raw["expected"] is None or not raw["expected"]["complete"]:
+                continue
+            with self.subTest(case=raw["id"]):
+                context = ai.eval_context(raw)
+                reading = ai.read_answer(self.answer(raw), context)
+                assert reading is not None
+                self.assertTrue(ai.check_names(raw["question"], reading, context).complete)
+
+    def test_a_case_scores_the_models_own_complete(self) -> None:
+        case_id = "incomplete-name-the-report-cannot-filter-by"
+        raw = next(case for case in self.raw if case["id"] == case_id)
+
+        self.assertFalse(self.suite.build_case(raw).matches(self.answer(raw, complete=True)))
+
     def test_each_part_of_an_answer_is_judged(self) -> None:
         raw = next(case for case in self.raw if case["id"] == "english-comparison")
         case = self.suite.build_case(raw)
