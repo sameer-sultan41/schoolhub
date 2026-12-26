@@ -7,6 +7,7 @@ zero call sites anywhere in the codebase).
 from __future__ import annotations
 
 import datetime
+import uuid
 from collections.abc import Callable
 from unittest import mock
 
@@ -19,12 +20,13 @@ from apps.school_organization.tests.factories import (
     ClassFactory,
     SectionFactory,
     UserFactory,
+    authenticate,
     grant,
     grant_default_role,
 )
 from apps.staff_management.models import EmploymentStatus, Staff
 from apps.staff_management.tests.base import StaffManagementAPITestCase
-from apps.staff_management.tests.factories import DEFAULT_JOINING_DATE, StaffFactory
+from apps.staff_management.tests.factories import DEFAULT_JOINING_DATE, StaffFactory, give_shared
 from apps.student_management.tests.factories import GuardianFactory
 from core.audit.models import AuditLog
 from core.rbac.cache import evict_rbac_caches
@@ -44,6 +46,11 @@ from core.rbac.tests.link_helpers import invited_user
 from core.tenancy.context import tenant_context
 
 
+def role_grant(role: Role, scope: str = RecordScope.ALL, **extra: str) -> dict[str, str]:
+    """One entry of `:invite`'s `roles`."""
+    return {"role_id": str(role.pk), "scope": scope, **extra}
+
+
 class InviteTests(StaffManagementAPITestCase):
     def test_invite_creates_a_linked_inactive_account_and_assigns_roles(self) -> None:
         self.allow("staff.staff.update", "staff.staff.view")
@@ -54,7 +61,7 @@ class InviteTests(StaffManagementAPITestCase):
             role = Role.objects.create(tenant=self.tenant, slug="test-hr-role", name="HR role")
 
         response = self.client.post(
-            f"/api/v1/staff/{staff.pk}:invite", {"role_ids": [str(role.pk)]}, format="json"
+            f"/api/v1/staff/{staff.pk}:invite", {"roles": [role_grant(role)]}, format="json"
         )
 
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
@@ -158,7 +165,7 @@ class InviteTests(StaffManagementAPITestCase):
         self.assertEqual(invitation.kind, "staff")
         self.assertIsNone(invitation.revoked_at)
 
-    def test_invite_existing_pending_staff_resends_ignoring_role_ids(self) -> None:
+    def test_invite_existing_pending_staff_resends_ignoring_roles(self) -> None:
         """Covers staff invited before invitations existed: inactive, unusable, no invitation."""
         self.allow("staff.staff.update", "staff.staff.view")
         with tenant_context(self.tenant.id):
@@ -172,7 +179,7 @@ class InviteTests(StaffManagementAPITestCase):
             role = Role.objects.create(tenant=self.tenant, slug="test-ignored", name="Ignored")
 
         response = self.client.post(
-            f"/api/v1/staff/{staff.pk}:invite", {"role_ids": [str(role.pk)]}, format="json"
+            f"/api/v1/staff/{staff.pk}:invite", {"roles": [role_grant(role)]}, format="json"
         )
 
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
@@ -228,7 +235,7 @@ class InviteTests(StaffManagementAPITestCase):
                 employment_status=EmploymentStatus.ACTIVE, exit_date=None, exit_reason=None
             )
 
-        response = self.client.post(invite_url, {"role_ids": [str(role.pk)]}, format="json")
+        response = self.client.post(invite_url, {"roles": [role_grant(role)]}, format="json")
 
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
         user.refresh_from_db()
@@ -529,7 +536,7 @@ class StaffInviteOnPortalLoginTests(StaffManagementAPITestCase):
             role = Role.objects.create(tenant=self.tenant, slug="test-not-given", name="No")
 
         response = self.client.post(
-            f"/api/v1/staff/{staff.pk}:invite", {"role_ids": [str(role.pk)]}, format="json"
+            f"/api/v1/staff/{staff.pk}:invite", {"roles": [role_grant(role)]}, format="json"
         )
 
         self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
@@ -585,11 +592,11 @@ class DenyRestrictedPrincipalsTests(StaffManagementAPITestCase):
 
 
 class InviteRoleGrantTests(StaffManagementAPITestCase):
-    """`:invite` assigns only roles the inviter could hold: no escalation through role_ids."""
+    """`:invite` assigns only roles the inviter could hold: no escalation through roles."""
 
     def invite(self, staff: Staff, role: Role):
         return self.client.post(
-            f"/api/v1/staff/{staff.pk}:invite", {"role_ids": [str(role.pk)]}, format="json"
+            f"/api/v1/staff/{staff.pk}:invite", {"roles": [role_grant(role)]}, format="json"
         )
 
     def assert_nothing_given(self, staff: Staff, role: Role) -> None:
@@ -683,6 +690,82 @@ class InviteRoleGrantTests(StaffManagementAPITestCase):
             staff.refresh_from_db()
         self.assertTrue(UserRole.objects.filter(user_id=staff.user_id, role=reader).exists())
 
+    def test_each_role_is_assigned_at_its_own_scope(self) -> None:
+        self.allow("staff.staff.update", "staff.staff.view")
+        first = grant(UserFactory(tenant=self.tenant), "staff.staff.view")
+        second = grant(UserFactory(tenant=self.tenant), "staff.staff.view")
+        with tenant_context(self.tenant.id):
+            staff = StaffFactory(tenant=self.tenant, campus=self.campus, email="s@example.test")
+        roles = [
+            role_grant(first, RecordScope.ASSIGNED),
+            role_grant(second, RecordScope.CAMPUS, campus_id=str(self.campus.pk)),
+        ]
+
+        response = self.client.post(
+            f"/api/v1/staff/{staff.pk}:invite", {"roles": roles}, format="json"
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
+        with tenant_context(self.tenant.id):
+            staff.refresh_from_db()
+            audit = AuditLog.objects.get(action="invite", resource_id=staff.pk)
+        self.assertEqual(
+            set(
+                UserRole.objects.filter(user_id=staff.user_id).values_list(
+                    "role_id", "scope", "scope_ref"
+                )
+            ),
+            {(first.pk, "assigned", None), (second.pk, "campus", self.campus.pk)},
+        )
+        self.assertEqual(audit.before["roles"], [])
+        self.assertEqual(
+            [(row["role"], row["scope"]) for row in audit.after["roles"]],
+            [(first.slug, "assigned"), (second.slug, "campus")],
+        )
+
+    def test_a_body_that_would_lose_or_repeat_a_role_is_400(self) -> None:
+        """`role_ids` is the field `roles` replaced; ignoring it would invite with no role."""
+        self.allow("staff.staff.update", "staff.staff.view")
+        role = grant(UserFactory(tenant=self.tenant), "staff.staff.view")
+        with tenant_context(self.tenant.id):
+            staff = StaffFactory(tenant=self.tenant, campus=self.campus, email="o@example.test")
+        for field, body in [
+            ("role_ids", {"role_ids": [str(role.pk)]}),
+            ("roles.0.scope", {"roles": [{"role_id": str(role.pk)}]}),
+            ("roles.1.role_id", {"roles": [role_grant(role), role_grant(role)]}),
+        ]:
+            with self.subTest(field=field):
+                response = self.client.post(f"/api/v1/staff/{staff.pk}:invite", body, format="json")
+                self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+                self.assertEqual(response.json()["error"]["details"][0]["field"], field)
+        with tenant_context(self.tenant.id):
+            staff.refresh_from_db()
+        self.assertIsNone(staff.user_id)
+
+    def test_an_unknown_role_is_422_and_says_which(self) -> None:
+        self.allow("staff.staff.update", "staff.staff.view")
+        role = grant(UserFactory(tenant=self.tenant), "staff.staff.view")
+        with tenant_context(self.tenant.id):
+            staff = StaffFactory(tenant=self.tenant, campus=self.campus, email="u@example.test")
+        body = {"roles": [role_grant(role), {"role_id": str(uuid.uuid4()), "scope": "all"}]}
+
+        response = self.client.post(f"/api/v1/staff/{staff.pk}:invite", body, format="json")
+
+        self.assertEqual(response.status_code, status.HTTP_422_UNPROCESSABLE_ENTITY)
+        self.assertEqual(response.json()["error"]["details"][0]["field"], "roles.1.role_id")
+
+    def test_a_reinvite_keeps_a_role_the_account_still_holds(self) -> None:
+        self.allow("staff.staff.update", "staff.staff.view")
+        user = UserFactory(tenant=self.tenant, is_active=False)
+        role = grant(user, "staff.staff.view")
+        with tenant_context(self.tenant.id):
+            staff = StaffFactory(tenant=self.tenant, campus=self.campus, user_id=user.pk)
+
+        response = self.invite(staff, role)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
+        self.assertEqual(UserRole.objects.filter(user=user).count(), 1)
+
     def test_a_rehire_reinvite_refuses_a_role_beyond_the_inviter(self) -> None:
         """The re-hire branch assigns roles too, so it runs the same check."""
         self.allow("staff.staff.update", "staff.staff.view", "staff.staff.delete")
@@ -753,8 +836,91 @@ class InviteReaddressTests(StaffManagementAPITestCase):
             pending = Invitation.objects.get(
                 user=self.user, accepted_at__isnull=True, revoked_at__isnull=True
             )
+            audit = AuditLog.objects.filter(action="invite", resource_id=self.staff.pk).latest(
+                "created_at"
+            )
         self.assertIsNotNone(self.first_invitation.revoked_at)
         self.assertNotEqual(pending.pk, self.first_invitation.pk)
+        self.assertEqual(response.json()["data"]["login_email"], "typo.fixed@example.test")
+        self.assertEqual(audit.before["login_email"], "tpyo@example.test")
+        self.assertEqual(audit.after["login_email"], "typo.fixed@example.test")
+
+    def test_a_blank_email_resends_to_the_first_address(self) -> None:
+        grant(self.user, "exams.exam.view")  # so another address would be a 403
+
+        response = self.correct_email("")
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.email, "tpyo@example.test")
+
+    def test_the_invite_audit_row_holds_no_personal_field(self) -> None:
+        with tenant_context(self.tenant.id):
+            Staff.objects.filter(pk=self.staff.pk).update(national_id="42101-1234567-1")
+
+        self.correct_email("tpyo@example.test")
+
+        with tenant_context(self.tenant.id):
+            rows = AuditLog.objects.filter(action="invite", resource_id=self.staff.pk)
+            for row in rows:
+                self.assertEqual(set(row.after), {"user_id", "login_email", "roles"})
+
+    def assert_nothing_sent(self) -> None:
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.email, "tpyo@example.test")
+        with tenant_context(self.tenant.id):
+            self.assertEqual(Invitation.objects.get(user=self.user).pk, self.first_invitation.pk)
+            self.first_invitation.refresh_from_db()
+        self.assertIsNone(self.first_invitation.revoked_at)
+
+    def test_an_account_with_a_role_beyond_the_caller_is_not_sent_elsewhere(self) -> None:
+        """Otherwise whoever edits staff records could take over an owner yet to accept."""
+        grant(self.user, "exams.exam.view")
+
+        response = self.correct_email("mine@example.test")
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN, response.json())
+        self.assert_nothing_sent()
+
+        same_address = self.correct_email("tpyo@example.test")
+        self.assertEqual(same_address.status_code, status.HTTP_200_OK, same_address.json())
+
+    def test_a_role_held_more_widely_than_the_caller_is_beyond_them(self) -> None:
+        manager = UserFactory(tenant=self.tenant)
+        campus = {"scope": RecordScope.CAMPUS, "scope_ref": self.campus.pk}
+        grant(manager, "staff.staff.update", "staff.staff.view", **campus)
+        grant(self.user, "staff.staff.view")
+        authenticate(self.client, manager)
+
+        response = self.correct_email("mine@example.test")
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN, response.json())
+        self.assert_nothing_sent()
+
+    def test_the_office_may_readdress_a_pending_teacher_but_not_a_principal(self) -> None:
+        """The same rule as giving the role (ADR-0061)."""
+        office = UserFactory(tenant=self.tenant)
+        give_shared(office, "hr_staff")
+        authenticate(self.client, office)
+        give_shared(self.user, "teacher")
+
+        allowed = self.correct_email("typo.fixed@example.test")
+        self.assertEqual(allowed.status_code, status.HTTP_200_OK, allowed.json())
+
+        give_shared(self.user, "principal")
+        refused = self.correct_email("mine@example.test")
+        self.assertEqual(refused.status_code, status.HTTP_403_FORBIDDEN, refused.json())
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.email, "typo.fixed@example.test")
+
+    def test_an_account_whose_roles_the_caller_could_give_is_readdressed(self) -> None:
+        grant(self.user, "staff.staff.view")
+
+        response = self.correct_email("typo.fixed@example.test")
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.email, "typo.fixed@example.test")
 
     def test_resend_to_an_address_another_account_holds_is_409(self) -> None:
         UserFactory(tenant=self.tenant, email="taken@example.test")

@@ -16,9 +16,10 @@ permission stack (`_StaffModuleViewSetMixin`, defined there and reused here)
 from __future__ import annotations
 
 import base64
+from typing import Any
 
 from django.db import transaction
-from django.db.models import F
+from django.db.models import F, OuterRef, Q, Subquery
 from drf_spectacular.utils import OpenApiResponse, extend_schema, extend_schema_view
 from rest_framework import viewsets
 from rest_framework.parsers import MultiPartParser
@@ -26,8 +27,9 @@ from rest_framework.response import Response
 
 from apps.staff_management import exit_hooks
 from apps.staff_management.models import Staff
-from apps.staff_management.services import STAFF_SCOPE
+from apps.staff_management.services import STAFF_SCOPE, lock_staff_row, login_state
 from apps.staff_management.staff.filters import StaffFilterSet
+from apps.staff_management.staff.privacy import SENSITIVE_FIELDS, with_sensitive_visibility
 from apps.staff_management.staff.serializers import (
     ExitRequestSerializer,
     InviteRequestSerializer,
@@ -42,15 +44,18 @@ from apps.staff_management.staff.services.exit import (
     lock_staff_for_delete,
 )
 from apps.staff_management.staff.services.invite import invite_staff
+from apps.staff_management.staff_roles.services import held_role_states
 from apps.staff_management.tasks import export_staff_task, import_staff_task
 from apps.staff_management.views import _StaffModuleViewSetMixin
 from apps.staff_management.visibility import sync_staff_photos
 from core.api.pagination import PageNumberPagination
 from core.api.viewsets import ActionResponse
-from core.audit.services import record_audit
+from core.audit.services import record_audit, record_security_event
 from core.idempotency.services import replay_or_execute
 from core.imports.tabular import count_rows, read_import_file
 from core.jobs.services import create_job, enqueue_job
+from core.rbac.models import User
+from core.rbac.permissions import own_or_wider_scope
 from core.tenancy.quotas import QUOTA_EXCEEDED_RESPONSE, assert_room
 
 
@@ -129,19 +134,48 @@ class StaffViewSet(_StaffModuleViewSetMixin, viewsets.ModelViewSet):
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
 
     def get_queryset(self):
+        if self.action == "retrieve":
+            # Everyone reads their own record (§4), also at a scope that doesn't reach it.
+            user = self.request.user
+            queryset = own_or_wider_scope(
+                Staff.objects.alive(),
+                user,
+                own=Q(user_id=user.pk),
+                wider="staff.staff.view",
+                **STAFF_SCOPE,
+            )
+        else:
+            queryset = super().get_queryset()
+        queryset = with_sensitive_visibility(queryset, self.request.user)
         # select_related keeps the list off a campus/department/designation/photo fetch
         # per row; the annotations are what `?ordering=<...>_name` sorts on, and
         # they reuse those same joins rather than adding their own.
-        return (
-            super()
-            .get_queryset()
-            .select_related("campus", "department", "designation", "photo_file")
-            .annotate(
-                campus_name=F("campus__name"),
-                department_name=F("department__name"),
-                designation_name=F("designation__name"),
-            )
+        return queryset.select_related(
+            "campus", "department", "designation", "photo_file"
+        ).annotate(
+            campus_name=F("campus__name"),
+            department_name=F("department__name"),
+            designation_name=F("designation__name"),
+            # `users` has no RLS, so the account must be this school's.
+            login_email=Subquery(
+                User.objects.filter(
+                    pk=OuterRef("user_id"),
+                    tenant_id=OuterRef("tenant_id"),
+                    deleted_at__isnull=True,
+                ).values("email")[:1]
+            ),
         )
+
+    def _created_state(self, staff: Staff) -> dict[str, Any]:
+        """The new record for its audit row: which personal fields were given, never them (L166)."""
+        data = self.get_serializer(staff).data
+        for field in ("sensitive_fields_visible", "login_email", *SENSITIVE_FIELDS):
+            data.pop(field)
+        data["custom_fields"] = sorted(staff.custom_fields or {})  # names only: free-form values
+        return {
+            **data,
+            "sensitive_fields_given": [f for f in SENSITIVE_FIELDS if getattr(staff, f)],
+        }
 
     def perform_create(self, serializer) -> None:
         """Delegate to the service so the API and the bulk importer agree.
@@ -174,7 +208,12 @@ class StaffViewSet(_StaffModuleViewSetMixin, viewsets.ModelViewSet):
             actor_id=self.request.user.pk,
             tenant_id=self.request.tenant.pk,
         )
-        record_audit(self.request, "create", serializer.instance, after=serializer.data)
+        record_audit(
+            self.request,
+            "create",
+            serializer.instance,
+            after=self._created_state(serializer.instance),
+        )
 
     @transaction.atomic
     def perform_destroy(self, instance: Staff) -> None:
@@ -201,9 +240,13 @@ class StaffViewSet(_StaffModuleViewSetMixin, viewsets.ModelViewSet):
         request=InviteRequestSerializer,
         responses={
             200: StaffSerializer,
+            403: OpenApiResponse(
+                description="A role the caller may not give, or a student's or guardian's"
+            ),
             409: OpenApiResponse(
                 description="email_in_use, already_active, or the staff member has exited"
             ),
+            422: OpenApiResponse(description="No email address, or an unknown role"),
         },
     )
     def invite(self, request, pk=None) -> Response:
@@ -213,11 +256,20 @@ class StaffViewSet(_StaffModuleViewSetMixin, viewsets.ModelViewSet):
         data = payload.validated_data
 
         def execute() -> Response:
-            before = self.get_serializer(staff).data
-            updated = invite_staff(staff=staff, role_ids=data["role_ids"], actor=request.user)
-            after = self.get_serializer(updated).data
+            lock_staff_row(staff.pk)
+            # Read again under the lock: the row, or the caller's reach to it, may have changed.
+            current = self.get_object()
+            roles_before = held_role_states(current)
+            before = {**login_state(current), "roles": roles_before}
+            updated = invite_staff(staff=current, roles=data["roles"], actor=request.user)
+            roles_after = held_role_states(updated)
+            after = {**login_state(updated), "roles": roles_after}
             record_audit(request, "invite", updated, before=before, after=after)
-            return ActionResponse.ok(after, message="Invitation sent.")
+            if roles_after != roles_before:
+                record_security_event(
+                    request, "auth.role.assigned", before=roles_before, after=roles_after
+                )
+            return ActionResponse.ok(self.get_serializer(updated).data, message="Invitation sent.")
 
         return replay_or_execute(
             tenant_id=request.tenant.pk,

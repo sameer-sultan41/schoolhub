@@ -26993,6 +26993,47 @@ paths:
         '409':
           description: 'quota_exceeded: the school''s plan limit would be passed (`meta`
             {metric, limit, usage, adding}).'
+  /api/v1/staff-assignable-roles:
+    get:
+      operationId: staff_assignable_roles_list
+      description: The roles a school may give its staff, each with the scopes this
+        caller may give it at.
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - staff-assignable-roles
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedAssignableRoleList'
+          description: ''
   /api/v1/staff-attendance:
     get:
       operationId: staff_attendance_list
@@ -28130,8 +28171,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/Staff'
           description: ''
+        '403':
+          description: A role the caller may not give, or a student's or guardian's
         '409':
           description: email_in_use, already_active, or the staff member has exited
+        '422':
+          description: No email address, or an unknown role
   /api/v1/staff/{staff_pk}/documents:
     get:
       operationId: staff_documents_list
@@ -28290,6 +28335,171 @@ paths:
               schema:
                 $ref: '#/components/schemas/StaffQualification'
           description: ''
+  /api/v1/staff/{staff_pk}/roles:
+    get:
+      operationId: staff_roles_list
+      description: The roles one staff member's account holds.
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: path
+        name: staff_pk
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - staff
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedStaffRoleList'
+          description: ''
+    post:
+      operationId: staff_roles_create
+      description: The roles one staff member's account holds.
+      summary: Give this staff member a role
+      parameters:
+      - in: path
+        name: staff_pk
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - staff
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StaffRoleGrant'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/StaffRoleGrant'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/StaffRoleGrant'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffRole'
+          description: ''
+        '403':
+          description: A role the caller may not give, or a student's or guardian's
+        '409':
+          description: role_already_assigned, own_last_role, last_school_owner, email_in_use,
+            or the staff member has exited
+        '422':
+          description: An unknown role, or a staff member with no account yet
+  /api/v1/staff/{staff_pk}/roles/{id}:
+    patch:
+      operationId: staff_roles_partial_update
+      description: The roles one staff member's account holds.
+      summary: Change the record scope of a role this staff member holds
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: staff_pk
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - staff
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedRoleScope'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedRoleScope'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedRoleScope'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffRole'
+          description: ''
+        '403':
+          description: A role the caller may not give, or a student's or guardian's
+        '409':
+          description: role_already_assigned, own_last_role, last_school_owner, email_in_use,
+            or the staff member has exited
+        '422':
+          description: An unknown role, or a staff member with no account yet
+    delete:
+      operationId: staff_roles_destroy
+      description: The roles one staff member's account holds.
+      summary: Take a role away from this staff member
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: staff_pk
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - staff
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+        '403':
+          description: A role the caller may not give, or a student's or guardian's
+        '409':
+          description: role_already_assigned, own_last_role, last_school_owner, email_in_use,
+            or the staff member has exited
+        '422':
+          description: An unknown role, or a staff member with no account yet
   /api/v1/stock-adjustments:
     get:
       operationId: stock_adjustments_list
@@ -35328,6 +35538,48 @@ components:
         * `under_maintenance` - Under maintenance
         * `disposed` - Disposed
         * `lost` - Lost
+    AssignableRole:
+      type: object
+      description: A role this school may give its staff, and what this caller may
+        do with it.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        slug:
+          type: string
+          readOnly: true
+          pattern: ^[-a-zA-Z0-9_]+$
+        name:
+          type: string
+          readOnly: true
+        description:
+          type: string
+          readOnly: true
+        grantable_scopes:
+          type: array
+          items:
+            $ref: '#/components/schemas/AssignableScopeEnum'
+          readOnly: true
+          description: The scopes the caller may give this role at; empty when they
+            may not give it.
+      required:
+      - description
+      - grantable_scopes
+      - id
+      - name
+      - slug
+    AssignableScopeEnum:
+      enum:
+      - all
+      - campus
+      - assigned
+      type: string
+      description: |-
+        * `all` - Whole school
+        * `campus` - One campus
+        * `assigned` - Assigned classes and people
     AttachDocument:
       type: object
       description: '`POST /application-documents`: a confirmed upload attached to
@@ -42962,15 +43214,14 @@ components:
     InviteRequest:
       type: object
       description: |-
-        ``role_ids`` apply when the account is created or re-invited after an exit;
+        ``roles`` apply when the account is created or re-invited after an exit;
 
         a resend to a pending invitee ignores them (services/invite.py's ``invite_staff``).
       properties:
-        role_ids:
+        roles:
           type: array
           items:
-            type: string
-            format: uuid
+            $ref: '#/components/schemas/StaffRoleGrant'
     IssuanceExport:
       type: object
       description: A report with no filters.
@@ -47117,6 +47368,27 @@ components:
                   type: integer
                 total_pages:
                   type: integer
+    PaginatedAssignableRoleList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/AssignableRole'
+        meta:
+          type: object
+          properties:
+            pagination:
+              type: object
+              properties:
+                page:
+                  type: integer
+                page_size:
+                  type: integer
+                total_count:
+                  type: integer
+                total_pages:
+                  type: integer
     PaginatedAttendanceCorrectionList:
       type: object
       properties:
@@ -49027,6 +49299,27 @@ components:
                   type: string
                   nullable: true
                 page_size:
+                  type: integer
+    PaginatedStaffRoleList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/StaffRole'
+        meta:
+          type: object
+          properties:
+            pagination:
+              type: object
+              properties:
+                page:
+                  type: integer
+                page_size:
+                  type: integer
+                total_count:
+                  type: integer
+                total_pages:
                   type: integer
     PaginatedStockAdjustmentList:
       type: object
@@ -52832,6 +53125,17 @@ components:
           type: string
           format: date-time
           readOnly: true
+    PatchedRoleScope:
+      type: object
+      description: 'A record scope as a request states it: always named, with a campus
+        only for `campus`.'
+      properties:
+        scope:
+          $ref: '#/components/schemas/AssignableScopeEnum'
+        campus_id:
+          type: string
+          format: uuid
+          nullable: true
     PatchedRoom:
       type: object
       description: '`rooms` — physical rooms, labs and halls (§5.4).'
@@ -53156,6 +53460,13 @@ components:
             maxLength: 254
           - type: string
             maxLength: 0
+        login_email:
+          type: string
+          nullable: true
+          readOnly: true
+          description: The address the linked account signs in with, which does not
+            follow `email`. Null with no account, or when sensitive_fields_visible
+            is false.
         phone:
           type: string
           maxLength: 32
@@ -53173,6 +53484,11 @@ components:
         address:
           nullable: true
         custom_fields: {}
+        sensitive_fields_visible:
+          type: boolean
+          readOnly: true
+          description: Whether national_id, date_of_birth, address and exit_reason
+            are shown. When false they are null whatever is stored.
         created_at:
           type: string
           format: date-time
@@ -57163,6 +57479,18 @@ components:
           type: string
       required:
       - status
+    RecordScopeEnum:
+      enum:
+      - own
+      - assigned
+      - campus
+      - all
+      type: string
+      description: |-
+        * `own` - Own records only
+        * `assigned` - Assigned classes/sections/subjects
+        * `campus` - One campus
+        * `all` - Whole tenant
     RefreshResponse:
       type: object
       description: |-
@@ -58848,6 +59176,13 @@ components:
             maxLength: 254
           - type: string
             maxLength: 0
+        login_email:
+          type: string
+          nullable: true
+          readOnly: true
+          description: The address the linked account signs in with, which does not
+            follow `email`. Null with no account, or when sensitive_fields_visible
+            is false.
         phone:
           type: string
           maxLength: 32
@@ -58865,6 +59200,11 @@ components:
         address:
           nullable: true
         custom_fields: {}
+        sensitive_fields_visible:
+          type: boolean
+          readOnly: true
+          description: Whether national_id, date_of_birth, address and exit_reason
+            are shown. When false they are null whatever is stored.
         created_at:
           type: string
           format: date-time
@@ -58886,8 +59226,10 @@ components:
       - id
       - joining_date
       - last_name
+      - login_email
       - phone
       - photo_url
+      - sensitive_fields_visible
       - staff_type
       - updated_at
       - user_id
@@ -59979,6 +60321,71 @@ components:
       - record
       - staff_id
       - staff_name
+    StaffRole:
+      type: object
+      description: One role a staff member holds, with its record scope.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        role_id:
+          type: string
+          format: uuid
+          readOnly: true
+        role_slug:
+          type: string
+          readOnly: true
+        role_name:
+          type: string
+          readOnly: true
+        scope:
+          allOf:
+          - $ref: '#/components/schemas/RecordScopeEnum'
+          readOnly: true
+        campus_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        campus_name:
+          type: string
+          readOnly: true
+          nullable: true
+        can_manage:
+          type: boolean
+          readOnly: true
+          description: Whether the caller may change or remove this role.
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - campus_id
+      - campus_name
+      - can_manage
+      - created_at
+      - id
+      - role_id
+      - role_name
+      - role_slug
+      - scope
+    StaffRoleGrant:
+      type: object
+      description: A role to give, and its record scope.
+      properties:
+        scope:
+          $ref: '#/components/schemas/AssignableScopeEnum'
+        campus_id:
+          type: string
+          format: uuid
+          nullable: true
+        role_id:
+          type: string
+          format: uuid
+      required:
+      - role_id
+      - scope
     StaffTypeEnum:
       enum:
       - teaching

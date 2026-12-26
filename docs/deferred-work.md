@@ -11,7 +11,7 @@ either this file or `project-status.md`.
 ## Deliberately NOT done
 
 - **Student and staff actions that read the row before locking it** (found reviewing #275, which fixed staff `:exit`; lessons L203 and L217).
-  - **Audit `before`.** Staff `:invite` (`staff_management/staff/viewset.py`) and student `:withdraw` (`student_management/views.py`) serialize it before their service locks the row, so an edit committed in between is logged as part of the action.
+  - **Audit `before`.** Student `:withdraw` (`student_management/views.py`) serializes it before its service locks the row, so an edit committed in between is logged as part of the action.
   - **Record scope.** Staff `DELETE` locks the row but does not check the caller's scope again, so a staff member moved to another campus at that moment is still deleted.
   - **Contract.** Student `DELETE` can answer 409 while another module has a claim on the student, and the OpenAPI contract does not declare it.
 - **Library, what the catalogue (PR A) and the plan leave out** ([ADR-0045](decisions/0045-library-fines-and-clearance.md), plan `docs/superpowers/plans/2026-12-22-library.md`).
@@ -629,10 +629,22 @@ either this file or `project-status.md`.
     whether that account is still pending, so the staff sheet reads "Resend invitation" for any
     linked account and lets the API's 409 `already_active` say when it is not. A
     `portal_status`-style field on staff would let the sheet show the state up front.
-  - **Staff invites assign no roles from the dashboard.** `:invite` takes `role_ids`, but the
+  - **Staff invites assign no roles from the dashboard.** `:invite` takes `roles`, but the
     dashboard has no role picker or role-management screen yet, so it sends none: a staff member
-    invited from the sheet can sign in but holds no role until one is assigned through the API.
-    Add the picker to the invite (or the role screen) when role management is built.
+    invited from the sheet can sign in but holds no role until one is assigned through the API
+    (`POST /staff/{id}/roles`, ADR-0061). The dashboard half is the PR stacked on that one.
+  - **What the staff roles PR (ADR-0061) left out.**
+    - **Every staff member can read every staff document.** `staff.document.view` is granted to all
+      staff, at the scope of their role, while staff-management.md §11 keeps sensitive documents to
+      the person, HR, the principal and the owner. `custom_fields` is not masked either.
+    - **An exit does not protect the last owner.** `:exit` and `DELETE` on the staff record of a
+      school's only `school_owner` remove the role without the check role changes make.
+    - **Someone may verify their own qualification or document.** `:verify` does not check whose
+      record it is. A role at `assigned` now reaches its holder's own rows, so it applies there too.
+    - **A staff edit, exit or delete still writes personal values to its audit row.** `PATCH`,
+      `:exit` and `DELETE /staff/{id}` store the birth date, address, exit reason and login address
+      (lesson L166);
+      create and `:invite` no longer do.
   - **A student invite to a once-active account asks for an email the server ignores.**
     `StudentInviteRequest.email` is required on every call. A resend to an account nobody has
     activated goes to it (that is how a mistyped address is corrected), but an `inactive`
@@ -981,6 +993,13 @@ either this file or `project-status.md`.
     PR A's writes are unaffected. The fix is a hook on each, resolving through the same
     teaching the exam hooks read (`examinations.models._assigned_teaching`'s shape), in
     school-organization rather than here.
+    **More lists are empty at `assigned`** (checked 2026-12-26 against every list a `teacher` or
+    `class_teacher` may read, 20 in all): campuses, departments, terms, subjects, houses,
+    designations, the curriculum, teacher allocations, rooms, periods, substitutions, promotions,
+    student transfers, announcements, and the library's titles, copies and categories. So the staff role screen does not suggest `assigned` for teachers
+    (ADR-0061), and a teacher is given scope `all` unless the school chooses otherwise. Suggest it
+    once these lists work at that scope; each needs either a hook or a stated rule that the list is
+    school-wide reference data.
   - **No archive action, and nothing sets `ongoing`.** `ExamStatus` declares `ongoing` and
     `archived`, but no endpoint moves an exam into either: `scheduled` is set by publishing
     the schedule and `marks_entry` by the first mark. The stepper shows `ongoing` as skipped,
