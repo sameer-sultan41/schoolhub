@@ -185,7 +185,10 @@ describe("ScheduleFormDialog", () => {
   });
 
   it("closes without a request when the same people are only listed in another order", async () => {
-    const user = renderForm({ schedule: reportSchedule() });
+    const schedule = reportSchedule({
+      recipient_users: [AYESHA, { id: "bilal-id", name: "Bilal Ahmed" }],
+    });
+    const user = renderForm({ schedule });
     await user.click(screen.getByRole("button", { name: "Remove Ayesha Khan" }));
     await user.click(screen.getByRole("button", { name: "Add a person or role" }));
     await user.click(await screen.findByRole("button", { name: /^Ayesha Khan/ }));
