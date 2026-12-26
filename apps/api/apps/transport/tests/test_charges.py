@@ -529,8 +529,8 @@ class ChangedRideTests(RiderBillingTestCase):
 
         self.generate(self.structure, NOV)
 
-        # October owes 15 days at 3000.00 (1451.61) and 16 at 6000.00 (3096.77), less 3000.00.
-        self.assertEqual(self.lines_on(NOV), {OCT: Decimal("1548.38"), NOV: Decimal("6000.00")})
+        # October owes 15 days at 3000.00 and 16 at 6000.00, 4548.39 rounded once, less 3000.00.
+        self.assertEqual(self.lines_on(NOV), {OCT: Decimal("1548.39"), NOV: Decimal("6000.00")})
 
     def test_a_charged_ride_counts_at_the_price_it_was_charged(self) -> None:
         ride = self.ride()
