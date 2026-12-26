@@ -546,7 +546,8 @@ def charges_for_source(*, source_module, source_references) -> QuerySet[StudentC
 ### Task G2: Maintenance, reports, My route, charges
 
 - Fees screens: a pending-charges list with Waive (`ReasonDialog`) and Bill now, for accountants.
-- Maintenance list with start, complete and cancel; complete uses `useIdempotencyKey`. Reports use `components/reports/*`.
+- Maintenance list with start, complete and cancel; complete uses `useIdempotencyKey`. Completed work has "Correct odometer" (`POST /vehicle-maintenance/{id}:correct-odometer`).
+- Reports use `components/reports/*`. An export's file comes from `POST /transport-reports/exports/{job_id}:download`; `/files/{id}:download` returns 404 for transport exports.
 - "My route" for `transport_staff`: today's manifest and Report delay, usable at 360 px width.
 - [ ] Tests: double-click on complete sends one key; failed export shows the fixed message (L153); driver with no route sees an empty state.
 - [ ] Playwright mocked specs, including phone width. Run `change-reviewer`, then open the PR.

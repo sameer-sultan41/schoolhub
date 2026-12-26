@@ -111,6 +111,7 @@ export function transportSettings(overrides: Partial<TransportSettings> = {}): T
     require_approval: false,
     fee_head_id: null,
     billing_starts_on: null,
+    default_expense_category_id: null,
     ...overrides,
   };
 }

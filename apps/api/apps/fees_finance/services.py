@@ -455,6 +455,27 @@ def fee_heads_in_category(category: FeeHeadCategory) -> list[FeeHeadOption]:
     return [FeeHeadOption(id=head.pk, code=head.code, name=head.name) for head in heads]
 
 
+@dataclass(frozen=True)
+class ExpenseCategoryOption:
+    id: uuid.UUID
+    code: str
+    name: str
+
+
+def expense_category_options() -> list[ExpenseCategoryOption]:
+    """The current tenant's active expense categories, for modules whose users cannot list them.
+
+    Empty while the finance module is off: no expense could be recorded.
+    """
+    if not is_feature_enabled(FEATURE, tenant_id=require_current_tenant_id()):
+        return []
+    categories = ExpenseCategory.objects.alive().filter(is_active=True)
+    return [
+        ExpenseCategoryOption(id=category.pk, code=category.code, name=category.name)
+        for category in categories
+    ]
+
+
 def fine_fee_heads() -> list[FeeHeadOption]:
     """The active fine-category heads (`fee_heads_in_category`)."""
     return fee_heads_in_category(FeeHeadCategory.FINE)

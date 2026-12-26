@@ -256,7 +256,7 @@
   signed a private thread's attachments, unaudited (fixed in `12e0641d`).
 - **Check.** When a module stores file ids on a record whose readers are narrower than "all
   staff", register its purpose with `module_gated=True` (`core/files/purposes.py`) and serve the
-  download from the record's own route, resolved through the same rule that hides the record.
+  download from the record's own route, resolved through the same rule that hides the record. A generated report is such a file too: `transport.report-export` was copied from an ungated purpose (transport PR E, caught in review).
 - **Mistake (again, inventory PR A).** The new `GET /expenses/{id}/receipt` signed whatever
   `receipt_file` held, and that older field accepted any file id in the school. A finance user
   could attach a leave medical note to an expense and get the link `/files` refuses them.
@@ -1250,6 +1250,21 @@
 
 - **Mistake.** Transport billing was tested forwards only. Cancelling and regenerating the first invoice after a route change billed 3000.00 where 5000.00 was owed, a charge released by a cancelled invoice was never billed again, and switching the module on in December would have charged every month since April (transport PR D, caught in review).
 - **Check.** For each rule that prices a period, write the sequence test: bill, change, bill, cancel the first, bill again, and assert the period's total. Add one test that turns the feature on after months were already invoiced. When a second case of the same rule fails, stop fixing cases: put the rule in one pure function, state its invariants, and check them over every short sequence of events (`transport/tests/test_settle_month.py`). Never infer a past fact from amounts ("an invoiced charge exists, so the discount was given"); store it.
+
+### L256. A final record that later entries are checked against needs a correction path
+
+- **Mistake.** Completed maintenance could not change, and each new odometer reading had to fit the older ones. One mistyped reading would have refused every true one after it (transport PR E, caught in review).
+- **Check.** When a rule compares new rows with stored ones, enter a wrong row first and ask how the user recovers. Give the one field an audited correction under the same lock and rule.
+
+### L257. A daily notice about today's running reads the school calendar
+
+- **Mistake.** The uncovered-route sweep told managers about routes on weekends and holidays, and its tests would have changed result by weekday (transport PR E, caught in review).
+- **Check.** A scheduled notice about today's work skips closed days with one `working_day_map` call, by campus. Its tests set the working week, plus a holiday case and a campus-holiday case.
+
+### L261. A detail route's query parameter must not share a list filter's name
+
+- **Mistake.** `GET /routes/{id}/manifest?shift=morning` answered 404 for every route that runs both shifts. `get_object()` applies the viewset's list filters, and the routes list also filters by `shift` (transport PR E, caught by CI).
+- **Check.** For a detail `GET` with query parameters, compare their names with the viewset's `filterset_class`, `search` and `ordering`. Route it with `filter_backends=[]` when one matches; the tenant and role scope is in `get_queryset()`.
 
 ### L262. "Was it looked at already?" asks every process that looks
 
