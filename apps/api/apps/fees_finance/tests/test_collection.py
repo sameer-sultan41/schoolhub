@@ -33,16 +33,20 @@ from apps.fees_finance.models import (
     Refund,
     RefundStatus,
 )
-from apps.fees_finance.tests.base import FeesFinanceAPITestCase
+from apps.fees_finance.tests.base import NOW, FeesFinanceAPITestCase
 from apps.fees_finance.tests.factories import FeeHeadFactory, FeeInvoiceFactory
 from core.api.exceptions import DomainRuleViolation
 from core.money import ZERO
 from core.tenancy.context import tenant_context
+from core.tenancy.tests.clock import clock_running_from
 
 
 class CollectionTestCase(FeesFinanceAPITestCase):
     def setUp(self) -> None:
         super().setUp()
+        clock = clock_running_from(NOW)
+        clock.start()
+        self.addCleanup(clock.stop)
         with tenant_context(self.tenant.id):
             self.head = FeeHeadFactory(tenant=self.tenant, ledger_account=self.fee_income)
             self.invoice = FeeInvoiceFactory(
