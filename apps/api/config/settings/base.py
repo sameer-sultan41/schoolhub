@@ -179,6 +179,7 @@ MODULE_APPS = [
     "apps.platform_admin",
     "apps.admissions",
     "apps.inventory_assets",
+    "apps.transport",
 ]
 
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + CORE_APPS + MODULE_APPS
@@ -477,6 +478,10 @@ SPECTACULAR_SETTINGS = {
         # sets. Registered as each module PR ships the enum, not all at once —
         # an override pointing at a symbol that does not exist yet fails schema
         # generation rather than deferring gracefully.
+        "VehicleOwnershipEnum": "apps.transport.models.VehicleOwnership",
+        "VehicleStatusEnum": "apps.transport.models.VehicleStatus",
+        # One active/inactive set, shared by drivers and suppliers.
+        "ActiveStatusEnum": "apps.transport.models.DriverStatus",
         "ExamStatusEnum": "apps.examinations.models.ExamStatus",
         "ExamTypeEnum": "apps.examinations.models.ExamType",
         "GradingScaleTypeEnum": "apps.examinations.models.ScaleType",
@@ -575,7 +580,6 @@ SPECTACULAR_SETTINGS = {
         "CustomDomainStatusEnum": "apps.website_cms.models.CustomDomainStatus",
         "CustomDomainTlsStatusEnum": "apps.website_cms.models.TlsStatus",
         "CustomDomainErrorCodeEnum": "apps.website_cms.models.DomainErrorCode",
-        "SupplierStatusEnum": "apps.inventory_assets.models.SupplierStatus",
         "SupplierTagEnum": "apps.inventory_assets.models.SupplierTag",
         "AssetStatusEnum": "apps.inventory_assets.models.AssetStatus",
         "AssetConditionEnum": "apps.inventory_assets.models.AssetCondition",

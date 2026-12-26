@@ -1,0 +1,9 @@
+"""Routes for the transport module (module doc §16): includes each resource's own routes."""
+
+from django.urls import include, path
+
+urlpatterns = [
+    path("", include("apps.transport.settings.urls")),
+    path("", include("apps.transport.vehicles.urls")),
+    path("", include("apps.transport.drivers.urls")),
+]

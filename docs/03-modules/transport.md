@@ -34,13 +34,14 @@ Permissions follow the RBAC model in [`auth-and-rbac.md`](../02-architecture/aut
 
 | Permission key | Description | Default roles |
 | -------------- | ----------- | ------------- |
-| `transport.vehicle.view/create/update/delete` | Fleet management | `transport_manager` (view also `school_admin`) |
+| `transport.vehicle.view/create/update/delete` | Fleet management; `:retire` needs `delete` | `transport_manager` (view also `school_admin`) |
 | `transport.driver.view/create/update` | Driver records (license, verification) | `transport_manager`, `hr_staff` (view) |
 | `transport.route.view/create/update/delete` | Routes and stops | `transport_manager`; view: `transport_staff` (scope `own`), `guardian`/`student` (scope `own`) |
 | `transport.assignment.assign` | Assign/withdraw students to routes/stops | `transport_manager` |
 | `transport.assignment.view` | View assignments/manifests | `transport_manager`, `transport_staff` (scope `own`), `guardian` (scope `own`) |
 | `transport.maintenance.view/create/update` | Maintenance scheduling and logging | `transport_manager` |
 | `transport.report.view/export` | Transport reports | `transport_manager`, `school_admin`, `school_owner` |
+| `transport.settings.view/update` | Transport settings (part-month rule, assignment approval, fee head). Changing the approval switch also needs `school.settings.update` | `transport_manager`, `school_admin` |
 
 ## 5. Main Features
 
@@ -159,11 +160,12 @@ Transport fee amounts and invoicing live entirely in fees-finance (`fee_heads`, 
 
 Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md).
 
-- `GET/POST /api/v1/vehicles` · `PATCH /api/v1/vehicles/{id}` · `POST /api/v1/vehicles/{id}:retire` — filters: `status`, `campus_id`, `insurance_expiry__lte`
-- `GET/POST/PATCH /api/v1/drivers` — filters: `status`, `license_expiry__lte`
+- `GET/POST /api/v1/vehicles` · `PATCH /api/v1/vehicles/{id}` · `POST /api/v1/vehicles/{id}:retire` · `GET /api/v1/vehicles/{id}/registration-file:download` · `GET /api/v1/vehicles/{id}/insurance-file:download` — filters: `status`, `vehicle_type`, `campus_id`, `insurance_expiry__lte`, `fitness_expiry__lte`
+- `GET/POST/PATCH /api/v1/drivers` — filters: `status`, `transport_role`, `campus_id`, `license_expiry__lte`
 - `GET/POST/PATCH/DELETE /api/v1/routes` · `GET/POST/PATCH /api/v1/routes/{id}/route-stops` · `POST /api/v1/routes/{id}:allocate` (vehicle/driver allocation, audited)
 - `GET /api/v1/student-transport-assignments?route_id=…&status=active` · `POST /api/v1/students/{id}:assign-transport` · `POST /api/v1/student-transport-assignments/{id}:end`
 - `GET/POST/PATCH /api/v1/vehicle-maintenance` · `POST /api/v1/vehicle-maintenance/{id}:complete` (posts expense; `Idempotency-Key`)
+- `GET/PATCH /api/v1/transport-settings` · `GET /api/v1/transport-settings/fee-heads` (the active transport heads the settings form offers)
 - `GET /api/v1/routes/{id}/manifest` — PDF/JSON manifest (drivers: own route only)
 
 ## 17. Integration Requirements
@@ -191,3 +193,29 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md).
 - Whether transport assignment requires an approval step (fee commitment): default no; configurable per tenant (recommendation).
 - Contracted-fleet operators (third-party buses): modeled as `ownership=contracted` + `suppliers`; a full operator-contract module is deferred.
 - Stop-level vs. route-level fee tiers: both supported (stop tier overrides route default) — confirm with client at Phase 0.
+
+## 20. Implementation status
+
+Plan: [`2026-12-25-transport.md`](../superpowers/plans/2026-12-25-transport.md).
+
+### Built (PR A: fleet)
+
+`apps/api/apps/transport/`, one package per resource ([ADR-0010](../decisions/0010-backend-module-layout.md)). Every route needs `module.transport` (403 `module_disabled`), which is off by default.
+
+- **`/transport-settings`** reads and writes `tenant_settings.transport`:
+  - `part_month`: `daily` (default) charges a part month by days ridden; `full_month` charges all of it.
+  - `require_approval`: off by default. Changing it also needs `school.settings.update`, because it is a check on the transport manager.
+  - `fee_head_id`: the active transport-category fee head riders are billed under. While it is null, nobody is billed.
+- **`/transport-settings/fee-heads`** lists the heads to choose from, because a transport manager cannot read `/fee-heads`. It is empty while fees-finance is off.
+- **`/vehicles`** is the fleet register.
+  - Registration numbers are unique per school among vehicles that are not retired, ignoring case and spaces (409).
+  - A vehicle with no campus is shared: campus-scoped roles see it but cannot edit, claim or retire it (403).
+  - `:retire` is final, and frees the registration number so the vehicle can be registered again. A retired vehicle refuses edits, and `status` is never writable through `PATCH`.
+  - The registration and insurance documents (`transport.vehicle-document`) must be the caller's own upload when attached, and are signed only by the vehicle's own download routes.
+- **`/drivers`** holds one record per staff member: driver, conductor or attendant.
+  - Only the `driver` role needs a licence number and expiry; a database check enforces it.
+  - Activation needs a licence that expires after today and a staff member who has not left. A lapsed active record can still be corrected or deactivated.
+  - Campus scope follows the staff record's campus, and `staff_id` accepts only staff the caller may read (`staff.staff.view`).
+  - A deleted staff record counts as having left. The licence number is redacted in the audit log.
+  - `drivers.services.unavailable_reasons` answers `inactive`, `staff_exited`, `license_expired` or `on_leave` for a date. Route allocation (PR B) will use it.
+- **Alert stages.** `insurance_alert_stage`, `fitness_alert_stage` and `license_alert_stage` record the reminder already sent for the current date and clear when the date changes. The reminders arrive with the daily sweep (PR E).
