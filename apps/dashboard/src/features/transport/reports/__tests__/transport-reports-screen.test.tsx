@@ -352,7 +352,7 @@ describe("transport reports", () => {
       await user.click(await screen.findByRole("button", { name: "Export CSV" }));
 
       await waitFor(() => {
-        expect(toast.error).toHaveBeenCalledWith("The export failed.");
+        expect(toast.error).toHaveBeenCalledWith("The export of Fleet register (CSV) failed.");
       });
       expect(screen.queryByText(/boom/)).not.toBeInTheDocument();
       expect(fetchDownloadUrl).not.toHaveBeenCalled();
