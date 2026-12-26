@@ -56,7 +56,7 @@ def _assert_allowed(
         raise PermissionDenied()
 
 
-def _allowed[T: (ReportDefinition, TileDefinition)](
+def _allowed[T: ReportDefinition | TileDefinition](
     user: User, tenant_id: uuid.UUID, definitions: list[T], keys: Callable[[T], frozenset[str]]
 ) -> list[T]:
     """The definitions `_assert_allowed` would let through, in their own order."""
