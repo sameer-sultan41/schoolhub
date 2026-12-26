@@ -24,6 +24,8 @@ export const STAFF_LEAVE_MESSAGES = {
   assignedElsewhere: "This step is assigned to someone else.",
   ownReassign: "You cannot reassign your own leave request.",
   inactiveAssignee: "Choose an active staff member of this school.",
+  ownRevoke: "You cannot revoke your own leave request.",
+  onlyApproved: "Only an approved request can be revoked; a pending one is cancelled.",
   noPendingStep: "This request has no pending approval step.",
   decided: (status: string) => `This request was already ${status}.`,
   moved: (level: number) => `This request has moved to step ${level}; reload it.`,
@@ -166,10 +168,11 @@ function staleLevel(row: StaffLeaveRequestRecord, level: number): string | null 
 }
 
 /**
- * `/staff-leave-requests` for the approvals queue: the list (`status`, `awaiting_me`, page-numbered),
+ * `/staff-leave-requests` for the approvals queue: the list (`status`, `staff`, `awaiting_me`,
+ * `ordering` by start date, page-numbered),
  * a detail read without `coverage_risk` (flag off), `:approve`/`:reject` under the step rule,
- * `:bulk-approve` with an outcome per item in `staff_id` order, and HR's `:reassign` and
- * `:decide-as-admin`, each refusing in the service's order with its sentences (L5). Every decision
+ * `:bulk-approve` with an outcome per item in `staff_id` order, and HR's `:reassign`,
+ * `:decide-as-admin` and `:revoke`, each refusing in the service's order with its sentences (L5). Every decision
  * names the step `level` the user saw (`items[].level` in bulk); a request that moved on is a 409,
  * or a `refused` item. `/staff`
  * answers the reassignment picker's search. Whether the server agrees is the Django suite's job.
@@ -179,11 +182,15 @@ export function hrApprovalsModule(store: HrApprovalsStore): MockModule {
     api.get("/staff-leave-requests", (request) => {
       const params = request.searchParams;
       const status = params.get("status");
+      const staff = params.get("staff");
+      const newestFirst = params.get("ordering") === "-start_date";
       const awaitingMe = params.get("awaiting_me") === "true";
       const matching = store.requests
         .filter((row) => !status || row.status === status)
+        .filter((row) => !staff || row.staff_id === staff)
         .filter((row) => !awaitingMe || store.step(row)?.assignee_user_id === store.user.id)
         .sort((a, b) => a.start_date.localeCompare(b.start_date));
+      if (newestFirst) matching.reverse();
       return pageOf(matching, params);
     });
 
@@ -268,6 +275,25 @@ export function hrApprovalsModule(store: HrApprovalsStore): MockModule {
         if (!assignee) return refusal("assignee_user_id", STAFF_LEAVE_MESSAGES.inactiveAssignee);
         step.assignee_user_id = assignee.user_id;
         step.assignee_name = `${assignee.first_name} ${assignee.last_name}`;
+        return ok(row);
+      }
+
+      if (action === "revoke") {
+        if (!has(store.user, "hr.leave-request.manage")) {
+          return fail(403, "You do not have permission to perform this action.");
+        }
+        if (!text(body, "reason")) {
+          return fieldError("reason", "reason" in body ? NOT_BLANK : REQUIRED);
+        }
+        if (row.subject_user_id === store.user.id) {
+          return refusal("reason", STAFF_LEAVE_MESSAGES.ownRevoke);
+        }
+        if (row.status === "rejected" || row.status === "cancelled") {
+          return fail(409, STAFF_LEAVE_MESSAGES.decided(row.status));
+        }
+        if (row.status !== "approved") return refusal("status", STAFF_LEAVE_MESSAGES.onlyApproved);
+        row.status = "cancelled";
+        row.decided_at = new Date().toISOString();
         return ok(row);
       }
 

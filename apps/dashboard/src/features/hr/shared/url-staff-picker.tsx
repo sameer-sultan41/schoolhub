@@ -9,17 +9,17 @@ import { queryKeys } from "@/lib/query-client";
 import { Services } from "@/services";
 import { STAFF_QUERY_MODULE } from "@/services/modules/staff/staff-constant";
 
-export interface ReportStaffPickerProps {
+export interface UrlStaffPickerProps {
   /** The URL's staff id, or `""`. */
   value: string;
   onChange: (staffId: string) => void;
 }
 
 /**
- * The staff-history report's staff member. Only the id is in the URL, so a link opened afresh
+ * A staff member kept in the URL (a report's subject, a list's filter). Only the id is there, so a link opened afresh
  * reads the name from the staff record.
  */
-export function ReportStaffPicker({ value, onChange }: ReportStaffPickerProps) {
+export function UrlStaffPicker({ value, onChange }: UrlStaffPickerProps) {
   const t = useTranslations("hr.reports.form");
   const [picked, setPicked] = useState<PickedStaff | null>(null);
 

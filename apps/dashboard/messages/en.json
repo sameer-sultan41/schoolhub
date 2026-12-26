@@ -3659,17 +3659,21 @@
     },
     "approvals": {
       "title": "Leave approvals",
-      "summary": "Staff leave requests whose current step you can decide. Approve or reject it, or approve several at once. HR can also see every pending request, reassign a stuck step or decide it as administrator.",
+      "summary": "Staff leave requests whose current step you can decide. Approve or reject it, or approve several at once. HR can also see every pending request, reassign a stuck step, decide it as administrator, or take approved leave back.",
       "caption": "Staff leave requests awaiting approval",
+      "captionApproved": "Approved staff leave",
       "loadError": "The leave requests couldn't be loaded.",
       "emptyTitle": "Nothing is waiting for you",
       "emptyDescription": "Requests whose current step you can decide appear here.",
       "emptyAllTitle": "No pending requests",
       "emptyAllDescription": "Every staff leave request in your scope has been decided.",
+      "emptyApprovedTitle": "No approved leave",
+      "emptyApprovedDescription": "Approved staff leave appears here. If you chose a staff member, they have none.",
       "queue": {
         "label": "Show",
         "mine": "Awaiting me",
-        "all": "All pending"
+        "all": "All pending",
+        "approved": "Approved"
       },
       "columns": {
         "staff": "Staff member",
@@ -3692,7 +3696,8 @@
         "moreRow": "HR actions for the leave request of {name}",
         "reassign": "Reassign step",
         "approveAsAdmin": "Approve as administrator",
-        "rejectAsAdmin": "Reject as administrator"
+        "rejectAsAdmin": "Reject as administrator",
+        "revoke": "Take back leave"
       },
       "bulk": {
         "button": "Approve selected ({count})",
@@ -3767,6 +3772,16 @@
         "submit": "Reassign",
         "submitting": "Reassigning the step…",
         "done": "Step reassigned to {name}."
+      },
+      "revoke": {
+        "title": "Take back leave",
+        "description": "{name}, {dates}. Cancels this approved leave, even after it has started. Its days go back to the balance and it is removed from the attendance register. The change and your reason are audited.",
+        "reason": "Reason",
+        "reasonHint": "Required. Recorded in the audit log.",
+        "reasonRequired": "Say why the leave is taken back.",
+        "submit": "Take back leave",
+        "submitting": "Taking the leave back…",
+        "done": "Leave taken back for {name}."
       },
       "detail": {
         "title": "Leave request for {name}",
@@ -7439,7 +7454,10 @@
         "title": "Stock movements",
         "loadError": "The stock movements could not be loaded.",
         "empty": "No stock has moved yet.",
-        "source": { "delivery": "Delivery", "request": "Stock request" },
+        "source": {
+          "delivery": "Delivery",
+          "request": "Stock request"
+        },
         "movedAt": "Date",
         "type": "Type",
         "quantity": "Quantity",

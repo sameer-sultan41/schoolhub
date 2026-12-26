@@ -24,6 +24,7 @@ export const decide = mocked(Services.staffLeaveRequests.decideStaffLeave);
 export const bulkApprove = mocked(Services.staffLeaveRequests.bulkApproveStaffLeave);
 export const reassign = mocked(Services.staffLeaveRequests.reassignStaffLeave);
 export const decideAsAdmin = mocked(Services.staffLeaveRequests.decideStaffLeaveAsAdmin);
+export const revoke = mocked(Services.staffLeaveRequests.revokeStaffLeave);
 export const fetchBalance = mocked(Services.leaveBalances.fetchLeaveBalance);
 export const searchAccounts = mocked(Services.staff.searchStaffAccounts);
 
