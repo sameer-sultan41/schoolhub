@@ -97,6 +97,7 @@ import {
   ResetPasswordPage,
   SchoolSetupPage,
   SetupWizardPage,
+  StaffAccountPage,
   StaffAttendancePage,
   StaffPage,
   StockAuditsPage,
@@ -170,6 +171,7 @@ export interface E2EFixtures {
   resetPasswordPage: ResetPasswordPage;
   dashboardPage: DashboardPage;
   staffPage: StaffPage;
+  staffAccountPage: StaffAccountPage;
   publicSitePage: PublicSitePage;
   studentsPage: StudentsPage;
   studentCreateStepperPage: StudentCreateStepperPage;
@@ -380,6 +382,10 @@ export const test = base.extend<E2EOptions & E2EFixtures, E2EWorkerFixtures>({
 
   dashboardPage: async ({ page }, use) => {
     await use(new DashboardPage(page));
+  },
+
+  staffAccountPage: async ({ page }, use) => {
+    await use(new StaffAccountPage(page));
   },
 
   staffPage: async ({ page }, use) => {
