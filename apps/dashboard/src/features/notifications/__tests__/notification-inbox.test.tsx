@@ -250,7 +250,7 @@ describe("NotificationInbox", () => {
     expect(await screen.findByRole("button", { name: /Newer/ })).toBeInTheDocument();
   });
 
-  it("keeps an open unread row when another arrives, and shows the new one once it is closed", async () => {
+  it("keeps an open unread row in place while another arrives, until it is closed", async () => {
     let unreadRows = [notificationRecord(FIRST)];
     mockList.mockImplementation(() => Promise.resolve(cursorPage(unreadRows)));
     mockUnread.mockResolvedValue({ unread: 1 });
@@ -273,11 +273,11 @@ describe("NotificationInbox", () => {
     unreadRows = [notificationRecord(SECOND, { title: "Newer" })];
     mockUnread.mockResolvedValue({ unread: 1 });
     await refetchCount(queryClient);
+    expect(await screen.findByRole("button", { name: /Newer/ })).toBeInTheDocument();
     expect(screen.getByText(/Invoice INV-0001/)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Newer/ })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: /Invoice issued/ }));
-    expect(await screen.findByRole("button", { name: /Newer/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Invoice issued/ })).not.toBeInTheDocument();
   });
 
   it("re-reads a list and count that are already cached when it opens", async () => {

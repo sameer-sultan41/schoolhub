@@ -43,6 +43,19 @@ function newestCreatedAt(rows: readonly NotificationRecord[]): string | undefine
   return newest?.created_at;
 }
 
+/** The rows, with the open one put back in its place when a re-read no longer returns it (read,
+ * so gone from the Unread filter): its text must not vanish while someone is reading it. */
+function withOpenRow(
+  rows: readonly NotificationRecord[],
+  open: NotificationRecord | null,
+): readonly NotificationRecord[] {
+  if (open === null || rows.some((row) => row.id === open.id)) return rows;
+  const openedAt = Date.parse(open.created_at);
+  const older = rows.findIndex((row) => Date.parse(row.created_at) < openedAt);
+  const at = older === -1 ? rows.length : older;
+  return [...rows.slice(0, at), open, ...rows.slice(at)];
+}
+
 /** The viewer's own inbox (`/notifications`, `/portal/notifications`), newest first. Opening an
  * item marks it read; Mark all read covers what is on screen, not what arrived after. */
 export function NotificationInbox() {
@@ -52,17 +65,8 @@ export function NotificationInbox() {
   const locale = useLocale();
   const invalidate = useInvalidateModule(NOTIFICATIONS_QUERY_MODULE);
   const [filter, setFilter] = useState<ReadFilter>("");
-  const [openId, setOpenId] = useState<string | null>(null);
-
-  // The count the next answer should show if nothing new arrives, and whether the list is behind.
-  const expectedUnread = useRef<number | undefined>(undefined);
-  const listIsBehind = useRef(false);
-  const { markRead, isError: markReadFailed } = useMarkNotificationRead((listInterrupted) => {
-    if (expectedUnread.current !== undefined) {
-      expectedUnread.current = Math.max(0, expectedUnread.current - 1);
-    }
-    if (listInterrupted) listIsBehind.current = true;
-  });
+  const [openRow, setOpenRow] = useState<NotificationRecord | null>(null);
+  const { markRead, isError: markReadFailed } = useMarkNotificationRead();
 
   const { query, rows, stack, nextCursor, retry } = useCursorList<NotificationRecord>({
     resetKey: filter,
@@ -85,29 +89,23 @@ export function NotificationInbox() {
     );
   }, [queryClient]);
 
-  // A count above the expected one means something arrived, so the list is re-read. Not while a
-  // row is open under the Unread filter: that row is read by now, and would vanish.
-  const { data: count, dataUpdatedAt: countReadAt } = useUnreadCount();
-  const unread = count?.unread;
-  const isReadingUnread = filter === "unread" && openId !== null;
+  // Each new count re-reads the list. Comparing counts would miss an arrival that coincides with a
+  // read, which leaves the number as it was.
+  const { dataUpdatedAt: countReadAt } = useUnreadCount();
+  const lastCountReadAt = useRef(0);
   useEffect(() => {
-    if (unread === undefined) return;
-    if (expectedUnread.current !== undefined && unread > expectedUnread.current) {
-      listIsBehind.current = true;
-    }
-    expectedUnread.current = unread;
-    if (listIsBehind.current && !isReadingUnread) {
-      listIsBehind.current = false;
-      void queryClient.invalidateQueries({ queryKey: inboxListKey() });
-    }
-    // `countReadAt`: an arrival and a read cancel out, leaving the same number in a new answer.
-  }, [queryClient, unread, countReadAt, isReadingUnread]);
+    if (countReadAt === lastCountReadAt.current) return;
+    const isFirstCount = lastCountReadAt.current === 0;
+    lastCountReadAt.current = countReadAt;
+    if (!isFirstCount) void queryClient.invalidateQueries({ queryKey: inboxListKey() });
+  }, [queryClient, countReadAt]);
 
   const markAll = useMutation({
     mutationFn: (before: string | undefined) =>
       Services.notifications.markAllNotificationsRead(before),
     onSuccess: invalidate,
   });
+  const shownRows = withOpenRow(rows, openRow);
   const newest = newestCreatedAt(rows);
   const hasUnread = rows.some((row) => row.read_at === null);
   const formatter = useMemo(
@@ -126,7 +124,7 @@ export function NotificationInbox() {
             value={filter}
             onChange={(value) => {
               setFilter(value === "unread" || value === "read" ? value : "");
-              setOpenId(null);
+              setOpenRow(null);
             }}
             options={[
               { id: "unread", name: t("filter.unread") },
@@ -159,13 +157,15 @@ export function NotificationInbox() {
           onRetry={retry}
         />
       )}
-      {query.data && rows.length === 0 && (
+      {query.data && shownRows.length === 0 && (
         <EmptyState icon={Bell} title={t("emptyTitle")} description={t("emptyDescription")} />
       )}
-      {rows.length > 0 && (
+      {shownRows.length > 0 && (
         <ul className="space-y-2">
-          {rows.map((notification) => {
-            const isOpen = openId === notification.id;
+          {shownRows.map((notification) => {
+            const isOpen = openRow?.id === notification.id;
+            // A row put back by `withOpenRow` keeps its old `read_at`, but has been read.
+            const isUnread = notification.read_at === null && rows.includes(notification);
             return (
               <li key={notification.id}>
                 <Card>
@@ -175,7 +175,7 @@ export function NotificationInbox() {
                       aria-expanded={isOpen}
                       className="flex w-full flex-col gap-1 p-4 text-start"
                       onClick={() => {
-                        setOpenId(isOpen ? null : notification.id);
+                        setOpenRow(isOpen ? null : notification);
                         if (!isOpen) markRead(notification);
                       }}
                     >
@@ -183,7 +183,7 @@ export function NotificationInbox() {
                         <span className="text-sm font-medium text-foreground">
                           {notification.title}
                         </span>
-                        {notification.read_at === null && (
+                        {isUnread && (
                           <Badge variant="primary" size="sm">
                             {t("unreadBadge")}
                           </Badge>
@@ -227,7 +227,10 @@ export function NotificationInbox() {
             variant="outline"
             size="sm"
             disabled={!stack.hasPrevious}
-            onClick={stack.goPrevious}
+            onClick={() => {
+              setOpenRow(null);
+              stack.goPrevious();
+            }}
           >
             {tCommon("previous")}
           </Button>
@@ -236,6 +239,7 @@ export function NotificationInbox() {
             size="sm"
             disabled={!nextCursor}
             onClick={() => {
+              setOpenRow(null);
               if (nextCursor) stack.goNext(nextCursor);
             }}
           >

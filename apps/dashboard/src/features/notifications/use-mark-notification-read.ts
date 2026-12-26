@@ -12,12 +12,10 @@ import { inboxListKey, UNREAD_COUNT_KEY } from "./notification-query-keys";
  * call fails (L33), so opening it again retries, and stays held after a success so a re-render
  * or a second open never repeats a call that already worked.
  *
- * On success the row's `read_at` is patched in every cached inbox page, and only the unread
- * count refetches: refetching the list under the Unread filter would drop the row just opened.
- * A list request already under way is cancelled, as its older answer would undo the patch;
- * `onRead` is told, so the caller can read the list again.
+ * On success the row's `read_at` is patched in every cached inbox page and the unread count is
+ * read again; the inbox re-reads its list on each new count.
  */
-export function useMarkNotificationRead(onRead: (listInterrupted: boolean) => void) {
+export function useMarkNotificationRead() {
   const queryClient = useQueryClient();
   const attempted = useRef(new Set<string>());
 
@@ -30,9 +28,7 @@ export function useMarkNotificationRead(onRead: (listInterrupted: boolean) => vo
         throw error;
       }
     },
-    onSuccess: async ({ read_at }, id) => {
-      const listInterrupted = queryClient.isFetching({ queryKey: inboxListKey() }) > 0;
-      await queryClient.cancelQueries({ queryKey: inboxListKey() });
+    onSuccess: ({ read_at }, id) => {
       // An empty params object partially matches every page's key, so all filters and cursors.
       queryClient.setQueriesData<Page<NotificationRecord>>(
         { queryKey: inboxListKey() },
@@ -42,7 +38,6 @@ export function useMarkNotificationRead(onRead: (listInterrupted: boolean) => vo
             items: page.items.map((row) => (row.id === id ? { ...row, read_at } : row)),
           },
       );
-      onRead(listInterrupted);
       void queryClient.invalidateQueries({ queryKey: UNREAD_COUNT_KEY });
     },
   });

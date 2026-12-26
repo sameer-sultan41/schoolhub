@@ -376,7 +376,7 @@ Built with the parent portal's backend (PR 1 of [`docs/superpowers/plans/2026-11
 | ---- | ----- |
 | Bell | The staff header's bell (`src/app/(app)/shell/partials/topbar/notification-bell.tsx`) links to `/notifications` and shows `:unread-count`, "99+" above 99. It is absent, and asks for nothing, without `platform.notification.view` |
 | Inbox | `/notifications` renders the same `NotificationInbox` as the portal (`src/features/notifications/`): opening a row marks it read, Mark all read stops at the newest row on screen |
-| Freshness | The count is read again every 5 minutes while the tab is visible, when the viewer returns to the tab, when the inbox opens and after a read. An open inbox re-reads its list when the count shows an arrival, but waits while a row is open under the Unread filter. The SSE stream that would push it is not built |
+| Freshness | The count is read again every 5 minutes while the tab is visible, when the viewer returns to the tab, when the inbox opens and after a read. An open inbox re-reads its list with every new count, and keeps the row being read on screen even when the Unread filter no longer returns it. The SSE stream that would push it is not built |
 | Tests | Jest beside the bell and the inbox; mocked journey `e2e/tests/dashboard/staff-shell.spec.ts` |
 
 ### Built (parent portal PR B)
