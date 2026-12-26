@@ -10,8 +10,12 @@ either this file or `project-status.md`.
 
 ## Deliberately NOT done
 
+- **Student and staff actions that read the row before locking it** (found reviewing #275, which fixed staff `:exit`; lessons L203 and L217).
+  - **Audit `before`.** Staff `:invite` (`staff_management/staff/viewset.py`) and student `:withdraw` (`student_management/views.py`) serialize it before their service locks the row, so an edit committed in between is logged as part of the action.
+  - **Record scope.** Staff `DELETE` locks the row but does not check the caller's scope again, so a staff member moved to another campus at that moment is still deleted.
+  - **Contract.** Student `DELETE` can answer 409 while another module has a claim on the student, and the OpenAPI contract does not declare it.
 - **Library, what the catalogue (PR A) and the plan leave out** ([ADR-0045](decisions/0045-library-fines-and-clearance.md), plan `docs/superpowers/plans/2026-12-22-library.md`).
-  - **`book_copies.supplier_id`.** The entity spec has it, but the `suppliers` table belongs to inventory-assets and does not exist. Add the nullable foreign key in a library migration once that table is on `main`.
+  - **`book_copies.supplier_id`.** The entity spec has it, and the `suppliers` table (inventory-assets) is now on `main`, but the column is not built. Add the nullable foreign key in a library migration.
   - **An invoice for a single fine.** A fine posted to finance is billed on the student's next invoice run, and invoice generation reads only active enrolments. A student who leaves first is never billed for it. This needs a finance feature that invoices one fine.
   - **Loan notices by push and SMS.** The module doc planned them, but neither adapter exists. `library.book-issued`, `library.due-reminder`, `library.overdue-fine` and `library.fine-posted` go in-app and by email; add the channels when the adapters ship.
   - **Campus deletion does not look at library copies.** Deleting a campus is a soft delete, so its copies keep pointing at it. School-organization needs a check it can ask other modules to answer.
@@ -3160,10 +3164,6 @@ Decided in the plan (`docs/superpowers/plans/2026-12-25-transport.md`), none of 
 - **Turning a stock request into a purchase order.** The store keeper drafts the order by hand.
 - **Barcodes.** Asset labels will carry a QR code only.
 - **Printed handover and receipt slips.** The assignment and receipt records hold the same facts.
-- **One sentence in the exit code to correct.** The docstring of `clearance_blockers`
-  (`staff_management/staff/services/exit.py`) says library registers a check and assets have none.
-  The file is a copy of library's, kept identical so both stacks merge cleanly. Whichever stack
-  merges second corrects it.
 - **More than one document per asset.** An asset holds one photo.
 - **Who reported a fault.** The maintenance API returns the reporter's id and no name, so the screen
   shows the description alone.

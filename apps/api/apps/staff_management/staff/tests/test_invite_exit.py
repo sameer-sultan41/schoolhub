@@ -7,12 +7,15 @@ zero call sites anywhere in the codebase).
 from __future__ import annotations
 
 import datetime
+from collections.abc import Callable
+from unittest import mock
 
 from rest_framework import status
 from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.school_organization.tests.factories import (
+    CampusFactory,
     ClassFactory,
     SectionFactory,
     UserFactory,
@@ -308,6 +311,59 @@ class ExitTests(StaffManagementAPITestCase):
         second = self.client.post(exit_url, payload, format="json")
 
         self.assertEqual(second.status_code, status.HTTP_409_CONFLICT)
+
+    def _exit_after(self, staff: Staff, change: Callable[[], object]):
+        """`:exit`, with `change` made after the view loads the row and before it locks it."""
+
+        def change_then_execute(*, execute, **_):
+            change()
+            return execute()
+
+        with mock.patch(
+            "apps.staff_management.staff.viewset.replay_or_execute", change_then_execute
+        ):
+            return self.client.post(
+                f"/api/v1/staff/{staff.pk}:exit",
+                {"exit_date": "2026-06-01", "exit_reason": "Resigned."},
+                format="json",
+            )
+
+    def test_exit_audits_the_row_as_it_was_when_locked(self) -> None:
+        self.allow("staff.staff.delete", "staff.staff.view")
+        with tenant_context(self.tenant.id):
+            staff = StaffFactory(tenant=self.tenant, campus=self.campus, last_name="Old")
+
+        response = self._exit_after(
+            staff, lambda: Staff.objects.filter(pk=staff.pk).update(last_name="New")
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.content)
+        with tenant_context(self.tenant.id):
+            entry = AuditLog.objects.get(resource_id=staff.pk, action="exit")
+        self.assertEqual(entry.before["last_name"], "New")
+        self.assertEqual(entry.before["employment_status"], "active")
+        self.assertEqual(entry.after["employment_status"], "resigned")
+
+    def test_exit_of_staff_moved_out_of_reach_meanwhile_is_404(self) -> None:
+        grant(
+            self.user,
+            "staff.staff.delete",
+            "staff.staff.view",
+            scope=RecordScope.CAMPUS,
+            scope_ref=self.campus.pk,
+        )
+        with tenant_context(self.tenant.id):
+            other_campus = CampusFactory(tenant=self.tenant)
+            staff = StaffFactory(tenant=self.tenant, campus=self.campus)
+
+        response = self._exit_after(
+            staff, lambda: Staff.objects.filter(pk=staff.pk).update(campus=other_campus)
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND, response.content)
+        with tenant_context(self.tenant.id):
+            staff.refresh_from_db()
+        self.assertEqual(staff.employment_status, "active")
 
     def test_exit_is_blocked_while_the_sole_class_teacher_of_a_section(self) -> None:
         self.allow("staff.staff.delete", "staff.staff.view")
