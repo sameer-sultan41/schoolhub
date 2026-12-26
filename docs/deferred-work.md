@@ -15,6 +15,10 @@ either this file or `project-status.md`.
   - **`:approve` and `:reject` take no lock.** Two people deciding at the same moment both read `requested` and both get 200, and the later write wins, so an approval can be replaced by a rejection.
   - **`:complete` reads the audit `before` and checks the caller's scope ahead of the lock in `complete_transfer`**, so a change committed in between is logged as part of the completion, and the scope is not checked again.
 - **Student `:change-section` takes no lock.** It serializes the audit `before` and saves without locking the student or the enrollment, so a change committed in between is logged as part of it.
+- **`/student-transfers` is empty for families.** It reads with `students.student.view`, which parents and
+  students hold, but `StudentTransfer` does not say what `own` means, so their list is always empty. No
+  screen shows it and the module doc promises families nothing here. Add the hook if a family should
+  follow a transfer.
 - **Library, what the catalogue (PR A) and the plan leave out** ([ADR-0045](decisions/0045-library-fines-and-clearance.md), plan `docs/superpowers/plans/2026-12-22-library.md`).
   - **`book_copies.supplier_id`.** The entity spec has it, and the `suppliers` table (inventory-assets) is now on `main`, but the column is not built. Add the nullable foreign key in a library migration.
   - **An invoice for a single fine.** A fine posted to finance is billed on the student's next invoice run, and invoice generation reads only active enrolments. A student who leaves first is never billed for it. This needs a finance feature that invoices one fine.
