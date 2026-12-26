@@ -473,6 +473,9 @@ SPECTACULAR_SETTINGS = {
         "StudentTransferStatusEnum": "apps.student_management.models.TransferStatus",
         # A guardian's or student's portal account state (ADR-0033), on both serializers.
         "PortalStatusEnum": "apps.student_management.portal_accounts.services.PortalStatus",
+        "StudentImportModeEnum": "apps.student_management.student_imports.serializers.ImportMode",
+        # Pinned to the name it had before the import added a second `mode`.
+        "ModeEnum": "apps.admissions.models.InterviewMode",
         # Same reasoning for examinations, which adds three more `status`/type
         # sets. Registered as each module PR ships the enum, not all at once —
         # an override pointing at a symbol that does not exist yet fails schema
@@ -670,6 +673,7 @@ CELERY_TASK_ROUTES = {
     # that module. Bulk, non-urgent background work routes to "bulk" for now.
     "apps.academics.tasks.*": {"queue": "bulk"},
     "apps.student_management.tasks.*": {"queue": "bulk"},
+    "apps.student_management.student_imports.tasks.*": {"queue": "bulk"},
     "apps.staff_management.tasks.*": {"queue": "bulk"},
     "apps.inventory_assets.tasks.*": {"queue": "bulk"},
     # Not "bulk": §2 measures this module by whether a guardian hears about an

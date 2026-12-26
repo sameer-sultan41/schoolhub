@@ -13,6 +13,11 @@ import uuid
 from celery import shared_task
 
 from apps.school_organization.services import campuses_by_code
+
+# Celery discovers tasks only in this module.
+from apps.student_management.student_imports.tasks import (
+    check_student_import_task as check_student_import_task,
+)
 from core.imports.tabular import parse_rows
 from core.jobs.models import BackgroundJob
 from core.jobs.services import (

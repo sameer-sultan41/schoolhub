@@ -65,6 +65,7 @@ CREATEROLE
 criticals
 cutover
 dataloaders
+datavalidation
 datname
 dblink
 dbname
@@ -470,3 +471,4 @@ austen
 recased
 tenantsettings
 sheetnames
+ufffd

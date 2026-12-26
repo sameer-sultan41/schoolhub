@@ -14,6 +14,7 @@ level deep anyway.
 from django.urls import path
 from rest_framework.routers import SimpleRouter
 
+from apps.student_management.student_imports.urls import urlpatterns as student_import_urls
 from apps.student_management.views import (
     EmergencyContactLinkViewSet,
     GuardianViewSet,
@@ -23,7 +24,6 @@ from apps.student_management.views import (
     StudentExportViewSet,
     StudentGuardianLinkViewSet,
     StudentGuardianViewSet,
-    StudentImportViewSet,
     StudentTransferViewSet,
     StudentViewSet,
 )
@@ -111,11 +111,7 @@ urlpatterns = [
         StudentTransferViewSet.as_view({"post": "complete"}),
         name="student-transfers-complete",
     ),
-    path(
-        "student-imports",
-        StudentImportViewSet.as_view({"post": "create"}),
-        name="student-imports",
-    ),
+    *student_import_urls,
     path(
         "student-exports",
         StudentExportViewSet.as_view({"post": "create"}),
