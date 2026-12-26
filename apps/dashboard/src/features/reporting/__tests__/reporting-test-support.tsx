@@ -1,5 +1,5 @@
 import type { PermissionKey } from "@schoolhub/types";
-import { screen } from "@testing-library/react";
+import { act, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { ReportExportsProvider } from "@/components/reports/report-exports-provider";
@@ -88,6 +88,17 @@ export function exportJob(status: JobStatus): BackgroundJobRecord {
         : null,
     error: null,
   };
+}
+
+/** Presses the browser's Back, from the last `history.pushState`. */
+export async function goBack() {
+  await act(async () => {
+    const isBack = new Promise((resolve) => {
+      window.addEventListener("popstate", resolve, { once: true });
+    });
+    window.history.back();
+    await isBack;
+  });
 }
 
 /** The runner as its page renders it: keyed by the report, inside the layout's exports. */

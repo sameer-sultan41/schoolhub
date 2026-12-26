@@ -8,7 +8,7 @@ import {
   SCHEDULE_ID,
   scheduleRun,
 } from "@/services/modules/reporting/schedules/__tests__/schedules-fixtures";
-import { mocked, numberedPage } from "@/test-fixtures/list-screen";
+import { mocked, numberedPage, pick } from "@/test-fixtures/list-screen";
 import { refetchAll, renderWithClient, renderWithProviders } from "@/test-utils";
 import { asUser, refusal, SCHEDULER, stubReporting } from "./reporting-test-support";
 
@@ -25,6 +25,7 @@ jest.mock("@/services", () =>
 
 const fetchSchedule = mocked(Services.reportSchedules.fetchSchedule);
 const fetchRunPage = mocked(Services.reportSchedules.fetchRunPage);
+const updateSchedule = mocked(Services.reportSchedules.updateSchedule);
 const deleteSchedule = mocked(Services.reportSchedules.deleteSchedule);
 
 const router = () =>
@@ -61,13 +62,20 @@ describe("SchedulePage", () => {
   });
 
   it("does not call a run finished when nobody received it", async () => {
-    const [, skipped] = scheduleRun().deliveries;
     fetchRunPage.mockResolvedValue(
-      numberedPage([scheduleRun({ deliveries: skipped ? [skipped] : [] })]),
+      numberedPage([
+        scheduleRun({
+          status: "skipped",
+          reason: "nobody_received",
+          deliveries: scheduleRun().deliveries.slice(1),
+        }),
+      ]),
     );
     renderPage();
 
-    expect(await screen.findByText("Finished, nobody received it")).toBeInTheDocument();
+    expect(await screen.findByText("It was sent to none of its recipients.")).toBeInTheDocument();
+    expect(screen.getByText("Not sent")).toBeInTheDocument();
+    expect(screen.queryByText(/Finished/)).not.toBeInTheDocument();
   });
 
   it("gives the reason of a failed run", async () => {
@@ -89,11 +97,34 @@ describe("SchedulePage", () => {
     );
     renderPage();
 
-    expect(await screen.findByText("Nothing is sent until you resume it.")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Paused because its owner's account is not active."),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Paused")).toBeInTheDocument();
+    expect(screen.getByText("Nothing is sent until you resume it.")).toBeInTheDocument();
     expect(screen.getByText("Ayesha Khan")).toBeInTheDocument();
     expect(screen.getByText("Role: Principal")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Resume" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Pause" })).not.toBeInTheDocument();
+  });
+
+  it("an edit leaves alone what changed after the form was opened", async () => {
+    updateSchedule.mockResolvedValue(reportSchedule());
+    const { queryClient } = renderWithClient(<SchedulePage scheduleId={SCHEDULE_ID} />);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Edit" }));
+    fetchSchedule.mockResolvedValue(reportSchedule({ frequency: "daily" }));
+    await refetchAll(queryClient);
+
+    await waitFor(() => {
+      expect(screen.getByRole("combobox", { name: "File" })).toHaveTextContent("PDF");
+    });
+    await pick(user, "File", "CSV");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => {
+      expect(updateSchedule).toHaveBeenCalledWith(SCHEDULE_ID, { format: "csv" });
+    });
   });
 
   it("goes back to the list once deleted", async () => {

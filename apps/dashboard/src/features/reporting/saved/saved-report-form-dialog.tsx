@@ -26,7 +26,7 @@ import {
   createSavedReportFormSchema,
   type SavedReportFormValues,
 } from "@/services/modules/reporting/saved-reports/saved-reports.schema";
-import { SAVED_REPORTING_QUERY_MODULE } from "@/services/shared/reporting-list";
+import { isEmptyUpdate, SAVED_REPORTING_QUERY_MODULE } from "@/services/shared/reporting-list";
 import { SharingFields } from "./sharing-fields";
 
 /** The report as it is on screen, to save for the first time. */
@@ -77,19 +77,25 @@ export function SavedReportFormDialog({ report, record, onClose }: SavedReportFo
 
   const { handleSubmit, formError, isPending } = useFormDialogSubmit({
     form,
-    mutationFn: (values: SavedReportFormValues) =>
-      record
-        ? Services.savedReports.updateSavedReport(record.id, buildSavedReportUpdate(values, record))
-        : Services.savedReports.createSavedReport({
-            ...buildSavedReportFields(values),
-            report_key: report.key,
-            config: report.config,
-          }),
+    mutationFn: async (values: SavedReportFormValues) => {
+      if (!record) {
+        return Services.savedReports.createSavedReport({
+          ...buildSavedReportFields(values),
+          report_key: report.key,
+          config: report.config,
+        });
+      }
+      const update = buildSavedReportUpdate(values, record);
+      return isEmptyUpdate(update)
+        ? null
+        : Services.savedReports.updateSavedReport(record.id, update);
+    },
     networkMode: "always",
     knownFields: SAVED_REPORT_ERROR_FIELDS,
-    onSuccess: ({ name }) => {
+    onSuccess: (saved) => {
+      if (saved === null) return;
       invalidate();
-      toast.success(t("form.done", { name }));
+      toast.success(t("form.done", { name: saved.name }));
     },
     close: onClose,
     fallbackMessage: tCommon("submitFailed"),

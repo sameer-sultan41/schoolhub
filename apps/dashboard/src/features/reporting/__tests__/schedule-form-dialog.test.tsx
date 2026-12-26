@@ -1,3 +1,4 @@
+import { onlineManager } from "@tanstack/react-query";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
@@ -62,6 +63,10 @@ describe("ScheduleFormDialog", () => {
     });
   });
 
+  afterEach(() => {
+    onlineManager.setOnline(true);
+  });
+
   it("double submit creates one schedule", async () => {
     let answer: (value: ReportScheduleRecord) => void = () => undefined;
     createSchedule.mockReturnValue(
@@ -94,6 +99,32 @@ describe("ScheduleFormDialog", () => {
 
     expect(await screen.findByText("Choose a quarter hour, such as 07:30.")).toBeInTheDocument();
     expect(createSchedule).not.toHaveBeenCalled();
+  });
+
+  it("names the school's time zone, not the one the schedule was last planned in", async () => {
+    renderForm({ schedule: reportSchedule({ timezone: "Europe/London" }) });
+
+    expect(await screen.findByLabelText("Time at the school (Asia/Karachi)")).toBeInTheDocument();
+  });
+
+  it("names the schedule's time zone to someone who cannot read the school's", async () => {
+    asUser(SCHEDULER.filter((key) => key !== "school.settings.view"));
+    renderForm({ schedule: reportSchedule({ timezone: "Europe/London" }) });
+
+    expect(await screen.findByLabelText("Time at the school (Europe/London)")).toBeInTheDocument();
+  });
+
+  it("says that a report with chosen dates sends the same dates every time", () => {
+    const period = { name: "custom", start_date: "2026-11-01", end_date: "2026-11-30" } as const;
+    renderForm({ savedReport: savedReport({ config: { filters: {}, period } }) });
+
+    expect(screen.getByText(/This report has fixed dates/)).toBeInTheDocument();
+  });
+
+  it("does not speak of fixed dates for a named period", () => {
+    renderForm();
+
+    expect(screen.queryByText(/This report has fixed dates/)).not.toBeInTheDocument();
   });
 
   it("says what happens to the 31st in a shorter month", async () => {
@@ -137,6 +168,34 @@ describe("ScheduleFormDialog", () => {
     expect(screen.queryByText(/as many active report schedules/)).not.toBeInTheDocument();
     expect(screen.getByText("Ayesha Khan")).toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("keeps what was typed when it is saved offline, and says so at once", async () => {
+    createSchedule.mockRejectedValue(refusal(0, "network_error"));
+    const user = renderForm();
+    await fill(user);
+    onlineManager.setOnline(false);
+
+    await user.click(save());
+
+    expect(await screen.findByText(/We could not reach the server/)).toBeInTheDocument();
+    expect(screen.getByText("Ayesha Khan")).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "File" })).toHaveTextContent("PDF");
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("closes without a request when the same people are only listed in another order", async () => {
+    const user = renderForm({ schedule: reportSchedule() });
+    await user.click(screen.getByRole("button", { name: "Remove Ayesha Khan" }));
+    await user.click(screen.getByRole("button", { name: "Add a person or role" }));
+    await user.click(await screen.findByRole("button", { name: /^Ayesha Khan/ }));
+
+    await user.click(save());
+
+    await waitFor(() => {
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
+    expect(updateSchedule).not.toHaveBeenCalled();
   });
 
   it("keeps a recipient that is no longer available, without showing its id", async () => {

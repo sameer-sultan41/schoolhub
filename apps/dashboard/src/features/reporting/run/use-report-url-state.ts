@@ -3,11 +3,16 @@
 import { useEffect, useMemo, useState } from "react";
 
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
-import { useUrlParams, type UrlParamUpdates } from "@/hooks/use-url-params";
+import { useUrlParams } from "@/hooks/use-url-params";
 import { LIST_URL_KEYS, SEARCH_DEBOUNCE_MS } from "@/lib/constants";
-import type { ReportDefinition } from "@/services";
+import type { CatalogFormValues, ReportDefinition } from "@/services";
 import { reportFormIssues } from "@/services/modules/reporting/catalog/catalog-helper";
-import { readUrl, toUrl } from "./report-url";
+import { readUrl, toUrl, urlUpdates } from "./report-url";
+
+/** Equal for values that make the same address. The unreadable fields count: `toUrl` leaves them
+ * out. */
+const keyOf = (definition: ReportDefinition, values: CatalogFormValues) =>
+  JSON.stringify([toUrl(definition, values), values.unreadable]);
 
 /**
  * A report's filters, period and comparison, kept in the address. `values` is what the form shows
@@ -19,10 +24,10 @@ export function useReportUrlState(definition: ReportDefinition) {
   const applied = useMemo(() => readUrl(definition, searchParams), [definition, searchParams]);
   const [values, setValues] = useState(applied);
 
-  const appliedKey = JSON.stringify(toUrl(definition, applied));
-  const valuesKey = JSON.stringify(toUrl(definition, values));
+  const appliedKey = keyOf(definition, applied);
+  const valuesKey = keyOf(definition, values);
   const settled = useDebouncedValue(values, SEARCH_DEBOUNCE_MS);
-  const settledKey = JSON.stringify(toUrl(definition, settled));
+  const settledKey = keyOf(definition, settled);
   // The address could not give such a date back, so it waits in the form until it is corrected.
   const hasInvalidDate = Object.values(reportFormIssues(definition, settled)).some(
     ({ code }) => code === "dateInvalid",
@@ -35,16 +40,14 @@ export function useReportUrlState(definition: ReportDefinition) {
     if (appliedKey !== settledKey) setValues(applied);
   }
 
-  // Depends only on the settled values: a change from outside must not be written over.
+  // False also just after a change from outside was taken in, which must not be written over.
+  const isSettled = settled === values;
   useEffect(() => {
-    if (hasInvalidDate) return;
-    const live = readUrl(definition, new URLSearchParams(window.location.search));
-    if (JSON.stringify(toUrl(definition, live)) === settledKey) return;
-    setParams({
-      ...(JSON.parse(settledKey) as UrlParamUpdates),
-      [LIST_URL_KEYS.page]: null,
-    });
-  }, [definition, hasInvalidDate, settledKey, setParams]);
+    if (!isSettled || hasInvalidDate) return;
+    const params = new URLSearchParams(window.location.search);
+    if (keyOf(definition, readUrl(definition, params)) === settledKey) return;
+    setParams({ ...urlUpdates(definition, settled, params), [LIST_URL_KEYS.page]: null });
+  }, [definition, hasInvalidDate, isSettled, settled, settledKey, setParams]);
 
   return { values, setValues, applied, isSettling: valuesKey !== appliedKey };
 }

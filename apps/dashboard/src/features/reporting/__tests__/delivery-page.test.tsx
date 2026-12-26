@@ -89,7 +89,8 @@ describe("DeliveryPage", () => {
     expect(mockDownloadFile).not.toHaveBeenCalled();
   });
 
-  it("offers no download to someone who may no longer export", async () => {
+  // The API answers `access_changed` by then; this is a delivery read just before.
+  it("offers no download when the export key went after the delivery was read", async () => {
     asUser(["reports.report.run", "school.settings.view"]);
     renderPage();
 

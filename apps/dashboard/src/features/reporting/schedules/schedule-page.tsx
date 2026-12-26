@@ -12,7 +12,7 @@ import { isReportRefusal, ReportLoadError } from "@/features/reporting/shared/re
 import { ReportLoading } from "@/features/reporting/shared/report-loading";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { queryKeys } from "@/lib/query-client";
-import { Services } from "@/services";
+import { Services, type ReportScheduleRecord } from "@/services";
 import { SCHEDULES_RESOURCE } from "@/services/modules/reporting/schedules/schedules-constant";
 import { SAVED_REPORTING_QUERY_MODULE } from "@/services/shared/reporting-list";
 import { RunsTable } from "./runs-table";
@@ -30,7 +30,11 @@ export function SchedulePage({ scheduleId }: { scheduleId: string }) {
   const labels = useScheduleLabels();
   const router = useRouter();
   const { data: user } = useCurrentUser();
-  const [action, setAction] = useState<ScheduleAction | null>(null);
+  // With the schedule as it was on opening: an edit must not be compared with a later read.
+  const [target, setTarget] = useState<{
+    action: ScheduleAction;
+    schedule: ReportScheduleRecord;
+  } | null>(null);
   const [isDeleted, setIsDeleted] = useState(false);
   const query = useQuery({
     queryKey: queryKeys.detail(SAVED_REPORTING_QUERY_MODULE, SCHEDULES_RESOURCE, scheduleId),
@@ -71,12 +75,11 @@ export function SchedulePage({ scheduleId }: { scheduleId: string }) {
         )}
         <ScheduleFacts schedule={schedule} />
         <RunsTable schedule={schedule} />
-        {action !== null && (
+        {target !== null && (
           <ScheduleDialog
-            action={action}
-            schedule={schedule}
+            {...target}
             onClose={() => {
-              setAction(null);
+              setTarget(null);
             }}
             onDeleted={() => {
               setIsDeleted(true);
@@ -98,7 +101,7 @@ export function SchedulePage({ scheduleId }: { scheduleId: string }) {
           }
           description={schedule && labels.timing(schedule)}
         />
-        {can && (
+        {schedule && can && (
           <ToolbarActions>
             {ACTIONS.filter((name) => can[name]).map((name) => (
               <Button
@@ -106,7 +109,7 @@ export function SchedulePage({ scheduleId }: { scheduleId: string }) {
                 key={name === "resume" ? "pause" : name}
                 variant={name === "delete" ? "destructive" : "outline"}
                 onClick={() => {
-                  setAction(name);
+                  setTarget({ action: name, schedule });
                 }}
               >
                 {t(`actions.${name}`)}

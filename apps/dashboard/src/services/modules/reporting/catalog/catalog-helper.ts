@@ -52,7 +52,10 @@ function fitsFilter(filter: ReportFilterDefinition, value: string): boolean {
 
 /** Where the form's values are read from, by name: the address, say. */
 export interface ReportValuesSource {
+  /** Every filter it names, the report's own or not. */
+  filterNames: readonly string[];
   filter: (name: string) => string | null;
+  /** `null` when it does not say, which is the usual period. A blank name says there is none. */
   period: (part: keyof ReportPeriodValues) => string | null;
   compare: string | null;
 }
@@ -63,9 +66,11 @@ const PERIOD_DAYS: Record<ReportDefinition["period"], readonly ("from" | "to" | 
   as_of: ["date"],
   none: [],
 };
+const PERIOD_PARTS: readonly (keyof ReportPeriodValues)[] = ["name", "from", "to", "date"];
 
 /** The form's values from an untrusted source. A value the report cannot take is blank, and its
- * field is named in `unreadable`; a missing one is only blank. */
+ * field is named in `unreadable`; a missing one is only blank. So is a filter, period or comparison
+ * the report does not have: without it the report would show more. */
 export function readReportFormValues(
   definition: ReportDefinition,
   source: ReportValuesSource,
@@ -78,11 +83,20 @@ export function readReportFormValues(
     if (fitsFilter(filter, value)) filters[filter.name] = value;
     else unreadable.push(reportFilterField(filter.name));
   }
+  const declared = new Set(definition.filters.map(({ name }) => name));
+  for (const name of source.filterNames) {
+    if (!declared.has(name) && source.filter(name)?.trim()) {
+      unreadable.push(reportFilterField(name));
+    }
+  }
 
-  const sentName = source.period("name") ?? "";
+  const sentName = source.period("name");
   const name = REPORT_PERIOD_NAMES[definition.period].find((known) => known === sentName);
   const days = { from: "", to: "", date: "" };
-  let isPeriodRead = definition.period === "none" || sentName === "" || name !== undefined;
+  let isPeriodRead =
+    definition.period === "none"
+      ? PERIOD_PARTS.every((part) => !source.period(part))
+      : sentName === null || name !== undefined;
   for (const part of PERIOD_DAYS[definition.period]) {
     const value = source.period(part) ?? "";
     if (isIsoDate(value)) days[part] = value;
@@ -90,8 +104,9 @@ export function readReportFormValues(
   }
   if (!isPeriodRead) unreadable.push(REPORT_PERIOD_FIELD);
 
-  const sentCompare = definition.compare_on === null ? "" : (source.compare ?? "");
-  const compare = REPORT_COMPARISONS.find((known) => known === sentCompare) ?? "";
+  const sentCompare = source.compare ?? "";
+  const comparisons = definition.compare_on === null ? [] : REPORT_COMPARISONS;
+  const compare = comparisons.find((known) => known === sentCompare) ?? "";
   if (compare !== sentCompare) unreadable.push(REPORT_COMPARE_FIELD);
 
   return {
@@ -100,6 +115,23 @@ export function readReportFormValues(
     compare,
     unreadable,
   };
+}
+
+/** The fields the report's form has a control for. */
+function reportFormFields(definition: ReportDefinition): Set<string> {
+  const fields = new Set(definition.filters.map(({ name }) => reportFilterField(name)));
+  if (definition.period !== "none") fields.add(REPORT_PERIOD_FIELD);
+  if (definition.compare_on !== null) fields.add(REPORT_COMPARE_FIELD);
+  return fields;
+}
+
+/** The unreadable fields the report does not have, so no control can show or clear them. */
+export function staleReportFields(
+  definition: ReportDefinition,
+  { unreadable }: CatalogFormValues,
+): string[] {
+  const fields = reportFormFields(definition);
+  return unreadable.filter((field) => !fields.has(field));
 }
 
 function decimalIssue(filter: ReportFilterDefinition, value: string): ReportFormIssue | null {
@@ -205,11 +237,7 @@ export function reportFieldErrors(
 ): Record<string, string> {
   if (!(error instanceof ApiError)) return {};
   if (error.code === "no_matching_term") return { [REPORT_PERIOD_FIELD]: noTerm };
-  const known = new Set([
-    REPORT_PERIOD_FIELD,
-    REPORT_COMPARE_FIELD,
-    ...definition.filters.map(({ name }) => reportFilterField(name)),
-  ]);
+  const known = reportFormFields(definition);
   return Object.fromEntries(
     Object.entries(error.fieldErrors()).filter(([field]) => known.has(field)),
   );

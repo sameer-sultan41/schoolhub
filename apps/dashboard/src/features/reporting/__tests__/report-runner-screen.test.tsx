@@ -17,6 +17,7 @@ import {
   fetchFilterOptions,
   fetchReport,
   findReportTable,
+  goBack,
   refusal,
   renderRunner,
   Runner,
@@ -39,6 +40,7 @@ jest.mock("@/services", () =>
 const PAGE = "/reports/fees.collection-by-method";
 const DEFAULT_CONFIG = { filters: {}, period: { name: "this_month" } };
 const UNREADABLE = "The link's value could not be read. Choose one.";
+const STALE = "The report has changed since this link was made";
 
 describe("ReportRunnerScreen", () => {
   beforeEach(() => {
@@ -105,6 +107,7 @@ describe("ReportRunnerScreen", () => {
     it.each([
       ["f_campus=x", () => screen.getByRole("button", { name: "Choose: Campus" })],
       ["period=someday", () => screen.getByRole("combobox", { name: "Period" })],
+      ["period=", () => screen.getByRole("combobox", { name: "Period" })],
       ["period=custom&from=2026-12-01&to=nope", () => screen.getByLabelText("To")],
       ["compare=x", () => screen.getByRole("combobox", { name: "Compare with" })],
     ])("stops the report and says so on its own field: %s", async (query, control) => {
@@ -160,6 +163,80 @@ describe("ReportRunnerScreen", () => {
       expect(window.location.search).toBe("");
       expect(runReport).toHaveBeenCalledWith("fees.collection-by-method", DEFAULT_CONFIG);
     });
+  });
+
+  describe("a setting in the address that the report no longer has", () => {
+    it.each([
+      ["f_section=x", byMethod(), DEFAULT_CONFIG],
+      ["compare=previous_year", byMethod({ compare_on: null }), DEFAULT_CONFIG],
+      ["period=last_month", byMethod({ period: "none" }), { filters: {} }],
+    ])("stops the report until it is removed: %s", async (query, definition, config) => {
+      stubReport(definition);
+      setUrl(`${PAGE}?${query}`);
+      const user = renderRunner();
+
+      expect(await screen.findByText(STALE)).toBeInTheDocument();
+      expect(screen.queryByText("The report hasn't run")).not.toBeInTheDocument();
+      expect(runReport).not.toHaveBeenCalled();
+
+      await user.click(screen.getByRole("button", { name: "Remove the old setting" }));
+
+      expect(document.body).not.toHaveFocus();
+      await findReportTable();
+      expect(screen.queryByText(STALE)).not.toBeInTheDocument();
+      expect(window.location.search).toBe("");
+      expect(runReport).toHaveBeenCalledTimes(1);
+      expect(runReport).toHaveBeenCalledWith("fees.collection-by-method", config);
+    });
+
+    it("still stops the report after another field changes", async () => {
+      setUrl(`${PAGE}?f_section=x`);
+      const user = renderRunner();
+      await screen.findByText(STALE);
+
+      await pick(user, "Period", "Last month");
+
+      await waitFor(() => {
+        expect(urlParam("period")).toBe("last_month");
+      });
+      expect(urlParam("f_section")).toBe("x");
+      expect(screen.getByText(STALE)).toBeInTheDocument();
+      expect(runReport).not.toHaveBeenCalled();
+    });
+
+    it("keeps a mistake of the report's own fields when it is removed", async () => {
+      setUrl(`${PAGE}?f_section=x&f_campus=x`);
+      const user = renderRunner();
+
+      await user.click(await screen.findByRole("button", { name: "Remove the old setting" }));
+
+      await waitFor(() => {
+        expect(window.location.search).toBe("?f_campus=x");
+      });
+      expect(screen.getByText("The report hasn't run")).toBeInTheDocument();
+      expect(runReport).not.toHaveBeenCalled();
+    });
+
+    it("stops the report again when Back returns to it", async () => {
+      setUrl(`${PAGE}?f_section=x`);
+      window.history.pushState(null, "", PAGE);
+      renderRunner();
+      await findReportTable();
+
+      await goBack();
+
+      expect(screen.getByText(STALE)).toBeInTheDocument();
+      expect(screen.queryByRole("table")).not.toBeInTheDocument();
+      expect(runReport).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it("passes over a key of the address that is not the report's", async () => {
+    setUrl(`${PAGE}?utm_source=mail&section=x`);
+    renderRunner();
+
+    expect(await findReportTable()).toBeInTheDocument();
+    expect(runReport).toHaveBeenCalledWith("fees.collection-by-method", DEFAULT_CONFIG);
   });
 
   describe("custom dates", () => {

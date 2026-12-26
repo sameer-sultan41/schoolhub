@@ -120,11 +120,12 @@ class RecipientAccessTests(SendingTestCase):
         self.sweep(at(10, 7))
 
         self.assertEqual(self.told(DELIVERED), [])
-        self.assert_run(schedule, "succeeded")
+        self.assertEqual(self.told(FAILED), [])
+        self.assert_run(schedule, "skipped", "nobody_received")
         (run,) = self.client.get(f"{SCHEDULES}/{schedule['id']}/runs").json()["data"]
         (shown,) = run["deliveries"]
         self.assertEqual((shown["status"], shown["reason"]), ("skipped", "no_access"))
-        self.assertIsNone(run["reason"])
+        self.assertEqual((run["status"], run["reason"]), ("skipped", "nobody_received"))
 
     def test_the_file_is_audited_with_its_filters_and_rows(self) -> None:
         self.register(build=named("One", "Two"))
@@ -361,6 +362,18 @@ class RetryTests(SendingTestCase):
         self.assert_delivery("skipped", "schedule_deleted")
         self.assertEqual(self.told(DELIVERED), [])
 
+    def test_a_failed_recipient_counts_before_a_skipped_one(self) -> None:
+        colleague, _ = self.staff(RUN)
+        refusal = DomainRuleViolation({"period": "Too long."})
+        self.register(build=mock.Mock(side_effect=refusal))
+        schedule = self.scheduled(self.user, colleague)
+
+        self.sweep(at(10, 7))
+
+        self.assert_delivery("skipped", "no_access", user=colleague)
+        self.assert_run(schedule, "failed", "delivery_failed")
+        self.assertEqual(self.told(FAILED), [self.user.pk])
+
     def test_a_run_left_open_is_closed_by_the_next_sweep(self) -> None:
         schedule = self._queued()
         with tenant_context(self.tenant.id):
@@ -377,8 +390,9 @@ class RetryTests(SendingTestCase):
 
     def _assert_given_up(self, schedule: dict[str, Any]) -> None:
         self.assert_delivery("skipped", "too_late")
-        self.assert_run(schedule, "succeeded")
+        self.assert_run(schedule, "skipped", "nobody_received")
         self.assertEqual(self.told(DELIVERED), [])
+        self.assertEqual(self.told(FAILED), [])
         self.presigner.put.assert_not_called()
 
     def test_a_delivery_is_sent_for_a_day_and_then_given_up(self) -> None:

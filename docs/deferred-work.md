@@ -3371,8 +3371,9 @@ What the module leaves out. The first items were decided in the plan (`docs/supe
   fix it for all of them.
 - **A refused filter always reads as the recipient's own limit.** A scheduled delivery whose filter
   is refused is `skipped` with `filter_out_of_reach`. That is also what every recipient gets when the
-  campus itself was deleted between the sweep and the build, and the run then closes as `succeeded`.
-  Checking the filter again as the schedule's owner would tell the two apart.
+  campus itself was deleted between the sweep and the build, and the run then closes as
+  `skipped` with `nobody_received`. Checking the filter again as the schedule's owner would tell the
+  two apart.
 - **A scheduled file does not notice a change of someone's sections.** The download compares record
   scopes, and an `assigned` scope names no sections, so a teacher moved to other sections can still
   fetch the old file for its 30 days. Storing the sections with the delivery would close it.
@@ -3393,8 +3394,9 @@ What the module leaves out. The first items were decided in the plan (`docs/supe
   there are, so the page cannot turn Export PDF off above 2,000 rows as the older report screens
   do; the job fails instead. A row count in the run's answer would allow it.
 - **A saved report's filters cannot be changed.** The dashboard changes only its name and sharing, so
-  other filters mean saving a new report and scheduling that one. The API already takes a new
-  `config`; an "Update the saved report" action on the report page would use it.
+  other filters mean saving a new report, making a new schedule with its recipients chosen again,
+  and deleting the old schedule and then the old report. The API already takes a new `config`; an
+  "Update the saved report" action on the report page would use it.
 - **A schedule's recipients are counted only by the API.** The form states the limit of 50 people but
   cannot say how many a role holds, so a list that is too long is refused on saving. A people count
   in `/report-schedules/recipient-options` would let the form show the total.

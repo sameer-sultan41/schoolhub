@@ -1,3 +1,4 @@
+import { onlineManager } from "@tanstack/react-query";
 import { screen, waitFor, within } from "@testing-library/react";
 
 import { Services } from "@/services";
@@ -6,6 +7,7 @@ import { mocked } from "@/test-fixtures/list-screen";
 import {
   asUser,
   findReportTable,
+  refusal,
   renderRunner,
   runReport,
   SCHEDULER,
@@ -30,6 +32,25 @@ describe("saving the report on screen", () => {
   beforeEach(() => {
     stubReporting(URL_LAST_MONTH);
     asUser(SCHEDULER);
+  });
+
+  afterEach(() => {
+    onlineManager.setOnline(true);
+  });
+
+  it("keeps what was typed when it is saved offline, and says so at once", async () => {
+    createSavedReport.mockRejectedValue(refusal(0, "network_error"));
+    const user = renderRunner();
+    await user.click(await screen.findByRole("button", { name: "Save report" }));
+    const name = screen.getByRole("textbox", { name: "Name" });
+    await user.clear(name);
+    await user.type(name, "Fees");
+    onlineManager.setOnline(false);
+
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(await screen.findByText(/We could not reach the server/)).toBeInTheDocument();
+    expect(name).toHaveValue("Fees");
   });
 
   it("saves what was run, once, however often Save is pressed", async () => {

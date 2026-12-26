@@ -37,7 +37,7 @@ export function ScheduleFormFields({ form, reportKey, schedule }: ScheduleFormFi
   const definition = useReportDefinition(reportKey);
   const [frequency, day] = useWatch({ control: form.control, name: ["frequency", "day"] });
 
-  const timeZone = schedule?.timezone ?? schoolTimeZone;
+  const timeZone = schoolTimeZone ?? schedule?.timezone;
   const formats = new Set(definition.data?.formats);
   if (schedule) formats.add(schedule.format);
 

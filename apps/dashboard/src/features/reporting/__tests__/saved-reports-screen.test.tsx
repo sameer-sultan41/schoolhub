@@ -1,8 +1,8 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { SavedReportsScreen } from "@/features/reporting/saved/saved-reports-screen";
-import { Services } from "@/services";
+import { Services, type SavedReportRecord } from "@/services";
 import { byMethod } from "@/services/modules/reporting/catalog/__tests__/catalog-fixtures";
 import {
   PRINCIPAL_ROLE_ID,
@@ -12,7 +12,14 @@ import {
 import { reportSchedule } from "@/services/modules/reporting/schedules/__tests__/schedules-fixtures";
 import { lastArg, mocked, numberedPage, pick, rowOf, urlParam } from "@/test-fixtures/list-screen";
 import { renderWithProviders } from "@/test-utils";
-import { asUser, fetchReports, refusal, SCHEDULER, stubReporting } from "./reporting-test-support";
+import {
+  asUser,
+  fetchReports,
+  goBack,
+  refusal,
+  SCHEDULER,
+  stubReporting,
+} from "./reporting-test-support";
 
 jest.mock("next/navigation", () => {
   const testUtils = jest.requireActual<{ createNavigationMock: () => unknown }>("@/test-utils");
@@ -118,6 +125,19 @@ describe("SavedReportsScreen", () => {
     expect(name).toHaveValue("Fees");
   });
 
+  it("closes without a request when the name only gained a space", async () => {
+    const user = renderScreen();
+    await user.click(await screen.findByRole("button", { name: `Edit ${NAME}` }));
+
+    await user.type(screen.getByRole("textbox", { name: "Name" }), " ");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+    expect(updateSavedReport).not.toHaveBeenCalled();
+  });
+
   it("returns the focus to the row's button on Escape, having sent nothing", async () => {
     const user = renderScreen();
     const edit = await screen.findByRole("button", { name: `Edit ${NAME}` });
@@ -173,6 +193,26 @@ describe("SavedReportsScreen", () => {
       });
     });
     expect(copySavedReport).toHaveBeenCalledWith(SAVED_REPORT_ID);
+    await waitFor(() => {
+      expect(screen.queryByRole("button", { name: "Schedule the copy" })).not.toBeInTheDocument();
+    });
+  });
+
+  it("schedules the copy as the list shows it now, not as it was made", async () => {
+    const copy = savedReport({ id: "copy-1", name: `${NAME} (2)` });
+    fetchSavedReportPage.mockResolvedValue(numberedPage([shared]));
+    copySavedReport.mockResolvedValue(copy);
+    const user = renderScreen();
+    await user.click(await screen.findByRole("button", { name: `Copy ${NAME}` }));
+    fetchSavedReportPage.mockResolvedValue(numberedPage([{ ...copy, name: "Renamed" }, shared]));
+
+    await user.click(screen.getByRole("button", { name: "Copy" }));
+
+    expect(
+      await screen.findByText("Your copy is called Renamed. You can now schedule it."),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Schedule the copy" }));
+    expect(await screen.findByRole("dialog", { name: "Schedule Renamed" })).toBeInTheDocument();
   });
 
   it("says a scheduled report cannot be deleted before its schedule", async () => {
@@ -204,6 +244,65 @@ describe("SavedReportsScreen", () => {
     renderScreen();
 
     expect(await screen.findByText(title)).toBeInTheDocument();
+  });
+
+  it.each(["\u{1F600}", "\u0641\u06CC\u0633", "x".repeat(150)])(
+    "searches for %j as it was typed",
+    async (text) => {
+      const user = renderScreen();
+      await user.click(await screen.findByRole("textbox", { name: "Search saved reports" }));
+
+      await user.paste(text);
+
+      await waitFor(() => {
+        expect(lastArg(fetchSavedReportPage)).toEqual(expect.objectContaining({ search: text }));
+      });
+      expect(urlParam("search")).toBe(text);
+    },
+  );
+
+  it("ignores a late answer to a filter that has changed", async () => {
+    let answerMine: (page: ReturnType<typeof numberedPage<SavedReportRecord>>) => void = () =>
+      undefined;
+    const user = renderScreen();
+    await screen.findByRole("link", { name: NAME });
+    fetchSavedReportPage.mockImplementation(({ mine }) =>
+      mine
+        ? new Promise((resolve) => {
+            answerMine = resolve;
+          })
+        : Promise.resolve(numberedPage([savedReport({ name: "Shared one", is_own: false })])),
+    );
+    await pick(user, "Whose reports", "Mine");
+    await waitFor(() => {
+      expect(lastArg(fetchSavedReportPage)).toEqual(expect.objectContaining({ mine: true }));
+    });
+    await pick(user, "Whose reports", "Shared with me");
+    await screen.findByRole("link", { name: "Shared one" });
+
+    await act(async () => {
+      answerMine(numberedPage([savedReport({ name: "Late one" })]));
+      await Promise.resolve();
+    });
+
+    expect(screen.getByRole("link", { name: "Shared one" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Late one" })).not.toBeInTheDocument();
+  });
+
+  it("Back brings back the search and the filter", async () => {
+    window.history.replaceState(null, "", "/reports/saved?search=fees&owner=mine");
+    window.history.pushState(null, "", "/reports/saved");
+    renderScreen();
+    await screen.findByRole("link", { name: NAME });
+
+    await goBack();
+
+    expect(screen.getByRole("textbox", { name: "Search saved reports" })).toHaveValue("fees");
+    await waitFor(() => {
+      expect(lastArg(fetchSavedReportPage)).toEqual(
+        expect.objectContaining({ search: "fees", mine: true }),
+      );
+    });
   });
 
   it("tells an empty list from a search that found nothing", async () => {

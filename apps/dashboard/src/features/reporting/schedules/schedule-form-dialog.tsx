@@ -24,19 +24,26 @@ import {
   createScheduleFormSchema,
   type ScheduleFormValues,
 } from "@/services/modules/reporting/schedules/schedules.schema";
-import { SAVED_REPORTING_QUERY_MODULE } from "@/services/shared/reporting-list";
+import { isEmptyUpdate, SAVED_REPORTING_QUERY_MODULE } from "@/services/shared/reporting-list";
 import { RecipientsField } from "./recipients-field";
 import { ScheduleFormFields } from "./schedule-form-fields";
 
 export type ScheduleFormDialogProps = { onClose: () => void } & (
-  | { savedReport: SavedReportRecord; schedule?: undefined }
-  | { schedule: ReportScheduleRecord; savedReport?: undefined }
+  | { savedReport: SavedReportRecord; onScheduled?: () => void; schedule?: undefined }
+  // The record as it was on opening: an edit sends what differs from it.
+  | { schedule: ReportScheduleRecord; onScheduled?: undefined; savedReport?: undefined }
 );
 
 /** Schedules the viewer's own saved report, or changes a schedule of theirs. Mounted only while
  * open, so every open is a fresh form. */
-export function ScheduleFormDialog({ savedReport, schedule, onClose }: ScheduleFormDialogProps) {
+export function ScheduleFormDialog({
+  savedReport,
+  schedule,
+  onScheduled,
+  onClose,
+}: ScheduleFormDialogProps) {
   const t = useTranslations("reporting.schedules");
+  const tSaved = useTranslations("reporting.saved");
   const tCommon = useTranslations("common");
   const invalidate = useInvalidateModule(SAVED_REPORTING_QUERY_MODULE);
   const restoreFocus = useOpenerFocus();
@@ -61,21 +68,23 @@ export function ScheduleFormDialog({ savedReport, schedule, onClose }: ScheduleF
     form,
     mutationFn: async (values: ScheduleFormValues) => {
       try {
-        return schedule
-          ? await Services.reportSchedules.updateSchedule(
-              schedule.id,
-              buildScheduleUpdate(values, schedule),
-            )
-          : await Services.reportSchedules.createSchedule(
-              buildScheduleInput(values, savedReport.id),
-            );
+        if (!schedule) {
+          return await Services.reportSchedules.createSchedule(
+            buildScheduleInput(values, savedReport.id),
+          );
+        }
+        const update = buildScheduleUpdate(values, schedule);
+        if (isEmptyUpdate(update)) return null;
+        return await Services.reportSchedules.updateSchedule(schedule.id, update);
       } catch (error) {
         throw rekeyFieldErrors(error, scheduleErrorField);
       }
     },
     networkMode: "always",
     knownFields: SCHEDULE_ERROR_FIELDS,
-    onSuccess: () => {
+    onSuccess: (saved) => {
+      if (saved === null) return;
+      onScheduled?.();
       invalidate();
       toast.success(t(schedule ? "form.updated" : "form.created"));
     },
@@ -100,6 +109,9 @@ export function ScheduleFormDialog({ savedReport, schedule, onClose }: ScheduleF
       submitDisabled={schedule !== undefined && !isDirty}
       onCloseFocus={restoreFocus}
     >
+      {savedReport?.config.period?.name === "custom" && (
+        <p className="text-sm text-muted-foreground">{tSaved("form.fixedDates")}</p>
+      )}
       <ScheduleFormFields
         form={form}
         reportKey={schedule ? schedule.report_key : savedReport.report_key}

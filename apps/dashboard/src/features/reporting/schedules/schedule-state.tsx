@@ -18,17 +18,24 @@ export const RUN_STATUS_VARIANT: Record<
   skipped: "warning",
 };
 
+/** Whether a schedule sends. */
+export function ScheduleBadge({ schedule }: { schedule: ReportScheduleRecord }) {
+  const t = useTranslations("reporting.schedules");
+  return (
+    <Badge variant={schedule.is_active ? "success" : "warning"} appearance="light">
+      <BadgeDot />
+      {t(schedule.is_active ? "active" : "paused")}
+    </Badge>
+  );
+}
+
 /** Whether a schedule sends, and why not when it does not. */
 export function ScheduleState({ schedule }: { schedule: ReportScheduleRecord }) {
-  const t = useTranslations("reporting.schedules");
   const labels = useScheduleLabels();
 
   return (
     <div className="flex max-w-xs flex-col items-start gap-1">
-      <Badge variant={schedule.is_active ? "success" : "warning"} appearance="light">
-        <BadgeDot />
-        {t(schedule.is_active ? "active" : "paused")}
-      </Badge>
+      <ScheduleBadge schedule={schedule} />
       {schedule.paused_reason !== null && (
         <span className="text-xs text-muted-foreground">
           {labels.pausedReason(schedule.paused_reason)}

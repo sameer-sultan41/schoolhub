@@ -2,6 +2,8 @@ import { readUrl, reportConfigPath } from "@/features/reporting/run/report-url";
 import {
   byMethod,
   CAMPUS_ID,
+  EXAM_ID,
+  gradeDistribution,
 } from "@/services/modules/reporting/catalog/__tests__/catalog-fixtures";
 
 const paramsOf = (path: string) => new URLSearchParams(path.split("?")[1]);
@@ -27,10 +29,23 @@ describe("reportConfigPath", () => {
 
   it("keeps a value that no longer fits, for the page to flag", () => {
     const path = reportConfigPath("fees.collection-by-method", {
-      filters: { campus: "old value" },
+      filters: { campus: "old value", section: "gone" },
+      period: { name: "this_month" },
     });
 
     expect(paramsOf(path).get("f_campus")).toBe("old value");
-    expect(readUrl(byMethod(), paramsOf(path)).unreadable).not.toEqual([]);
+    expect(readUrl(byMethod(), paramsOf(path)).unreadable).toEqual([
+      "filters.campus",
+      "filters.section",
+    ]);
+  });
+
+  it.each([null, undefined])("says that no period was stored (%s)", (period) => {
+    const params = paramsOf(
+      reportConfigPath("exams.grade-distribution", { filters: { exam: EXAM_ID }, period }),
+    );
+
+    expect(readUrl(gradeDistribution(), params).unreadable).toEqual([]);
+    expect(readUrl(gradeDistribution({ period: "range" }), params).unreadable).toEqual(["period"]);
   });
 });

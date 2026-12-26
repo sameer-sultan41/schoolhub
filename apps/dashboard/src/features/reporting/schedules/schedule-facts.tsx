@@ -7,11 +7,11 @@ import { DetailFact } from "@/components/detail-fact";
 import { useReportLabels } from "@/features/reporting/shared/use-report-labels";
 import type { ReportScheduleRecord } from "@/services";
 import { recordToScheduleFormValues } from "@/services/modules/reporting/schedules/schedules-helper";
-import { NextRun, ScheduleState } from "./schedule-state";
+import { NextRun, ScheduleBadge } from "./schedule-state";
 import { useRecipientLabel } from "./use-recipient-label";
 import { useScheduleLabels } from "./use-schedule-labels";
 
-/** What a schedule sends, when, and to whom. */
+/** What a schedule sends, when, and to whom. Its page says why it is paused. */
 export function ScheduleFacts({ schedule }: { schedule: ReportScheduleRecord }) {
   const t = useTranslations("reporting.schedules");
   const labels = useScheduleLabels();
@@ -31,7 +31,7 @@ export function ScheduleFacts({ schedule }: { schedule: ReportScheduleRecord }) 
           </DetailFact>
           <DetailFact label={t("form.format")}>{schedule.format.toUpperCase()}</DetailFact>
           <DetailFact label={t("columns.state")}>
-            <ScheduleState schedule={schedule} />
+            <ScheduleBadge schedule={schedule} />
           </DetailFact>
           <DetailFact label={t("columns.next")}>
             <NextRun schedule={schedule} />

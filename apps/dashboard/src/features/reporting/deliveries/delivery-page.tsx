@@ -99,6 +99,8 @@ function DeliveryCard({ delivery }: { delivery: ReportDeliveryRecord }) {
 
   function explanation() {
     if (status !== "delivered") return t(`notSent.${status}`);
+    // Only for a delivery read before the export key was taken away: from then on the API answers
+    // `access_changed`.
     return t(isReady && !canExport ? "noExport" : `file.${file}`);
   }
 

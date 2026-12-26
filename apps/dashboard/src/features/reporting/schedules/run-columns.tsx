@@ -23,7 +23,6 @@ function RunResult({ run }: { run: ReportRunRecord }) {
   const t = useTranslations("reporting.schedules.runs");
   const labels = useScheduleLabels();
   const hasSkipped = run.status === "succeeded" && countOf(run, "skipped") > 0;
-  const skippedLabel = t(countOf(run, "delivered") === 0 ? "allSkipped" : "someSkipped");
 
   return (
     <div className="flex max-w-sm flex-col items-start gap-1">
@@ -31,7 +30,7 @@ function RunResult({ run }: { run: ReportRunRecord }) {
         variant={hasSkipped ? "warning" : enumBadge(RUN_STATUS_VARIANT, run.status, "info")}
         appearance="light"
       >
-        {hasSkipped ? skippedLabel : labels.runStatus(run.status)}
+        {hasSkipped ? t("someSkipped") : labels.runStatus(run.status)}
       </Badge>
       {run.reason !== null && (
         <span className="text-xs text-muted-foreground">{labels.reason(run.reason)}</span>

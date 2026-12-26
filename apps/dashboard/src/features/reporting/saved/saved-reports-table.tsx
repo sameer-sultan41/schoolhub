@@ -41,6 +41,9 @@ export function SavedReportsTable() {
     record: SavedReportRecord;
   } | null>(null);
   const [copied, setCopied] = useState<SavedReportRecord | null>(null);
+  const forgetCopy = (id: string) => {
+    setCopied((current) => (current?.id === id ? null : current));
+  };
 
   const openAction = useCallback((action: SavedReportAction, record: SavedReportRecord) => {
     setTarget({ action, record });
@@ -65,12 +68,24 @@ export function SavedReportsTable() {
   });
   const isFiltered = list.search !== "" || list.filters.owner !== "";
 
+  // The copy as the list last showed it: it may be renamed, or hidden by a filter, since.
+  const copiedRow = list.query.data?.items.find(({ id }) => id === copied?.id);
+  if (copiedRow && copiedRow !== copied) setCopied(copiedRow);
+
   function dialog() {
     if (target === null) return null;
     const { action, record } = target;
     switch (action) {
       case "schedule":
-        return <ScheduleFormDialog savedReport={record} onClose={close} />;
+        return (
+          <ScheduleFormDialog
+            savedReport={record}
+            onScheduled={() => {
+              forgetCopy(record.id);
+            }}
+            onClose={close}
+          />
+        );
       case "edit":
         return <SavedReportFormDialog record={record} onClose={close} />;
       case "copy":
@@ -95,7 +110,7 @@ export function SavedReportsTable() {
             action={() => Services.savedReports.deleteSavedReport(record.id)}
             doneMessage={() => t("delete.done")}
             onDone={() => {
-              setCopied((current) => (current?.id === record.id ? null : current));
+              forgetCopy(record.id);
             }}
             conflictText={t("delete.scheduled")}
             onClose={close}

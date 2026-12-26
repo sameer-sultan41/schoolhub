@@ -14,3 +14,8 @@ export type ReportingListQuery = {
 export function toReportingListParams({ page, pageSize, search, ordering }: ReportingListQuery) {
   return { page, page_size: pageSize, search, ordering };
 }
+
+/** Whether an edit changes nothing, so there is nothing to send. */
+export function isEmptyUpdate(update: object): boolean {
+  return Object.keys(update).length === 0;
+}

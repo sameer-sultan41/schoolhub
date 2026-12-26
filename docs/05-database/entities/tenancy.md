@@ -466,7 +466,7 @@ One due time of a schedule.
 | schedule_id | uuid | no | — | FK → report_schedules |
 | scheduled_for | timestamptz | no | — | |
 | local_date | date | no | — | The date of `scheduled_for` in the school's timezone |
-| status | varchar(20) | no | `'running'` | Enum: `running` `succeeded` `failed` `skipped`. Closed once, when no delivery is pending |
+| status | varchar(20) | no | `'running'` | Enum: `running` `succeeded` `failed` `skipped`. Closed once, when no delivery is pending: `skipped` when every delivery was skipped |
 | reason | varchar(40) | no | `''` | A code, not a sentence (reporting-analytics §20) |
 
 Indexes: unique(tenant_id, schedule_id, local_date) [live rows]; (tenant_id) [status `running`].
