@@ -19,6 +19,7 @@ import {
   DESIGNATION_NAME_MAX,
 } from "@/services/modules/designations/designations-constant";
 import {
+  buildDesignationChanges,
   buildDesignationInput,
   designationToFormValues,
 } from "@/services/modules/designations/designations-helper";
@@ -63,7 +64,10 @@ export function DesignationFormDialog({ open, onOpenChange, record }: Designatio
     form,
     mutationFn: (values: DesignationFormValues) =>
       record
-        ? Services.designations.updateDesignation(record.id, buildDesignationInput(values))
+        ? Services.designations.updateDesignation(
+            record.id,
+            buildDesignationChanges(values, record),
+          )
         : Services.designations.createDesignation(buildDesignationInput(values)),
     knownFields: DESIGNATION_ERROR_FIELDS,
     onSuccess: () => {

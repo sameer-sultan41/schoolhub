@@ -13,7 +13,7 @@ import { StructureStatusFilter } from "@/features/school/shared/structure-status
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { usePagedList } from "@/hooks/use-paged-list";
 import { hasPermission } from "@/lib/permissions";
-import { Services, type DesignationRecord } from "@/services";
+import { Services, type DesignationPageQuery, type DesignationRecord } from "@/services";
 import {
   DESIGNATION_DEFAULT_SORTING,
   DESIGNATION_PAGE_RESOURCE,
@@ -55,7 +55,11 @@ export function DesignationsTable() {
   }, []);
   const columns = useDesignationColumns(canUpdate, canDelete, handleEdit, handleRemove);
 
-  const list = usePagedList({
+  const list = usePagedList<
+    DesignationRecord,
+    keyof typeof DESIGNATION_URL_FILTERS,
+    DesignationPageQuery
+  >({
     queryModule: STAFF_QUERY_MODULE,
     resource: DESIGNATION_PAGE_RESOURCE,
     columns,
