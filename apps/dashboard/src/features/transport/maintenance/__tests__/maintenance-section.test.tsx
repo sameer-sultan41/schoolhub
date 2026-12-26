@@ -311,6 +311,15 @@ describe("maintenance section", () => {
       expect(screen.queryByRole("option", { name: "Shut Down Motors" })).not.toBeInTheDocument();
     });
 
+    it("says when the school has more suppliers than are listed", async () => {
+      fetchSuppliers.mockResolvedValue({ items: [supplier], isTruncated: true });
+      const { dialog } = await openDialog("Edit LEB-1234's maintenance");
+
+      expect(
+        await within(dialog).findByText("Only the first 1 suppliers are listed."),
+      ).toBeInTheDocument();
+    });
+
     it("is not asked while inventory is off", async () => {
       fetchSuppliers.mockRejectedValue(moduleDisabled());
       const { dialog } = await openDialog("Edit LEB-1234's maintenance");

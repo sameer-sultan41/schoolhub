@@ -16,7 +16,7 @@ import {
 } from "@/services/modules/fee-invoices/fee-invoices-constant";
 import { buildGenerateInvoicesInput } from "@/services/modules/fee-invoices/fee-invoices-helper";
 import type { GenerateInvoicesFormValues } from "@/services/modules/fee-invoices/fee-invoices.schema";
-import { STUDENT_CHARGES_QUERY_MODULE } from "@/services/modules/student-charges/student-charges-constant";
+import { useInvalidateBilledItems } from "./use-invalidate-billed-items";
 
 /**
  * Starts the generation (`202` + a job) and watches it to its end. The `Idempotency-Key` stands
@@ -28,7 +28,7 @@ import { STUDENT_CHARGES_QUERY_MODULE } from "@/services/modules/student-charges
 export function useGenerateInvoices(form: UseFormReturn<GenerateInvoicesFormValues>) {
   const tCommon = useTranslations("common");
   const invalidateInvoices = useInvalidateModule(FEE_INVOICES_QUERY_MODULE);
-  const invalidateCharges = useInvalidateModule(STUDENT_CHARGES_QUERY_MODULE);
+  const invalidateBilledItems = useInvalidateBilledItems();
   const idempotencyKey = useIdempotencyKey(form);
   const [jobId, setJobId] = useState<string | null>(null);
   // The job whose end was already acted on, so a re-render never reloads twice.
@@ -60,9 +60,8 @@ export function useGenerateInvoices(form: UseFormReturn<GenerateInvoicesFormValu
     if (!job || handledJobRef.current === job.id || !hasEnded) return;
     handledJobRef.current = job.id;
     invalidateInvoices();
-    // The run marks the charges it billed.
-    invalidateCharges();
-  }, [job, hasEnded, invalidateInvoices, invalidateCharges]);
+    invalidateBilledItems();
+  }, [job, hasEnded, invalidateInvoices, invalidateBilledItems]);
 
   return {
     handleSubmit: submit.handleSubmit,

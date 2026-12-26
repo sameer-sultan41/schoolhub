@@ -4,7 +4,9 @@ import userEvent from "@testing-library/user-event";
 import { CancelInvoiceDialog } from "@/features/fees/invoices/detail/cancel-invoice-dialog";
 import { queryKeys } from "@/lib/query-client";
 import { FEE_INVOICES_QUERY_MODULE } from "@/services/modules/fee-invoices/fee-invoices-constant";
+import { FINES_QUERY_MODULE } from "@/services/modules/fines/fines-constant";
 import { STUDENT_CHARGES_QUERY_MODULE } from "@/services/modules/student-charges/student-charges-constant";
+import { TRANSPORT_REPORTS_QUERY_MODULE } from "@/services/modules/transport/reports/transport-reports-constant";
 import { renderWithClient } from "@/test-utils";
 import { cancelFeeInvoice, invoiceRecord, stubFeesServices } from "./fees-test-support";
 
@@ -23,7 +25,13 @@ jest.mock("@/services", () =>
     .feesServicesMock(),
 );
 
-it("a cancelled invoice reloads the invoices and the student charges it released", async () => {
+const BILLED_MODULES = [
+  STUDENT_CHARGES_QUERY_MODULE,
+  FINES_QUERY_MODULE,
+  TRANSPORT_REPORTS_QUERY_MODULE,
+];
+
+it("a cancelled invoice reloads the invoices, and the charges, fines and reports it changed", async () => {
   stubFeesServices("/fees/invoices");
   cancelFeeInvoice.mockResolvedValue(invoiceRecord({ status: "canceled" }));
   const { queryClient } = renderWithClient(
@@ -37,7 +45,9 @@ it("a cancelled invoice reloads the invoices and the student charges it released
   await user.click(within(dialog).getByRole("button", { name: "Cancel invoice" }));
 
   await waitFor(() => {
-    expect(spy).toHaveBeenCalledWith({ queryKey: queryKeys.module(STUDENT_CHARGES_QUERY_MODULE) });
+    expect(spy).toHaveBeenCalledWith({ queryKey: queryKeys.module(FEE_INVOICES_QUERY_MODULE) });
   });
-  expect(spy).toHaveBeenCalledWith({ queryKey: queryKeys.module(FEE_INVOICES_QUERY_MODULE) });
+  for (const name of BILLED_MODULES) {
+    expect(spy).toHaveBeenCalledWith({ queryKey: queryKeys.module(name) });
+  }
 });

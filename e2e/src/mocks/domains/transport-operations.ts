@@ -58,7 +58,6 @@ const MAINTENANCE_LIST: ListRules<MaintenanceRecord> = {
     status: "status",
     maintenance_type: "maintenance_type",
     vehicle_id: "vehicle_id",
-    due_by: "next_due_on",
   },
   search: ["vehicle_registration_no", "description"],
   orderings: ["scheduled_on", "performed_on", "next_due_on", "cost", "status", "created_at"],

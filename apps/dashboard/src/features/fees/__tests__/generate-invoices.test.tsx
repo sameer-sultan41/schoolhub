@@ -7,7 +7,9 @@ import { renderWithClient } from "@/test-utils";
 
 import { InvoicesHome } from "@/features/fees/invoices/invoices-home";
 import { queryKeys } from "@/lib/query-client";
+import { FINES_QUERY_MODULE } from "@/services/modules/fines/fines-constant";
 import { STUDENT_CHARGES_QUERY_MODULE } from "@/services/modules/student-charges/student-charges-constant";
+import { TRANSPORT_REPORTS_QUERY_MODULE } from "@/services/modules/transport/reports/transport-reports-constant";
 import {
   asUser,
   fetchJob,
@@ -34,6 +36,12 @@ jest.mock("@/services", () =>
     .requireActual<{ feesServicesMock: () => unknown }>("./fees-services-mock")
     .feesServicesMock(),
 );
+
+const BILLED_MODULES = [
+  STUDENT_CHARGES_QUERY_MODULE,
+  FINES_QUERY_MODULE,
+  TRANSPORT_REPORTS_QUERY_MODULE,
+];
 
 function job(overrides: Partial<BackgroundJobRecord> = {}): BackgroundJobRecord {
   return {
@@ -83,14 +91,16 @@ describe("generate invoices", () => {
     fetchJob.mockResolvedValue(job());
   });
 
-  it("reloads the student charges the run billed", async () => {
+  it("reloads the charges, fines and transport reports the run changed", async () => {
     const { user, dialog, queryClient } = await openDialog();
     const spy = jest.spyOn(queryClient, "invalidateQueries");
 
     await generateForMonth(user, dialog);
 
     await within(dialog).findByText("3 invoices created");
-    expect(spy).toHaveBeenCalledWith({ queryKey: queryKeys.module(STUDENT_CHARGES_QUERY_MODULE) });
+    for (const name of BILLED_MODULES) {
+      expect(spy).toHaveBeenCalledWith({ queryKey: queryKeys.module(name) });
+    }
   });
 
   it("queues the month's run with an Idempotency-Key and shows the job's created and skipped counts", async () => {

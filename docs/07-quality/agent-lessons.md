@@ -1284,7 +1284,7 @@
 ### L263. A page left open asks again when someone comes back to it
 
 - **Mistake.** "My route" read the riders once, when the card mounted. The app switches `refetchOnWindowFocus` off, so a driver who unlocked the phone the next morning saw yesterday's riders, and the page still offered yesterday's run (transport PR G review).
-- **Check.** For a screen about today, set `refetchOnWindowFocus: true` on every query it reads, and work out anything taken from the clock again at the same moment (`focusManager.subscribe`). Test it by dispatching `visibilitychange` and expecting a second read.
+- **Check.** For a screen about today, set `refetchOnWindowFocus: true` on every query it reads, and work out anything taken from the clock again at the same moment (`focusManager.subscribe`). Test it by dispatching `visibilitychange` and expecting a second read, on a client that has the app's `refetchOnWindowFocus: false` (`src/test-utils.tsx`): with the library's default the test passes without the fix.
 
 ### L264. A write marks every list it changes on the server
 

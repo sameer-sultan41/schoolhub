@@ -2,12 +2,16 @@
 
 import { useEffect, useState } from "react";
 import { focusManager } from "@tanstack/react-query";
+import { format } from "date-fns";
 
-import { todayIsoDate } from "@/lib/helpers";
 import type { RouteRecord, TripShift } from "@/services";
 import { tripAt, tripsOf } from "@/services/modules/transport/routes/routes-helper";
 
-const readClock = () => ({ day: todayIsoDate(), hour: new Date().getHours() });
+/** The day and the hour, both by the device's own clock. */
+function readClock() {
+  const now = new Date();
+  return { day: format(now, "yyyy-MM-dd"), hour: now.getHours() };
+}
 
 /** The run on screen: the one picked today, else the next one by the clock. The clock is read
  * again whenever someone comes back to the page. */
@@ -29,7 +33,10 @@ export function useChosenRun(route: RouteRecord) {
   return {
     shift: isPickValid ? picked.shift : next,
     pick: (shift: TripShift) => {
-      setPicked({ shift, day: clock.day });
+      // The day may have changed since the page last read the clock.
+      const now = readClock();
+      setClock(now);
+      setPicked({ shift, day: now.day });
     },
   };
 }

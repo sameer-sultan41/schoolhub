@@ -19,6 +19,8 @@ export function useWorkshops() {
     options: (query.data?.items ?? [])
       .filter((supplier) => supplier.status === "active")
       .map(({ id, name }) => ({ id, name })),
+    /** How many suppliers were read, when the school has more than one list can hold. */
+    truncatedAt: query.data?.isTruncated ? query.data.items.length : null,
     error: query.error,
   };
 }

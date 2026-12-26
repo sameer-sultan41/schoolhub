@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { FormControl, FormField, FormItem, FormLabel, FormMessage, Textarea } from "@schoolhub/ui";
 
 import { FormDialogLayout } from "@/components/form-dialog-layout";
+import { useInvalidateBilledItems } from "@/features/fees/invoices/use-invalidate-billed-items";
 import { useFormDialogSubmit } from "@/hooks/use-form-dialog-submit";
 import { useInvalidateModule } from "@/hooks/use-invalidate-module";
 import { Services, type FeeInvoiceRecord } from "@/services";
@@ -21,7 +22,6 @@ import {
   createCancelInvoiceFormSchema,
   type CancelInvoiceFormValues,
 } from "@/services/modules/fee-invoices/fee-invoices.schema";
-import { STUDENT_CHARGES_QUERY_MODULE } from "@/services/modules/student-charges/student-charges-constant";
 
 export interface CancelInvoiceDialogProps {
   open: boolean;
@@ -40,7 +40,7 @@ export function CancelInvoiceDialog({ open, onOpenChange, invoice }: CancelInvoi
   const t = useTranslations("fees");
   const tCommon = useTranslations("common");
   const invalidateInvoices = useInvalidateModule(FEE_INVOICES_QUERY_MODULE);
-  const invalidateCharges = useInvalidateModule(STUDENT_CHARGES_QUERY_MODULE);
+  const invalidateBilledItems = useInvalidateBilledItems();
 
   const schema = useMemo(
     () => createCancelInvoiceFormSchema({ required: tCommon("requiredField") }),
@@ -58,8 +58,8 @@ export function CancelInvoiceDialog({ open, onOpenChange, invoice }: CancelInvoi
     knownFields: FEE_INVOICE_CANCEL_ERROR_FIELDS,
     onSuccess: () => {
       invalidateInvoices();
-      // The invoice's charges are pending again.
-      invalidateCharges();
+      // What the invoice billed is pending again.
+      invalidateBilledItems();
       toast.success(t("invoices.cancel.done", { number: invoice.invoice_no }));
       onOpenChange(false);
     },
