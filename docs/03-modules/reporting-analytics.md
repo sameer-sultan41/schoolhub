@@ -41,8 +41,10 @@ Permissions follow the RBAC model in [`auth-and-rbac.md`](../02-architecture/aut
 | `reports.report.export` | Export report output (CSV/Excel/PDF) | `school_owner`, `school_admin`, `principal`, `accountant`, `hr_staff` |
 | `reports.dashboard.view` | View role dashboards | all staff roles |
 | `reports.saved-report.view` / `create` / `update` / `delete` | Manage saved report configurations | any role with `reports.report.run` (own + shared) |
-| `reports.report-schedule.create` / `update` / `delete` | Schedule recurring report delivery | `school_admin`, `school_owner`, `accountant`, `principal` |
+| `reports.report-schedule.view` / `create` / `update` / `delete` | Schedule recurring report delivery | `school_admin`, `school_owner`, `accountant`, `principal` |
 | `reports.nl-query.query` | Natural-language dashboard queries (`AI-RPT-01`) | staff roles, per tenant AI policy |
+
+Only `reports.report.run` and `reports.report.export` are registered so far. Each other key is registered in the change that adds its first route (§20).
 
 **Source-permission rule (locked):** every catalog report declares the source-module permission keys it requires (e.g. the fee-collection report requires `fees.invoice.view`). Holding `reports.report.run` alone grants nothing — visibility is the *intersection* of the report permission and the source permissions, and record-level scopes (`own`/`assigned`/`campus`) filter rows exactly as in the source module. Exports are additionally audited (RBAC §4).
 
@@ -118,7 +120,7 @@ The AI **never generates raw SQL against tenant data**; it selects from the same
 - Filters validated against each report's whitelist; date ranges bounded (max range per report) to protect the database.
 - Saved report: name unique per owner; visibility ≥ role-shared requires the sharer to hold the report's source permissions at share time, and every viewer is re-checked at run time (no permission laundering through shared reports).
 - Schedules: valid frequency, tenant-timezone aware, recipients must be active tenant members; a schedule is auto-paused when its owner loses the required permissions or is deactivated.
-- Heavy reports forced through the async job path above a row/threshold budget; concurrent-run limits per tenant *(recommendation)*.
+- A run is synchronous and cut off at 1,000 rows, with `truncated: true` and no totals (§16). Exports always run as a job. Concurrent-run limits per tenant *(recommendation)*.
 
 ## 12. Notifications
 
@@ -171,8 +173,11 @@ Report executions run as `background_jobs`; export files live in `files` (both i
 
 Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md).
 
-- `GET /api/v1/reports` — catalog (filtered to what the caller may run) · `GET /api/v1/reports/{key}` — metadata: filters, columns, required permissions
-- `POST /api/v1/reports/{key}:run` — synchronous below threshold; `202` + job link above it · `POST /api/v1/reports/{key}:export` — always `202` + job (api-architecture §2.7)
+Every route needs the `module.reports` flag, which is off by default.
+
+- `GET /api/v1/reports` — catalog (filtered to what the caller may run) · `GET /api/v1/reports/{key}` — metadata: filters, columns, period, formats, required source permissions and whether the caller may export
+- `GET /api/v1/reports/{key}/filter-options?filter=&search=` — the choices of a reference filter (campus, class, …) that the caller reaches, at most 50
+- `POST /api/v1/reports/{key}:run` with `{filters, period, compare}` — always synchronous. Over 1,000 rows it returns the first 1,000 with `truncated: true` and no totals; a `202` with a file would hand an export to someone without the export right · `POST /api/v1/reports/{key}:export` — always `202` + job (api-architecture §2.7)
 - `GET/POST /api/v1/saved-reports` · `GET/PATCH/DELETE /api/v1/saved-reports/{id}`
 - `GET/POST /api/v1/report-schedules` · `PATCH/DELETE /api/v1/report-schedules/{id}` · `POST /api/v1/report-schedules/{id}:pause` / `:resume`
 - `GET /api/v1/dashboards/{role-or-key}` — tile definitions + data references
@@ -198,3 +203,36 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md).
 - `saved_reports`/`report_schedules` as owned tables, per-user dashboard arrangement, concurrent-run limits, and AI-RPT-03 are **recommendations** — confirm with client.
 - A drag-and-drop custom report *builder* (arbitrary fields/joins) is deliberately out of initial scope; the parameterized catalog + NL queries cover the need with far less security surface *(recommendation)*.
 - Whether a read replica is warranted for reporting load is a Phase-2 hosting decision ([`hosting-deployment.md`](../02-architecture/hosting-deployment.md)).
+
+## 20. Implementation Notes
+
+### Built: the catalog and run API
+
+The registry and access check are in `core/reports/`; the routes are in `apps/reporting_analytics/catalog/` ([ADR-0053](../decisions/0053-report-registry-and-access-check.md)). Each module's `report_catalog.py` registers its own reports; those in the catalog so far:
+
+| Report | Period | Filters | Source keys |
+| ------ | ------ | ------- | ----------- |
+| `library.circulation` | range | campus, category, class, member type | `library.report.*` |
+| `library.overdue` | none: the school's date today | campus, category, class, member type | `library.fine-report.*` |
+| `library.utilization` | range | campus, category, `view` (most issued when not sent) | `library.report.*` |
+| `library.stock-audit` | range | campus, category | `library.report.*` |
+| `fees.collection-by-day`, `fees.collection-by-method`, `fees.collection-by-cashier` | range | campus, session, class | `fees.report.*` |
+| `fees.outstanding-aging` | as of | campus, session, class | `fees.report.*` |
+| `fees.grant-register` | none | campus, session, class | `fees.report.*` |
+| `fees.budget-variance` | as of | none | `fees.report.*` |
+| `fees.expense-register` | range | campus | `fees.report.*` |
+| `fees.income-vs-expense`, `fees.trial-balance` | range | none | `fees.report.*` |
+
+Only `fees.collection-by-method` compares periods. The library's reports export as CSV and XLSX, the others also as PDF. An export of a library report holds only rows that both its view key and its export key reach; a finance report's export goes by the export key, as each module's own export does.
+
+- **Adding a report.** Register a `ReportDefinition` in the module's `report_catalog.py`. It names the source flags and permission keys, the filters, the columns and a builder. The builder gets a `ReportContext` and scopes its rows by the context's keys. It returns every declared column in each row and at most `limit` rows. Its rows must match the module's own endpoint and export: add a case to the module's `CatalogParityTests` (`core/reports/tests/parity.py`).
+- **Access.** `assert_can_run` refuses with 403 `module_disabled` when a module is off and 403 `permission_denied` when a key is missing. An unknown report key is a 404.
+- **Filter choices.** The school-organization module offers `campus`, `class`, `section` and `session`; the library offers `library-category`, one list for the whole school. A provider returns only what the source key reaches: with an `assigned` key, a class teacher gets their own sections, the classes of those sections and every session. A deleted, out-of-scope, other-school or malformed id gets the same 422, which names the filter.
+- **Periods.** `today`, `yesterday`, `last_7_days`, `last_30_days`, `this_month`, `last_month`, `this_term`, `last_term`, `this_session` and `custom`, read from the school's own date. `this_month` and `this_term` run to their last day. `last_term` is the term that ended most recently, also across sessions. With no such term or session the answer is 422 `no_matching_term`. An as-of report takes `today`, `yesterday` or one fixed `date`.
+- **Range limit.** 366 days, or less when the report says so. It also applies to a named period, and to the period a run is compared with: a longer one is refused on `compare`. A year earlier may be one day longer, for 29 February.
+- **Comparison.** `previous_period` is the month or term before for a period named after one, and otherwise the same number of days just before. `previous_year` is the same dates a year earlier. When either period is cut off at 1,000 rows, both lose their totals.
+- **People.** A `user` column shows the first and last name, and is empty for a person without one. It never shows the email address.
+
+### Not built yet
+
+Exports, saved reports, schedules, home-page figures and the plain-language question. Their permission keys are not registered yet, so a role cannot be given them: `reports.dashboard.view`, `reports.saved-report.*`, `reports.report-schedule.*`, `reports.nl-query.query` and `reports.parent-engagement.*`. Each is registered with its first route. `reports.report.export` is registered because the catalog reads it for `can_export`.

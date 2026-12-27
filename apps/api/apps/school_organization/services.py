@@ -27,6 +27,8 @@ that app), several functions here are imported directly by other apps:
   sits beside the activation check that calls it, for
   `apps/platform_admin/onboarding/services.py`: the wizard's session step uses the activation
   check's term rule on its own, through this entry point (ADR-0013) rather than the package
+- `term_on`, `last_term_before`, `session_on` — `apps/reporting_analytics/catalog/periods.py`,
+  which turns "this term" and "last term" into dates
 
 Moving them into a resource package would mean editing import lines in
 other apps for a purely internal reorganization — a bigger, riskier blast
@@ -55,6 +57,7 @@ and the reasoning behind it are documented in
 
 from __future__ import annotations
 
+import datetime
 import functools
 import uuid
 import zoneinfo
@@ -74,6 +77,7 @@ from apps.school_organization.models import (
     Section,
     SessionStatus,
     Subject,
+    Term,
 )
 from apps.school_organization.tenant_settings import lock_settings_row as lock_settings_row
 from core.api.exceptions import Conflict, DomainRuleViolation
@@ -118,6 +122,29 @@ def campuses_by_code(codes: Iterable[str], *, tenant_id: uuid.UUID) -> dict[str,
         return {
             campus.code: campus for campus in Campus.objects.alive().filter(code__in=set(codes))
         }
+
+
+def term_on(day: datetime.date, *, tenant_id: uuid.UUID) -> Term | None:
+    """The live term ``day`` falls in; None in a break between terms."""
+    return _live_terms(tenant_id).filter(start_date__lte=day, end_date__gte=day).first()
+
+
+def last_term_before(day: datetime.date, *, tenant_id: uuid.UUID) -> Term | None:
+    """The live term that ended most recently before ``day``, in any session."""
+    return _live_terms(tenant_id).filter(end_date__lt=day).order_by("-end_date", "pk").first()
+
+
+def _live_terms(tenant_id: uuid.UUID) -> QuerySet[Term]:
+    return Term.objects.alive().filter(tenant_id=tenant_id, academic_session__deleted_at=None)
+
+
+def session_on(day: datetime.date, *, tenant_id: uuid.UUID) -> AcademicSession | None:
+    """The live session ``day`` falls in."""
+    return (
+        AcademicSession.objects.alive()
+        .filter(tenant_id=tenant_id, start_date__lte=day, end_date__gte=day)
+        .first()
+    )
 
 
 def assert_session_writable(session: AcademicSession) -> None:
