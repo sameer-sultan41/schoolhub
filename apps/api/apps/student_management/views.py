@@ -523,7 +523,10 @@ class GuardianViewSet(
     def perform_update(self, serializer) -> None:
         """Save over the row as it is now: the save writes every column, and an invitation
         made since the row was read has set `user_id`."""
-        serializer.instance = Guardian.objects.select_for_update().get(pk=serializer.instance.pk)
+        guardian = Guardian.objects.select_for_update(no_key=True).filter(pk=serializer.instance.pk)
+        guardian.first()
+        # Read again under the lock: the caller's reach to the row may have changed too.
+        serializer.instance = self.get_object()
         super().perform_update(serializer)
 
     @extend_schema(

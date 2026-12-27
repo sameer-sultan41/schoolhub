@@ -116,8 +116,10 @@ class Tally:
 def send_all(job: BackgroundJob, *, actor_id: uuid.UUID, tally: Tally) -> None:
     """Invite each guardian in the payload. `tally` is right even when this raises."""
     written = 0
+    operator_id = job.payload["impersonated_by"]
+    operator = uuid.UUID(operator_id) if operator_id else None
     for item in job.payload["guardians"]:
-        code = send_one(item, tenant_id=job.tenant_id, actor_id=actor_id)
+        code = send_one(item, tenant_id=job.tenant_id, actor_id=actor_id, operator_id=operator)
         tally.add(item["id"], code)
         if code == NOT_DELIVERED:
             raise SendingStopped(QUEUE_DOWN)
@@ -126,13 +128,19 @@ def send_all(job: BackgroundJob, *, actor_id: uuid.UUID, tally: Tally) -> None:
         )
 
 
-def send_one(item: Mapping[str, str], *, tenant_id: uuid.UUID, actor_id: uuid.UUID) -> str | None:
+def send_one(
+    item: Mapping[str, str],
+    *,
+    tenant_id: uuid.UUID,
+    actor_id: uuid.UUID,
+    operator_id: uuid.UUID | None = None,
+) -> str | None:
     """None when the guardian was invited, else why not. Raises only `SendingStopped`."""
 
     def attempt() -> str | None:
         # The email is queued as this transaction commits, so a refusal surfaces here too.
         with tenant_atomic(tenant_id):
-            return _invite(item, tenant_id=tenant_id, actor_id=actor_id)
+            return _invite(item, tenant_id=tenant_id, actor_id=actor_id, operator_id=operator_id)
 
     try:
         return _retry_deadlock(attempt)
@@ -163,7 +171,13 @@ def _retry_deadlock(attempt: Callable[[], str | None]) -> str | None:
         return attempt()
 
 
-def _invite(item: Mapping[str, str], *, tenant_id: uuid.UUID, actor_id: uuid.UUID) -> str | None:
+def _invite(
+    item: Mapping[str, str],
+    *,
+    tenant_id: uuid.UUID,
+    actor_id: uuid.UUID,
+    operator_id: uuid.UUID | None,
+) -> str | None:
     sender = _sender(tenant_id=tenant_id, actor_id=actor_id)
     guardian = (
         reachable_guardians(sender).filter(pk=item["id"]).select_for_update(of=("self",)).first()
@@ -190,6 +204,7 @@ def _invite(item: Mapping[str, str], *, tenant_id: uuid.UUID, actor_id: uuid.UUI
         guardian,
         context={"portal_status": PortalStatus.INVITED.value},
         actor_id=actor_id,
+        impersonated_by=operator_id,
     )
     return None
 

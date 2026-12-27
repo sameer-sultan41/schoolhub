@@ -5,7 +5,8 @@ from __future__ import annotations
 from typing import Any
 
 from django.db.models import Count, QuerySet
-from drf_spectacular.utils import OpenApiResponse, extend_schema
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
 from rest_framework import viewsets
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -41,8 +42,11 @@ from core.api.exceptions import DomainRuleViolation
 from core.api.pagination import PageNumberPagination
 from core.api.viewsets import ActionResponse, TenantScopedViewSetMixin
 from core.audit.services import record_audit
-from core.idempotency.header import IDEMPOTENCY_KEY, request_key
-from core.idempotency.services import replay_or_execute
+from core.idempotency.services import (
+    IDEMPOTENCY_HEADER,
+    replay_or_execute,
+    require_idempotency_key,
+)
 from core.jobs.services import create_job, enqueue_job
 from core.rbac.invitations.exceptions import PortalDisabled
 from core.tenancy.features import is_feature_enabled
@@ -132,7 +136,11 @@ class GuardianInvitationViewSet(TenantScopedViewSetMixin, viewsets.GenericViewSe
     @extend_schema(
         summary="Invite the checked guardians in a background job",
         description="Each guardian is checked again and committed alone (module doc §16).",
-        parameters=[IDEMPOTENCY_KEY],
+        parameters=[
+            OpenApiParameter(
+                IDEMPOTENCY_HEADER, OpenApiTypes.STR, OpenApiParameter.HEADER, required=True
+            )
+        ],
         request=BulkInvitationRequestSerializer,
         responses={
             202: OpenApiResponse(description="{'data': {'job_id': str, 'status': 'queued'}}"),
@@ -147,13 +155,18 @@ class GuardianInvitationViewSet(TenantScopedViewSetMixin, viewsets.GenericViewSe
             for guardian in body.validated_data["guardians"]
         ]
 
+        operator_id = getattr(request, "impersonated_by", None)
+
         def execute() -> Response:
             if not is_feature_enabled(PORTAL_FEATURE, tenant_id=request.tenant.pk):
                 raise PortalDisabled()
             job = create_job(
                 tenant_id=request.tenant.pk,
                 job_type=BULK_INVITE_JOB,
-                payload={"guardians": guardians},
+                payload={
+                    "guardians": guardians,
+                    "impersonated_by": str(operator_id) if operator_id else None,
+                },
                 actor_id=request.user.pk,
             )
             enqueue_job(job=job, task=send_portal_invitations_task)
@@ -162,7 +175,7 @@ class GuardianInvitationViewSet(TenantScopedViewSetMixin, viewsets.GenericViewSe
 
         return replay_or_execute(
             tenant_id=request.tenant.pk,
-            key=request_key(request),
+            key=require_idempotency_key(request),
             endpoint="guardian-invitations:bulk-send",
             request_data={"guardians": guardians},
             execute=execute,

@@ -285,6 +285,25 @@ class InvitationTests(APITestCase):
             invitation = Invitation.objects.get(user=self.user)
         self.assertEqual(invitation.status, InvitationStatus.SEND_FAILED)
 
+    def test_a_link_already_emailed_survives_a_late_queue_error(self) -> None:
+        publish = send_invitation_email.apply_async
+
+        def accepted_then_lost(**options):
+            publish(**options)
+            raise OperationalError("reply lost")
+
+        with (
+            mock.patch.object(send_invitation_email, "apply_async", side_effect=accepted_then_lost),
+            self.assertRaises(OperationalError),
+            self.captureOnCommitCallbacks(execute=True),
+            tenant_context(self.tenant.id),
+        ):
+            create_invitation(user=self.user, kind="staff", actor_id=None)
+
+        with tenant_context(self.tenant.id):
+            invitation = Invitation.objects.get(user=self.user)
+        self.assertEqual(invitation.status, InvitationStatus.PENDING)
+
     def test_send_failure_audit_keeps_the_smtp_code_but_not_the_address(self) -> None:
         """`SMTPRecipientsRefused` carries the refused address; the audit row must not."""
         adapter = mock.Mock()

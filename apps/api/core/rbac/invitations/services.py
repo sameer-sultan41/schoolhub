@@ -175,6 +175,7 @@ def create_invitation(
                 tenant_id=invitation.tenant_id,
                 invitation_id=invitation.pk,
                 error=type(refusal).__name__,
+                only_unsent=True,
             )
             raise
 
@@ -230,12 +231,23 @@ def deliver_invitation(*, tenant_id: uuid.UUID, invitation_id: uuid.UUID) -> boo
     return True
 
 
-def mark_send_failed(*, tenant_id: uuid.UUID, invitation_id: uuid.UUID, error: str) -> None:
-    """Record that the email never went out. Any half-issued link dies with the hash."""
+def mark_send_failed(
+    *, tenant_id: uuid.UUID, invitation_id: uuid.UUID, error: str, only_unsent: bool = False
+) -> None:
+    """Record that the email never went out. Any half-issued link dies with the hash.
+
+    ``only_unsent`` leaves an invitation a worker has already taken: a broker can accept the
+    message and still report a failure.
+    """
     with tenant_atomic(tenant_id):
-        updated = Invitation.objects.filter(
+        invitations = Invitation.objects.filter(
             pk=invitation_id, accepted_at__isnull=True, revoked_at__isnull=True
-        ).update(send_failed_at=timezone.now(), token_hash="", updated_at=timezone.now())
+        )
+        if only_unsent:
+            invitations = invitations.filter(sent_at__isnull=True)
+        updated = invitations.update(
+            send_failed_at=timezone.now(), token_hash="", updated_at=timezone.now()
+        )
     if updated:
         record_task_security_event(
             "auth.invitation.send_failed",

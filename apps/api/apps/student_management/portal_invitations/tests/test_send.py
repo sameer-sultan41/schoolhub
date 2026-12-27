@@ -3,16 +3,18 @@
 from __future__ import annotations
 
 import uuid
+from contextlib import suppress
 from unittest import mock
 
 from django.core import mail
+from django.db import DataError, connection
 from django.db import OperationalError as DatabaseError
-from django.db import connection
 from django.test import override_settings
 from django.test.utils import CaptureQueriesContext
 from psycopg.errors import DeadlockDetected
 from rest_framework import status
 
+from apps.platform_admin.tests.test_impersonation import ImpersonationTestCase
 from apps.school_organization.tests.factories import (
     CampusFactory,
     TenantFactory,
@@ -26,12 +28,17 @@ from apps.student_management.models import (
 )
 from apps.student_management.portal_accounts.services import invite_to_portal
 from apps.student_management.portal_invitations import send
-from apps.student_management.portal_invitations.review import SENDABLE, with_invite_state
+from apps.student_management.portal_invitations.review import (
+    SENDABLE,
+    review_version,
+    with_invite_state,
+)
 from apps.student_management.portal_invitations.tests.base import PortalInvitationTestCase
 from apps.student_management.tasks import send_portal_invitations_task
-from apps.student_management.tests.factories import StudentGuardianFactory
+from apps.student_management.tests.factories import StudentGuardianFactory, enable_feature
 from apps.student_management.tests.portal_helpers import (
     INVITE_KEY,
+    PORTAL_FEATURE,
     enrolled_student,
     linked_guardian,
     portal_account,
@@ -46,6 +53,12 @@ from core.tenancy.context import tenant_context
 
 URL = "/api/v1/guardian-invitations"
 GUARDIAN_VIEW = "students.guardian.view"
+
+
+def abort_transaction() -> None:
+    """What a real database error leaves behind: PostgreSQL refuses every later statement."""
+    with suppress(DataError), connection.cursor() as cursor:
+        cursor.execute("SELECT 1/0")
 
 
 @override_settings(**LINK_SETTINGS)
@@ -222,7 +235,7 @@ class BulkSendTests(SendTestCase):
 
         self.assertEqual(self.send(self.selection())["invited"], 1)
 
-    def test_a_guardian_out_of_scope_or_at_another_school_is_not_found(self) -> None:
+    def test_a_guardian_out_of_scope_is_not_found(self) -> None:
         UserRole.objects.filter(user=self.user).delete()
         grant(
             self.user,
@@ -232,16 +245,24 @@ class BulkSendTests(SendTestCase):
             scope_ref=self.campus.pk,
         )
         with tenant_context(self.tenant.id):
-            far = CampusFactory(tenant=self.tenant)
-            elsewhere = linked_guardian(self.tenant, enrolled_student(self.tenant, far))
+            far = enrolled_student(self.tenant, CampusFactory(tenant=self.tenant))
+            elsewhere = linked_guardian(self.tenant, far)
+        version = review_version(elsewhere, child_ids=[far.pk])
+
+        self.assert_skipped([{"id": str(elsewhere.pk), "version": version}], "not_found")
+
+    def test_another_schools_guardian_is_not_found(self) -> None:
+        self.guardian("own@example.test")
         other = TenantFactory()
         with tenant_context(other.id):
-            campus = CampusFactory(tenant=other)
-            foreign = linked_guardian(other, enrolled_student(other, campus))
+            child = enrolled_student(other, CampusFactory(tenant=other))
+            foreign = linked_guardian(other, child, email="foreign@example.test")
+        version = review_version(foreign, child_ids=[child.pk])
 
-        for guardian in (elsewhere, foreign):
-            with self.subTest(guardian=guardian.tenant_id):
-                self.assert_skipped([{"id": str(guardian.pk), "version": "0" * 64}], "not_found")
+        result = self.send([{"id": str(foreign.pk), "version": version}, *self.selection()])
+
+        self.assertEqual((result["invited"], result["reasons"]), (1, {"not_found": 1}))
+        self.assertEqual([message.to for message in mail.outbox], [["own@example.test"]])
 
     def test_access_removed_while_running_stops_the_job(self) -> None:
         self.guardian("one@example.test")
@@ -272,6 +293,7 @@ class BulkSendTests(SendTestCase):
         def once_deadlocked(**kwargs):
             failure = next(answers)
             if failure is not None:
+                abort_transaction()
                 raise failure
             return invite(**kwargs)
 
@@ -283,12 +305,13 @@ class BulkSendTests(SendTestCase):
         self.guardian("two@example.test")
         items = self.selection()
         invite = send.invite_to_portal
-        calls = iter([RuntimeError("one@example.test"), None])
+        calls = iter([True, False])
 
         def first_breaks(**kwargs):
-            failure = next(calls)
-            if failure is not None:
-                raise failure
+            if next(calls):
+                with connection.cursor() as cursor:
+                    # PostgreSQL's error quotes the address.
+                    cursor.execute("SELECT 'one@example.test'::integer")
             return invite(**kwargs)
 
         with (
@@ -328,7 +351,7 @@ class BulkSendTests(SendTestCase):
                     self.assertIsNone(
                         send.send_one(item, tenant_id=self.tenant.id, actor_id=self.user.pk)
                     )
-            return len(captured) // len(items)
+            return len(captured)
 
         self.guardian("first@example.test")
         queries(self.selection())  # creates the guardian role
@@ -337,7 +360,10 @@ class BulkSendTests(SendTestCase):
         for number in range(9):
             self.guardian(f"parent{number}@example.test")
 
-        self.assertEqual(queries(self.selection()), alone)
+        items = self.selection()
+
+        self.assertEqual(len(items), 9)
+        self.assertEqual(queries(items), alone * len(items))
 
 
 class BulkSendRequestTests(SendTestCase):
@@ -410,3 +436,35 @@ class PortalOffTests(SendTestCase):
         self.assertEqual(response.json()["error"]["code"], "portal_disabled")
         with tenant_context(self.tenant.id):
             self.assertFalse(BackgroundJob.objects.exists())
+
+
+@override_settings(**LINK_SETTINGS)
+class ImpersonatedSendTests(ImpersonationTestCase):
+    def test_each_invite_names_the_operator_behind_the_sender(self) -> None:
+        with tenant_context(self.tenant.id):
+            enable_feature(self.tenant, "module.students")
+            enable_feature(self.tenant, PORTAL_FEATURE)
+            grant(self.target, INVITE_KEY, GUARDIAN_VIEW)
+            guardian = linked_guardian(
+                self.tenant, enrolled_student(self.tenant, CampusFactory(tenant=self.tenant))
+            )
+        access, _grant = self.impersonate()
+        client = self.as_bearer(access)
+        items = client.get(f"{URL}/selection").json()["data"]["items"]
+
+        response = run_on_commit(
+            self,
+            lambda: client.post(
+                f"{URL}:bulk-send",
+                {"guardians": items},
+                format="json",
+                headers={"Idempotency-Key": str(uuid.uuid4())},
+            ),
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_202_ACCEPTED, response.json())
+        invite = AuditLog.objects.get(tenant_id=self.tenant.id, action="invite")
+        self.assertEqual(invite.resource_id, guardian.pk)
+        self.assertEqual(
+            (invite.actor_id, invite.impersonated_by), (self.target.pk, self.operator.pk)
+        )

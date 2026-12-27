@@ -44401,7 +44401,6 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description A retry with the same key and body returns the first answer and posts nothing. */
                 "Idempotency-Key": string;
             };
             path?: never;

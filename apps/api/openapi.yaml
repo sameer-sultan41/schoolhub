@@ -13332,8 +13332,6 @@ paths:
         name: Idempotency-Key
         schema:
           type: string
-        description: A retry with the same key and body returns the first answer and
-          posts nothing.
         required: true
       tags:
       - guardian-invitations:bulk-send
