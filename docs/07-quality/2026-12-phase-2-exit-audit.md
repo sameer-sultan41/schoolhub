@@ -24,8 +24,8 @@
 Updated 2026-12-27. The findings below keep their original text and line numbers, as evidence of what was found. In the tables, ✅ marks a finding fixed by the pull request named, and ◐ one fixed in part.
 
 - **Blockers:** B1, B2, B3, B6 and B7 are fixed. **B4** is fixed except for the `fees.*` files, which every staff role can still open ([`deferred-work.md`](../deferred-work.md)). **B5**, the student import, is open; its pull requests are in review.
-- **Major:** M1, M3 to M9, M13 to M16, M18 to M22 and M28 are fixed. M9 covers withdrawal and deletion; a transfer out deliberately runs no check. **M24** still needs the screens for job titles, staff documents and qualifications. **M29** still needs two-factor sign-in for school owners.
-- **Still open:** M2, M10 to M12, M17, M23, M25 to M27 and M30.
+- **Major:** M1, M3 to M8, M13 to M16, M18 to M22 and M28 are fixed. **M24** still needs the screens for job titles, staff documents and qualifications. **M29** still needs two-factor sign-in for school owners.
+- **Still open:** M2, M9 to M12, M17, M23, M25 to M27 and M30.
 - **Not proven yet:** no live test runs the whole journey with accounts invited the real way (PR 25 in §10).
 
 ## 2. Findings
@@ -54,7 +54,7 @@ Updated 2026-12-27. The findings below keep their original text and line numbers
 | M6 ✅ #284 | School set-up | The section form has no class teacher or room (`D/features/school/classes/section-form-dialog.tsx:112`; DW 747). | "My registers" is empty and parent messages go to the school admin. Becomes a blocker once B3 limits teachers to their own classes. | Add the two pickers. | S |
 | M7 ✅ #287 | Platform admin | A new school starts in UTC and USD, and the console cannot change it (`C/tenancy/models.py:57`, `A/platform_admin/tenants/services.py:53`). | Wrong currency on bills, and dates that change at 5 am in Pakistan. | Ask for both when creating a school. | S |
 | M8 ✅ #287 | Platform admin | A new school gets no grading scale, leave types, periods or fee heads. Exams need a default scale (`A/examinations/serializers.py:256`). The set-up steps leave out curriculum, timetable, grading, parents and enrolment (`A/platform_admin/onboarding/services.py:131`). | Set-up says "complete" while exams and registers cannot work. | Seed sensible defaults and extend the checklist. | M |
-| M9 ✅ | Fees | Fees does not react when a student leaves. Withdrawal checks only library (`A/student_management/services.py:700`, `A/library/apps.py:20`), and transfer out checks nothing (`A/student_management/services.py:959`). | A family leaves owing money with no warning. | Add a fees check that warns or blocks. | S |
+| M9 | Fees | Fees does not react when a student leaves. Withdrawal checks only library (`A/student_management/services.py:700`, `A/library/apps.py:20`), and transfer out checks nothing (`A/student_management/services.py:959`). | A family leaves owing money with no warning. | Add a fees check that warns or blocks. | S |
 | M10 | Fees | A one-off invoice cannot have lines (`A/fees_finance/serializers.py:352`; DW 2782). The API creates an empty, zero invoice. | An accountant cannot bill one student for a trip or last year's balance. | Writable lines and a screen. PR #266 adds student charges, so build on it. | M |
 | M11 | Fees | Bank vouchers are issued one invoice at a time (`A/fees_finance/urls.py:164`; DW 2800). | A school using bank vouchers opens every invoice, every month. **Blocker for such a school.** | Issue and print vouchers for a whole run. | M |
 | M12 | Fees | The person who creates a discount is recorded as its approver (`A/fees_finance/views.py:725`), as with a scholarship (`A/fees_finance/views.py:803`). | One person can reduce a bill with no second check. | Your decision; add an approval step or document the rule. | M |
@@ -306,7 +306,7 @@ Payroll has no owner: line 42 says it ships with HR and leave, which merged with
 6. **Who besides teachers may mark attendance, schedule exams and enter marks** (M23)?
 7. **Should an old, unmarked day need a correction request** (M17)?
 8. **Must a discount have a second approver** (M12)?
-9. **Should unpaid fees block a withdrawal, or only warn** (M9)? _Built on 2026-12-28 as a block that a principal or the owner can waive. Say so if you want only a warning._
+9. **Should unpaid fees block a withdrawal, or only warn** (M9)?
 10. **Should the public certificate check work** for a suspended school, or one with the module switched off?
 11. **Who owns payroll,** and does the pilot need it?
 12. **Should staff be able to switch off a parent's access to a child?** You decided on 2026-10-06 to leave the switch off the screen, so this is not a finding. Without it, a parent linked to the wrong child keeps seeing that child's attendance, fees and results until someone calls the API.
