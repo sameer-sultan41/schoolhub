@@ -21,7 +21,7 @@ from apps.school_organization.tests.factories import (
 )
 from apps.student_management.models import Student
 from apps.student_management.tests.factories import StudentFactory, enable_feature
-from apps.student_management.tests.portal_helpers import linked_guardian
+from apps.student_management.tests.portal_helpers import enrolled_student, linked_guardian
 from core.files.tests.factories import FileFactory
 from core.rbac.registry import registry
 from core.tenancy.context import tenant_context
@@ -84,7 +84,8 @@ class CrossTenantAccessTests(APITestCase):
     def test_guardian_invitations_never_include_another_tenants_guardian(self) -> None:
         for tenant, structure in ((self.tenant_a, self.own), (self.tenant_b, self.foreign)):
             with tenant_context(tenant.id):
-                linked_guardian(tenant, structure["students"], email=f"{tenant.pk}@example.test")
+                student = enrolled_student(tenant, structure["_campus"])
+                linked_guardian(tenant, student, email=f"{tenant.pk}@example.test")
 
         rows = self.client.get("/api/v1/guardian-invitations").json()["data"]
         summary = self.client.get("/api/v1/guardian-invitations/summary").json()["data"]

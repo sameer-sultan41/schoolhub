@@ -76,9 +76,7 @@ def _was_used() -> Q:
     Such an account keeps its own address, which this list does not show.
     """
     account = User.objects.filter(pk=OuterRef("user_id"))
-    has_password = account.exclude(password="").exclude(
-        password__startswith=UNUSABLE_PASSWORD_PREFIX
-    )
+    has_password = account.exclude(password__startswith=UNUSABLE_PASSWORD_PREFIX)
     accepted = Invitation.objects.filter(user_id=OuterRef("user_id"), accepted_at__isnull=False)
     return Q(Exists(has_password)) | Q(Exists(accepted))
 

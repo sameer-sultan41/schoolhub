@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import datetime
+
 from django.utils import timezone
 
 from apps.school_organization.tests.factories import TenantFactory, UserFactory, grant
@@ -14,6 +16,7 @@ from apps.student_management.portal_invitations.review import (
 from apps.student_management.portal_invitations.tests.base import PortalInvitationTestCase
 from apps.student_management.tests.factories import GuardianFactory, StudentGuardianFactory
 from apps.student_management.tests.portal_helpers import enrolled_student, portal_account
+from core.rbac.models import Invitation
 from core.tenancy.context import tenant_context
 
 
@@ -50,6 +53,24 @@ class InviteStateTests(PortalInvitationTestCase):
         guardian = self.guardian()
         with tenant_context(self.tenant.id):
             portal_account(guardian, active=False)
+
+        self.assertEqual(self.review(guardian), ("inactive", ""))
+
+    def test_an_accepted_invitation_means_the_account_was_used(self) -> None:
+        guardian = self.guardian()
+        user = self.pending(guardian, hours=-1)
+        with tenant_context(self.tenant.id):
+            earlier = Invitation.objects.create(
+                tenant=self.tenant,
+                user=user,
+                kind="guardian",
+                expires_at=timezone.now() - datetime.timedelta(days=2),
+                accepted_at=timezone.now() - datetime.timedelta(days=3),
+            )
+            # `portal_status` reads the newest one, which must stay the expired one.
+            Invitation.objects.filter(pk=earlier.pk).update(
+                created_at=timezone.now() - datetime.timedelta(days=5)
+            )
 
         self.assertEqual(self.review(guardian), ("inactive", ""))
 
