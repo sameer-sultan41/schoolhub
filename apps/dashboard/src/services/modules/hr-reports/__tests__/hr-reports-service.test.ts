@@ -136,4 +136,12 @@ describe("hr-reports-service", () => {
     });
     expect(mockGet).toHaveBeenNthCalledWith(2, "/hr-anomalies", { query: undefined });
   });
+
+  it("asks the job's own route for its file's link", async () => {
+    const { fetchExportUrl } = await import("../hr-reports-service");
+    mockPost.mockResolvedValue({ data: { download_url: "https://files.test/x" }, status: 200 });
+
+    await expect(fetchExportUrl("j1")).resolves.toBe("https://files.test/x");
+    expect(mockPost).toHaveBeenCalledWith("/hr-report-exports/j1:download");
+  });
 });

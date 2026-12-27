@@ -14,20 +14,12 @@ on:
       - "pnpm-workspace.yaml"
       - "turbo.json"
       - "tsconfig.base.json"
+      - ".npmrc"
       - ".github/workflows/frontend.yml"
   pull_request:
-    # `main` *and* feature branches, so a **stacked** PR gets the same gate.
-    # `pull_request.branches` filters on the branch a PR *targets*, so with
-    # `[main]` alone a PR based on another feature branch — which is what PR
-    # stacking is — ran none of this: no cspell, no Prettier, no schema-freshness
-    # check, no coverage floor, no doc-sync. `api.yml` declares no `branches:` at
-    # all and so always ran, which is exactly why the gap was easy to miss: the
-    # backend suite went green on a stacked PR while five other gates never fired.
-    #
-    # GitHub does re-target a stacked PR at `main` once its base merges, which
-    # would eventually run these — but "eventually, after the parent merges" is
-    # not a gate, and the whole point of stacking is to review the child before
-    # then.
+    # `main` *and* feature branches, so a **stacked** PR is linted, typechecked and
+    # unit-tested. Build, image builds and E2E wait until the PR targets `main`
+    # (ADR-0068); `retarget.yml` calls this workflow when the base changes.
     branches: [main, "feat/**", "fix/**", "chore/**", "refactor/**"]
     paths:
       - "apps/dashboard/**"
@@ -40,12 +32,15 @@ on:
       - "pnpm-workspace.yaml"
       - "turbo.json"
       - "tsconfig.base.json"
+      - ".npmrc"
       - ".github/workflows/frontend.yml"
+  workflow_call:
 
 # On main, one group per SHA: ci_gate.py (deploy.yml) reads every main run, so none may
 # be cancelled or left pending behind another. PR branches still cancel stale runs.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
+  # Literal, not github.workflow: a call from retarget.yml must share this group.
+  group: frontend-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
@@ -55,14 +50,84 @@ env:
   NODE_VERSION: "24"
   PNPM_VERSION: "9.15.0"
   TURBO_TELEMETRY_DISABLED: "1"
+  TURBO_SCM_BASE: ${{ github.event.pull_request.base.sha }}
   NEXT_TELEMETRY_DISABLED: "1"
 
 jobs:
+  # What this PR touches, against its base. Pushes to main ignore it and run everything.
+  changes:
+    name: What changed
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    env:
+      # Top of a GitHub stack: merging it merges the whole stack, while `base_ref` still
+      # names its parent branch and the filters below see only its own slice.
+      STACK_TOP: >-
+        ${{ github.event.pull_request.stack != null &&
+        github.event.pull_request.stack.base.ref == 'main' &&
+        github.event.pull_request.stack.position == github.event.pull_request.stack.size }}
+    outputs:
+      run_checks: ${{ env.STACK_TOP == 'true' || steps.filter.outputs.frontend == 'true' }}
+      run_app: ${{ env.STACK_TOP == 'true' || (github.base_ref == 'main' && steps.filter.outputs.app == 'true') }}
+      run_images: ${{ env.STACK_TOP == 'true' || (github.base_ref == 'main' && steps.filter.outputs.images == 'true') }}
+    steps:
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        id: filter
+        if: github.event_name == 'pull_request'
+        with:
+          predicate-quantifier: some-with-excludes
+          filters: |
+            # Keep in step with the trigger paths above.
+            frontend: &frontend
+              - "apps/dashboard/**"
+              - "apps/website/**"
+              - "packages/**"
+              - "e2e/**"
+              - "apps/api/openapi.yaml"
+              - "package.json"
+              - "pnpm-lock.yaml"
+              - "pnpm-workspace.yaml"
+              - "turbo.json"
+              - "tsconfig.base.json"
+              - ".npmrc"
+              - ".github/workflows/frontend.yml"
+            app:
+              - *frontend
+              - "!**/__tests__/**"
+              - "!**/*.test.{ts,tsx}"
+              - "!**/*.md"
+            images:
+              - "apps/{dashboard,website}/Dockerfile"
+              - "**/package.json"
+              - "pnpm-lock.yaml"
+              - "pnpm-workspace.yaml"
+              - ".npmrc"
+              - "turbo.json"
+              - "tsconfig.base.json"
+              - "apps/{dashboard,website}/next.config.*"
+              - "apps/{dashboard,website}/public/**"
+              - "apps/{dashboard,website}/src/lib/env.ts"
+              - ".github/workflows/frontend.yml"
+
   verify:
     name: Lint · Typecheck
     runs-on: ubuntu-latest
+    needs: changes
+    if: github.event_name == 'push' || needs.changes.outputs.run_checks == 'true'
     steps:
       - uses: actions/checkout@v4
+        with:
+          # `turbo --affected` needs the base commit; without it every package is affected.
+          fetch-depth: 0
+          filter: blob:none
+
+      - uses: actions/cache@v4
+        with:
+          path: .turbo/cache
+          key: turbo-verify-${{ github.sha }}
+          restore-keys: turbo-verify-
 
       - uses: pnpm/action-setup@v4
         with:
@@ -86,7 +151,7 @@ jobs:
           fi
 
       - name: Lint
-        run: pnpm lint
+        run: pnpm exec turbo run lint ${{ github.event_name == 'pull_request' && '--affected' || '--force' }}
 
       # Makes the two-TypeScript setup observable: `tsc` must be the native TS 7 from
       # @typescript/native, while tools resolve the TS 6 API. A silent fallback to one
@@ -97,13 +162,25 @@ jobs:
           echo "typescript (tools): $(node -p "require('typescript').version")"
 
       - name: Typecheck
-        run: pnpm typecheck
+        run: pnpm exec turbo run typecheck ${{ github.event_name == 'pull_request' && '--affected' || '--force' }}
 
   test:
     name: Test (coverage)
     runs-on: ubuntu-latest
+    needs: changes
+    if: github.event_name == 'push' || needs.changes.outputs.run_checks == 'true'
     steps:
       - uses: actions/checkout@v4
+        with:
+          # `turbo --affected` needs the base commit; without it every package is affected.
+          fetch-depth: 0
+          filter: blob:none
+
+      - uses: actions/cache@v4
+        with:
+          path: .turbo/cache
+          key: turbo-test-${{ github.sha }}
+          restore-keys: turbo-test-
 
       - uses: pnpm/action-setup@v4
         with:
@@ -120,12 +197,14 @@ jobs:
       # Kept out of `verify` on purpose: a coverage-threshold failure here must not skip
       # `build`/`e2e` on an unrelated change — see this job's isolation from `needs:` below.
       - name: Test
-        run: pnpm test:coverage
+        run: pnpm exec turbo run test:coverage ${{ github.event_name == 'pull_request' && '--affected' || '--force' }}
 
   build:
     name: Build (${{ matrix.app }})
     runs-on: ubuntu-latest
-    needs: verify
+    needs: [verify, changes]
+    # Pushes run everything; a PR runs this into `main` or as the top of a stack (ADR-0068).
+    if: github.event_name == 'push' || needs.changes.outputs.run_app == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -173,7 +252,9 @@ jobs:
   website-image:
     name: Website image builds
     runs-on: ubuntu-latest
-    needs: verify
+    needs: [verify, changes]
+    # Pushes run everything; a PR runs this into `main` or as the top of a stack (ADR-0068).
+    if: github.event_name == 'push' || needs.changes.outputs.run_images == 'true'
     steps:
       - uses: actions/checkout@v4
 
@@ -193,7 +274,9 @@ jobs:
   dashboard-image:
     name: Dashboard image builds
     runs-on: ubuntu-latest
-    needs: verify
+    needs: [verify, changes]
+    # Pushes run everything; a PR runs this into `main` or as the top of a stack (ADR-0068).
+    if: github.event_name == 'push' || needs.changes.outputs.run_images == 'true'
     steps:
       - uses: actions/checkout@v4
 
@@ -210,7 +293,9 @@ jobs:
   e2e:
     name: E2E (Playwright)
     runs-on: ubuntu-latest
-    needs: verify
+    needs: [verify, changes]
+    # Pushes run everything; a PR runs this into `main` or as the top of a stack (ADR-0068).
+    if: github.event_name == 'push' || needs.changes.outputs.run_app == 'true'
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4

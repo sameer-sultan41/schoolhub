@@ -9,5 +9,6 @@ export function reportsServicesMock() {
     jobs: ["fetchJob", "fetchFileDownloadUrl"],
     schoolOrganization: ["fetchAcademicSessions", "fetchClasses"],
     dashboard: ["fetchCampuses"],
+    schoolSettings: ["fetchSchoolSettings"],
   });
 }

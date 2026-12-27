@@ -20,10 +20,12 @@ from decimal import Decimal
 from typing import TYPE_CHECKING, Any
 
 from django.db import connection, transaction
+from django.db.models import Prefetch
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 
 from apps.examinations import conflicts, grading, processing, reports
+from apps.examinations.features import FEATURE
 from apps.examinations.models import (
     OCCUPYING_SCHEDULE_STATUSES,
     AdmitCard,
@@ -45,6 +47,7 @@ from apps.examinations.models import (
     Result,
     ResultOutcome,
     ResultStatus,
+    ScaleType,
     ScheduleStatus,
     _assigned_teaching,
 )
@@ -56,10 +59,16 @@ from apps.school_organization.models import (
     Subject,
     Term,
 )
+from apps.school_organization.session_readiness import (
+    MAX_NAMES,
+    UnfinishedCode,
+    UnfinishedWork,
+)
 from core.api.exceptions import Conflict, DomainRuleViolation
 from core.imports.tabular import parse_rows
 from core.rbac.models import RecordScope
 from core.rbac.permissions import scopes_for
+from core.tenancy.features import is_feature_enabled
 from core.tenancy.locks import AdvisoryLockNamespace, advisory_xact_lock
 
 if TYPE_CHECKING:
@@ -315,6 +324,68 @@ def set_default_scale(*, scale: GradingScale, actor_id: uuid.UUID | None) -> Gra
         scale.updated_by = actor_id
         scale.save(update_fields=["is_default", "updated_by", "updated_at"])
     return scale
+
+
+# (label, min_percent, max_percent, is_passing). Bounds are inclusive, so the seams sit at the
+# columns' two decimals. A starting point the school edits, not a rule: letters only, no GPA.
+DEFAULT_SCALE_NAME = "Standard letter grades"
+DEFAULT_SCALE_BANDS = (
+    ("A", "80.00", "100.00", True),
+    ("B", "70.00", "79.99", True),
+    ("C", "60.00", "69.99", True),
+    ("D", "50.00", "59.99", True),
+    ("F", "0.00", "49.99", False),
+)
+
+
+@transaction.atomic
+def ensure_default_grading_scale(
+    *, tenant_id: uuid.UUID, actor_id: uuid.UUID | None
+) -> GradingScale | None:
+    """Give the bound school a usable default scale, unless it already has any scale.
+
+    Called by `:provision`, whatever modules are on, so switching Exams on later finds one.
+    """
+    if GradingScale.objects.alive().exists():
+        return None
+    scale = GradingScale.objects.create(
+        tenant_id=tenant_id,
+        name=DEFAULT_SCALE_NAME,
+        scale_type=ScaleType.LETTER,
+        is_default=True,
+        created_by=actor_id,
+        updated_by=actor_id,
+    )
+    GradeBand.objects.bulk_create(
+        GradeBand(
+            tenant_id=tenant_id,
+            grading_scale=scale,
+            label=label,
+            min_percent=Decimal(low),
+            max_percent=Decimal(high),
+            is_passing=passing,
+            sort_order=order,
+            created_by=actor_id,
+            updated_by=actor_id,
+        )
+        for order, (label, low, high, passing) in enumerate(DEFAULT_SCALE_BANDS)
+    )
+    return scale
+
+
+def usable_scale_count() -> int:
+    """How many live scales an exam could use (`assert_scale_usable`)."""
+    count = 0
+    scales = GradingScale.objects.alive().prefetch_related(
+        Prefetch("bands", queryset=GradeBand.objects.alive())
+    )
+    for scale in scales:
+        try:
+            grading.assert_scale_is_complete(list(scale.bands.all()))
+        except DomainRuleViolation:
+            continue
+        count += 1
+    return count
 
 
 def default_scale() -> GradingScale | None:
@@ -2018,6 +2089,36 @@ def publish_exam_results(*, exam: Exam, actor_id: uuid.UUID) -> dict:
         # rows. Only the winner's list is non-empty now.
         "published_ids": [str(row.pk) for row in publishable],
     }
+
+
+def unpublished_results(
+    session: AcademicSession, *, class_id: uuid.UUID | None = None
+) -> list[UnfinishedWork]:
+    """The session's exams whose results are not out, of one class when `class_id` is given.
+
+    Year-end steps ask before they end enrollments, because processing reads active ones only.
+    """
+    if not is_feature_enabled(FEATURE, tenant_id=session.tenant_id):
+        return []
+    exams = (
+        Exam.objects.alive()
+        .filter(academic_session=session)
+        .exclude(status__in=(ExamStatus.PUBLISHED, ExamStatus.ARCHIVED))
+    )
+    if class_id is not None:
+        exams = exams.filter(
+            pk__in=ExamSubject.objects.alive().filter(school_class_id=class_id).values("exam_id")
+        )
+    names = list(exams.order_by("starts_on", "name").values_list("name", flat=True))
+    if not names:
+        return []
+    return [
+        UnfinishedWork(
+            code=UnfinishedCode.UNPUBLISHED_RESULTS,
+            count=len(names),
+            names=tuple(names[:MAX_NAMES]),
+        )
+    ]
 
 
 # --- §5.7 report cards ----------------------------------------------------

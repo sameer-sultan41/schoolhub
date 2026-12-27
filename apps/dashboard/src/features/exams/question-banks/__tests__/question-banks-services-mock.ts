@@ -17,8 +17,9 @@ export function questionBanksServicesMock() {
       "deleteQuestion",
       "approveQuestion",
       "assemblePaper",
+      "fetchPaperUrl",
     ],
-    jobs: ["fetchJob", "fetchFileDownloadUrl"],
+    jobs: ["fetchJob"],
     schoolOrganization: ["fetchSubjects", "fetchClasses"],
   });
 }

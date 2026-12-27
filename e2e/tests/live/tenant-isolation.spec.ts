@@ -6,6 +6,7 @@ import { env, tenantOrigin } from "@/env";
 import { expect, test } from "@/fixtures";
 import { createTitleWithCopy, fineOnLoan, issueCopy, returnLoan } from "@/lib/live-library";
 import { createStudentReadyToEnrol } from "@/lib/live-student";
+import { E2E_REPORT_DELIVERY_ID } from "@/lib/seed-constants";
 
 /**
  * Live lane — requires the real stack (Postgres + PgBouncer + Django + both apps):
@@ -107,6 +108,60 @@ test.describe("tenant isolation", () => {
       query: { student_id: student.id },
     });
     expect(loans.data).toEqual([]);
+  });
+
+  test("another school's campus runs no report, and its saved reports and deliveries are 404", async ({
+    liveApiClient,
+    liveOtherTenantApiClient,
+    savedReportName,
+  }) => {
+    const campus = (await liveApiClient.post<{ id: string }>("/campuses", buildLiveCampus())).data;
+    const run = "/reports/fees.collection-by-method:run";
+    const config = { filters: { campus: campus.id }, period: { name: "last_month" } };
+    // The school's own run is the control: the other's refusal below is about whose campus it is.
+    expect((await liveApiClient.post<ApiSchemas["ReportRun"]>(run, config)).data.rows).toEqual([]);
+    await expect(liveOtherTenantApiClient.post(run, config)).rejects.toMatchObject({
+      status: 422,
+      details: [{ field: "filters.campus", issue: "This choice is not available." }],
+    });
+
+    const saved = (
+      await liveApiClient.post<ApiSchemas["SavedReport"]>("/saved-reports", {
+        name: savedReportName,
+        report_key: "fees.collection-by-method",
+        config,
+        // Shared with the whole school, so only the tenant can hide it.
+        visibility: "tenant",
+      })
+    ).data;
+    const me = (await liveApiClient.get<ApiSchemas["Me"]>("/auth/me")).data;
+    const schedule = (
+      await liveApiClient.post<ApiSchemas["ReportSchedule"]>("/report-schedules", {
+        saved_report_id: saved.id,
+        frequency: "daily",
+        run_at: { time: "07:30" },
+        format: "pdf",
+        recipients: { user_ids: [me.id], role_ids: [] },
+      })
+    ).data;
+
+    for (const path of [
+      `/saved-reports/${saved.id}`,
+      `/report-schedules/${schedule.id}`,
+      `/report-deliveries/${E2E_REPORT_DELIVERY_ID}`,
+    ]) {
+      const own = await liveApiClient.get<{ id: string }>(path);
+      expect(own.data.id, path).toBe(path.split("/").at(-1));
+      await expect(liveOtherTenantApiClient.get(path), path).rejects.toMatchObject({
+        status: 404,
+        code: "not_found",
+      });
+    }
+    const listed = await liveOtherTenantApiClient.get<ApiSchemas["SavedReport"][]>(
+      "/saved-reports",
+      { query: { search: saved.name } },
+    );
+    expect(listed.data).toEqual([]);
   });
 
   test("a client-supplied tenant header cannot select a school", async ({ page }) => {

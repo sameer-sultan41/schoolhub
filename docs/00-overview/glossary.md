@@ -13,7 +13,7 @@
 - **Plan** — Subscription tier (e.g. Basic/Standard/Premium — recommendation) controlling enabled modules, usage limits, and support tier.
 - **Feature Flag** — Server-side switch enabling/disabling a module or feature per plan with per-tenant overrides; kill-switch capable. Checked before any permission check.
 - **Provisioning** — The idempotent transaction that creates a new tenant with seed data (default roles, templates, sample structure). See multi-tenancy.md §7.
-- **Onboarding Wizard** — Guided first-run setup: school profile → campuses → session → classes/sections → fees → staff invites → student import.
+- **Onboarding Wizard** — Guided first-run setup: school profile, campuses, session, classes, subjects, then optional steps in the modules that are on, then go live ([platform-admin §16](../03-modules/platform-admin.md)).
 - **RLS (Row-Level Security)** — PostgreSQL feature enforcing `tenant_id` filtering in the database itself; the authoritative isolation layer (multi-tenancy.md §3).
 
 ## Academic Structure

@@ -32,6 +32,7 @@ ALL_KEYS = (
     "communication.notice.update",
     "communication.notice.publish",
     "communication.notice.acknowledge",
+    "communication.received-notice.view",
     "communication.template.view",
     "communication.template.update",
     "communication.notification-preference.update",

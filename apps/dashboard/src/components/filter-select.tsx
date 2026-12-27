@@ -20,6 +20,12 @@ export interface FilterSelectProps {
   /** Moves the focus once the list closes, instead of back to the select, whose type-ahead would
    * take what a scanner types next. Escape still returns it to the select. */
   onCloseFocus?: () => void;
+  /** Shows no choice, not even "All": what was chosen could not be read. Any pick is then a
+   * change, "All" included. */
+  isUnreadable?: boolean;
+  /** Marks the select as holding a refused value, and names the reason's element. */
+  "aria-invalid"?: boolean;
+  "aria-describedby"?: string;
 }
 
 /** A list filter `Select` over `{ id, name }` options, with an "All" choice for no filter
@@ -32,18 +38,27 @@ export function FilterSelect({
   options,
   disabled,
   onCloseFocus,
+  isUnreadable = false,
+  "aria-invalid": ariaInvalid,
+  "aria-describedby": ariaDescribedBy,
 }: FilterSelectProps) {
   const isEscapedRef = useRef(false);
+  const blank = allLabel === undefined || isUnreadable ? "" : ALL;
 
   return (
     <Select
-      value={value || (allLabel === undefined ? "" : ALL)}
+      value={value || blank}
       onValueChange={(selected) => {
         onChange(selected === ALL ? "" : selected);
       }}
       disabled={disabled}
     >
-      <SelectTrigger className="w-full sm:w-40" aria-label={label}>
+      <SelectTrigger
+        className="w-full sm:w-40"
+        aria-label={label}
+        aria-invalid={ariaInvalid}
+        aria-describedby={ariaDescribedBy}
+      >
         <SelectValue placeholder={label} />
       </SelectTrigger>
       <SelectContent

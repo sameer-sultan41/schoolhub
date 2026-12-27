@@ -88,7 +88,7 @@ flowchart TD
 
 Steps: the onboarding wizard (platform-admin module) drives this module's APIs in order; activation runs a completeness check (≥1 campus, ≥1 class with ≥1 section, term dates covering the session) before flipping `is_current`.
 
-*Built (platform-admin PR H):* the wizard at `/setup` embeds this module's own Profile, Campuses, Sessions & terms, Classes & sections and Subjects sections, then links to fee structures, staff and the student import, and ends by activating a session through this module's activation dialog. Its checklist (`GET /onboarding`, platform-admin §16) is computed from this module's rows: the session step is done once a planned or active session's terms cover it, read through `services.term_coverage_errors` (the activation check's term rule on its own), so it can be done before any campus or class exists. The school runs its own setup; the platform console has no setup screens. The calendar (step D above) and departments are not wizard steps: neither is needed to go live, and both stay on `/school`.
+*Built (platform-admin PR H):* the wizard at `/setup` embeds this module's own Profile, Campuses, Sessions & terms, Classes & sections and Subjects sections, then links to the other modules' screens (platform-admin §16 lists the steps), and ends by activating a session through this module's activation dialog. Its checklist (`GET /onboarding`, platform-admin §16) is computed from this module's rows: the session step is done once a planned or active session's terms cover it, read through `services.term_coverage_errors` (the activation check's term rule on its own), so it can be done before any campus or class exists. The school runs its own setup; the platform console has no setup screens. The calendar (step D above) and departments are not wizard steps: neither is needed to go live, and both stay on `/school`.
 
 ### 7.2 Session rollover
 
@@ -103,7 +103,7 @@ flowchart TD
     F --> G[Activate new session]
 ```
 
-Approval gate: `school.academic-session.close` is restricted and audited; closing is blocked while unexecuted promotion batches or unpublished results reference the session (cross-module check).
+Approval gate: `school.academic-session.close` is restricted and audited; closing a session that still has unexecuted promotion batches, exams with unpublished results or actively enrolled students needs an explicit acknowledgement (`acknowledge_unfinished`), and the audit entry records what was acknowledged. It warns instead of blocking because an exam that was never held can be neither published nor removed ([ADR-0064](../decisions/0064-year-end-steps-need-an-acknowledgement.md)). Each module registers its own check (`session_readiness.register_close_check`); one whose feature flag is off reports nothing.
 
 ## 8. User Journeys
 
@@ -132,7 +132,8 @@ Approval gate: `school.academic-session.close` is restricted and audited; closin
 - `classes.level` unique per tenant (promotion ladder integrity).
 - Deletion rules: entities with dependents (enrollments, timetable slots, marks, invoices) cannot be deleted — deactivate instead; soft delete allowed only when no references exist.
 - Closed/archived sessions reject writes from transactional modules (enforced at service layer).
-- Timezone must be a valid IANA identifier; currency a valid ISO 4217 code — both tenant-chosen, no default country assumed.
+- Closing over unfinished work (open promotion batches, unpublished results, students still enrolled) is a `422` until the request sends `acknowledge_unfinished: true` ([ADR-0064](../decisions/0064-year-end-steps-need-an-acknowledgement.md)).
+- Timezone must be a valid IANA identifier; currency a valid ISO 4217 code — both tenant-chosen, no default country assumed. The operator states both when creating the school. The currency can change only until the school has recorded an amount, then a change is a 422 on `currency` ([ADR-0062](../decisions/0062-explicit-timezone-and-currency.md)).
 
 ## 12. Notifications
 
@@ -183,7 +184,7 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md) 
 - `GET/PATCH /api/v1/school-settings` — profile + academic configuration (singleton resource). `name` writes the tenant's name; `slug` and `status` are not fields, so a body that sends them is ignored. `logo_file_id` takes a ready `school.logo` upload of the caller's own school, and any other id (unknown, another school's, another purpose, still pending) gets the same 422; `GET` returns a signed `logo_url`. `branding` is merged key by key, never replaced, and its `primary_color` is a hex string. `academic` is returned but not writable here: a body that sends it is ignored, because `/holiday-calendar` and `/attendance-settings` are its writers and each validates its own keys (a whole document through this PATCH would skip `attendance_mode`'s switch guard, for one).
 - `GET/POST /api/v1/campuses` · `GET/PATCH/DELETE /api/v1/campuses/{id}` — filters: `is_active`.
 - `GET/POST /api/v1/departments`, `/api/v1/classes`, `/api/v1/sections`, `/api/v1/subjects`, `/api/v1/houses` + `{id}` detail routes — filters: `is_active` and `search` on each; `campus_id` and `department_type` on departments; `class_id` and `campus_id` on sections; `department_id` and `subject_type` on subjects. Classes are ordered by `level`; a `level` another live class already holds is a 400 on the `level` field naming that class.
-- `GET/POST /api/v1/academic-sessions` (cursor paged; filters `status`, `search`) · `PATCH /api/v1/academic-sessions/{id}` · `POST /api/v1/academic-sessions/{id}:activate` · `POST /api/v1/academic-sessions/{id}:close` · `POST /api/v1/academic-sessions/{id}:clone` (colon-actions, audited). A refused `:activate` is a 422 whose `structure` details list every gap at once.
+- `GET/POST /api/v1/academic-sessions` (cursor paged; filters `status`, `search`) · `PATCH /api/v1/academic-sessions/{id}` · `POST /api/v1/academic-sessions/{id}:activate` · `GET /api/v1/academic-sessions/{id}/close-readiness` (key `school.academic-session.close`; `{unfinished: [{code, count, names, ends_on}]}`) · `POST /api/v1/academic-sessions/{id}:close` (body `{acknowledge_unfinished}`; a `422` with the same list in `error.meta.unfinished` when it is needed and missing) · `POST /api/v1/academic-sessions/{id}:clone` (colon-actions, audited). A refused `:activate` is a 422 whose `structure` details list every gap at once.
 - `GET/POST /api/v1/terms` — filter: `academic_session_id` · `PATCH /api/v1/terms/{id}`.
 - `GET/PUT /api/v1/holiday-calendar` — calendar entries. **Built.** PUT replaces each list it names wholesale (merging entry by entry would leave no way to remove a holiday, which is what a cancelled closure needs); it takes the `school.settings.view`/`.update` keys, which §4 already describes as covering academic configuration. The `campus_id`/`from`/`to` *filters* are not built: the resource is a small singleton document, not a paginated list, so a client filters it client-side.
 - `POST /api/v1/structure-imports` → `202` + job resource (bulk import).
@@ -287,12 +288,14 @@ create/update/delete keys for Campuses, Subjects, Departments and Houses; any se
 (create, update, activate, close) for Sessions & terms; any class or section write key for
 Classes & sections). Every staff role holds the
 `.view` keys, which would otherwise put a read-only School module in front of every teacher. The
-API enforces either way.
+API enforces either way. **Designations** sits among them but belongs to
+[`staff-management.md`](staff-management.md): any `staff.designation.*` write key opens it, and its
+writes refresh the `staff`, `dashboard` and `hr-reports` reads instead of `school-organization`.
 
 - **Profile & settings** (`features/school/profile/`): name, logo (the shared `PhotoUploadField`,
   now taking the field name, label, accepted types and fallback text), brand colour (hex, with a
-  swatch), timezone, language and currency. The logo is sent only when it changed, and a cleared
-  logo is sent as `null`. The colour's server error, which the API nests under
+  swatch), timezone, language and currency. The logo, timezone, language and
+  currency are sent only when they changed, and a cleared logo is sent as `null`. The colour's server error, which the API nests under
   `branding.primary_color`, lands under the colour input. A rename stales `/auth/me`, which names
   the school. Without `school.settings.update` every control is disabled (the logo picker
   included, so a viewer can't upload) and Save and Remove logo are hidden.
@@ -309,7 +312,8 @@ API enforces either way.
   searched and filtered by status in the URL. Each row opens onto its terms (Add, Edit; terms have
   no delete), read only for a closed or archived session. Edit, Activate (a planned session),
   Close (the active one) and Clone each follow their own key. A refused activation lists the
-  server's `structure` gaps as a checklist; the clone dialog posts the new session's name and
+  server's `structure` gaps as a checklist; the Close dialog lists what the year still has
+  unfinished and asks for a tick before it can be confirmed; the clone dialog posts the new session's name and
   dates and says terms are not copied; a term's overlap sentence is the form's message.
 - **Classes & sections** (`features/school/classes/`, PR G): classes by `level`, server paged,
   searched and filtered by status. Each class row opens onto its sections, read in full from

@@ -14,6 +14,7 @@ urlpatterns = [
     path("", include("apps.communication.preferences.urls")),
     path("", include("apps.communication.delivery.urls")),
     path("", include("apps.communication.announcements.urls")),
+    path("", include("apps.communication.my_notices.urls")),
     path("", include("apps.communication.notices.urls")),
     path("", include("apps.communication.threads.urls")),
     path("", include("apps.communication.oversight.urls")),

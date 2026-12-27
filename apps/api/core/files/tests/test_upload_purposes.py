@@ -9,6 +9,8 @@ anything. See core/files/purposes.py's docstring.
 
 from __future__ import annotations
 
+import ast
+
 from django.test import SimpleTestCase, TestCase
 from rest_framework import status
 from rest_framework.test import APITestCase
@@ -17,6 +19,7 @@ from apps.school_organization.tests.factories import TenantFactory, UserFactory,
 from core.api.exceptions import DomainRuleViolation
 from core.files.purposes import UploadPurposeRegistry, registry
 from core.files.services import assert_upload_allowed
+from tests.source_tree import source_modules
 
 
 class UploadPurposeRegistryTests(SimpleTestCase):
@@ -57,6 +60,7 @@ class UploadPurposeRegistryTests(SimpleTestCase):
 
         self.assertFalse(open_spec.module_gated)
         self.assertEqual(local.module_gated_keys(), frozenset({"demo.gated"}))
+        self.assertEqual(local.open_keys(), frozenset({"demo.open"}))
 
     def test_a_registered_spec_exposes_an_immutable_mime_type_set(self) -> None:
         spec = registry.get("student.photo")
@@ -105,6 +109,49 @@ class UploadPurposeContractTests(TestCase):
     def test_an_unregistered_purpose_is_rejected(self) -> None:
         with self.assertRaises(DomainRuleViolation):
             assert_upload_allowed(purpose="nope.nothing", mime_type="application/pdf", size_bytes=1)
+
+
+class OpenPurposeContractTests(SimpleTestCase):
+    """Every staff role holds `platform.file.view`, so an open purpose is open to all of them.
+
+    Adding to this set is a decision: say in the pull request why every staff member may list
+    and download the files. Otherwise gate the purpose and serve it from its module (ADR-0060).
+    """
+
+    OPEN = frozenset(
+        {
+            "academics.syllabus",
+            "school.logo",
+            # Not yet given their own route: docs/03-modules/fees-finance.md owns the change.
+            "fees.receipt",
+            "fees.report-export",
+            "fees.settlement-file",
+            "fees.voucher",
+        }
+    )
+
+    def test_only_the_listed_purposes_are_open_to_all_staff(self) -> None:
+        self.assertEqual(registry.open_keys(), self.OPEN)
+
+    def test_no_job_writes_a_file_under_a_bare_string_purpose(self) -> None:
+        """A string nobody registered writes a file that no route can ever serve."""
+        bare: list[str] = []
+        checked = 0
+        for module in source_modules():
+            for node in ast.walk(module.tree):
+                if not isinstance(node, ast.Call):
+                    continue
+                name = getattr(node.func, "id", None) or getattr(node.func, "attr", None)
+                if name not in ("create_ready_file", "copy_file"):
+                    continue
+                checked += 1
+                bare.extend(
+                    f"{module.relative}:{node.lineno}"
+                    for keyword in node.keywords
+                    if keyword.arg == "purpose" and isinstance(keyword.value, ast.Constant)
+                )
+        self.assertGreater(checked, 0)
+        self.assertEqual(bare, [], "Register the purpose in the module's uploads.py")
 
 
 class StaffUploadEndpointTests(APITestCase):

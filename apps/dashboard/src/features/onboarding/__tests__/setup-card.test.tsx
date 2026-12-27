@@ -3,7 +3,7 @@ import { screen, waitFor } from "@testing-library/react";
 
 import { queryKeys } from "@/lib/query-client";
 import { Services } from "@/services";
-import { onboardingRecord } from "@/test-fixtures/onboarding";
+import { onboardingRecord, SKIPPABLE_STEP_KEYS } from "@/test-fixtures/onboarding";
 import { USER_LOADED, UserLoaded } from "@/test-fixtures/user-loaded";
 import { buildUser, renderWithClient, renderWithProviders } from "@/test-utils";
 
@@ -69,10 +69,10 @@ describe("setup card", () => {
     renderCard();
 
     expect(await screen.findByText("Finish setting up")).toBeInTheDocument();
-    expect(screen.getByText("3 of 9 steps done")).toBeInTheDocument();
+    expect(screen.getByText("3 of 15 steps done")).toBeInTheDocument();
     expect(screen.getByRole("progressbar", { name: "Setup progress" })).toHaveAttribute(
       "aria-valuenow",
-      "33",
+      "20",
     );
     expect(screen.getByRole("link", { name: "Continue setup" })).toHaveAttribute(
       "href",
@@ -84,7 +84,7 @@ describe("setup card", () => {
     mockFetchOnboarding.mockResolvedValue(
       onboardingRecord({
         done: ["profile", "campuses", "academic_session", "classes", "subjects", "go_live"],
-        skipped: ["fee_structures", "staff_invites", "students"],
+        skipped: [...SKIPPABLE_STEP_KEYS],
         completedAt: "2026-11-16T10:00:00Z",
       }),
     );
@@ -126,7 +126,7 @@ describe("setup card", () => {
   });
 
   it("is hidden for an it_admin once the student import is settled", async () => {
-    // Every step left (campuses, sessions, classes, subjects, fees, staff, go live) needs a key
+    // Every step left (campuses, sessions, classes, subjects, fees, staff, parents, go live, ...) needs a key
     // `it_admin` does not hold.
     mockFetchCurrentUser.mockResolvedValue(buildUser(IT_ADMIN));
     mockFetchOnboarding.mockResolvedValue(
@@ -155,14 +155,14 @@ describe("setup card", () => {
   it("reads the checklist afresh each time it mounts, since other screens change it", async () => {
     mockFetchOnboarding.mockResolvedValue(onboardingRecord({ done: ["profile"] }));
     const { rerender } = renderWithClient(<SetupCard />);
-    expect(await screen.findByText("1 of 9 steps done")).toBeInTheDocument();
+    expect(await screen.findByText("1 of 15 steps done")).toBeInTheDocument();
 
     // A linked step (fees, staff, students) was finished elsewhere; the card comes back.
     mockFetchOnboarding.mockResolvedValue(onboardingRecord({ done: ["profile", "campuses"] }));
     rerender(<></>);
     rerender(<SetupCard />);
 
-    expect(await screen.findByText("2 of 9 steps done")).toBeInTheDocument();
+    expect(await screen.findByText("2 of 15 steps done")).toBeInTheDocument();
     expect(mockFetchOnboarding).toHaveBeenCalledTimes(2);
   });
 

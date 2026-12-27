@@ -14,9 +14,15 @@ export type OnboardingStepKey =
   | "academic_session"
   | "classes"
   | "subjects"
+  | "curriculum"
+  | "grading_scale"
+  | "periods"
+  | "fee_heads"
   | "fee_structures"
+  | "leave_types"
   | "staff_invites"
   | "students"
+  | "guardians"
   | "go_live";
 
 /** The generated `OnboardingStep` wire shape. */
@@ -35,13 +41,29 @@ export const ONBOARDING_STEP_KEYS: readonly OnboardingStepKey[] = [
   "academic_session",
   "classes",
   "subjects",
+  "curriculum",
+  "grading_scale",
+  "periods",
+  "fee_heads",
   "fee_structures",
+  "leave_types",
   "staff_invites",
   "students",
+  "guardians",
   "go_live",
 ];
 
-const SKIPPABLE = new Set<OnboardingStepKey>(["fee_structures", "staff_invites", "students"]);
+const SKIPPABLE = new Set<OnboardingStepKey>([
+  "curriculum",
+  "grading_scale",
+  "periods",
+  "fee_heads",
+  "fee_structures",
+  "leave_types",
+  "staff_invites",
+  "students",
+  "guardians",
+]);
 const UNCOUNTED = new Set<OnboardingStepKey>(["profile", "go_live"]);
 const ACTIONS = ["confirm", "skip", "unskip"] as const;
 
