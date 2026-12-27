@@ -210,7 +210,7 @@ describe("new invoice for one student", () => {
 
   it("shows a refusal under the line it names, and sends a new key after an edit", async () => {
     const issue = "Library fee is inactive.";
-    createFeeInvoice.mockRejectedValue(ruleViolation("lines[1].fee_head", issue));
+    createFeeInvoice.mockRejectedValue(ruleViolation("lines.1.fee_head", issue));
     const { user, dialog } = await openDialog();
     await fillHeader(user, dialog);
     const first = await fillLine(user, 1, "Museum entry", "500.00");

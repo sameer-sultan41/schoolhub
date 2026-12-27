@@ -1339,7 +1339,7 @@ def _assert_one_off_heads_are_usable(lines: Sequence[OneOffLine]) -> None:
         else:
             continue
         # The path the serializer's own line errors have.
-        problems[f"lines[{index}].fee_head"] = problem
+        problems[f"lines.{index}.fee_head"] = problem
     if problems:
         raise DomainRuleViolation(problems)
 

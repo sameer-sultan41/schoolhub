@@ -14,7 +14,7 @@ import { useFeeHeadOptions } from "@/features/fees/shared/use-fee-options";
 import { useFormDialogSubmit } from "@/hooks/use-form-dialog-submit";
 import { useIdempotencyKey } from "@/hooks/use-idempotency-key";
 import { useInvalidateModule } from "@/hooks/use-invalidate-module";
-import { rekeyLineErrors, resolveErrorMessage } from "@/lib/error-message";
+import { resolveErrorMessage } from "@/lib/error-message";
 import { Services } from "@/services";
 import {
   FEE_INVOICES_QUERY_MODULE,
@@ -80,16 +80,11 @@ export function CreateInvoiceDialog({ onOpenChange }: { onOpenChange: (open: boo
   const { handleSubmit, formError, isPending } = useFormDialogSubmit({
     form,
     networkMode: "always",
-    mutationFn: async (values: OneOffInvoiceFormValues) => {
-      try {
-        return await Services.feeInvoices.createFeeInvoice(
-          buildCreateFeeInvoiceInput(values),
-          idempotencyKey.current(),
-        );
-      } catch (error) {
-        throw rekeyLineErrors(error, ONE_OFF_INVOICE_LINE_FIELDS);
-      }
-    },
+    mutationFn: (values: OneOffInvoiceFormValues) =>
+      Services.feeInvoices.createFeeInvoice(
+        buildCreateFeeInvoiceInput(values),
+        idempotencyKey.current(),
+      ),
     knownFields: () => [
       ...ONE_OFF_INVOICE_ERROR_FIELDS,
       ...fields.flatMap((_, index) =>

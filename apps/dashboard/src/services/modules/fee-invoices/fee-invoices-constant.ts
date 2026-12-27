@@ -113,5 +113,5 @@ export const ONE_OFF_INVOICE_ERROR_FIELDS = [
   "title",
   "due_date",
 ] as const;
-/** A line's inputs, by the name the form and the server's `lines[i].<name>` share. */
+/** A line's inputs, by the name the form and the server's `lines.<i>.<name>` share. */
 export const ONE_OFF_INVOICE_LINE_FIELDS = ["fee_head", "description", "amount"] as const;

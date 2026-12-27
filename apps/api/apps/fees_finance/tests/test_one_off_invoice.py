@@ -137,6 +137,7 @@ class IssueTests(OneOffInvoiceTestCase):
             DiscountFactory(
                 tenant=self.tenant,
                 student=self.student,
+                academic_session=self.session,
                 discount_type=GrantValueType.PERCENT,
                 value=Decimal("50"),
                 approved_by=self.user.pk,
@@ -164,9 +165,7 @@ class IssueTests(OneOffInvoiceTestCase):
         (invoice,) = self.invoices()
 
         with tenant_context(self.tenant.id):
-            self.assertTrue(
-                Notification.objects.filter(recipient_id=self.guardian_user.pk).exists()
-            )
+            self.assertTrue(Notification.objects.filter(user_id=self.guardian_user.pk).exists())
         paid = self.client.post(
             "/api/v1/payments:record",
             {
@@ -234,7 +233,7 @@ class RefusalTests(OneOffInvoiceTestCase):
             with self.subTest(name):
                 response = self.bill(lines=[self.line(), self.line(fee_head=str(head_id))])
 
-                self.assertEqual(self.fields(response), ["lines[1].fee_head"])
+                self.assertEqual(self.fields(response), ["lines.1.fee_head"])
         self.assertEqual(self.invoices(), [])
 
     def test_a_bad_amount_is_named_the_same_way(self) -> None:
@@ -242,7 +241,7 @@ class RefusalTests(OneOffInvoiceTestCase):
             with self.subTest(amount):
                 response = self.bill(lines=[self.line(), self.line(amount)])
 
-                self.assertEqual(self.fields(response, 400), ["lines[1].amount"])
+                self.assertEqual(self.fields(response, 400), ["lines.1.amount"])
 
     def test_the_other_refusals_name_their_field(self) -> None:
         yesterday = self.tenant.local_date() - datetime.timedelta(days=1)
@@ -302,7 +301,7 @@ class AccessTests(OneOffInvoiceTestCase):
             self.fields(self.bill(academic_session=str(session.pk))), ["academic_session"]
         )
         self.assertEqual(
-            self.fields(self.bill(lines=[self.line(fee_head=str(head.pk))])), ["lines[0].fee_head"]
+            self.fields(self.bill(lines=[self.line(fee_head=str(head.pk))])), ["lines.0.fee_head"]
         )
 
     def test_the_create_key_is_required(self) -> None:

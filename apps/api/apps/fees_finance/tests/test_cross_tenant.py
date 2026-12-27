@@ -392,7 +392,7 @@ class FinanceCrossTenantTests(FeesFinanceAPITestCase):
         foreign = {
             "student": {"student": str(self.other_student.pk)},
             "academic_session": {"academic_session": str(self.other_session.pk)},
-            "lines[0].fee_head": {"lines": [{**line, "fee_head": str(self.other_head.pk)}]},
+            "lines.0.fee_head": {"lines": [{**line, "fee_head": str(self.other_head.pk)}]},
         }
 
         for field, override in foreign.items():

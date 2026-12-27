@@ -1169,7 +1169,8 @@
 ### L202. A service names a nested list field the way DRF does
 
 - **Mistake.** The inventory settings service built `po_approval_tiers[0].role_ids` by hand, while the serializer's own errors for the same list come out as `po_approval_tiers.0.role_ids`. A form would have had to map two spellings of one field (inventory PR A, caught by CI).
-- **Check.** An error path into a nested list uses dots: `field.0.sub`. Test one serializer refusal and one service refusal on the same row and expect the same path.
+- **Mistake (again, #332).** The one-off invoice service built `lines[1].fee_head`. The journal form's mapping, its Jest tests and its E2E stub had assumed brackets too, so a real refusal of a journal line never showed under that line: every test of it was fed the wrong path.
+- **Check.** An error path into a nested list uses dots: `field.0.sub`. Test one serializer refusal and one service refusal on the same row and expect the same path. Before a form or a stub copies an error path, find the backend test that asserts it, or add one.
 
 ### L203. After waiting for a lock, fetch through the caller's scoped queryset
 

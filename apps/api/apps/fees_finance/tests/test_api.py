@@ -240,6 +240,8 @@ class LedgerEntryEndpointTests(FeesFinanceAPITestCase):
         )
 
         self.assertEqual(response.status_code, 400)
+        (detail,) = response.json()["error"]["details"]
+        self.assertEqual(detail["field"], "lines.0.non_field_errors")
 
     def test_a_journal_with_no_memo_is_refused(self) -> None:
         """A trial-balance line an auditor cannot trace to a stated reason is

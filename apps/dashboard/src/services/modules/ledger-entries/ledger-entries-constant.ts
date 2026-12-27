@@ -71,5 +71,5 @@ export const LEDGER_JOURNAL_TAB_ID = "journal";
 
 /** The journal form's fields that have an input: a server error on any other (`lines`, a balance refusal) folds into the form's message. */
 export const JOURNAL_ERROR_FIELDS = ["entry_date", "memo"] as const;
-/** A journal line's inputs, by the name the form and the server's `lines[i].<name>` share. */
+/** A journal line's inputs, by the name the form and the server's `lines.<i>.<name>` share. */
 export const JOURNAL_LINE_FIELDS = ["ledger_account", "debit", "credit"] as const;
