@@ -1357,6 +1357,15 @@
 - **Mistake:** #323 added a test that lists every scheduled job, and the reporting stack added two jobs. Each pull request was green alone; with both merged, `main` and every open pull request failed.
 - **Check:** before asking for a merge, if the pull request adds or changes a test over everything of a kind (jobs, routes, purposes, keys), merge the current `main` into it and wait for CI again.
 
+### L275. A test's starting row is one the code can produce
+
+**Mistake:** The stale-import sweep (#293) found jobs by the file in their payload. Its test made a
+`running` job that still held the file, but `claim_import_job` removes the file as the job starts, so
+the sweep missed every import whose worker died and the test passed.
+
+**Check:** Bring a row to its state through the service that puts it there (`claim_import_job`), not
+by setting columns in a factory.
+
 ## 4. Adding a lesson
 
 1. Number it next (`L14`) and give it a short title that states the rule.

@@ -38,10 +38,16 @@ class ImportFileError(ValueError):
 
 
 def parse_rows(
-    *, filename: str, data: bytes, required_columns: Sequence[str] = ()
+    *,
+    filename: str,
+    data: bytes,
+    required_columns: Sequence[str] = (),
+    sheet_name: str | None = None,
 ) -> list[dict[str, str]]:
+    """``sheet_name`` is the sheet a template keeps its rows on; a workbook without it is read
+    from the sheet it was saved on."""
     if filename.lower().endswith(".xlsx"):
-        header, rows = _parse_xlsx(data)
+        header, rows = _parse_xlsx(data, sheet_name)
     else:
         header, rows = _parse_csv(data)
     if required_columns:
@@ -112,10 +118,12 @@ _UNREADABLE_WORKBOOK_ERRORS = (
 )
 
 
-def _parse_xlsx(data: bytes) -> tuple[list[str] | None, list[dict[str, str]]]:
+def _parse_xlsx(
+    data: bytes, sheet_name: str | None = None
+) -> tuple[list[str] | None, list[dict[str, str]]]:
     # Only openpyxl's own work is inside the `try`, so a mistake in ours is not blamed on the file.
     try:
-        sheet_rows = _read_sheet_rows(data)
+        sheet_rows = _read_sheet_rows(data, sheet_name)
     except _UNREADABLE_WORKBOOK_ERRORS as exc:
         raise ImportFileError("The file is not a readable .xlsx workbook.") from exc
     if not sheet_rows:
@@ -126,16 +134,17 @@ def _parse_xlsx(data: bytes) -> tuple[list[str] | None, list[dict[str, str]]]:
     ]
 
 
-def _read_sheet_rows(data: bytes) -> list[tuple[int, tuple[object, ...]]]:
-    """The active sheet's first row, then its rows that are not blank, each with its number."""
+def _read_sheet_rows(data: bytes, sheet_name: str | None) -> list[tuple[int, tuple[object, ...]]]:
+    """The named (or active) sheet's first row, then its non-blank rows, each with its number."""
     import openpyxl
     from openpyxl.chartsheet import Chartsheet
 
     workbook = openpyxl.load_workbook(io.BytesIO(data), read_only=True, data_only=True)
     try:
-        sheet = workbook.active
+        named = sheet_name is not None and sheet_name in workbook.sheetnames
+        sheet = workbook[sheet_name] if named else workbook.active
         if sheet is None or isinstance(sheet, Chartsheet):
-            raise ValueError("The active sheet holds no cells.")
+            raise ValueError("The sheet holds no cells.")
         # Read-only mode trusts the file's stored size record, which some exporters
         # omit or get wrong (rows silently truncated, or only the header read).
         sheet.reset_dimensions()

@@ -8,7 +8,6 @@ broker.
 
 from __future__ import annotations
 
-import base64
 import uuid
 
 from celery import shared_task
@@ -17,7 +16,13 @@ from apps.school_organization.services import campuses_by_code
 from apps.student_management import uploads
 from core.imports.tabular import parse_rows
 from core.jobs.models import BackgroundJob
-from core.jobs.services import mark_failed, mark_running, mark_succeeded, update_progress_if_due
+from core.jobs.services import (
+    claim_import_job,
+    mark_failed,
+    mark_running,
+    mark_succeeded,
+    update_progress_if_due,
+)
 from core.tenancy.context import tenant_atomic
 from core.tenancy.tasks import TenantAwareTask
 
@@ -26,12 +31,12 @@ from core.tenancy.tasks import TenantAwareTask
 def import_students_task(self, *, tenant_id: str, job_id: str, actor_id: str) -> None:
     from apps.student_management.services import REQUIRED_IMPORT_COLUMNS, import_student_row
 
-    with tenant_atomic(uuid.UUID(tenant_id)):
-        job = BackgroundJob.objects.get(pk=job_id)
-    mark_running(job=job)
+    claimed = claim_import_job(tenant_id=uuid.UUID(tenant_id), job_id=job_id)
+    if claimed is None:
+        return
+    job, data = claimed
     try:
         filename = job.payload["filename"]
-        data = base64.b64decode(job.payload["content_base64"])
         rows = parse_rows(filename=filename, data=data, required_columns=REQUIRED_IMPORT_COLUMNS)
 
         campuses = campuses_by_code(

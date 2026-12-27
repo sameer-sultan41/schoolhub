@@ -153,6 +153,28 @@ class ParseXlsxTests(SimpleTestCase):
             ):
                 parse_rows(filename="s.xlsx", data=_cut_short(data, part, at=at))
 
+    def test_reads_the_named_sheet_not_the_open_one(self) -> None:
+        workbook = openpyxl.Workbook()
+        workbook.active.title = "Students"
+        workbook.active.append(["first_name"])
+        workbook.active.append(["Amina"])
+        lists = workbook.create_sheet("Lists")
+        lists.append(["campus"])
+        workbook.active = lists
+        buffer = io.BytesIO()
+        workbook.save(buffer)
+
+        rows = parse_rows(filename="s.xlsx", data=buffer.getvalue(), sheet_name="Students")
+
+        self.assertEqual([row["first_name"] for row in rows], ["Amina"])
+
+    def test_falls_back_to_the_open_sheet(self) -> None:
+        data = _xlsx([["first_name"], ["Amina"]])
+
+        rows = parse_rows(filename="s.xlsx", data=data, sheet_name="Students")
+
+        self.assertEqual([row["first_name"] for row in rows], ["Amina"])
+
     def test_a_workbook_saved_on_a_chart_raises_a_readable_error(self) -> None:
         workbook = openpyxl.Workbook()
         workbook.active.append([1])

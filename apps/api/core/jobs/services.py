@@ -15,6 +15,7 @@ written durably recorded.
 
 from __future__ import annotations
 
+import base64
 import logging
 import uuid
 from typing import TYPE_CHECKING
@@ -35,6 +36,11 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 QUEUE_FAILURE_MESSAGE = "The job could not be queued. Try again."
+
+#: Where an import job's payload holds the uploaded file, base64-encoded.
+IMPORT_FILE_KEY = "content_base64"
+#: Left by `claim_import_job`, so the daily sweep still knows a started job is an import.
+IMPORT_FILE_TAKEN_KEY = "file_taken"
 
 
 def own_jobs(user: SignedInUser) -> QuerySet[BackgroundJob]:
@@ -114,6 +120,23 @@ def claim_queued_job(*, tenant_id: uuid.UUID, job_id: uuid.UUID | str) -> Backgr
         return BackgroundJob.objects.get(pk=job_id)
 
 
+def claim_import_job(
+    *, tenant_id: uuid.UUID, job_id: uuid.UUID | str
+) -> tuple[BackgroundJob, bytes] | None:
+    """`claim_queued_job` for an import: also takes the uploaded file out of the payload.
+
+    One transaction, so a file of personal data is kept only while its job waits.
+    """
+    with tenant_atomic(tenant_id):
+        job = claim_queued_job(tenant_id=tenant_id, job_id=job_id)
+        if job is None:
+            return None
+        content = base64.b64decode(job.payload.pop(IMPORT_FILE_KEY))
+        job.payload[IMPORT_FILE_TAKEN_KEY] = True
+        job.save(update_fields=["payload", "updated_at"])
+    return job, content
+
+
 def mark_running(*, job: BackgroundJob) -> BackgroundJob:
     with tenant_atomic(job.tenant_id):
         job.status = JobStatus.RUNNING
@@ -156,7 +179,10 @@ def mark_succeeded(*, job: BackgroundJob, result: dict) -> BackgroundJob:
 
 
 def mark_failed(*, job: BackgroundJob, error: str, result: dict | None = None) -> BackgroundJob:
-    """``result`` is what the job did before it stopped, for a caller that must finish the rest."""
+    """``result`` is what the job did before it stopped, for a caller that must finish the rest.
+
+    An uploaded file still in the payload is dropped: nothing will read it now.
+    """
     with tenant_atomic(job.tenant_id):
         job.status = JobStatus.FAILED
         job.error = error
@@ -165,5 +191,8 @@ def mark_failed(*, job: BackgroundJob, error: str, result: dict | None = None) -
         if result is not None:
             job.result = result
             changed.append("result")
+        if IMPORT_FILE_KEY in job.payload:
+            del job.payload[IMPORT_FILE_KEY]
+            changed.append("payload")
         job.save(update_fields=changed)
     return job

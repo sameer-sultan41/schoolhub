@@ -72,6 +72,28 @@ class RenderTests(SimpleTestCase):
         self.assertEqual(rendered, "{seq}/7")
 
 
+class SequenceInTests(SimpleTestCase):
+    def test_it_reads_only_a_number_the_pattern_could_have_made(self) -> None:
+        for pattern, number, expected in (
+            ("A-{year}-{seq:03d}", "A-2026-007", 7),
+            ("A-{year}-{seq:03d}", "a-2026-1234", 1234),
+            ("{seq}/{year}", "12/2026", 12),
+            ("A-{year}-{seq:03d}", "A-2026-7", None),  # padded to another width
+            ("A-{year}-{seq:03d}", "A-2025-007", None),
+            ("A-{year}-{seq:03d}", "A-2026-", None),
+            ("{seq}", "٣", None),  # a digit to Python, not to the pattern
+            ("{seq}", "999999999", 999_999_999),
+            ("{seq}", "1000000000", None),
+            ("{year}", "2026", None),
+            ("{seq}-{seq}", "1-1", None),
+        ):
+            with self.subTest(pattern=pattern, number=number):
+                self.assertEqual(
+                    number_patterns.sequence_in(pattern, values={"year": "2026"}, number=number),
+                    expected,
+                )
+
+
 class AllocateTests(TestCase):
     def test_two_patterns_differing_in_session_use_separate_counters(self) -> None:
         tenant = TenantFactory()

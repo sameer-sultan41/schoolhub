@@ -8,6 +8,7 @@ also what lets the race test hold a real transaction open across two connections
 
 from __future__ import annotations
 
+import base64
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 
@@ -16,7 +17,14 @@ from django.test import TransactionTestCase
 
 from apps.school_organization.tests.factories import TenantFactory, UserFactory
 from core.jobs.models import BackgroundJob, JobStatus
-from core.jobs.services import claim_queued_job, create_job
+from core.jobs.services import (
+    IMPORT_FILE_KEY,
+    IMPORT_FILE_TAKEN_KEY,
+    claim_import_job,
+    claim_queued_job,
+    create_job,
+    mark_failed,
+)
 from core.tenancy.context import tenant_atomic
 from core.tenancy.tests.concurrency import LOCK_WAIT_SECONDS, LockWaitMixin
 
@@ -113,3 +121,43 @@ class ClaimQueuedJobTests(LockWaitMixin, TransactionTestCase):
 
         self.assertIsNone(lost)
         self.assertEqual(self.reload(self.job).status, JobStatus.RUNNING)
+
+
+class ClaimImportJobTests(TransactionTestCase):
+    def setUp(self) -> None:
+        super().setUp()
+        self.tenant = TenantFactory()
+        with tenant_atomic(self.tenant.id):
+            self.job = create_job(
+                tenant_id=self.tenant.id,
+                job_type="import.students",
+                payload={
+                    "filename": "students.csv",
+                    IMPORT_FILE_KEY: base64.b64encode(b"first_name\n").decode(),
+                },
+                actor_id=UserFactory(tenant=self.tenant).pk,
+            )
+
+    def stored(self) -> BackgroundJob:
+        with tenant_atomic(self.tenant.id):
+            return BackgroundJob.objects.get(pk=self.job.pk)
+
+    def test_claiming_removes_the_file_from_the_job(self) -> None:
+        claimed = claim_import_job(tenant_id=self.tenant.id, job_id=self.job.pk)
+
+        assert claimed is not None
+        self.assertEqual(claimed[1], b"first_name\n")
+        self.assertEqual(
+            self.stored().payload, {"filename": "students.csv", IMPORT_FILE_TAKEN_KEY: True}
+        )
+        self.assertEqual(self.stored().status, JobStatus.RUNNING)
+
+    def test_a_second_delivery_gets_nothing(self) -> None:
+        claim_import_job(tenant_id=self.tenant.id, job_id=self.job.pk)
+
+        self.assertIsNone(claim_import_job(tenant_id=self.tenant.id, job_id=self.job.pk))
+
+    def test_a_failed_job_keeps_no_file(self) -> None:
+        mark_failed(job=self.job, error="Not queued.")
+
+        self.assertEqual(self.stored().payload, {"filename": "students.csv"})
