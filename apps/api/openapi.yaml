@@ -30536,13 +30536,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/VerifyRequest'
+              $ref: '#/components/schemas/QualificationVerify'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/VerifyRequest'
+              $ref: '#/components/schemas/QualificationVerify'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/VerifyRequest'
+              $ref: '#/components/schemas/QualificationVerify'
         required: true
       security:
       - jwtAuth: []
@@ -30554,7 +30554,7 @@ paths:
                 $ref: '#/components/schemas/StaffQualification'
           description: ''
         '409':
-          description: Already decided
+          description: Already decided, or changed since the user opened it
   /api/v1/staff/{id}:
     get:
       operationId: staff_retrieve
@@ -62995,6 +62995,19 @@ components:
         * `certification` - Certification
         * `training` - Training
         * `license` - License
+    QualificationVerify:
+      type: object
+      properties:
+        decision:
+          $ref: '#/components/schemas/DocumentVerificationDecisionEnum'
+        updated_at:
+          type: string
+          format: date-time
+          description: The record's `updated_at` as the user saw it; 409 when it changed
+            since.
+      required:
+      - decision
+      - updated_at
     Question:
       type: object
       description: |-

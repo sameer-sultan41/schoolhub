@@ -90,6 +90,7 @@ fails when the decision is violated. If nothing does, write `review only` — an
 | [0066](0066-student-import-one-row-per-student.md) | A student import is one row per student, checked before it is saved, with fixed rules for matching guardians and students | Accepted | `student_management/student_imports/tests/`: `test_guardian_matching.py`, `test_plan.py`, `test_save.py`, `test_concurrency.py`, `test_cross_tenant.py` |
 | [0067](0067-received-notices-route.md) | A recipient reads the notices sent to them on their own route; `notice.view` stays the authoring view | Accepted | `communication/my_notices/tests/test_endpoints.py`, `DefaultRoleReadKeyTests` |
 | [0068](0068-run-only-the-ci-a-pr-needs.md) | A PR runs only the frontend CI its change needs; a push to `main` runs everything | Accepted | `frontend.yml`, `retarget.yml` |
+| [0069](0069-qualification-edit-resets-verification.md) | Changing a verified or rejected qualification returns it to pending, and `:verify` sends the version the verifier saw | Accepted | `staff_management/staff_qualifications/tests/test_endpoints.py` |
 | [0070](0070-one-row-per-report-card-version.md) | Each issue of a report card is its own row: a family keeps the published card until the next version is published | Accepted | `examinations/0013` indexes, `examinations/tests/test_report_card_versions.py` |
 
 "Planned" items land in the stacked PRs described in
