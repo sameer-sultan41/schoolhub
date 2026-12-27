@@ -231,7 +231,7 @@ describe("ledger journal tab", () => {
           url: "/ledger-entries:post-journal",
           details: [
             {
-              field: "lines[1].non_field_errors",
+              field: "lines.1.non_field_errors",
               issue: "Each line carries exactly one of debit or credit, and it must be positive.",
             },
           ],
