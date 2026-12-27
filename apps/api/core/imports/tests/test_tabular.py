@@ -67,6 +67,11 @@ class ParseCsvTests(SimpleTestCase):
         rows = parse_rows(filename="s.csv", data=b"first_name\nAmina\n\nBilal\n")
         self.assertEqual([r[ROW_NUMBER_KEY] for r in rows], ["2", "4"])
 
+    def test_csv_rows_of_only_commas_are_dropped_and_not_counted(self) -> None:
+        data = b"first_name,last_name\nAmina,Khan\n,\n , \nBilal,Khan\n"
+        rows = parse_rows(filename="s.csv", data=data, max_rows=2)
+        self.assertEqual([r[ROW_NUMBER_KEY] for r in rows], ["2", "5"])
+
     def test_non_utf8_csv_raises_a_readable_error(self) -> None:
         with self.assertRaisesMessage(ImportFileError, "CSV UTF-8"):
             parse_rows(filename="s.csv", data="first_name\nZoë\n".encode("cp1252"))
@@ -152,6 +157,40 @@ class ParseXlsxTests(SimpleTestCase):
                 self.assertRaisesMessage(ImportFileError, "not a readable .xlsx workbook"),
             ):
                 parse_rows(filename="s.xlsx", data=_cut_short(data, part, at=at))
+
+    def test_reads_the_named_sheet_not_the_open_one(self) -> None:
+        workbook = openpyxl.Workbook()
+        workbook.active.title = "Students"
+        workbook.active.append(["first_name"])
+        workbook.active.append(["Amina"])
+        lists = workbook.create_sheet("Lists")
+        lists.append(["campus"])
+        workbook.active = lists
+        buffer = io.BytesIO()
+        workbook.save(buffer)
+
+        rows = parse_rows(filename="s.xlsx", data=buffer.getvalue(), sheet_name="Students")
+
+        self.assertEqual([row["first_name"] for row in rows], ["Amina"])
+
+    def test_reading_stops_just_past_the_row_limit(self) -> None:
+        # The last cell is over the reader's limit, so reaching it gives another error.
+        text = b"name\nA\nB\nC\n" + b"x" * (csv.field_size_limit() + 1)
+        workbook = _xlsx([["name"], ["A"], ["B"], ["C"]])
+        for filename, data in (("f.csv", text), ("f.xlsx", workbook)):
+            with (
+                self.subTest(filename),
+                self.assertRaisesMessage(ImportFileError, "at most 2 rows"),
+            ):
+                parse_rows(filename=filename, data=data, max_rows=2)
+        self.assertEqual(len(parse_rows(filename="f.xlsx", data=workbook, max_rows=3)), 3)
+
+    def test_falls_back_to_the_open_sheet(self) -> None:
+        data = _xlsx([["first_name"], ["Amina"]])
+
+        rows = parse_rows(filename="s.xlsx", data=data, sheet_name="Students")
+
+        self.assertEqual([row["first_name"] for row in rows], ["Amina"])
 
     def test_a_workbook_saved_on_a_chart_raises_a_readable_error(self) -> None:
         workbook = openpyxl.Workbook()

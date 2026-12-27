@@ -78,6 +78,7 @@ changed between preview and send, would still go out. Decided in plan
   MFA step-up for the send (§4's "MFA-recommended") is deferred (`docs/deferred-work.md`).
 - A broadcast to a large school sends the whole recipient list in one `notify()` call and one
   `deliver_notifications` task; notifications.md §5's ~500-recipient batches are deferred.
+  _Update 2026-12-28: delivery now runs in tasks of 100 notifications (`DELIVERY_BATCH_SIZE`)._
 - An `Idempotency-Key` longer than 64 characters is a 500 (the job column's length), shared with
   `fee-invoices:generate`; reusing a key after its 24-hour replay window is a generic 409 from
   the unique index. Both are in `docs/deferred-work.md`.

@@ -38,11 +38,11 @@ catalog.register(
     # core/notifications/adapters.py's own framing: a trigger that promises a
     # channel its module doc lists records `skipped` with a named reason,
     # rather than quietly delivering on fewer channels than §12 promises.
-    channels={NotificationChannel.IN_APP, NotificationChannel.PUSH},
+    channels={NotificationChannel.IN_APP, NotificationChannel.EMAIL, NotificationChannel.PUSH},
     variables=_ANNOUNCEMENT_VARS,
     description="An announcement has been published.",
 )
-for _channel in (NotificationChannel.IN_APP, NotificationChannel.PUSH):
+for _channel in (NotificationChannel.IN_APP, NotificationChannel.EMAIL, NotificationChannel.PUSH):
     templates.register(
         ANNOUNCEMENT_PUBLISHED,
         channel=_channel,

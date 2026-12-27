@@ -2,13 +2,19 @@
 
 from __future__ import annotations
 
+from django.core import mail
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 
 from apps.communication.announcements.services.publish import publish_announcement
 from apps.communication.models import AnnouncementStatus, AudienceType
 from apps.communication.tests.base import CommunicationAPITestCase
-from apps.communication.tests.factories import AnnouncementFactory, TenantFactory, UserFactory
+from apps.communication.tests.factories import (
+    AnnouncementFactory,
+    NotificationPreferenceFactory,
+    TenantFactory,
+    UserFactory,
+)
 from core.api.exceptions import DomainRuleViolation
 from core.notifications.models import DeliveryLog, Notification
 from core.tenancy.context import tenant_context
@@ -68,6 +74,30 @@ class PublishAnnouncementTests(CommunicationAPITestCase):
 
             deliveries = DeliveryLog.objects.filter(notification=notification)
             self.assertTrue(deliveries.exists())
+
+    def test_publishing_emails_those_with_an_address_who_have_not_opted_out(self) -> None:
+        with tenant_context(self.tenant.id):
+            without_address = UserFactory(tenant=self.tenant, email="")
+            opted_out = UserFactory(tenant=self.tenant)
+            NotificationPreferenceFactory(
+                tenant=self.tenant, user_id=opted_out.pk, is_enabled=False
+            )
+            audience = (self.recipient, without_address, opted_out)
+            announcement = AnnouncementFactory(
+                tenant=self.tenant,
+                title="Sports day",
+                body="Next Friday.",
+                audience_type=AudienceType.CUSTOM,
+                audience_filter={"user_ids": [str(user.pk) for user in audience]},
+            )
+
+            with self.captureOnCommitCallbacks(execute=True):
+                publish_announcement(announcement, actor_id=self.user.pk)
+
+        self.assertEqual(
+            [(message.to, message.subject, message.body) for message in mail.outbox],
+            [([self.recipient.email], "Sports day", "Next Friday.")],
+        )
 
     def test_publish_fans_out_exactly_once_per_resolved_recipient_regardless_of_audience_size(
         self,

@@ -66,6 +66,7 @@ CREATEROLE
 criticals
 cutover
 dataloaders
+datavalidation
 dataviz
 datname
 dblink
@@ -482,3 +483,5 @@ nuuk
 dorny
 pathspecs
 sarif
+sheetnames
+ufffd

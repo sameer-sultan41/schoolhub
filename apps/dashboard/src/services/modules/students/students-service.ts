@@ -18,6 +18,7 @@ import type {
   StudentDocumentRecord,
   StudentEnrollmentRecord,
   StudentHistoryEvent,
+  StudentImportOptions,
   StudentRecord,
   StudentsPageQuery,
   UpdateStudentInput,
@@ -227,17 +228,25 @@ export async function getDocumentDownloadUrl(documentId: string): Promise<string
   return data.download_url;
 }
 
-/** `POST /student-imports` (multipart) -> `202` + job. `file` must be `.csv` or `.xlsx`
- * (size-capped server-side) — a file outside those limits comes back as a real `ApiError`
- * from THIS call. Rows commit independently, so a parsed file with bad rows still comes
- * back as a `"succeeded"` job whose `ImportJobResult` has `failed > 0`. A file that cannot
- * be parsed at all (encoding, a missing required header column, an unreadable workbook)
- * ends as a `"failed"` job whose `error` says how to fix the file. */
-export async function triggerStudentImport(file: File): Promise<{ jobId: string }> {
+/** `POST /student-imports` (multipart) -> `202` + job, whose result is an `ImportJobResult`.
+ * `check` changes nothing. A file that can't be read at all is an `ApiError` from this call;
+ * bad rows are in the result, and the good ones are saved without them. */
+export async function triggerStudentImport(
+  file: File,
+  { mode, dateFormat, academicSessionId }: StudentImportOptions,
+): Promise<{ jobId: string }> {
   const body = new FormData();
   body.append("file", file);
+  body.append("mode", mode);
+  body.append("date_format", dateFormat);
+  body.append("academic_session_id", academicSessionId);
   const { data } = await apiClient.post<JobAccepted>(endpoints.students.imports, body);
   return { jobId: data.job_id };
+}
+
+/** `GET /student-imports/template`: the .xlsx to fill in. */
+export async function downloadStudentImportTemplate(): Promise<Blob> {
+  return apiClient.downloadBlob(endpoints.students.importTemplate);
 }
 
 /** `POST /student-exports` -> `202` + job. Pass its id to `fetchExportUrl` once done. */

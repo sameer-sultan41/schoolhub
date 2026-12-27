@@ -12,22 +12,22 @@ from __future__ import annotations
 import hashlib
 import uuid
 from collections.abc import Iterable, Mapping
+from collections.abc import Set as AbstractSet
 from datetime import date
 from typing import Any
 
-from django.db import DataError, IntegrityError, connection, transaction
-from django.db.models import Exists, F, Field, OrderBy, OuterRef, QuerySet, Subquery
+from django.db import connection, transaction
+from django.db.models import Exists, F, OrderBy, OuterRef, QuerySet, Subquery
 from django.db.models.functions import Length
 from django.utils import timezone
 from rest_framework.exceptions import NotFound
 
-from apps.school_organization.models import Campus, Section
+from apps.school_organization.models import Section
 from apps.school_organization.services import assert_section_capacity, assert_session_writable
 from apps.student_management import exit_hooks, uploads
 from apps.student_management.models import (
     EmergencyContact,
     EnrollmentStatus,
-    Gender,
     Guardian,
     Student,
     StudentDocument,
@@ -45,13 +45,12 @@ from apps.student_management.portal_accounts.services import (
 from core.api.exceptions import Conflict, DomainRuleViolation
 from core.exports.tabular import spreadsheet_safe_row
 from core.files.services import assert_file_usable
-from core.imports.tabular import ROW_NUMBER_KEY
 from core.rbac.models import User
 from core.rbac.permissions import ScopeKwargs
 from core.tenancy import number_patterns
 from core.tenancy.context import tenant_atomic
-from core.tenancy.quotas import QuotaExceeded, check_quota
-from core.tenancy.sequences import allocate_number
+from core.tenancy.quotas import check_quota
+from core.tenancy.sequences import advance_past, allocate_number
 
 # `StudentViewSet`'s record-scope settings, declared once: the viewset sets its
 # `scope_*` attributes from these, and every other read of a student row (a nested
@@ -67,6 +66,8 @@ STUDENT_SCOPE: ScopeKwargs = {
 _PATTERN_TOKENS = ("campus", "year")
 
 _DEFAULT_PATTERN = "{year}-{seq:04d}"
+
+_ADMISSION_NUMBER_SCOPE = "admission_number"
 
 
 def enrollment_roll_order() -> tuple[OrderBy | str, ...]:
@@ -112,28 +113,85 @@ def render_admission_number(
     )
 
 
+def _admission_number_pattern(tenant_id: uuid.UUID) -> str:
+    configured = _tenant_settings(tenant_id).get("admission_number_pattern") or ""
+    pattern = configured.strip() or _DEFAULT_PATTERN
+    assert_pattern_tokens_valid(pattern)
+    return pattern
+
+
 @transaction.atomic
-def allocate_admission_number(*, campus, admission_date: date, tenant_id: uuid.UUID) -> str:
+def allocate_admission_number(
+    *,
+    campus,
+    admission_date: date,
+    tenant_id: uuid.UUID,
+    reserved_numbers: AbstractSet[str] = frozenset(),
+) -> str:
     """Generate and reserve the next admission number for ``campus``/``admission_date``.
 
     Must run inside the same transaction as the Student insert — allocate_number
     asserts this — so a create that fails afterward does not burn the number
     (module doc §6: "sequence gaps never reused" reads as "never reused *once
     committed*"; a rolled-back allocation was never issued).
-    """
-    tenant_settings = _tenant_settings(tenant_id)
-    pattern = (tenant_settings.get("admission_number_pattern") or _DEFAULT_PATTERN).strip()
-    if not pattern:
-        pattern = _DEFAULT_PATTERN
-    assert_pattern_tokens_valid(pattern)
 
+    A number any student holds, deleted ones included, or that is in ``reserved_numbers``
+    (upper case) is never issued: the counter jumps past the highest one in its series.
+    """
+    pattern = _admission_number_pattern(tenant_id)
+    values = _pattern_values(campus_code=campus.code, admission_date=admission_date)
     series = admission_number_series(
         pattern=pattern, campus_code=campus.code, admission_date=admission_date
     )
-    sequence = allocate_number(scope="admission_number", series=series, tenant_id=tenant_id)
-    return render_admission_number(
-        pattern=pattern, campus_code=campus.code, admission_date=admission_date, sequence=sequence
+
+    def allocate(at_least: int = 1) -> str:
+        sequence = allocate_number(
+            scope=_ADMISSION_NUMBER_SCOPE, series=series, tenant_id=tenant_id, at_least=at_least
+        )
+        return render_admission_number(
+            pattern=pattern,
+            campus_code=campus.code,
+            admission_date=admission_date,
+            sequence=sequence,
+        )
+
+    number = allocate()
+    taken = Student.objects.filter(admission_number__iexact=number).exists()
+    around = number_patterns.affixes(pattern, values=values)
+    # A pattern without one {seq} has no next number to move to; the unique constraint refuses it.
+    if around is None or not (taken or number.upper() in reserved_numbers):
+        return number
+
+    prefix, suffix = around
+    issued = Student.objects.filter(
+        admission_number__istartswith=prefix, admission_number__iendswith=suffix
+    ).values_list("admission_number", flat=True)
+    sequences = (
+        number_patterns.sequence_in(pattern, values=values, number=used)
+        for used in (*issued, *reserved_numbers)
     )
+    return allocate(at_least=max(sequence or 0 for sequence in sequences) + 1)
+
+
+def _claim_typed_admission_number(
+    number: str, *, campus, admission_date: date, tenant_id: uuid.UUID
+) -> None:
+    """Refuse a typed number a current student holds, and keep automatic numbers past it."""
+    pattern = _admission_number_pattern(tenant_id)
+    values = _pattern_values(campus_code=campus.code, admission_date=admission_date)
+    sequence = number_patterns.sequence_in(pattern, values=values, number=number)
+    if sequence is not None:
+        # First, so its row lock is held when the number is looked up.
+        advance_past(
+            scope=_ADMISSION_NUMBER_SCOPE,
+            series=admission_number_series(
+                pattern=pattern, campus_code=campus.code, admission_date=admission_date
+            ),
+            tenant_id=tenant_id,
+            value=sequence,
+        )
+    if Student.objects.alive().filter(admission_number__iexact=number).exists():
+        raise DomainRuleViolation({"admission_number": "This admission number is already in use."})
 
 
 def _tenant_settings(tenant_id: uuid.UUID) -> dict:
@@ -245,10 +303,15 @@ def create_student(
     address: dict | None = None,
     custom_fields: dict | None = None,
     duplicate_override_reason: str | None = None,
+    admission_number: str | None = None,
+    reserved_numbers: AbstractSet[str] = frozenset(),
     actor_id: uuid.UUID,
     tenant_id: uuid.UUID,
 ) -> Student:
     """Create a student, allocating its admission number in the same transaction.
+
+    ``admission_number`` keeps the number an existing student already has. ``reserved_numbers``
+    (upper case) are those an import will give to later rows, never issued here.
 
     The order matters: duplicate check -> plan quota -> number allocation -> insert. Number
     allocation happens last among the checks so a rejected create never consumes a
@@ -266,9 +329,17 @@ def create_student(
     # Last check before the number: a refused create consumes no sequence value.
     check_quota(tenant_id, "students")
 
-    admission_number = allocate_admission_number(
-        campus=campus, admission_date=admission_date, tenant_id=tenant_id
-    )
+    if admission_number is None:
+        admission_number = allocate_admission_number(
+            campus=campus,
+            admission_date=admission_date,
+            tenant_id=tenant_id,
+            reserved_numbers=reserved_numbers,
+        )
+    else:
+        _claim_typed_admission_number(
+            admission_number, campus=campus, admission_date=admission_date, tenant_id=tenant_id
+        )
 
     return Student.objects.create(
         tenant_id=tenant_id,
@@ -1092,136 +1163,6 @@ def build_history(student: Student) -> list[dict]:
 
     events.sort(key=lambda event: event["date"])
     return events
-
-
-# Column mapping for arbitrary legacy headers is not built (plan §19 gap) —
-# the template's exact header names are required. Optional columns may be
-# blank; REQUIRED_IMPORT_COLUMNS must all have a value.
-IMPORT_COLUMNS = (
-    "first_name",
-    "last_name",
-    "date_of_birth",
-    "gender",
-    "campus_code",
-    "admission_date",
-    "preferred_name",
-    "blood_group",
-    "nationality",
-    "religion",
-    "previous_school",
-)
-REQUIRED_IMPORT_COLUMNS = (
-    "first_name",
-    "last_name",
-    "date_of_birth",
-    "gender",
-    "campus_code",
-    "admission_date",
-)
-
-# The free-text Student columns an import row can overflow; checked against the model's
-# max_length so one long value fails its own row, not the whole job.
-_LENGTH_CHECKED_COLUMNS = (
-    "first_name",
-    "last_name",
-    "preferred_name",
-    "blood_group",
-    "nationality",
-    "religion",
-    "previous_school",
-)
-
-
-def import_student_row(
-    *,
-    row: dict[str, str],
-    tenant_id: uuid.UUID,
-    actor_id: uuid.UUID,
-    campuses_by_code: Mapping[str, Campus],
-) -> dict[str, str] | None:
-    """Create one student from a parsed import row.
-
-    Returns ``None`` on success, or ``{"row", "field", "issue"}`` on failure.
-    Each row commits (or rolls back) independently — one bad row must not
-    abort the whole batch (module doc §8's migration journey: "reviews the
-    row-level error report ... re-imports failed rows only"). The row number
-    comes from ``ROW_NUMBER_KEY`` (set by core.imports.tabular), never the row's
-    position, so it matches the user's file.
-
-    ``campuses_by_code`` is resolved once per file by the task, so a row costs no
-    campus query; a code missing from it is reported as unknown.
-    """
-    import datetime
-
-    row_number = row[ROW_NUMBER_KEY]
-
-    def error(field: str, issue: str) -> dict[str, str]:
-        return {"row": row_number, "field": field, "issue": issue}
-
-    missing = [column for column in REQUIRED_IMPORT_COLUMNS if not row.get(column)]
-    if missing:
-        return error(missing[0], f"Missing required value for '{missing[0]}'.")
-
-    # The column has no DB choice constraint, so an unchecked value would be stored as-is.
-    gender = row["gender"].strip().lower()
-    if gender not in Gender.values:
-        return error("gender", f"Must be one of: {', '.join(Gender.values)}.")
-
-    dates: dict[str, datetime.date] = {}
-    for column in ("date_of_birth", "admission_date"):
-        try:
-            dates[column] = datetime.date.fromisoformat(row[column].strip())
-        except ValueError:
-            return error(column, "Must be a date in YYYY-MM-DD format.")
-
-    for column in _LENGTH_CHECKED_COLUMNS:
-        model_field = Student._meta.get_field(column)
-        # get_field()'s return type also covers reverse relations, which have no max_length.
-        limit = model_field.max_length if isinstance(model_field, Field) else None
-        if limit is not None and len(row.get(column) or "") > limit:
-            return error(column, f"Must be at most {limit} characters.")
-
-    campus = campuses_by_code.get(row["campus_code"])
-    if campus is None:
-        return error("campus_code", f"No campus with code '{row['campus_code']}'.")
-
-    # One transaction (with the tenant GUC re-applied for it — see
-    # core.tenancy.context.tenant_atomic) for the whole row, not just the create:
-    # this is what actually makes each row "commit independently" as the docstring
-    # above promises, rather than nesting as a savepoint inside whatever
-    # transaction the caller happens to already have open.
-    try:
-        with tenant_atomic(tenant_id):
-            create_student(
-                campus=campus,
-                admission_date=dates["admission_date"],
-                date_of_birth=dates["date_of_birth"],
-                first_name=row["first_name"],
-                last_name=row["last_name"],
-                gender=gender,
-                preferred_name=row.get("preferred_name") or None,
-                blood_group=row.get("blood_group") or None,
-                nationality=row.get("nationality") or None,
-                religion=row.get("religion") or None,
-                previous_school=row.get("previous_school") or None,
-                actor_id=actor_id,
-                tenant_id=tenant_id,
-            )
-    except DomainRuleViolation as exc:
-        detail = exc.detail
-        if isinstance(detail, dict) and detail:
-            field, issue = next(iter(detail.items()))
-            return error(str(field), str(issue))
-        return error("non_field", str(detail))
-    except QuotaExceeded as exc:
-        # Another create used the place since the upload's check: this row is refused.
-        return error("non_field", str(exc.detail))
-    except IntegrityError:
-        return error("non_field", "This row conflicts with existing data.")
-    except DataError:
-        # Backstop for a column the length check above doesn't cover.
-        return error("non_field", "A value in this row doesn't fit its column.")
-    return None
 
 
 def build_student_export_csv(*, tenant_id: uuid.UUID) -> bytes:

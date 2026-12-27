@@ -99,6 +99,10 @@
 - **Mistake.** Adding Promotions to the Academics sidebar made the allocations spec ("a user with only the promotion view key sees no Academics group") false, in a PR that was already open.
 - **Mistake (again, #119).** Registering `Services.periods`/`Services.rooms` broke `services/__tests__/index.test.ts`, which lists every domain; CI's coverage job caught it.
 - **Mistake (again, year-end guards, ADR-0064).** A promotion proposal stopped guessing past a missing level, and a record-scope fixture in the same test file had a class two levels below the next one, so its batch could no longer be submitted (caught by CI).
+- **Mistake (again, #301).** `main` changed the live onboarding journey to expect imported students
+  not to be enrolled; the student import enrolls them. Git merged the file without a conflict, and
+  the live lane does not run on PRs, so only the reviewer saw it. After merging `main`, read its
+  changes to the tests and texts of the feature you changed, conflict or not.
 - **Check.** When you change shared navigation, permissions, barrels or fixtures, grep the specs and tests on sibling branches and open PRs for the behaviour, and fix them in the PR that causes the change. A new `Services` domain also updates the aggregate test that enumerates them.
 
 ### L8. Row ids must be unique in the data the API returns
@@ -1352,10 +1356,58 @@
 - **Mistake.** The designations and staff-records tests called `jest.resetAllMocks()` in `beforeEach`. That also wipes the `matchMedia` mock from `jest.setup.ts`, so every test that opened a dialog would have crashed (caught in review).
 - **Check.** Call `mockReset()` on the mocked `Services` functions only (`clearMocks` already clears the rest), as `stubTransport` does. `git grep -n resetAllMocks -- apps/dashboard/src` should show no new file.
 
-### L281. Jobs merged into one share a workspace
+### L281. A test over the whole repository is green only against the current `main`
+
+- **Mistake:** #323 added a test that lists every scheduled job, and the reporting stack added two jobs. Each pull request was green alone; with both merged, `main` and every open pull request failed.
+- **Check:** before asking for a merge, if the pull request adds or changes a test over everything of a kind (jobs, routes, purposes, keys), merge the current `main` into it and wait for CI again.
+
+### L275. A test's starting row is one the code can produce
+
+**Mistake:** The stale-import sweep (#293) found jobs by the file in their payload. Its test made a
+`running` job that still held the file, but `claim_import_job` removes the file as the job starts, so
+the sweep missed every import whose worker died and the test passed.
+
+**Check:** Bring a row to its state through the service that puts it there (`claim_import_job`), not
+by setting columns in a factory.
+
+### L276. A match must remember what it learned, and a filler is not a key
+
+**Mistake:** The student import (#294) linked an ID-less guardian to a row that gave an ID, but did
+not keep that ID. The next row with a different ID linked to the same person, so two parents merged,
+or not, depending on the row order. A national ID of `N/A` also counted as an ID, so everybody
+typed that way was one person.
+
+**Mistake (again, #294).** The fix covered national IDs only. `N/A` as an admission number was still
+saved, on a number that cannot be changed afterwards.
+
+**Check:** For any matching key, test the rows in every order (none, first, second), and test a
+filler value (`N/A`, `0`, `-`) shared by two different people. Do so for every number column.
+
+### L277. Look somebody up by the same values you save them with
+
+- **Mistake.** The student import saved a guardian with a national ID that another row had given, but looked for an existing guardian with this row's cells only. When an earlier row failed, or somebody added that ID meanwhile, a second person got the same ID (student import PR C review).
+- **Check.** Before a create that follows a "does this exist?" lookup, compare the two sets of values field by field. A value added between the lookup and the create belongs in the lookup too. Do every lookup of a transaction before its first insert, and compare a cached match with the locked record before linking it. Test each with the first row refused.
+
+### L278. An approval covers one exact thing, so keep that thing
+
+- **Mistake.** The student import screen (#305) offered "Import" when some check had finished and some file was chosen. A check that finished late could approve another file, a refetch could change the year between check and import, and the kept `File` still pointed at a document the clerk might edit.
+- **Check.** For any "check, then confirm" screen, store what was checked (a copy of the bytes, the answers, the job id) in one object and confirm that object only. Test a late answer from an unmounted screen and a refetch between the two steps.
+
+### L290. An assertion must fail when the thing it names is wrong
+
+**Mistake:** Three tests of the student import (#305, #307) passed with their behaviour broken. One
+picked a row by a text containing "section", then asserted the row contains "section". One checked
+the page for a raw error but not the mocked toast, where it would show. One used `not.toEqual` on a
+list, which an empty list also passes.
+
+**Check:** For each assertion, name the wrong value that would still pass: the text used to find the
+element, an output that is mocked, an empty list. Then assert the exact value.
+
+### L291. Jobs merged into one share a workspace
 
 - **Mistake.** A plan ran the secret scan before Prettier in one job. gitleaks-action writes `results.sarif` into the workspace, which Prettier would have failed on for every PR (hygiene one-job plan, caught in review).
 - **Check.** Before turning jobs into steps, list what each one writes to the workspace, and run the writers after the steps that scan it, or point them at `$RUNNER_TEMP`.
+
 
 ## 4. Adding a lesson
 

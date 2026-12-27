@@ -19,8 +19,12 @@ docstring), not a bug in this function.
 from __future__ import annotations
 
 import uuid
+from typing import TYPE_CHECKING
 
 from django.db import IntegrityError, transaction
+
+if TYPE_CHECKING:
+    from core.tenancy.models import TenantCounter
 
 
 def allocate_number(*, scope: str, series: str, tenant_id: uuid.UUID, at_least: int = 1) -> int:
@@ -43,28 +47,41 @@ def allocate_numbers(
     is a bug in the caller, not a recoverable condition, so it raises rather than
     silently opening its own transaction (which would defeat the guarantee).
     """
-    from core.tenancy.models import TenantCounter
-
     if count < 1:
         raise ValueError(f"count must be at least 1, got {count}.")
-    if not transaction.get_connection().in_atomic_block:
-        raise RuntimeError(
-            "allocate_numbers() must run inside the same transaction as the rows it "
-            "numbers (database-architecture.md §4). Wrap the caller in "
-            "transaction.atomic()."
-        )
-
-    counter = TenantCounter.objects.select_for_update().filter(scope=scope, series=series).first()
-    if counter is None:
-        counter = _create_counter(tenant_id=tenant_id, scope=scope, series=series)
-
+    counter = _locked_counter(tenant_id=tenant_id, scope=scope, series=series)
     value = max(counter.next_value, at_least)
     counter.next_value = value + count
     counter.save(update_fields=["next_value", "updated_at"])
     return range(value, value + count)
 
 
-def _create_counter(*, tenant_id: uuid.UUID, scope: str, series: str):
+def advance_past(*, scope: str, series: str, tenant_id: uuid.UUID, value: int) -> None:
+    """Make the next allocation at least ``value + 1``, for a number a person typed.
+
+    Never moves the counter back. Runs inside the transaction saving that number.
+    """
+    counter = _locked_counter(tenant_id=tenant_id, scope=scope, series=series)
+    if counter.next_value <= value:
+        counter.next_value = value + 1
+        counter.save(update_fields=["next_value", "updated_at"])
+
+
+def _locked_counter(*, tenant_id: uuid.UUID, scope: str, series: str) -> TenantCounter:
+    from core.tenancy.models import TenantCounter
+
+    if not transaction.get_connection().in_atomic_block:
+        raise RuntimeError(
+            "A counter must move inside the same transaction as the rows it numbers "
+            "(database-architecture.md §4). Wrap the caller in transaction.atomic()."
+        )
+    counter = TenantCounter.objects.select_for_update().filter(scope=scope, series=series).first()
+    if counter is None:
+        counter = _create_counter(tenant_id=tenant_id, scope=scope, series=series)
+    return counter
+
+
+def _create_counter(*, tenant_id: uuid.UUID, scope: str, series: str) -> TenantCounter:
     """First-ever allocation for this (tenant, scope, series).
 
     A concurrent first allocation can race here: both transactions see no row and

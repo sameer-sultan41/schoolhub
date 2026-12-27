@@ -45,6 +45,8 @@ OTHER_JOBS = {
     "apps.platform_admin.tasks.lapse_overrides": "sends nothing",
     "apps.platform_admin.tasks.snapshot_all": "sends nothing",
     "apps.platform_admin.tasks.trial_reminders": "about the school's own subscription",
+    "apps.reporting_analytics.tasks.prune_report_files": "sends nothing",
+    "apps.reporting_analytics.tasks.sweep_report_schedules": "checks the status in its own step",
     "core.files.tasks.expire_pending_uploads": "sends nothing",
     "core.idempotency.tasks.prune_idempotency_records": "sends nothing",
     "core.jobs.tasks.prune_background_jobs": "sends nothing",
