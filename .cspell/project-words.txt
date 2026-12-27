@@ -481,5 +481,7 @@ recased
 tenantsettings
 nuuk
 dorny
+pathspecs
+sarif
 sheetnames
 ufffd

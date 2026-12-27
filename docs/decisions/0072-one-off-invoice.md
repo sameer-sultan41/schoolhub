@@ -1,4 +1,4 @@
-# 0071. An accountant can invoice one student directly, and it is issued at once
+# 0072. An accountant can invoice one student directly, and it is issued at once
 
 - **Status:** Accepted
 - **Date:** 2026-12-28

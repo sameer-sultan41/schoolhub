@@ -38,6 +38,7 @@ import { queryKeys } from "@/lib/query-client";
 import { Services } from "@/services";
 import { formatDate, statusMeta } from "@/services/modules/staff/staff-helper";
 import type { StaffRow } from "@/services/modules/staff/staff-type";
+import { useStaffRecordTabs } from "./records/use-staff-record-tabs";
 import { StaffRolesSection } from "./roles/staff-roles-section";
 import { StaffDetailTabs } from "./staff-detail-tabs";
 import { StaffInviteButton } from "./staff-invite-button";
@@ -175,6 +176,8 @@ export function StaffDetailSheet({ row, onOpenChange, onEdit, onDelete }: StaffD
     enabled: row !== null,
   });
 
+  const recordTabs = useStaffRecordTabs(detail?.user_id);
+
   // Computed once per render rather than at each of the two badges below (one
   // renders on mobile, the other on desktop — never both at once, but each still
   // read the same `row.status` lookup independently before).
@@ -256,6 +259,8 @@ export function StaffDetailSheet({ row, onOpenChange, onEdit, onDelete }: StaffD
               staffId={row.id}
               detailsLabel={t("tabs.profile")}
               tabsLabel={t("tabs.label")}
+              moreLabel={t("tabs.more")}
+              tabs={recordTabs}
               details={
                 <>
                   <FieldSection title={t("detail.contact")}>

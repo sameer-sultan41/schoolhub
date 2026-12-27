@@ -20,7 +20,7 @@
 6. **No grants.** A discount or scholarship applies to the fees of a period. The accountant types the final amount, and the form says so.
 7. **The family is told** through the existing `notify_invoice_issued` task, on commit. The creation is audited.
 8. **Dashboard.** A "New invoice" button beside "Generate invoices", on `fees.invoice.create`, `students.student.view`, `school.academic-session.view` and `fees.fee-structure.view` (the key that reads fee heads). `CreateInvoiceDialog`: student picker, session, title, due date and repeatable lines with a running total. On success it opens nothing and shows the invoice number, and the list and reports reload. The picker offers active heads that are not for fines. The form warns that only someone who may cancel can undo it (`finance_staff` cannot). The portal invoice page shows the title. Text in both languages.
-9. **Docs.** `fees-finance.md` §16 and §20, the ad-hoc entry in `deferred-work.md`, the audit's M10, ADR-0071.
+9. **Docs.** `fees-finance.md` §16 and §20, the ad-hoc entry in `deferred-work.md`, the audit's M10, ADR-0072.
 
 ## Alternatives considered (why not)
 
@@ -61,5 +61,5 @@
 
 - **Reviewer:** plan-reviewer agent, 2026-12-28
 - **Verdict:** REVISE — right approach; the invoice must carry no billed period, or transport skips that month, and the student needs both scopes and a lock before the replay check
-- **Findings addressed:** all. No period; the student narrowed by the read and the billing scope; the lock first, with two-connection tests; one path format for line errors; only usable fee heads offered; an archived income account refused; the session key in the button's gate; the title on the portal page; ADR-0071
+- **Findings addressed:** all. No period; the student narrowed by the read and the billing scope; the lock first, with two-connection tests; one path format for line errors; only usable fee heads offered; an archived income account refused; the session key in the button's gate; the title on the portal page; ADR-0072
 - **Unresolved:** none. Accepted: `finance_staff` can issue but not cancel, and lines are listed by fee-head code. Deferred: `PATCH /fee-invoices/{id}` on an issued invoice; the title on reminders, receipts and vouchers

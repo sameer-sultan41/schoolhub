@@ -24,6 +24,8 @@ export interface ResponsiveTabsListProps {
   onValueChange: (value: string) => void;
   /** "More" — the overflow trigger's label when the active tab isn't itself hidden. */
   moreLabel: string;
+  /** Names the tab list for a screen reader. */
+  label?: string;
   className?: string;
 }
 
@@ -49,6 +51,7 @@ export function ResponsiveTabsList({
   value,
   onValueChange,
   moreLabel,
+  label,
   className,
 }: ResponsiveTabsListProps) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -136,6 +139,7 @@ export function ResponsiveTabsList({
 
       <TabsList
         ref={visibleListRef}
+        aria-label={label}
         variant="line"
         className="gap-4 overflow-hidden border-b-0 px-4"
       >

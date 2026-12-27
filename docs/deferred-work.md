@@ -252,8 +252,8 @@ either this file or `project-status.md`.
   - **Major bumps of the actions in `infra-terraform.yml` and the existing workflows**, and moving
     the existing jobs' tag pins to commit SHAs. The new deploy workflows pin every action by SHA;
     the older ones still use tags and older majors.
-  - **actionlint for the existing workflows.** `repo-hygiene`'s `actionlint` job checks the
-    deploy workflows, `frontend.yml` and `retarget.yml` only.
+  - **actionlint for the existing workflows.** `repo-hygiene`'s actionlint step checks
+    `repo-hygiene.yml`, the deploy workflows, `frontend.yml` and `retarget.yml` only.
   - **A merge-blocking check for retargeted PRs.** A PR can merge before the `retarget` run
     finishes; the push to `main` is then the first full run (ADR-0068).
   - **Django test selection.** `api.yml` runs the whole suite on any `apps/api` change;
@@ -661,9 +661,8 @@ either this file or `project-status.md`.
     linked account and lets the API's 409 `already_active` say when it is not. A
     `portal_status`-style field on staff would let the sheet show the state up front.
   - **What the staff roles PR (ADR-0061) left out.**
-    - **Every staff member can read every staff document.** `staff.document.view` is granted to all
-      staff, at the scope of their role, while staff-management.md §11 keeps sensitive documents to
-      the person, HR, the principal and the owner. `custom_fields` is not masked either.
+    - **`custom_fields` on a staff record is not masked** for viewers who may not see the personal
+      fields.
     - **An exit does not protect the last owner.** `:exit` and `DELETE` on the staff record of a
       school's only `school_owner` remove the role without the check role changes make.
     - **Someone may verify their own qualification or document.** `:verify` does not check whose
@@ -1661,8 +1660,9 @@ period_id)` — a cell in a weekly grid whose times come from the period it
   response instead of acting on the second. Follow-up: include the resolved path
   or record id in the fingerprint, or in the `endpoint` string.
 - **Withdrawal is a single audited action**, not initiate/approve — no
-  `student_withdrawals` entity exists. The library registers a clearance
-  check (unreturned books and unsettled fines); fees have none yet, so unpaid dues do not block a withdrawal.
+  `student_withdrawals` entity exists. The library and finance register
+  clearance checks. Finance counts invoices only, so a pending fine or charge not invoiced yet does not
+  block. Transfer out runs no check at all (student-management.md §7.2).
   Transport needs none: leaving ends the ride (student-management.md §7.2).
   `student-transfers`' `:cancel` action and the `incoming` transfer type's
   execution workflow are both undefined — documented gaps, not oversights.
@@ -2983,9 +2983,12 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
 ### Review follow-ups (PR #224, ADR-0051)
 
 - **Policy applicability options are one page of 100.** The leave-policy editor reads campuses, departments and designations with a single `MAX_PAGE_SIZE` page (`services/modules/dashboard/dashboard-service.ts`), so a stored id past the first 100 shows as "Not found (deleted, or not in the first 100)". Fetch every page, or switch these three lists to a searchable picker, when a school has more than 100 of any of them.
-- **HR screens still missing (audit M24).** Staff documents and qualifications have an API and no
-  screen (plan `docs/superpowers/plans/2026-12-27-staff-hr-screens.md`, PR B). Designations have
-  theirs, and taking approved leave back is built.
+- **What the staff document and qualification tabs leave out.**
+  - A school's own document types (`staff_document_types`) are accepted by the API but no endpoint
+    lists them, so the upload form offers the six built-in ones.
+  - Expiry reminders, and telling a person that a document was verified or rejected
+    (staff-management.md §12).
+  - The students' and admissions' document lists do not use the shared `RecordCard` yet.
 
 ## transport
 

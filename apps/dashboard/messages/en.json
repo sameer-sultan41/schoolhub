@@ -1187,28 +1187,37 @@
       "profile": "Profile",
       "qualifications": "Qualifications",
       "documents": "Documents",
-      "label": "Staff record sections"
+      "label": "Staff record sections",
+      "more": "More"
+    },
+    "records": {
+      "notAvailable": "These records are not available to you.",
+      "loadError": "These records could not be loaded.",
+      "loading": "Loading records",
+      "download": "Download",
+      "downloadFor": "Download {title}",
+      "downloadFailed": "The file could not be opened.",
+      "verify": "Verify",
+      "verifyFor": "Verify {title}",
+      "reject": "Reject",
+      "rejectFor": "Reject {title}",
+      "status": {
+        "pending": "Pending",
+        "verified": "Verified",
+        "rejected": "Rejected"
+      }
     },
     "qualifications": {
       "title": "Qualifications",
       "empty": "No qualifications added yet.",
       "add": "Add qualification",
-      "adding": "Adding",
       "addDescription": "Record a degree, diploma, certification, training, or license.",
-      "close": "Close",
-      "verify": "Verify",
-      "reject": "Reject",
       "type": {
         "degree": "Degree",
         "diploma": "Diploma",
         "certification": "Certification",
         "training": "Training",
         "license": "License"
-      },
-      "status": {
-        "pending": "Pending",
-        "verified": "Verified",
-        "rejected": "Rejected"
       },
       "fields": {
         "qualificationType": "Qualification type",
@@ -1217,19 +1226,33 @@
         "fieldOfStudy": "Field of study",
         "yearAwarded": "Year awarded",
         "grade": "Grade",
-        "document": "Supporting document"
+        "document": "Certificate"
+      },
+      "edit": "Edit qualification",
+      "editFor": "Edit {title}",
+      "saved": "Qualification saved.",
+      "editDecidedDescription": "Saving a change sends this record back to pending, to be checked again.",
+      "yearInvalid": "Enter a year no later than {year}.",
+      "currentDocument": "Current certificate",
+      "documentHint": "PDF, JPEG or PNG, up to 10 MB. It can be attached later, but the qualification can't be verified without it.",
+      "certificateNeeded": "Attach a certificate before verifying this.",
+      "confirm": {
+        "verified": {
+          "title": "Verify {title}?",
+          "description": "Confirm that the certificate matches this record. Editing the record later sends it back to pending.",
+          "done": "Qualification verified."
+        },
+        "rejected": {
+          "title": "Reject {title}?",
+          "description": "The record stays as rejected until it is corrected, which sends it back to pending.",
+          "done": "Qualification rejected."
+        }
       }
     },
     "documents": {
       "title": "Documents",
       "empty": "No documents uploaded yet.",
       "upload": "Upload document",
-      "uploadDescription": "Uploads go straight to storage — the file never passes through this server.",
-      "uploading": "Uploading",
-      "close": "Close",
-      "download": "Download",
-      "verify": "Verify",
-      "reject": "Reject",
       "delete": "Delete",
       "expiresOn": "Expires {date}",
       "fields": {
@@ -1247,10 +1270,26 @@
         "medical_certificate": "Medical certificate",
         "other": "Other"
       },
-      "status": {
-        "pending": "Pending",
-        "verified": "Verified",
-        "rejected": "Rejected"
+      "uploaded": "Document uploaded.",
+      "fileRequired": "Choose a file.",
+      "fileHint": "PDF, JPEG or PNG, up to 10 MB.",
+      "deleteFor": "Delete {title}",
+      "confirm": {
+        "verified": {
+          "title": "Verify {title}?",
+          "description": "Confirm that you have checked this document. The decision can't be changed later.",
+          "done": "Document verified."
+        },
+        "rejected": {
+          "title": "Reject {title}?",
+          "description": "The document stays on the record as rejected. The decision can't be changed later; a corrected one is uploaded as a new document.",
+          "done": "Document rejected."
+        },
+        "delete": {
+          "title": "Delete {title}?",
+          "description": "It is removed from this staff member's record.",
+          "done": "Document deleted."
+        }
       }
     },
     "import": {

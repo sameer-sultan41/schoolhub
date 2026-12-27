@@ -1,4 +1,4 @@
-"""`POST /fee-invoices`: one student, the caller's own lines (ADR-0071)."""
+"""`POST /fee-invoices`: one student, the caller's own lines (ADR-0072)."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""Tests for .github/scripts/deployments.py, run by repo-hygiene.yml (deploy-scripts)."""
+"""Tests for .github/scripts/deployments.py, run by repo-hygiene.yml (deploy checkers)."""
 
 from __future__ import annotations
 
