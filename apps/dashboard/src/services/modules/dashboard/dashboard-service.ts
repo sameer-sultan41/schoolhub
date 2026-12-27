@@ -108,11 +108,15 @@ export interface DesignationOption {
   name: string;
 }
 
-export async function fetchDesignations(): Promise<DesignationOption[]> {
-  const { items } = await fetchPage<DesignationOption>(
-    apiClient,
-    endpoints.dashboard.designations,
-    { query: { page_size: MAX_PAGE_SIZE } },
-  );
+/** Every designation; `isActive: true` narrows it to the ones that can be given to someone. */
+export async function fetchDesignations(
+  params: { isActive?: boolean } = {},
+): Promise<DesignationOption[]> {
+  const { items } = await fetchPage<DesignationOption>(apiClient, endpoints.designations.list, {
+    query: {
+      page_size: MAX_PAGE_SIZE,
+      ...(params.isActive !== undefined ? { is_active: params.isActive } : {}),
+    },
+  });
   return items;
 }

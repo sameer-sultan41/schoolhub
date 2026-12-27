@@ -79,19 +79,27 @@ describe("school-organization session and term calls", () => {
     expect(mockPatch).toHaveBeenCalledWith("/academic-sessions/s-1", SESSION_INPUT);
   });
 
-  it("posts the lifecycle colon-actions, with a body only for the clone", async () => {
+  it("posts the lifecycle colon-actions, each with the body it needs", async () => {
     const service = await import("../school-organization-service");
     mockPost.mockResolvedValue({ data: { id: "s-2" } });
 
     await service.activateSession("s-1");
-    await service.closeSession("s-1");
+    await service.closeSession("s-1", true);
     await expect(service.cloneSession("s-1", SESSION_INPUT)).resolves.toEqual({ id: "s-2" });
 
     expect(mockPost.mock.calls).toEqual([
       ["/academic-sessions/s-1:activate"],
-      ["/academic-sessions/s-1:close"],
+      ["/academic-sessions/s-1:close", { acknowledge_unfinished: true }],
       ["/academic-sessions/s-1:clone", SESSION_INPUT],
     ]);
+  });
+
+  it("reads what is unfinished before closing from the session's own route", async () => {
+    const service = await import("../school-organization-service");
+    mockGet.mockResolvedValue({ data: { unfinished: [] } });
+
+    await expect(service.fetchCloseReadiness("s-1")).resolves.toEqual({ unfinished: [] });
+    expect(mockGet).toHaveBeenCalledWith("/academic-sessions/s-1/close-readiness");
   });
 
   it("creates a term in its session and edits one on its own path", async () => {

@@ -1,6 +1,7 @@
 import { apiClient } from "@/lib/auth";
 import { endpoints } from "@/services/endpoints";
 import type { JobAccepted } from "@/services/modules/jobs/jobs-service";
+import { fetchSignedDownloadUrl } from "@/services/shared/signed-download";
 import {
   toHrReportQueryParams,
   toHrReportSummaryBody,
@@ -72,4 +73,9 @@ export async function fetchHrAnomalies(query: HrAnomaliesQuery = {}): Promise<Hr
     query: query.campusId ? { campus: query.campusId } : undefined,
   });
   return data;
+}
+
+/** The link to a finished report job's file, for whoever ran it. */
+export async function fetchExportUrl(jobId: string): Promise<string> {
+  return fetchSignedDownloadUrl(endpoints.hrReports.exportDownload(jobId));
 }

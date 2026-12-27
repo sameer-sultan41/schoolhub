@@ -14,7 +14,7 @@ from core.files.services import create_ready_file
 from core.jobs.services import claim_queued_job, mark_failed, mark_succeeded
 from core.rbac.models import User
 from core.tenancy.context import tenant_atomic
-from core.tenancy.maintenance import for_each_tenant
+from core.tenancy.maintenance import for_each_tenant, operational_tenant_ids
 from core.tenancy.tasks import TenantAwareTask
 
 logger = logging.getLogger(__name__)
@@ -64,7 +64,9 @@ def transport_daily_notices() -> dict[str, int]:
     """Hourly: expiring papers, maintenance due and uncovered routes, where it is early morning."""
     from apps.transport.reminders import send_notices_at_dawn
 
-    return for_each_tenant(send_notices_at_dawn, job="transport-daily-notices")
+    return for_each_tenant(
+        send_notices_at_dawn, job="transport-daily-notices", tenant_ids=operational_tenant_ids()
+    )
 
 
 @shared_task(base=TenantAwareTask)

@@ -76,7 +76,7 @@ export function buildStaff(overrides: Partial<Staff> = {}): Staff {
   };
 }
 
-/** Trimmed to the fields `use-designations.ts` reads. */
+/** The `/designations` fields the School section and the staff form read. */
 export interface Designation {
   id: string;
   name: string;
@@ -275,7 +275,27 @@ export function staffModule(options: StaffOptions = {}): MockModule {
       ok({ job_id: STAFF_IMPORT_JOB_ID, status: "queued" }, { status: 202 }),
     );
 
-    api.get("/designations", () => pagedList(designations));
+    api.get("/designations", (request) => {
+      const isActive = request.searchParams.get("is_active");
+      return pagedList(
+        isActive === null
+          ? designations
+          : designations.filter((row) => String(row.is_active) === isActive),
+      );
+    });
+
+    api.post("/designations", (request) => {
+      const created = { ...buildDesignation(), ...(request.json() as Partial<Designation>) };
+      designations.push(created);
+      return ok(created, { status: 201 });
+    });
+
+    api.patch("/designations/:rowId", (request) => {
+      const match = designations.find((row) => row.id === request.params["rowId"]);
+      if (!match) return fail(404, "Not found.");
+      Object.assign(match, request.json() as Partial<Designation>);
+      return ok(match);
+    });
   };
 }
 

@@ -110,6 +110,28 @@ describe("FilterSelect", () => {
     expect(onCloseFocus).not.toHaveBeenCalled();
   });
 
+  it("shows no choice for one that could not be read, and takes All as a change", async () => {
+    const user = userEvent.setup();
+    const onChange = jest.fn();
+    render(
+      <FilterSelect
+        label="Class"
+        allLabel="All classes"
+        value=""
+        isUnreadable
+        onChange={onChange}
+        options={OPTIONS}
+      />,
+    );
+    const trigger = screen.getByRole("combobox", { name: "Class" });
+    expect(trigger).not.toHaveTextContent("All classes");
+
+    await user.click(trigger);
+    await user.click(await screen.findByRole("option", { name: "All classes" }));
+
+    expect(onChange).toHaveBeenCalledWith("");
+  });
+
   it("can be disabled", () => {
     renderSelect("", true);
 

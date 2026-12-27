@@ -16,11 +16,14 @@ export interface RemoveRecordDialogProps {
   remove: () => Promise<unknown>;
   /** The body text; defaults to the structure records' "deactivate it instead" warning. */
   description?: string;
+  /** Refreshes what the removal changes; defaults to the school-organization reads. */
+  onRemoved?: () => void;
 }
 
 /**
- * Removes one campus, department, house, class, section, subject or holiday. The server refuses
- * a structure record that other records still point at (`services.assert_deletable`, a 422
+ * Removes one campus, department, house, class, section, subject, holiday or designation. The server refuses
+ * a record that other records still point at (`services.assert_deletable`, or
+ * `assert_designation_deletable` in staff-management; a 422
  * naming them and saying to deactivate it instead); that sentence shows inline and the dialog
  * stays open. A holiday can't be deactivated, so it passes its own `description`.
  *
@@ -33,15 +36,16 @@ export function RemoveRecordDialog({
   name,
   remove,
   description,
+  onRemoved,
 }: RemoveRecordDialogProps) {
   const t = useTranslations("school");
   const tCommon = useTranslations("common");
-  const invalidate = useInvalidateModule(SCHOOL_ORGANIZATION_QUERY_MODULE);
+  const invalidateSchool = useInvalidateModule(SCHOOL_ORGANIZATION_QUERY_MODULE);
 
   const { error, isPending, confirm } = useConfirmAction({
     mutationFn: remove,
     onSuccess: () => {
-      invalidate();
+      (onRemoved ?? invalidateSchool)();
       toast.success(t("remove.removed", { name }));
       onOpenChange(false);
     },

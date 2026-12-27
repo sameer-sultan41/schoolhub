@@ -12,9 +12,10 @@ import { E2E_FRESH_OWNER_EMAIL } from "@/lib/seed-constants";
  *
  * The Phase 2 exit journey (platform-admin §5.6, school-organization §7.1): a school's owner opens
  * the home page's "Finish setting up" card and walks the wizard: profile → campus → session and
- * terms → class and section → subject → fee structure → skip staff → import three students → go
- * live, after which the card is gone. Each step's "Done" is the real server's computation from
- * the rows just written, which no mocked lane can prove. Record names carry a run tag.
+ * terms → class and section → subject → fee head → fee structure → skip staff → import three
+ * students, which enrolls them with a parent → go live, after which the card is gone. Each step's
+ * "Done" is the real server's computation from the rows just written, which no mocked lane can
+ * prove. Record names carry a run tag.
  *
  * One real sign-in, then client-side navigation only (link clicks, Back), for the reason
  * `students-admission-enrollment.spec.ts`'s header gives: a full page load spends a refresh
@@ -123,10 +124,9 @@ test("a new school's owner sets the school up from nothing and goes live", async
     await wizard.button("Next step").click();
   });
 
-  await test.step("set up and activate a fee structure", async () => {
-    await wizard.link("Open fee structures").click();
-
-    await fees.tab("Fee heads").click();
+  await test.step("add a fee head", async () => {
+    await wizard.link("Open fee heads").click();
+    await expect(page).toHaveURL(/\/fees\/structures\?tab=heads$/);
     await fees.createHeadButton.click();
     const headDialog = fees.dialog("New fee head");
     await headDialog.getByLabel("Code", { exact: true }).fill(head.code);
@@ -136,7 +136,14 @@ test("a new school's owner sets the school up from nothing and goes live", async
     await headDialog.getByRole("button", { name: "Save", exact: true }).click();
     await expect(headDialog).toHaveCount(0);
 
-    await fees.tab("Structures").click();
+    await page.goBack();
+    await expect(page).toHaveURL(/\/setup\?step=fee_heads$/);
+    await expectStepDone("Fee heads");
+    await wizard.button("Next step").click();
+  });
+
+  await test.step("set up and activate a fee structure", async () => {
+    await wizard.link("Open fee structures").click();
     await fees.createStructureButton.click();
     const structureDialog = fees.dialog("New fee structure");
     await structureDialog.getByLabel("Name", { exact: true }).fill(`Fees ${tag}`);
@@ -206,7 +213,9 @@ test("a new school's owner sets the school up from nothing and goes live", async
 
     await page.goBack();
     await expect(page).toHaveURL(/\/setup\?step=students$/);
-    await expectStepDone("Import students");
+    // The import enrolls them and links their parent, so both steps are done.
+    await expectStepDone("Students");
+    await expectStepDone("Parents and guardians");
   });
 
   await test.step("go live", async () => {

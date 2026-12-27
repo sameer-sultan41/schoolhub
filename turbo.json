@@ -1,7 +1,14 @@
 {
   "$schema": "https://turbo.build/schema.json",
   "ui": "stream",
-  "globalDependencies": ["tsconfig.base.json", ".env.example"],
+  "globalDependencies": [
+    "tsconfig.base.json",
+    ".env.example",
+    "package.json",
+    "pnpm-workspace.yaml",
+    ".npmrc",
+    ".github/workflows/frontend.yml"
+  ],
   "globalEnv": ["NODE_ENV", "CI"],
   "tasks": {
     "build": {

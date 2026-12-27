@@ -30,6 +30,8 @@ from core.tenancy.maintenance import for_each_tenant
 from core.tenancy.tasks import TenantAwareTask
 
 if TYPE_CHECKING:
+    from django.db.models import QuerySet
+
     from core.rbac.permissions import AnyOf
 
 logger = logging.getLogger(__name__)
@@ -276,6 +278,23 @@ def export_attendance_report_task(self, *, tenant_id: str, job_id: str, actor_id
         mark_failed(job=job, error=str(exc))
 
 
+def reported_student_attendance(user, *, permission: str | AnyOf) -> QuerySet[StudentAttendance]:
+    """The student rows a report may count for `user` under `permission`.
+
+    Not the model's widened `assigned` hook: a report covers the caller's own
+    sections, not every row they happened to mark elsewhere.
+    """
+    from core.rbac.permissions import scope_queryset
+
+    return scope_queryset(
+        StudentAttendance.objects.alive(),
+        user,
+        permission=permission,
+        campus_field="section__campus_id",
+        assigned_filter=StudentAttendance.filter_class_teacher_sections,
+    )
+
+
 def build_report_rows(
     *,
     kind: str,
@@ -334,15 +353,7 @@ def build_report_rows(
         )
         return reports.leave_report(scoped, start_date=start_date, end_date=end_date, limit=limit)
 
-    # Not the model's widened `assigned` hook: a report covers the caller's own
-    # sections, not every row they happened to mark elsewhere.
-    scoped = scope_queryset(
-        StudentAttendance.objects.alive(),
-        user,
-        permission=permission,
-        campus_field="section__campus_id",
-        assigned_filter=StudentAttendance.filter_class_teacher_sections,
-    )
+    scoped = reported_student_attendance(user, permission=permission)
     if section_id:
         scoped = scoped.filter(section_id=section_id)
 

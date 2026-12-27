@@ -15,7 +15,10 @@ import {
   PROMOTION_STATUS,
   PROMOTION_STATUS_ACTIONS,
 } from "@/services/modules/promotions/promotions-constant";
-import { countMissingSections } from "@/services/modules/promotions/promotions-helper";
+import {
+  countMissingSections,
+  undecidedStudents,
+} from "@/services/modules/promotions/promotions-helper";
 import { PromotionExecutionReportCard } from "./promotion-execution-report";
 import { PromotionTransitionDialog } from "./promotion-transition-dialog";
 import { usePromotionExecution } from "./use-promotion-execution";
@@ -29,7 +32,8 @@ export interface PromotionBatchActionsProps {
  * `PROMOTION_STATUS_ACTIONS`) that its permission keys allow, each behind a confirm dialog. While
  * the viewer's permissions load, and if they fail to, there are none. It also shows the
  * execution's progress, outcome and per-student report, which outlive the Execute dialog, and
- * the advisory about students who would fail on execute for want of a target section.
+ * the advisories about undecided students, who hold up the submit, and about students who would
+ * fail on execute for want of a target section.
  */
 export function PromotionBatchActions({ batch }: PromotionBatchActionsProps) {
   const t = useTranslations("academics");
@@ -41,6 +45,8 @@ export function PromotionBatchActions({ batch }: PromotionBatchActionsProps) {
   const actions = PROMOTION_STATUS_ACTIONS[batch.status].filter((action) =>
     hasPermission(currentUser, PROMOTION_ACTION_PERMISSION[action]),
   );
+  const undecided =
+    batch.status === PROMOTION_STATUS.draft ? undecidedStudents(batch.decisions) : null;
   // Advisory, never a gate: the server decides what executes. Only a draft can still set a section.
   const missingSections = PROMOTION_SECTION_ADVISORY_STATUSES.includes(batch.status)
     ? countMissingSections(batch.decisions)
@@ -57,6 +63,17 @@ export function PromotionBatchActions({ batch }: PromotionBatchActionsProps) {
   return (
     // `empty:hidden`: with nothing to offer or say it leaves no gap above the table.
     <div className="space-y-4 empty:hidden">
+      {undecided && (
+        <Alert variant="warning" appearance="light">
+          <AlertDescription>
+            {t(`promotions.review.undecided.${undecided.reason}`, {
+              count: undecided.count,
+              nextClass: undecided.nextClass,
+              level: undecided.level,
+            })}
+          </AlertDescription>
+        </Alert>
+      )}
       {missingSections > 0 && (
         <Alert variant="warning" appearance="light">
           <AlertDescription>

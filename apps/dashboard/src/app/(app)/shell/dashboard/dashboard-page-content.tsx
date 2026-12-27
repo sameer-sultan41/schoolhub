@@ -12,6 +12,7 @@ import { Highlights } from "@/app/(app)/shell/dashboard/highlights";
 import { TeamMeeting } from "@/app/(app)/shell/dashboard/team-meeting";
 import { Teams } from "@/app/(app)/shell/dashboard/teams";
 import { SetupCard } from "@/features/onboarding/setup-card";
+import { TodayRow } from "@/features/reporting/home/today-row";
 
 // The staff home. The widget grid's layout is Metronic's Demo1 landing page; every widget reads
 // this school's own data.
@@ -30,6 +31,7 @@ export function DashboardPageContent() {
           {/* Onboarding's "Finish setting up" card, first on the page while setup is unfinished
               (platform-admin §20: a rebuilt home page keeps it). It renders nothing otherwise. */}
           <SetupCard />
+          <TodayRow />
           <div className="grid items-stretch gap-y-5 lg:grid-cols-3 lg:gap-7.5">
             <div className="lg:col-span-1">
               <div className="grid h-full grid-cols-2 items-stretch gap-5 lg:gap-7.5">

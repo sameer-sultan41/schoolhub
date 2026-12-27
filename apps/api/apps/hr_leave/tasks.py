@@ -7,7 +7,7 @@ school, for a caller that already knows which. Every sweep skips a school unless
 `module.hr` and `module.attendance` are on.
 
 `remind_pending_leave` (escalation) and `notify_leave_coverage` (coverage) are the daily
-reminder sweeps over the same schools, with the same gate.
+reminder sweeps with the same gate; as they message people, they skip a suspended school too.
 
 `close_leave_years` is the daily catch-up for year close (every ended, unclosed year, school by
 school); `close_leave_year_task` is HR's on-demand `:year-close`, run as a job.
@@ -37,7 +37,7 @@ from core.jobs.services import claim_queued_job, mark_failed, mark_succeeded
 from core.rbac.models import User
 from core.tenancy.context import tenant_atomic
 from core.tenancy.features import is_feature_enabled
-from core.tenancy.maintenance import for_each_tenant
+from core.tenancy.maintenance import for_each_tenant, operational_tenant_ids
 from core.tenancy.tasks import TenantAwareTask
 
 logger = logging.getLogger(__name__)
@@ -77,11 +77,15 @@ def accrue_leave_balances_task(*, tenant_id: str) -> int:
 
 @shared_task
 def close_leave_years() -> dict[str, int]:
-    """Daily, after accrual: close every ended leave year that is not closed, in every school."""
+    """Daily, after accrual: close every ended leave year not yet closed, in every school in use.
+
+    A close can ask HR for work, so a suspended school's waits until it is reinstated.
+    """
     return for_each_tenant(
         _when_modules_on(close_tenant_ended_years),
         job="hr-leave-close-years",
         atomic=False,
+        tenant_ids=operational_tenant_ids(),
     )
 
 
@@ -92,6 +96,7 @@ def remind_pending_leave() -> dict[str, int]:
         _when_modules_on(reminders.send_escalations),
         job="hr-leave-escalations",
         atomic=False,
+        tenant_ids=operational_tenant_ids(),
     )
 
 
@@ -102,6 +107,7 @@ def notify_leave_coverage() -> dict[str, int]:
         _when_modules_on(reminders.send_coverage_notices),
         job="hr-leave-coverage",
         atomic=False,
+        tenant_ids=operational_tenant_ids(),
     )
 
 

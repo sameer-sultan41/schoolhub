@@ -32,7 +32,7 @@ export const STRUCTURE_STATUS = {
   inactive: "inactive",
 } as const;
 const STRUCTURE_STATUS_VALUES: readonly string[] = Object.values(STRUCTURE_STATUS);
-const STATUS_URL_FILTER = {
+export const STATUS_URL_FILTER = {
   default: STRUCTURE_STATUS.all,
   isValid: (value: string) => STRUCTURE_STATUS_VALUES.includes(value),
 };

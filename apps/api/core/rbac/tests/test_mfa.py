@@ -287,6 +287,18 @@ class SecondFactorLoginTests(MfaTestCase):
         rotated = RefreshToken(response.cookies[REFRESH_COOKIE_NAME].value)
         self.assertEqual(rotated["amr"], ["pwd", "otp"])
 
+    def test_mfa_login_updates_last_login(self) -> None:
+        totp = enable_mfa(self.user)
+        mfa_token = self.challenge()
+        self.user.refresh_from_db()
+        # The password alone is not a sign-in for an account with a second factor.
+        self.assertIsNone(self.user.last_login)
+
+        self.assertEqual(self.verify(mfa_token, code=totp.now()).status_code, status.HTTP_200_OK)
+
+        self.user.refresh_from_db()
+        self.assertIsNotNone(self.user.last_login)
+
 
 class EnrolmentTests(MfaTestCase):
     def setUp(self) -> None:

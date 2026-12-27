@@ -9,10 +9,12 @@ import { isApiCall } from "@/lib/request-matchers";
 import {
   buildCampus,
   buildDepartment,
+  buildDesignation,
   buildHolidayCalendar,
   buildHouse,
   type MockApi,
   schoolOrganizationModule,
+  staffModule,
 } from "@/mocks";
 
 /**
@@ -196,8 +198,6 @@ test.describe("school sections", () => {
     expect((await request).postDataJSON()).toEqual({
       name: "City School North",
       branding: { primary_color: "#123ABC" },
-      timezone: "Asia/Karachi",
-      currency: "PKR",
     });
     await expect(schoolSetupPage.button("Save")).toBeDisabled();
     await expect(schoolSetupPage.pageField("School name")).toHaveValue("City School North");
@@ -225,5 +225,63 @@ test.describe("school sections", () => {
       ],
     });
     await expect(schoolSetupPage.row("Founders Day")).toBeVisible();
+  });
+});
+
+test.describe("designations", () => {
+  test.use({
+    authUser: buildUser({
+      permissions: [
+        ...SCHOOL_ADMIN_PERMISSIONS,
+        "staff.designation.view",
+        "staff.designation.create",
+        "staff.designation.update",
+      ],
+    }),
+  });
+
+  test("a new designation can be given to staff, and a deactivated one can't", async ({
+    page,
+    mockApi,
+    schoolSetupPage,
+    staffPage,
+    signedIn: _signedIn,
+  }) => {
+    mockApi.use(
+      schoolOrganizationModule({ campuses: [mainCampus] }),
+      staffModule({ designations: [buildDesignation({ name: "Monitor", code: null })] }),
+    );
+
+    await test.step("add one", async () => {
+      await schoolSetupPage.open("Designations");
+      await schoolSetupPage.addButton("Add designation").click();
+      await schoolSetupPage.field("Name").fill("Coordinator");
+
+      const request = page.waitForRequest((r) => isApiCall(r, "POST", /\/designations$/));
+      await schoolSetupPage.saveButton.click();
+
+      expect((await request).postDataJSON()).toEqual({
+        name: "Coordinator",
+        code: null,
+        description: null,
+        level: null,
+        is_active: true,
+      });
+      await expect(schoolSetupPage.row("Coordinator")).toContainText("Active");
+    });
+
+    await test.step("deactivate another", async () => {
+      await schoolSetupPage.rowAction("Monitor", "Edit").click();
+      await schoolSetupPage.formDialog.getByRole("switch", { name: "Active" }).click();
+      await schoolSetupPage.saveButton.click();
+      await expect(schoolSetupPage.row("Monitor")).toContainText("Inactive");
+    });
+
+    await test.step("the staff form offers only the active one", async () => {
+      await staffPage.goto();
+      await staffPage.addMemberButton.click();
+      await staffPage.select("Designation").click();
+      await expect(page.getByRole("option")).toHaveText(["None", "Coordinator"]);
+    });
   });
 });

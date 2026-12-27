@@ -54,11 +54,15 @@ export function useDepartments({ enabled = true }: ReferenceDataOptions = {}) {
   });
 }
 
-/** Every designation; the staff form reads the same list under the same key. */
-export function useDesignations({ enabled = true }: ReferenceDataOptions = {}) {
+/** Designations: all of them, or only the active ones with `isActive: true`. */
+export function useDesignations({ isActive, enabled = true }: ActivityReferenceDataOptions = {}) {
+  const params = isActive === undefined ? undefined : { isActive };
   return useQuery({
-    queryKey: queryKeys.list(STAFF_QUERY_MODULE, "designations"),
-    queryFn: () => Services.dashboard.fetchDesignations(),
+    queryKey: queryKeys.list(STAFF_QUERY_MODULE, "designations", params),
+    queryFn: () =>
+      params
+        ? Services.dashboard.fetchDesignations(params)
+        : Services.dashboard.fetchDesignations(),
     enabled,
   });
 }

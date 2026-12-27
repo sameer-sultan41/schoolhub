@@ -571,4 +571,45 @@ describe("useJobFileDownload", () => {
     const anchor = clickSpy.mock.contexts[0] as HTMLAnchorElement;
     expect(anchor.href).toBe("https://storage.test/own-export");
   });
+
+  it("downloads through the route the started job names, unless the caller names one", async () => {
+    mockFetchJob.mockImplementation((id) => Promise.resolve(succeededJob(id, "f16")));
+    const startedRoute = jest.fn().mockResolvedValue("https://storage.test/started-route");
+    const callerRoute = jest.fn().mockResolvedValue("https://storage.test/caller-route");
+    const renderWith = (fetchDownloadUrl?: jest.Mock) =>
+      renderHook(
+        () =>
+          useJobFileDownload({
+            module: "staff",
+            start: () => Promise.resolve({ jobId: "job-16", fetchDownloadUrl: startedRoute }),
+            filename: "export.csv",
+            messages: MESSAGES,
+            fetchDownloadUrl,
+          }),
+        { wrapper: makeWrapper() },
+      );
+
+    const { result: own } = renderWith();
+    act(() => {
+      own.current.run();
+    });
+    await waitFor(() => {
+      expect(clickSpy).toHaveBeenCalledTimes(1);
+    });
+    expect(startedRoute).toHaveBeenCalledWith({
+      jobId: "job-16",
+      result: { result_file_id: "f16" },
+    });
+    expect(mockFetchFileDownloadUrl).not.toHaveBeenCalled();
+
+    const { result: named } = renderWith(callerRoute);
+    act(() => {
+      named.current.run();
+    });
+    await waitFor(() => {
+      expect(clickSpy).toHaveBeenCalledTimes(2);
+    });
+    expect(callerRoute).toHaveBeenCalledTimes(1);
+    expect(startedRoute).toHaveBeenCalledTimes(1);
+  });
 });

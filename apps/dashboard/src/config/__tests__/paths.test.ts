@@ -1,4 +1,4 @@
-import { mfaVerifyPath } from "../paths";
+import { mfaVerifyPath, reportPath, reportSchedulePath } from "../paths";
 
 describe("mfaVerifyPath", () => {
   it("carries a same-origin next through the second factor", () => {
@@ -13,4 +13,16 @@ describe("mfaVerifyPath", () => {
       expect(mfaVerifyPath(next)).toBe("/mfa/verify");
     },
   );
+});
+
+describe("reportPath", () => {
+  it("points at one report", () => {
+    expect(reportPath("fees.collection-by-day")).toBe("/reports/fees.collection-by-day");
+  });
+});
+
+describe("reportSchedulePath", () => {
+  it("is the address the API's notices link to", () => {
+    expect(reportSchedulePath("s1")).toBe("/reports/schedules/s1");
+  });
 });

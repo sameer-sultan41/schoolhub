@@ -23,6 +23,7 @@ export const fetchFileDownloadUrl = mocked(Services.jobs.fetchFileDownloadUrl);
 export const fetchCampuses = mocked(Services.dashboard.fetchCampuses);
 export const fetchClasses = mocked(Services.schoolOrganization.fetchClasses);
 export const fetchAcademicSessions = mocked(Services.schoolOrganization.fetchAcademicSessions);
+export const fetchSchoolSettings = mocked(Services.schoolSettings.fetchSchoolSettings);
 
 export const VIEW: PermissionKey = "fees.report.view";
 export const EXPORT: PermissionKey = "fees.report.export";
@@ -38,9 +39,18 @@ export const SESSION_ID = "5e551011-0000-4000-8000-000000000001";
 export const JOB_ID = "10b10b10-0000-4000-8000-000000000001";
 export const FILE_ID = "f11ef11e-0000-4000-8000-000000000001";
 
-/** Signs in with `fees.report.view` plus `keys`. */
+/** Every staff role can read the school's settings, which hold its time zone. */
+const STAFF_READS: PermissionKey[] = ["school.settings.view"];
+
+/** Signs in with `fees.report.view` and `STAFF_READS`, plus `keys`. */
 export function asUser(...keys: PermissionKey[]) {
-  mocked(Services.auth.fetchCurrentUser).mockResolvedValue(buildUser([VIEW, ...keys]));
+  mocked(Services.auth.fetchCurrentUser).mockResolvedValue(
+    buildUser([VIEW, ...STAFF_READS, ...keys]),
+  );
+}
+
+export function schoolInZone(timezone: string) {
+  return { timezone } as Awaited<ReturnType<typeof fetchSchoolSettings>>;
 }
 
 /** A report job at `status`; a succeeded one carries the file. */
@@ -68,11 +78,12 @@ export function tooLarge(limit = 1000) {
   });
 }
 
-/** The `beforeEach` of every Reports test: a viewer on the bare Reports page. */
+/** The `beforeEach` of every Reports test: a viewer on the bare Reports page, in a UTC school. */
 export function stubReportsServices(url = "/fees/reports") {
   jest.clearAllMocks();
   setUrl(url);
   asUser();
+  fetchSchoolSettings.mockResolvedValue(schoolInZone("UTC"));
   fetchReport.mockResolvedValue({ kind: "collection", rows: [] });
   fetchCampuses.mockResolvedValue([{ id: CAMPUS_ID, name: "North campus" }] as Awaited<
     ReturnType<typeof fetchCampuses>
@@ -83,7 +94,8 @@ export function stubReportsServices(url = "/fees/reports") {
   ] as Awaited<ReturnType<typeof fetchAcademicSessions>>);
 }
 
-export async function renderReports() {
+/** Mounts the page and waits for the viewer, but not for the school's date. */
+export async function mountReports() {
   renderWithProviders(
     <>
       <UserLoaded />
@@ -91,5 +103,10 @@ export async function renderReports() {
     </>,
   );
   await screen.findByText(USER_LOADED);
+}
+
+export async function renderReports() {
+  await mountReports();
+  await screen.findByRole("form", { name: "Report options" });
   return userEvent.setup();
 }

@@ -295,6 +295,12 @@ export const E2E_PLATFORM_TOTP_KEY = "12345678901234567890";
 export const E2E_FRESH_OWNER_EMAIL = "e2e-fresh-owner@schoolhub.test";
 
 /**
+ * Mirrors seed_e2e_reporting.py's E2E_REPORT_DELIVERY_ID: a scheduled report already sent to the
+ * school's admin. Only the scheduler makes one, and no endpoint lists them.
+ */
+export const E2E_REPORT_DELIVERY_ID = "5e2e0000-0000-4000-8000-000000000001";
+
+/**
  * Mirror seed_e2e_data.py's transport logins, each holding exactly its default role's registry
  * keys: a driver (`transport_staff`), who sees only the route they drive, and the manager.
  */

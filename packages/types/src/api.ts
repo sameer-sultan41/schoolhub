@@ -234,6 +234,18 @@ export const API_ERROR_CODES = [
   // Another module recorded an expense while the school's fees and finance module is off (422;
   // apps/api/apps/fees_finance/services.py).
   "finance_disabled",
+  // A report over "this term", "last term" or "this session" when the school calendar has none
+  // (422; apps/api/apps/reporting_analytics/catalog/periods.py `NoMatchingTerm`).
+  "no_matching_term",
+  // A report export asked for while the person or their school has the most unfinished ones
+  // allowed (429; apps/api/apps/reporting_analytics/exports/services.py `TooManyExports`).
+  "too_many_exports",
+  // A report schedule made or resumed while the school has the most active ones allowed (409;
+  // apps/api/apps/reporting_analytics/schedules/services.py `ScheduleLimitReached`).
+  "schedule_limit_reached",
+  // The file of a scheduled report, when its recipient's access is not what the file was made with
+  // (403; apps/api/apps/reporting_analytics/deliveries/access.py `ReportAccessChanged`).
+  "report_access_changed",
   // A staff member's roles (409; apps/api/core/rbac/role_assignments.py).
   "role_already_assigned",
   "own_last_role",
