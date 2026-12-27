@@ -1,12 +1,17 @@
+import { LOCALE_COOKIE_NAME } from "@/constants";
+import { env } from "@/env";
 import { expect, test } from "@/fixtures";
+import { dialogOverflow } from "@/lib/overflow";
 import { buildUser, ORG_IDS, SCHOOL_ADMIN_PERMISSIONS } from "@/data/factories";
 import {
+  buildAcademicSession,
   buildCampus,
   buildStudent,
   ID_CARDS_JOB_ID,
   jobsModule,
   schoolOrganizationModule,
   STUDENT_EXPORT_JOB_ID,
+  STUDENT_IMPORT_CHECK_JOB_ID,
   STUDENT_IMPORT_JOB_ID,
   studentsModule,
 } from "@/mocks";
@@ -102,61 +107,140 @@ test.describe("students bulk operations", () => {
       expect(download.url()).toBe(fileUrl);
     });
 
-    test("Import CSV shows the per-row result once the import job succeeds", async ({
+    const importFile = {
+      name: "students.csv",
+      mimeType: "text/csv",
+      buffer: Buffer.from("first_name,last_name\nZara,Hussain\nAyesha,Siddiqui\n"),
+    };
+    const problem = "This class has no active section with this name at this campus.";
+    const checked = {
+      check_only: true,
+      total: 3,
+      succeeded: 2,
+      failed: 1,
+      errors: [{ row: "3", field: "section", issue: problem }],
+      errors_total: 1,
+      notes: [],
+      notes_total: 0,
+      skipped: 0,
+      skipped_rows: [],
+      guardians_created: 1,
+      guardians_linked: 1,
+    };
+    const session = buildAcademicSession();
+
+    /** The mocked API of an import whose check finds two rows ready and one with a problem. */
+    function importApi(uploads: string[], check: Record<string, unknown> = checked) {
+      return [
+        schoolOrganizationModule({ campuses, houses: [], academicSessions: [session] }),
+        studentsModule({
+          students: directory(),
+          onImportRequested: (body) => uploads.push(body),
+        }),
+        jobsModule({
+          jobs: {
+            [STUDENT_IMPORT_CHECK_JOB_ID]: [{ status: "succeeded", progress: 100, result: check }],
+            [STUDENT_IMPORT_JOB_ID]: [
+              { status: "succeeded", progress: 100, result: { ...checked, check_only: false } },
+            ],
+          },
+        }),
+      ] as const;
+    }
+
+    test("Import checks the file, shows its problems, then imports the ready rows", async ({
+      page,
       mockApi,
       signedIn: _signedIn,
       studentsPage,
     }) => {
-      mockApi.use(
-        schoolOrganizationModule({ campuses, houses: [] }),
-        studentsModule({ students: directory() }),
-        jobsModule({
-          jobs: {
-            [STUDENT_IMPORT_JOB_ID]: [
-              {
-                status: "succeeded",
-                progress: 100,
-                result: {
-                  total: 2,
-                  succeeded: 1,
-                  failed: 1,
-                  errors: [
-                    {
-                      row: "3",
-                      field: "gender",
-                      issue: "Must be one of: male, female, other, unspecified.",
-                    },
-                  ],
-                },
-              },
-            ],
-          },
-        }),
-      );
+      const uploads: string[] = [];
+      mockApi.use(...importApi(uploads));
       await studentsPage.goto();
-      await expect(studentsPage.row("Ayesha Khan")).toBeVisible();
-
       await studentsPage.importCsvButton.click();
-      await studentsPage.importFileInput.setInputFiles({
-        name: "students.csv",
-        mimeType: "text/csv",
-        buffer: Buffer.from(
-          [
-            "first_name,last_name,date_of_birth,gender,campus_code,admission_date," +
-              "class,section,guardian_relationship,guardian_first_name,guardian_last_name,guardian_phone",
-            "Zara,Hussain,2013-02-14,female,MAIN,2026-03-01,Grade 7,Blue,father,Omar,Hussain,0300 1234567",
-            "Ayesha,Siddiqui,2012-07-09,boy,MAIN,2026-03-01,Grade 8,Blue,mother,Hina,Siddiqui,0300 7654321",
-          ].join("\n"),
-        ),
-      });
+      const dialog = studentsPage.importDialog;
+
+      const template = page.waitForEvent("download");
+      await dialog.getByRole("button", { name: "Download template" }).click();
+      expect((await template).suggestedFilename()).toBe("student-import-template.xlsx");
+
+      await dialog.getByRole("combobox", { name: "Date format" }).click();
+      await page.getByRole("option", { name: /^DD\/MM\/YYYY/ }).click();
+      await studentsPage.importFileInput.setInputFiles(importFile);
       await studentsPage.importSubmit.click();
 
-      const dialog = studentsPage.importDialog;
+      await expect(dialog.getByText("2 ready to import")).toBeVisible();
       await expect(
-        dialog.getByText("Must be one of: male, female, other, unspecified."),
-      ).toBeVisible();
-      await expect(dialog.getByText("1 imported")).toBeVisible();
-      await expect(dialog.getByText("1 failed")).toBeVisible();
+        dialog.getByRole("row").filter({ hasText: problem }).getByRole("cell"),
+      ).toHaveText(["3", "section", problem]);
+      const list = page.waitForEvent("download");
+      await dialog.getByRole("button", { name: "Download list" }).click();
+      expect((await list).suggestedFilename()).toBe("import-report.csv");
+
+      await expect(studentsPage.importConfirm).toHaveText("Import 2 students");
+      await studentsPage.importConfirm.click();
+      await expect(dialog.getByText("2 imported")).toBeVisible();
+
+      expect(uploads).toHaveLength(2);
+      for (const [index, mode] of ["check", "save"].entries()) {
+        expect(uploads[index]).toMatch(new RegExp(`name="mode"\\s+${mode}\\s`));
+        expect(uploads[index]).toMatch(/name="date_format"\s+dmy\s/);
+        expect(uploads[index]).toContain(session.id);
+      }
+    });
+
+    test("a long report leaves the Import button on the screen", async ({
+      mockApi,
+      signedIn: _signedIn,
+      studentsPage,
+    }) => {
+      const errors = Array.from({ length: 100 }, (_, index) => ({
+        row: String(index + 2),
+        field: "section",
+        issue: problem,
+      }));
+      mockApi.use(...importApi([], { ...checked, failed: 100, errors, errors_total: 100 }));
+      await studentsPage.goto();
+      await studentsPage.importCsvButton.click();
+      await studentsPage.importFileInput.setInputFiles(importFile);
+      await studentsPage.importSubmit.click();
+
+      await expect(studentsPage.importDialog.getByRole("row")).toHaveCount(101);
+      await expect(studentsPage.importConfirm).toBeInViewport({ ratio: 1 });
+    });
+
+    test("the import fits a phone, in Urdu and right to left", async ({
+      page,
+      mockApi,
+      signedIn: _signedIn,
+    }) => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page
+        .context()
+        .addCookies([{ name: LOCALE_COOKIE_NAME, value: "ur", url: env.DASHBOARD_URL }]);
+      mockApi.use(...importApi([]));
+      await page.goto("/students?import=1");
+      await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+
+      // `bulkImport` in `messages/ur.json`.
+      const urdu = {
+        check: "\u0641\u0627\u0626\u0644 \u0686\u06CC\u06A9 \u06A9\u0631\u06CC\u06BA",
+        startAgain:
+          "\u062F\u0648\u0628\u0627\u0631\u06C1 \u0634\u0631\u0648\u0639 \u06A9\u0631\u06CC\u06BA",
+      };
+      const dialog = page.getByRole("dialog");
+      await dialog.locator('input[type="file"]').setInputFiles(importFile);
+      await dialog.getByRole("button", { name: urdu.check, exact: true }).click();
+      await expect(dialog.getByText(problem)).toBeVisible();
+      const confirm = dialog.getByRole("button", { name: /2/ });
+      await expect(confirm).toBeInViewport({ ratio: 1 });
+      expect(await dialogOverflow(dialog)).toBeLessThanOrEqual(0);
+
+      await confirm.click();
+      await expect(confirm).toHaveCount(0);
+      await expect(
+        dialog.getByRole("button", { name: urdu.startAgain, exact: true }),
+      ).toBeInViewport({ ratio: 1 });
     });
 
     test("Generate ID cards sends the selected students and downloads the PDF", async ({

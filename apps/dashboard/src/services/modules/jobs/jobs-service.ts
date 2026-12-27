@@ -53,9 +53,19 @@ export interface ImportJobResult {
   succeeded: number;
   failed: number;
   errors: ImportRowError[];
-  /** Rows that were already there, with their reasons: only the library's import reports them. */
+  /** Rows that were already there, with their reasons: the library's and students' imports. */
   skipped?: number;
   skipped_rows?: ImportRowError[];
+  /** The rest is the student import's (`student_imports/report.py`). */
+  /** True for a check: nothing was saved, and `succeeded` is the rows ready to import. */
+  check_only?: boolean;
+  /** Rows that are fine but worth a look before importing. */
+  notes?: ImportRowError[];
+  /** How many there were before the API cut the lists. */
+  errors_total?: number;
+  notes_total?: number;
+  guardians_created?: number;
+  guardians_linked?: number;
 }
 
 /** A finished export job's `result` — `{result_file_id}`, the same shape every

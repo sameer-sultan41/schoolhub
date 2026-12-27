@@ -350,10 +350,14 @@ original Roadmap is finished. The toolbar adds Export CSV (`POST /student-export
 Export is a `202 + job` watched by the shared `useJobFileDownload` hook
 (`apps/dashboard/src/hooks/use-job-file-download.ts`), which downloads the finished file, and a
 timed-out or failed poll resumes the same job instead of starting a second. Import opens the
-shared `BulkImportDialog` (`apps/dashboard/src/components/bulk-import-dialog.tsx`): a .csv/.xlsx
-picker, a required/optional column reference shown as badges (there is no template download —
-see `deferred-work.md`), polling, and a per-row result table of row, field and issue beside the
-imported and failed counts. It is a drawer on mobile, and "Run in background" keeps the job in a
+shared `BulkImportDialog` (`apps/dashboard/src/components/bulk-import-dialog.tsx`), through
+`features/students/import/`. The user picks the academic year (open ones only) and how typed dates
+are written, can download the template, and chooses a file. **Check file** shows what an import
+would do: rows ready, problems, rows worth a look and students already here, 100 rows of each list
+on screen and up to 500 of each in a CSV download. **Import N students** then sends the same file. Choosing
+another file needs a new check, and so does a page reload, since a copy of the checked file is kept
+only on the screen; the import sends that copy with the answers it was checked with. A job unfinished after an hour counts as stopped, and the screen offers **Start again**
+(students already added are skipped). It is a drawer on mobile, and "Run in background" keeps the job in a
 per-user `sessionStorage` entry so reopening reconnects to it. The directory's card toolbar adds
 a batch "Generate ID cards" action (`StudentIdCardsButton`, gated by `students.id-card.generate`)
 over the rows selected on the current page — every selected row, not only `active` ones, since

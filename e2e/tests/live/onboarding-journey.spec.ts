@@ -204,6 +204,10 @@ test("a new school's owner sets the school up from nothing and goes live", async
       ),
     });
     await studentsPage.importSubmit.click();
+    await expect(studentsPage.importConfirm).toHaveText("Import 3 students", {
+      timeout: LIVE_JOB_TIMEOUT_MS,
+    });
+    await studentsPage.importConfirm.click();
     await expect(studentsPage.importDialog.getByText("3 imported")).toBeVisible({
       timeout: LIVE_JOB_TIMEOUT_MS,
     });

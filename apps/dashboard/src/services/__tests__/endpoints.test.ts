@@ -62,6 +62,7 @@ describe("endpoints", () => {
 
   it("declares the student bulk-operation paths, ID cards as a colon-action", () => {
     expect(endpoints.students.imports).toBe("/student-imports");
+    expect(endpoints.students.importTemplate).toBe("/student-imports/template");
     expect(endpoints.students.exports).toBe("/student-exports");
     expect(endpoints.idCards.generate).toBe("/id-cards:generate");
   });

@@ -142,6 +142,9 @@ export const STUDENT_IMPORT_OPTIONAL_COLUMNS = [
   "emergency_contact_phone",
 ] as const;
 
+/** How dates typed as text are written; an Excel date cell is read either way. */
+export const STUDENT_IMPORT_DATE_FORMATS = ["iso", "dmy"] as const;
+export const STUDENT_IMPORT_TEMPLATE_FILENAME = "student-import-template.xlsx";
 /** Per user as well as per tab: a different sign-in in the same tab never reconnects to
  * someone else's import. */
 export const STUDENT_IMPORT_JOB_STORAGE_PREFIX = "schoolhub:students-import-job:";
