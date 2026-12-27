@@ -19,7 +19,7 @@ from apps.library.tests.factories import (
 )
 from core.rbac.models import RecordScope
 from core.reports import options
-from core.reports.tests.parity import CatalogParityTests, ParityCase
+from core.reports.tests.parity import CatalogParityTests, ParityCase, TileCase
 from core.tenancy.context import tenant_context
 from core.tenancy.tests.clock import school_clock
 
@@ -58,6 +58,12 @@ class LibraryCatalogParityTests(CatalogParityTests, LibraryCatalogTestCase):
             ),
             ParityCase("library.stock-audit", PERIOD, places, frozenset({"stock_audit_id"})),
         ]
+
+    def tile_cases(self) -> list[TileCase]:
+        def overdue(rows, totals) -> dict[str, int]:
+            return {"overdue_loans": totals["overdue_loans"]}
+
+        return [TileCase("library.overdue", overdue)]
 
     def _query(self, case: ParityCase) -> dict[str, str]:
         return {QUERY_NAMES.get(name, name): str(value) for name, value in case.filters.items()}

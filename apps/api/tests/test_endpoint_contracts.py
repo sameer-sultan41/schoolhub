@@ -296,6 +296,9 @@ DATA_KEY_SITES = frozenset(
         # A report's own view and export keys, which
         # `test_every_definition_names_registered_permissions_and_features` checks.
         ("apps/reporting_analytics/deliveries/access.py", "key"),
+        # A home-page figure's view key, which `test_each_tile_is_guarded_as_the_report_it_opens`
+        # holds to its report's.
+        ("apps/fees_finance/report_catalog.py", "context.view_key"),
     }
 )
 

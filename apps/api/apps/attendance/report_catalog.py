@@ -8,7 +8,7 @@ from typing import Any
 
 from django.db.models import Q, QuerySet
 
-from apps.attendance import reports
+from apps.attendance import register, reports
 from apps.attendance.tasks import build_report_rows, reported_student_attendance
 from apps.attendance.views import FEATURE
 from apps.school_organization.models import Section
@@ -18,6 +18,7 @@ from core.rbac.models import User
 from core.rbac.permissions import RbacUser, scope_queryset
 from core.reports import options
 from core.reports.registry import registry
+from core.reports.tiles import TileContext, TileDefinition, TileValue, tiles
 from core.reports.types import (
     ChartSpec,
     Column,
@@ -269,5 +270,30 @@ registry.register(
             Column("status", "enum"),
         ),
         build=_builder("leave"),
+    )
+)
+
+
+def _today(context: TileContext) -> TileValue:
+    marked = reported_student_attendance(context.user, permission=context.view_key)
+    progress = register.register_progress(
+        user=context.user, permission=context.view_key, on_date=context.today
+    )
+    return {
+        "absence_rate": reports.absence_rate(marked, on_date=context.today),
+        "unmarked_registers": progress.unmarked,
+    }
+
+
+tiles.register(
+    TileDefinition(
+        key="attendance.today",
+        title="Attendance today",
+        features=FEATURES,
+        view_key=REPORT_VIEW_KEY,
+        report_key="attendance.class-summary",
+        report_period="today",
+        figures=(Column("absence_rate", "percent"), Column("unmarked_registers", "integer")),
+        value=_today,
     )
 )

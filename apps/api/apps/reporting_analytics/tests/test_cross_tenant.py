@@ -29,10 +29,19 @@ from apps.school_organization.tests.factories import (
     grant,
 )
 from core.jobs.models import BackgroundJob
-from core.reports.tests.support import SOURCE_EXPORT_KEY, SOURCE_FEATURE, VIEW_KEY
+from core.reports.tests.support import (
+    SOURCE_EXPORT_KEY,
+    SOURCE_FEATURE,
+    VIEW_KEY,
+    fake_tile,
+    only_tiles,
+)
+from core.reports.tiles import TileContext, TileValue
 from core.reports.types import FilterSpec, ReportContext, ReportRows
 from core.tenancy.context import tenant_context
 
+HOME = "/api/v1/dashboards/home"
+DASHBOARD = "reports.dashboard.view"
 EXPORTER_KEYS = (RUN, VIEW_KEY, "reports.report.export", SOURCE_EXPORT_KEY)
 
 
@@ -41,6 +50,10 @@ def _campus_rows(context: ReportContext) -> ReportRows:
     if context.filters["campus"]:
         rows = rows.filter(pk=context.filters["campus"])
     return ReportRows(rows=list(rows.values("name")))
+
+
+def _campus_count(context: TileContext) -> TileValue:
+    return {"overdue_loans": Campus.objects.alive().count()}
 
 
 class CrossTenantReportTests(ReportingTestCase):
@@ -54,11 +67,20 @@ class CrossTenantReportTests(ReportingTestCase):
         self.register(
             filters=(FilterSpec("campus", "reference", options="campus"),), build=_campus_rows
         )
+        self.enterContext(only_tiles(fake_tile(report_key="library.fake", value=_campus_count)))
 
     def test_filter_options_and_rows_hold_only_own_school(self) -> None:
         offered = self.client.get(f"{BASE}/library.fake/filter-options?filter=campus")
         self.assertEqual(offered.json()["data"], [{"id": str(self.own.pk), "label": "Ours"}])
         self.assertEqual(self.run_report().json()["data"]["rows"], [{"name": "Ours"}])
+
+    def test_a_tile_counts_only_own_school(self) -> None:
+        grant(self.user, DASHBOARD)
+
+        response = self.client.get(f"{HOME}/tiles/library.fake-tile")
+
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json()["data"]["figures"][0]["value"], "1")
 
     def test_another_schools_id_is_refused(self) -> None:
         response = self.run_report(filters={"campus": str(self.foreign.pk)})
@@ -69,7 +91,7 @@ class CrossTenantReportTests(ReportingTestCase):
     def test_one_schools_module_opens_nothing_in_another(self) -> None:
         # The same keys, in a school where reporting is off.
         stranger = UserFactory(tenant=self.other)
-        grant(stranger, *EXPORTER_KEYS)
+        grant(stranger, *EXPORTER_KEYS, DASHBOARD)
         client = jwt_only_client(stranger)
 
         responses = {
@@ -78,6 +100,8 @@ class CrossTenantReportTests(ReportingTestCase):
             "options": client.get(f"{BASE}/library.fake/filter-options?filter=campus"),
             "run": self.run_report(client),
             "export": client.post(f"{BASE}/library.fake:export", {"format": "csv"}, format="json"),
+            "home": client.get(HOME),
+            "tile": client.get(f"{HOME}/tiles/library.fake-tile"),
         }
         for route, response in responses.items():
             with self.subTest(route):

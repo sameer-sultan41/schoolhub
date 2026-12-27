@@ -17,6 +17,7 @@ from apps.library.reports.definitions import (
     Report,
 )
 from apps.library.reports.filters import ReportFilters
+from apps.library.reports.services.overdue import overdue_loans
 from apps.library.reports.services.scope import ReportScope
 from apps.library.reports.services.utilization import UtilizationView
 from apps.library.scoping import TITLE_SCOPE, readable_under
@@ -25,6 +26,7 @@ from apps.library.views import FINE_REPORT_EXPORT, REPORT_EXPORT
 from core.rbac.models import User
 from core.reports import options
 from core.reports.registry import registry
+from core.reports.tiles import TileContext, TileDefinition, TileValue, tiles
 from core.reports.types import Column, FilterSpec, ReportContext, ReportDefinition, ReportRows
 
 FORMATS = tuple(name for name, _ in EXPORT_FORMATS)
@@ -186,5 +188,25 @@ registry.register(
         ),
         formats=FORMATS,
         build=_builder(STOCK_AUDIT),
+    )
+)
+
+
+def _overdue(context: TileContext) -> TileValue:
+    scope = ReportScope(
+        filters=ReportFilters(as_of=context.today), user=context.user, keys=(context.view_key,)
+    )
+    return {"overdue_loans": overdue_loans(scope).count()}
+
+
+tiles.register(
+    TileDefinition(
+        key="library.overdue",
+        title="Overdue books",
+        features=(FEATURE,),
+        view_key=OVERDUE.view_key,
+        report_key="library.overdue",
+        figures=(Column("overdue_loans", "integer"),),
+        value=_overdue,
     )
 )

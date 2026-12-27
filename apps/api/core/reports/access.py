@@ -1,8 +1,9 @@
-"""Who may run or export a report. Every run, export, download and delivery asks here."""
+"""Who may use a report or a home-page figure. Every read, export and delivery asks here."""
 
 from __future__ import annotations
 
 import uuid
+from collections.abc import Callable, Iterable
 
 from rest_framework.exceptions import PermissionDenied
 
@@ -10,6 +11,7 @@ from core.api.exceptions import ModuleDisabled
 from core.rbac.models import User
 from core.rbac.permissions import effective_permission_keys, is_restricted_principal
 from core.reports.registry import registry
+from core.reports.tiles import TileDefinition, tiles
 from core.reports.types import Mode, ReportDefinition
 from core.tenancy.features import is_feature_enabled
 
@@ -17,6 +19,7 @@ from core.tenancy.features import is_feature_enabled
 REPORTS_FEATURE = "module.reports"
 RUN_KEY = "reports.report.run"
 EXPORT_KEY = "reports.report.export"
+DASHBOARD_KEY = "reports.dashboard.view"
 
 
 def source_keys(definition: ReportDefinition, mode: Mode) -> tuple[str, ...]:
@@ -41,6 +44,35 @@ def _is_staff_member(user: User, tenant_id: uuid.UUID) -> bool:
     )
 
 
+def _assert_allowed(
+    user: User, tenant_id: uuid.UUID, *, features: Iterable[str], keys: frozenset[str]
+) -> None:
+    if not _is_staff_member(user, tenant_id):
+        raise PermissionDenied()
+    for feature in (REPORTS_FEATURE, *features):
+        if not is_feature_enabled(feature, tenant_id=tenant_id):
+            raise ModuleDisabled()
+    if not keys <= effective_permission_keys(user):
+        raise PermissionDenied()
+
+
+def _allowed[T: ReportDefinition | TileDefinition](
+    user: User, tenant_id: uuid.UUID, definitions: list[T], keys: Callable[[T], frozenset[str]]
+) -> list[T]:
+    """The definitions `_assert_allowed` would let through, in their own order."""
+    if not _is_staff_member(user, tenant_id):
+        return []
+    # Each key set and flag is one cache read, so read them once for the whole list.
+    held = effective_permission_keys(user)
+    features = {REPORTS_FEATURE}.union(*(definition.features for definition in definitions))
+    enabled = {key for key in features if is_feature_enabled(key, tenant_id=tenant_id)}
+    return [
+        definition
+        for definition in definitions
+        if {REPORTS_FEATURE, *definition.features} <= enabled and keys(definition) <= held
+    ]
+
+
 def assert_can_run(
     *, user: User, tenant_id: uuid.UUID, definition: ReportDefinition, mode: Mode
 ) -> None:
@@ -49,27 +81,27 @@ def assert_can_run(
     Call it with the tenant bound. A lost key gives a source builder no rows rather than an
     error, so nothing after this check would notice.
     """
-    if not _is_staff_member(user, tenant_id):
-        raise PermissionDenied()
-    for feature in (REPORTS_FEATURE, *definition.features):
-        if not is_feature_enabled(feature, tenant_id=tenant_id):
-            raise ModuleDisabled()
-    if not required_keys(definition, mode) <= effective_permission_keys(user):
-        raise PermissionDenied()
+    _assert_allowed(
+        user, tenant_id, features=definition.features, keys=required_keys(definition, mode)
+    )
 
 
 def runnable(user: User, tenant_id: uuid.UUID) -> list[ReportDefinition]:
     """The reports `assert_can_run` would let ``user`` view, by key."""
-    if not _is_staff_member(user, tenant_id):
-        return []
-    definitions = registry.all()
-    # Each key set and flag is one cache read, so read them once for the whole catalog.
-    held = effective_permission_keys(user)
-    features = {REPORTS_FEATURE}.union(*(definition.features for definition in definitions))
-    enabled = {key for key in features if is_feature_enabled(key, tenant_id=tenant_id)}
-    return [
-        definition
-        for definition in definitions
-        if {REPORTS_FEATURE, *definition.features} <= enabled
-        and required_keys(definition, "view") <= held
-    ]
+    return _allowed(
+        user, tenant_id, registry.all(), lambda definition: required_keys(definition, "view")
+    )
+
+
+def _tile_keys(tile: TileDefinition) -> frozenset[str]:
+    return required_keys(registry.get(tile.report_key), "view") | {DASHBOARD_KEY}
+
+
+def assert_can_see_tile(*, user: User, tenant_id: uuid.UUID, tile: TileDefinition) -> None:
+    """Refuse a home-page figure unless ``user`` may also run the report it opens."""
+    _assert_allowed(user, tenant_id, features=tile.features, keys=_tile_keys(tile))
+
+
+def visible_tiles(user: User, tenant_id: uuid.UUID) -> list[TileDefinition]:
+    """The tiles `assert_can_see_tile` would let ``user`` read, by key."""
+    return _allowed(user, tenant_id, tiles.all(), _tile_keys)

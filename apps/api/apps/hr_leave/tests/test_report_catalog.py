@@ -13,9 +13,11 @@ from apps.attendance.models import (
     ApprovalDecision,
     LeaveAppliesTo,
     LeaveApproval,
+    LeaveStatus,
     StaffAttendance,
     StaffAttendanceStatus,
 )
+from apps.attendance.tests.factories import configure_academic, holiday
 from apps.hr_leave.reports.tests.test_reports import (
     REPORT_EXPORT,
     REPORT_VIEW,
@@ -37,7 +39,8 @@ from apps.school_organization.tests.factories import DepartmentFactory
 from apps.staff_management.tests.factories import DesignationFactory
 from core.rbac.models import RecordScope
 from core.reports import options
-from core.reports.tests.parity import CatalogParityTests, ParityCase
+from core.reports.tests.parity import CatalogParityTests, ParityCase, TileCase
+from core.reports.tiles import tiles
 from core.tenancy.context import tenant_context
 
 CATALOG_URL = "/api/v1/reports"
@@ -81,6 +84,29 @@ class HrCatalogParityTests(CatalogParityTests, HrReportTestCase):
         self._record(self.staff, self.unpaid)
         self._record(self.colleague, sabbatical)
         self.leave("2026-01-20", staff=self.staff, leave_type=self.casual)
+        self.today = self.tenant.local_date().isoformat()
+        for staff in (self.staff, self.colleague):
+            self.leave(self.today, staff=staff)
+
+    def tile_cases(self) -> list[TileCase]:
+        return [TileCase("hr.on-leave-today", lambda rows, totals: {"staff_on_leave": len(rows)})]
+
+    def _on_leave_today(self) -> int:
+        reader, _ = self._reader(ParityCase("hr.absence-calendar"), REPORT_VIEW)
+        return self._figures(reader, tiles.get("hr.on-leave-today"))["staff_on_leave"]
+
+    def test_on_leave_today_counts_approved_leave_only(self) -> None:
+        with tenant_context(self.tenant.id):
+            waiting = StaffFactory(tenant=self.tenant, campus=self.campus)
+        self.leave(self.today, staff=waiting, state=LeaveStatus.PENDING)
+
+        self.assertEqual(self._on_leave_today(), 2)
+
+    def test_nobody_is_on_leave_where_the_campus_is_closed(self) -> None:
+        closed = holiday(self.today, "Founders Day", campus_id=self.colleague.campus_id)
+        configure_academic(self.tenant, holidays=[closed])
+
+        self.assertEqual(self._on_leave_today(), 1)
 
     def _record(self, staff, leave_type) -> None:
         """One row or more in every report, about ``staff``."""

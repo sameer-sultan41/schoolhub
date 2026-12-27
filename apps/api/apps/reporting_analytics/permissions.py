@@ -5,11 +5,12 @@ Each key is registered with the first route that reads it, so §4 lists more tha
 
 from core.rbac.registry import registry
 from core.rbac.roles import ALL_TENANT_ROLES, PORTAL_ROLES, SCHOOL_OWNER
-from core.reports.access import EXPORT_KEY, RUN_KEY
+from core.reports.access import DASHBOARD_KEY, EXPORT_KEY, RUN_KEY
 
 ALL_STAFF = tuple(role for role in ALL_TENANT_ROLES if role not in PORTAL_ROLES)
 EXPORTERS = (SCHOOL_OWNER, "school_admin", "principal", "accountant", "hr_staff")
 SCHEDULERS = (SCHOOL_OWNER, "school_admin", "accountant", "principal")
+LEADERS = (SCHOOL_OWNER, "school_admin", "principal", "vice_principal")
 
 SAVED_VIEW = "reports.saved-report.view"
 SAVED_CREATE = "reports.saved-report.create"
@@ -40,4 +41,11 @@ registry.register(
     SCHEDULE_OVERSEE,
     "See and pause every report schedule of the school.",
     (SCHOOL_OWNER, "school_admin"),
+)
+
+registry.register(DASHBOARD_KEY, "See the figures on the home page.", ALL_STAFF)
+# The parent-engagement report's own keys: its figures come from modules with no staff key for them.
+registry.register("reports.parent-engagement.view", "View the parent-engagement report.", LEADERS)
+registry.register(
+    "reports.parent-engagement.export", "Export the parent-engagement report.", LEADERS
 )

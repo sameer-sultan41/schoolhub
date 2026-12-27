@@ -1,4 +1,4 @@
-"""The `{key}` of `/reports/{key}`: a catalog key, which always has a dot."""
+"""The `{key}` of a report or a home-page tile, which always has a dot."""
 
 from __future__ import annotations
 

@@ -39,13 +39,14 @@ Permissions follow the RBAC model in [`auth-and-rbac.md`](../02-architecture/aut
 | -------------- | ----------- | ------------- |
 | `reports.report.run` | Run reports from the catalog | all staff roles (subject to the source-permission rule below) |
 | `reports.report.export` | Export report output (CSV/Excel/PDF) | `school_owner`, `school_admin`, `principal`, `accountant`, `hr_staff` |
-| `reports.dashboard.view` | View role dashboards | all staff roles |
+| `reports.dashboard.view` | See the figures on the home page | all staff roles (subject to the source-permission rule below) |
+| `reports.parent-engagement.view` / `export` | View or export the parent-engagement report; its source keys, besides the two keys above | `school_owner`, `school_admin`, `principal`, `vice_principal` |
 | `reports.saved-report.view` / `create` / `update` / `delete` | Manage saved report configurations | any role with `reports.report.run` (own + shared) |
 | `reports.report-schedule.view` / `create` / `update` / `delete` | Schedule recurring report delivery (own schedules) | `school_admin`, `school_owner`, `accountant`, `principal` |
 | `reports.report-schedule.oversee` | See and pause every schedule of the school | `school_owner`, `school_admin` |
 | `reports.nl-query.query` | Natural-language dashboard queries (`AI-RPT-01`) | staff roles, per tenant AI policy |
 
-`reports.dashboard.view` and `reports.nl-query.query` are not registered yet. Each is registered in the change that adds its first route (§20).
+`reports.nl-query.query` is not registered yet. It is registered in the change that adds its first route (§20).
 
 **Source-permission rule (locked):** every catalog report declares the source-module permission keys it requires (e.g. the fee-collection report requires `fees.invoice.view`). Holding `reports.report.run` alone grants nothing — visibility is the *intersection* of the report permission and the source permissions, and record-level scopes (`own`/`assigned`/`campus`) filter rows exactly as in the source module. Exports are additionally audited (RBAC §4).
 
@@ -196,7 +197,7 @@ Every route needs the `module.reports` flag, which is off by default.
 - `GET /api/v1/report-deliveries/{id}` — one scheduled report sent to the caller: its report, date, filters, status and `file` (`ready`, `none`, `expired` or `access_changed`). `config` is the body for `/reports/{key}:run`. 404 for anyone but the recipient
 - `POST /api/v1/report-deliveries/{id}:download` — a short-lived signed link, only for the recipient and only while they may still export the report. 403 `report_access_changed` when what they can reach is no longer what the file was made with. 404 for anyone else and once the file is deleted, 409 when it was sent without a file
 - `GET /api/v1/report-schedules/recipient-options?search=` — active staff and staff roles, at most 50 of each
-- `GET /api/v1/dashboards/{role-or-key}` — tile definitions + data references
+- `GET /api/v1/dashboards/home` — the home-page tiles the caller may see, in their role's order · `GET /api/v1/dashboards/home/tiles/{key}` — one tile's figures. 403 for a tile the caller may not see, 404 for an unknown key
 - `POST /api/v1/reports:query` — NL query (`AI-RPT-01`); response includes the resolved report key and applied filters for transparency.
 
 ## 17. Integration Requirements
@@ -257,8 +258,9 @@ The registry and access check are in `core/reports/`; the routes are in `apps/re
 | `certificates.pending-ageing` | none | none | `certificates.certificate.approve` |
 | `certificates.revocations` | range | none | `certificates.revocation.view` |
 | `certificates.template-usage` | range | none | `certificates.certificate.export` |
+| `engagement.parent-engagement` | range, for the notices only | campus, class | `reports.parent-engagement.*` |
 
-The HR reports need the attendance module on as well. `fees.collection-by-method`, `admissions.funnel` and `attendance.class-summary` compare periods. The library's reports export as CSV and XLSX, the others also as PDF. An export of a library report holds only rows that both its view key and its export key reach; a finance report's export goes by the export key, as each module's own export does.
+The HR reports need the attendance module on as well, and the parent-engagement report the parent-portal, student and communication modules. `fees.collection-by-method`, `admissions.funnel` and `attendance.class-summary` compare periods. The library's reports export as CSV and XLSX, the others also as PDF. An export of a library report holds only rows that both its view key and its export key reach; a finance report's export goes by the export key, as each module's own export does.
 
 - **Adding a report.** Register a `ReportDefinition` in the module's `report_catalog.py`. It names the source flags and permission keys, the filters, the columns and a builder. The builder gets a `ReportContext` and scopes its rows by the context's keys. It returns every declared column in each row and at most `limit` rows. Its rows must match the module's own endpoint and export: add a case to the module's `CatalogParityTests` (`core/reports/tests/parity.py`).
 - **Access.** `assert_can_run` refuses with 403 `module_disabled` when a module is off and 403 `permission_denied` when a key is missing. An unknown report key is a 404.
@@ -322,6 +324,25 @@ The download checks the person's keys, not whether their record scope became nar
 - **Pausing.** `owner_inactive` or `owner_lost_access`, when the owner may no longer export the report.
 - **Storage and audit.** Files have the purpose `reports.delivery` and are deleted with the exports' files. `export_succeeded`, `export_download` and `pause` are recorded.
 
+### Built: home-page figures
+
+A tile is one or two figures, and opens the report behind them. Each module registers its tiles in its `report_catalog.py`, next to that report (`core/reports/tiles.py`); the routes are in `apps/reporting_analytics/dashboards/`.
+
+| Tile | Figures | Opens |
+| ---- | ------- | ----- |
+| `attendance.today` | Absence rate today; registers not yet complete | `attendance.class-summary`, today |
+| `fees.collected-this-month` | Confirmed payments this month | `fees.collection-by-day`, this month |
+| `fees.outstanding` | Open balance of unpaid invoices | `fees.outstanding-aging`, today |
+| `admissions.open-applications` | Submitted applications with no final outcome yet | `admissions.funnel` |
+| `hr.on-leave-today` | People on approved leave today | `hr.absence-calendar`, today |
+| `library.overdue` | Books past their due date | `library.overdue` |
+| `certificates.pending` | Documents waiting for approval | `certificates.pending-ageing` |
+
+- **Access.** The report's own check plus `reports.dashboard.view`: staff only, every module on, `reports.report.run`, the source view key and any other key the report needs. A tile the value route would refuse is not in the list.
+- **Values.** Scoped by the source view key, so a principal of one campus sees that campus. "Today" and "this month" are the school's own. The figures equal the report's for the same person, with two exceptions. `unmarked_registers` in `attendance.today` is in no report. `admissions.open-applications` is not in the funnel, which counts a period's applications by stage; it equals the open statuses of `admissions.application-register`, but only for a person whose `admissions.application.view` scope is as wide as their report scope, because the register is narrowed by that key too. An accepted application is open until the student is enrolled or the offer lapses.
+- **Order.** `ROLE_TILES` in `dashboards/layout.py` is the one table of roles. A person with several roles gets one list without repeats. A role that is not in it, such as one the school made, gets every tile it may see.
+- **One request per figure,** so a slow or failing one leaves the others.
+
 ### Not built yet
 
-The "large export ready" notice (§12), the webhook events (§10), home-page figures and the plain-language question. These permission keys are not registered yet, so a role cannot be given them: `reports.dashboard.view`, `reports.nl-query.query` and `reports.parent-engagement.*`. Each is registered with its first route.
+The "large export ready" notice (§12), the webhook events (§10) and the plain-language question. `reports.nl-query.query` is not registered yet, so a role cannot be given it. It is registered with its first route.

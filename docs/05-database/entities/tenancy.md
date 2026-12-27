@@ -266,7 +266,7 @@ All user accounts — tenant members **and** platform staff. **Exception:** `ten
 | mfa_last_timecode | bigint | yes | — | TOTP time step of the last accepted code; an equal or older one is a replay |
 | mfa_failed_attempts | smallint | no | `0` (database default) | Consecutive wrong second-factor codes; counted before each check, reset only on success or by `create_platform_admin --unlock-mfa`/`--reset-mfa`. At `MFA_PERMANENT_LOCKOUT_ATTEMPTS` (100) the factor stays locked until an operator lifts it |
 | mfa_locked_until | timestamptz | yes | — | Second factor refused until then; set at every `MFA_MAX_FAILED_ATTEMPTS`-th consecutive failure, doubling each time |
-| last_login_at | timestamptz | yes | — | |
+| last_login | timestamptz | yes | — | The last password or second-factor sign-in, not a token refresh or an impersonation; null for an account that has not signed in since it was first recorded |
 | password_changed_at | timestamptz | yes | — | |
 
 Indexes: unique(tenant_id, email) [partial: email not null]; unique(tenant_id, username) [partial]; partial unique(email) where tenant_id is null (platform staff); (tenant_id, status).

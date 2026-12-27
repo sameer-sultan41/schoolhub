@@ -17,7 +17,7 @@ from apps.certificates_documents.tests.factories import (
     grant,
 )
 from core.rbac.models import RecordScope
-from core.reports.tests.parity import CatalogParityTests, ParityCase
+from core.reports.tests.parity import CatalogParityTests, ParityCase, TileCase
 from core.tenancy.context import tenant_context
 
 CATALOG_URL = "/api/v1/reports"
@@ -73,6 +73,11 @@ class CertificateCatalogParityTests(CatalogParityTests, ApprovalAPITestCase, Rep
             ParityCase(AGEING),
             ParityCase("certificates.revocations", MARCH),
             ParityCase("certificates.template-usage", recent),
+        ]
+
+    def tile_cases(self) -> list[TileCase]:
+        return [
+            TileCase("certificates.pending", lambda rows, totals: {"pending_documents": len(rows)})
         ]
 
     def _query(self, case: ParityCase) -> dict[str, str]:

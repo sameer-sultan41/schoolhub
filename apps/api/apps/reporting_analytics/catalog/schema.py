@@ -25,7 +25,7 @@ class ReportColumnKeyField(serializers.CharField):
     """The key of a column of any registered report."""
 
 
-def _enum(values: list[str]) -> dict[str, Any]:
+def key_enum(values: list[str]) -> dict[str, Any]:
     # An empty `enum` is not valid OpenAPI, so with nothing registered this is a plain string.
     return {"type": "string", "enum": values} if values else {"type": "string"}
 
@@ -37,7 +37,7 @@ class _ReportKeySchema(OpenApiSerializerFieldExtension):
         return "ReportKeyEnum"
 
     def map_serializer_field(self, auto_schema: AutoSchema, direction: str) -> dict[str, Any]:
-        return _enum(registry.keys())
+        return key_enum(registry.keys())
 
 
 class _ReportColumnKeySchema(OpenApiSerializerFieldExtension):
@@ -47,4 +47,4 @@ class _ReportColumnKeySchema(OpenApiSerializerFieldExtension):
         return "ReportColumnKeyEnum"
 
     def map_serializer_field(self, auto_schema: AutoSchema, direction: str) -> dict[str, Any]:
-        return _enum(registry.column_keys())
+        return key_enum(registry.column_keys())

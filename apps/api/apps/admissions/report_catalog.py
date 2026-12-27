@@ -15,6 +15,7 @@ from core.rbac.models import User
 from core.rbac.permissions import scope_queryset
 from core.reports import options
 from core.reports.registry import registry
+from core.reports.tiles import TileContext, TileDefinition, TileValue, tiles
 from core.reports.types import (
     ChartSpec,
     Column,
@@ -239,5 +240,23 @@ registry.register(
             Column("last_lapsed_offer_expired_at", "datetime"),
         ),
         build=_builder(services.WAITLIST),
+    )
+)
+
+
+def _open_applications(context: TileContext) -> TileValue:
+    count = services.open_application_count(user=context.user, permission=context.view_key)
+    return {"open_applications": count}
+
+
+tiles.register(
+    TileDefinition(
+        key="admissions.open-applications",
+        title="Open applications",
+        features=FEATURES,
+        view_key=REPORT_VIEW_KEY,
+        report_key="admissions.funnel",
+        figures=(Column("open_applications", "integer"),),
+        value=_open_applications,
     )
 )

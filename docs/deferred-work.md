@@ -1981,7 +1981,11 @@ period_id)` — a cell in a weekly grid whose times come from the period it
   - **The SSE badge stream** for the unread count (api-architecture §3). The client polls
     `GET /notifications:unread-count`.
   - **AI-PAR-01, AI-PAR-02 and AI-PAR-03** (§14). The AI gateway has merged (#182); the features are not built.
-  - **The parent-engagement report** (§13, owned by reporting-analytics).
+  - **Message response times in the parent-engagement report** (§13). The report has sign-ins and
+    notice reads only.
+  - **Opening a notice on the portal's Notices page does not mark it read**, so the
+    parent-engagement report misses it unless the guardian also acknowledges it. The page should
+    mark the notice's notification read when it is opened.
   - **Per-panel tenant toggles** (§19). A panel shows when its module flag is on and the caller
     holds its key; there is no separate portal toggle per panel.
   - **Expired notices are still listed.** The portal, and My notices for staff, list every published

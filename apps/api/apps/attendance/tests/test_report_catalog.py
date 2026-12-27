@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import datetime
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
 from rest_framework.test import APIClient
 
@@ -37,7 +37,7 @@ from apps.attendance.tests.test_reports import REPORTS, ReportDataTestCase
 from core.jobs.models import BackgroundJob
 from core.rbac.models import RecordScope
 from core.reports import options
-from core.reports.tests.parity import CatalogParityTests, ParityCase
+from core.reports.tests.parity import CatalogParityTests, ParityCase, TileCase
 from core.tenancy.context import tenant_context
 
 CATALOG_URL = "/api/v1/reports"
@@ -135,6 +135,7 @@ class AttendanceCatalogParityTests(CatalogParityTests, AttendanceCatalogTestCase
             period=self.period,
             check_in_time=datetime.time(8, 20),
         )
+        self.row(self.new_student(), ABSENT, on=self.end)
         with tenant_context(self.tenant.id):
             self.sick = LeaveType.objects.create(tenant=self.tenant, name="Sick", code="SICK")
             student_there = StudentFactory(tenant=self.tenant, campus=self.there)
@@ -188,6 +189,15 @@ class AttendanceCatalogParityTests(CatalogParityTests, AttendanceCatalogTestCase
             ParityCase("attendance.staff-punctuality", dates, {}, frozenset({"kind", "staff_id"})),
             ParityCase("attendance.leave", dates, {}, student | {"id"}),
         ]
+
+    def tile_cases(self) -> list[TileCase]:
+        def absence_rate(rows, totals) -> dict[str, Decimal]:
+            absent = sum(row["absent_days"] for row in rows)
+            counted = absent + sum(row["present_days"] for row in rows)
+            rate = Decimal(100 * absent) / counted
+            return {"absence_rate": rate.quantize(Decimal("0.1"), rounding=ROUND_HALF_UP)}
+
+        return [TileCase("attendance.today", absence_rate)]
 
     def _query(self, case: ParityCase) -> dict[str, str]:
         chosen = dict(case.filters)

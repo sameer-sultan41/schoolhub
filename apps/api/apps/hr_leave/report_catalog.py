@@ -21,6 +21,7 @@ from core.rbac.models import User
 from core.rbac.permissions import effective_permission_keys, scope_queryset
 from core.reports import options
 from core.reports.registry import registry
+from core.reports.tiles import TileContext, TileDefinition, TileValue, tiles
 from core.reports.types import Column, FilterSpec, ReportContext, ReportDefinition, ReportRows
 
 # As `views.HrModulesEnabled`: HR runs on attendance's tables.
@@ -247,5 +248,26 @@ registry.register(
             Column("unpaid_days", "decimal"),
         ),
         build=_builder(builders.LOP),
+    )
+)
+
+
+def _on_leave_today(context: TileContext) -> TileValue:
+    count = builders.on_leave_count(
+        on_date=context.today, user=context.user, permission=context.view_key
+    )
+    return {"staff_on_leave": count}
+
+
+tiles.register(
+    TileDefinition(
+        key="hr.on-leave-today",
+        title="Staff on leave today",
+        features=FEATURES,
+        view_key=REPORT_VIEW,
+        report_key="hr.absence-calendar",
+        report_period="today",
+        figures=(Column("staff_on_leave", "integer"),),
+        value=_on_leave_today,
     )
 )

@@ -29,6 +29,7 @@ STAFF = {
 EXPORTERS = {"school_owner", "school_admin", "principal", "accountant", "hr_staff"}
 SCHEDULERS = {"school_owner", "school_admin", "principal", "accountant"}
 CRUD = ("view", "create", "update", "delete")
+LEADERS = {"school_owner", "school_admin", "principal", "vice_principal"}
 
 
 def _roles() -> dict[str, set[str]]:
@@ -45,6 +46,9 @@ class ReportingRegistryTests(SimpleTestCase):
                 **{f"reports.saved-report.{action}": STAFF for action in CRUD},
                 **{f"reports.report-schedule.{action}": SCHEDULERS for action in CRUD},
                 "reports.report-schedule.oversee": {"school_owner", "school_admin"},
+                "reports.dashboard.view": STAFF,
+                "reports.parent-engagement.view": LEADERS,
+                "reports.parent-engagement.export": LEADERS,
             },
         )
 

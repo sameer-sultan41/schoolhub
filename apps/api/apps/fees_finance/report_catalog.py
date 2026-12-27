@@ -6,11 +6,18 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from typing import Any
 
+from django.db.models import QuerySet
+
+from apps.fees_finance import reports
+from apps.fees_finance.models import FeeInvoice, Payment
 from apps.fees_finance.report_serializers import serialize_report_rows
 from apps.fees_finance.reports import ReportFilters
 from apps.fees_finance.services import FEATURE, REPORT_VIEW_KEY, build_report_rows
+from core.rbac.permissions import scope_queryset
 from core.reports.registry import registry
+from core.reports.tiles import TileContext, TileDefinition, TileValue, tiles
 from core.reports.types import (
     ChartSpec,
     Column,
@@ -252,5 +259,55 @@ registry.register(
             Column("balance", "money"),
         ),
         build=_builder("trial-balance"),
+    )
+)
+
+
+def _reached(rows: QuerySet[Any], context: TileContext) -> QuerySet[Any]:
+    """As `build_report_rows` scopes payments and invoices."""
+    return scope_queryset(
+        rows, context.user, permission=context.view_key, campus_field="student__campus_id"
+    )
+
+
+def _collected_this_month(context: TileContext) -> TileValue:
+    first, last = context.this_month
+    payments = _reached(Payment.objects.alive(), context)
+    totals = reports.collection_totals(
+        payments, date_from=first, date_to=last, tz=context.tenant.zone
+    )
+    return {"total": totals["total"]}
+
+
+def _outstanding(context: TileContext) -> TileValue:
+    totals = reports.aging_totals(
+        _reached(FeeInvoice.objects.alive(), context), as_of=context.today
+    )
+    return {"total_outstanding": totals["total_outstanding"]}
+
+
+tiles.register(
+    TileDefinition(
+        key="fees.collected-this-month",
+        title="Fees collected this month",
+        features=FEATURES,
+        view_key=REPORT_VIEW_KEY,
+        report_key="fees.collection-by-day",
+        report_period="this_month",
+        figures=(Column("total", "money"),),
+        value=_collected_this_month,
+    )
+)
+
+tiles.register(
+    TileDefinition(
+        key="fees.outstanding",
+        title="Fees outstanding",
+        features=FEATURES,
+        view_key=REPORT_VIEW_KEY,
+        report_key="fees.outstanding-aging",
+        report_period="today",
+        figures=(Column("total_outstanding", "money"),),
+        value=_outstanding,
     )
 )
