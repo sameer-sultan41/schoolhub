@@ -120,7 +120,7 @@ The AI **never generates raw SQL against tenant data**; it selects from the same
 - Filters validated against each report's whitelist; date ranges bounded (max range per report) to protect the database.
 - Saved report: name unique per owner; visibility ≥ role-shared requires the sharer to hold the report's source permissions at share time, and every viewer is re-checked at run time (no permission laundering through shared reports).
 - Schedules: valid frequency, tenant-timezone aware, recipients must be active tenant members; a schedule is auto-paused when its owner loses the required permissions or is deactivated.
-- A run is synchronous and cut off at 1,000 rows, with `truncated: true` and no totals (§16). Exports always run as a job. Concurrent-run limits per tenant *(recommendation)*.
+- A run is synchronous and cut off at 1,000 rows, with `truncated: true` and no totals (§16). Exports always run as a job, at most 3 unfinished ones per person and 10 per school (§20).
 
 ## 12. Notifications
 
@@ -177,7 +177,9 @@ Every route needs the `module.reports` flag, which is off by default.
 
 - `GET /api/v1/reports` — catalog (filtered to what the caller may run) · `GET /api/v1/reports/{key}` — metadata: filters, columns, period, formats, required source permissions and whether the caller may export
 - `GET /api/v1/reports/{key}/filter-options?filter=&search=` — the choices of a reference filter (campus, class, …) that the caller reaches, at most 50
-- `POST /api/v1/reports/{key}:run` with `{filters, period, compare}` — always synchronous. Over 1,000 rows it returns the first 1,000 with `truncated: true` and no totals; a `202` with a file would hand an export to someone without the export right · `POST /api/v1/reports/{key}:export` — always `202` + job (api-architecture §2.7)
+- `POST /api/v1/reports/{key}:run` with `{filters, period, compare}` — always synchronous. Over 1,000 rows it returns the first 1,000 with `truncated: true` and no totals; a `202` with a file would hand an export to someone without the export right
+- `POST /api/v1/reports/{key}:export` with `{filters, period, format}` — always `202` + job (api-architecture §2.7). Accepts `Idempotency-Key`. A format the report does not offer is a 422, and too many unfinished exports are a 429 `too_many_exports`
+- `POST /api/v1/report-exports/{job_id}:download` — a short-lived signed link, only for the person who asked and only while they may still export the report. 404 for anyone else, 409 while the job has not succeeded
 - `GET/POST /api/v1/saved-reports` · `GET/PATCH/DELETE /api/v1/saved-reports/{id}`
 - `GET/POST /api/v1/report-schedules` · `PATCH/DELETE /api/v1/report-schedules/{id}` · `POST /api/v1/report-schedules/{id}:pause` / `:resume`
 - `GET /api/v1/dashboards/{role-or-key}` — tile definitions + data references
@@ -222,17 +224,51 @@ The registry and access check are in `core/reports/`; the routes are in `apps/re
 | `fees.budget-variance` | as of | none | `fees.report.*` |
 | `fees.expense-register` | range | campus | `fees.report.*` |
 | `fees.income-vs-expense`, `fees.trial-balance` | range | none | `fees.report.*` |
+| `attendance.daily-register` | as of | section, lesson period | `attendance.report.*` |
+| `attendance.student-summary`, `attendance.student-late-arrivals` | range | section | `attendance.report.*` |
+| `attendance.defaulters` | range | section, threshold | `attendance.report.*` |
+| `attendance.class-summary` | range | campus, class | `attendance.report.*` |
+| `attendance.staff-punctuality`, `attendance.leave` | range | none | `attendance.report.*` |
+| `exams.result-register`, `exams.pass-fail-analysis`, `exams.subject-performance`, `exams.marks-entry-status`, `exams.grade-distribution` | none | exam (required) | `exams.result.*` |
+| `exams.question-bank-usage` | none | none | `exams.result.*` |
+| `admissions.funnel`, `admissions.campaign-performance` | range | campaign, session, campus, class, source | `admissions.report.*` |
+| `admissions.lead-pipeline` | range | the same, plus stage | `admissions.report.*` |
+| `admissions.application-register` | range | the same, plus stage | `admissions.report.*` and `admissions.application.view` |
+| `admissions.interview-outcomes` | range | campaign, session, campus, class | `admissions.report.*` |
+| `admissions.waitlist` | none | campaign, session, campus, class | `admissions.report.*` |
+| `hr.leave-balance`, `hr.leave-register`, `hr.absence-calendar`, `hr.absence-by-week` | range | campus, department, designation, leave type | `hr.report.*` |
+| `hr.attendance-exceptions` | range | campus, department, designation | `hr.report.*` |
+| `hr.lop` | range, at most 62 days | campus, department, designation, leave type | `hr.report.*` |
+| `certificates.issuance` | range | certificate type, class, section | `certificates.certificate.export` |
+| `certificates.pending-ageing` | none | none | `certificates.certificate.approve` |
+| `certificates.revocations` | range | none | `certificates.revocation.view` |
+| `certificates.template-usage` | range | none | `certificates.certificate.export` |
 
-Only `fees.collection-by-method` compares periods. The library's reports export as CSV and XLSX, the others also as PDF. An export of a library report holds only rows that both its view key and its export key reach; a finance report's export goes by the export key, as each module's own export does.
+The HR reports need the attendance module on as well. `fees.collection-by-method`, `admissions.funnel` and `attendance.class-summary` compare periods. The library's reports export as CSV and XLSX, the others also as PDF. An export of a library report holds only rows that both its view key and its export key reach; a finance report's export goes by the export key, as each module's own export does.
 
 - **Adding a report.** Register a `ReportDefinition` in the module's `report_catalog.py`. It names the source flags and permission keys, the filters, the columns and a builder. The builder gets a `ReportContext` and scopes its rows by the context's keys. It returns every declared column in each row and at most `limit` rows. Its rows must match the module's own endpoint and export: add a case to the module's `CatalogParityTests` (`core/reports/tests/parity.py`).
 - **Access.** `assert_can_run` refuses with 403 `module_disabled` when a module is off and 403 `permission_denied` when a key is missing. An unknown report key is a 404.
-- **Filter choices.** The school-organization module offers `campus`, `class`, `section` and `session`; the library offers `library-category`, one list for the whole school. A provider returns only what the source key reaches: with an `assigned` key, a class teacher gets their own sections, the classes of those sections and every session. A deleted, out-of-scope, other-school or malformed id gets the same 422, which names the filter.
+- **Filter choices.** The school-organization module offers `campus`, `class`, `section` and `session`; the library offers `library-category`, one list for the whole school. Attendance offers `lesson-period`, exams `exam`, admissions `campaign`, and HR `department`, `designation` and `staff-leave-type`. A person who can run an exam report can pick its exam without `exams.exam.view`. A provider returns only what the source key reaches: with an `assigned` key, a class teacher gets their own sections, the classes of those sections and every session. A deleted, out-of-scope, other-school or malformed id gets the same 422, which names the filter.
+- **Number filters.** A `decimal` filter can declare `minimum`, `maximum` (both allowed values themselves) and `decimal_places`. The catalog lists them, and a value outside them is a 422 that names the filter, for a run and for an export request. Declare a limit there and not in the builder: a check in the builder runs only after the export was accepted.
 - **Periods.** `today`, `yesterday`, `last_7_days`, `last_30_days`, `this_month`, `last_month`, `this_term`, `last_term`, `this_session` and `custom`, read from the school's own date. `this_month` and `this_term` run to their last day. `last_term` is the term that ended most recently, also across sessions. With no such term or session the answer is 422 `no_matching_term`. An as-of report takes `today`, `yesterday` or one fixed `date`.
-- **Range limit.** 366 days, or less when the report says so. It also applies to a named period, and to the period a run is compared with: a longer one is refused on `compare`. A year earlier may be one day longer, for 29 February.
+- **Range limit.** 366 days, or less when the report says so. It also applies to a named period, and to the period a run is compared with: a longer one is refused on `compare`. A year earlier may be one day longer, for 29 February. A range that ends on 9999-12-31 is refused, because a report that reads up to the next day would have none.
 - **Comparison.** `previous_period` is the month or term before for a period named after one, and otherwise the same number of days just before. `previous_year` is the same dates a year earlier. When either period is cut off at 1,000 rows, both lose their totals.
 - **People.** A `user` column shows the first and last name, and is empty for a person without one. It never shows the email address.
 
+### Built: exports
+
+`apps/reporting_analytics/exports/` queues the job, makes the file and serves it.
+
+- **Access is checked three times:** at the request, in the job and at the download, each time with `assert_can_run` in `export` mode. A job whose requester was deactivated or lost a key, or whose module was turned off, fails with a fixed message and makes no file. So does a job whose report refuses its filters or dates while it runs.
+- **Dates.** A named period is turned into dates when the export is requested, from the school's own date, and the job keeps those dates. A report without a period (`library.overdue`, `fees.grant-register`) shows the records as they are when the job runs.
+- **File.** Every row the requester may export, with no 1,000-row limit. The headers are the column keys in declared order, also when there are no rows. A `boolean` column is written as Yes or No, and empty when unknown. A `decimal`, `money` or `percent` column is written as a number, also when negative, so a spreadsheet can add it up. A PDF over 2,000 rows fails the job and says to use CSV or XLSX. The file name holds the report's key and its dates.
+- **Limits.** 3 unfinished exports per person and 10 per school (`REPORT_EXPORTS_PER_PERSON`, `REPORT_EXPORTS_PER_SCHOOL`). An unfinished job older than an hour is taken as lost and not counted. A lock per school makes simultaneous requests take turns.
+- **`Idempotency-Key`.** A retry within 24 hours gets the first job, also at the limit. Keys are separate for each person.
+- **Storage.** Files have the purpose `reports.export`, which the generic `/files` routes never serve.
+- **Audit.** `export` (the request), `export_succeeded` (the file, with its row count) and `export_download` each record the report key, format, filters and period.
+
+The download checks the person's keys, not whether their record scope became narrower after the file was made. Files are not deleted yet; that comes with the schedules.
+
 ### Not built yet
 
-Exports, saved reports, schedules, home-page figures and the plain-language question. Their permission keys are not registered yet, so a role cannot be given them: `reports.dashboard.view`, `reports.saved-report.*`, `reports.report-schedule.*`, `reports.nl-query.query` and `reports.parent-engagement.*`. Each is registered with its first route. `reports.report.export` is registered because the catalog reads it for `can_export`.
+The "large export ready" notice (§12), saved reports, schedules, home-page figures and the plain-language question. Their permission keys are not registered yet, so a role cannot be given them: `reports.dashboard.view`, `reports.saved-report.*`, `reports.report-schedule.*`, `reports.nl-query.query` and `reports.parent-engagement.*`. Each is registered with its first route.

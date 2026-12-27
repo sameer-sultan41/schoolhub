@@ -25,6 +25,12 @@ class ReportColumnSerializer(serializers.Serializer):
     kind = serializers.ChoiceField(choices=COLUMN_KINDS)
 
 
+def _limit(help_text: str) -> serializers.DecimalField:
+    return serializers.DecimalField(
+        max_digits=12, decimal_places=4, normalize_output=True, allow_null=True, help_text=help_text
+    )
+
+
 class ReportFilterSerializer(serializers.Serializer):
     """The choices of a ``reference`` filter come from `/reports/{key}/filter-options`."""
 
@@ -32,6 +38,11 @@ class ReportFilterSerializer(serializers.Serializer):
     kind = serializers.ChoiceField(choices=FILTER_KINDS)
     required = serializers.BooleanField()
     choices = serializers.ListField(child=serializers.CharField())
+    minimum = _limit("The lowest value a `decimal` filter takes; null when it has no limit.")
+    maximum = _limit("The highest value a `decimal` filter takes; null when it has no limit.")
+    decimal_places = serializers.IntegerField(
+        allow_null=True, help_text="The most decimal places the filter takes; null when not set."
+    )
 
 
 class ReportChartSerializer(serializers.Serializer):

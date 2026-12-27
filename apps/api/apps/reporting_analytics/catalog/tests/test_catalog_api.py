@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime
+from decimal import Decimal
 
 from django.urls import resolve
 
@@ -35,6 +36,9 @@ from core.tenancy.context import tenant_context
 from core.tenancy.tests.clock import school_clock
 
 CAMPUS_FILTER = FilterSpec("campus", "reference", options="campus")
+RATE_FILTER = FilterSpec(
+    "rate", "decimal", minimum=Decimal(0), maximum=Decimal(100), decimal_places=1
+)
 JANUARY = {"name": "custom", "start_date": "2026-01-01", "end_date": "2026-01-31"}
 # No tenant has it on in these tests, and it is off by default.
 OFF_FEATURE = "module.website"
@@ -55,7 +59,11 @@ class CatalogReadTests(ReportingTestCase):
 
     def test_detail_describes_the_report(self) -> None:
         self.register(
-            filters=(CAMPUS_FILTER, FilterSpec("status", "enum", required=True, choices=("a",))),
+            filters=(
+                CAMPUS_FILTER,
+                FilterSpec("status", "enum", required=True, choices=("a",)),
+                RATE_FILTER,
+            ),
             period="range",
             columns=(Column("day", "date"), Column("total", "money")),
             chart=ChartSpec("bar", "day", ("total",)),
@@ -67,6 +75,7 @@ class CatalogReadTests(ReportingTestCase):
 
         response = self.client.get(f"{BASE}/library.fake")
 
+        no_limits = {"minimum": None, "maximum": None, "decimal_places": None}
         self.assertEqual(
             response.json()["data"],
             {
@@ -76,8 +85,29 @@ class CatalogReadTests(ReportingTestCase):
                 "period": "range",
                 "max_days": 366,
                 "filters": [
-                    {"name": "campus", "kind": "reference", "required": False, "choices": []},
-                    {"name": "status", "kind": "enum", "required": True, "choices": ["a"]},
+                    {
+                        "name": "campus",
+                        "kind": "reference",
+                        "required": False,
+                        "choices": [],
+                        **no_limits,
+                    },
+                    {
+                        "name": "status",
+                        "kind": "enum",
+                        "required": True,
+                        "choices": ["a"],
+                        **no_limits,
+                    },
+                    {
+                        "name": "rate",
+                        "kind": "decimal",
+                        "required": False,
+                        "choices": [],
+                        "minimum": "0",
+                        "maximum": "100",
+                        "decimal_places": 1,
+                    },
                 ],
                 "columns": [{"key": "day", "kind": "date"}, {"key": "total", "kind": "money"}],
                 "formats": ["csv"],
@@ -231,6 +261,34 @@ class ReportFilterTests(ReportingTestCase):
             with self.subTest(sent), only_reports(fake_report(filters=(specs[name],))):
                 self.assert_refused(self.run_report(filters=sent), f"filters.{name}")
 
+    def test_a_number_outside_its_filters_limits_is_refused(self) -> None:
+        builder = RecordingBuilder()
+        self.register(filters=(RATE_FILTER,), build=builder)
+
+        for sent in ("-0.1", "100.1", "50.55"):
+            with self.subTest(sent):
+                self.assert_refused(self.run_report(filters={"rate": sent}), "filters.rate")
+        self.assertEqual(builder.contexts, [])
+        for sent in ("0", "50.5", "100"):
+            with self.subTest(sent):
+                response = self.run_report(filters={"rate": sent})
+                self.assertEqual(response.status_code, 200, response.content)
+                self.assertEqual(builder.contexts[-1].filters["rate"], Decimal(sent))
+
+    def test_a_refused_number_says_what_the_filter_takes(self) -> None:
+        zero, ten = Decimal(0), Decimal(10)
+        cases = (
+            (FilterSpec("rate", "decimal"), "Enter a number."),
+            (FilterSpec("rate", "decimal", minimum=zero), "Enter a number of at least 0."),
+            (FilterSpec("rate", "decimal", maximum=ten), "Enter a number of at most 10."),
+            (RATE_FILTER, "Enter a number from 0 to 100. Decimal places allowed: 1."),
+        )
+        for spec, issue in cases:
+            with self.subTest(issue), only_reports(fake_report(filters=(spec,))):
+                response = self.run_report(filters={"rate": "many"})
+                (detail,) = response.json()["error"]["details"]
+                self.assertEqual(detail["issue"], issue)
+
     def test_builder_gets_parsed_filters(self) -> None:
         builder = RecordingBuilder()
         with tenant_context(self.tenant.id):
@@ -339,6 +397,13 @@ class ReportPeriodTests(ReportingTestCase):
 
         self.assertEqual(self.run_report(period={"name": "last_7_days"}).status_code, 200)
         self.assert_refused(self.run_report(period={"name": "last_30_days"}), "period")
+
+    def test_a_range_to_the_last_possible_day_is_refused(self) -> None:
+        self.register(period="range")
+        period = {"name": "custom", "start_date": "9999-12-30", "end_date": "9999-12-30"}
+
+        self.assertEqual(self.run_report(period=period).status_code, 200)
+        self.assert_refused(self.run_report(period=period | {"end_date": "9999-12-31"}), "period")
 
     def test_periods_the_report_cannot_use_are_refused(self) -> None:
         fixed = {"name": "custom", "date": "2026-01-31"}

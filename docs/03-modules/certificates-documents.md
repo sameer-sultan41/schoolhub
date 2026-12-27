@@ -187,6 +187,8 @@ Each report needs one key and covers only the records its reader reaches under t
 - **Revocation log** (`certificates.revocation.view`) — revoked certificates with who revoked them and why; filter: date range of the revocation. Visible to `school_owner`, `principal`, `school_admin`.
 - **Template usage** (`certificates.certificate.export`) — documents generated and issued per template version; filter: date range. Visible to `school_admin`, `principal`.
 
+**In the reporting catalog** ([reporting-analytics](reporting-analytics.md) §20) the same four reports hold the same rows. Each needs its own key above, for running and exporting alike. The issued-by filter is only in this module, because the catalog has no list of people to choose from.
+
 ## 14. AI Capabilities
 
 Cross-referenced to [`ai-features.md`](../04-ai/ai-features.md). All AI outputs here are drafts — **human approval is mandatory before anything is issued**.

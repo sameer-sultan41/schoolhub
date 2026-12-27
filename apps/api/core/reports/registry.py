@@ -30,6 +30,11 @@ def _problem(definition: ReportDefinition) -> str | None:
             return f"the reference filter {spec.name!r} names no options"
         if spec.kind == "enum" and not spec.choices:
             return f"the enum filter {spec.name!r} has no choices"
+        limits = (spec.minimum, spec.maximum, spec.decimal_places)
+        if spec.kind != "decimal" and limits != (None, None, None):
+            return f"the filter {spec.name!r} has a number's limits and is not a decimal"
+        if spec.minimum is not None and spec.maximum is not None and spec.minimum > spec.maximum:
+            return f"the filter {spec.name!r} has a minimum above its maximum"
     if not definition.formats or not set(definition.formats) <= tabular.FORMATS.keys():
         return "it has no export format, or an unknown one"
     chart = definition.chart
