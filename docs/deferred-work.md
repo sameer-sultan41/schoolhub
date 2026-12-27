@@ -2010,8 +2010,6 @@ period_id)` — a cell in a weekly grid whose times come from the period it
 
 - **Parent portal PR 2 (dashboard) left these out** (`docs/03-modules/parent-portal.md` §20 "Built
   (dashboard, PR 2)"). The portal screens are built; the live lane needs no new journey.
-  - **Portal report-card download button.** It waits on PR #154's
-    `POST /report-cards/{id}:download`; the portal lists no report cards until then.
   - **Urdu review.** The `portal` namespace in `apps/dashboard/messages/ur.json` was written
     without a native speaker and needs their review.
   - **Grants: no edit.** Discounts, scholarships and fines can be created and moved along their

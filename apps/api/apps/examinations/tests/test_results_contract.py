@@ -15,7 +15,13 @@ from apps.examinations.serializers import (
     ResultsPublishedSerializer,
     ResultsSentBackSerializer,
 )
-from apps.examinations.tests.factories import UserFactory, authenticate, grant
+from apps.examinations.tests.factories import (
+    GuardianFactory,
+    StudentGuardianFactory,
+    UserFactory,
+    authenticate,
+    grant,
+)
 from apps.examinations.tests.test_processing import ProcessingTestCase
 from core.rbac.models import RecordScope
 from core.tenancy.context import tenant_context
@@ -76,6 +82,31 @@ class ResultRowTests(ProcessedResultsTestCase):
         self.assertEqual(data["processed_by_name"], "Pat Moore")
         self.assertIsNone(data["approved_by"])
         self.assertIsNone(data["approved_by_name"])
+
+    def test_a_guardian_is_not_told_which_staff_handled_a_result(self) -> None:
+        self.approve()
+        with tenant_context(self.tenant.id):
+            services.publish_exam_results(exam=self.exam, actor_id=self.approver.pk)
+            user = UserFactory(tenant=self.tenant)
+            guardian = GuardianFactory(tenant=self.tenant, user_id=user.pk)
+            for student in self.students[:2]:
+                StudentGuardianFactory(tenant=self.tenant, student=student, guardian=guardian)
+        grant(user, "exams.result.view", scope=RecordScope.OWN, is_restricted_principal=True)
+        client = APIClient()
+        authenticate(client, user)
+
+        listed = client.get(RESULTS).json()["data"]
+        single = client.get(f"{RESULTS}/{listed[0]['id']}").json()["data"]
+        with CaptureQueriesContext(connection) as one:
+            client.get(RESULTS, {"student_id": str(self.students[0].pk)})
+        with CaptureQueriesContext(connection) as both:
+            client.get(RESULTS)
+
+        self.assertEqual(len(listed), 2)
+        for row in (*listed, single):
+            for field in ("processed_by", "processed_by_name", "approved_by", "approved_by_name"):
+                self.assertIsNone(row[field], field)
+        self.assertEqual(len(both.captured_queries), len(one.captured_queries))
 
     def test_withhold_answers_the_row_with_its_names(self) -> None:
         """L24 again: `:withhold` serializes one re-read row outside the list."""

@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Badge, Card, CardContent, EmptyState, Skeleton } from "@schoolhub/ui";
+import { Badge, Button, Card, CardContent, EmptyState, Skeleton } from "@schoolhub/ui";
 import { GraduationCap } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 
@@ -15,7 +15,9 @@ import { fetchAllPages } from "@/features/portal/fetch-all-pages";
 import { formatDecimal } from "@/lib/format-decimal";
 import { ChildGate } from "@/features/portal/shell/child-gate";
 import { PortalAdmitCards } from "./portal-admit-cards";
+import { ReportCardDownloadButton } from "./report-card-download-button";
 import { RESULT_OUTCOME_BADGE, RESULT_OUTCOME_LABEL_KEY } from "./result-outcome";
+import { useChildReportCards } from "./use-child-report-cards";
 import { enumBadge, enumLabel } from "@/lib/enum-label";
 
 interface TermGroup {
@@ -39,7 +41,8 @@ function groupByTerm(results: readonly ResultRecord[]): TermGroup[] {
   return [...groups.values()];
 }
 
-/** One child's admit cards for exams not yet over, then their published results, newest first. What the API returns is what is shown: it
+/** One child's admit cards for exams not yet over, then their published results, newest first, each
+ * with its report card's download once that is published. What the API returns is what is shown: it
  * answers a guardian with published results only, so there is no client-side filter. */
 export function PortalResults() {
   return <ChildGate>{(child) => <ChildResults studentId={child.student.id} />}</ChildGate>;
@@ -47,6 +50,7 @@ export function PortalResults() {
 
 function ChildResults({ studentId }: { studentId: string }) {
   const t = useTranslations("portal.results");
+  const tCommon = useTranslations("common");
   const locale = useLocale();
   const query = useQuery({
     queryKey: queryKeys.list(PARENT_PORTAL_QUERY_MODULE, "results", { studentId }),
@@ -54,7 +58,23 @@ function ChildResults({ studentId }: { studentId: string }) {
       fetchAllPages((cursor) => Services.results.listResults({ studentId, cursor, pageSize: 100 })),
   });
 
+  const reportCards = useChildReportCards(studentId);
+
   const groups = useMemo(() => groupByTerm(query.data ?? []), [query.data]);
+
+  function reportCardButton(result: ResultRecord) {
+    const card = reportCards.byExam.get(result.exam_id);
+    if (!card) return null;
+    return (
+      <ReportCardDownloadButton
+        card={card}
+        examName={result.exam_name}
+        onFailed={() => {
+          void reportCards.refetch();
+        }}
+      />
+    );
+  }
 
   function body() {
     if (query.isPending) return <Skeleton className="h-48 w-full" />;
@@ -81,6 +101,20 @@ function ChildResults({ studentId }: { studentId: string }) {
     }
     return (
       <div className="space-y-5">
+        {reportCards.isError ? (
+          <div role="alert" className="flex flex-wrap items-center gap-3 text-sm">
+            <span className="text-destructive">{t("reportCard.loadError")}</span>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                void reportCards.refetch();
+              }}
+            >
+              {tCommon("retry")}
+            </Button>
+          </div>
+        ) : null}
         {groups.map((group) => (
           <section key={group.term ?? ""} className="space-y-3">
             {group.term ? (
@@ -110,7 +144,7 @@ function ChildResults({ studentId }: { studentId: string }) {
                             .join(" · ")}
                         </p>
                       </div>
-                      <div className="flex items-center gap-3">
+                      <div className="flex flex-wrap items-center gap-3">
                         <span className="text-lg font-semibold tabular-nums">
                           {t("percentage", { value: formatDecimal(locale, result.percentage, 1) })}
                         </span>
@@ -121,6 +155,7 @@ function ChildResults({ studentId }: { studentId: string }) {
                         >
                           {enumLabel(t, RESULT_OUTCOME_LABEL_KEY, result.outcome)}
                         </Badge>
+                        {reportCardButton(result)}
                       </div>
                     </CardContent>
                   </Card>

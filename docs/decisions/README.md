@@ -88,6 +88,7 @@ fails when the decision is violated. If nothing does, write `review only` — an
 | [0065](0065-json-refresh-tokens-for-non-browser-clients.md) | A client that is not a browser gets, refreshes and ends its session in JSON, and the refresh cookie's token never appears in a response body | Accepted | `core/rbac/tests/test_json_tokens.py`, `core/rbac/tests/test_sessions.py` |
 | [0067](0067-received-notices-route.md) | A recipient reads the notices sent to them on their own route; `notice.view` stays the authoring view | Accepted | `communication/my_notices/tests/test_endpoints.py`, `DefaultRoleReadKeyTests` |
 | [0068](0068-run-only-the-ci-a-pr-needs.md) | A PR runs only the frontend CI its change needs; a push to `main` runs everything | Accepted | `frontend.yml`, `retarget.yml` |
+| [0070](0070-one-row-per-report-card-version.md) | Each issue of a report card is its own row: a family keeps the published card until the next version is published | Accepted | `examinations/0013` indexes, `examinations/tests/test_report_card_versions.py` |
 
 "Planned" items land in the stacked PRs described in
 [`../superpowers/specs/2026-09-26-engineering-standards-and-agent-workflow-design.md`](../superpowers/specs/2026-09-26-engineering-standards-and-agent-workflow-design.md);

@@ -119,7 +119,9 @@ describe("ReportCardsTab: the list", () => {
     await screen.findByText(GENERATED.student_name);
     expect(rowOf(DRAFT.student_name).getByText("Awaiting PDF")).toBeInTheDocument();
     expect(rowOf(DRAFT.student_name).queryByRole("button", { name: /Download/ })).toBeNull();
-    await user.click(screen.getByRole("button", { name: "Download Ali Raza's report card" }));
+    await user.click(
+      screen.getByRole("button", { name: "Download Ali Raza's report card, version 1" }),
+    );
 
     await waitFor(() => {
       expect(mocked(downloadFile)).toHaveBeenCalledWith(SIGNED_URL, "report-card-ADM-001-v1.pdf");

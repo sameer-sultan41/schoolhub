@@ -8,6 +8,7 @@ import {
   buildInvoice,
   buildPortalAdmitCard,
   buildReceipt,
+  buildPortalReportCard,
   buildPortalResult,
   portalModule,
   type MockApi,
@@ -63,6 +64,14 @@ function stubFamily(mockApi: MockApi): PortalStore {
         exam_name: "Bilal finals",
         student_id: PORTAL_IDS.bilal,
         admit_card_no: "FIN-ADM-002",
+      }),
+    ],
+    reportCards: [
+      buildPortalReportCard(),
+      buildPortalReportCard({
+        id: PORTAL_IDS.bilalReportCard,
+        exam_id: PORTAL_IDS.annual,
+        student_id: PORTAL_IDS.bilal,
       }),
     ],
     results: [
@@ -221,6 +230,37 @@ test.describe("a guardian's child pages", () => {
     await expect(portalChildPage.admitCardDownload("Bilal finals")).toHaveCount(0);
     const downloadPromise = page.waitForEvent("download");
     await portalChildPage.admitCardDownload("Finals").click();
+    const download = await downloadPromise;
+
+    expect(download.url()).toBe(fileUrl);
+  });
+
+  test("results offers a result's report card as a download", async ({
+    page,
+    mockApi,
+    portalPage,
+    portalChildPage,
+    signedIn: _signedIn,
+  }) => {
+    stubFamily(mockApi);
+    const fileUrl = `https://storage.e2e.test/report-cards/${PORTAL_IDS.reportCard}.pdf`;
+    await page.route(fileUrl, (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/pdf",
+        headers: { "content-disposition": 'attachment; filename="report-card.pdf"' },
+        body: "%PDF-1.4 e2e report card",
+      }),
+    );
+    await portalPage.goto();
+    await portalPage.tab("Results").click();
+
+    await expect(portalChildPage.reportCardDownload("Mid-term")).toBeVisible();
+    // The annual result is published, but its card is not; the only other card is the sibling's.
+    await expect(portalChildPage.result("Annual")).toBeVisible();
+    await expect(portalChildPage.reportCardDownload("Annual")).toHaveCount(0);
+    const downloadPromise = page.waitForEvent("download");
+    await portalChildPage.reportCardDownload("Mid-term").click();
     const download = await downloadPromise;
 
     expect(download.url()).toBe(fileUrl);

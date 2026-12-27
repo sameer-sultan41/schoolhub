@@ -22,6 +22,7 @@ export type PortalInvoice = ApiSchemas["FeeInvoice"];
 export type PortalReceipt = ApiSchemas["Receipt"];
 export type PortalResult = ApiSchemas["Result"];
 export type PortalAdmitCard = ApiSchemas["AdmitCard"];
+export type PortalReportCard = ApiSchemas["ReportCard"];
 export type PortalVoucher = ApiSchemas["FeeVoucher"];
 export type PortalLeaveType = ApiSchemas["LeaveType"];
 export type PortalLeaveRequest = Mutable<ApiSchemas["LeaveRequest"]>;
@@ -52,6 +53,8 @@ export const PORTAL_IDS = {
   finals: "00000000-0000-4000-b000-000000000044",
   admitCard: "00000000-0000-4000-b000-000000000045",
   bilalAdmitCard: "00000000-0000-4000-b000-000000000046",
+  reportCard: "00000000-0000-4000-b000-000000000047",
+  bilalReportCard: "00000000-0000-4000-b000-000000000048",
   notice: "00000000-0000-4000-b000-000000000051",
   ride: "00000000-0000-4000-b000-000000000081",
   rideRequest: "00000000-0000-4000-b000-000000000082",
@@ -282,6 +285,33 @@ export function buildPortalAdmitCard(overrides: Partial<PortalAdmitCard> = {}): 
   };
 }
 
+/** Ayesha's published report card for her mid-term result. */
+export function buildPortalReportCard(overrides: Partial<PortalReportCard> = {}): PortalReportCard {
+  return {
+    id: PORTAL_IDS.reportCard,
+    exam_id: PORTAL_IDS.midTerm,
+    term_id: null,
+    student_id: PORTAL_IDS.ayesha,
+    student_name: "Ayesha Khan",
+    admission_number: "ADM-001",
+    result_id: PORTAL_IDS.midTerm,
+    section_id: PORTAL_IDS.section,
+    section_name: "A",
+    percentage: "81.50",
+    grade: "A",
+    file_id: PORTAL_IDS.reportCard,
+    class_teacher_remarks: null,
+    principal_remarks: null,
+    attendance_summary: null,
+    version: 1,
+    status: "published",
+    published_at: "2026-10-21T09:00:00Z",
+    created_at: "2026-10-20T10:00:00Z",
+    updated_at: "2026-10-21T09:00:00Z",
+    ...overrides,
+  };
+}
+
 /** An issued bank slip for the open invoice. */
 export function buildVoucher(overrides: Partial<PortalVoucher> = {}): PortalVoucher {
   return {
@@ -420,6 +450,7 @@ export interface PortalOptions {
   leaveRequests?: PortalLeaveRequest[];
   results?: PortalResult[];
   admitCards?: PortalAdmitCard[];
+  reportCards?: PortalReportCard[];
   notices?: PortalNotice[];
   notifications?: PortalNotification[];
 }
@@ -436,6 +467,7 @@ export class PortalStore extends AccountStore {
   readonly leaveRequests: PortalLeaveRequest[];
   readonly results: PortalResult[];
   readonly admitCards: PortalAdmitCard[];
+  readonly reportCards: PortalReportCard[];
   readonly notices: PortalNotice[];
   readonly preferences: PreferenceRow[] = buildPreferenceMatrix();
   /** The `Authorization` header each receipt download carried (undefined when it sent none). */
@@ -458,6 +490,7 @@ export class PortalStore extends AccountStore {
     this.leaveRequests = options.leaveRequests ?? [];
     this.results = options.results ?? [];
     this.admitCards = options.admitCards ?? [];
+    this.reportCards = options.reportCards ?? [];
     this.notices = options.notices ?? [];
   }
 

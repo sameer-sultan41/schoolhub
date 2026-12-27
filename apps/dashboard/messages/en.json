@@ -4980,7 +4980,7 @@
       },
       "resultValue": "{percentage}% · {grade}",
       "actions": {
-        "downloadRow": "Download {name}'s report card",
+        "downloadRow": "Download {name}'s report card, version {version}",
         "remarksRow": "Edit remarks on {name}'s report card"
       },
       "download": {
@@ -11014,6 +11014,12 @@
       "percentage": "{value}%",
       "marks": "{obtained} of {max} marks",
       "rank": "rank {rank} in section",
+      "reportCard": {
+        "download": "Download report card",
+        "downloadFor": "Download report card for {exam}",
+        "downloadFailed": "We couldn't download the report card. Please try again.",
+        "loadError": "We couldn't check for report cards."
+      },
       "outcome": {
         "pass": "Pass",
         "fail": "Fail",
