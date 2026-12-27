@@ -32,10 +32,27 @@ def active_tenant_ids() -> Iterator[uuid.UUID]:
     legal obligation that does not pause when a school stops paying, and
     skipping them would let pruning silently stall on exactly the tenants whose
     data should be shrinking. Hard-deleted tenants have no rows left to visit.
+
+    A job that messages people passes ``tenant_ids=operational_tenant_ids()`` instead.
     """
     from core.tenancy.models import Tenant
 
     return iter(Tenant.objects.filter(deleted_at__isnull=True).values_list("pk", flat=True))
+
+
+def operational_tenant_ids() -> Iterator[uuid.UUID]:
+    """The tenants in use, for a job that messages people or chases them for work.
+
+    Nobody at a suspended school can sign in to act on a reminder. After it is reinstated, the
+    next run handles what is still due; a reminder tied to a date that has passed is not sent.
+    """
+    from core.tenancy.models import OPERATIONAL_STATUSES, Tenant
+
+    return iter(
+        Tenant.objects.filter(deleted_at__isnull=True, status__in=OPERATIONAL_STATUSES).values_list(
+            "pk", flat=True
+        )
+    )
 
 
 def for_each_tenant(

@@ -36,7 +36,7 @@ from apps.fees_finance.models import FeeInvoice, InvoiceStatus
 from core.jobs.models import BackgroundJob
 from core.jobs.services import mark_failed, mark_running, mark_succeeded
 from core.money import ZERO
-from core.tenancy.maintenance import for_each_tenant
+from core.tenancy.maintenance import for_each_tenant, operational_tenant_ids
 from core.tenancy.tasks import TenantAwareTask
 
 logger = logging.getLogger(__name__)
@@ -197,8 +197,13 @@ def send_fee_reminders() -> dict[str, int]:
     unbound write does not raise, it silently matches zero rows, so the sweep
     shape is what makes this do anything at all. It also supplies each tenant's
     transaction and keeps one tenant's bad data from aborting the rest.
+
+    A suspended school is skipped, the move to `overdue` included: its families cannot sign in
+    to pay. The first run after it is reinstated marks and announces what is overdue by then.
     """
-    return for_each_tenant(remind_tenant_invoices, job="fees-reminders")
+    return for_each_tenant(
+        remind_tenant_invoices, job="fees-reminders", tenant_ids=operational_tenant_ids()
+    )
 
 
 def remind_tenant_invoices(tenant_id: uuid.UUID) -> int:

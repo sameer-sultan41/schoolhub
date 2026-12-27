@@ -24,7 +24,7 @@ from rest_framework.exceptions import APIException
 from core.imports.tabular import ROW_NUMBER_KEY
 from core.jobs.models import BackgroundJob
 from core.jobs.services import mark_failed, mark_running, mark_succeeded, update_progress
-from core.tenancy.maintenance import for_each_tenant
+from core.tenancy.maintenance import for_each_tenant, operational_tenant_ids
 from core.tenancy.tasks import TenantAwareTask
 
 logger = logging.getLogger(__name__)
@@ -548,7 +548,9 @@ def remind_marks_entry() -> dict[str, int]:
     rows, so the sweep shape is what makes this do anything at all. The same
     reason `attendance.lock_expired_attendance` is written this way.
     """
-    return for_each_tenant(remind_tenant_marks_entry, job="exams-marks-reminder")
+    return for_each_tenant(
+        remind_tenant_marks_entry, job="exams-marks-reminder", tenant_ids=operational_tenant_ids()
+    )
 
 
 @shared_task(base=TenantAwareTask, bind=True)

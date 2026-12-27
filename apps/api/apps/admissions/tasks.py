@@ -17,7 +17,7 @@ from core.imports.tabular import ImportFileError, parse_rows
 from core.jobs.models import BackgroundJob
 from core.jobs.services import mark_failed, mark_running, mark_succeeded, update_progress_if_due
 from core.tenancy.context import tenant_atomic
-from core.tenancy.maintenance import for_each_tenant
+from core.tenancy.maintenance import for_each_tenant, operational_tenant_ids
 from core.tenancy.tasks import TenantAwareTask
 
 logger = logging.getLogger(__name__)
@@ -300,7 +300,9 @@ def remind_follow_ups() -> dict[str, int]:
     """
     from apps.admissions.leads.services import remind_tenant_follow_ups
 
-    return for_each_tenant(remind_tenant_follow_ups, job="admissions-follow-ups")
+    return for_each_tenant(
+        remind_tenant_follow_ups, job="admissions-follow-ups", tenant_ids=operational_tenant_ids()
+    )
 
 
 @shared_task
@@ -308,7 +310,9 @@ def sweep_offers() -> dict[str, int]:
     """Daily: lapse expired unconfirmed offers and send T-3/T-1 reminders, school by school (D9)."""
     from apps.admissions.admission_decisions.services import lapse_and_remind_offers
 
-    return for_each_tenant(lapse_and_remind_offers, job="admissions-offers")
+    return for_each_tenant(
+        lapse_and_remind_offers, job="admissions-offers", tenant_ids=operational_tenant_ids()
+    )
 
 
 @shared_task
@@ -316,4 +320,6 @@ def remind_interviews() -> dict[str, int]:
     """Daily: remind the applicant and interviewer of tomorrow's interviews, school by school."""
     from apps.admissions.interviews.services import remind_interviews as remind_tenant
 
-    return for_each_tenant(remind_tenant, job="admissions-interview-reminders")
+    return for_each_tenant(
+        remind_tenant, job="admissions-interview-reminders", tenant_ids=operational_tenant_ids()
+    )
