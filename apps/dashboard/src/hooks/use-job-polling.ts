@@ -35,6 +35,8 @@ export interface JobWatchResult<TJob> {
 export type JobPollingResult = JobWatchResult<BackgroundJobRecord>;
 
 export interface JobPollingCallbacks {
+  /** How long a watch may last. Defaults to `MAX_POLL_DURATION_MS`; a long import needs more. */
+  maxDurationMs?: number | undefined;
   /** Called once each time a watch times out — e.g. a "still running" toast. */
   onTimedOut?: () => void;
   /** Called once each time a poll request fails for good (after the app's retries). */
@@ -44,7 +46,7 @@ export interface JobPollingCallbacks {
 /**
  * Polls `GET /jobs/{id}` (via `Services.jobs.fetchJob`) at `POLL_INTERVAL_MS` until the
  * job reaches `succeeded`/`failed`, the poll request itself errors, or
- * `MAX_POLL_DURATION_MS` elapses first. `module` namespaces the query key (e.g.
+ * `maxDurationMs` (default `MAX_POLL_DURATION_MS`) elapses first. `module` namespaces the query key (e.g.
  * `"staff"`) so two features polling different jobs never collide on one cache entry.
  *
  * Every watch — a new `jobId`, the same `jobId` again after being `null` (a dialog
@@ -75,6 +77,7 @@ export function useJobWatch<TJob extends { status: JobStatus }>(
   fetchJob: (jobId: string) => Promise<TJob>,
   callbacks: JobPollingCallbacks = {},
 ): JobWatchResult<TJob> {
+  const { maxDurationMs = MAX_POLL_DURATION_MS } = callbacks;
   const [watch, setWatch] = useState(0);
   // React's "store the previous value in state" pattern — resets per `jobId` change
   // during render, not in an effect, so no render ever sees the old watch's state.
@@ -114,11 +117,11 @@ export function useJobWatch<TJob extends { status: JobStatus }>(
     if (jobId === null || isSettled) return undefined;
     const timer = setTimeout(() => {
       setTimedOutWatch(watch);
-    }, MAX_POLL_DURATION_MS);
+    }, maxDurationMs);
     return () => {
       clearTimeout(timer);
     };
-  }, [jobId, watch, isSettled]);
+  }, [jobId, watch, isSettled, maxDurationMs]);
 
   const resume = useCallback(() => {
     setWatch((current) => current + 1);

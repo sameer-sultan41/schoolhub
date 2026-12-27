@@ -23,6 +23,10 @@ SEQUENCE = "seq"
 _TOKEN = re.compile(r"\{(\w+)(?::0(\d+)d)?\}")
 _ANY_BRACES = re.compile(r"\{[^}]*\}")
 _BRACED_NAME = re.compile(r"\{(\w+)")
+_DIGITS = re.compile(r"[0-9]+")
+
+#: A longer run of digits in a typed number is an identifier of another kind, not a sequence.
+MAX_TYPED_SEQUENCE = 999_999_999
 
 
 def assert_pattern_is_valid(
@@ -89,6 +93,37 @@ def series_for(pattern: str, *, values: Mapping[str, str]) -> str:
 
 def render(pattern: str, *, values: Mapping[str, str], sequence: int) -> str:
     return _substitute(pattern, values=values, sequence=sequence)
+
+
+def affixes(pattern: str, *, values: Mapping[str, str]) -> tuple[str, str] | None:
+    """The text before and after the sequence; None unless the pattern has exactly one."""
+    tokens = [match for match in _TOKEN.finditer(pattern) if match.group(1) == SEQUENCE]
+    if len(tokens) != 1:
+        return None
+    start, end = tokens[0].span()
+    return (
+        _substitute(pattern[:start], values=values, sequence=None),
+        _substitute(pattern[end:], values=values, sequence=None),
+    )
+
+
+def sequence_in(pattern: str, *, values: Mapping[str, str], number: str) -> int | None:
+    """The sequence in a typed ``number``, ignoring case; None if ``pattern`` never makes it."""
+    around = affixes(pattern, values=values)
+    if around is None:
+        return None
+    prefix, suffix = (part.upper() for part in around)
+    typed = number.upper()
+    if len(typed) <= len(prefix) + len(suffix):
+        return None
+    digits = typed[len(prefix) : len(typed) - len(suffix)]
+    if not _DIGITS.fullmatch(digits):
+        return None
+    sequence = int(digits)
+    if sequence > MAX_TYPED_SEQUENCE:
+        return None
+    # The full comparison also refuses digits padded to another width.
+    return sequence if render(pattern, values=values, sequence=sequence).upper() == typed else None
 
 
 def allocate(*, tenant_id: uuid.UUID, scope: str, pattern: str, values: dict[str, str]) -> str:

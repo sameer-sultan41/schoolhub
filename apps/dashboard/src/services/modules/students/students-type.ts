@@ -137,3 +137,12 @@ export interface StudentRow {
    * without repeating the null-check. */
   signedPhotoUrl: string | undefined;
 }
+
+export type StudentImportMode = ApiSchemas["StudentImportRequest"]["mode"];
+export type StudentImportDateFormat = ApiSchemas["StudentImportRequest"]["date_format"];
+
+export interface StudentImportOptions {
+  mode: StudentImportMode;
+  dateFormat: StudentImportDateFormat;
+  academicSessionId: string;
+}

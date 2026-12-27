@@ -81,12 +81,16 @@ export interface MockEnrollmentResult {
  * poll sequences, as `staff.ts`'s `STAFF_*_JOB_ID` do. */
 export const STUDENT_EXPORT_JOB_ID = "job-student-export";
 export const STUDENT_IMPORT_JOB_ID = "job-student-import";
+/** The job of a `mode=check` upload; `STUDENT_IMPORT_JOB_ID` is the one that saves. */
+export const STUDENT_IMPORT_CHECK_JOB_ID = "job-student-import-check";
 export const ID_CARDS_JOB_ID = "job-id-cards";
 
 export interface StudentOptions {
   students?: Student[];
   /** Why a withdrawal is refused until it is sent with `waive_clearance`. */
   clearanceBlocker?: string;
+  /** Called with the raw multipart body of each mocked `POST /student-imports`. */
+  onImportRequested?: (body: string) => void;
   /** Called with the `student_ids` a mocked `POST /id-cards:generate` received. */
   onIdCardsRequested?: (ids: string[]) => void;
   /** Called after a mocked `:enroll`/`:change-section` succeeds. `enrollmentModule` owns
@@ -226,9 +230,18 @@ export function studentsModule(options: StudentOptions = {}): MockModule {
     api.post("/student-exports", () =>
       ok({ job_id: STUDENT_EXPORT_JOB_ID, status: "queued" }, { status: 202 }),
     );
-    api.post("/student-imports", () =>
-      ok({ job_id: STUDENT_IMPORT_JOB_ID, status: "queued" }, { status: 202 }),
-    );
+    api.post("/student-imports", (request) => {
+      const body = request.text() ?? "";
+      options.onImportRequested?.(body);
+      const isCheck = /name="mode"\s+check/.test(body);
+      const jobId = isCheck ? STUDENT_IMPORT_CHECK_JOB_ID : STUDENT_IMPORT_JOB_ID;
+      return ok({ job_id: jobId, status: "queued" }, { status: 202 });
+    });
+    api.get("/student-imports/template", () => ({
+      status: 200,
+      body: "template",
+      headers: { "content-type": "application/octet-stream" },
+    }));
     // `POST /id-cards:generate` is a collection-level colon-action. `router.ts` reads `:name`
     // as a param, so this compiles to `^/id-cards([^/]+)$` and captures ":generate" whole —
     // the same split `/students/:studentAction` relies on for "{id}:withdraw".
