@@ -15,9 +15,10 @@ export type ReportCardRemarksInput = Pick<
 >;
 export type ReportCardRemarkField = keyof ReportCardRemarksInput;
 
-/** One cursor page of one exam's cards. */
+/** One cursor page of cards: an exam's (the staff tab) or a student's (the portal). */
 export interface ReportCardPageQuery {
-  examId: string;
+  examId?: string;
+  studentId?: string;
   cursor?: string;
   pageSize?: number;
   ordering?: string;

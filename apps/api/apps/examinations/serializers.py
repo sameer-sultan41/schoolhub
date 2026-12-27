@@ -800,14 +800,25 @@ class ResultSerializer(UserNamesModelSerializer):
         )
         read_only_fields = fields
 
+    @property
+    def _for_family(self) -> bool:
+        """A family is not told which staff handled the result. Absent context counts as one."""
+        return self.context.get("for_family", True)
+
+    def to_representation(self, instance: Result) -> dict:
+        data = super().to_representation(instance)
+        if self._for_family:
+            data["processed_by"] = data["approved_by"] = None
+        return data
+
     def user_ids(self, instance: Result) -> Iterable[uuid.UUID | None]:
-        return (instance.processed_by, instance.approved_by)
+        return () if self._for_family else (instance.processed_by, instance.approved_by)
 
     def get_processed_by_name(self, instance: Result) -> str | None:
-        return self.user_name(instance.processed_by)
+        return None if self._for_family else self.user_name(instance.processed_by)
 
     def get_approved_by_name(self, instance: Result) -> str | None:
-        return self.user_name(instance.approved_by)
+        return None if self._for_family else self.user_name(instance.approved_by)
 
 
 class ReportCardSerializer(serializers.ModelSerializer):

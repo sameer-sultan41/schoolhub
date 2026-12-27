@@ -137,6 +137,14 @@ def begin_enrolment(user: User) -> tuple[str, str]:
     return secret, uri
 
 
+def drop_pending_enrolment(user: User) -> None:
+    """Forget a secret that was never confirmed. Called when the password changes: whoever started
+    it with the old password must not be able to confirm it. An enabled factor is untouched."""
+    User.objects.filter(pk=user.pk, mfa_enabled=False).update(
+        mfa_secret=None, mfa_last_timecode=None
+    )
+
+
 def confirm_enrolment(user: User, code: str) -> list[str] | None:
     """Turn MFA on with a first code from the pending secret.
 

@@ -4,7 +4,7 @@ import { BasePage } from "../../base.page";
 /**
  * `/exams/{examId}?tab=report-cards` — an exam's Report cards tab: "Generate report cards" and
  * "Publish report cards" above the cursor-paged cards (student, section, result, version,
- * status), with per-row "Download {name}'s report card" and "Edit remarks on {name}'s report
+ * status), with per-row "Download {name}'s report card, version {version}" and "Edit remarks on {name}'s report
  * card". See `apps/dashboard/src/features/exams/report-cards/`.
  */
 export class ExamReportCardsPage extends BasePage {
@@ -29,9 +29,9 @@ export class ExamReportCardsPage extends BasePage {
     return this.page.getByRole("button", { name: "Generate report cards", exact: true });
   }
 
-  downloadButton(studentName: string): Locator {
+  downloadButton(studentName: string, version = 1): Locator {
     return this.page.getByRole("button", {
-      name: `Download ${studentName}'s report card`,
+      name: `Download ${studentName}'s report card, version ${version}`,
       exact: true,
     });
   }

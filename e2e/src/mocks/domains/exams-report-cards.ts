@@ -58,7 +58,7 @@ function registerRow(result: ExamResult): ResultRegisterRow {
  *
  * Mirrors the server's rules the screens surface (lesson L5): report cards come only from a
  * published exam (409), one per published result not withheld, each rendered with a file (a
- * published card is re-issued as a new version); `:download` is a 404 for a card without one.
+ * published card stays, and its next version is a new row); `:download` is a 404 for a card without one.
  *
  * Owns `/report-cards`, `/report-cards/:cardAction` and `/reports/exam-summary`. It does **not**
  * register `POST /exams/:examAction` or `GET /jobs/:jobId`: `:generate-report-cards` goes into
@@ -83,14 +83,15 @@ export function examsReportCardsModule(state: ExamsResultsState): MockModule {
         .resultsOf(exam)
         .filter((row) => row.status === "published" && row.outcome !== "withheld");
       for (const result of released) {
-        const current = cards.find((card) => card.result_id === result.id);
-        if (current) {
-          // A published card is re-issued as a new version; a draft is rendered in place.
-          if (current.status === "published") current.version += 1;
-          current.file_id = uuid();
-          current.status = "generated";
+        const issued = cards.filter((card) => card.result_id === result.id);
+        const unpublished = issued.find((card) => card.status !== "published");
+        if (unpublished) {
+          unpublished.file_id = uuid();
+          unpublished.status = "generated";
           continue;
         }
+        // A published card keeps its row; its next version starts beside it (ADR-0070).
+        const published = issued[0];
         cards.push({
           id: uuid(),
           exam_id: exam.id,
@@ -104,10 +105,10 @@ export function examsReportCardsModule(state: ExamsResultsState): MockModule {
           percentage: result.percentage,
           grade: result.grade,
           file_id: uuid(),
-          class_teacher_remarks: null,
-          principal_remarks: null,
+          class_teacher_remarks: published?.class_teacher_remarks ?? null,
+          principal_remarks: published?.principal_remarks ?? null,
           attendance_summary: null,
-          version: 1,
+          version: (published?.version ?? 0) + 1,
           status: "generated",
           published_at: null,
           created_at: RESULTS_ACTED_AT,
@@ -134,6 +135,7 @@ export function examsReportCardsModule(state: ExamsResultsState): MockModule {
       const matching = cards.filter(
         (card) =>
           (!params.get("exam_id") || card.exam_id === params.get("exam_id")) &&
+          (!params.get("student_id") || card.student_id === params.get("student_id")) &&
           (!params.get("section_id") || card.section_id === params.get("section_id")) &&
           (!params.get("status") || card.status === params.get("status")),
       );

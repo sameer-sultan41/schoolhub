@@ -117,7 +117,10 @@ export function useReportCardColumns({
                   mode="icon"
                   shape="circle"
                   size="sm"
-                  aria-label={t("reportCards.actions.downloadRow", name)}
+                  aria-label={t("reportCards.actions.downloadRow", {
+                    ...name,
+                    version: card.version,
+                  })}
                   disabled={downloadingId === card.id}
                   onClick={() => {
                     onDownload(card);
