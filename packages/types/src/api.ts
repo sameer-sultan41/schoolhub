@@ -240,6 +240,10 @@ export const API_ERROR_CODES = [
   // A report export asked for while the person or their school has the most unfinished ones
   // allowed (429; apps/api/apps/reporting_analytics/exports/services.py `TooManyExports`).
   "too_many_exports",
+  // A staff member's roles (409; apps/api/core/rbac/role_assignments.py).
+  "role_already_assigned",
+  "own_last_role",
+  "last_school_owner",
   // Synthesised by this client when the request never produced an envelope.
   "network_error",
   "server_error",

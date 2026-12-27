@@ -34,7 +34,8 @@ class AdvisoryLockNamespace(IntEnum):
     # Everything that touches one staff member's leave: submit, decide, cancel, adjust, accrue,
     # year close (hr_leave). The key is the staff member's id.
     HR_LEAVE = 6
-    # 7 is reserved for the transport module.
+    # A school's student charges: every invoice run raises and bills them in turn (fees_finance).
+    STUDENT_CHARGES = 7
     # A school's unfinished report exports, counted then added to (reporting_analytics).
     REPORT_LIMITS = 8
 
