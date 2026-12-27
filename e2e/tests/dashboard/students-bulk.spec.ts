@@ -142,9 +142,10 @@ test.describe("students bulk operations", () => {
         mimeType: "text/csv",
         buffer: Buffer.from(
           [
-            "first_name,last_name,date_of_birth,gender,campus_code,admission_date",
-            "Zara,Hussain,2013-02-14,female,MAIN,2026-03-01",
-            "Ayesha,Siddiqui,2012-07-09,boy,MAIN,2026-03-01",
+            "first_name,last_name,date_of_birth,gender,campus_code,admission_date," +
+              "class,section,guardian_relationship,guardian_first_name,guardian_last_name,guardian_phone",
+            "Zara,Hussain,2013-02-14,female,MAIN,2026-03-01,Grade 7,Blue,father,Omar,Hussain,0300 1234567",
+            "Ayesha,Siddiqui,2012-07-09,boy,MAIN,2026-03-01,Grade 8,Blue,mother,Hina,Siddiqui,0300 7654321",
           ].join("\n"),
         ),
       });

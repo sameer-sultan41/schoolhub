@@ -13,9 +13,9 @@ import { E2E_FRESH_OWNER_EMAIL } from "@/lib/seed-constants";
  * The Phase 2 exit journey (platform-admin §5.6, school-organization §7.1): a school's owner opens
  * the home page's "Finish setting up" card and walks the wizard: profile → campus → session and
  * terms → class and section → subject → fee head → fee structure → skip staff → import three
- * students → give one a parent and an emergency contact and enroll them → go live, after which the
- * card is gone. Each step's "Done" is the real server's computation from
- * the rows just written, which no mocked lane can prove. Record names carry a run tag.
+ * students, which enrolls them with a parent → go live, after which the card is gone. Each step's
+ * "Done" is the real server's computation from the rows just written, which no mocked lane can
+ * prove. Record names carry a run tag.
  *
  * One real sign-in, then client-side navigation only (link clicks, Back), for the reason
  * `students-admission-enrollment.spec.ts`'s header gives: a full page load spends a refresh
@@ -33,7 +33,6 @@ test("a new school's owner sets the school up from nothing and goes live", async
   schoolSetupPage: school,
   feeStructuresPage: fees,
   studentsPage,
-  studentDetailPage: student,
 }) => {
   // Three uploads' worth of job polling, plus the many screens before it.
   test.setTimeout(LIVE_JOB_TIMEOUT_MS + 240_000);
@@ -190,10 +189,17 @@ test("a new school's owner sets the school up from nothing and goes live", async
       mimeType: "text/csv",
       buffer: Buffer.from(
         [
-          "first_name,last_name,date_of_birth,gender,campus_code,admission_date",
-          `Amna,${tag},2015-02-14,female,${campus.code},${session.start}`,
-          `Bilal,${tag},2014-07-09,male,${campus.code},${session.start}`,
-          `Sara,${tag},2015-11-21,female,${campus.code},${session.start}`,
+          "first_name,last_name,date_of_birth,gender,campus_code,admission_date," +
+            "class,section,guardian_relationship,guardian_first_name,guardian_last_name,guardian_phone",
+          ...["Amna,2015-02-14,female", "Bilal,2014-07-09,male", "Sara,2015-11-21,female"].map(
+            (child) => {
+              const [name, born, gender] = child.split(",");
+              return (
+                `${name},${tag},${born},${gender},${campus.code},${session.start},` +
+                `${className},A,father,Omar,${tag},0300 1234567`
+              );
+            },
+          ),
         ].join("\n"),
       ),
     });
@@ -207,39 +213,7 @@ test("a new school's owner sets the school up from nothing and goes live", async
 
     await page.goBack();
     await expect(page).toHaveURL(/\/setup\?step=students$/);
-    // Imported, but on no roll yet.
-    await expect(wizard.step("Students")).toContainText("To do");
-  });
-
-  await test.step("link a parent to one student and enroll them", async () => {
-    await wizard.link("Open students").click();
-    await studentsPage.openStudent("Amna");
-    const { relations } = student;
-    await student.openTab("Guardians");
-    await relations.createAndLinkGuardian({
-      firstName: "Gina",
-      lastName: tag,
-      phone: "+15551234567",
-      relationship: "Mother",
-    });
-    await student.openTab("Emergency contacts");
-    await relations.addEmergencyContact({
-      name: `Gina ${tag}`,
-      relationship: "Mother",
-      phone: "+15551234567",
-    });
-    await student.openTab("History");
-    await relations.enroll({
-      sessionName: session.name,
-      className,
-      sectionName: "A",
-      enrollmentDate: session.start,
-    });
-    await expect(relations.notEnrolledMessage).toBeHidden();
-    await student.close();
-
-    await page.goBack();
-    await expect(page).toHaveURL(/\/setup\?step=students$/);
+    // The import enrolls them and links their parent, so both steps are done.
     await expectStepDone("Students");
     await expectStepDone("Parents and guardians");
   });

@@ -16,19 +16,18 @@ from collections.abc import Set as AbstractSet
 from datetime import date
 from typing import Any
 
-from django.db import DataError, IntegrityError, connection, transaction
-from django.db.models import Exists, F, Field, OrderBy, OuterRef, QuerySet, Subquery
+from django.db import connection, transaction
+from django.db.models import Exists, F, OrderBy, OuterRef, QuerySet, Subquery
 from django.db.models.functions import Length
 from django.utils import timezone
 from rest_framework.exceptions import NotFound
 
-from apps.school_organization.models import Campus, Section
+from apps.school_organization.models import Section
 from apps.school_organization.services import assert_section_capacity, assert_session_writable
 from apps.student_management import exit_hooks, uploads
 from apps.student_management.models import (
     EmergencyContact,
     EnrollmentStatus,
-    Gender,
     Guardian,
     Student,
     StudentDocument,
@@ -46,12 +45,11 @@ from apps.student_management.portal_accounts.services import (
 from core.api.exceptions import Conflict, DomainRuleViolation
 from core.exports.tabular import spreadsheet_safe_row
 from core.files.services import assert_file_usable
-from core.imports.tabular import ROW_NUMBER_KEY
 from core.rbac.models import User
 from core.rbac.permissions import ScopeKwargs
 from core.tenancy import number_patterns
 from core.tenancy.context import tenant_atomic
-from core.tenancy.quotas import QuotaExceeded, check_quota
+from core.tenancy.quotas import check_quota
 from core.tenancy.sequences import advance_past, allocate_number
 
 # `StudentViewSet`'s record-scope settings, declared once: the viewset sets its
@@ -1165,136 +1163,6 @@ def build_history(student: Student) -> list[dict]:
 
     events.sort(key=lambda event: event["date"])
     return events
-
-
-# Column mapping for arbitrary legacy headers is not built (plan §19 gap) —
-# the template's exact header names are required. Optional columns may be
-# blank; REQUIRED_IMPORT_COLUMNS must all have a value.
-IMPORT_COLUMNS = (
-    "first_name",
-    "last_name",
-    "date_of_birth",
-    "gender",
-    "campus_code",
-    "admission_date",
-    "preferred_name",
-    "blood_group",
-    "nationality",
-    "religion",
-    "previous_school",
-)
-REQUIRED_IMPORT_COLUMNS = (
-    "first_name",
-    "last_name",
-    "date_of_birth",
-    "gender",
-    "campus_code",
-    "admission_date",
-)
-
-# The free-text Student columns an import row can overflow; checked against the model's
-# max_length so one long value fails its own row, not the whole job.
-_LENGTH_CHECKED_COLUMNS = (
-    "first_name",
-    "last_name",
-    "preferred_name",
-    "blood_group",
-    "nationality",
-    "religion",
-    "previous_school",
-)
-
-
-def import_student_row(
-    *,
-    row: dict[str, str],
-    tenant_id: uuid.UUID,
-    actor_id: uuid.UUID,
-    campuses_by_code: Mapping[str, Campus],
-) -> dict[str, str] | None:
-    """Create one student from a parsed import row.
-
-    Returns ``None`` on success, or ``{"row", "field", "issue"}`` on failure.
-    Each row commits (or rolls back) independently — one bad row must not
-    abort the whole batch (module doc §8's migration journey: "reviews the
-    row-level error report ... re-imports failed rows only"). The row number
-    comes from ``ROW_NUMBER_KEY`` (set by core.imports.tabular), never the row's
-    position, so it matches the user's file.
-
-    ``campuses_by_code`` is resolved once per file by the task, so a row costs no
-    campus query; a code missing from it is reported as unknown.
-    """
-    import datetime
-
-    row_number = row[ROW_NUMBER_KEY]
-
-    def error(field: str, issue: str) -> dict[str, str]:
-        return {"row": row_number, "field": field, "issue": issue}
-
-    missing = [column for column in REQUIRED_IMPORT_COLUMNS if not row.get(column)]
-    if missing:
-        return error(missing[0], f"Missing required value for '{missing[0]}'.")
-
-    # The column has no DB choice constraint, so an unchecked value would be stored as-is.
-    gender = row["gender"].strip().lower()
-    if gender not in Gender.values:
-        return error("gender", f"Must be one of: {', '.join(Gender.values)}.")
-
-    dates: dict[str, datetime.date] = {}
-    for column in ("date_of_birth", "admission_date"):
-        try:
-            dates[column] = datetime.date.fromisoformat(row[column].strip())
-        except ValueError:
-            return error(column, "Must be a date in YYYY-MM-DD format.")
-
-    for column in _LENGTH_CHECKED_COLUMNS:
-        model_field = Student._meta.get_field(column)
-        # get_field()'s return type also covers reverse relations, which have no max_length.
-        limit = model_field.max_length if isinstance(model_field, Field) else None
-        if limit is not None and len(row.get(column) or "") > limit:
-            return error(column, f"Must be at most {limit} characters.")
-
-    campus = campuses_by_code.get(row["campus_code"])
-    if campus is None:
-        return error("campus_code", f"No campus with code '{row['campus_code']}'.")
-
-    # One transaction (with the tenant GUC re-applied for it — see
-    # core.tenancy.context.tenant_atomic) for the whole row, not just the create:
-    # this is what actually makes each row "commit independently" as the docstring
-    # above promises, rather than nesting as a savepoint inside whatever
-    # transaction the caller happens to already have open.
-    try:
-        with tenant_atomic(tenant_id):
-            create_student(
-                campus=campus,
-                admission_date=dates["admission_date"],
-                date_of_birth=dates["date_of_birth"],
-                first_name=row["first_name"],
-                last_name=row["last_name"],
-                gender=gender,
-                preferred_name=row.get("preferred_name") or None,
-                blood_group=row.get("blood_group") or None,
-                nationality=row.get("nationality") or None,
-                religion=row.get("religion") or None,
-                previous_school=row.get("previous_school") or None,
-                actor_id=actor_id,
-                tenant_id=tenant_id,
-            )
-    except DomainRuleViolation as exc:
-        detail = exc.detail
-        if isinstance(detail, dict) and detail:
-            field, issue = next(iter(detail.items()))
-            return error(str(field), str(issue))
-        return error("non_field", str(detail))
-    except QuotaExceeded as exc:
-        # Another create used the place since the upload's check: this row is refused.
-        return error("non_field", str(exc.detail))
-    except IntegrityError:
-        return error("non_field", "This row conflicts with existing data.")
-    except DataError:
-        # Backstop for a column the length check above doesn't cover.
-        return error("non_field", "A value in this row doesn't fit its column.")
-    return None
 
 
 def build_student_export_csv(*, tenant_id: uuid.UUID) -> bytes:

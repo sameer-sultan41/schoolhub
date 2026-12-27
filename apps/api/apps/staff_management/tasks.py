@@ -68,7 +68,7 @@ def import_staff_task(self, *, tenant_id: str, job_id: str, actor_id: str) -> No
             },
         )
     except Exception as exc:  # noqa: BLE001
-        # Deliberately not re-raised — see import_students_task's identical
+        # Deliberately not re-raised — see export_students_task's identical
         # comment: each write above already committed independently, so
         # nothing is left for a re-raise to roll back.
         mark_failed(job=job, error=str(exc))

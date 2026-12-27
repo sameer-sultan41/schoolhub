@@ -99,6 +99,10 @@
 - **Mistake.** Adding Promotions to the Academics sidebar made the allocations spec ("a user with only the promotion view key sees no Academics group") false, in a PR that was already open.
 - **Mistake (again, #119).** Registering `Services.periods`/`Services.rooms` broke `services/__tests__/index.test.ts`, which lists every domain; CI's coverage job caught it.
 - **Mistake (again, year-end guards, ADR-0064).** A promotion proposal stopped guessing past a missing level, and a record-scope fixture in the same test file had a class two levels below the next one, so its batch could no longer be submitted (caught by CI).
+- **Mistake (again, #301).** `main` changed the live onboarding journey to expect imported students
+  not to be enrolled; the student import enrolls them. Git merged the file without a conflict, and
+  the live lane does not run on PRs, so only the reviewer saw it. After merging `main`, read its
+  changes to the tests and texts of the feature you changed, conflict or not.
 - **Check.** When you change shared navigation, permissions, barrels or fixtures, grep the specs and tests on sibling branches and open PRs for the behaviour, and fix them in the PR that causes the change. A new `Services` domain also updates the aggregate test that enumerates them.
 
 ### L8. Row ids must be unique in the data the API returns
@@ -1378,6 +1382,11 @@ saved, on a number that cannot be changed afterwards.
 
 **Check:** For any matching key, test the rows in every order (none, first, second), and test a
 filler value (`N/A`, `0`, `-`) shared by two different people. Do so for every number column.
+
+### L277. Look somebody up by the same values you save them with
+
+- **Mistake.** The student import saved a guardian with a national ID that another row had given, but looked for an existing guardian with this row's cells only. When an earlier row failed, or somebody added that ID meanwhile, a second person got the same ID (student import PR C review).
+- **Check.** Before a create that follows a "does this exist?" lookup, compare the two sets of values field by field. A value added between the lookup and the create belongs in the lookup too. Do every lookup of a transaction before its first insert, and compare a cached match with the locked record before linking it. Test each with the first row refused.
 
 ## 4. Adding a lesson
 

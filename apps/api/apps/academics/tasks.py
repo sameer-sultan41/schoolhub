@@ -49,7 +49,7 @@ def execute_promotion_batch_task(self, *, tenant_id: str, job_id: str, actor_id:
         mark_succeeded(job=job, result=report)
     except Exception as exc:
         # Deliberately not re-raised — see
-        # apps.student_management.tasks.import_students_task's identical comment.
+        # apps.student_management.tasks.export_students_task's identical comment.
         # The job's error is user-visible, so only an API error's own message goes in it.
         logger.exception("promotion batch execution failed for job %s", job_id)
         mark_failed(job=job, error=failure_message(exc))

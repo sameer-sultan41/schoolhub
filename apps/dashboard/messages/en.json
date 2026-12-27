@@ -12515,7 +12515,7 @@
       },
       "students": {
         "title": "Students",
-        "description": "Import your students from a spreadsheet, then open each one to add a parent and an emergency contact and enroll them in a section. This step is done once a student is enrolled. You can skip this and do it later."
+        "description": "Import your students from a spreadsheet. Each one is added with a parent or guardian and enrolled in a class and section. This step is done once a student is enrolled. You can skip this and do it later."
       },
       "guardians": {
         "title": "Parents and guardians",
