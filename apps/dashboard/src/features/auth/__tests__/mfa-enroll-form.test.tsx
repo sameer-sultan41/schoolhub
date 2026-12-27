@@ -42,7 +42,7 @@ async function startAndScan() {
   const user = userEvent.setup();
   await user.type(screen.getByLabelText(/^your password/i), "current-pass");
   await user.click(screen.getByRole("button", { name: "Set up authenticator" }));
-  await screen.findByText("Scan this code");
+  expect(await screen.findByRole("heading", { name: "Scan this code" })).toHaveFocus();
   return user;
 }
 
@@ -90,6 +90,20 @@ describe("MfaEnrollForm", () => {
     expect(screen.queryByText("Scan this code")).not.toBeInTheDocument();
   });
 
+  it("keeps the form and says why when two-step sign-in is already on", async () => {
+    auth.enrollMfa.mockRejectedValue(
+      new ApiError({ code: "mfa_already_enabled", message: "x", status: 409, url: "/mfa:enroll" }),
+    );
+    renderWithProviders(<MfaEnrollForm />);
+    const user = userEvent.setup();
+
+    await user.type(screen.getByLabelText(/^your password/i), "current-pass");
+    await user.click(screen.getByRole("button", { name: "Set up authenticator" }));
+
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Set up authenticator" })).toBeInTheDocument();
+  });
+
   it("keeps the scan step after a wrong first code", async () => {
     auth.confirmMfa.mockRejectedValue(
       new ApiError({ code: "invalid_mfa_code", message: "x", status: 400, url: "/mfa:confirm" }),
@@ -120,6 +134,7 @@ describe("MfaEnrollForm", () => {
 
     expect(await screen.findByText("AAAA-BBBB-CCCC-DDDD")).toBeInTheDocument();
     expect(screen.getByText("BBBB-CCCC-DDDD-AAAA")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Save your recovery codes" })).toHaveFocus();
     const proceed = screen.getByRole("button", { name: "Continue to the console" });
     expect(proceed).toBeDisabled();
 
@@ -143,10 +158,9 @@ describe("MfaEnrollForm", () => {
     await user.type(screen.getByLabelText(/authentication code/i), "123456");
     await user.click(screen.getByRole("button", { name: "Turn on two-step sign-in" }));
 
-    expect(await screen.findByRole("link", { name: "Sign in again" })).toHaveAttribute(
-      "href",
-      "/login",
-    );
+    const signIn = await screen.findByRole("link", { name: "Sign in again" });
+    expect(signIn).toHaveAttribute("href", "/login");
+    expect(signIn).toHaveFocus();
   });
 
   it("offers a new sign-in when the session has ended", async () => {
@@ -159,10 +173,9 @@ describe("MfaEnrollForm", () => {
     await user.type(screen.getByLabelText(/^your password/i), "current-pass");
     await user.click(screen.getByRole("button", { name: "Set up authenticator" }));
 
-    expect(await screen.findByRole("link", { name: "Sign in again" })).toHaveAttribute(
-      "href",
-      "/login",
-    );
+    const signIn = await screen.findByRole("link", { name: "Sign in again" });
+    expect(signIn).toHaveAttribute("href", "/login");
+    expect(signIn).toHaveFocus();
   });
 
   it("under impersonation shows why instead of starting an enrolment", () => {

@@ -314,4 +314,5 @@ class ChangePasswordSerializer(CurrentPasswordSerializer, RefreshTokenInputSeria
         user = self.context["request"].user
         user.set_password(self.validated_data["new_password"])
         user.save(update_fields=["password", "updated_at"])
+        mfa.drop_pending_enrolment(user)
         return user

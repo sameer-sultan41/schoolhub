@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -80,7 +80,7 @@ function MfaEnrollSteps() {
   if (recoveryCodes) {
     return (
       <div className="space-y-5">
-        <AuthPageHeader title={t("codesTitle")} subtitle={t("codesSubtitle")} />
+        <AuthPageHeader title={t("codesTitle")} subtitle={t("codesSubtitle")} focusOnMount />
         <ul className="grid grid-cols-2 gap-2 rounded-md border border-border p-3 font-mono text-sm">
           {recoveryCodes.map((code) => (
             <li key={code}>{code}</li>
@@ -191,6 +191,7 @@ function StartEnrolment({ onStarted }: { onStarted: (enrolment: MfaEnrollRespons
               label={t("password")}
               description={t("passwordHint")}
               autoComplete="current-password"
+              autoFocus
             />
             <Button type="submit" block isLoading={isPending} loadingLabel={t("starting")}>
               {t("start")}
@@ -204,8 +205,17 @@ function StartEnrolment({ onStarted }: { onStarted: (enrolment: MfaEnrollRespons
 
 function SignInAgainLink() {
   const t = useTranslations("auth.mfa.enroll");
+  const ref = useRef<HTMLAnchorElement>(null);
+  // It appears in place of, or after, the button just pressed.
+  useEffect(() => {
+    ref.current?.focus();
+  }, []);
   return (
-    <Link href={Paths.LOGIN} className="text-sm text-primary underline-offset-4 hover:underline">
+    <Link
+      ref={ref}
+      href={Paths.LOGIN}
+      className="text-sm text-primary underline-offset-4 hover:underline"
+    >
       {t("signInAgain")}
     </Link>
   );
@@ -240,7 +250,7 @@ function ScanAndConfirm({
 
   return (
     <div className="space-y-5">
-      <AuthPageHeader title={t("scanTitle")} subtitle={t("scanSubtitle")} />
+      <AuthPageHeader title={t("scanTitle")} subtitle={t("scanSubtitle")} focusOnMount />
       {/* Dark on light, whatever the theme: a phone camera reads a QR code only that way round. */}
       <div className="flex justify-center rounded-md border border-border p-3">
         <QRCodeSVG

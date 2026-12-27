@@ -29,6 +29,7 @@ from rest_framework_simplejwt.tokens import AccessToken, RefreshToken
 
 from apps.school_organization.tests.factories import TEST_PASSWORD, TenantFactory, UserFactory
 from core.api.throttling import AuthEndpointThrottle
+from core.audit.models import AuditLog
 from core.integrations import crypto
 from core.rbac import mfa
 from core.rbac.models import MfaRecoveryCode, User
@@ -318,6 +319,33 @@ class EnrolmentTests(MfaTestCase):
                 )
                 self.user.refresh_from_db()
                 self.assertIsNone(self.user.mfa_secret)
+        self.assertEqual(
+            AuditLog.objects.filter(action="auth.password.check_failed", actor=self.user).count(), 2
+        )
+
+    def test_a_password_change_drops_an_enrolment_started_with_the_old_one(self) -> None:
+        secret = self.client.post(ENROLL, ENROLL_BODY, format="json").json()["data"]["secret"]
+        changed = self.client.post(
+            "/api/v1/auth/change-password",
+            {"current_password": PASSWORD, "new_password": "a-new-pass-123456"},
+            format="json",
+        )
+        self.assertEqual(changed.status_code, status.HTTP_204_NO_CONTENT, changed.content)
+
+        response = self.client.post(CONFIRM, {"code": pyotp.TOTP(secret).now()}, format="json")
+
+        self.assert_error(response, status.HTTP_409_CONFLICT, "conflict")
+
+    def test_a_password_change_keeps_an_enabled_factor(self) -> None:
+        totp = enable_mfa(self.user)
+
+        self.client.post(
+            "/api/v1/auth/change-password",
+            {"current_password": PASSWORD, "new_password": "a-new-pass-123456"},
+            format="json",
+        )
+
+        self.assertTrue(mfa.verify(self.user, totp.now()))
 
     def test_secret_stored_encrypted(self) -> None:
         secret = self.client.post(ENROLL, ENROLL_BODY, format="json").json()["data"]["secret"]

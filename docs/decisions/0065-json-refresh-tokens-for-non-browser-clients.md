@@ -24,9 +24,9 @@ token, and that must stay true. Separately, changing a password left every other
    request sent credentials with the opt-in, or a refresh token of its own. On refresh, logout and
    change-password the presence of `refresh_token` alone picks the JSON path, which neither reads,
    sets nor clears the cookie. A blank or malformed value is 400, never a fall back to the cookie.
-3. **`/auth/mfa:confirm` stays cookie-only.** An access token is enough to enrol and confirm, so a
-   page script could do both by itself and would then read a 30-day token. A JSON client signs in
-   again after enrolling. This protects the page only; see the last consequence.
+3. **`/auth/mfa:confirm` stays cookie-only.** It takes only an access token and a code, so a
+   page script that watches the operator enrol, or captures their password, could call it and would
+   then read a 30-day token. A JSON client signs in again after enrolling.
 4. **One rotation.** Both paths call `core.rbac.sessions.rotate_refresh_token`, so rotation, the
    blacklist, `USER_AUTHENTICATION_RULE` (inactive user, suspended school), the throttle and the
    security events are the same. Impersonation still has no refresh token (ADR-0037), and its
@@ -71,4 +71,5 @@ token, and that must stay true. Separately, changing a password left every other
 - Access tokens of the ended sessions still work until they expire, at most 15 minutes (ADR-0033).
 - **Closed since:** in that time, a stolen access token of a platform operator with no second factor
   yet could enrol one, and `/auth/mfa:confirm` answered with a new 30-day session.
-  `/auth/mfa:enroll` now asks for the current password.
+  `/auth/mfa:enroll` now asks for the current password, and a password change forgets an enrolment
+  that was started and not confirmed.
