@@ -5,10 +5,10 @@ from __future__ import annotations
 import sys
 import time
 from collections import Counter
+from unittest import mock
 
 from django.db import connection
 from django.test import TransactionTestCase
-from django.test.utils import CaptureQueriesContext
 from rest_framework.test import APIClient
 
 from apps.school_organization.tests.factories import (
@@ -19,7 +19,8 @@ from apps.school_organization.tests.factories import (
     grant,
 )
 from apps.student_management.models import Guardian, Student, StudentEnrollment, StudentGuardian
-from apps.student_management.portal_invitations.review import with_invite_state
+from apps.student_management.portal_invitations import send
+from apps.student_management.portal_invitations.review import disable_jit
 from apps.student_management.tests.factories import enable_feature
 from apps.student_management.tests.portal_helpers import (
     INVITE_KEY,
@@ -27,6 +28,7 @@ from apps.student_management.tests.portal_helpers import (
     enrolled_student,
     linked_guardian,
 )
+from core.rbac.invitations.tasks import send_invitation_email
 from core.tenancy.context import tenant_atomic
 
 COUNT = 5_000
@@ -80,32 +82,31 @@ class Measure(TransactionTestCase):
 
         url = "/api/v1/guardian-invitations"
 
-        def show(label, path, explain, **params):
-            with CaptureQueriesContext(connection) as captured:
-                timed(label, lambda: client.get(f"{url}{path}", params))
-            for query in captured.captured_queries:
-                if float(query["time"]) < 0.1:
-                    continue
-                print(f"MEASURE   sql {query['time']}s", file=sys.stderr)
-                for jit in ("on", "off") if explain else ():
-                    with tenant_atomic(tenant.id), connection.cursor() as cursor:
-                        cursor.execute(f"SET LOCAL jit = {jit}")
-                        cursor.execute("EXPLAIN (ANALYZE, BUFFERS OFF) " + query["sql"])
-                        for (line,) in cursor.fetchall():
-                            print(f"MEASURE     {jit}| {line[:170]}", file=sys.stderr)
-            sys.stderr.flush()
+        ready = {"state": "ready"}
+        for path, params in (("", {}), ("", ready), ("/summary", {}), ("/selection", {})):
+            answer = timed(
+                f"{path or '/'} {params}", lambda p=path, q=params: client.get(f"{url}{p}", q)
+            )
+            self.assertIn(answer.status_code, (200, 422))
 
-        for explain in (False, True):
-            show("list, no filter", "", False)
-            show("list state=ready", "", explain, state="ready")
-            show("summary", "/summary", explain)
+        with tenant_atomic(tenant.id):
+            StudentGuardian.objects.filter(student_id=student.pk).update(has_portal_access=False)
+        chosen = timed("selection of 5,000", lambda: client.get(f"{url}/selection"))
+        items = chosen.json()["data"]["items"]
+        sender = send._sender
 
-        def rows():
-            with tenant_atomic(tenant.id):
-                return Counter(
-                    with_invite_state(Guardian.objects.all(), tenant_id=tenant.id)
-                    .order_by()
-                    .values_list("invite_state", "invite_problem")
-                )
+        def without_jit(**kwargs):
+            disable_jit()
+            return sender(**kwargs)
 
-        print(timed("summary counted in python", rows), file=sys.stderr, flush=True)
+        def send_some(batch):
+            return Counter(
+                send.send_one(item, tenant_id=tenant.id, actor_id=actor.pk) for item in batch
+            )
+
+        with mock.patch.object(send_invitation_email, "apply_async"):
+            for round_ in range(2):
+                part = items[round_ * 600 : (round_ + 1) * 600]
+                timed("300 sent, compiling allowed", lambda p=part: send_some(p[:300]))
+                with mock.patch.object(send, "_sender", side_effect=without_jit):
+                    timed("300 sent, no compiling", lambda p=part: send_some(p[300:]))
