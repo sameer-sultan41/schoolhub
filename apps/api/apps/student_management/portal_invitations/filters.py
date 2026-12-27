@@ -18,11 +18,9 @@ from apps.student_management.portal_invitations.children import reachable_studen
 from apps.student_management.portal_invitations.review import InviteProblem, InviteState
 
 
-class GuardianInvitationFilterSet(django_filters.FilterSet):
-    state = django_filters.ChoiceFilter(field_name="invite_state", choices=InviteState.choices)
-    problem = django_filters.ChoiceFilter(
-        field_name="invite_problem", choices=InviteProblem.choices
-    )
+class GuardianPlacementFilterSet(django_filters.FilterSet):
+    """Where a child is. The summary uses these alone, so it counts every state."""
+
     # Applied together in `filter_queryset`, so that one child satisfies all of them.
     campus_id = django_filters.UUIDFilter(method="noop")
     class_id = django_filters.UUIDFilter(method="noop")
@@ -30,7 +28,7 @@ class GuardianInvitationFilterSet(django_filters.FilterSet):
 
     class Meta:
         model = Guardian
-        fields = ["state", "problem", "campus_id", "class_id", "section_id"]
+        fields = ["campus_id", "class_id", "section_id"]
 
     def noop(self, queryset: QuerySet, name: str, value: uuid.UUID) -> QuerySet:
         return queryset
@@ -62,3 +60,13 @@ class GuardianInvitationFilterSet(django_filters.FilterSet):
             guardian_id=OuterRef("pk"), student_id__in=students.values("pk")
         )
         return queryset.filter(Exists(links))
+
+
+class GuardianInvitationFilterSet(GuardianPlacementFilterSet):
+    state = django_filters.ChoiceFilter(field_name="invite_state", choices=InviteState.choices)
+    problem = django_filters.ChoiceFilter(
+        field_name="invite_problem", choices=InviteProblem.choices
+    )
+
+    class Meta(GuardianPlacementFilterSet.Meta):
+        fields = ["state", "problem", *GuardianPlacementFilterSet.Meta.fields]
