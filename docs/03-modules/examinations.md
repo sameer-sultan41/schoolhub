@@ -489,7 +489,7 @@ assembly. **The module is complete.**
 | §5.5 processing | `processing.py` — totals with subject weightage on *both* sides of the fraction, percentage, grade band, GPA, dense ranks, and outcome. Five queries for a whole school; the per-student loop never queries |
 | §11 processing | Blocked while any exam-subject has marks outstanding, measured against the **expected roll** rather than rows that happen to exist: a 409 with its own code, `marks_outstanding`, naming the subjects. Recompute is idempotent and refused once approved (a plain `conflict`) |
 | §5.6 approval | Per-row `status` and per-exam status both move. **The approver cannot be the processor** — compared against `results.processed_by`, which every processing run re-stamps on every pending row of the exam (a re-process after a send-back included), not `created_by`, which names only the first run (lesson L57). Publishing releases approved, non-withheld rows only; withholding is a per-student `outcome` |
-| §5.7 report cards | Versioned on regeneration, remarks preserved, stale file cleared. Attendance is a JSONB **snapshot** from `attendance.reports.student_summary` — one query for the whole cohort |
+| §5.7 report cards | Regenerating a published card starts its next version as a new draft row with the same remarks; the family keeps the published card until that version is published, which soft-deletes the old one ([ADR-0070](../decisions/0070-one-row-per-report-card-version.md)). A job that renders no card at all fails. Attendance is a JSONB **snapshot** from `attendance.reports.student_summary` — one query for the whole cohort |
 | §11 marks | One row per (exam-subject, student) · nothing negative and absent-excludes-a-mark at the **database**; `0 ≤ mark ≤ max_marks` in `services`, because a CHECK cannot read `exam_subjects.max_marks` · absent and exempt are mutually exclusive · a practical mark on a theory-only subject is refused · only students on the submitted section's active roll in the exam's session, in a section of the exam-subject's class, and within the marker's `exams.marks.create` scope (a `:bulk-entry` grid) or the importer's `exams.marks.import` scope (a marks import) |
 | §5.4 lifecycle | `draft → submitted → locked` on the row, plus `exam_subjects.marks_locked_at` on the *window*. Four gates on every write, each with its own message because each has a different remedy: the exam's status (§7.1), the entry window (§6), the subject lock, and the teacher's allocation (§4). An **unset** window means always open |
 | §6 dashboard | `GET /exams/{id}/marks-progress` — expected / entered / submitted per (exam-subject, section), narrowed by `services.may_enter_marks` for a caller without `all` scope, in a bounded number of queries whatever the size of the exam. The marks-entry reminder goes per section to that section's allocated subject teachers |
@@ -783,9 +783,11 @@ and grade, version and status. **Download** fetches the card's own `:download` l
 file. **Remarks** is offered on an unpublished card to a holder of either remarks key, and shows and sends only
 the fields the viewer may write: the class teacher's remark with `exams.report-card.create`, the principal's with
 `.publish` (1000 characters each; a blank one clears it). A refused field (403) shows the server's sentence.
+A published card and its unpublished next version are two rows, told apart by version and status.
 **Generate report cards** (`.create`) and **Publish report cards** (`.publish`) appear once the exam is
 `published`; generating is a polled `202` job with an `Idempotency-Key` (a partial render warns with the job's
-own count of cards that failed, which stay drafts until a re-run), and publishing reports the server's count.
+own count of cards that failed, which stay drafts until a re-run; a job that renders none fails, and says the
+same with "No report cards are ready"), and publishing reports the server's count.
 
 Leaving any tab drops the list filters and the marks grid's keys (`subject`, `section`, `outcome`, `status`) from
 the URL, so the next tab never reads another's filter.

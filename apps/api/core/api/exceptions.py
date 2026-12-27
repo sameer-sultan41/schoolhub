@@ -132,14 +132,20 @@ def refusal_response(request, exc: exceptions.APIException) -> Response:
 
     Under ``ATOMIC_REQUESTS`` a raised exception rolls back the request's transaction, and with
     it the security event just recorded; a refused sign-in or handoff must keep its audit row.
-    A timed lock's ``wait`` becomes ``Retry-After``, as DRF's handler does for a throttle.
+    A timed lock's ``wait`` becomes ``Retry-After``, as DRF's handler does for a throttle, and a
+    ``ValidationError`` names its fields.
     """
+    code, message, details = str(exc.default_code), str(exc.detail), []
+    if isinstance(exc, exceptions.ValidationError):
+        code = _CODE_BY_STATUS[exc.status_code]
+        details = _flatten_details(exc.detail)
+        message = details[0]["issue"] if len(details) == 1 else code
     response = Response(
         {
             "error": {
-                "code": str(exc.default_code),
-                "message": str(exc.detail),
-                "details": [],
+                "code": code,
+                "message": message,
+                "details": details,
                 "request_id": getattr(request, "request_id", None),
             }
         },
