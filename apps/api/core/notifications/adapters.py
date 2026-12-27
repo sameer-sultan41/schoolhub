@@ -86,7 +86,7 @@ class InAppAdapter:
 class EmailAdapter:
     """Django's mail backend, whatever `EMAIL_BACKEND` points at.
 
-    Dev and CI use the console/locmem backends, so nothing leaves the machine.
+    Dev uses the console, compose Mailpit and tests locmem, so nothing leaves the machine.
     Production uses the provider's SMTP relay (`prod.py`), so changing provider is
     configuration, not code.
 

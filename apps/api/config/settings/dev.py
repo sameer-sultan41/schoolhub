@@ -45,8 +45,11 @@ WEBSITE_URL_PORT = "3001"
 # The compose API (`api.localhost:8000`, as NEXT_PUBLIC_API_BASE_URL in infra/compose).
 API_PUBLIC_URL = env("API_PUBLIC_URL", default="http://api.localhost:8000")
 
-# Console email in development so nothing is sent to real guardians by accident.
-EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
+# Outside compose, email goes to the console (`EMAIL_BACKEND`'s default in base.py). Compose sets
+# SMTP to Mailpit, which catches everything: no real guardian is emailed by accident.
+EMAIL_HOST = env("EMAIL_HOST", default="localhost")
+EMAIL_PORT = env.int("EMAIL_PORT", default=1025)
+EMAIL_USE_TLS = env.bool("EMAIL_USE_TLS", default=False)
 
 # Login/refresh use `credentials: "include"` (auth.ts) to carry the refresh cookie, and
 # browsers reject a credentialed request against `Access-Control-Allow-Origin: *` — the
