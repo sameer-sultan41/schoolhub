@@ -25042,6 +25042,62 @@ paths:
           description: ''
         '404':
           description: Not this caller's card, not published to them, or not rendered.
+  /api/v1/report-deliveries/{delivery_id}:
+    get:
+      operationId: report_deliveries_retrieve
+      description: Its report, dates and filters, and whether it has a file you can
+        download.
+      summary: Read a scheduled report sent to you
+      parameters:
+      - in: path
+        name: delivery_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - report-deliveries
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportDelivery'
+          description: ''
+  /api/v1/report-deliveries/{delivery_id}:download:
+    post:
+      operationId: report_deliveries_download
+      description: Only for the recipient, while they may export the report and reach
+        what it holds.
+      summary: Get a download link for a scheduled report sent to you
+      parameters:
+      - in: path
+        name: delivery_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - report-deliveries
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttachmentDownload'
+          description: ''
+        '403':
+          description: 'report_access_changed: what you can see is not what the file
+            was made with. permission_denied or module_disabled: you may not export
+            this report now.'
+        '404':
+          description: Not sent to you, or its file is gone.
+        '409':
+          description: 'conflict: it was sent without a file.'
   /api/v1/report-exports/{job_id}:download:
     post:
       operationId: report_exports_download
@@ -25070,6 +25126,344 @@ paths:
           description: Not an export of yours, or its file is gone.
         '409':
           description: 'conflict: the job has not succeeded.'
+  /api/v1/report-schedules:
+    get:
+      operationId: report_schedules_list
+      description: Your own schedules, or the whole school's with `reports.report-schedule.oversee`.
+      parameters:
+      - in: query
+        name: is_active
+        schema:
+          type: boolean
+      - in: query
+        name: mine
+        schema:
+          type: boolean
+        description: 'true: only your own. false: only other people''s.'
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: saved_report_id
+        schema:
+          type: string
+          format: uuid
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - report-schedules
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedReportScheduleList'
+          description: ''
+    post:
+      operationId: report_schedules_create
+      description: Schedule one of your own saved reports, which you may export now.
+      tags:
+      - report-schedules
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReportScheduleCreate'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ReportScheduleCreate'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ReportScheduleCreate'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportSchedule'
+          description: ''
+        '409':
+          description: 'schedule_limit_reached: the school has its most active schedules.
+            conflict: the schedule is not in the state this needs.'
+  /api/v1/report-schedules/{id}:
+    get:
+      operationId: report_schedules_retrieve
+      description: |-
+        Applies tenant + record-scope narrowing and writes audit entries.
+
+        Subclasses declare::
+
+            required_feature = "module.students"   # optional; None means "core, ungated"
+            required_permission = "students.student.view"
+            required_permission_map = {"create": "students.student.create", ...}
+            scope_own_field = "user_id"      # optional, the simple `own` record scope
+            scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+
+        ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+        docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+        ahead of the feature-level (permission-key) check, and DRF evaluates
+        ``permission_classes`` in list order.
+
+        ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+        means more than one column — a guardian's own children, say — the model
+        declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+        it, the same way ``filter_assigned_to_user`` already works for
+        ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+
+        ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+        resource in a module tends to have — a child table (a student's guardians,
+        documents, …) has no such column of its own. Getting this wrong is not a
+        narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+        whatever this names, so a table without that column raises ``FieldError``
+        for every campus-scoped user the moment they hit the endpoint — override it
+        per child viewset rather than leaving the default.
+
+        A route whose declaration is not the read key (an update, a delete, a colon
+        action) is scoped by the read key and then by its own, so its target must be
+        one the caller may read as well as act on. The read key is
+        ``required_permission`` unless ``scope_read_permission`` names another, and
+        ``scope_read_exempt_actions`` lists any action with no read requirement.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this report schedule.
+        required: true
+      tags:
+      - report-schedules
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportSchedule'
+          description: ''
+    patch:
+      operationId: report_schedules_partial_update
+      description: Your own only. A new time after today's delivery starts the next
+        day.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this report schedule.
+        required: true
+      tags:
+      - report-schedules
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedReportScheduleUpdate'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedReportScheduleUpdate'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedReportScheduleUpdate'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportSchedule'
+          description: ''
+    delete:
+      operationId: report_schedules_destroy
+      description: |-
+        Applies tenant + record-scope narrowing and writes audit entries.
+
+        Subclasses declare::
+
+            required_feature = "module.students"   # optional; None means "core, ungated"
+            required_permission = "students.student.view"
+            required_permission_map = {"create": "students.student.create", ...}
+            scope_own_field = "user_id"      # optional, the simple `own` record scope
+            scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+
+        ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+        docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+        ahead of the feature-level (permission-key) check, and DRF evaluates
+        ``permission_classes`` in list order.
+
+        ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+        means more than one column — a guardian's own children, say — the model
+        declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+        it, the same way ``filter_assigned_to_user`` already works for
+        ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+
+        ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+        resource in a module tends to have — a child table (a student's guardians,
+        documents, …) has no such column of its own. Getting this wrong is not a
+        narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+        whatever this names, so a table without that column raises ``FieldError``
+        for every campus-scoped user the moment they hit the endpoint — override it
+        per child viewset rather than leaving the default.
+
+        A route whose declaration is not the read key (an update, a delete, a colon
+        action) is scoped by the read key and then by its own, so its target must be
+        one the caller may read as well as act on. The read key is
+        ``required_permission`` unless ``scope_read_permission`` names another, and
+        ``scope_read_exempt_actions`` lists any action with no read requirement.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this report schedule.
+        required: true
+      tags:
+      - report-schedules
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/report-schedules/{id}/runs:
+    get:
+      operationId: report_schedules_runs_list
+      description: Newest first, each with what happened for every recipient.
+      summary: List a schedule's past runs
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      tags:
+      - report-schedules
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedReportScheduleRunList'
+          description: ''
+  /api/v1/report-schedules/{id}:pause:
+    post:
+      operationId: report_schedules_:pause_create
+      description: Your own, or anyone's with `reports.report-schedule.oversee`.
+      summary: Pause a report schedule
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - report-schedules
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportSchedule'
+          description: ''
+        '409':
+          description: 'schedule_limit_reached: the school has its most active schedules.
+            conflict: the schedule is not in the state this needs.'
+  /api/v1/report-schedules/{id}:resume:
+    post:
+      operationId: report_schedules_:resume_create
+      description: Your own only, when you may still export the report. It runs at
+        its next time.
+      summary: Resume a paused report schedule
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - report-schedules
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportSchedule'
+          description: ''
+        '409':
+          description: 'schedule_limit_reached: the school has its most active schedules.
+            conflict: the schedule is not in the state this needs.'
+  /api/v1/report-schedules/recipient-options:
+    get:
+      operationId: report_schedules_recipient_options_retrieve
+      description: Active staff and staff roles, at most 50 of each; a search narrows
+        them.
+      summary: List the people and roles a schedule can send to
+      parameters:
+      - in: query
+        name: search
+        schema:
+          type: string
+          default: ''
+          maxLength: 100
+      tags:
+      - report-schedules
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScheduleRecipientOptions'
+          description: ''
   /api/v1/reports:
     get:
       operationId: reports_catalog_list
@@ -27844,6 +28238,329 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/RouteStop'
+          description: ''
+  /api/v1/saved-reports:
+    get:
+      operationId: saved_reports_list
+      description: Your own reports and those shared with you, when you can run them
+        now.
+      parameters:
+      - in: query
+        name: mine
+        schema:
+          type: boolean
+        description: 'true: only your own. false: only other people''s.'
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: report_key
+        schema:
+          type: string
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: visibility
+        schema:
+          type: string
+          enum:
+          - private
+          - role
+          - tenant
+        description: |-
+          * `private` - Only the owner
+          * `role` - Everyone with one role
+          * `tenant` - All staff of the school
+      tags:
+      - saved-reports
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedSavedReportList'
+          description: ''
+    post:
+      operationId: saved_reports_create
+      description: Save a report you can run. A wrong filter is a 422 that names it.
+      tags:
+      - saved-reports
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SavedReportCreate'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SavedReportCreate'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SavedReportCreate'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SavedReport'
+          description: ''
+        '403':
+          description: 'permission_denied or module_disabled: you may not run this
+            report now.'
+  /api/v1/saved-reports/{id}:
+    get:
+      operationId: saved_reports_retrieve
+      description: |-
+        Applies tenant + record-scope narrowing and writes audit entries.
+
+        Subclasses declare::
+
+            required_feature = "module.students"   # optional; None means "core, ungated"
+            required_permission = "students.student.view"
+            required_permission_map = {"create": "students.student.create", ...}
+            scope_own_field = "user_id"      # optional, the simple `own` record scope
+            scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+
+        ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+        docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+        ahead of the feature-level (permission-key) check, and DRF evaluates
+        ``permission_classes`` in list order.
+
+        ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+        means more than one column — a guardian's own children, say — the model
+        declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+        it, the same way ``filter_assigned_to_user`` already works for
+        ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+
+        ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+        resource in a module tends to have — a child table (a student's guardians,
+        documents, …) has no such column of its own. Getting this wrong is not a
+        narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+        whatever this names, so a table without that column raises ``FieldError``
+        for every campus-scoped user the moment they hit the endpoint — override it
+        per child viewset rather than leaving the default.
+
+        A route whose declaration is not the read key (an update, a delete, a colon
+        action) is scoped by the read key and then by its own, so its target must be
+        one the caller may read as well as act on. The read key is
+        ``required_permission`` unless ``scope_read_permission`` names another, and
+        ``scope_read_exempt_actions`` lists any action with no read requirement.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this saved report.
+        required: true
+      tags:
+      - saved-reports
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SavedReport'
+          description: ''
+        '403':
+          description: 'permission_denied or module_disabled: you may not run this
+            report now.'
+    patch:
+      operationId: saved_reports_partial_update
+      description: Your own only. Sharing needs you to be able to run the report now.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this saved report.
+        required: true
+      tags:
+      - saved-reports
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedSavedReportUpdate'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedSavedReportUpdate'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedSavedReportUpdate'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SavedReport'
+          description: ''
+        '403':
+          description: 'permission_denied or module_disabled: you may not run this
+            report now.'
+    delete:
+      operationId: saved_reports_destroy
+      description: |-
+        Applies tenant + record-scope narrowing and writes audit entries.
+
+        Subclasses declare::
+
+            required_feature = "module.students"   # optional; None means "core, ungated"
+            required_permission = "students.student.view"
+            required_permission_map = {"create": "students.student.create", ...}
+            scope_own_field = "user_id"      # optional, the simple `own` record scope
+            scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+
+        ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+        docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+        ahead of the feature-level (permission-key) check, and DRF evaluates
+        ``permission_classes`` in list order.
+
+        ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+        means more than one column — a guardian's own children, say — the model
+        declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+        it, the same way ``filter_assigned_to_user`` already works for
+        ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+
+        ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+        resource in a module tends to have — a child table (a student's guardians,
+        documents, …) has no such column of its own. Getting this wrong is not a
+        narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+        whatever this names, so a table without that column raises ``FieldError``
+        for every campus-scoped user the moment they hit the endpoint — override it
+        per child viewset rather than leaving the default.
+
+        A route whose declaration is not the read key (an update, a delete, a colon
+        action) is scoped by the read key and then by its own, so its target must be
+        one the caller may read as well as act on. The read key is
+        ``required_permission`` unless ``scope_read_permission`` names another, and
+        ``scope_read_exempt_actions`` lists any action with no read requirement.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this saved report.
+        required: true
+      tags:
+      - saved-reports
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+        '409':
+          description: 'conflict: a schedule sends it.'
+  /api/v1/saved-reports/{id}:copy:
+    post:
+      operationId: saved_reports_:copy_create
+      description: The copy is private. A filter you cannot reach is a 422 that names
+        it.
+      summary: Copy a saved report into your own
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - saved-reports
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SavedReportCopy'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SavedReportCopy'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SavedReportCopy'
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SavedReport'
+          description: ''
+        '403':
+          description: 'permission_denied or module_disabled: you may not run this
+            report now.'
+  /api/v1/saved-reports/{id}:run:
+    post:
+      operationId: saved_reports_:run_create
+      description: Your own rows, whoever saved it, for the dates its period has today.
+      summary: Run a saved report
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - saved-reports
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportRun'
+          description: ''
+        '403':
+          description: 'permission_denied or module_disabled: you may not run this
+            report now.'
+  /api/v1/saved-reports/role-options:
+    get:
+      operationId: saved_reports_role_options_list
+      description: The default roles and your school's own, without students and guardians.
+      summary: List the roles a report can be shared with
+      tags:
+      - saved-reports
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ReportOption'
           description: ''
   /api/v1/scholarships:
     get:
@@ -44997,7 +45714,7 @@ components:
           readOnly: true
         visibility:
           allOf:
-          - $ref: '#/components/schemas/VisibilityEnum'
+          - $ref: '#/components/schemas/FileVisibilityEnum'
           readOnly: true
         created_at:
           type: string
@@ -45048,6 +45765,14 @@ components:
         * `pending` - Pending
         * `ready` - Ready
         * `quarantined` - Quarantined
+    FileVisibilityEnum:
+      enum:
+      - private
+      - public
+      type: string
+      description: |-
+        * `private` - Private
+        * `public` - Public
     FinanceReportQuery:
       type: object
       description: |-
@@ -53437,6 +54162,48 @@ components:
                   nullable: true
                 page_size:
                   type: integer
+    PaginatedReportScheduleList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReportSchedule'
+        meta:
+          type: object
+          properties:
+            pagination:
+              type: object
+              properties:
+                page:
+                  type: integer
+                page_size:
+                  type: integer
+                total_count:
+                  type: integer
+                total_pages:
+                  type: integer
+    PaginatedReportScheduleRunList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReportScheduleRun'
+        meta:
+          type: object
+          properties:
+            pagination:
+              type: object
+              properties:
+                page:
+                  type: integer
+                page_size:
+                  type: integer
+                total_count:
+                  type: integer
+                total_pages:
+                  type: integer
     PaginatedResultList:
       type: object
       properties:
@@ -53486,6 +54253,27 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Route'
+        meta:
+          type: object
+          properties:
+            pagination:
+              type: object
+              properties:
+                page:
+                  type: integer
+                page_size:
+                  type: integer
+                total_count:
+                  type: integer
+                total_pages:
+                  type: integer
+    PaginatedSavedReportList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/SavedReport'
         meta:
           type: object
           properties:
@@ -57632,6 +58420,20 @@ components:
           type: string
           format: date-time
           readOnly: true
+    PatchedReportScheduleUpdate:
+      type: object
+      description: 'The saved report cannot change: create another schedule instead.'
+      properties:
+        frequency:
+          $ref: '#/components/schemas/ReportScheduleFrequencyEnum'
+        run_at:
+          $ref: '#/components/schemas/ScheduleRunAt'
+        format:
+          $ref: '#/components/schemas/FormatEnum'
+        recipients:
+          allOf:
+          - $ref: '#/components/schemas/ScheduleRecipients'
+          description: Replaces every recipient.
     PatchedRoleScope:
       type: object
       description: 'A record scope as a request states it: always named, with a campus
@@ -57821,6 +58623,23 @@ components:
           type: string
           format: date-time
           readOnly: true
+    PatchedSavedReportUpdate:
+      type: object
+      description: 'The report itself cannot change: save another one instead.'
+      properties:
+        name:
+          type: string
+          maxLength: 150
+        config:
+          allOf:
+          - $ref: '#/components/schemas/ReportConfig'
+          description: Replaces the whole configuration.
+        visibility:
+          $ref: '#/components/schemas/ReportVisibilityEnum'
+        shared_role_id:
+          type: string
+          format: uuid
+          nullable: true
     PatchedScholarship:
       type: object
       description: An award whose `status` follows `SCHOLARSHIP_TRANSITIONS`.
@@ -63251,6 +64070,65 @@ components:
       - minutes
       - reason
       - shift
+    ReportDelivery:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        report_key:
+          $ref: '#/components/schemas/ReportKeyEnum'
+        report_name:
+          type: string
+        local_date:
+          type: string
+          format: date
+        config:
+          allOf:
+          - $ref: '#/components/schemas/ReportConfig'
+          readOnly: true
+          description: The body to send to `/reports/{key}:run` to see the same report
+            on screen.
+        status:
+          allOf:
+          - $ref: '#/components/schemas/ReportDeliveryStatusEnum'
+          readOnly: true
+        file:
+          allOf:
+          - $ref: '#/components/schemas/ReportFileStateEnum'
+          description: '`ready` to download, `none` when it was sent without one,
+            `expired` once it is past its retention, or `access_changed` when the
+            recipient may no longer have what it holds. The last one closes only the
+            file: `config` still opens the report on screen, as far as they can see
+            it now.'
+          readOnly: true
+        delivered_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+      required:
+      - config
+      - delivered_at
+      - file
+      - id
+      - local_date
+      - report_key
+      - report_name
+      - status
+    ReportDeliveryStatusEnum:
+      enum:
+      - pending
+      - delivered
+      - skipped
+      - failed
+      type: string
+      description: |-
+        * `pending` - Pending
+        * `delivered` - Delivered
+        * `skipped` - Skipped
+        * `failed` - Failed
     ReportExport:
       type: object
       description: A report with no filters.
@@ -63259,6 +64137,13 @@ components:
           allOf:
           - $ref: '#/components/schemas/FormatEnum'
           default: csv
+    ReportFileStateEnum:
+      enum:
+      - ready
+      - none
+      - expired
+      - access_changed
+      type: string
     ReportFilter:
       type: object
       description: The choices of a ``reference`` filter come from `/reports/{key}/filter-options`.
@@ -63418,6 +64303,42 @@ components:
         * `last_term` - last_term
         * `this_session` - this_session
         * `custom` - custom
+    ReportResultReasonEnum:
+      enum:
+      - module_off
+      - report_unavailable
+      - filters_invalid
+      - error
+      - no_recipients
+      - too_many_recipients
+      - no_matching_term
+      - delivery_failed
+      - no_access
+      - filter_out_of_reach
+      - schedule_deleted
+      - school_suspended
+      - pdf_too_large
+      - timed_out
+      - worker_lost
+      - too_late
+      type: string
+      description: |-
+        * `module_off` - The report's module is turned off.
+        * `report_unavailable` - The report is no longer available.
+        * `filters_invalid` - A filter or period of the report can no longer be used.
+        * `error` - An unexpected error stopped it.
+        * `no_recipients` - Nobody is left to send it to.
+        * `too_many_recipients` - It has more recipients than a schedule may have.
+        * `no_matching_term` - The school calendar has no term for its period.
+        * `delivery_failed` - It could not be made for one or more recipients.
+        * `no_access` - The recipient may not see the report.
+        * `filter_out_of_reach` - The recipient cannot reach one of its filters.
+        * `schedule_deleted` - The schedule was deleted before it was sent.
+        * `school_suspended` - The school was suspended.
+        * `pdf_too_large` - The report has too many rows for a PDF.
+        * `timed_out` - The file took too long to make.
+        * `worker_lost` - Making the file was interrupted each time.
+        * `too_late` - It could not be sent in time.
     ReportRun:
       type: object
       description: Each row is keyed by column key. Totals are null when the run was
@@ -63453,6 +64374,227 @@ components:
       - rows
       - totals
       - truncated
+    ReportSchedule:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        saved_report_id:
+          type: string
+          format: uuid
+        saved_report_name:
+          type: string
+        report_key:
+          $ref: '#/components/schemas/ReportKeyEnum'
+        frequency:
+          allOf:
+          - $ref: '#/components/schemas/ReportScheduleFrequencyEnum'
+          readOnly: true
+        run_at:
+          $ref: '#/components/schemas/ScheduleRunAt'
+        timezone:
+          type: string
+          readOnly: true
+          description: The school's timezone when next_run_at was worked out.
+        format:
+          $ref: '#/components/schemas/FormatEnum'
+        recipient_users:
+          type: array
+          items:
+            $ref: '#/components/schemas/ScheduleRecipientName'
+          readOnly: true
+        recipient_roles:
+          type: array
+          items:
+            $ref: '#/components/schemas/ScheduleRecipientName'
+          readOnly: true
+        is_active:
+          type: boolean
+          readOnly: true
+        paused_reason:
+          allOf:
+          - $ref: '#/components/schemas/ReportSchedulePausedReasonEnum'
+          nullable: true
+        next_run_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        last_run_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        last_run_status:
+          allOf:
+          - $ref: '#/components/schemas/ReportScheduleRunStatusEnum'
+          nullable: true
+        owner_name:
+          type: string
+          nullable: true
+          readOnly: true
+        is_own:
+          type: boolean
+          readOnly: true
+          description: Only the owner can change, resume or delete it.
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - format
+      - frequency
+      - id
+      - is_active
+      - is_own
+      - last_run_at
+      - last_run_status
+      - next_run_at
+      - owner_name
+      - paused_reason
+      - recipient_roles
+      - recipient_users
+      - report_key
+      - run_at
+      - saved_report_id
+      - saved_report_name
+      - timezone
+      - updated_at
+    ReportScheduleCreate:
+      type: object
+      properties:
+        saved_report_id:
+          type: string
+          format: uuid
+        frequency:
+          $ref: '#/components/schemas/ReportScheduleFrequencyEnum'
+        run_at:
+          $ref: '#/components/schemas/ScheduleRunAt'
+        format:
+          $ref: '#/components/schemas/FormatEnum'
+        recipients:
+          $ref: '#/components/schemas/ScheduleRecipients'
+      required:
+      - format
+      - frequency
+      - recipients
+      - run_at
+      - saved_report_id
+    ReportScheduleDelivery:
+      type: object
+      properties:
+        user_id:
+          type: string
+          format: uuid
+          readOnly: true
+        user_name:
+          type: string
+          nullable: true
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/ReportDeliveryStatusEnum'
+          readOnly: true
+        reason:
+          allOf:
+          - $ref: '#/components/schemas/ReportResultReasonEnum'
+          nullable: true
+        delivered_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+      required:
+      - delivered_at
+      - reason
+      - status
+      - user_id
+      - user_name
+    ReportScheduleFrequencyEnum:
+      enum:
+      - daily
+      - weekly
+      - monthly
+      - term_end
+      type: string
+      description: |-
+        * `daily` - Every day
+        * `weekly` - Every week
+        * `monthly` - Every month
+        * `term_end` - On the last day of each term
+    ReportSchedulePausedReasonEnum:
+      enum:
+      - by_user
+      - owner_inactive
+      - owner_lost_access
+      type: string
+      description: |-
+        * `by_user` - Paused by a person
+        * `owner_inactive` - The owner's account is not active
+        * `owner_lost_access` - The owner may no longer export the report
+    ReportScheduleRun:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        scheduled_for:
+          type: string
+          format: date-time
+          readOnly: true
+        local_date:
+          type: string
+          format: date
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/ReportScheduleRunStatusEnum'
+          readOnly: true
+        reason:
+          allOf:
+          - $ref: '#/components/schemas/ReportResultReasonEnum'
+          nullable: true
+        deliveries:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReportScheduleDelivery'
+      required:
+      - deliveries
+      - id
+      - local_date
+      - reason
+      - scheduled_for
+      - status
+    ReportScheduleRunStatusEnum:
+      enum:
+      - running
+      - succeeded
+      - failed
+      - skipped
+      type: string
+      description: |-
+        * `running` - Running
+        * `succeeded` - Succeeded
+        * `failed` - Failed
+        * `skipped` - Skipped
+    ReportVisibilityEnum:
+      enum:
+      - private
+      - role
+      - tenant
+      type: string
+      description: |-
+        * `private` - Only the owner
+        * `role` - Everyone with one role
+        * `tenant` - All staff of the school
     RequestRefund:
       type: object
       description: ⚿ `POST /refunds` — §7.3 step one.
@@ -64284,6 +65426,89 @@ components:
           default: true
       required:
       - provider
+    SavedReport:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+        report_key:
+          $ref: '#/components/schemas/ReportKeyEnum'
+        config:
+          $ref: '#/components/schemas/ReportConfig'
+        visibility:
+          allOf:
+          - $ref: '#/components/schemas/ReportVisibilityEnum'
+          readOnly: true
+        shared_role_id:
+          type: string
+          format: uuid
+          nullable: true
+        shared_role_name:
+          type: string
+          nullable: true
+          readOnly: true
+        owner_name:
+          type: string
+          nullable: true
+          readOnly: true
+        is_own:
+          type: boolean
+          readOnly: true
+          description: Only the owner can change, delete or schedule it.
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - config
+      - created_at
+      - id
+      - is_own
+      - name
+      - owner_name
+      - report_key
+      - shared_role_id
+      - shared_role_name
+      - updated_at
+      - visibility
+    SavedReportCopy:
+      type: object
+      properties:
+        name:
+          type: string
+          description: 'Default: the same name, numbered when you already have it.'
+          maxLength: 150
+    SavedReportCreate:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 150
+        report_key:
+          $ref: '#/components/schemas/ReportKeyEnum'
+        config:
+          $ref: '#/components/schemas/ReportConfig'
+        visibility:
+          allOf:
+          - $ref: '#/components/schemas/ReportVisibilityEnum'
+          default: private
+        shared_role_id:
+          type: string
+          format: uuid
+          nullable: true
+      required:
+      - config
+      - name
+      - report_key
     ScanCopy:
       type: object
       properties:
@@ -64323,6 +65548,69 @@ components:
       - application_id
       - interviewer_id
       - scheduled_at
+    ScheduleRecipientName:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          nullable: true
+      required:
+      - id
+      - name
+    ScheduleRecipientOptions:
+      type: object
+      properties:
+        users:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReportOption'
+        roles:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReportOption'
+      required:
+      - roles
+      - users
+    ScheduleRecipients:
+      type: object
+      properties:
+        user_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 50
+        role_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 50
+    ScheduleRunAt:
+      type: object
+      description: The school's local time. `weekly` also needs ``weekday``, and `monthly`
+        ``day``.
+      properties:
+        time:
+          type: string
+          pattern: ^([01]\d|2[0-3]):(00|15|30|45)$
+        weekday:
+          type: integer
+          maximum: 6
+          minimum: 0
+          nullable: true
+          description: 0 is Monday.
+        day:
+          type: integer
+          maximum: 31
+          minimum: 1
+          nullable: true
+          description: A month without this day uses its last day.
+      required:
+      - time
     Scholarship:
       type: object
       description: An award whose `status` follows `SCHOLARSHIP_TRANSITIONS`.
@@ -70819,14 +72107,6 @@ components:
           $ref: '#/components/schemas/DocumentVerificationDecisionEnum'
       required:
       - decision
-    VisibilityEnum:
-      enum:
-      - private
-      - public
-      type: string
-      description: |-
-        * `private` - Private
-        * `public` - Public
     VoucherCollectionImport:
       type: object
       properties:

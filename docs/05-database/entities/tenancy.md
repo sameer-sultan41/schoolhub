@@ -1,7 +1,7 @@
 # Entities: Tenancy, Identity & Platform Core
 
 > **Agent Context** — Load this block first.
-> **Summary:** Column-level specs for the platform core: tenants, settings, plans/subscriptions, feature flags, custom domains, identity & RBAC (`users`, `roles`, `permissions`, junctions), `audit_logs`, `files`, webhooks, background jobs, and the reporting configuration tables (`saved_reports`, `report_schedules`). These tables underpin every other entity file — their names are the locked vocabulary for all FKs into the platform core.
+> **Summary:** Column-level specs for the platform core: tenants, settings, plans/subscriptions, feature flags, custom domains, identity & RBAC (`users`, `roles`, `permissions`, junctions), `audit_logs`, `files`, webhooks, background jobs, and the reporting configuration tables (`saved_reports`, `report_schedules`, `report_schedule_runs`, `report_deliveries`). These tables underpin every other entity file — their names are the locked vocabulary for all FKs into the platform core.
 > **Co-load with:** `../../02-architecture/multi-tenancy.md` · `../../02-architecture/auth-and-rbac.md` · `../../03-modules/platform-admin.md`
 
 **Conventions (locked, per [`database-architecture.md`](../../02-architecture/database-architecture.md)):** every **tenant-owned** table implicitly has `id UUID PK`, `tenant_id UUID NOT NULL FK → tenants(id)` (RLS-enforced), `created_at`/`updated_at`, `created_by`/`updated_by` (FK → users), and `deleted_at` (soft delete). These are **not repeated** below; only exceptions are stated. Tables marked **Platform scope** have **no `tenant_id`** (and no RLS policy); they retain `id`, timestamps, actor, and soft-delete columns unless noted.
@@ -425,36 +425,72 @@ Indexes: (tenant_id, status, created_at); unique(tenant_id, idempotency_key) [pa
 Relationships: initiator = `created_by`; permission context is the initiator's (RBAC §3).
 
 ### saved_reports
-*(recommendation)* Named report + filter configuration owned by [`reporting-analytics.md`](../../03-modules/reporting-analytics.md).
+Named report + filter configuration owned by [`reporting-analytics.md`](../../03-modules/reporting-analytics.md). The owner is `created_by`.
 
 | Column | Type | Null | Default | Notes |
 | ------ | ---- | ---- | ------- | ----- |
 | name | varchar(150) | no | — | Unique per owner (`created_by`) |
 | report_key | varchar(80) | no | — | Catalog report identifier |
-| config | jsonb | no | `'{}'` | Filters, columns, grouping, chart prefs |
+| config | jsonb | no | `'{}'` | `{filters, period, compare}`; a named period is stored as its name |
 | visibility | varchar(20) | no | `'private'` | Enum: `private` `role` `tenant`; viewers re-checked against source permissions at run time |
-| shared_role_id | uuid | yes | — | FK → roles, when visibility = `role` |
+| shared_role_id | uuid | yes | — | FK → roles, set only when visibility = `role` |
 
-Indexes: unique(tenant_id, created_by, name); (tenant_id, report_key).
+Indexes: unique(tenant_id, created_by, name) [live rows]; (tenant_id, report_key).
 Relationships: 1:N `report_schedules`; N:1 `roles`.
 
 ### report_schedules
-*(recommendation)* Recurring delivery of a saved report (reporting-analytics §5).
+Recurring delivery of a saved report (reporting-analytics §20). The owner is `created_by`.
 
 | Column | Type | Null | Default | Notes |
 | ------ | ---- | ---- | ------- | ----- |
 | saved_report_id | uuid | no | — | FK → saved_reports |
 | frequency | varchar(20) | no | — | Enum: `daily` `weekly` `monthly` `term_end` |
-| run_at | jsonb | no | `'{}'` | Frequency detail (weekday, day-of-month, time) in tenant timezone |
-| format | varchar(10) | no | `'pdf'` | Enum: `pdf` `xlsx` `csv` |
-| recipients | jsonb | no | `'[]'` | User ids and/or role slugs |
-| is_active | boolean | no | `true` | Auto-paused if owner loses permissions |
+| run_at | jsonb | no | `'{}'` | `time` (quarter hour), `weekday` (0 is Monday) or `day`, in the school's timezone |
+| format | varchar(10) | no | `'pdf'` | `pdf` `xlsx` `csv`, as the report offers |
+| recipients | jsonb | no | `'{}'` | `{user_ids, role_ids}` |
+| timezone | varchar(64) | no | — | The school's timezone when `next_run_at` was worked out |
+| is_active | boolean | no | `true` | False exactly when `paused_reason` is set (check constraint) |
+| paused_reason | varchar(20) | no | `''` | Enum: `by_user` `owner_inactive` `owner_lost_access` |
 | last_run_at | timestamptz | yes | — | |
-| last_run_status | varchar(20) | yes | — | Enum: `succeeded` `failed` |
-| next_run_at | timestamptz | yes | — | Celery beat cursor |
+| last_run_status | varchar(20) | no | `''` | Enum: `running` `succeeded` `failed` `skipped` |
+| next_run_at | timestamptz | yes | — | Null while paused, and while `term_end` has no later term |
 
 Indexes: (tenant_id, is_active, next_run_at); (saved_report_id).
-Relationships: N:1 `saved_reports`; executions recorded as `background_jobs`.
+Relationships: N:1 `saved_reports`; 1:N `report_schedule_runs`.
+
+### report_schedule_runs
+One due time of a schedule.
+
+| Column | Type | Null | Default | Notes |
+| ------ | ---- | ---- | ------- | ----- |
+| schedule_id | uuid | no | — | FK → report_schedules |
+| scheduled_for | timestamptz | no | — | |
+| local_date | date | no | — | The date of `scheduled_for` in the school's timezone |
+| status | varchar(20) | no | `'running'` | Enum: `running` `succeeded` `failed` `skipped`. Closed once, when no delivery is pending |
+| reason | varchar(40) | no | `''` | A code, not a sentence (reporting-analytics §20) |
+
+Indexes: unique(tenant_id, schedule_id, local_date) [live rows]; (tenant_id) [status `running`].
+Relationships: N:1 `report_schedules`; 1:N `report_deliveries`.
+
+### report_deliveries
+One recipient's copy of one run, built under that person's own access.
+
+| Column | Type | Null | Default | Notes |
+| ------ | ---- | ---- | ------- | ----- |
+| run_id | uuid | no | — | FK → report_schedule_runs |
+| user_id | uuid | no | — | FK → users |
+| report_key | varchar(80) | no | — | Copied, so a later edit does not change it |
+| config | jsonb | no | `'{}'` | The filters, with the period fixed to dates, and the `format`; `rows` once a file is made |
+| scopes | jsonb | no | `'{}'` | The recipient's record scopes under each source key when the file was made. The download is refused when they differ |
+| status | varchar(20) | no | `'pending'` | Enum: `pending` `delivered` `skipped` `failed` |
+| reason | varchar(40) | no | `''` | A code, not a sentence |
+| attempts | smallint | no | `0` | At most 3. The number identifies the worker that holds it |
+| next_attempt_at | timestamptz | no | now | When a worker may take it: 30 minutes ahead while one holds it |
+| file_id | uuid | yes | — | FK → files. Null when the recipient may only view the report; the file is deleted after 30 days |
+| delivered_at | timestamptz | yes | — | |
+
+Indexes: unique(tenant_id, run_id, user_id) [live rows]; (tenant_id, next_attempt_at) [status `pending`].
+Relationships: N:1 `report_schedule_runs`; N:1 `users`; N:1 `files`.
 
 ---
 

@@ -36,7 +36,8 @@ class AdvisoryLockNamespace(IntEnum):
     HR_LEAVE = 6
     # A school's student charges: every invoice run raises and bills them in turn (fees_finance).
     STUDENT_CHARGES = 7
-    # A school's unfinished report exports, counted then added to (reporting_analytics).
+    # A school's unfinished report exports and its active report schedules, each counted then
+    # added to (reporting_analytics).
     REPORT_LIMITS = 8
 
 

@@ -12512,6 +12512,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/report-deliveries/{delivery_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a scheduled report sent to you
+         * @description Its report, dates and filters, and whether it has a file you can download.
+         */
+        get: operations["report_deliveries_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/report-deliveries/{delivery_id}:download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get a download link for a scheduled report sent to you
+         * @description Only for the recipient, while they may export the report and reach what it holds.
+         */
+        post: operations["report_deliveries_download"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/report-exports/{job_id}:download": {
         parameters: {
             query?: never;
@@ -12526,6 +12566,193 @@ export interface paths {
          * @description Only for the person who asked, while they may still export the report.
          */
         post: operations["report_exports_download"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/report-schedules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Your own schedules, or the whole school's with `reports.report-schedule.oversee`. */
+        get: operations["report_schedules_list"];
+        put?: never;
+        /** @description Schedule one of your own saved reports, which you may export now. */
+        post: operations["report_schedules_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/report-schedules/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Applies tenant + record-scope narrowing and writes audit entries.
+         *
+         *     Subclasses declare::
+         *
+         *         required_feature = "module.students"   # optional; None means "core, ungated"
+         *         required_permission = "students.student.view"
+         *         required_permission_map = {"create": "students.student.create", ...}
+         *         scope_own_field = "user_id"      # optional, the simple `own` record scope
+         *         scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+         *
+         *     ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+         *     docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+         *     ahead of the feature-level (permission-key) check, and DRF evaluates
+         *     ``permission_classes`` in list order.
+         *
+         *     ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+         *     means more than one column — a guardian's own children, say — the model
+         *     declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+         *     it, the same way ``filter_assigned_to_user`` already works for
+         *     ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+         *
+         *     ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+         *     resource in a module tends to have — a child table (a student's guardians,
+         *     documents, …) has no such column of its own. Getting this wrong is not a
+         *     narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+         *     whatever this names, so a table without that column raises ``FieldError``
+         *     for every campus-scoped user the moment they hit the endpoint — override it
+         *     per child viewset rather than leaving the default.
+         *
+         *     A route whose declaration is not the read key (an update, a delete, a colon
+         *     action) is scoped by the read key and then by its own, so its target must be
+         *     one the caller may read as well as act on. The read key is
+         *     ``required_permission`` unless ``scope_read_permission`` names another, and
+         *     ``scope_read_exempt_actions`` lists any action with no read requirement.
+         */
+        get: operations["report_schedules_retrieve"];
+        put?: never;
+        post?: never;
+        /**
+         * @description Applies tenant + record-scope narrowing and writes audit entries.
+         *
+         *     Subclasses declare::
+         *
+         *         required_feature = "module.students"   # optional; None means "core, ungated"
+         *         required_permission = "students.student.view"
+         *         required_permission_map = {"create": "students.student.create", ...}
+         *         scope_own_field = "user_id"      # optional, the simple `own` record scope
+         *         scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+         *
+         *     ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+         *     docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+         *     ahead of the feature-level (permission-key) check, and DRF evaluates
+         *     ``permission_classes`` in list order.
+         *
+         *     ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+         *     means more than one column — a guardian's own children, say — the model
+         *     declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+         *     it, the same way ``filter_assigned_to_user`` already works for
+         *     ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+         *
+         *     ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+         *     resource in a module tends to have — a child table (a student's guardians,
+         *     documents, …) has no such column of its own. Getting this wrong is not a
+         *     narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+         *     whatever this names, so a table without that column raises ``FieldError``
+         *     for every campus-scoped user the moment they hit the endpoint — override it
+         *     per child viewset rather than leaving the default.
+         *
+         *     A route whose declaration is not the read key (an update, a delete, a colon
+         *     action) is scoped by the read key and then by its own, so its target must be
+         *     one the caller may read as well as act on. The read key is
+         *     ``required_permission`` unless ``scope_read_permission`` names another, and
+         *     ``scope_read_exempt_actions`` lists any action with no read requirement.
+         */
+        delete: operations["report_schedules_destroy"];
+        options?: never;
+        head?: never;
+        /** @description Your own only. A new time after today's delivery starts the next day. */
+        patch: operations["report_schedules_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/report-schedules/{id}/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a schedule's past runs
+         * @description Newest first, each with what happened for every recipient.
+         */
+        get: operations["report_schedules_runs_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/report-schedules/{id}:pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pause a report schedule
+         * @description Your own, or anyone's with `reports.report-schedule.oversee`.
+         */
+        post: operations["report_schedules_:pause_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/report-schedules/{id}:resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resume a paused report schedule
+         * @description Your own only, when you may still export the report. It runs at its next time.
+         */
+        post: operations["report_schedules_:resume_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/report-schedules/recipient-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the people and roles a schedule can send to
+         * @description Active staff and staff roles, at most 50 of each; a search narrows them.
+         */
+        get: operations["report_schedules_recipient_options_retrieve"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -13886,6 +14113,173 @@ export interface paths {
          *     ``scope_read_exempt_actions`` lists any action with no read requirement.
          */
         post: operations["routes_:reorder_stops_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/saved-reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Your own reports and those shared with you, when you can run them now. */
+        get: operations["saved_reports_list"];
+        put?: never;
+        /** @description Save a report you can run. A wrong filter is a 422 that names it. */
+        post: operations["saved_reports_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/saved-reports/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Applies tenant + record-scope narrowing and writes audit entries.
+         *
+         *     Subclasses declare::
+         *
+         *         required_feature = "module.students"   # optional; None means "core, ungated"
+         *         required_permission = "students.student.view"
+         *         required_permission_map = {"create": "students.student.create", ...}
+         *         scope_own_field = "user_id"      # optional, the simple `own` record scope
+         *         scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+         *
+         *     ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+         *     docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+         *     ahead of the feature-level (permission-key) check, and DRF evaluates
+         *     ``permission_classes`` in list order.
+         *
+         *     ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+         *     means more than one column — a guardian's own children, say — the model
+         *     declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+         *     it, the same way ``filter_assigned_to_user`` already works for
+         *     ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+         *
+         *     ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+         *     resource in a module tends to have — a child table (a student's guardians,
+         *     documents, …) has no such column of its own. Getting this wrong is not a
+         *     narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+         *     whatever this names, so a table without that column raises ``FieldError``
+         *     for every campus-scoped user the moment they hit the endpoint — override it
+         *     per child viewset rather than leaving the default.
+         *
+         *     A route whose declaration is not the read key (an update, a delete, a colon
+         *     action) is scoped by the read key and then by its own, so its target must be
+         *     one the caller may read as well as act on. The read key is
+         *     ``required_permission`` unless ``scope_read_permission`` names another, and
+         *     ``scope_read_exempt_actions`` lists any action with no read requirement.
+         */
+        get: operations["saved_reports_retrieve"];
+        put?: never;
+        post?: never;
+        /**
+         * @description Applies tenant + record-scope narrowing and writes audit entries.
+         *
+         *     Subclasses declare::
+         *
+         *         required_feature = "module.students"   # optional; None means "core, ungated"
+         *         required_permission = "students.student.view"
+         *         required_permission_map = {"create": "students.student.create", ...}
+         *         scope_own_field = "user_id"      # optional, the simple `own` record scope
+         *         scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+         *
+         *     ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+         *     docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+         *     ahead of the feature-level (permission-key) check, and DRF evaluates
+         *     ``permission_classes`` in list order.
+         *
+         *     ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+         *     means more than one column — a guardian's own children, say — the model
+         *     declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+         *     it, the same way ``filter_assigned_to_user`` already works for
+         *     ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+         *
+         *     ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+         *     resource in a module tends to have — a child table (a student's guardians,
+         *     documents, …) has no such column of its own. Getting this wrong is not a
+         *     narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+         *     whatever this names, so a table without that column raises ``FieldError``
+         *     for every campus-scoped user the moment they hit the endpoint — override it
+         *     per child viewset rather than leaving the default.
+         *
+         *     A route whose declaration is not the read key (an update, a delete, a colon
+         *     action) is scoped by the read key and then by its own, so its target must be
+         *     one the caller may read as well as act on. The read key is
+         *     ``required_permission`` unless ``scope_read_permission`` names another, and
+         *     ``scope_read_exempt_actions`` lists any action with no read requirement.
+         */
+        delete: operations["saved_reports_destroy"];
+        options?: never;
+        head?: never;
+        /** @description Your own only. Sharing needs you to be able to run the report now. */
+        patch: operations["saved_reports_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/saved-reports/{id}:copy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Copy a saved report into your own
+         * @description The copy is private. A filter you cannot reach is a 422 that names it.
+         */
+        post: operations["saved_reports_:copy_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/saved-reports/{id}:run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run a saved report
+         * @description Your own rows, whoever saved it, for the dates its period has today.
+         */
+        post: operations["saved_reports_:run_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/saved-reports/role-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the roles a report can be shared with
+         * @description The default roles and your school's own, without students and guardians.
+         */
+        get: operations["saved_reports_role_options_list"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -22095,7 +22489,7 @@ export interface components {
             /** @description What this file is for, e.g. 'student.photo', 'student.document'. */
             readonly purpose: string;
             readonly status: components["schemas"]["FileStatusEnum"];
-            readonly visibility: components["schemas"]["VisibilityEnum"];
+            readonly visibility: components["schemas"]["FileVisibilityEnum"];
             /** Format: date-time */
             readonly created_at: string;
             /** Format: date-time */
@@ -22115,6 +22509,12 @@ export interface components {
          * @enum {string}
          */
         FileStatusEnum: "pending" | "ready" | "quarantined";
+        /**
+         * @description * `private` - Private
+         *     * `public` - Public
+         * @enum {string}
+         */
+        FileVisibilityEnum: "private" | "public";
         /**
          * @description `GET/POST /reports/finance-summary` — §13's parameterised entry point.
          *
@@ -26009,6 +26409,28 @@ export interface components {
                 };
             };
         };
+        PaginatedReportScheduleList: {
+            data?: components["schemas"]["ReportSchedule"][];
+            meta?: {
+                pagination?: {
+                    page?: number;
+                    page_size?: number;
+                    total_count?: number;
+                    total_pages?: number;
+                };
+            };
+        };
+        PaginatedReportScheduleRunList: {
+            data?: components["schemas"]["ReportScheduleRun"][];
+            meta?: {
+                pagination?: {
+                    page?: number;
+                    page_size?: number;
+                    total_count?: number;
+                    total_pages?: number;
+                };
+            };
+        };
         PaginatedResultList: {
             data?: components["schemas"]["Result"][];
             meta?: {
@@ -26032,6 +26454,17 @@ export interface components {
         };
         PaginatedRouteList: {
             data?: components["schemas"]["Route"][];
+            meta?: {
+                pagination?: {
+                    page?: number;
+                    page_size?: number;
+                    total_count?: number;
+                    total_pages?: number;
+                };
+            };
+        };
+        PaginatedSavedReportList: {
+            data?: components["schemas"]["SavedReport"][];
             meta?: {
                 pagination?: {
                     page?: number;
@@ -28148,6 +28581,14 @@ export interface components {
             /** Format: date-time */
             readonly updated_at?: string;
         };
+        /** @description The saved report cannot change: create another schedule instead. */
+        PatchedReportScheduleUpdate: {
+            frequency?: components["schemas"]["ReportScheduleFrequencyEnum"];
+            run_at?: components["schemas"]["ScheduleRunAt"];
+            format?: components["schemas"]["FormatEnum"];
+            /** @description Replaces every recipient. */
+            recipients?: components["schemas"]["ScheduleRecipients"];
+        };
         /** @description A record scope as a request states it: always named, with a campus only for `campus`. */
         PatchedRoleScope: {
             scope?: components["schemas"]["AssignableScopeEnum"];
@@ -28227,6 +28668,15 @@ export interface components {
             readonly created_at?: string;
             /** Format: date-time */
             readonly updated_at?: string;
+        };
+        /** @description The report itself cannot change: save another one instead. */
+        PatchedSavedReportUpdate: {
+            name?: string;
+            /** @description Replaces the whole configuration. */
+            config?: components["schemas"]["ReportConfig"];
+            visibility?: components["schemas"]["ReportVisibilityEnum"];
+            /** Format: uuid */
+            shared_role_id?: string | null;
         };
         /** @description An award whose `status` follows `SCHOLARSHIP_TRANSITIONS`. */
         PatchedScholarship: {
@@ -30589,11 +31039,36 @@ export interface components {
             minutes: number;
             reason: components["schemas"]["RouteDelayReasonEnum"];
         };
+        ReportDelivery: {
+            /** Format: uuid */
+            readonly id: string;
+            report_key: components["schemas"]["ReportKeyEnum"];
+            report_name: string;
+            /** Format: date */
+            local_date: string;
+            /** @description The body to send to `/reports/{key}:run` to see the same report on screen. */
+            readonly config: components["schemas"]["ReportConfig"];
+            readonly status: components["schemas"]["ReportDeliveryStatusEnum"];
+            /** @description `ready` to download, `none` when it was sent without one, `expired` once it is past its retention, or `access_changed` when the recipient may no longer have what it holds. The last one closes only the file: `config` still opens the report on screen, as far as they can see it now. */
+            readonly file: components["schemas"]["ReportFileStateEnum"];
+            /** Format: date-time */
+            readonly delivered_at: string | null;
+        };
+        /**
+         * @description * `pending` - Pending
+         *     * `delivered` - Delivered
+         *     * `skipped` - Skipped
+         *     * `failed` - Failed
+         * @enum {string}
+         */
+        ReportDeliveryStatusEnum: "pending" | "delivered" | "skipped" | "failed";
         /** @description A report with no filters. */
         ReportExport: {
             /** @default csv */
             format: components["schemas"]["FormatEnum"];
         };
+        /** @enum {string} */
+        ReportFileStateEnum: "ready" | "none" | "expired" | "access_changed";
         /** @description The choices of a ``reference`` filter come from `/reports/{key}/filter-options`. */
         ReportFilter: {
             name: string;
@@ -30658,6 +31133,26 @@ export interface components {
          * @enum {string}
          */
         ReportPeriodNameEnum: "today" | "yesterday" | "last_7_days" | "last_30_days" | "this_month" | "last_month" | "this_term" | "last_term" | "this_session" | "custom";
+        /**
+         * @description * `module_off` - The report's module is turned off.
+         *     * `report_unavailable` - The report is no longer available.
+         *     * `filters_invalid` - A filter or period of the report can no longer be used.
+         *     * `error` - An unexpected error stopped it.
+         *     * `no_recipients` - Nobody is left to send it to.
+         *     * `too_many_recipients` - It has more recipients than a schedule may have.
+         *     * `no_matching_term` - The school calendar has no term for its period.
+         *     * `delivery_failed` - It could not be made for one or more recipients.
+         *     * `no_access` - The recipient may not see the report.
+         *     * `filter_out_of_reach` - The recipient cannot reach one of its filters.
+         *     * `schedule_deleted` - The schedule was deleted before it was sent.
+         *     * `school_suspended` - The school was suspended.
+         *     * `pdf_too_large` - The report has too many rows for a PDF.
+         *     * `timed_out` - The file took too long to make.
+         *     * `worker_lost` - Making the file was interrupted each time.
+         *     * `too_late` - It could not be sent in time.
+         * @enum {string}
+         */
+        ReportResultReasonEnum: "module_off" | "report_unavailable" | "filters_invalid" | "error" | "no_recipients" | "too_many_recipients" | "no_matching_term" | "delivery_failed" | "no_access" | "filter_out_of_reach" | "schedule_deleted" | "school_suspended" | "pdf_too_large" | "timed_out" | "worker_lost" | "too_late";
         /** @description Each row is keyed by column key. Totals are null when the run was ``truncated``. */
         ReportRun: {
             columns: components["schemas"]["ReportColumn"][];
@@ -30674,6 +31169,93 @@ export interface components {
             comparison: components["schemas"]["ReportComparison"] | null;
             truncated: boolean;
         };
+        ReportSchedule: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: uuid */
+            saved_report_id: string;
+            saved_report_name: string;
+            report_key: components["schemas"]["ReportKeyEnum"];
+            readonly frequency: components["schemas"]["ReportScheduleFrequencyEnum"];
+            run_at: components["schemas"]["ScheduleRunAt"];
+            /** @description The school's timezone when next_run_at was worked out. */
+            readonly timezone: string;
+            format: components["schemas"]["FormatEnum"];
+            readonly recipient_users: components["schemas"]["ScheduleRecipientName"][];
+            readonly recipient_roles: components["schemas"]["ScheduleRecipientName"][];
+            readonly is_active: boolean;
+            paused_reason: components["schemas"]["ReportSchedulePausedReasonEnum"] | null;
+            /** Format: date-time */
+            readonly next_run_at: string | null;
+            /** Format: date-time */
+            readonly last_run_at: string | null;
+            last_run_status: components["schemas"]["ReportScheduleRunStatusEnum"] | null;
+            readonly owner_name: string | null;
+            /** @description Only the owner can change, resume or delete it. */
+            readonly is_own: boolean;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+        };
+        ReportScheduleCreate: {
+            /** Format: uuid */
+            saved_report_id: string;
+            frequency: components["schemas"]["ReportScheduleFrequencyEnum"];
+            run_at: components["schemas"]["ScheduleRunAt"];
+            format: components["schemas"]["FormatEnum"];
+            recipients: components["schemas"]["ScheduleRecipients"];
+        };
+        ReportScheduleDelivery: {
+            /** Format: uuid */
+            readonly user_id: string;
+            readonly user_name: string | null;
+            readonly status: components["schemas"]["ReportDeliveryStatusEnum"];
+            reason: components["schemas"]["ReportResultReasonEnum"] | null;
+            /** Format: date-time */
+            readonly delivered_at: string | null;
+        };
+        /**
+         * @description * `daily` - Every day
+         *     * `weekly` - Every week
+         *     * `monthly` - Every month
+         *     * `term_end` - On the last day of each term
+         * @enum {string}
+         */
+        ReportScheduleFrequencyEnum: "daily" | "weekly" | "monthly" | "term_end";
+        /**
+         * @description * `by_user` - Paused by a person
+         *     * `owner_inactive` - The owner's account is not active
+         *     * `owner_lost_access` - The owner may no longer export the report
+         * @enum {string}
+         */
+        ReportSchedulePausedReasonEnum: "by_user" | "owner_inactive" | "owner_lost_access";
+        ReportScheduleRun: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: date-time */
+            readonly scheduled_for: string;
+            /** Format: date */
+            readonly local_date: string;
+            readonly status: components["schemas"]["ReportScheduleRunStatusEnum"];
+            reason: components["schemas"]["ReportResultReasonEnum"] | null;
+            deliveries: components["schemas"]["ReportScheduleDelivery"][];
+        };
+        /**
+         * @description * `running` - Running
+         *     * `succeeded` - Succeeded
+         *     * `failed` - Failed
+         *     * `skipped` - Skipped
+         * @enum {string}
+         */
+        ReportScheduleRunStatusEnum: "running" | "succeeded" | "failed" | "skipped";
+        /**
+         * @description * `private` - Only the owner
+         *     * `role` - Everyone with one role
+         *     * `tenant` - All staff of the school
+         * @enum {string}
+         */
+        ReportVisibilityEnum: "private" | "role" | "tenant";
         /** @description ⚿ `POST /refunds` — §7.3 step one. */
         RequestRefund: {
             /** Format: uuid */
@@ -31029,6 +31611,37 @@ export interface components {
             /** @default true */
             is_active: boolean;
         };
+        SavedReport: {
+            /** Format: uuid */
+            readonly id: string;
+            readonly name: string;
+            report_key: components["schemas"]["ReportKeyEnum"];
+            config: components["schemas"]["ReportConfig"];
+            readonly visibility: components["schemas"]["ReportVisibilityEnum"];
+            /** Format: uuid */
+            shared_role_id: string | null;
+            readonly shared_role_name: string | null;
+            readonly owner_name: string | null;
+            /** @description Only the owner can change, delete or schedule it. */
+            readonly is_own: boolean;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+        };
+        SavedReportCopy: {
+            /** @description Default: the same name, numbered when you already have it. */
+            name?: string;
+        };
+        SavedReportCreate: {
+            name: string;
+            report_key: components["schemas"]["ReportKeyEnum"];
+            config: components["schemas"]["ReportConfig"];
+            /** @default private */
+            visibility: components["schemas"]["ReportVisibilityEnum"];
+            /** Format: uuid */
+            shared_role_id?: string | null;
+        };
         ScanCopy: {
             /** @description A barcode or an accession number, in any case. */
             code: string;
@@ -31047,6 +31660,27 @@ export interface components {
             mode: components["schemas"]["ModeEnum"];
             /** @default  */
             location: string;
+        };
+        ScheduleRecipientName: {
+            /** Format: uuid */
+            id: string;
+            name: string | null;
+        };
+        ScheduleRecipientOptions: {
+            users: components["schemas"]["ReportOption"][];
+            roles: components["schemas"]["ReportOption"][];
+        };
+        ScheduleRecipients: {
+            user_ids?: string[];
+            role_ids?: string[];
+        };
+        /** @description The school's local time. `weekly` also needs ``weekday``, and `monthly` ``day``. */
+        ScheduleRunAt: {
+            time: string;
+            /** @description 0 is Monday. */
+            weekday?: number | null;
+            /** @description A month without this day uses its last day. */
+            day?: number | null;
         };
         /** @description An award whose `status` follows `SCHOLARSHIP_TRANSITIONS`. */
         Scholarship: {
@@ -34107,12 +34741,6 @@ export interface components {
         VerifyRequest: {
             decision: components["schemas"]["DocumentVerificationDecisionEnum"];
         };
-        /**
-         * @description * `private` - Private
-         *     * `public` - Public
-         * @enum {string}
-         */
-        VisibilityEnum: "private" | "public";
         VoucherCollectionImport: {
             /** Format: uuid */
             readonly id: string;
@@ -52200,6 +52828,69 @@ export interface operations {
             };
         };
     };
+    report_deliveries_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                delivery_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportDelivery"];
+                };
+            };
+        };
+    };
+    report_deliveries_download: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                delivery_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttachmentDownload"];
+                };
+            };
+            /** @description report_access_changed: what you can see is not what the file was made with. permission_denied or module_disabled: you may not export this report now. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not sent to you, or its file is gone. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description conflict: it was sent without a file. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     report_exports_download: {
         parameters: {
             query?: never;
@@ -52232,6 +52923,244 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    report_schedules_list: {
+        parameters: {
+            query?: {
+                is_active?: boolean;
+                /** @description true: only your own. false: only other people's. */
+                mine?: boolean;
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                saved_report_id?: string;
+                /** @description A search term. */
+                search?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedReportScheduleList"];
+                };
+            };
+        };
+    };
+    report_schedules_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportScheduleCreate"];
+                "application/x-www-form-urlencoded": components["schemas"]["ReportScheduleCreate"];
+                "multipart/form-data": components["schemas"]["ReportScheduleCreate"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportSchedule"];
+                };
+            };
+            /** @description schedule_limit_reached: the school has its most active schedules. conflict: the schedule is not in the state this needs. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    report_schedules_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this report schedule. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportSchedule"];
+                };
+            };
+        };
+    };
+    report_schedules_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this report schedule. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    report_schedules_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this report schedule. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedReportScheduleUpdate"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedReportScheduleUpdate"];
+                "multipart/form-data": components["schemas"]["PatchedReportScheduleUpdate"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportSchedule"];
+                };
+            };
+        };
+    };
+    report_schedules_runs_list: {
+        parameters: {
+            query?: {
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedReportScheduleRunList"];
+                };
+            };
+        };
+    };
+    "report_schedules_:pause_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportSchedule"];
+                };
+            };
+            /** @description schedule_limit_reached: the school has its most active schedules. conflict: the schedule is not in the state this needs. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "report_schedules_:resume_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportSchedule"];
+                };
+            };
+            /** @description schedule_limit_reached: the school has its most active schedules. conflict: the schedule is not in the state this needs. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    report_schedules_recipient_options_retrieve: {
+        parameters: {
+            query?: {
+                search?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduleRecipientOptions"];
+                };
             };
         };
     };
@@ -53631,6 +54560,248 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RouteStop"][];
+                };
+            };
+        };
+    };
+    saved_reports_list: {
+        parameters: {
+            query?: {
+                /** @description true: only your own. false: only other people's. */
+                mine?: boolean;
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                report_key?: string;
+                /** @description A search term. */
+                search?: string;
+                /**
+                 * @description * `private` - Only the owner
+                 *     * `role` - Everyone with one role
+                 *     * `tenant` - All staff of the school
+                 */
+                visibility?: "private" | "role" | "tenant";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedSavedReportList"];
+                };
+            };
+        };
+    };
+    saved_reports_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SavedReportCreate"];
+                "application/x-www-form-urlencoded": components["schemas"]["SavedReportCreate"];
+                "multipart/form-data": components["schemas"]["SavedReportCreate"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedReport"];
+                };
+            };
+            /** @description permission_denied or module_disabled: you may not run this report now. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    saved_reports_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this saved report. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedReport"];
+                };
+            };
+            /** @description permission_denied or module_disabled: you may not run this report now. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    saved_reports_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this saved report. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description conflict: a schedule sends it. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    saved_reports_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this saved report. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedSavedReportUpdate"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedSavedReportUpdate"];
+                "multipart/form-data": components["schemas"]["PatchedSavedReportUpdate"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedReport"];
+                };
+            };
+            /** @description permission_denied or module_disabled: you may not run this report now. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "saved_reports_:copy_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["SavedReportCopy"];
+                "application/x-www-form-urlencoded": components["schemas"]["SavedReportCopy"];
+                "multipart/form-data": components["schemas"]["SavedReportCopy"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedReport"];
+                };
+            };
+            /** @description permission_denied or module_disabled: you may not run this report now. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "saved_reports_:run_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportRun"];
+                };
+            };
+            /** @description permission_denied or module_disabled: you may not run this report now. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    saved_reports_role_options_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportOption"][];
                 };
             };
         };

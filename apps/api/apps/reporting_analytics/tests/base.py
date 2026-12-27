@@ -2,20 +2,33 @@ from __future__ import annotations
 
 from typing import Any
 
-from rest_framework.test import APITestCase
+from rest_framework.test import APIClient, APITestCase
 
-from apps.fees_finance.tests.factories import enable_feature
+from apps.fees_finance.tests.factories import enable_feature, jwt_only_client
 from apps.school_organization.tests.factories import (
     TenantFactory,
     UserFactory,
     authenticate,
     grant,
 )
+from core.rbac.cache import evict_rbac_caches
+from core.rbac.models import User, UserRole
 from core.reports.tests.support import SOURCE_FEATURE, VIEW_KEY, fake_report, only_reports
 from core.reports.types import ReportDefinition
+from core.tenancy.models import Tenant
 
 RUN = "reports.report.run"
+EXPORT = "reports.report.export"
+SAVED_KEYS = tuple(
+    f"reports.saved-report.{name}" for name in ("view", "create", "update", "delete")
+)
+SCHEDULE_KEYS = tuple(
+    f"reports.report-schedule.{name}" for name in ("view", "create", "update", "delete")
+)
 BASE = "/api/v1/reports"
+SAVED = "/api/v1/saved-reports"
+SCHEDULES = "/api/v1/report-schedules"
+DELIVERIES = "/api/v1/report-deliveries"
 
 
 class ReportingTestCase(APITestCase):
@@ -35,6 +48,25 @@ class ReportingTestCase(APITestCase):
         definition = fake_report(**overrides)
         self.enterContext(only_reports(definition))
         return definition
+
+    def staff(
+        self, *keys: str, tenant: Tenant | None = None, **scope: Any
+    ) -> tuple[User, APIClient]:
+        """Someone else on the staff, holding ``keys``, and their client."""
+        user = UserFactory(tenant=tenant or self.tenant)
+        grant(user, *keys, **scope)
+        return user, jwt_only_client(user)
+
+    def lose_all_keys(self, user: User) -> None:
+        UserRole.objects.filter(user=user).delete()
+        evict_rbac_caches([user.pk])
+
+    def save_report(self, client=None, **body: Any) -> dict[str, Any]:
+        body = {"name": "Mine", "report_key": "library.fake", "config": {}, **body}
+        response = (client or self.client).post(SAVED, body, format="json")
+        self.assertEqual(response.status_code, 201, response.content)
+        data: dict[str, Any] = response.json()["data"]
+        return data
 
     def run_report(self, client=None, *, key: str = "library.fake", **body: Any):
         return (client or self.client).post(f"{BASE}/{key}:run", body, format="json")

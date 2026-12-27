@@ -410,10 +410,9 @@ type needs only `module.attendance` where a type staff can use needs `module.hr`
   time. Keyed to `it_admin`, not the marking roles: giving import to `teacher`
   would make "rewrite any past register, bypassing the lock window and the
   correction workflow" a routine classroom permission.
-- **§13's scheduled monthly register export** (§6) has no beat entry. It needs a
-  per-tenant schedule, which is `reporting-analytics`' `report_schedules` — the
-  module `CELERY_BEAT_SCHEDULE`'s own comment already names as the one that
-  should bring `django-celery-beat` with it.
+- **§13's scheduled monthly register export** (§6) is a `reporting-analytics`
+  schedule of an attendance report, not an endpoint of this module
+  (`reporting-analytics.md` §20).
 - **`attendance.correction-decision`** (§12). The correction flow ships here, but
   its recipient is a member of staff working inside the dashboard, with no
   off-platform channel to reach; it waits on the in-app inbox surface rather than

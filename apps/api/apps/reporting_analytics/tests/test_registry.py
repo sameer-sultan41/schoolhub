@@ -27,6 +27,8 @@ STAFF = {
     "it_admin",
 }
 EXPORTERS = {"school_owner", "school_admin", "principal", "accountant", "hr_staff"}
+SCHEDULERS = {"school_owner", "school_admin", "principal", "accountant"}
+CRUD = ("view", "create", "update", "delete")
 
 
 def _roles() -> dict[str, set[str]]:
@@ -36,7 +38,14 @@ def _roles() -> dict[str, set[str]]:
 class ReportingRegistryTests(SimpleTestCase):
     def test_only_the_keys_with_a_reader_are_registered(self) -> None:
         self.assertEqual(
-            _roles(), {"reports.report.run": STAFF, "reports.report.export": EXPORTERS}
+            _roles(),
+            {
+                "reports.report.run": STAFF,
+                "reports.report.export": EXPORTERS,
+                **{f"reports.saved-report.{action}": STAFF for action in CRUD},
+                **{f"reports.report-schedule.{action}": SCHEDULERS for action in CRUD},
+                "reports.report-schedule.oversee": {"school_owner", "school_admin"},
+            },
         )
 
     def test_the_module_is_off_by_default(self) -> None:

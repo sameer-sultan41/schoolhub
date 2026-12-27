@@ -83,6 +83,11 @@ def _assert_within_limits(*, tenant_id: uuid.UUID, user: User) -> None:
         raise TooManyExports(SCHOOL_LIMIT_REACHED)
 
 
+def assert_format_offered(definition: ReportDefinition, fmt: str) -> None:
+    if fmt not in definition.formats:
+        raise DomainRuleViolation({"format": "This report cannot be exported in this format."})
+
+
 def queue_export(
     *,
     definition: ReportDefinition,
@@ -97,8 +102,7 @@ def queue_export(
     Call it in a transaction, after `assert_can_run` and `parse_config` in ``export`` mode. Raises
     `TooManyExports` past the limits.
     """
-    if fmt not in definition.formats:
-        raise DomainRuleViolation({"format": "This report cannot be exported in this format."})
+    assert_format_offered(definition, fmt)
     frozen = freeze_config(definition, config, on=on, tenant=tenant)
     _assert_within_limits(tenant_id=tenant.pk, user=user)
     job = create_job(

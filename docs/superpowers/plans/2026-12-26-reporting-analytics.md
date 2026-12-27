@@ -118,6 +118,7 @@ Rows marked **(you decide)** are product choices I made so the plan is complete.
 | `reports.report.export` | school_owner, school_admin, principal, accountant, hr_staff |
 | `reports.saved-report.view` / `.create` / `.update` / `.delete` | all staff roles |
 | `reports.report-schedule.view` (new) / `.create` / `.update` / `.delete` | school_admin, school_owner, accountant, principal |
+| `reports.report-schedule.oversee` (new) | school_owner, school_admin |
 | `reports.nl-query.query` | all staff roles |
 | `reports.parent-engagement.view` / `.export` (new) | school_owner, school_admin, principal, vice_principal |
 

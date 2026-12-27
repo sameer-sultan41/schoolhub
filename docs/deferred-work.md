@@ -846,10 +846,9 @@ either this file or `project-status.md`.
   spreadsheet and a printed register cannot drift) and **§9's historical import**
   (`POST /student-attendance-imports`).
   What remains unbuilt is §14's four AI capabilities (`core/ai` does not exist,
-  and AGENTS.md hard rule 6 forbids a provider SDK) and §6's _scheduled_ monthly
-  export, which needs the per-tenant schedules `reporting-analytics` is the
-  module meant to bring — the static beat dict can run a sweep but has nowhere
-  to deliver the result, since no endpoint lists a tenant's generated reports.
+  and AGENTS.md hard rule 6 forbids a provider SDK). §6's _scheduled_ monthly
+  export is closed: a school schedules an attendance report from the report
+  catalog (`reporting-analytics.md` §20).
 - **The import path deliberately skips three rules the register enforces**, and
   the reasoning generalises to any later migration importer: no calendar gate
   (today's working week describes _this_ year, not the year the register came
@@ -1757,9 +1756,9 @@ period_id)` — a cell in a weekly grid whose times come from the period it
   Two prunes are wired (`core.idempotency`, `core.jobs`), both sweeping tenant
   by tenant via `core.tenancy.maintenance.for_each_tenant` — an unbound
   cross-tenant delete does not raise under RLS, it silently matches zero rows,
-  which is why the sweep shape matters. A static dict, not `django-celery-beat`:
-  reporting-analytics (Tier 7) is the module that genuinely needs tenant-editable
-  schedules and should bring that dependency with it.
+  which is why the sweep shape matters. A static dict, not `django-celery-beat`,
+  also for the schedules a school edits: `report_schedules` rows, which a static
+  15-minute sweep reads (ADR-0053).
 - **RLS is exercised in CI now** (found in PR 0, fixed in PR #34 — see
   "Deliberately NOT done" above for the full account). CI creates a
   `NOSUPERUSER NOCREATEROLE NOBYPASSRLS` `schoolhub_app` role and connects as
@@ -3347,3 +3346,14 @@ What the module leaves out. The first items were decided in the plan (`docs/supe
   although the export's place in the limits is free again after an hour. Every export job in the
   platform shares this. A periodic task that fails jobs running longer than their time limit would
   fix it for all of them.
+- **A refused filter always reads as the recipient's own limit.** A scheduled delivery whose filter
+  is refused is `skipped` with `filter_out_of_reach`. That is also what every recipient gets when the
+  campus itself was deleted between the sweep and the build, and the run then closes as `succeeded`.
+  Checking the filter again as the schedule's owner would tell the two apart.
+- **A scheduled file does not notice a change of someone's sections.** The download compares record
+  scopes, and an `assigned` scope names no sections, so a teacher moved to other sections can still
+  fetch the old file for its 30 days. Storing the sections with the delivery would close it.
+- **A stored report file can be left without a `File` row.** `create_ready_file` uploads first and
+  inserts the row second, so a worker that dies between the two leaves an object that no prune finds.
+  Every module that makes files has this gap. Inserting a `pending` row before the upload, for
+  `expire_pending_uploads` to clean up, would close it.

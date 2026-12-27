@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-26
-- **Enforced by:** `core/reports/tests/test_access.py` (every missing key, module off, student, inactive user), `core/reports/tests/test_registry.py` (declarations name registered keys, flags and options), `reporting_analytics/catalog/tests/test_catalog_api.py` (references are resolved under each key), `apps/api/tests/test_import_boundaries.py`. Points 4 to 6 are review only until the schedules PR adds their tests
+- **Enforced by:** `core/reports/tests/test_access.py` (every missing key, module off, student, inactive user), `core/reports/tests/test_registry.py` (declarations name registered keys, flags and options), `reporting_analytics/catalog/tests/test_catalog_api.py` (references are resolved under each key), `apps/api/tests/test_import_boundaries.py`. Points 4 to 6: `reporting_analytics/schedules/tests/test_sweep.py` (due, skipped and paused runs), `schedules/tests/test_delivery.py` (each recipient's own access, claims and retries), `schedules/tests/test_sending_concurrency.py` (one run, one file, one notice), `reporting_analytics/deliveries/tests/test_endpoints.py` (the download checks access again)
 
 ## Context
 

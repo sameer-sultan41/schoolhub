@@ -3,7 +3,7 @@
 > **Agent Context** — Load this block first.
 > **Summary:** Configurable reports and dashboards across every operational area (scope §18): student performance, attendance (student/teacher/staff), admissions, finance/fees, payroll, expenses, academic results, library, transport, inventory, parent engagement. Supports filters, charts, exports, scheduled reports, role-based visibility, and natural-language dashboard queries (`AI-RPT-01`). Owns almost no data — it reads other modules' entities under their permissions.
 > **Co-load with:** `../02-architecture/auth-and-rbac.md` · `../02-architecture/api-architecture.md` · `../05-database/entities/tenancy.md`
-> **Owns entities:** `saved_reports`, `report_schedules` *(recommendation — defined in [`../05-database/entities/tenancy.md`](../05-database/entities/tenancy.md))*
+> **Owns entities:** `saved_reports`, `report_schedules`, `report_schedule_runs`, `report_deliveries` *(defined in [`../05-database/entities/tenancy.md`](../05-database/entities/tenancy.md))*
 > **Depends on modules:** all data-producing modules (examinations, attendance, admissions, fees-finance, hr-leave, library, transport, inventory-assets, parent-portal, communication)
 
 ## 1. Purpose
@@ -41,10 +41,11 @@ Permissions follow the RBAC model in [`auth-and-rbac.md`](../02-architecture/aut
 | `reports.report.export` | Export report output (CSV/Excel/PDF) | `school_owner`, `school_admin`, `principal`, `accountant`, `hr_staff` |
 | `reports.dashboard.view` | View role dashboards | all staff roles |
 | `reports.saved-report.view` / `create` / `update` / `delete` | Manage saved report configurations | any role with `reports.report.run` (own + shared) |
-| `reports.report-schedule.view` / `create` / `update` / `delete` | Schedule recurring report delivery | `school_admin`, `school_owner`, `accountant`, `principal` |
+| `reports.report-schedule.view` / `create` / `update` / `delete` | Schedule recurring report delivery (own schedules) | `school_admin`, `school_owner`, `accountant`, `principal` |
+| `reports.report-schedule.oversee` | See and pause every schedule of the school | `school_owner`, `school_admin` |
 | `reports.nl-query.query` | Natural-language dashboard queries (`AI-RPT-01`) | staff roles, per tenant AI policy |
 
-Only `reports.report.run` and `reports.report.export` are registered so far. Each other key is registered in the change that adds its first route (§20).
+`reports.dashboard.view` and `reports.nl-query.query` are not registered yet. Each is registered in the change that adds its first route (§20).
 
 **Source-permission rule (locked):** every catalog report declares the source-module permission keys it requires (e.g. the fee-collection report requires `fees.invoice.view`). Holding `reports.report.run` alone grants nothing — visibility is the *intersection* of the report permission and the source permissions, and record-level scopes (`own`/`assigned`/`campus`) filter rows exactly as in the source module. Exports are additionally audited (RBAC §4).
 
@@ -78,8 +79,10 @@ flowchart TD
     D --> E[Export CSV/Excel/PDF<br/>202 + job if large]
     D --> F[Save as saved_report]
     F --> G[Create report_schedule<br/>frequency · format · recipients]
-    G --> H[Celery beat triggers job → render → deliver<br/>→ delivery status recorded]
-    H -- failure --> I[Retry w/ backoff → notify owner on final failure]
+    G --> H[Sweep every 15 min starts a run<br/>one delivery per recipient]
+    H -- owner lost access --> P[Pause → notify owner]
+    H --> J[Worker builds the file under<br/>the recipient's own access → notify them]
+    J -- temporary error --> I[Retry after 5, then 30 min<br/>→ notify owner on final failure]
 ```
 
 ### 7.2 Natural-language query (AI-RPT-01)
@@ -112,23 +115,27 @@ The AI **never generates raw SQL against tenant data**; it selects from the same
 ## 10. Outputs
 
 - Rendered report results (tabular JSON + chart series), export files (CSV/Excel/PDF) via signed URLs.
-- Scheduled deliveries (email attachments/links, in-app notifications) with delivery status.
+- Scheduled deliveries (a link by email and in-app, never an attachment) with delivery status.
 - Events emitted: `report.schedule.delivered`, `report.schedule.failed` (webhooks per api-architecture §2.6). Export actions written to `audit_logs`.
 
 ## 11. Validations
 
 - Filters validated against each report's whitelist; date ranges bounded (max range per report) to protect the database.
 - Saved report: name unique per owner; visibility ≥ role-shared requires the sharer to hold the report's source permissions at share time, and every viewer is re-checked at run time (no permission laundering through shared reports).
-- Schedules: valid frequency, tenant-timezone aware, recipients must be active tenant members; a schedule is auto-paused when its owner loses the required permissions or is deactivated.
+- Schedules: valid frequency, a time on the quarter hour in the school's timezone, at most 20 active ones per school and 50 recipients each. Recipients must be active staff or staff roles of the school, never students or guardians; a schedule is auto-paused when its owner loses the required permissions or is deactivated.
+- A scheduled run with more than 50 recipients, or whose filters the owner can no longer use, fails with a reason and sends nothing. A PDF over 2,000 rows fails without a retry.
 - A run is synchronous and cut off at 1,000 rows, with `truncated: true` and no totals (§16). Exports always run as a job, at most 3 unfinished ones per person and 10 per school (§20).
 
 ## 12. Notifications
 
 | Event | Recipients | Channels | Template ref |
 | ----- | ---------- | -------- | ------------ |
-| Scheduled report delivered | Schedule recipients | Email, in-app | `rpt-schedule-delivered` |
-| Scheduled report failed (final) | Schedule owner | In-app, email | `rpt-schedule-failed` |
-| Large export ready | Requesting user | In-app | `rpt-export-ready` |
+| Scheduled report delivered | The recipient | In-app, email | `reports.schedule-delivered` |
+| Scheduled run failed (once per run, final) | Schedule owner, or everyone with `reports.report-schedule.oversee` when the owner is not active | In-app, email | `reports.schedule-failed` |
+| Schedule paused by the system | Schedule owner, or everyone with `reports.report-schedule.oversee` when the owner is not active | In-app, email | `reports.schedule-paused` |
+| Large export ready (not built) | Requesting user | In-app | `rpt-export-ready` |
+
+Each notice carries a link: `/reports/deliveries/{id}` for a delivery, `/reports/schedules/{id}` for a schedule.
 
 Channels and delivery behavior follow [`notifications.md`](../02-architecture/notifications.md).
 
@@ -162,12 +169,14 @@ Cross-referenced to [`ai-features.md`](../04-ai/ai-features.md).
 
 ## 15. Database Entities
 
-This module owns **no domain tables** — it reads other modules' entities under their permissions. Owned configuration tables *(recommendation)*, tenant-scoped, defined in [`../05-database/entities/tenancy.md`](../05-database/entities/tenancy.md):
+This module owns **no domain tables** — it reads other modules' entities under their permissions. Owned tables, tenant-scoped, defined in [`../05-database/entities/tenancy.md`](../05-database/entities/tenancy.md):
 
 - `saved_reports` — named report + filter configurations with visibility.
 - `report_schedules` — recurring delivery definitions with status/next-run tracking.
+- `report_schedule_runs` — one row per due time of a schedule, at most one per local date.
+- `report_deliveries` — one row per recipient of a run.
 
-Report executions run as `background_jobs`; export files live in `files` (both in tenancy.md).
+Requested exports run as `background_jobs`; scheduled ones have their own two tables ([ADR-0053](../decisions/0053-report-registry-and-access-check.md)). Files live in `files`.
 
 ## 16. API Requirements
 
@@ -180,8 +189,13 @@ Every route needs the `module.reports` flag, which is off by default.
 - `POST /api/v1/reports/{key}:run` with `{filters, period, compare}` — always synchronous. Over 1,000 rows it returns the first 1,000 with `truncated: true` and no totals; a `202` with a file would hand an export to someone without the export right
 - `POST /api/v1/reports/{key}:export` with `{filters, period, format}` — always `202` + job (api-architecture §2.7). Accepts `Idempotency-Key`. A format the report does not offer is a 422, and too many unfinished exports are a 429 `too_many_exports`
 - `POST /api/v1/report-exports/{job_id}:download` — a short-lived signed link, only for the person who asked and only while they may still export the report. 404 for anyone else, 409 while the job has not succeeded
-- `GET/POST /api/v1/saved-reports` · `GET/PATCH/DELETE /api/v1/saved-reports/{id}`
-- `GET/POST /api/v1/report-schedules` · `PATCH/DELETE /api/v1/report-schedules/{id}` · `POST /api/v1/report-schedules/{id}:pause` / `:resume`
+- `GET/POST /api/v1/saved-reports` · `GET/PATCH/DELETE /api/v1/saved-reports/{id}` · `POST /api/v1/saved-reports/{id}:run` / `:copy`. Someone else's private report is a 404. `?mine=` splits own from shared
+- `GET /api/v1/saved-reports/role-options` — the staff roles a report can be shared with
+- `GET/POST /api/v1/report-schedules` · `GET/PATCH/DELETE /api/v1/report-schedules/{id}` · `POST /api/v1/report-schedules/{id}:pause` / `:resume`. A 21st active schedule is a 409 `schedule_limit_reached`
+- `GET /api/v1/report-schedules/{id}/runs` — past runs, each with the result for every recipient
+- `GET /api/v1/report-deliveries/{id}` — one scheduled report sent to the caller: its report, date, filters, status and `file` (`ready`, `none`, `expired` or `access_changed`). `config` is the body for `/reports/{key}:run`. 404 for anyone but the recipient
+- `POST /api/v1/report-deliveries/{id}:download` — a short-lived signed link, only for the recipient and only while they may still export the report. 403 `report_access_changed` when what they can reach is no longer what the file was made with. 404 for anyone else and once the file is deleted, 409 when it was sent without a file
+- `GET /api/v1/report-schedules/recipient-options?search=` — active staff and staff roles, at most 50 of each
 - `GET /api/v1/dashboards/{role-or-key}` — tile definitions + data references
 - `POST /api/v1/reports:query` — NL query (`AI-RPT-01`); response includes the resolved report key and applied filters for transparency.
 
@@ -202,7 +216,7 @@ Every route needs the `module.reports` flag, which is off by default.
 
 ## 19. Open Questions / Recommendations
 
-- `saved_reports`/`report_schedules` as owned tables, per-user dashboard arrangement, concurrent-run limits, and AI-RPT-03 are **recommendations** — confirm with client.
+- Per-user dashboard arrangement, concurrent-run limits, and AI-RPT-03 are **recommendations** — confirm with client.
 - A drag-and-drop custom report *builder* (arbitrary fields/joins) is deliberately out of initial scope; the parameterized catalog + NL queries cover the need with far less security surface *(recommendation)*.
 - Whether a read replica is warranted for reporting load is a Phase-2 hosting decision ([`hosting-deployment.md`](../02-architecture/hosting-deployment.md)).
 
@@ -267,8 +281,47 @@ The HR reports need the attendance module on as well. `fees.collection-by-method
 - **Storage.** Files have the purpose `reports.export`, which the generic `/files` routes never serve.
 - **Audit.** `export` (the request), `export_succeeded` (the file, with its row count) and `export_download` each record the report key, format, filters and period.
 
-The download checks the person's keys, not whether their record scope became narrower after the file was made. Files are not deleted yet; that comes with the schedules.
+The download checks the person's keys, not whether their record scope became narrower after the file was made. A daily job deletes files 30 days after they were made (`REPORT_FILE_RETENTION_DAYS`); the download is then a 404.
+
+### Built: saved reports
+
+`apps/reporting_analytics/saved_reports/`.
+
+- **Configuration.** Checked when saved and again at each run, for the person asking. A filter the report no longer has, or a deleted or out-of-reach record, is a 422 that names the filter; the report never runs without it. A named period is stored as its name, so "last month" is always the month before the run.
+- **Who sees one.** The owner, and with `role` or `tenant` visibility the people it is shared with. No key or role opens someone else's private report. The list leaves out reports the person cannot run now; opening, running or copying a shared one without access is a 403. The rows are always those of the person running it.
+- **Sharing.** The owner must be able to run the report at that moment. They can still rename, stop sharing or delete it after losing access. A role must be a default role or one of the school's own, not a platform, student or guardian role.
+- **Copy.** A private report of the person's own, numbered when they already have the name. It is how someone schedules a report shared with them.
+- **Delete.** 409 while a schedule sends it, also a paused one. A deleted report frees its name.
+
+### Built: schedules
+
+`apps/reporting_analytics/schedules/` stores the schedules and works out when each runs next.
+
+- **Who can schedule.** The owner of the saved report, while they may export it in the chosen format. Only the owner can change, resume or delete a schedule. `reports.report-schedule.oversee` shows every schedule of the school, with the report's name but not its filters, and can pause one.
+- **`run_at`.** `time` on a quarter hour, plus `weekday` (0 is Monday) when weekly or `day` when monthly. Day 31 is the last day of a shorter month. `term_end` is the last day of each term; without a later term `next_run_at` is empty and the schedule stays active.
+- **Timezone.** Times are the school's local times. When the clocks skip the time, the run moves forward by what was skipped; when the time comes twice, the first one counts.
+- **One delivery per local date.** A new time after today's delivery starts the next day. A change of recipients or format leaves the next run as it is.
+- **Recipients.** People, roles or both, at most 50 people when saved (`REPORT_SCHEDULE_RECIPIENTS`). A role means whoever holds it when the schedule runs. A change of the list keeps people and roles already on it that can no longer be used, and refuses new ones; a run leaves them out.
+- **Limit.** 20 active schedules per school (`REPORT_SCHEDULES_PER_SCHOOL`), counted under the school's lock when creating and resuming.
+- **Period length.** Creating and resuming refuse a named period that is today longer than the report allows, such as `hr.lop` over a whole term. A term that is not in the calendar yet is let through, because it can be added before the run.
+- **Resume** checks the report, its filters and the format again, and starts at the next future time.
+- **Audit.** Rows for saved reports and schedules hold ids, states and the names of the changed fields (`audit.py`). They hold no person's name, report name or filter. The state before a change is the one read under the row's lock.
+
+### Built: sending scheduled reports
+
+`schedules/sweep.py` starts the runs, `schedules/delivery.py` makes and sends each recipient's copy, and `deliveries/` is what a notice opens.
+
+- **Sweep.** `sweep_report_schedules` runs every 15 minutes, one transaction per schedule. It starts one run for the latest due time, so an outage does not send every missed report. Nothing is started or sent for schools that are suspended or have `module.reports` off. A schedule whose row is locked at that moment waits for the next sweep. It also works out the next run again when the school changed its timezone or its terms.
+- **Runs that send nothing.** `skipped`: `module_off`, `no_recipients`. `failed`: `report_unavailable`, `filters_invalid`, `no_matching_term`, `too_many_recipients`, and `error` when starting the run broke unexpectedly; the schedule then moves on to its next time. A run whose deliveries ended is `succeeded`, or `failed` with `delivery_failed` when any of them failed.
+- **Own access.** Each file is built as its recipient, with the dates fixed from the due time. Without the export keys they get the notice and open the report on screen, up to 1,000 rows. `skipped`: `no_access`, `filter_out_of_reach`, `module_off`, `schedule_deleted`, `school_suspended`. A skipped recipient does not fail the run.
+- **Download.** The file holds what its recipient reached when it was made, so `scopes` stores their record scopes under the report's view and export keys. The download checks the keys and the filters again and refuses when the scopes are not the same, wider ones included. The delivery then shows `file` as `access_changed`, and the report still opens on screen with the rows they reach now. An `assigned` scope names no sections, so a change of someone's sections is not noticed.
+- **Once.** A worker claims a delivery for 30 minutes by adding an attempt (`REPORT_DELIVERY_CLAIM_SECONDS`), makes the file without a lock, and attaches it only while it still holds that attempt. A worker that lost its claim deletes its file. The status, the file and the notice are saved in one transaction.
+- **Retries.** After 5 and then 30 minutes (`REPORT_DELIVERY_RETRY_SECONDS`), sent by the next sweep. `failed`: `error`, `timed_out`, `worker_lost`, and at once `pdf_too_large`, `report_unavailable` and `filters_invalid`, which is a rule the report applies while it runs. A queued message expires a minute before the next sweep (`REPORT_SWEEP_MESSAGE_EXPIRES_SECONDS`), so a slow queue does not collect copies.
+- **Giving up.** A delivery still waiting more than 24 hours after its run was due (`REPORT_DELIVERY_MAX_AGE_SECONDS`) is `skipped` with `too_late`. This also happens while the school is suspended or has reporting off, so an old report does not arrive when it is back.
+- **Closing a run.** The last delivery to end closes it, under the run's lock, and the owner gets one notice when it failed.
+- **Pausing.** `owner_inactive` or `owner_lost_access`, when the owner may no longer export the report.
+- **Storage and audit.** Files have the purpose `reports.delivery` and are deleted with the exports' files. `export_succeeded`, `export_download` and `pause` are recorded.
 
 ### Not built yet
 
-The "large export ready" notice (§12), saved reports, schedules, home-page figures and the plain-language question. Their permission keys are not registered yet, so a role cannot be given them: `reports.dashboard.view`, `reports.saved-report.*`, `reports.report-schedule.*`, `reports.nl-query.query` and `reports.parent-engagement.*`. Each is registered with its first route.
+The "large export ready" notice (§12), the webhook events (§10), home-page figures and the plain-language question. These permission keys are not registered yet, so a role cannot be given them: `reports.dashboard.view`, `reports.nl-query.query` and `reports.parent-engagement.*`. Each is registered with its first route.

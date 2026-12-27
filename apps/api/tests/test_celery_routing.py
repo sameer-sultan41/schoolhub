@@ -120,6 +120,29 @@ class CeleryRoutingTests(SimpleTestCase):
         self.assertIn(task, app.tasks)
         self.assertEqual(routed_queue(task), "bulk")
 
+    def test_the_report_schedule_tasks_run_on_the_bulk_lane(self) -> None:
+        from django.conf import settings
+
+        app.loader.import_default_modules()
+        module = "apps.reporting_analytics.tasks"
+        for name in ("sweep_report_schedules", "deliver_report", "prune_report_files"):
+            with self.subTest(task=name):
+                self.assertIn(f"{module}.{name}", app.tasks)
+                self.assertEqual(routed_queue(f"{module}.{name}"), "bulk")
+
+        sweep = settings.CELERY_BEAT_SCHEDULE["sweep-report-schedules"]
+        self.assertEqual(sweep["task"], f"{module}.sweep_report_schedules")
+        self.assertEqual(sweep["schedule"].minute, {0, 15, 30, 45})
+        # A tick that waited for the next one is dropped.
+        self.assertLess(sweep["options"]["expires"], 15 * 60)
+        prune = settings.CELERY_BEAT_SCHEDULE["prune-report-files"]
+        self.assertEqual(prune["task"], f"{module}.prune_report_files")
+
+        # A worker is stopped before another may take its delivery.
+        limit = app.tasks[f"{module}.deliver_report"].time_limit
+        self.assertEqual(limit, 20 * 60)
+        self.assertLess(limit, settings.REPORT_DELIVERY_CLAIM_SECONDS)
+
     def test_every_platform_sweep_is_on_the_beat_schedule(self) -> None:
         from django.conf import settings
 

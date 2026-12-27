@@ -71,6 +71,8 @@ CLIENT_KNOWN_SERVER_CODES = {
     "finance_disabled",
     "no_matching_term",
     "too_many_exports",
+    "schedule_limit_reached",
+    "report_access_changed",
     "role_already_assigned",
     "own_last_role",
     "last_school_owner",
@@ -201,7 +203,9 @@ class ErrorCodeContractTests(APITestCase):
         )
         from apps.platform_admin.usage.limits import LimitBelowUsage
         from apps.reporting_analytics.catalog.periods import NoMatchingTerm
+        from apps.reporting_analytics.deliveries.access import ReportAccessChanged
         from apps.reporting_analytics.exports.services import TooManyExports
+        from apps.reporting_analytics.schedules.services import ScheduleLimitReached
         from core.ai.exceptions import AIQuotaExceeded, AIUnavailable
         from core.api.exceptions import (
             Conflict,
@@ -289,6 +293,10 @@ class ErrorCodeContractTests(APITestCase):
             NoMatchingTerm.default_code,
             # A report export past the limit of unfinished ones.
             TooManyExports.default_code,
+            # A report schedule made or resumed past the school's limit of active ones.
+            ScheduleLimitReached.default_code,
+            # A sent file whose recipient's access has changed since it was made.
+            ReportAccessChanged.default_code,
             # A staff member's roles (ADR-0061).
             RoleAlreadyAssigned.default_code,
             OwnLastRole.default_code,

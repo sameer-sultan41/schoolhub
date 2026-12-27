@@ -376,6 +376,19 @@ def copy_file(*, source: File, purpose: str, actor_id: uuid.UUID | None) -> File
         raise
 
 
+def delete_stored_file(*, tenant_id: uuid.UUID, file_id: uuid.UUID, storage_key: str) -> bool:
+    """Soft-delete a server-made file and delete its object; False when it was already deleted.
+
+    Both in one transaction: when storage refuses, the row stays alive and a later call retries.
+    """
+    with tenant_atomic(tenant_id):
+        now = timezone.now()
+        deleted = File.objects.alive().filter(pk=file_id).update(deleted_at=now, updated_at=now)
+        if deleted:
+            get_presigner().delete(storage_key=storage_key)
+    return bool(deleted)
+
+
 def discard_copies(storage_keys: list[str]) -> None:
     """Delete objects ``copy_file`` made for a caller whose transaction is rolling back.
 
