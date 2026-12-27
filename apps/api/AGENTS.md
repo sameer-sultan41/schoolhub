@@ -88,7 +88,7 @@ AGENTS.md:
 10. **Never grow a baseline to get green.** No new `# noqa` (or `# ruff: noqa`/`ignore[…]`/
     `disable[…]`) for a selected rule outside tests — the count per code may only fall, and
     blanket `# noqa` is banned. No new `KNOWN_VIOLATIONS` entry, no lowered coverage floor — fix
-    the code. The `lint-baselines` CI job fails on any of these (ADR-0014). Configuration is read only in `config/settings/` (ruff TID251).
+    the code. The "Lint baselines only shrink" CI step fails on any of these (ADR-0014). Configuration is read only in `config/settings/` (ruff TID251).
 
 ## Versions
 

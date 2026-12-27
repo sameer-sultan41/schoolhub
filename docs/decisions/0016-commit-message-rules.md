@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-09-26
-- **Enforced by:** `.githooks/commit-msg` → `.githooks/lib/check_commit_msg.py` (installed automatically by the root `package.json` `prepare` script on `pnpm install`), and the `commit-messages` job ("Commit messages follow the convention") in `repo-hygiene.yml`, which runs the same script over every commit in a PR, plus the script's own unit tests. The CI job is advisory until it is added to `main`'s required status checks.
+- **Enforced by:** `.githooks/commit-msg` → `.githooks/lib/check_commit_msg.py` (installed automatically by the root `package.json` `prepare` script on `pnpm install`), and the "Commit messages follow the convention" steps in `repo-hygiene.yml`, which runs the same script over every commit in a PR, plus the script's own unit tests. It blocks a merge through the required `repo-hygiene` check (ADR-0071).
 
 ## Context
 
@@ -43,4 +43,4 @@ caught) still needs a one-line cause, e.g. `Root cause: ESLint's no-floating-pro
 the new handler`. GitHub's default titles for accepted review suggestions (`Update x.py`,
 `Apply suggestions from code review`) fail the subject rule — retitle them `type(scope): …`
 when accepting. Humans can bypass the hook with `--no-verify`; CI still reports the PR red,
-and blocks the merge once the job is a required check.
+and blocks the merge through the required `repo-hygiene` check.

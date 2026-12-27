@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """CI check for ADR-0015: new or changed superpowers specs/plans carry a passing review.
 
-Run by the `plan-review-record` job in .github/workflows/repo-hygiene.yml as
+Run by the review-record step in .github/workflows/repo-hygiene.yml as
 `python3 .claude/hooks/check_review_records.py HEAD^1` (the base tip of the PR's synthetic
 merge commit, so no base branch needs fetching). It applies exactly the
 same rule as the ExitPlanMode gate by importing its `decide()` — one rule, two entry points —
@@ -36,7 +36,7 @@ def needs_review(path: str) -> bool:
 
 
 def changed_files(base: str) -> list[str]:
-    # check=True: a bad base ref must fail the job loudly, never look like "nothing changed".
+    # check=True: a bad base ref must fail the step loudly, never look like "nothing changed".
     result = subprocess.run(
         ["git", "diff", "--name-only", "--no-renames", "--diff-filter=AM", f"{base}...HEAD", "--", *PATHSPECS],
         check=True,

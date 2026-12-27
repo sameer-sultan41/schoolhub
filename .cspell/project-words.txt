@@ -477,3 +477,5 @@ austen
 recased
 tenantsettings
 dorny
+pathspecs
+sarif

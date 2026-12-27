@@ -70,7 +70,7 @@ extend-exclude = ["*/migrations/*"]
 # RUF100: no dead `noqa` comments. PGH004: no blanket `# noqa` (it silences every rule on the
 # line). BLE: no blind `except Exception`. TID251: the banned APIs below. Existing violations
 # carry a `# noqa: <code>` generated in CI (ADR-0014's ratchet: fix one, and RUF100 flags its
-# now-unused noqa; the lint-baselines job fails if any selected code's count grows).
+# now-unused noqa; the "Lint baselines only shrink" CI step fails if any selected code's count grows).
 select = [
     "E", "F", "I", "UP", "B", "DJ", "S", "C4", "RET", "SIM", "RUF100", "PGH004", "BLE", "TID251",
 ]

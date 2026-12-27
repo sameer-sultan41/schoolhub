@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-09-26
-- **Enforced by:** `.claude/hooks/plan_review_gate.py` (PreToolUse on `ExitPlanMode`, registered in `.claude/settings.json`, tested by the `plan-review-gate` job in `repo-hygiene.yml`), and `.claude/hooks/check_review_records.py` (the `plan-review-record` job, same rule via the gate's `decide()`) for spec/plan files dated 2026-09-26 or later. Both CI jobs are advisory until they are added to `main`'s required status checks.
+- **Enforced by:** `.claude/hooks/plan_review_gate.py` (PreToolUse on `ExitPlanMode`, registered in `.claude/settings.json`, tested by the "Plan-review gate tests" step in `repo-hygiene.yml`), and `.claude/hooks/check_review_records.py` (the "Specs and plans carry an independent review" step, same rule via the gate's `decide()`) for spec/plan files dated 2026-09-26 or later. Both block a merge through the required `repo-hygiene` check (ADR-0071).
 
 ## Context
 
@@ -48,7 +48,7 @@ denial says to re-run it here or ask the user to waive. That is a binding to
 still run the reviewer and then paste a different verdict. If the transcript is missing or
 unreadable the gate fails open, as it does for every other error.
 
-CI's `plan-review-record` job has no transcript, so for spec and plan files it checks presence
+CI's review-record step has no transcript, so for spec and plan files it checks presence
 only. What closes the remaining gap is the human step this record already requires: the user
 reads the verdict and findings before approving, and the `change-reviewer` later checks the diff
 against the plan. A cryptographic attestation (a signed reviewer output) was considered and
