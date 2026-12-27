@@ -258,6 +258,16 @@ class GuardianInvitationTests(PortalInvitationTestCase):
 
         self.assertEqual(queries(), baseline)
 
+    def test_no_read_lets_postgresql_compile_its_query(self) -> None:
+        self.allow(INVITE_KEY, GUARDIAN_VIEW)
+
+        for path in ("", "/summary", "/selection"):
+            with self.subTest(path=path), connection.cursor() as cursor:
+                cursor.execute("SET LOCAL jit = on")
+                self.data(path)
+                cursor.execute("SHOW jit")
+                self.assertEqual(cursor.fetchone(), ("off",))
+
 
 class ModuleOffTests(PortalInvitationTestCase):
     def test_module_off_is_403(self) -> None:

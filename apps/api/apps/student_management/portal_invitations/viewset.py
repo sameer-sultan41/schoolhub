@@ -26,6 +26,7 @@ from apps.student_management.portal_invitations.review import (
     SENDABLE,
     InviteProblem,
     InviteState,
+    disable_jit,
     opened_child_ids,
     review_version,
     with_invite_state,
@@ -70,6 +71,10 @@ class GuardianInvitationViewSet(TenantScopedViewSetMixin, viewsets.GenericViewSe
     scope_campus_field = GUARDIAN_SCOPE["campus_field"]
     scope_campus_allows_null = GUARDIAN_SCOPE["campus_allows_null"]
     http_method_names = ["get", "post", "head", "options"]
+
+    def initial(self, request: Request, *args: Any, **kwargs: Any) -> None:
+        super().initial(request, *args, **kwargs)
+        disable_jit()
 
     def get_queryset(self) -> QuerySet[Guardian]:
         # The campus scope joins children, so a guardian of two would come back twice.
