@@ -744,6 +744,7 @@ def generate_report_cards_task(self, *, tenant_id: str, job_id: str, actor_id: s
         Exam,
         ExamSubject,
         Marks,
+        ReportCard,
         ReportCardStatus,
         Result,
         ResultOutcome,
@@ -805,19 +806,15 @@ def generate_report_cards_task(self, *, tenant_id: str, job_id: str, actor_id: s
             ):
                 marks_by_student.setdefault(row["student_id"], []).append(row)
 
-            cards = [
-                services.upsert_report_card(
-                    exam=exam,
-                    result=result,
-                    summary=summaries.get(result.student_id),
-                    actor_id=uuid.UUID(actor_id),
-                )
-                for result in results
-            ]
+            cards = services.prepare_report_cards(
+                exam=exam, results=results, summaries=summaries, actor_id=uuid.UUID(actor_id)
+            )
             results_by_student = {result.student_id: result for result in results}
 
         total = len(cards) or 1
         for index, card in enumerate(cards, start=1):
+            # Counted only after the block commits, so it is bound before it.
+            saved = 0
             try:
                 with tenant_atomic(uuid.UUID(tenant_id)):
                     result = results_by_student[card.student_id]
@@ -841,11 +838,26 @@ def generate_report_cards_task(self, *, tenant_id: str, job_id: str, actor_id: s
                         data=render_pdf(document),
                         actor_id=uuid.UUID(actor_id),
                     )
-                    card.file = file
-                    card.status = ReportCardStatus.GENERATED
-                    card.updated_by = uuid.UUID(actor_id)
-                    card.save(update_fields=["file", "status", "updated_by", "updated_at"])
-                rendered += 1
+                    # Conditional, so a card another run rendered and someone published
+                    # meanwhile stays published (as in `render_admit_cards_task`).
+                    now = timezone.now()
+                    saved = (
+                        ReportCard.objects.alive()
+                        .filter(pk=card.pk)
+                        .exclude(status=ReportCardStatus.PUBLISHED)
+                        .update(
+                            file=file,
+                            status=ReportCardStatus.GENERATED,
+                            updated_by=uuid.UUID(actor_id),
+                            updated_at=now,
+                        )
+                    )
+                    if not saved:
+                        file.deleted_at = now
+                        file.save(update_fields=["deleted_at", "updated_at"])
+                        logger.info("report card %s was published mid-render; skipped", card.pk)
+                if saved:
+                    rendered += 1
             except Exception as exc:
                 # One card failing must not cost a whole cohort theirs. The card
                 # keeps `draft` with no file, so a re-run picks it up.
@@ -855,9 +867,12 @@ def generate_report_cards_task(self, *, tenant_id: str, job_id: str, actor_id: s
             if index % PROGRESS_EVERY == 0:
                 update_progress(job=job, progress=int(index / total * 100))
 
-        mark_succeeded(
-            job=job, result={"rendered": rendered, "failed": failed, "cards": len(cards)}
-        )
+        outcome = {"rendered": rendered, "failed": failed, "cards": len(cards)}
+        if failed and not rendered:
+            error = "None of the report cards could be rendered."
+            mark_failed(job=job, error=error, result=outcome)
+            return
+        mark_succeeded(job=job, result=outcome)
     except Exception as exc:  # noqa: BLE001
         mark_failed(job=job, error=str(exc))
 

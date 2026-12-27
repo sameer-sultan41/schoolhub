@@ -18,6 +18,10 @@ function holding(...keys: PermissionKey[]) {
 
 describe("report-cards-helper", () => {
   it("maps the query to params, leaving out what isn't set", () => {
+    expect(toReportCardQueryParams({ studentId: "s1", pageSize: 100 })).toEqual({
+      student_id: "s1",
+      page_size: 100,
+    });
     expect(toReportCardQueryParams({ examId: "e1", pageSize: 25, status: undefined })).toEqual({
       page_size: 25,
       exam_id: "e1",

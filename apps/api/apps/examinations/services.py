@@ -14,7 +14,7 @@ that ship their tables.
 from __future__ import annotations
 
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from decimal import Decimal
 from typing import TYPE_CHECKING, Any
@@ -2192,65 +2192,77 @@ def report_card_period(*, exam: Exam) -> tuple:
 
 
 @transaction.atomic
-def upsert_report_card(*, exam: Exam, result: Result, summary: dict | None, actor_id: uuid.UUID):
-    """One student's card row, versioned rather than duplicated.
+def prepare_report_cards(
+    *, exam: Exam, results: list[Result], summaries: Mapping, actor_id: uuid.UUID
+) -> list[ReportCard]:
+    """The unpublished card each result renders into, in `results`' order.
 
-    §6 asks for "regeneration versioning": a school that reissues a card after
-    fixing a remark needs the previous one to stop being current without the
-    record of it vanishing. So a regeneration bumps `version` and clears the
-    stale `file`, and the render job fills a new one in.
+    A student's **published card is never touched** (ADR-0070): the family keeps it until the
+    next version is published. A student with no unpublished card gets one, at the next version
+    and with the published card's remarks: they are the class teacher's and principal's own
+    words, and a marks correction has nothing to say about them. An unpublished card is reset,
+    keeping its version and remarks.
 
-    `summary` is nullable, and the signature says so: a student with no register
-    rows has no attendance figure, and the body already stores `None` for them —
-    the annotation had claimed otherwise.
+    `summaries` has no entry for a student with no register rows; the card stores `None`.
 
-    Remarks are **preserved** across a regeneration. They are a class teacher's
-    and a principal's own words, and a regeneration triggered by a marks
-    correction has nothing to say about them — losing them would make anyone
-    who had written remarks reluctant to regenerate at all.
+    The exam lock comes before any card is read, as in `publish_report_cards`, so a publish or
+    another generation that commits while this one waits is seen.
     """
-    existing = ReportCard.objects.alive().filter(exam=exam, student_id=result.student_id).first()
-    if existing is None:
-        return ReportCard.objects.create(
-            tenant=exam.tenant,
-            exam=exam,
-            student_id=result.student_id,
-            result=result,
-            attendance_summary=summary or None,
-            status=ReportCardStatus.DRAFT,
-            created_by=actor_id,
-            updated_by=actor_id,
-        )
+    lock_exam(exam)
+    published: dict[uuid.UUID, ReportCard] = {}
+    unpublished: dict[uuid.UUID, ReportCard] = {}
+    for card in ReportCard.objects.alive().filter(exam=exam):
+        by_student = published if card.status == ReportCardStatus.PUBLISHED else unpublished
+        by_student[card.student_id] = card
 
-    if existing.status == ReportCardStatus.PUBLISHED:
-        existing.version += 1
-    existing.result = result
-    existing.attendance_summary = summary or None
-    existing.file = None
-    existing.status = ReportCardStatus.DRAFT
-    existing.updated_by = actor_id
-    existing.save(
-        update_fields=[
-            "version",
-            "result",
-            "attendance_summary",
-            "file",
-            "status",
-            "updated_by",
-            "updated_at",
-        ]
+    now = timezone.now()
+    cards, to_create, to_update = [], [], []
+    for result in results:
+        summary = summaries.get(result.student_id) or None
+        card = unpublished.get(result.student_id)
+        if card is None:
+            current = published.get(result.student_id)
+            card = ReportCard(
+                tenant_id=exam.tenant_id,
+                exam=exam,
+                student_id=result.student_id,
+                result=result,
+                attendance_summary=summary,
+                version=current.version + 1 if current else 1,
+                class_teacher_remarks=current.class_teacher_remarks if current else None,
+                principal_remarks=current.principal_remarks if current else None,
+                created_by=actor_id,
+                updated_by=actor_id,
+            )
+            to_create.append(card)
+        else:
+            card.result = result
+            card.attendance_summary = summary
+            card.file = None
+            card.status = ReportCardStatus.DRAFT
+            card.updated_by = actor_id
+            card.updated_at = now
+            to_update.append(card)
+        cards.append(card)
+
+    ReportCard.objects.bulk_create(to_create, batch_size=500)
+    ReportCard.objects.bulk_update(
+        to_update,
+        ["result", "attendance_summary", "file", "status", "updated_by", "updated_at"],
+        batch_size=500,
     )
-    return existing
+    return cards
 
 
 @transaction.atomic
 def publish_report_cards(*, exam: Exam, actor_id: uuid.UUID) -> dict:
-    """§5.7 — release generated cards to the portals.
+    """§5.7 — release generated cards to the portals, each replacing the one before it.
 
     Only cards that have a rendered file. A `draft` card with no document is a
     row waiting on the render job, and publishing it would put a link in a
     parent's portal that resolves to nothing.
     """
+    lock_exam(exam)
     ready = list(
         ReportCard.objects.alive()
         .select_for_update()
@@ -2263,11 +2275,20 @@ def publish_report_cards(*, exam: Exam, actor_id: uuid.UUID) -> dict:
         )
 
     now = timezone.now()
+    # First, because a student may have only one published card at any moment.
+    ReportCard.objects.alive().filter(
+        exam=exam,
+        status=ReportCardStatus.PUBLISHED,
+        student_id__in=[card.student_id for card in ready],
+    ).update(deleted_at=now, updated_by=actor_id, updated_at=now)
     for card in ready:
         card.status = ReportCardStatus.PUBLISHED
         card.published_at = now
         card.updated_by = actor_id
-    ReportCard.objects.bulk_update(ready, ["status", "published_at", "updated_by"], batch_size=500)
+        card.updated_at = now
+    ReportCard.objects.bulk_update(
+        ready, ["status", "published_at", "updated_by", "updated_at"], batch_size=500
+    )
     # Same reasoning as `publish_exam_results`: the caller notifies on what
     # moved, and only this function knows that under the lock.
     return {"published": len(ready), "published_ids": [str(card.pk) for card in ready]}

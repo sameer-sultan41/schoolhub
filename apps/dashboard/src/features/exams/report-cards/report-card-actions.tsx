@@ -80,8 +80,8 @@ export function ReportCardActions({ exam }: { exam: ExamRecord }) {
   const onEnded = useCallback(
     (job: BackgroundJobRecord) => {
       const failed = failedRenderCount(job.result);
-      if (job.status === "succeeded" && failed > 0) {
-        // A partial render: some cards are ready, the rest stay drafts until a re-run.
+      if (failed > 0) {
+        // Some cards, or none (a failed job), are ready; the rest stay drafts until a re-run.
         toast.warning(
           t("reportCards.generate.partial", { rendered: renderedCount(job.result) ?? 0, failed }),
         );
@@ -93,7 +93,8 @@ export function ReportCardActions({ exam }: { exam: ExamRecord }) {
             : t("reportCards.generate.done", { count }),
         );
       } else {
-        toast.error(job.error ?? t("reportCards.generate.jobFailed"));
+        // `job.error` is the server's own English text, so it is never shown (L153).
+        toast.error(t("reportCards.generate.jobFailed"));
       }
     },
     [t],
