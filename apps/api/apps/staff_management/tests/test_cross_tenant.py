@@ -107,6 +107,22 @@ class CrossTenantAccessTests(APITestCase):
         self.assertIn(str(self.own["staff"].pk), returned)
         self.assertNotIn(str(self.foreign["staff"].pk), returned)
 
+    def test_another_tenants_designation_is_never_listed(self) -> None:
+        for query in ("", "?is_active=true"):
+            with self.subTest(query):
+                response = self.client.get(f"/api/v1/designations{query}")
+
+                returned = {row["id"] for row in response.json()["data"]}
+                self.assertIn(str(self.own["_designation"].pk), returned)
+                self.assertNotIn(str(self.foreign["_designation"].pk), returned)
+
+    def test_another_tenants_designation_is_404(self) -> None:
+        url = f"/api/v1/designations/{self.foreign['_designation'].pk}"
+        for method in ("get", "patch", "delete"):
+            with self.subTest(method):
+                response = getattr(self.client, method)(url, {"name": "Hijacked"}, format="json")
+                self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
     def test_the_same_routes_succeed_for_the_callers_own_records(self) -> None:
         """Positive control: the 404s above are isolation, not a broken route table."""
         response = self.client.get(f"/api/v1/staff/{self.own['staff'].pk}")
@@ -261,6 +277,26 @@ class CrossTenantAccessTests(APITestCase):
             format="json",
         )
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+    def test_downloading_another_tenants_records_is_404(self) -> None:
+        with tenant_context(self.tenant_b.id):
+            document = StaffDocumentFactory(
+                tenant=self.tenant_b,
+                staff=self.foreign["staff"],
+                file=FileFactory(tenant=self.tenant_b, purpose="staff.document"),
+            )
+            qualification = StaffQualificationFactory(
+                tenant=self.tenant_b,
+                staff=self.foreign["staff"],
+                document_file=FileFactory(tenant=self.tenant_b, purpose="staff.qualification"),
+            )
+        for path in (
+            f"staff-documents/{document.pk}",
+            f"staff-qualifications/{qualification.pk}",
+        ):
+            with self.subTest(path):
+                response = self.client.post(f"/api/v1/{path}:download")
+                self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
 
     def test_verifying_another_tenants_document_is_404(self) -> None:
         with tenant_context(self.tenant_b.id):

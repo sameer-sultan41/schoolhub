@@ -90,6 +90,7 @@ test.describe("students bulk operations", () => {
               { status: "succeeded", progress: 100, result: { result_file_id: "file-students" } },
             ],
           },
+          downloadRoute: "student-exports",
           files: [{ id: "file-students", downloadUrl: fileUrl }],
         }),
       );
@@ -267,6 +268,7 @@ test.describe("students bulk operations", () => {
               },
             ],
           },
+          downloadRoute: "id-card-batches",
           files: [{ id: "file-id-cards", downloadUrl: fileUrl }],
         }),
       );

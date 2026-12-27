@@ -102,7 +102,17 @@ class PromotionDecisionSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError(
                 {"to_class_id": "A graduating student has no target class."}
             )
-        if decision and decision != PromotionDecision.GRADUATED and to_class is None:
+        # `undecided` is only ever a proposal: a row may stay it, never return to it.
+        if attrs.get("decision") == PromotionDecision.UNDECIDED and (
+            getattr(self.instance, "decision", None) != PromotionDecision.UNDECIDED
+        ):
+            raise serializers.ValidationError({"decision": "Choose a decision for this student."})
+        if decision == PromotionDecision.UNDECIDED:
+            if to_class is not None:
+                raise serializers.ValidationError(
+                    {"decision": "Choose a decision before the target class."}
+                )
+        elif decision and decision != PromotionDecision.GRADUATED and to_class is None:
             raise serializers.ValidationError(
                 {"to_class_id": "A target class is required unless the student is graduating."}
             )

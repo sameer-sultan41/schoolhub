@@ -4,8 +4,9 @@ from __future__ import annotations
 
 from rest_framework import viewsets
 
+from apps.staff_management.designations.filters import DesignationFilterSet
 from apps.staff_management.designations.serializers import DesignationSerializer
-from apps.staff_management.designations.services import assert_designation_deactivatable
+from apps.staff_management.designations.services import assert_designation_deletable
 from apps.staff_management.models import Designation
 from apps.staff_management.views import _StaffModuleViewSetMixin
 from core.api.pagination import PageNumberPagination
@@ -19,6 +20,7 @@ class DesignationViewSet(_StaffModuleViewSetMixin, viewsets.ModelViewSet):
     scope_campus_field = None
     queryset = Designation.objects
     serializer_class = DesignationSerializer
+    filterset_class = DesignationFilterSet
     search_fields = ["name", "code"]
     # Page numbers, not a cursor: this list is bounded by one school's size and a
     # reader navigates it by position. api-architecture.md §2.4.
@@ -47,5 +49,5 @@ class DesignationViewSet(_StaffModuleViewSetMixin, viewsets.ModelViewSet):
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
 
     def perform_destroy(self, instance) -> None:
-        assert_designation_deactivatable(designation=instance)
+        assert_designation_deletable(designation=instance)
         super().perform_destroy(instance)

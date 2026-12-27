@@ -26,6 +26,13 @@ export const COMMUNICATION_SECTIONS = [
     permission: "communication.notice.view",
   },
   {
+    // After Notices, so an approver still lands on the queue.
+    href: Paths.COMMUNICATION_MY_NOTICES,
+    labelKey: "nav.myNotices",
+    menuTitle: "My notices",
+    permission: "communication.received-notice.view",
+  },
+  {
     href: Paths.COMMUNICATION_BROADCAST,
     labelKey: "nav.broadcast",
     menuTitle: "Broadcast",

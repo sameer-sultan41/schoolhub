@@ -42,6 +42,7 @@ export const Paths = {
   SCHOOL_CLASSES: "/school/classes",
   SCHOOL_SUBJECTS: "/school/subjects",
   SCHOOL_DEPARTMENTS: "/school/departments",
+  SCHOOL_DESIGNATIONS: "/school/designations",
   SCHOOL_HOUSES: "/school/houses",
   SCHOOL_CALENDAR: "/school/calendar",
   ACADEMICS: "/academics",
@@ -119,6 +120,8 @@ export const Paths = {
   COMMUNICATION_MESSAGES: "/communication/messages",
   COMMUNICATION_ANNOUNCEMENTS: "/communication/announcements",
   COMMUNICATION_NOTICES: "/communication/notices",
+  COMMUNICATION_MY_NOTICES: "/communication/my-notices",
+  COMMUNICATION_MY_NOTICE: (noticeId: string) => `/communication/my-notices/${noticeId}`,
   COMMUNICATION_OVERSIGHT: "/communication/oversight",
   COMMUNICATION_BROADCAST: "/communication/broadcast",
   COMMUNICATION_DELIVERY: "/communication/delivery-logs",
@@ -164,6 +167,10 @@ export const Paths = {
   EXAMS_GRADING_SCALES: "/exams/grading-scales",
   EXAMS_REPORTS: "/exams/reports",
   EXAMS_QUESTION_BANKS: "/exams/question-banks",
+  /** The report catalog; one report runs at `/reports/{key}` (`reportPath`). */
+  REPORTS: "/reports",
+  REPORTS_SAVED: "/reports/saved",
+  REPORTS_SCHEDULES: "/reports/schedules",
   LIBRARY: "/library",
   LIBRARY_CATALOGUE: "/library/catalogue",
   LIBRARY_DESK: "/library/desk",
@@ -230,6 +237,13 @@ export const examPath = (examId: string) => `${Paths.EXAMS}/${examId}`;
 
 /** One question bank's page, under the banks list. */
 export const questionBankPath = (bankId: string) => `${Paths.EXAMS_QUESTION_BANKS}/${bankId}`;
+
+/** One report of the catalog, by its key (`fees.collection-by-day`). */
+export const reportPath = (key: string) => `${Paths.REPORTS}/${encodeURIComponent(key)}`;
+
+/** One report schedule's page; the API's notices link here too. */
+export const reportSchedulePath = (scheduleId: string) =>
+  `${Paths.REPORTS_SCHEDULES}/${scheduleId}`;
 
 /** One stock audit's page, under the audits list. */
 export const libraryStockAuditPath = (auditId: string) =>

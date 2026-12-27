@@ -23,6 +23,13 @@ export const DEPARTMENT_KEYS: StructureKeys = {
   delete: "school.department.delete",
 };
 
+/** Registered by the staff module (`apps/staff_management/permissions.py`). */
+export const DESIGNATION_KEYS: StructureKeys = {
+  create: "staff.designation.create",
+  update: "staff.designation.update",
+  delete: "staff.designation.delete",
+};
+
 export const HOUSE_KEYS: StructureKeys = {
   create: "school.house.create",
   update: "school.house.update",

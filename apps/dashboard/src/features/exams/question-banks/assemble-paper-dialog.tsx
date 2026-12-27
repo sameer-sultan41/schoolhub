@@ -82,6 +82,7 @@ export function usePaperDownload(): PaperDownload {
   const job = useJobFileDownload<PaperJob>({
     module: PAPER_JOB_MODULE,
     start: ({ jobId }) => Promise.resolve({ jobId }),
+    fetchDownloadUrl: ({ jobId }) => Services.questionBanks.fetchPaperUrl(jobId),
     filename: ({ title }) => paperFilename(title),
     messages: {
       startFailed: tCommon("submitFailed"),
@@ -110,7 +111,7 @@ export function usePaperDownload(): PaperDownload {
  * each a topic, difficulty, count and marks. The server checks the blueprint first and names
  * every section it cannot fill, which this lists under the form; otherwise it answers `202` with
  * a job, which `paper` (`usePaperDownload`, held by `BankHeader`) polls and whose
- * `result_file_id` it downloads. Papers are not kept in a list, so the dialog says to save the
+ * file it downloads. Papers are not kept in a list, so the dialog says to save the
  * file when it arrives; Assemble is held while the job runs, and closing the dialog does not lose
  * the paper, since the job lives on the page.
  *

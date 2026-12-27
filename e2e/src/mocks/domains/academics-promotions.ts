@@ -19,6 +19,9 @@ export interface PromotionBatch extends Omit<ApiSchemas["PromotionBatchDetail"],
   decisions: PromotionDecision[];
 }
 
+/** One thing a school year still has unfinished, as the readiness read lists it. */
+export type UnfinishedWork = ApiSchemas["UnfinishedWork"];
+
 /** A finished `promotion.execute` job's `result`: a type alias, so a valid `JobStub` result. */
 export type PromotionExecutionReport = {
   enrolled: { student_id: string }[];
@@ -151,6 +154,9 @@ export interface AcademicsPromotionsOptions {
   /** The viewer prepared every batch, so `:approve` answers the segregation-of-duties 422. A
    * spec for an approver who is someone else leaves it off. */
   approverIsPreparer?: boolean;
+  /** What the source year still has unfinished: `:execute` answers `422` until it is
+   * acknowledged. Nothing by default. */
+  unfinished?: UnfinishedWork[];
 }
 
 interface CreateBody {
@@ -189,10 +195,11 @@ const TRAIL_AT = "2026-09-02T09:00:00Z";
 /**
  * `/student-promotions`: list, create, detail, the decision PATCH and the colon-actions
  * (`:execute` answers `202` with a job: give `jobsModule` `promotionExecuteJob(report)`).
- * Stateful, `409` for the wrong status; models submit's §11 override-reason refusal and
- * `:approve`'s segregation-of-duties refusal (`approverIsPreparer`). `:execute` flips the batch
- * to `executed` at queue time though the real one changes when the worker finishes: the screen
- * only reloads it when the job ends, so it cannot tell. Sessions, classes and sections stay in
+ * Stateful, `409` for the wrong status; models submit's §11 override-reason refusal, `:execute`'s
+ * refusal over unacknowledged `unfinished` work and `:approve`'s segregation-of-duties refusal
+ * (`approverIsPreparer`). `:execute` flips the batch to `executed` at queue time though the real
+ * one changes when the worker finishes: the screen only reloads it when the job ends, so it
+ * cannot tell. Sessions, classes and sections stay in
  * `schoolOrganizationModule`; a spec passes the same lists to both.
  */
 export function academicsPromotionsModule(options: AcademicsPromotionsOptions = {}): MockModule {
@@ -202,6 +209,7 @@ export function academicsPromotionsModule(options: AcademicsPromotionsOptions = 
     const sessions = options.sessions ?? [];
     const classes = options.classes ?? [];
     const sections = options.sections ?? [];
+    const unfinished = options.unfinished ?? [];
 
     api.get("/student-promotions", (request) => {
       const rows = filterAndOrder(batches, request.searchParams).map(toListRow);
@@ -211,6 +219,11 @@ export function academicsPromotionsModule(options: AcademicsPromotionsOptions = 
     api.get("/student-promotions/:batchId", (request) => {
       const match = batches.find((batch) => batch.batch_id === request.params["batchId"]);
       return match ? ok(match) : fail(404, "No such promotion batch.");
+    });
+
+    api.get("/student-promotions/:batchId/execute-readiness", (request) => {
+      const known = batches.some((batch) => batch.batch_id === request.params["batchId"]);
+      return known ? ok({ unfinished }) : fail(404, "No such promotion batch.");
     });
 
     api.post("/student-promotions", (request) => {
@@ -291,6 +304,10 @@ export function academicsPromotionsModule(options: AcademicsPromotionsOptions = 
       if (action === "execute") {
         if (batch.status !== "approved") {
           return fail(409, "Only an approved batch can be executed.");
+        }
+        const body = request.json() as ApiSchemas["AcknowledgeUnfinished"] | null;
+        if (unfinished.length > 0 && !body?.acknowledge_unfinished) {
+          return refusal("acknowledge_unfinished", "This school year still has unfinished work.");
         }
         moveTo(batch, "executed");
         return ok({ job_id: PROMOTION_EXECUTE_JOB_ID, status: "queued" as const }, { status: 202 });

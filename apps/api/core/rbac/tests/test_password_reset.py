@@ -16,6 +16,7 @@ from core.rbac.models import User
 from core.rbac.tests.link_helpers import LINK_SETTINGS, emailed_link
 
 RESET_URL = "/api/v1/auth/password-reset"
+LOGIN_URL = "/api/v1/auth/login"
 CONFIRM_URL = "/api/v1/auth/password-reset:confirm"
 OLD_PASSWORD = "the-old-password-12345"
 NEW_PASSWORD = "a-brand-new-passphrase-42"
@@ -124,6 +125,16 @@ class PasswordResetTests(APITestCase):
         self.assert_invalid_link(self.confirm(fragment, new_password="yet-another-passphrase-9"))
         self.user.refresh_from_db()
         self.assertTrue(self.user.check_password(NEW_PASSWORD))
+
+    def test_a_sign_in_ends_an_unused_link(self) -> None:
+        fragment = self.reset_link()
+        body = {"identifier": self.user.email, "password": OLD_PASSWORD}
+        signed_in = self.client.post(LOGIN_URL, body, format="json")
+        self.assertEqual(signed_in.status_code, status.HTTP_200_OK, signed_in.data)
+
+        self.assert_invalid_link(self.confirm(fragment))
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password(OLD_PASSWORD))
 
     def test_reset_confirm_at_another_school_is_400(self) -> None:
         fragment = self.reset_link()

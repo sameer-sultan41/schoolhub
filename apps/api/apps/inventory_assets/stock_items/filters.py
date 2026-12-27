@@ -7,7 +7,7 @@ from django.db.models import F, Q
 
 from apps.inventory_assets.models import StockItem
 
-_BELOW_REORDER = Q(current_quantity__lte=F("reorder_level"))
+BELOW_REORDER = Q(current_quantity__lte=F("reorder_level"))
 
 
 class StockItemFilterSet(django_filters.FilterSet):
@@ -22,4 +22,4 @@ class StockItemFilterSet(django_filters.FilterSet):
         fields = {"status": ["exact"]}
 
     def filter_below_reorder(self, queryset, name, value):
-        return queryset.filter(_BELOW_REORDER if value else ~_BELOW_REORDER)
+        return queryset.filter(BELOW_REORDER if value else ~BELOW_REORDER)

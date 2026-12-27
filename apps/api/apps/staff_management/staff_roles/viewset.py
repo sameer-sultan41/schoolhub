@@ -83,7 +83,6 @@ class StaffRoleViewSet(
     ordering_fields = ["created_at"]
     ordering = ["created_at", "id"]
     scope_campus_field = None
-    own_row_in_reach = False
     required_feature = "module.staff"
     required_permission = "staff.staff.update"
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]

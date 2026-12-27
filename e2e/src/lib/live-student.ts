@@ -9,10 +9,11 @@ interface Identified {
   id: string;
 }
 
-/** The part of the created `Student` a spec reads back: its id and its name. */
+/** The part of the created `Student` a spec reads back. */
 export interface CreatedStudent extends Identified {
   first_name: string;
   last_name: string;
+  admission_number: string;
 }
 
 /**

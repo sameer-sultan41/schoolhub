@@ -55,8 +55,8 @@ caught were fixed in the same pass: `sidebar.tsx`'s root and the mobile `SheetBo
 search and apps panels, the user menu's links to pages that don't exist, the vendor footer, the
 home page's date picker and the sample images are gone. The header now has a bell with the
 viewer's real unread count (`/notifications`), the user menu links to `/account` (change
-password), and unknown addresses get a not-found page. The sidebar entries with no page behind
-them (`menu-config.ts`) are still to be removed.
+password), and unknown addresses get a not-found page. The sidebar lists only
+entries with a page behind them, and `menu-config.test.ts` fails on one without.
 
 ## Decisions
 

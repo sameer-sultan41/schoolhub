@@ -227,6 +227,28 @@ def slot_version_window(on_date: date | None):
     )
 
 
+def lesson_keys(
+    *, session: AcademicSession, section_ids: Collection[uuid.UUID], on_date: date
+) -> set[tuple[uuid.UUID, uuid.UUID]]:
+    """The (section id, period id) of each lesson these sections have on `on_date`, breaks left out.
+
+    For a caller that only counts them. Substitutions are not read: they change who teaches a
+    lesson, never whether there is one.
+    """
+    return set(
+        TimetableSlot.objects.alive()
+        .filter(
+            slot_version_window(on_date),
+            academic_session=session,
+            section_id__in=section_ids,
+            status=SlotStatus.PUBLISHED,
+            day_of_week=on_date.weekday(),
+            period__is_break=False,
+        )
+        .values_list("section_id", "period_id")
+    )
+
+
 def effective_slots_for(*, session: AcademicSession, section_ids: list, on_date: date | None):
     """Published slots, with confirmed substitutions applied for `on_date`.
 

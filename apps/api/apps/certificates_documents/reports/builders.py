@@ -116,20 +116,23 @@ def issuance_rows(filters: ReportFilters, reader: Reader, limit: int | None) -> 
     ]
 
 
+def pending_documents(user: User, tenant: Tenant) -> QuerySet[GeneratedDocument]:
+    """Documents waiting for approval that ``user`` may view or decide."""
+    pending = GeneratedDocument.objects.alive().filter(status=DocumentStatus.PENDING_APPROVAL)
+    return visible_documents(
+        user, pending.values_list("pk", flat=True), directory=ApproverDirectory(tenant.pk)
+    )
+
+
 def pending_ageing_rows(filters: ReportFilters, reader: Reader, limit: int | None) -> list[Row]:
     """Documents waiting for approval that the reader may view or decide, longest waiting first."""
-    pending = GeneratedDocument.objects.alive().filter(status=DocumentStatus.PENDING_APPROVAL)
     first_step = (
         CertificateApproval.objects.alive()
         .filter(generated_document=OuterRef("pk"))
         .order_by("created_at")
     )
     documents = (
-        visible_documents(
-            reader.user,
-            pending.values_list("pk", flat=True),
-            directory=ApproverDirectory(reader.tenant.pk),
-        )
+        pending_documents(reader.user, reader.tenant)
         .annotate(submitted_at=Subquery(first_step.values("created_at")[:1]))
         .select_related("document_template", "student", "staff")
         .prefetch_related(alive_approvals())

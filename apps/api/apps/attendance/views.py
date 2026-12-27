@@ -55,7 +55,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.attendance import register as attendance_register
-from apps.attendance import services
+from apps.attendance import services, uploads
 from apps.attendance.filters import (
     AttendanceCorrectionFilterSet,
     LeaveRequestFilterSet,
@@ -101,6 +101,7 @@ from core.api.viewsets import ActionResponse, TenantScopedViewSetMixin
 from core.audit.services import record_audit
 from core.files.serializers import AttachmentDownloadSerializer
 from core.idempotency.services import replay_or_execute
+from core.jobs.downloads import JobFileDownloadViewSet
 from core.rbac.models import RecordScope
 from core.rbac.permissions import (
     AnyOf,
@@ -117,6 +118,7 @@ if TYPE_CHECKING:
     from rest_framework.request import Request
 
 FEATURE = "module.attendance"
+REPORT_EXPORT_JOB = "attendance.report-export"
 
 STAFF_PERMISSIONS = [
     IsAuthenticated,
@@ -1078,7 +1080,7 @@ class AttendanceReportView(TenantScopedViewSetMixin, APIView):
         threshold = params.get("threshold")
         job = create_job(
             tenant_id=request.tenant.pk,
-            job_type="attendance.report-export",
+            job_type=REPORT_EXPORT_JOB,
             payload={
                 "kind": params["kind"],
                 "start_date": params["start_date"].isoformat(),
@@ -1101,6 +1103,20 @@ class AttendanceReportView(TenantScopedViewSetMixin, APIView):
         enqueue_job(job=job, task=export_attendance_report_task)
         record_audit(request, "export", job)
         return ActionResponse.accepted(str(job.pk), message=f"Report queued: {reason}.")
+
+
+class AttendanceReportDownloadViewSet(JobFileDownloadViewSet):
+    """`POST /attendance-report-exports/{job_id}:download`.
+
+    Under the view key: a read too large to return inline queues the same job as an export.
+    """
+
+    permission_classes = STAFF_PERMISSIONS
+    job_type = REPORT_EXPORT_JOB
+    file_purpose = uploads.REPORT_EXPORT.key
+    required_feature = FEATURE
+    required_permission = "attendance.report.view"
+    required_permission_map = {"download": "attendance.report.view"}
 
 
 class AttendanceSettingsView(TenantScopedViewSetMixin, APIView):
@@ -1188,7 +1204,6 @@ class AttendanceImportViewSet(TenantScopedViewSetMixin, viewsets.GenericViewSet)
     def create(self, request: Request, *args, **kwargs) -> Response:
         import base64
 
-        from apps.attendance import uploads
         from apps.attendance.tasks import import_attendance_task
         from core.jobs.services import create_job, enqueue_job
 

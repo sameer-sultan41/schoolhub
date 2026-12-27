@@ -167,12 +167,17 @@ class StaffSerializer(serializers.ModelSerializer):
         return value
 
     def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
-        department = attrs.get("department", getattr(self.instance, "department", None))
-        designation = attrs.get("designation", getattr(self.instance, "designation", None))
+        # Only a new one must be active: someone may hold one that was deactivated later, and an
+        # edit re-sends it unchanged (lesson L18).
+        department, designation = attrs.get("department"), attrs.get("designation")
         tenant = self.context["request"].tenant
-        if department is not None:
+        if department is not None and department.pk != getattr(
+            self.instance, "department_id", None
+        ):
             assert_department_active(department=department, tenant_id=tenant.pk)
-        if designation is not None:
+        if designation is not None and designation.pk != getattr(
+            self.instance, "designation_id", None
+        ):
             assert_designation_active(designation=designation, tenant_id=tenant.pk)
         reports_to = attrs.get("reports_to", getattr(self.instance, "reports_to", None))
         if reports_to is not None:

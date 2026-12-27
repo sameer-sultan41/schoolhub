@@ -28,7 +28,7 @@ export const deleteQuestion = mocked(Services.questionBanks.deleteQuestion);
 export const approveQuestion = mocked(Services.questionBanks.approveQuestion);
 export const assemblePaper = mocked(Services.questionBanks.assemblePaper);
 export const fetchJob = mocked(Services.jobs.fetchJob);
-export const fetchFileDownloadUrl = mocked(Services.jobs.fetchFileDownloadUrl);
+export const fetchPaperUrl = mocked(Services.questionBanks.fetchPaperUrl);
 export const fetchSubjects = mocked(Services.schoolOrganization.fetchSubjects);
 export const fetchClasses = mocked(Services.schoolOrganization.fetchClasses);
 

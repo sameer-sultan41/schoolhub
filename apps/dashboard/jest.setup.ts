@@ -83,12 +83,14 @@ if (typeof window !== "undefined") {
   };
 
   window.HTMLElement.prototype.getBoundingClientRect = function getBoundingClientRect() {
+    // Recharts takes the legend's height off the plot's: one as tall as the chart leaves no marks.
+    const height = this.classList.contains("recharts-legend-wrapper") ? 24 : 320;
     return {
       width: 640,
-      height: 320,
+      height,
       top: 0,
       left: 0,
-      bottom: 320,
+      bottom: height,
       right: 640,
       x: 0,
       y: 0,

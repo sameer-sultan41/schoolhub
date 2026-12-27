@@ -3,9 +3,9 @@ import { CLASS_ID, PLANNED_SESSION_ID, SESSION_ID } from "@/test-fixtures/academ
 import {
   OVERRIDE_REASON_MAX,
   PROMOTION_CREATE_FIELDS,
-  PROMOTION_DECISION,
   PROMOTION_DECISION_FIELDS,
   PROMOTION_DECISIONS,
+  PROMOTION_DECISIONS_WITHOUT_TARGET,
   REMARKS_MAX,
 } from "../promotions-constant";
 import {
@@ -80,8 +80,9 @@ function decisionIssuesOf(values: unknown): Record<string, string> {
   return issues;
 }
 
-/** Every decision but graduating, which is the one that needs no class. */
-const MOVING_ON = PROMOTION_DECISIONS.filter((value) => value !== PROMOTION_DECISION.graduated);
+const MOVING_ON = PROMOTION_DECISIONS.filter(
+  (value) => !PROMOTION_DECISIONS_WITHOUT_TARGET.includes(value),
+);
 
 describe("createPromotionDecisionFormSchema", () => {
   it("accepts a promotion with a class, with or without a section and notes", () => {
@@ -90,10 +91,10 @@ describe("createPromotionDecisionFormSchema", () => {
     expect(decisionIssuesOf({ ...PROMOTING, remarks: "Late." })).toEqual({});
   });
 
-  it("accepts a graduate with no class or section", () => {
-    const graduate = { ...PROMOTING, decision: "graduated", to_class_id: "", to_section_id: "" };
+  it.each(["graduated", "undecided"])("accepts a %s student with no class or section", (value) => {
+    const student = { ...PROMOTING, decision: value, to_class_id: "", to_section_id: "" };
 
-    expect(decisionIssuesOf(graduate)).toEqual({});
+    expect(decisionIssuesOf(student)).toEqual({});
   });
 
   it.each(MOVING_ON)("asks for a class for a %s student, under the class", (decision) => {

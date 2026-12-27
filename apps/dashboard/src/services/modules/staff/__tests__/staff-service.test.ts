@@ -569,4 +569,17 @@ describe("StaffService", () => {
       );
     });
   });
+
+  it("triggerStaffExport names the export's own download route", async () => {
+    const { triggerStaffExport } = await import("../staff-service");
+    mockPost.mockResolvedValueOnce({ data: { job_id: "j1", status: "queued" } });
+    mockPost.mockResolvedValueOnce({ data: { download_url: "https://files.test/x" } });
+
+    const { jobId, fetchDownloadUrl } = await triggerStaffExport();
+    const url = await fetchDownloadUrl?.({ jobId, result: null });
+
+    expect(mockPost).toHaveBeenNthCalledWith(1, "/staff-exports");
+    expect(mockPost).toHaveBeenNthCalledWith(2, "/staff-exports/j1:download");
+    expect(url).toBe("https://files.test/x");
+  });
 });

@@ -117,7 +117,8 @@ def reverify_custom_domains() -> dict[str, int]:
 def recheck_active_custom_domains() -> dict[str, int]:
     """Daily: re-check active domains; three definite failures in a row lapse one to `failed`.
 
-    Visits only the schools holding a route (read from the platform-scope route table).
+    Visits only the schools holding a route (read from the platform-scope route table), suspended
+    ones too: the route is still served. Its IT admins hear once if the domain lapses.
     """
     from apps.website_cms.custom_domains.services import (
         recheck_tenant_active_domains,

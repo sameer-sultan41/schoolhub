@@ -10,8 +10,8 @@ import {
   structurePage,
 } from "@/services/modules/school-organization/__tests__/structure-fixtures";
 import { cursorPage } from "@/test-fixtures/list-screen";
-import type { OnboardingRecord } from "@/services";
-import { onboardingRecord } from "@/test-fixtures/onboarding";
+import type { OnboardingRecord, OnboardingStepKey } from "@/services";
+import { onboardingRecord, SKIPPABLE_STEP_KEYS } from "@/test-fixtures/onboarding";
 import { buildUser, renderWithClient, renderWithProviders, setUrl } from "@/test-utils";
 
 import { SetupWizard } from "../setup-wizard";
@@ -163,19 +163,44 @@ describe("setup wizard", () => {
     await screen.findByRole("button", { name: "Add campus" });
     expect(screen.queryByRole("button", { name: "Skip this step" })).not.toBeInTheDocument();
 
-    await user.click(stepButton("Import students"));
+    await user.click(stepButton("Students"));
     await user.click(await screen.findByRole("button", { name: "Skip this step" }));
 
     await waitFor(() => {
       expect(onboarding.updateOnboarding).toHaveBeenCalledWith({ skip: "students" });
     });
     expect(await screen.findByRole("button", { name: "Undo skip" })).toBeInTheDocument();
-    expect(stepButton("Import students")).toHaveTextContent("Skipped");
+    expect(stepButton("Students")).toHaveTextContent("Skipped");
     expect(screen.getByRole("link", { name: "Import students" })).toHaveAttribute(
       "href",
       "/students?import=1",
     );
+    // The import enrolls nobody, so the step links to the directory too.
+    expect(screen.getByRole("link", { name: "Open students" })).toHaveAttribute(
+      "href",
+      "/students",
+    );
   });
+
+  it.each<[OnboardingStepKey, PermissionKey, string, string]>([
+    ["curriculum", "academics.curriculum.create", "Open curriculum", "/academics/curriculum"],
+    ["grading_scale", "exams.grading-scale.create", "Open grading scales", "/exams/grading-scales"],
+    ["periods", "timetable.period.create", "Open periods", "/timetable/periods"],
+    ["fee_heads", "fees.fee-structure.create", "Open fee heads", "/fees/structures?tab=heads"],
+    ["leave_types", "hr.leave-type.create", "Open leave types", "/hr/leave-types"],
+    ["guardians", "students.guardian.create", "Open students", "/students"],
+  ])(
+    "links the optional %s step to its screen, for a holder of its key",
+    async (step, key, link, href) => {
+      mockFetchCurrentUser.mockResolvedValue(
+        buildUser(["school.settings.view", "school.settings.update", key]),
+      );
+      renderWizard(`/setup?step=${step}`);
+
+      expect(await screen.findByRole("link", { name: link })).toHaveAttribute("href", href);
+      expect(screen.getByRole("button", { name: "Skip this step" })).toBeInTheDocument();
+    },
+  );
 
   it("confirms the profile", async () => {
     serveChecklist(onboardingRecord(), onboardingRecord({ done: ["profile"] }));
@@ -221,7 +246,7 @@ describe("setup wizard", () => {
     onboarding.fetchOnboarding.mockResolvedValue(
       onboardingRecord({
         done: ["profile", "campuses", "academic_session", "classes", "subjects", "go_live"],
-        skipped: ["fee_structures", "staff_invites", "students"],
+        skipped: [...SKIPPABLE_STEP_KEYS],
         completedAt: "2026-11-16T10:00:00Z",
       }),
     );

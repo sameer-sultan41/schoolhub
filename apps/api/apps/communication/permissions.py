@@ -16,17 +16,18 @@ resolution — never invent a key the doc does not mention anywhere.
 `core/rbac/registry.py`'s `EXTRA_ACTIONS`; `oversee` is the one verb this module
 added there.
 
-Guardians and students browse notices through `communication.notice.view` (the
-parent portal's reading path: `GET /notices` returns only the published notices
-that reached them, in `PortalNoticeSerializer`'s shape) and still receive them in
-the `GET /notifications` inbox (`core.notifications`). Announcement browsing stays
-deferred. `communication.thread.*` and `communication.notification-preference.update`
+Every role reads the notices sent to it through `communication.received-notice.view`
+(`GET /my-notices`, ADR-0067). Guardians and students also browse them through
+`communication.notice.view` (the parent portal's reading path: `GET /notices` returns only
+the published notices that reached them, in `PortalNoticeSerializer`'s shape) and still
+receive them in the `GET /notifications` inbox (`core.notifications`). Announcement browsing
+stays deferred. `communication.thread.*` and `communication.notification-preference.update`
 are the other keys they hold, narrowed by record scope rather than by the key — the
 same delegation `fees_finance`'s invoice ownership and `StudentAttendance` use.
 """
 
 from core.rbac.registry import registry
-from core.rbac.roles import PORTAL_ROLES
+from core.rbac.roles import ALL_TENANT_ROLES, PORTAL_ROLES
 
 # §3's staff roles who publish/manage communication.
 COMMS_STAFF = ("school_admin", "principal", "teacher", "reception")
@@ -51,8 +52,9 @@ NOTICE_PUBLISHERS = ("principal", "school_owner")
 # Students and guardians read the published notices that reached them (the viewset narrows
 # them to those and to `PortalNoticeSerializer`).
 NOTICE_VIEWERS = tuple(dict.fromkeys((*COMMS_STAFF, *NOTICE_PUBLISHERS, *PORTAL_ROLES)))
-# §4 — "communication.notice.acknowledge … guardian, student, staff roles".
-NOTICE_ACKNOWLEDGERS = ("guardian", "student", "school_admin", "principal", "teacher", "reception")
+# §4 — "communication.notice.acknowledge … every tenant role".
+# A notice can be sent to any role, so every role reads and acknowledges its own (ADR-0067).
+NOTICE_RECIPIENTS = ALL_TENANT_ROLES
 
 # §4 — "communication.broadcast.send … school_owner, principal, school_admin".
 # Deliberately narrower than the publishers above: §7 calls broadcast "audited,
@@ -140,9 +142,14 @@ registry.register(
     NOTICE_PUBLISHERS,
 )
 registry.register(
+    "communication.received-notice.view",
+    "Read the published notices sent to you.",
+    NOTICE_RECIPIENTS,
+)
+registry.register(
     "communication.notice.acknowledge",
     "Acknowledge a notice that requires it.",
-    NOTICE_ACKNOWLEDGERS,
+    NOTICE_RECIPIENTS,
 )
 
 registry.register(
