@@ -28,7 +28,7 @@ function flag(value: string | null): boolean | undefined {
  * A guardian's portal reads and writes, for the family in `store`:
  * `GET /parent-portal/dashboard`; the child's `/student-attendance`, `/fee-invoices`,
  * `/receipts` (and the streamed `/receipts/{id}/download`), `/vouchers` (and its download),
- * `/auth/change-password`, `/results` and `/admit-cards` (with `:download`); `/notices` with
+ * `/auth/change-password`, `/results`, `/admit-cards` and `/report-cards` (each with `:download`); `/notices` with
  * `:acknowledge`; the inbox `/notifications` with `:unread-count`, `:mark-read` and
  * `:mark-all-read`; and `/notification-preferences`.
  *
@@ -127,6 +127,21 @@ export function portalModule(store: PortalStore): MockModule {
         return fail(404, NOT_FOUND);
       }
       return ok({ download_url: `https://storage.e2e.test/admit-cards/${id}.pdf` });
+    });
+
+    // Seeded as the server's published-only answer; the stub narrows by child only.
+    api.get("/report-cards", (request) => {
+      const studentId = request.searchParams.get("student_id");
+      const rows = store.reportCards.filter((row) => !studentId || row.student_id === studentId);
+      return cursorPageOf(rows, request.searchParams);
+    });
+
+    api.post("/report-cards/:cardAction", (request) => {
+      const { id, action } = colonAction(request.params["cardAction"]);
+      if (action !== "download" || !store.reportCards.some((row) => row.id === id)) {
+        return fail(404, NOT_FOUND);
+      }
+      return ok({ download_url: `https://storage.e2e.test/report-cards/${id}.pdf` });
     });
 
     // ---- notices -----------------------------------------------------------------------

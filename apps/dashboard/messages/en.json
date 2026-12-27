@@ -186,6 +186,8 @@
         "metaTitle": "Set up two-step sign-in",
         "title": "Set up two-step sign-in",
         "subtitle": "The platform console needs a second step at every sign-in: a code from an authenticator app on your phone.",
+        "password": "Your password",
+        "passwordHint": "Enter it again to confirm it's you.",
         "start": "Set up authenticator",
         "starting": "Setting up",
         "signInAgain": "Sign in again",
@@ -5044,7 +5046,7 @@
       },
       "resultValue": "{percentage}% · {grade}",
       "actions": {
-        "downloadRow": "Download {name}'s report card",
+        "downloadRow": "Download {name}'s report card, version {version}",
         "remarksRow": "Edit remarks on {name}'s report card"
       },
       "download": {
@@ -12268,6 +12270,12 @@
       "percentage": "{value}%",
       "marks": "{obtained} of {max} marks",
       "rank": "rank {rank} in section",
+      "reportCard": {
+        "download": "Download report card",
+        "downloadFor": "Download report card for {exam}",
+        "downloadFailed": "We couldn't download the report card. Please try again.",
+        "loadError": "We couldn't check for report cards."
+      },
       "outcome": {
         "pass": "Pass",
         "fail": "Fail",

@@ -86,6 +86,14 @@ export class PortalChildPage extends BasePage {
     });
   }
 
+  /** A result's report card download, named by its exam. */
+  reportCardDownload(examName: string): Locator {
+    return this.page.getByRole("button", {
+      name: `Download report card for ${examName}`,
+      exact: true,
+    });
+  }
+
   /** What the admit-card section says with no current card. */
   get noAdmitCards(): Locator {
     return this.page.getByText("No admit cards", { exact: true });
