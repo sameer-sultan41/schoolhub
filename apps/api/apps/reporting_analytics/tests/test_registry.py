@@ -47,11 +47,14 @@ class ReportingRegistryTests(SimpleTestCase):
                 **{f"reports.report-schedule.{action}": SCHEDULERS for action in CRUD},
                 "reports.report-schedule.oversee": {"school_owner", "school_admin"},
                 "reports.dashboard.view": STAFF,
+                "reports.nl-query.query": STAFF,
                 "reports.parent-engagement.view": LEADERS,
                 "reports.parent-engagement.export": LEADERS,
             },
         )
 
-    def test_the_module_is_off_by_default(self) -> None:
-        (spec,) = [item for item in feature_registry.all() if item.key == "module.reports"]
-        self.assertFalse(spec.default_enabled)
+    def test_the_module_and_its_ai_are_off_by_default(self) -> None:
+        for key in ("module.reports", "ai.report_question"):
+            with self.subTest(key):
+                (spec,) = [item for item in feature_registry.all() if item.key == key]
+                self.assertFalse(spec.default_enabled)

@@ -597,10 +597,11 @@ either this file or `project-status.md`.
     go-live item above is what closes this.
   - **`ai-evals` scores one feature on a pull request.** The workflow's `FEATURE` defaults to
     `fees.report-summary` for every trigger but a hand-run dispatch, so a PR that changes
-    `hr_leave/ai.py`, `library/ai.py` or `certificates_documents/ai.py`, or their prompts, scores
-    the fees suite, not `hr.report-summary` (AI-HRL-03), `library.catalogue-search` (AI-LIB-02) or
-    `ai.certificate-template-draft` (AI-CRT-02). Their golden sets exist; none has a committed
-    `baseline.json`, and the certificate set has never been run because the `ai-evals` environment
+    `hr_leave/ai.py`, `library/ai.py`, `reporting_analytics/ai.py` or
+    `certificates_documents/ai.py`, or their prompts, scores the fees suite, not
+    `hr.report-summary` (AI-HRL-03), `library.catalogue-search` (AI-LIB-02), `reports.question`
+    (AI-RPT-01) or `ai.certificate-template-draft` (AI-CRT-02). Their golden sets exist; none has a
+    committed `baseline.json`, and the certificate set has never been run because the `ai-evals` environment
     has no key. Score every registered suite (a
     matrix over `eval_suites.keys()`) before any of these flags is turned on.
   - **The two report summaries leave little room for thinking.** `fees.report-summary` and `hr.report-summary` cap an answer at 600 tokens and state no `effort`, so the model thinks at its default level inside that cap, and a long think cuts the answer off (a 503, still billed). Their first eval run shows how often: a cut-off case prints `stop_reason=max_tokens`. Then set `effort` and the cap for each ([ai-governance.md](04-ai/ai-governance.md) §5).
@@ -3339,6 +3340,24 @@ What the module leaves out. The first items were decided in the plan (`docs/supe
 
 ## Reporting & analytics
 
+- **AI-RPT-01 has no eval baseline.** Its 28 golden cases exist, but nothing has been scored. Run the
+  `ai-evals` workflow by hand on the branch with `feature` set to `reports.question` and
+  `write_baseline` on, then commit the uploaded `baseline.json`: the `ai-evals:write-baseline` label
+  alone scores the fees suite. It needs the `ai-evals` environment's key. No school's
+  `ai.report_question` may be turned on before that and the governance §10 checklist.
+- **The cost of a report question is an estimate.** For a person who can run every module's reports,
+  one prompt is estimated at 5,000 to 8,000 input tokens. The default allowances are 50,000 tokens a
+  day for a person (`AI_USER_DAILY_TOKEN_CAP`) and 1,000,000 a month for a school
+  (`AI_MONTHLY_TOKEN_BUDGET_DEFAULT`), so that is about 6 to 10 questions a day, and 125 to 200 a
+  month for the whole school. The first eval run should measure the real figure. If it holds, send
+  fewer reports or names, or raise the allowances, before a school's flag is turned on.
+- **A question cannot fill every filter.** Section, lesson period, campaign, department, designation,
+  leave type and book category names are not sent to the provider, so the person picks those. Sections
+  matter most, because four attendance reports filter by section and not by class. Add them to
+  `OFFERED_LISTS` in `apps/reporting_analytics/ai.py` after a review of what a prompt may hold.
+- **Names past the 50th of a list are not sent.** Sending the names nearest to the question's words
+  instead of the first 50 would help a school with more exams or classes.
+- **Names typed into a report question reach the provider,** as for the library's AI search.
 - **A finished export keeps the record scope it was made with.** The download checks the person's
   keys again, not whether their campus or sections became narrower since, so they can still fetch
   their own older, wider file. Admissions' exports do the same. Storing the scope with the job and

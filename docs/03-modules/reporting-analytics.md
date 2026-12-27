@@ -44,9 +44,7 @@ Permissions follow the RBAC model in [`auth-and-rbac.md`](../02-architecture/aut
 | `reports.saved-report.view` / `create` / `update` / `delete` | Manage saved report configurations | any role with `reports.report.run` (own + shared) |
 | `reports.report-schedule.view` / `create` / `update` / `delete` | Schedule recurring report delivery (own schedules) | `school_admin`, `school_owner`, `accountant`, `principal` |
 | `reports.report-schedule.oversee` | See and pause every schedule of the school | `school_owner`, `school_admin` |
-| `reports.nl-query.query` | Natural-language dashboard queries (`AI-RPT-01`) | staff roles, per tenant AI policy |
-
-`reports.nl-query.query` is not registered yet. It is registered in the change that adds its first route (§20).
+| `reports.nl-query.query` | Natural-language dashboard queries (`AI-RPT-01`) | all staff roles; also needs the school's `ai.report_question` flag |
 
 **Source-permission rule (locked):** every catalog report declares the source-module permission keys it requires (e.g. the fee-collection report requires `fees.invoice.view`). Holding `reports.report.run` alone grants nothing — visibility is the *intersection* of the report permission and the source permissions, and record-level scopes (`own`/`assigned`/`campus`) filter rows exactly as in the source module. Exports are additionally audited (RBAC §4).
 
@@ -164,7 +162,7 @@ All reports: role-based visibility per §4, export CSV/Excel/PDF, chartable wher
 
 Cross-referenced to [`ai-features.md`](../04-ai/ai-features.md).
 
-- **`AI-RPT-01` — Natural-language dashboard queries** (scope §6): plain-language questions mapped to whitelisted report definitions and executed under the caller's permissions (workflow §7.2). No human approval needed — output is read-only — but every query and resolved definition is logged.
+- **`AI-RPT-01` — Natural-language dashboard queries** (scope §6): plain-language questions mapped to whitelisted report definitions and executed under the caller's permissions (workflow §7.2). No human approval needed — output is read-only — but every query and resolved definition is logged. Backend built, for staff only, behind the flag `ai.report_question` (off by default) and `ai.gateway` (§20).
 - **`AI-RPT-02` — AI-generated report narratives** (scope §6 "AI-generated reports"): attach a plain-language summary of findings/trends to any report output or scheduled delivery; clearly labeled as AI-generated.
 - **`AI-RPT-03` — Predictive & anomaly insights** *(recommendation, scope §6 "predictive analytics")*: dashboard callouts for anomalies (attendance dips, fee-collection deviations) and simple forecasts (expected collections); advisory only, links to the underlying report. Domain-specific predictions (at-risk students, fee default) are owned by their modules and surfaced here.
 
@@ -177,7 +175,7 @@ This module owns **no domain tables** — it reads other modules' entities under
 - `report_schedule_runs` — one row per due time of a schedule, at most one per local date.
 - `report_deliveries` — one row per recipient of a run.
 
-Requested exports run as `background_jobs`; scheduled ones have their own two tables ([ADR-0053](../decisions/0053-report-registry-and-access-check.md)). Files live in `files`.
+Requested exports run as `background_jobs`; scheduled ones have their own two tables ([ADR-0053](../decisions/0053-report-registry-and-access-check.md)). Files live in `files`. A plain-language question adds no table: the gateway's `ai_requests` row ([`ai.md`](../05-database/entities/ai.md)) holds hashes and counts, and `audit_logs` holds the report and filters. The question's text is stored in neither.
 
 ## 16. API Requirements
 
@@ -186,7 +184,7 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md).
 Every route needs the `module.reports` flag, which is off by default.
 
 - `GET /api/v1/reports` — catalog (filtered to what the caller may run) · `GET /api/v1/reports/{key}` — metadata: filters, columns, period, formats, required source permissions and whether the caller may export
-- `GET /api/v1/reports/{key}/filter-options?filter=&search=` — the choices of a reference filter (campus, class, …) that the caller reaches, at most 50
+- `GET /api/v1/reports/{key}/filter-options?filter=&search=` — the choices of a reference filter (campus, class, …) that the caller reaches, at most 50. With `?filter=&id=` instead, the one choice with that id, or an empty list; `id` with `search` is a 422
 - `POST /api/v1/reports/{key}:run` with `{filters, period, compare}` — always synchronous. Over 1,000 rows it returns the first 1,000 with `truncated: true` and no totals; a `202` with a file would hand an export to someone without the export right
 - `POST /api/v1/reports/{key}:export` with `{filters, period, format}` — always `202` + job (api-architecture §2.7). Accepts `Idempotency-Key`. A format the report does not offer is a 422, and too many unfinished exports are a 429 `too_many_exports`
 - `POST /api/v1/report-exports/{job_id}:download` — a short-lived signed link, only for the person who asked and only while they may still export the report. 404 for anyone else, 409 while the job has not succeeded
@@ -198,7 +196,7 @@ Every route needs the `module.reports` flag, which is off by default.
 - `POST /api/v1/report-deliveries/{id}:download` — a short-lived signed link, only for the recipient and only while they may still export the report. 403 `report_access_changed` when what they can reach is no longer what the file was made with. 404 for anyone else and once the file is deleted, 409 when it was sent without a file
 - `GET /api/v1/report-schedules/recipient-options?search=` — active staff and staff roles, at most 50 of each
 - `GET /api/v1/dashboards/home` — the home-page tiles the caller may see, in their role's order · `GET /api/v1/dashboards/home/tiles/{key}` — one tile's figures. 403 for a tile the caller may not see, 404 for an unknown key
-- `POST /api/v1/reports:query` — NL query (`AI-RPT-01`); response includes the resolved report key and applied filters for transparency.
+- `POST /api/v1/reports:query` with `{question}`, up to 300 characters — AI-RPT-01 (§20). Returns `{resolved, result, suggestions}`. `resolved` is `{report_key, filters, period, compare}`, in the shape `:run` takes, or null when no report was chosen. A null filter is for the person to fill in. `result` is what `:run` returns, or null when nothing ran. `suggestions` holds up to three keys of reports the caller can run, only when `resolved` is null. `meta` has `ai_request_id` (for `POST /ai/requests/{id}:feedback`; null when AI gave no answer) and `budget_warning`. Needs `reports.nl-query.query`; 403 `module_disabled` when `ai.report_question` or `ai.gateway` is off. A failed provider or a spent budget is a 200 with suggestions. A refusal the person cannot fix by filling in `resolved` is the 422 `:run` gives. Limited to 10 requests a minute per user
 
 ## 17. Integration Requirements
 
@@ -264,7 +262,7 @@ The HR reports need the attendance module on as well, and the parent-engagement 
 
 - **Adding a report.** Register a `ReportDefinition` in the module's `report_catalog.py`. It names the source flags and permission keys, the filters, the columns and a builder. The builder gets a `ReportContext` and scopes its rows by the context's keys. It returns every declared column in each row and at most `limit` rows. Its rows must match the module's own endpoint and export: add a case to the module's `CatalogParityTests` (`core/reports/tests/parity.py`).
 - **Access.** `assert_can_run` refuses with 403 `module_disabled` when a module is off and 403 `permission_denied` when a key is missing. An unknown report key is a 404.
-- **Filter choices.** The school-organization module offers `campus`, `class`, `section` and `session`; the library offers `library-category`, one list for the whole school. Attendance offers `lesson-period`, exams `exam`, admissions `campaign`, and HR `department`, `designation` and `staff-leave-type`. A person who can run an exam report can pick its exam without `exams.exam.view`. A provider returns only what the source key reaches: with an `assigned` key, a class teacher gets their own sections, the classes of those sections and every session. A deleted, out-of-scope, other-school or malformed id gets the same 422, which names the filter.
+- **Filter choices.** The school-organization module offers `campus`, `class`, `section` and `session`; the library offers `library-category`, one list for the whole school. Attendance offers `lesson-period`, exams `exam`, admissions `campaign`, and HR `department`, `designation` and `staff-leave-type`. A person who can run an exam report can pick its exam without `exams.exam.view`. A provider returns only what the source key reaches: with an `assigned` key, a class teacher gets their own sections, the classes of those sections and every session. A deleted, out-of-scope, other-school or malformed id gets the same 422, which names the filter. `/filter-options` with such an `id` gives the same empty list for each, so a screen can show the name behind a saved id without revealing any other.
 - **Number filters.** A `decimal` filter can declare `minimum`, `maximum` (both allowed values themselves) and `decimal_places`. The catalog lists them, and a value outside them is a 422 that names the filter, for a run and for an export request. Declare a limit there and not in the builder: a check in the builder runs only after the export was accepted.
 - **Periods.** `today`, `yesterday`, `last_7_days`, `last_30_days`, `this_month`, `last_month`, `this_term`, `last_term`, `this_session` and `custom`, read from the school's own date. `this_month` and `this_term` run to their last day. `last_term` is the term that ended most recently, also across sessions. With no such term or session the answer is 422 `no_matching_term`. An as-of report takes `today`, `yesterday` or one fixed `date`.
 - **Range limit.** 366 days, or less when the report says so. It also applies to a named period, and to the period a run is compared with: a longer one is refused on `compare`. A year earlier may be one day longer, for 29 February. A range that ends on 9999-12-31 is refused, because a report that reads up to the next day would have none.
@@ -343,6 +341,22 @@ A tile is one or two figures, and opens the report behind them. Each module regi
 - **Order.** `ROLE_TILES` in `dashboards/layout.py` is the one table of roles. A person with several roles gets one list without repeats. A role that is not in it, such as one the school made, gets every tile it may see.
 - **One request per figure,** so a slow or failing one leaves the others.
 
+### Built: plain-language questions (AI-RPT-01)
+
+`apps/reporting_analytics/ai.py` builds the prompt and reads the answer; `ask/services.py` checks and runs it.
+
+- **Order.** The module flag, the permission key and the rate limit are checked first, then the AI flags, and only then is anything read. The provider is called with no transaction open. Access is checked again afterwards, so a key lost during the call runs nothing.
+- **What the model sees.** The reports the caller can run with their filters and periods, the school's date, the names of the campuses, classes, sessions and exams the caller can choose, and the question. Email addresses and long numbers in the question are replaced; real dates are not. No person, row or figure is sent.
+- **Names.** Each comes from the filter's own option provider, under the source key of the reports that use it, and gets a short key such as `campus-1`. Sections, lesson periods, campaigns, departments, designations, leave types and book categories are not sent, so a question that names one comes back for the person to choose it.
+- **More than 50 names in a list.** The first 50 are sent, in the provider's order (newest first for sessions and exams), and the model is told the list is cut. A name past the 50th comes back as an empty filter.
+- **What runs.** Only a report the model was sure of (0.6 or more) and called complete, whose filters, period and comparison all pass `parse_config` for this person. It then runs like `:run`, with the same rows and the 1,000-row limit.
+- **What does not run.** The report comes back in `resolved` with the open parts empty when: a filter is unknown, not available, or shared by two choices of the same name; a required filter or period was not named; the period does not fit; or the question asks for something the report cannot filter by, such as a person. A comparison with a term that does not exist is emptied, and the period stays. A refusal that no part of `resolved` can fix is the same 422 as `:run`.
+- **What the server checks, and what rests on the model.** The server looks for the name of every campus, class, session and exam it sent as a whole phrase in the question, whatever the letter case, accents, digits or script. If one is there and its id is not among the chosen filters, nothing runs, even when the model said the answer was complete. A word that only happens to be a name costs one confirmation. An exam is also found without the session in its label, and a chosen exam covers its own session. The model alone decides the rest: a name written another way ("5th grade"), a name past the 50th, a section, a person, a subject, the report and the period. If it misses one of those and calls the answer complete, the wider report runs, always within what the caller may see. `resolved` shows the filters that were used.
+- **Suggestions.** For an unsure answer, the reports the model named. When AI gave none, the reports whose names share the most words with the question; a question in Urdu shares none and gets the first three of the catalog.
+- **Dates.** The model picks a named period, or works out fixed dates from the school's date in the prompt. A named period is read from that same date.
+- **Records.** The gateway writes one `ai_requests` row per question: hashes of the prompt and the answer, tokens, model and outcome. When a report was chosen, an audit row `query` on that request holds the report key, filters, period, comparison and row count (null when it did not run).
+- **Evaluation.** 28 golden cases in `tests/evals/`, not scored yet. They score the model's own answer, before the server's name check. No school's flag may be turned on before a baseline is committed ([deferred work](../deferred-work.md)).
+
 ### Not built yet
 
-The "large export ready" notice (§12), the webhook events (§10) and the plain-language question. `reports.nl-query.query` is not registered yet, so a role cannot be given it. It is registered with its first route.
+The "large export ready" notice (§12) and the webhook events (§10).

@@ -12848,7 +12848,7 @@ export interface paths {
         };
         /**
          * List the choices of a report's reference filter
-         * @description The first choices the caller reaches under the report's view key, by search.
+         * @description The first choices the caller reaches under the report's view key, by search or by id.
          */
         get: operations["reports_catalog_filter_options"];
         put?: never;
@@ -13401,6 +13401,30 @@ export interface paths {
          *     calls can overshoot the token budget (ADR-0035).
          */
         post: operations["reports_finance_summary:summarize_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports:query": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask for a report in everyday words
+         * @description The report AI chose and its rows, exactly as `/reports/{key}:run` returns them.
+         *
+         *     When the question leaves something open, `resolved` holds what is known and nothing runs.
+         *     When AI cannot choose or cannot answer, `suggestions` names reports to pick from. 403 when
+         *     the feature is off for the school.
+         */
+        post: operations["reports_query"];
         delete?: never;
         options?: never;
         head?: never;
@@ -30944,6 +30968,22 @@ export interface components {
         ReplaceSections: {
             sections: components["schemas"]["SectionInput"][];
         };
+        ReportAnswer: {
+            resolved: components["schemas"]["ResolvedReport"] | null;
+            /** @description As `/reports/{key}:run` returns it; null when nothing ran. */
+            result: components["schemas"]["ReportRun"] | null;
+            /** @description Reports you can run, when AI could not choose one. */
+            suggestions: components["schemas"]["ReportKeyEnum"][];
+        };
+        ReportAnswerMeta: {
+            /**
+             * Format: uuid
+             * @description For POST /ai/requests/{id}:feedback; null when AI gave no answer.
+             */
+            ai_request_id: string | null;
+            /** @description True when most or all of the AI allowance is used. */
+            budget_warning: boolean;
+        };
         /**
          * @description `report_cards` — read, plus the two remark fields (§5.7).
          *
@@ -31173,6 +31213,14 @@ export interface components {
          * @enum {string}
          */
         ReportPeriodNameEnum: "today" | "yesterday" | "last_7_days" | "last_30_days" | "this_month" | "last_month" | "this_term" | "last_term" | "this_session" | "custom";
+        ReportQuestion: {
+            /** @description What you want to know, in everyday words. */
+            question: string;
+        };
+        ReportQuestionResponse: {
+            data: components["schemas"]["ReportAnswer"];
+            meta: components["schemas"]["ReportAnswerMeta"];
+        };
         /**
          * @description * `module_off` - The report's module is turned off.
          *     * `report_unavailable` - The report is no longer available.
@@ -31322,6 +31370,17 @@ export interface components {
         ResolveGatewayIssue: {
             action: components["schemas"]["GatewayIssueActionEnum"];
             note?: string | null;
+        };
+        /** @description What AI chose, in the shape `/reports/{key}:run` takes. */
+        ResolvedReport: {
+            report_key: components["schemas"]["ReportKeyEnum"];
+            /** @description Values by filter name; null is a filter you still have to fill in. */
+            filters: {
+                [key: string]: string | null;
+            };
+            /** @description Null when the report has none, or you still have to choose it. */
+            period: components["schemas"]["ReportPeriod"] | null;
+            compare: components["schemas"]["ReportComparisonEnum"] | null;
         };
         /**
          * @description `results` — read-only on the wire (§16 declares a `GET` and no writes).
@@ -53335,6 +53394,8 @@ export interface operations {
         parameters: {
             query: {
                 filter: string;
+                /** @description Return only the choice with this id, or an empty list. Not with `search`. */
+                id?: string;
                 search?: string;
             };
             header?: never;
@@ -54083,6 +54144,29 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FinanceReportSummaryResponse"];
+                };
+            };
+        };
+    };
+    reports_query: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportQuestion"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportQuestionResponse"];
                 };
             };
         };

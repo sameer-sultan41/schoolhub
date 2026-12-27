@@ -2,15 +2,19 @@
 
 from __future__ import annotations
 
+import json
+
 from django.utils import timezone
 
 from apps.fees_finance.tests.factories import enable_feature, jwt_only_client
+from apps.reporting_analytics.features import REPORT_QUESTION_FEATURE
 from apps.reporting_analytics.models import (
     ReportDelivery,
     ReportSchedule,
     ReportScheduleRun,
     SavedReport,
 )
+from apps.reporting_analytics.permissions import QUERY_KEY
 from apps.reporting_analytics.tests.base import (
     BASE,
     DELIVERIES,
@@ -28,6 +32,8 @@ from apps.school_organization.tests.factories import (
     UserFactory,
     grant,
 )
+from core.ai.providers.fake import fake_provider, ok_result
+from core.api.tests.rollback import rollback_as_in_production
 from core.jobs.models import BackgroundJob
 from core.reports.tests.support import (
     SOURCE_EXPORT_KEY,
@@ -91,7 +97,8 @@ class CrossTenantReportTests(ReportingTestCase):
     def test_one_schools_module_opens_nothing_in_another(self) -> None:
         # The same keys, in a school where reporting is off.
         stranger = UserFactory(tenant=self.other)
-        grant(stranger, *EXPORTER_KEYS, DASHBOARD)
+        grant(stranger, *EXPORTER_KEYS, DASHBOARD, QUERY_KEY)
+        rollback_as_in_production(self)  # `:query` is `non_atomic_requests`
         client = jwt_only_client(stranger)
 
         responses = {
@@ -100,6 +107,7 @@ class CrossTenantReportTests(ReportingTestCase):
             "options": client.get(f"{BASE}/library.fake/filter-options?filter=campus"),
             "run": self.run_report(client),
             "export": client.post(f"{BASE}/library.fake:export", {"format": "csv"}, format="json"),
+            "query": client.post(f"{BASE}:query", {"question": "campuses"}, format="json"),
             "home": client.get(HOME),
             "tile": client.get(f"{HOME}/tiles/library.fake-tile"),
         }
@@ -107,6 +115,37 @@ class CrossTenantReportTests(ReportingTestCase):
             with self.subTest(route):
                 self.assertEqual(response.status_code, 403)
                 self.assertEqual(response.json()["error"]["code"], "module_disabled")
+
+    def test_asking_neither_sends_nor_reads_another_school(self) -> None:
+        enable_feature(self.tenant, REPORT_QUESTION_FEATURE)
+        grant(self.user, QUERY_KEY)
+        fake_provider.reset()
+        self.addCleanup(fake_provider.reset)
+        answer = {
+            "report": "library.fake",
+            "period": None,
+            "compare": None,
+            "complete": True,
+            "alternatives": [],
+            "confidence": 1,
+        }
+        filters = ({}, {"campus": str(self.foreign.pk)}, {"campus": "campus-2"})
+        fake_provider.script(
+            *(ok_result(json.dumps(answer | {"filters": chosen})) for chosen in filters)
+        )
+
+        own, by_id, by_key = (
+            self.client.post(f"{BASE}:query", {"question": "campuses"}, format="json").json()
+            for _ in filters
+        )
+
+        self.assertEqual(own["data"]["result"]["rows"], [{"name": "Ours"}])
+        for refused in (by_id, by_key):
+            self.assertIsNone(refused["data"]["result"])
+            self.assertEqual(refused["data"]["resolved"]["filters"], {"campus": None})
+        for call in fake_provider.calls:
+            self.assertIn("Ours", call.user)
+            self.assertNotIn("Theirs", call.user)
 
     def test_another_schools_id_is_refused_in_an_export(self) -> None:
         grant(self.user, *EXPORTER_KEYS)

@@ -91,7 +91,7 @@ class ReportFilterOptionsView(ReportCatalogView):
         responses=ReportOptionSerializer(many=True),
     )
     def get(self, request: Request, key: str) -> Response:
-        """The first choices the caller reaches under the report's view key, by search."""
+        """The first choices the caller reaches under the report's view key, by search or by id."""
         definition = self.report_for(request, key)
         query = FilterOptionsQuerySerializer(data=request.query_params)
         query.is_valid(raise_exception=True)
@@ -99,13 +99,24 @@ class ReportFilterOptionsView(ReportCatalogView):
         provider = next((spec.options for spec in definition.filters if spec.name == name), None)
         if provider is None:
             raise DomainRuleViolation({"filter": "This report has no such list of choices."})
-        found = options.search(
-            provider,
-            user=request.user,
-            permission=definition.view_key,
-            search=query.validated_data["search"],
-            limit=OPTION_LIMIT,
-        )
+        if "id" in query.validated_data:
+            if "search" in request.query_params:
+                raise DomainRuleViolation({"id": "Send an id or a search, not both."})
+            option = options.resolve(
+                provider,
+                user=request.user,
+                permission=definition.view_key,
+                id=query.validated_data["id"],
+            )
+            found = [] if option is None else [option]
+        else:
+            found = options.search(
+                provider,
+                user=request.user,
+                permission=definition.view_key,
+                search=query.validated_data["search"],
+                limit=OPTION_LIMIT,
+            )
         return Response(ReportOptionSerializer(found, many=True).data)
 
 

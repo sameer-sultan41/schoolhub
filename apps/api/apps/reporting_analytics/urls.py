@@ -14,4 +14,5 @@ urlpatterns = [
     path("", include("apps.reporting_analytics.schedules.urls")),
     path("", include("apps.reporting_analytics.deliveries.urls")),
     path("", include("apps.reporting_analytics.dashboards.urls")),
+    path("", include("apps.reporting_analytics.ask.urls")),
 ]
