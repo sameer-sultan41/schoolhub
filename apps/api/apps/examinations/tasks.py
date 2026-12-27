@@ -865,12 +865,12 @@ def generate_report_cards_task(self, *, tenant_id: str, job_id: str, actor_id: s
             if index % PROGRESS_EVERY == 0:
                 update_progress(job=job, progress=int(index / total * 100))
 
+        outcome = {"rendered": rendered, "failed": failed, "cards": len(cards)}
         if failed and not rendered:
-            mark_failed(job=job, error="None of the report cards could be rendered.")
+            error = "None of the report cards could be rendered."
+            mark_failed(job=job, error=error, result=outcome)
             return
-        mark_succeeded(
-            job=job, result={"rendered": rendered, "failed": failed, "cards": len(cards)}
-        )
+        mark_succeeded(job=job, result=outcome)
     except Exception as exc:  # noqa: BLE001
         mark_failed(job=job, error=str(exc))
 

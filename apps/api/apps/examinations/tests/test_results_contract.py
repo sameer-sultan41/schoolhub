@@ -97,16 +97,15 @@ class ResultRowTests(ProcessedResultsTestCase):
 
         listed = client.get(RESULTS).json()["data"]
         single = client.get(f"{RESULTS}/{listed[0]['id']}").json()["data"]
-        with CaptureQueriesContext(connection) as one:
-            client.get(RESULTS, {"student_id": str(self.students[0].pk)})
-        with CaptureQueriesContext(connection) as both:
+        with CaptureQueriesContext(connection) as captured:
             client.get(RESULTS)
 
         self.assertEqual(len(listed), 2)
         for row in (*listed, single):
             for field in ("processed_by", "processed_by_name", "approved_by", "approved_by_name"):
                 self.assertIsNone(row[field], field)
-        self.assertEqual(len(both.captured_queries), len(one.captured_queries))
+        statements = " ".join(query["sql"] for query in captured.captured_queries)
+        self.assertNotIn(str(self.processor.pk), statements)
 
     def test_withhold_answers_the_row_with_its_names(self) -> None:
         """L24 again: `:withhold` serializes one re-read row outside the list."""

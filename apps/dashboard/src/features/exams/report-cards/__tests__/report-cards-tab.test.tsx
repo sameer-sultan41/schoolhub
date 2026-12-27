@@ -296,6 +296,42 @@ describe("ReportCardsTab: Generate and Publish", () => {
     expect(toast.success).not.toHaveBeenCalled();
   });
 
+  it.each([
+    {
+      why: "no card rendered",
+      result: { rendered: 0, failed: [{ student_id: "s1" }, { student_id: "s2" }], cards: 2 },
+      toastKind: "warning" as const,
+      says: "No report cards are ready; 2 couldn't be rendered. Generate again to retry them.",
+    },
+    {
+      why: "the job stopped before rendering",
+      result: null,
+      toastKind: "error" as const,
+      says: "The report cards couldn't be generated.",
+    },
+  ])("says so in its own words when $why", async ({ result, toastKind, says }) => {
+    generateReportCards.mockResolvedValue({ jobId: "job-1" });
+    fetchJob.mockResolvedValue({
+      id: "job-1",
+      job_type: "exams.report-cards",
+      created_at: "2026-12-20T09:00:00Z",
+      started_at: "2026-12-20T09:00:01Z",
+      status: "failed",
+      progress: 0,
+      result,
+      error: "raw server text",
+    });
+    const user = await renderTab();
+    await screen.findByText(GENERATED.student_name);
+
+    await user.click(screen.getByRole("button", { name: "Generate report cards" }));
+
+    await waitFor(() => {
+      expect(toast[toastKind]).toHaveBeenCalledWith(says);
+    });
+    expect(toast.error).not.toHaveBeenCalledWith("raw server text");
+  });
+
   it("publishes and reports the server's count", async () => {
     publishReportCards.mockResolvedValue({ published: 3, published_ids: [] });
     const user = await renderTab();

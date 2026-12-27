@@ -82,16 +82,24 @@ class ReissueTests(ReissueTestCase):
     def test_preparing_costs_the_same_for_one_student_as_for_all(self) -> None:
         with tenant_context(self.tenant.id):
             results = list(Result.objects.alive().filter(exam=self.exam))
-            counts = []
-            for batch in (results[:1], results[1:]):
+
+            def queries(batch) -> int:
                 with CaptureQueriesContext(connection) as captured:
                     services.prepare_report_cards(
                         exam=self.exam, results=batch, summaries={}, actor_id=self.user.pk
                     )
-                counts.append(len(captured.captured_queries))
+                return len(captured.captured_queries)
 
-        self.assertGreater(len(results[1:]), 1)
-        self.assertEqual(counts[0], counts[1])
+            ReportCard.objects.filter(exam=self.exam).delete()
+            created_one = queries(results[:1])
+            ReportCard.objects.filter(exam=self.exam).delete()
+            created_all = queries(results)
+            reset_one = queries(results[:1])
+            reset_all = queries(results)
+
+        self.assertGreater(len(results), 1)
+        self.assertEqual(created_one, created_all)
+        self.assertEqual(reset_one, reset_all)
 
 
 class ReissueRaceTests(ReissueTestCase):
@@ -139,6 +147,8 @@ class ReissueRaceTests(ReissueTestCase):
         job = self.run_generation(RuntimeError("no renderer"))
 
         self.assertEqual(job.status, "failed")
+        self.assertEqual(job.result["rendered"], 0)
+        self.assertEqual(len(job.result["failed"]), len(self.students))
         self.assertEqual([card["id"] for card in self.family_cards()], [str(self.mine.pk)])
 
     def test_remarks_saved_as_the_card_is_published_are_refused(self) -> None:

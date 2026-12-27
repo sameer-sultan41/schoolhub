@@ -784,7 +784,8 @@ the fields the viewer may write: the class teacher's remark with `exams.report-c
 A published card and its unpublished next version are two rows, told apart by version and status.
 **Generate report cards** (`.create`) and **Publish report cards** (`.publish`) appear once the exam is
 `published`; generating is a polled `202` job with an `Idempotency-Key` (a partial render warns with the job's
-own count of cards that failed, which stay drafts until a re-run), and publishing reports the server's count.
+own count of cards that failed, which stay drafts until a re-run; a job that renders none fails, and says the
+same with "No report cards are ready"), and publishing reports the server's count.
 
 Leaving any tab drops the list filters and the marks grid's keys (`subject`, `section`, `outcome`, `status`) from
 the URL, so the next tab never reads another's filter.

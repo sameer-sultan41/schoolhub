@@ -3,7 +3,8 @@
 **Work tier:** 2. It changes a table's unique index and adds a portal action.
 
 **Goal:** A guardian or student downloads their published report card from the portal, and keeps it
-while the school prepares a corrected one. Closes audit findings M25 and M26.
+while the school prepares a corrected one. Closes findings M25 and M26 of the
+Phase 2 exit audit (PR #277).
 
 **Spec:** [`docs/03-modules/examinations.md`](../../03-modules/examinations.md) §5.7 and §6
 ("regeneration versioning"), [`docs/03-modules/parent-portal.md`](../../03-modules/parent-portal.md) §5.4.
