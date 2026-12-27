@@ -307,7 +307,10 @@ def remind_follow_ups() -> dict[str, int]:
 
 @shared_task
 def sweep_offers() -> dict[str, int]:
-    """Daily: lapse expired unconfirmed offers and send T-3/T-1 reminders, school by school (D9)."""
+    """Daily: lapse expired unconfirmed offers and send T-3/T-1 reminders, school by school (D9).
+
+    A suspended school's offers that expire meanwhile lapse on the first run after reinstatement.
+    """
     from apps.admissions.admission_decisions.services import lapse_and_remind_offers
 
     return for_each_tenant(

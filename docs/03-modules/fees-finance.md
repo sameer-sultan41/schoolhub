@@ -576,7 +576,8 @@ raising a zero invoice would put an empty statement in front of a parent.
 `UPDATE` to `overdue` and the notification are in one transaction and only
 invoices that actually moved are notified — a sweep alerting on current status
 re-sent every guardian the same message on each run, which is the bug
-attendance's review found.
+attendance's review found. A suspended school is skipped (`operational_tenant_ids`),
+so its invoices move to `overdue`, with one notice each, after it is reinstated.
 
 **Cancelling returns billed fines to the queue.** A cancelled invoice must not
 quietly forgive a library charge. And a part-paid invoice cannot be cancelled at

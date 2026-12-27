@@ -323,7 +323,7 @@ Plan: [`2026-12-25-transport.md`](../superpowers/plans/2026-12-25-transport.md).
 
 ### Built (PR E: notices)
 
-- **`transport_daily_notices`** (`transport/reminders.py`) runs every hour and acts on a school once a day, at 05:30 in its own time zone, before the morning run (`NOTICE_HOUR`). It covers every school with `module.transport` on. One failed notice is logged and stays due; the rest still go out.
+- **`transport_daily_notices`** (`transport/reminders.py`) runs every hour and acts on a school once a day, at 05:30 in its own time zone, before the morning run (`NOTICE_HOUR`). It covers every school in use (`operational_tenant_ids`) with `module.transport` on. One failed notice is logged and stays due; the rest still go out.
   - **Papers.** Insurance and fitness of vehicles not retired, and licences of active drivers who have not left, are told at 30 and 7 days. A missed night catches up: the 30-day reminder is sent until 7 days are left. A new date starts again.
   - **Maintenance** is due from `next_due_on` of the latest completed job of each vehicle and type, and told once (`due_notified_for`). A later job without a next date therefore ends the reminders. Retired vehicles are skipped. The list's `due_by` filter uses the same rule (`maintenance/due.py`).
   - **Uncovered routes** are told once a day, with the same reasons as `uncovered_reasons`, and only when somebody rides the route that day.

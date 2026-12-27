@@ -442,7 +442,8 @@ def reconcile_gateway_payments(day: str | None = None) -> dict[str, int]:
     Yesterday (UTC) by default; `day` (ISO date) re-runs a given day, which is
     safe because reconciliation is idempotent. Non-atomic per tenant: the
     provider is called outside any transaction, and each event is applied in
-    its own. A provider outage skips that tenant and is logged.
+    its own. A provider outage skips that tenant and is logged. A suspended school is
+    visited too: money already paid must post, and the family gets its receipt.
     """
     from functools import partial
 

@@ -77,11 +77,15 @@ def accrue_leave_balances_task(*, tenant_id: str) -> int:
 
 @shared_task
 def close_leave_years() -> dict[str, int]:
-    """Daily, after accrual: close every ended leave year that is not closed, in every school."""
+    """Daily, after accrual: close every ended leave year not yet closed, in every school in use.
+
+    A close can ask HR for work, so a suspended school's waits until it is reinstated.
+    """
     return for_each_tenant(
         _when_modules_on(close_tenant_ended_years),
         job="hr-leave-close-years",
         atomic=False,
+        tenant_ids=operational_tenant_ids(),
     )
 
 

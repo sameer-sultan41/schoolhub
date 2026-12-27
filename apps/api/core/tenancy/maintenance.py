@@ -43,8 +43,8 @@ def active_tenant_ids() -> Iterator[uuid.UUID]:
 def operational_tenant_ids() -> Iterator[uuid.UUID]:
     """The tenants in use, for a job that messages people or chases them for work.
 
-    Nobody at a suspended school can sign in to act on a reminder. After it is reinstated, the
-    next run handles what is still due; a reminder tied to a date that has passed is not sent.
+    Nobody at a suspended school can sign in to act on a reminder. After it is reinstated, a
+    reminder tied to one day is not sent late, and work that is still open is reminded once.
     """
     from core.tenancy.models import OPERATIONAL_STATUSES, Tenant
 
