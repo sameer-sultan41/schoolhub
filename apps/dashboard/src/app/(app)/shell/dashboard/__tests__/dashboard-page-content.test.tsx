@@ -1,5 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import { screen, within } from "@testing-library/react";
 import { Services } from "@/services";
 import { PREFERENCE_DEFAULTS } from "@/config/preferences-config";
 import { PreferencesProvider } from "@/providers/preferences-provider";
@@ -100,7 +99,7 @@ describe("DashboardPageContent", () => {
     expect(await within(today).findByText("6")).toBeInTheDocument();
   });
 
-  it("the date-range trigger shows the range picked when the page loaded", () => {
+  it("has no date picker or vendor subtitle: nothing on the page reads a date range", () => {
     renderWithProviders(
       <PreferencesProvider initialValues={PREFERENCE_DEFAULTS}>
         <DashboardPageContent />

@@ -33,8 +33,7 @@ async function newSession(admin: ApiClient): Promise<SessionWindow> {
  * covers, so a run bills exactly that student. The session is run-unique too, unless given. */
 export async function enrolledStudentScope(admin: ApiClient, inSession?: SessionWindow) {
   const campus = (await admin.post("/campuses", buildLiveCampus())).data as Identified;
-  const sessionPayload = buildLiveAcademicSession();
-  const session = (await admin.post("/academic-sessions", sessionPayload)).data as Identified;
+  const session = inSession ?? (await newSession(admin));
   const classPayload = buildLiveClass();
   const schoolClass = (await admin.post("/classes", classPayload)).data as Identified;
   const section = (
@@ -61,6 +60,7 @@ export async function enrolledStudentScope(admin: ApiClient, inSession?: Session
     // What the counter's picker is searched by and shows.
     studentName: `${student.first_name} ${student.last_name}`,
     admissionNumber: student.admission_number,
+    sessionStart: session.start_date,
     // The first of the month the session starts in: the period a run bills.
     periodStart: `${session.start_date.slice(0, 7)}-01`,
   };

@@ -858,6 +858,7 @@ class Command(BaseCommand):
             self._ensure_certificates_enabled(tenant)
             self._ensure_inventory_enabled(tenant)
             self._ensure_reports_enabled(tenant)
+            self._ensure_feature_enabled(tenant, "module.transport")
 
         # The grading scale is the examinations module's to write (ADR-0013: `core`
         # imports no app), so it is seeded by that module's own command, by name.
@@ -895,6 +896,8 @@ class Command(BaseCommand):
             self._ensure_certificates_enabled(other_tenant)
             self._ensure_inventory_enabled(other_tenant)
             self._ensure_reports_enabled(other_tenant)
+            # And for transport.
+            self._ensure_feature_enabled(other_tenant, "module.transport")
 
         # The parent portal's per-card records for the comms child (attendance, an
         # outstanding invoice, a published result, a notice). They live in the portal app's
@@ -908,6 +911,8 @@ class Command(BaseCommand):
 
         # A report delivery to the admin, which only the scheduler can make.
         call_command("seed_e2e_reporting", stdout=self.stdout)
+        # Both schools' fleets, the driver login's record and the fee head riders are billed under.
+        call_command("seed_e2e_transport", stdout=self.stdout)
 
         self._ensure_platform_operator()
         self._ensure_fresh_school(role)
