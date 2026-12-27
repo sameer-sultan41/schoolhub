@@ -16,6 +16,7 @@ from apps.student_management.models import (
     StudentStatus,
 )
 from apps.student_management.portal_invitations import viewset
+from apps.student_management.portal_invitations.review import review_version
 from apps.student_management.portal_invitations.tests.base import PortalInvitationTestCase
 from apps.student_management.tests.factories import StudentGuardianFactory
 from apps.student_management.tests.portal_helpers import (
@@ -65,6 +66,7 @@ class GuardianInvitationTests(PortalInvitationTestCase):
                     "name": self.student.full_name,
                     "class_name": placed.school_class.name,
                     "section_name": placed.section.name,
+                    "has_portal_access": True,
                 }
             ],
         )
@@ -109,6 +111,39 @@ class GuardianInvitationTests(PortalInvitationTestCase):
         self.assertEqual(row["id"], str(guardian.pk))
         self.assertEqual([child["id"] for child in row["children"]], [str(self.student.pk)])
         self.assertTrue(row["has_other_children"])
+        # The unseen child is part of what is approved, so it is part of the version.
+        both = review_version(guardian, child_ids=[self.student.pk, elsewhere.pk])
+        self.assertEqual(row["version"], both)
+        self.assertEqual(self.data("/selection")["items"][0]["version"], both)
+
+    def test_a_child_with_access_off_is_shown_as_not_opened(self) -> None:
+        self.allow(INVITE_KEY, GUARDIAN_VIEW)
+        guardian = self.guardian(has_portal_access=False)
+
+        (row,) = self.data()
+
+        self.assertEqual(row["problem"], "not_eligible")
+        self.assertEqual(
+            [(child["id"], child["has_portal_access"]) for child in row["children"]],
+            [(str(self.student.pk), False)],
+        )
+        self.assertFalse(row["has_other_children"])
+        self.assertEqual(row["version"], review_version(guardian, child_ids=[]))
+
+    def test_one_child_must_match_every_filter(self) -> None:
+        self.allow(INVITE_KEY, GUARDIAN_VIEW)
+        guardian = self.guardian()
+        with tenant_context(self.tenant.id):
+            far = CampusFactory(tenant=self.tenant)
+            elsewhere = enrolled_student(self.tenant, far)
+            StudentGuardianFactory(tenant=self.tenant, student=elsewhere, guardian=guardian)
+            here = StudentEnrollment.objects.get(student=self.student)
+            there = StudentEnrollment.objects.get(student=elsewhere)
+
+        self.assertEqual(self.ids(campus_id=far.pk, class_id=here.school_class_id), [])
+        self.assertEqual(
+            self.ids(campus_id=far.pk, class_id=there.school_class_id), [str(guardian.pk)]
+        )
 
     def test_a_filter_does_not_reveal_a_child_out_of_reach(self) -> None:
         self.allow_campus(self.campus)
@@ -172,6 +207,7 @@ class GuardianInvitationTests(PortalInvitationTestCase):
                 self.assertEqual(len(self.ids(problem=problem)), count)
         self.assertEqual(summary["problems"]["email_shared"], 2)
         self.assertEqual(sum(summary["states"].values()), 5)
+        self.assertEqual(self.data("/summary", state="ready", problem="no_email"), summary)
 
     def test_too_large_a_selection_is_refused(self) -> None:
         self.allow(INVITE_KEY, GUARDIAN_VIEW)

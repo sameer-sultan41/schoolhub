@@ -17,6 +17,9 @@ class InvitationChildSerializer(serializers.Serializer):
     name = serializers.CharField()
     class_name = serializers.CharField(allow_null=True, help_text="Null when not enrolled now.")
     section_name = serializers.CharField(allow_null=True)
+    has_portal_access = serializers.BooleanField(
+        help_text="False when the account does not open this child's record."
+    )
 
 
 class GuardianInvitationSerializer(serializers.ModelSerializer):
@@ -24,7 +27,7 @@ class GuardianInvitationSerializer(serializers.ModelSerializer):
         read_only=True, help_text="Send it back with the id: it changes with what was reviewed."
     )
     children = InvitationChildSerializer(
-        many=True, read_only=True, help_text="Children whose records the account opens."
+        many=True, read_only=True, help_text="The guardian's children you can see."
     )
     has_other_children = serializers.BooleanField(
         read_only=True, help_text="The account also opens a child you cannot see."

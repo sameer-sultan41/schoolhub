@@ -23310,7 +23310,7 @@ export interface components {
             readonly email: string | null;
             /** @description Primary contact; indexed for duplicate matching. */
             readonly phone: string;
-            /** @description Children whose records the account opens. */
+            /** @description The guardian's children you can see. */
             readonly children: components["schemas"]["InvitationChild"][];
             /** @description The account also opens a child you cannot see. */
             readonly has_other_children: boolean;
@@ -23821,6 +23821,8 @@ export interface components {
             /** @description Null when not enrolled now. */
             class_name: string | null;
             section_name: string | null;
+            /** @description False when the account does not open this child's record. */
+            has_portal_access: boolean;
         };
         InvitationLink: {
             /** @description Tenant slug, from the link's `school` fragment. */
@@ -44352,25 +44354,9 @@ export interface operations {
                 class_id?: string;
                 /** @description Which field to use when ordering the results. */
                 ordering?: string;
-                /**
-                 * @description * `no_email` - No email address
-                 *     * `not_eligible` - No enrolled child with portal access
-                 *     * `email_in_use` - The address belongs to another account
-                 *     * `email_shared` - Another guardian has the same address
-                 */
-                problem?: "email_in_use" | "email_shared" | "no_email" | "not_eligible";
                 /** @description A search term. */
                 search?: string;
                 section_id?: string;
-                /**
-                 * @description * `ready` - Ready to invite
-                 *     * `resend` - Expired or not delivered
-                 *     * `problem` - Needs correcting first
-                 *     * `invited` - Invited
-                 *     * `active` - Active
-                 *     * `inactive` - Inactive
-                 */
-                state?: "active" | "inactive" | "invited" | "problem" | "ready" | "resend";
             };
             header?: never;
             path?: never;

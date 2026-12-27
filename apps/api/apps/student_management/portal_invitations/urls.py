@@ -1,5 +1,6 @@
 from django.urls import path
 
+from apps.student_management.portal_invitations.filters import GuardianPlacementFilterSet
 from apps.student_management.portal_invitations.viewset import GuardianInvitationViewSet
 
 urlpatterns = [
@@ -10,7 +11,11 @@ urlpatterns = [
     ),
     path(
         "guardian-invitations/summary",
-        GuardianInvitationViewSet.as_view({"get": "summary"}, pagination_class=None),
+        GuardianInvitationViewSet.as_view(
+            {"get": "summary"},
+            filterset_class=GuardianPlacementFilterSet,
+            pagination_class=None,
+        ),
         name="guardian-invitations-summary",
     ),
     path(

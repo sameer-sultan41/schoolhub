@@ -1408,6 +1408,11 @@ element, an output that is mocked, an empty list. Then assert the exact value.
 - **Mistake.** A plan ran the secret scan before Prettier in one job. gitleaks-action writes `results.sarif` into the workspace, which Prettier would have failed on for every PR (hygiene one-job plan, caught in review).
 - **Check.** Before turning jobs into steps, list what each one writes to the workspace, and run the writers after the steps that scan it, or point them at `$RUNNER_TEMP`.
 
+### L292. An isolation test needs a foreign record that would show up
+
+- **Mistake.** The cross-tenant test of the invitation list (#335) gave both schools a guardian whose child was not enrolled. Neither could be selected, so the "no foreign guardian in the selection" check would have passed with no isolation at all. It failed in CI only because it also expected the school's own guardian.
+- **Check.** In a cross-tenant or scope test, give both sides the same record, one that passes every other filter, and assert that the caller's own one is returned.
+
 
 ## 4. Adding a lesson
 

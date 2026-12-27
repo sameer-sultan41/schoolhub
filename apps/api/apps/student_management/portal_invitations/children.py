@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import uuid
+from collections import defaultdict
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from django.db.models import QuerySet
@@ -14,6 +15,7 @@ from apps.student_management.models import (
     Guardian,
     Student,
     StudentEnrollment,
+    StudentGuardian,
 )
 from apps.student_management.portal_invitations.review import opened_child_ids, review_version
 from apps.student_management.services import STUDENT_SCOPE
@@ -29,6 +31,7 @@ class Child:
     name: str
     class_name: str | None
     section_name: str | None
+    has_portal_access: bool
 
 
 def reachable_students(user: Any) -> QuerySet[Student]:
@@ -42,11 +45,20 @@ def reachable_students(user: Any) -> QuerySet[Student]:
 def attach_children(guardians: Sequence[Guardian], *, reachable: QuerySet[Student]) -> None:
     """Set `children`, `has_other_children` and `version` on one page of guardians.
 
-    A child outside `reachable` is reported only as existing, since the invitation opens
-    that record too.
+    A child outside `reachable` is reported only as existing, when the invitation opens that
+    record too. A child with portal access off is shown, so that staff can turn it on.
     """
     opened = opened_child_ids([guardian.pk for guardian in guardians])
-    student_ids = {student_id for ids in opened.values() for student_id in ids}
+    closed: dict[uuid.UUID, list[uuid.UUID]] = defaultdict(list)
+    for guardian_id, student_id in (
+        StudentGuardian.objects.alive()
+        .filter(guardian_id__in=[guardian.pk for guardian in guardians], has_portal_access=False)
+        .values_list("guardian_id", "student_id")
+    ):
+        closed[guardian_id].append(student_id)
+    student_ids = {
+        student_id for links in (opened, closed) for ids in links.values() for student_id in ids
+    }
     placed = {
         enrollment.student_id: enrollment
         for enrollment in StudentEnrollment.objects.alive()
@@ -63,12 +75,17 @@ def attach_children(guardians: Sequence[Guardian], *, reachable: QuerySet[Studen
             name=student.full_name,
             class_name=enrollment.school_class.name if enrollment else None,
             section_name=enrollment.section.name if enrollment else None,
+            has_portal_access=True,
         )
     for guardian in guardians:
         ids = opened.get(guardian.pk, [])
         row: Any = guardian
-        row.children = sorted(
-            (shown[pk] for pk in ids if pk in shown), key=lambda child: (child.name, str(child.id))
-        )
+        children = [shown[pk] for pk in ids if pk in shown]
+        children += [
+            replace(shown[pk], has_portal_access=False)
+            for pk in closed.get(guardian.pk, [])
+            if pk in shown
+        ]
+        row.children = sorted(children, key=lambda child: (child.name, str(child.id)))
         row.has_other_children = any(pk not in shown for pk in ids)
         row.version = review_version(guardian, child_ids=ids)

@@ -159,7 +159,7 @@ Rows marked **(you decide)** are product choices I made for you.
 
 The key is `students.portal-account.invite` with `scope_read_permission = "students.guardian.view"`. The campus scope joins children, so the list, summary and selection filter with `pk__in` of the scoped ids, never a joined count.
 
-`children` lists every child linked with portal access, enrolled or not (`class_name` is null when not). *Amended while building PR A:* the draft said enrolled children only, but `Student.filter_owned_by_user` opens a former pupil's record too, so the list and the version must cover it.
+`children` lists every child linked with portal access, enrolled or not (`class_name` is null when not). It also lists those with access off, marked `has_portal_access: false`, so that a `not_eligible` row can lead to the student (added after PR A's review); the version leaves them out. *Amended while building PR A:* the draft said enrolled children only, but `Student.filter_owned_by_user` opens a former pupil's record too, so the list and the version must cover it.
 
 - [ ] Tests: `test_a_campus_user_sees_only_their_guardians_and_children`, `test_a_child_elsewhere_shows_only_as_other_children`, `test_a_guardian_with_two_children_is_listed_and_counted_once`, `test_class_and_section_filters_use_the_current_enrolment`, `test_the_selection_equals_the_sendable_rows_of_the_list`, `test_summary_counts_match_the_list`, `test_too_large_a_selection_is_refused`, `test_teacher_is_403`, `test_without_the_guardian_view_key_nothing_is_listed`, `test_module_off_is_403`, `test_the_list_uses_the_same_queries_for_5_and_50_rows`.
 - [ ] Implement, regenerate the contract, document §16. Read CI.
@@ -167,6 +167,8 @@ The key is `students.portal-account.invite` with `scope_read_permission = "stude
 ## PR B: `feat/portal-invites-send`
 
 ### Task B1: The bulk job
+
+`with_invite_state`'s `address` argument, planned in A1, is added here, where it is first used.
 
 **Files:** create `portal_invitations/{send,tasks}.py`, `tests/{test_send,test_concurrency}.py`; modify `viewset.py`, `serializers.py`, `urls.py`, `student_management/tasks.py` (re-export), `config/settings/base.py` (route to `bulk`).
 
