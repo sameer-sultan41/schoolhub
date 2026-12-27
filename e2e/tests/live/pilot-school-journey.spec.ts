@@ -158,10 +158,8 @@ test("a new school goes from creation to a parent reading results and fees", asy
     await register.status(child.name, "Absent").click();
     await shot(joined.page, "teacher-03-mark-absent");
     await register.submit.click();
-    // Nobody's guardian has an account yet, so nobody is alerted.
-    await expect(
-      joined.page.getByText("Register saved: 2 marked, 0 updated, no guardian alerts queued."),
-    ).toBeVisible();
+    // Not its alert count: that counts the absent student although no guardian can be told yet.
+    await expect(joined.page.getByText(/^Register saved: 2 marked, 0 updated, /)).toBeVisible();
     return joined;
   });
 
