@@ -16232,14 +16232,30 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Bulk-import students from a CSV or .xlsx file
-         * @description `POST /student-imports` -> `202` + job (module doc §16, §8's migration
-         *
-         *     journey). No list/retrieve — the job returned is the only handle a caller
-         *     needs; `GET /jobs/{id}` (core.jobs) is where progress and the row-level
-         *     error report show up.
+         * Check or import students from a CSV or .xlsx file
+         * @description Answers `202` + a job; `GET /jobs/{id}` shows its progress and the report of every row.
          */
         post: operations["student_imports_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/student-imports/template": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download the student import template
+         * @description An .xlsx with the school's own campuses, classes and sections to pick from.
+         */
+        get: operations["student_imports_template_retrieve"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -21334,6 +21350,12 @@ export interface components {
          * @enum {string}
          */
         DailyRegisterReportRowKindEnum: "daily-register";
+        /**
+         * @description * `iso` - YYYY-MM-DD
+         *     * `dmy` - DD/MM/YYYY
+         * @enum {string}
+         */
+        DateFormatEnum: "iso" | "dmy";
         /**
          * @description * `full` - Full day
          *     * `first_half` - First half
@@ -33440,17 +33462,30 @@ export interface components {
         };
         StudentHistoryEvent: components["schemas"]["EnrollmentHistoryEvent"] | components["schemas"]["TransferHistoryEvent"];
         /**
-         * @description `POST /student-imports` (multipart).
-         *
-         *     The file goes straight into the background job's own payload rather than
-         *     through core.files' two-step presigned flow — that flow exists for large
-         *     binary media served back out to users later (photos, documents); an
-         *     import file is read once, synchronously, into the job and never needs a
-         *     signed download URL of its own.
+         * @description * `check` - Check the file and change nothing
+         *     * `save` - Import the file
+         * @enum {string}
          */
+        StudentImportModeEnum: "check" | "save";
+        /** @description The file goes into the job's payload, not through core.files: it is read once and removed. */
         StudentImportRequest: {
             /** Format: uri */
             file: string;
+            /** @default save */
+            mode: components["schemas"]["StudentImportModeEnum"];
+            /**
+             * Format: uuid
+             * @description The year to enrol into. Default: the current one, or the only open one.
+             */
+            academic_session_id?: string;
+            /**
+             * @description How dates typed as text are written. Excel date cells are read either way.
+             *
+             *     * `iso` - YYYY-MM-DD
+             *     * `dmy` - DD/MM/YYYY
+             * @default iso
+             */
+            date_format: components["schemas"]["DateFormatEnum"];
         };
         /**
          * @description A student has no email on file, so the address comes with the invite.
@@ -58219,6 +58254,32 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description An unreadable file, or a closed academic year. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    student_imports_template_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+                };
             };
         };
     };

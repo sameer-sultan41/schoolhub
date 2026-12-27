@@ -8,7 +8,6 @@ lives in ``services``. See core.api.viewsets.TenantScopedViewSetMixin for what
 
 from __future__ import annotations
 
-import base64
 from typing import TYPE_CHECKING
 
 from django.db import transaction
@@ -22,7 +21,6 @@ from drf_spectacular.utils import (
     extend_schema_view,
 )
 from rest_framework import mixins, serializers, viewsets
-from rest_framework.parsers import MultiPartParser
 from rest_framework.response import Response
 
 if TYPE_CHECKING:
@@ -64,7 +62,6 @@ from apps.student_management.serializers import (
     StudentDocumentSerializer,
     StudentEnrollmentSerializer,
     StudentGuardianSerializer,
-    StudentImportRequestSerializer,
     StudentSerializer,
     StudentTransferSerializer,
     TransferCompleteRequestSerializer,
@@ -97,17 +94,15 @@ from apps.student_management.services import (
 from apps.student_management.tasks import (
     export_students_task,
     generate_id_cards_task,
-    import_students_task,
 )
 from core.api.pagination import PageNumberPagination
 from core.api.viewsets import ActionResponse, TenantModelViewSet, TenantScopedViewSetMixin
 from core.files.serializers import AttachmentDownloadSerializer
 from core.idempotency.services import replay_or_execute
-from core.imports.tabular import count_rows, read_import_file
 from core.jobs.downloads import JobFileDownloadViewSet
 from core.jobs.services import create_job, enqueue_job
 from core.rbac.permissions import holds_key_for, route_permission, scope_queryset
-from core.tenancy.quotas import QUOTA_EXCEEDED_RESPONSE, assert_room
+from core.tenancy.quotas import QUOTA_EXCEEDED_RESPONSE
 
 STUDENT_EXPORT_JOB = "export.students"
 ID_CARDS_JOB = "id-cards.generate"
@@ -1003,55 +998,6 @@ class StudentTransferViewSet(
             request_data=request.data,
             execute=execute,
         )
-
-
-class StudentImportViewSet(TenantScopedViewSetMixin, viewsets.GenericViewSet):
-    """`POST /student-imports` -> `202` + job (module doc §16, §8's migration
-
-    journey). No list/retrieve — the job returned is the only handle a caller
-    needs; `GET /jobs/{id}` (core.jobs) is where progress and the row-level
-    error report show up.
-    """
-
-    required_feature = "module.students"
-    required_permission = "students.student.import"
-    parser_classes = [MultiPartParser]
-
-    @extend_schema(
-        summary="Bulk-import students from a CSV or .xlsx file",
-        request=StudentImportRequestSerializer,
-        responses={
-            202: OpenApiResponse(description="{'data': {'job_id': str, 'status': 'queued'}}"),
-            409: QUOTA_EXCEEDED_RESPONSE,
-        },
-    )
-    def create(self, request, *args, **kwargs) -> Response:
-        from core.audit.services import record_audit
-
-        payload = StudentImportRequestSerializer(data=request.data)
-        payload.is_valid(raise_exception=True)
-        upload = payload.validated_data["file"]
-
-        content = read_import_file(upload)
-
-        rows = count_rows(filename=upload.name, data=content)
-        if rows:
-            # Refuse-only, before a job exists: no warning or notice for rows that may never
-            # be created. Each row's create checks again in the job, and advises there.
-            assert_room(request.tenant.pk, "students", adding=rows)
-
-        job = create_job(
-            tenant_id=request.tenant.pk,
-            job_type="import.students",
-            payload={
-                "filename": upload.name,
-                "content_base64": base64.b64encode(content).decode(),
-            },
-            actor_id=request.user.pk,
-        )
-        enqueue_job(job=job, task=import_students_task)
-        record_audit(request, "import", job, after={"job_id": str(job.pk), "filename": upload.name})
-        return ActionResponse.accepted(str(job.pk), message="Import queued.")
 
 
 class StudentExportViewSet(TenantScopedViewSetMixin, viewsets.GenericViewSet):

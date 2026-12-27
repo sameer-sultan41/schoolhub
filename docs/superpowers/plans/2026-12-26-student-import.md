@@ -68,7 +68,7 @@ Rows marked **(you decide)** are product choices I made for you.
 | # | Decision | Why |
 | - | -------- | --- |
 | 11 | **(you decide)** `class` takes the class code or name, `section` its name, ignoring case and spacing. The section must be in the row's campus. A text that names two classes is refused. | `Class.code` can be empty, and `Section` has no code. |
-| 12 | **(you decide)** One session per file, chosen on the form, defaulting to the current one. It must be planned or active. | A clerk imports one year at a time. |
+| 12 | **(you decide)** One session per file, chosen on the form, defaulting to the current one, or to the only open one (amended while building: the setup wizard imports students before the first session is activated). It must be planned or active. | A clerk imports one year at a time. |
 | 13 | **(you decide)** Enrolment date is the admission date, or the session's first day if that is later. An admission date after the session ends is an error. | Existing students joined in earlier years, and `enroll_student` needs a date inside the session. |
 | 14 | **(you decide)** An unknown section or a full one is an error on its row, and that student is not created. The import never creates sections or overrides capacity. | Overrides need a reason per student. The clerk raises the capacity and imports again. |
 

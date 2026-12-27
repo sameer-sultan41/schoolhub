@@ -123,6 +123,15 @@ Transfers follow the same shape (`requested → approved/rejected → completed`
 - Forms: registration, profile edit, guardian/emergency-contact editors, allocation change, transfer request, withdrawal wizard.
 - Admissions handoff payload (application snapshot) — API-internal.
 - Bulk imports: students, guardians, enrollments (CSV/Excel templates; background jobs with row-level error reports).
+
+**Implementation note (as shipped):** `mode=check` reads the complete file (one row per student, with guardian, emergency contact, class and section columns) and reports what an import would do. It creates nothing. The columns are declared once in `student_imports/columns.py`, and the template is built from them with the school's own campuses, classes and sections to pick from.
+
+- **Report:** each refused cell is listed by row and column, without the cell's text. `succeeded` is the number of rows ready to import, `failed` counts rows, and `errors` has one entry per cell. Each list holds at most 500 entries beside its true total.
+- **Guardians:** the same national ID and name is one person. Without an ID on both sides, the same name and phone is one person, with a note. A shared phone alone never matches. An ID one row gives counts for the rows after it, and a filler such as `N/A` is refused as an ID. One ID with two names, or one name and phone with two IDs, is refused.
+- **Students:** a row whose student is already at the school is skipped (same admission number, name and birth date; or, without a number, same name and birth date). A student at a campus the importer cannot reach gets one message whatever number the row has.
+- **Limits:** 5 MB and 5,000 rows a file. The plan limit leaves out rows with a bad cell, students already at the school and repeats within the file.
+- **Headings:** an unknown heading is a note on row 1, and its column is ignored.
+- **Not yet:** `mode=save` still runs the older student-only import, and refuses a file with guardian columns.
 - File uploads: photos, documents (two-step presigned flow per [`api-architecture.md`](../02-architecture/api-architecture.md) §2.8); promotion batch execution payloads from the academics module.
 
 ## 10. Outputs
@@ -199,7 +208,7 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md).
 - `POST /api/v1/students/{id}:enroll` · `POST /api/v1/students/{id}:change-section` · `POST /api/v1/students/{id}:withdraw` (colon-actions; `Idempotency-Key` supported).
 - `GET/POST /api/v1/student-transfers` — filters: `student_id`. `POST /api/v1/student-transfers/{id}:approve` · `:reject` · `:complete`.
 - `GET /api/v1/students/{id}/history` — assembled timeline; documented response shape (`StudentHistoryEvent`, a discriminated union — see [ADR-0022](../decisions/0022-polymorphic-history-response-via-dict-dispatch.md)).
-- `POST /api/v1/student-imports` → `202` + job; `POST /api/v1/id-cards:generate` → `202` + job (batch PDF).
+- `POST /api/v1/student-imports` → `202` + job (multipart `file`, `mode` `check` or `save`, `academic_session_id`, `date_format` `iso` or `dmy`); `GET /api/v1/student-imports/template` → the .xlsx template; `POST /api/v1/id-cards:generate` → `202` + job (batch PDF).
 - `POST /api/v1/student-exports/{job_id}:download` (`students.student.export`) · `POST /api/v1/id-card-batches/{job_id}:download` (`students.id-card.generate`) — a signed link to the finished file, for the person who started the job ([ADR-0060](../decisions/0060-file-purposes-closed-by-default.md)). No student file is served by `/files`, and a document can be attached only by the person who uploaded its file.
 - `POST /api/v1/guardians/{id}:invite` (no body; the guardian's email on file, a 400 on `email` when there is none) · `POST /api/v1/students/{id}:invite` (`{email}` required: a student has no email column) — under `students.portal-account.invite`, `Idempotency-Key` supported, `{data: {portal_status}}` back. 409 `portal_disabled` (`module.parent_portal` off), `email_in_use`, `already_active` or `not_eligible`. Students and guardians carry a read-only `portal_status` (`none`, `invited`, `expired`, `send_failed`, `active`, `inactive`) and a read-only `user_id` ([ADR-0033](../decisions/0033-account-invitations-and-auth-email.md)).
 

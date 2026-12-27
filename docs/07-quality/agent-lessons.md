@@ -1366,6 +1366,19 @@ the sweep missed every import whose worker died and the test passed.
 **Check:** Bring a row to its state through the service that puts it there (`claim_import_job`), not
 by setting columns in a factory.
 
+### L276. A match must remember what it learned, and a filler is not a key
+
+**Mistake:** The student import (#294) linked an ID-less guardian to a row that gave an ID, but did
+not keep that ID. The next row with a different ID linked to the same person, so two parents merged,
+or not, depending on the row order. A national ID of `N/A` also counted as an ID, so everybody
+typed that way was one person.
+
+**Mistake (again, #294).** The fix covered national IDs only. `N/A` as an admission number was still
+saved, on a number that cannot be changed afterwards.
+
+**Check:** For any matching key, test the rows in every order (none, first, second), and test a
+filler value (`N/A`, `0`, `-`) shared by two different people. Do so for every number column.
+
 ## 4. Adding a lesson
 
 1. Number it next (`L14`) and give it a short title that states the rule.
