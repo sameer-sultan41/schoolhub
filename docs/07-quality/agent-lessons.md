@@ -1393,7 +1393,7 @@ filler value (`N/A`, `0`, `-`) shared by two different people. Do so for every n
 - **Mistake.** The student import screen (#305) offered "Import" when some check had finished and some file was chosen. A check that finished late could approve another file, a refetch could change the year between check and import, and the kept `File` still pointed at a document the clerk might edit.
 - **Check.** For any "check, then confirm" screen, store what was checked (a copy of the bytes, the answers, the job id) in one object and confirm that object only. Test a late answer from an unmounted screen and a refetch between the two steps.
 
-### L281. An assertion must fail when the thing it names is wrong
+### L290. An assertion must fail when the thing it names is wrong
 
 **Mistake:** Three tests of the student import (#305, #307) passed with their behaviour broken. One
 picked a row by a text containing "section", then asserted the row contains "section". One checked
