@@ -98,7 +98,10 @@ class ReportRows:
 
 @dataclass(frozen=True, kw_only=True)
 class ReportDefinition:
-    """One report. ``compare_on`` is the column that pairs the rows of two compared periods."""
+    """One report. ``compare_on`` is the column that pairs the rows of two compared periods.
+
+    ``allows_future`` False makes the engine refuse an ``as_of`` after the school's today.
+    """
 
     key: str
     title: str
@@ -110,6 +113,7 @@ class ReportDefinition:
     filters: tuple[FilterSpec, ...]
     period: PeriodKind
     max_days: int = 366
+    allows_future: bool = True
     columns: tuple[Column, ...]
     formats: tuple[str, ...] = tuple(tabular.FORMATS)
     chart: ChartSpec | None = None

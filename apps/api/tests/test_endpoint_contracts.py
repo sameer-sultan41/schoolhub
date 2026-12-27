@@ -299,6 +299,8 @@ DATA_KEY_SITES = frozenset(
         # A home-page figure's view key, which `test_each_tile_is_guarded_as_the_report_it_opens`
         # holds to its report's.
         ("apps/fees_finance/report_catalog.py", "context.view_key"),
+        ("apps/inventory_assets/report_catalog.py", "context.view_key"),
+        ("apps/transport/report_catalog.py", "context.view_key"),
     }
 )
 

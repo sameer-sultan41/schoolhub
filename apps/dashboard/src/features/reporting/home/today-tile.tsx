@@ -7,12 +7,14 @@ import { useLocale, useTranslations } from "next-intl";
 import { Button, StatCard, type StatCardProps } from "@schoolhub/ui";
 import {
   Award,
+  Boxes,
   CalendarCheck,
   CalendarOff,
   ClipboardList,
   Library,
   ReceiptText,
   Wallet,
+  Wrench,
 } from "lucide-react";
 
 import { reportPath } from "@/config/paths";
@@ -34,6 +36,8 @@ const LOOKS: Record<HomeTileKey, Pick<StatCardProps, "icon" | "accent">> = {
   "hr.on-leave-today": { icon: CalendarOff, accent: 4 },
   "library.overdue": { icon: Library, accent: 5 },
   "certificates.pending": { icon: Award, accent: 6 },
+  "inventory.low-stock": { icon: Boxes, accent: 3 },
+  "transport.maintenance-due": { icon: Wrench, accent: 4 },
 };
 
 /** One tile: its first figure large, any other below it, and the report behind them. */

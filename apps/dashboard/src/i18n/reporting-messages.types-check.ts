@@ -47,6 +47,15 @@ type ReportValue =
   | Enum<"AgeingBucketEnum">
   | Enum<"PersonTypeEnum">
   | Enum<"LibraryUtilizationViewEnum">
+  | Enum<"AssetStatusEnum">
+  | Enum<"AssetConditionEnum">
+  | Enum<"PurchaseOrderStatusEnum">
+  | Enum<"VehicleTypeEnum">
+  | Enum<"VehicleOwnershipEnum">
+  | Enum<"VehicleStatusEnum">
+  | Enum<"RouteShiftEnum">
+  | Enum<"ActiveStatusEnum">
+  | Enum<"TransportReconciliationStateEnum">
   // The funnel's stages have no enum of their own.
   | "enquiry"
   | "lead"

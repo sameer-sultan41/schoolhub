@@ -144,6 +144,8 @@ Channels and delivery behavior follow [`notifications.md`](../02-architecture/no
 - **Transport billing reconciliation:** what each student's riding comes to per month vs. the transport charges raised for it.
 - **Manifest:** per route, shift and day, printable. Needs `transport.route.view`; drivers and attendants see own-route manifests only.
 
+**In the reporting catalog** ([reporting-analytics](reporting-analytics.md) §20) the first four reports hold the same rows, by the same keys and record scope, so an accountant can run them and not export them. The manifest is left out, because it is one route's list for one day. The home page's maintenance figure counts the jobs the maintenance reminders use: due today or earlier, and not on a retired vehicle.
+
 ## 14. AI Capabilities
 
 Cross-referenced to [`ai-features.md`](../04-ai/ai-features.md).

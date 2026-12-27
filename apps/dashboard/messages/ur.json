@@ -10670,8 +10670,10 @@
       "exams": "امتحانات",
       "fees": "فیس اور مالیات",
       "hr": "عملہ اور چھٹیاں",
+      "inventory": "انوینٹری اور اثاثے",
       "library": "لائبریری",
-      "other": "دیگر رپورٹس"
+      "other": "دیگر رپورٹس",
+      "transport": "ٹرانسپورٹ"
     },
     "catalog": {
       "title": "رپورٹس",
@@ -10736,12 +10738,20 @@
         "hr": {
           "on-leave-today": "آج چھٹی پر عملہ"
         },
+        "inventory": {
+          "low-stock": "کم اسٹاک"
+        },
         "library": {
           "overdue": "تاخیر شدہ کتابیں"
+        },
+        "transport": {
+          "maintenance-due": "گاڑیوں کی واجب مرمت"
         }
       },
       "figures": {
         "absence_rate": "غیر حاضر، آج نشان زد حاضری میں سے",
+        "low_stock_items": "دوبارہ آرڈر کی حد پر یا اس سے کم فعال اشیاء",
+        "maintenance_jobs_due": "آج یا اس سے پہلے کے واجب کام",
         "open_applications": "جمع شدہ، حتمی نتیجہ ابھی باقی",
         "overdue_loans": "واپسی کی تاریخ گزر چکی کتابیں",
         "pending_documents": "منظوری کی منتظر دستاویزات",
@@ -11151,7 +11161,9 @@
       "leave_type": "چھٹی کی قسم",
       "category": "کتاب کا زمرہ",
       "member_type": "رکن کی قسم",
-      "view": "کون سی کتابیں"
+      "view": "کون سی کتابیں",
+      "asset_category": "اثاثے کی قسم",
+      "status": "حالت"
     },
     "totals": {
       "overdue_loans": "تاخیر شدہ کتابیں",
@@ -11194,16 +11206,20 @@
       "approvals": "منظوریاں",
       "approved": "منظور شدہ",
       "approved_by": "منظور کنندہ",
+      "asset_tag": "اثاثہ ٹیگ",
       "attendance_rate": "حاضری کی شرح",
       "authors": "مصنفین",
       "available_days": "باقی دن",
+      "average_cost": "اوسط لاگت",
       "average_late_minutes": "تاخیر کے اوسط منٹ",
+      "average_lead_days": "پہلی ترسیل تک اوسط دن",
       "average_marks": "اوسط نمبر",
       "average_percentage": "اوسط فیصد",
       "average_score": "اوسط اسکور",
       "average_uses": "اوسط استعمال",
       "balance": "بقایا",
       "bank_name": "سوالات کا بینک",
+      "billed_value": "بل شدہ مالیت",
       "book_category_name": "کتاب کا زمرہ",
       "book_title": "کتاب",
       "bucket_0_30": "0 سے 30 دن",
@@ -11215,7 +11231,9 @@
       "campus": "کیمپس",
       "campus_name": "کیمپس",
       "canceled": "منسوخ",
+      "capacity": "نشستوں کی گنجائش",
       "carried_forward_days": "پچھلے سال سے منتقل دن",
+      "category": "قسم",
       "category_code": "زمرے کا کوڈ",
       "category_name": "زمرہ",
       "certificate_type": "سرٹیفکیٹ کی قسم",
@@ -11225,10 +11243,15 @@
       "closed_on": "بند ہونے کی تاریخ",
       "code": "کوڈ",
       "completed": "مکمل",
+      "completed_work": "مکمل شدہ کام",
+      "condition": "کیفیت",
       "conversion_rate": "تبدیلی کی شرح",
       "copies_held": "موجود نسخے",
+      "cost": "لاگت",
+      "cost_per_km": "فی کلومیٹر خرچ",
       "count": "تعداد",
       "counted_days": "شمار کیے گئے دن",
+      "counted_quantity": "گنی گئی مقدار",
       "current_level": "موجودہ مرحلہ",
       "date": "تاریخ",
       "date_from": "سے",
@@ -11238,17 +11261,21 @@
       "days_count": "دن",
       "days_late": "تاخیر کے دن",
       "days_out": "چھٹی کے دن",
+      "days_out_of_service": "غیر فعال دن",
       "days_waiting": "انتظار کے دن",
       "decided_at": "فیصلے کا وقت",
       "decision": "فیصلہ",
       "decision_status": "فیصلے کی حالت",
+      "department": "شعبہ",
       "department_name": "شعبہ",
       "description": "تفصیل",
       "designation_name": "عہدہ",
       "difficulty": "مشکل کی سطح",
+      "distance_km": "فاصلہ (کلومیٹر)",
       "documents_pending": "زیر التوا دستاویزات",
       "documents_rejected": "مسترد دستاویزات",
       "documents_verified": "تصدیق شدہ دستاویزات",
+      "downtime_days": "بند رہنے کے دن",
       "draft": "مسودہ",
       "due_on": "واپسی کی تاریخ",
       "employee_number": "ملازم نمبر",
@@ -11260,10 +11287,14 @@
       "exception": "بے قاعدگی",
       "exempt": "مستثنیٰ",
       "expected": "متوقع",
+      "expected_amount": "سفر کی رقم",
+      "expected_quantity": "متوقع مقدار",
+      "expense_category": "خرچ کی قسم",
       "expense_date": "خرچ کی تاریخ",
       "expense_no": "خرچ نمبر",
       "failed": "ناکام",
       "first_name": "پہلا نام",
+      "fitness_expiry": "فٹنس کی میعاد",
       "full_name": "نام",
       "generated_count": "تیار شدہ",
       "gpa": "جی پی اے",
@@ -11275,12 +11306,15 @@
       "guardians_with_access": "سائن اِن کر سکنے والے سرپرست",
       "highest_marks": "سب سے زیادہ نمبر",
       "highest_percentage": "سب سے زیادہ فیصد",
+      "holder": "کس کے پاس ہے",
       "holder_name": "حامل",
+      "insurance_expiry": "انشورنس کی میعاد",
       "interview_score": "انٹرویو کا اسکور",
       "interview_status": "انٹرویو کی حالت",
       "interviewed": "انٹرویو شدہ",
       "interviewer_name": "انٹرویو لینے والا",
       "invoice_count": "انوائسز",
+      "invoiced_amount": "انوائس شدہ رقم",
       "is_duplicate": "نقل",
       "is_paid": "تنخواہ کے ساتھ چھٹی",
       "is_passing": "کامیابی کا گریڈ",
@@ -11288,6 +11322,8 @@
       "issued_count": "جاری شدہ",
       "issued_on": "اجرا کی تاریخ",
       "issues": "اجرا",
+      "item": "شے",
+      "jobs": "مکمل کام",
       "last_lapsed_offer_expired_at": "آخری ختم شدہ پیشکش کا وقت",
       "last_name": "آخری نام",
       "late_count": "تاخیر کی تعداد",
@@ -11305,6 +11341,7 @@
       "lost": "گمشدہ",
       "lowest_marks": "سب سے کم نمبر",
       "lowest_percentage": "سب سے کم فیصد",
+      "make_model": "کمپنی اور ماڈل",
       "marked_lost": "گمشدہ قرار دیے گئے",
       "marked_withdrawn": "واپس لیے گئے",
       "max_marks": "کل نمبر",
@@ -11325,11 +11362,16 @@
       "notices_sent": "بھیجے گئے نوٹس",
       "offer_expires_at": "پیشکش ختم ہونے کا وقت",
       "offers_lapsed_in_class": "جماعت میں ختم شدہ پیشکشیں",
+      "order_count": "آرڈرز",
+      "ordered_value": "آرڈر کی مالیت",
       "outcome": "نتیجہ",
+      "outstanding_value": "ابھی آنا باقی",
+      "over_billed_amount": "زیادہ بل ہوا",
       "overall_rate": "مجموعی شرح",
       "overdrawn": "حد سے زیادہ استعمال",
       "overdue_follow_ups": "تاخیر شدہ رابطے",
       "owner_name": "ذمہ دار",
+      "ownership": "ملکیت",
       "pass_marks": "کامیابی کے نمبر",
       "pass_rate": "کامیابی کی شرح",
       "passed": "کامیاب",
@@ -11340,37 +11382,55 @@
       "period_name": "پیریڈ",
       "period_start": "مدت کا آغاز",
       "present_days": "حاضری کے دن",
+      "purchase_cost": "خریداری کی لاگت",
+      "purchase_date": "خریداری کی تاریخ",
+      "quantity": "مقدار",
       "questions": "سوالات",
       "rank_in_class": "جماعت میں درجہ",
       "rank_in_section": "سیکشن میں درجہ",
       "read_rate": "پڑھنے کی شرح",
       "reason": "وجہ",
       "received_by": "وصول کنندہ",
+      "received_not_billed": "موصول شدہ، بل باقی",
+      "received_value": "موصول شدہ مالیت",
       "recommended": "سفارش کردہ",
+      "registration_no": "رجسٹریشن نمبر",
       "remarks": "تبصرہ",
       "renewals_of_issued_loans": "تجدید",
       "returns": "واپسی",
       "revoked_by": "منسوخ کنندہ",
       "revoked_on": "منسوخی کی تاریخ",
+      "route_name": "روٹ",
+      "routes": "روٹس",
       "sat": "امتحان دینے والے",
       "scanned": "اسکین شدہ",
       "scheduled": "طے شدہ",
       "seat_fill_rate": "نشستیں پُر ہونے کی شرح",
+      "seats": "نشستیں",
       "seats_filled": "پُر نشستیں",
+      "seats_free": "خالی نشستیں",
+      "seats_taken": "بھری ہوئی نشستیں",
       "seats_target": "نشستوں کا ہدف",
       "section_name": "سیکشن",
       "serial_number": "سیریل نمبر",
+      "session_name": "تعلیمی سال",
+      "shift": "شفٹ",
       "signed_in_last_30_days": "پچھلے 30 دنوں میں سائن اِن",
       "signed_in_since_recorded": "ریکارڈ شروع ہونے کے بعد سے سائن اِن",
+      "sku": "ایس کے یو",
       "staff_name": "عملے کا رکن",
       "stage": "مرحلہ",
       "start_date": "آغاز کی تاریخ",
+      "state": "حالت",
       "status": "حالت",
+      "student_name": "طالب علم",
       "students": "طلبہ",
       "subject_name": "مضمون",
       "submitted": "جمع شدہ",
       "submitted_at": "جمع کرانے کا وقت",
       "submitted_on": "جمع کرانے کی تاریخ",
+      "supplier": "سپلائر",
+      "tax": "ٹیکس",
       "tax_amount": "ٹیکس",
       "template_code": "سانچے کا کوڈ",
       "template_name": "سانچہ",
@@ -11384,16 +11444,23 @@
       "total_obtained_marks": "حاصل کردہ کل نمبر",
       "total_outstanding": "کل واجب الادا",
       "total_uses": "کل استعمال",
+      "unbilled_amount": "بل نہیں ہوا",
+      "unit": "اکائی",
+      "unit_cost": "فی اکائی لاگت",
       "unpaid_days": "بلا تنخواہ دن",
       "used_days": "استعمال شدہ دن",
       "utilisation_percent": "استعمال شدہ بجٹ",
-      "value": "مقدار",
-      "value_type": "مقدار کی قسم",
+      "utilization_percent": "استعمال شدہ نشستیں (%)",
+      "value": "قدر",
+      "value_type": "قدر کی قسم",
       "variance": "فرق",
+      "variance_value": "فرق کی مالیت",
+      "vehicle_type": "گاڑی کی قسم",
       "vendor_name": "فروخت کنندہ",
       "version": "ورژن",
       "waitlist_position": "انتظار میں نمبر",
       "waitlisted_at": "انتظار کی فہرست میں شامل ہونے کا وقت",
+      "waived_amount": "معاف شدہ رقم",
       "withheld": "روکے گئے نتائج",
       "working_days": "کام کے دن"
     },
@@ -11403,7 +11470,7 @@
       "engaged": "دلچسپی ظاہر کی",
       "application_started": "درخواست شروع ہوئی",
       "converted": "درخواست میں تبدیل",
-      "lost": "ہاتھ سے نکل گیا",
+      "lost": "کھو گیا",
       "draft": "مسودہ",
       "submitted": "جمع شدہ",
       "under_review": "زیر جائزہ",
@@ -11498,7 +11565,37 @@
       "staff": "عملہ",
       "most_issued": "سب سے زیادہ جاری",
       "least_issued": "سب سے کم جاری",
-      "idle": "کبھی جاری نہیں ہوئی"
+      "idle": "کبھی جاری نہیں ہوئی",
+      "in_store": "اسٹور میں",
+      "assigned": "حوالے شدہ",
+      "under_maintenance": "زیرِ مرمت",
+      "disposed": "تلف شدہ",
+      "good": "اچھی",
+      "fair": "مناسب",
+      "poor": "خراب",
+      "broken": "ٹوٹا ہوا",
+      "ordered": "آرڈر دے دیا گیا",
+      "partially_received": "جزوی وصول",
+      "received": "وصول شدہ",
+      "closed_short": "ادھورا بند",
+      "bus": "بس",
+      "van": "وین",
+      "coaster": "کوسٹر",
+      "car": "کار",
+      "owned": "اپنی ملکیت",
+      "leased": "لیز پر",
+      "contracted": "ٹھیکے پر",
+      "in_maintenance": "زیرِ مرمت",
+      "retired": "سبکدوش",
+      "inactive": "غیر فعال",
+      "morning": "صبح",
+      "afternoon": "دوپہر",
+      "both": "صبح اور دوپہر",
+      "billed": "بل ہو گیا",
+      "not_yet_invoiced": "ابھی انوائس نہیں ہوا",
+      "needs_bill_now": "ابھی بل کرنا ہے",
+      "no_fee_set": "فیس مقرر نہیں",
+      "over_billed": "زیادہ بل ہوا"
     },
     "reports": {
       "admissions": {
@@ -11671,6 +11768,36 @@
           "description": "تنخواہ کے حساب کے لیے ہر فرد کی منظور شدہ بلا تنخواہ چھٹی کے دن۔"
         }
       },
+      "inventory": {
+        "asset-register": {
+          "title": "اثاثوں کا رجسٹر",
+          "description": "ہر اثاثہ، ابھی کس کے پاس ہے اور اس کی مالیت۔"
+        },
+        "audit-variance": {
+          "title": "اسٹاک کی گنتی کے فرق",
+          "description": "مدت میں بند ہونے والی ہر گنتی میں متوقع اور گنا گیا اسٹاک۔"
+        },
+        "maintenance-cost": {
+          "title": "اثاثوں کی مرمت کی لاگت",
+          "description": "ہر اثاثے کی مرمت پر کتنا خرچ ہوا اور وہ کتنے دن غیر فعال رہا۔"
+        },
+        "procurement": {
+          "title": "سپلائر اور حالت کے لحاظ سے خریداری",
+          "description": "سپلائر اور حالت کے لحاظ سے آرڈرز، موصول شدہ اور بل شدہ مالیت کے ساتھ۔ کل میزان میں صرف سپلائر کو بھیجے گئے آرڈرز شامل ہیں۔"
+        },
+        "procurement-spend": {
+          "title": "خرچ کی قسم کے لحاظ سے خریداری",
+          "description": "خرچ کی ہر قسم میں کتنا آرڈر ہوا، موصول ہوا اور بل ہوا۔"
+        },
+        "stock-consumption": {
+          "title": "شعبے اور شے کے لحاظ سے اسٹاک کا استعمال",
+          "description": "ہر شعبے کو جاری کیا گیا اسٹاک، واپس کیا گیا اسٹاک نکال کر۔"
+        },
+        "stock-valuation": {
+          "title": "کسی تاریخ پر اسٹاک کی مالیت",
+          "description": "دن کے اختتام پر اسٹاک کی ہر شے کی مقدار اور مالیت۔"
+        }
+      },
       "library": {
         "circulation": {
           "title": "لائبریری کا لین دین",
@@ -11687,6 +11814,24 @@
         "utilization": {
           "title": "لائبریری کا استعمال",
           "description": "سب سے زیادہ، سب سے کم یا کبھی جاری نہ ہونے والی کتابیں، اور فی طالب علم اجرا۔"
+        }
+      },
+      "transport": {
+        "billing-reconciliation": {
+          "title": "ٹرانسپورٹ بلنگ کا موازنہ",
+          "description": "ان تاریخوں کے ہر مہینے میں ہر طالب علم کے سفر کی رقم، اور اس کے مقابلے میں کتنا بل ہوا۔"
+        },
+        "fleet-register": {
+          "title": "گاڑیوں کا رجسٹر",
+          "description": "ہر گاڑی، انشورنس اور فٹنس کے کاغذات ختم ہونے کی تاریخوں کے ساتھ۔"
+        },
+        "maintenance-cost": {
+          "title": "گاڑیوں کی مرمت کا خرچ",
+          "description": "ہر گاڑی کی مرمت کا خرچ، فی کلومیٹر خرچ، اور بند رہنے کے دن۔"
+        },
+        "route-utilization": {
+          "title": "روٹس کا استعمال",
+          "description": "ہر روٹ پر کتنی نشستیں ہیں، اور کسی ایک دن کتنی بھری ہوئی ہیں۔"
         }
       }
     }

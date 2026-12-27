@@ -3346,15 +3346,19 @@ What the module leaves out. The first items were decided in the plan (`docs/supe
   alone scores the fees suite. It needs the `ai-evals` environment's key. No school's
   `ai.report_question` may be turned on before that and the governance §10 checklist.
 - **The cost of a report question is an estimate.** For a person who can run every module's reports,
-  one prompt is estimated at 5,000 to 8,000 input tokens. The default allowances are 50,000 tokens a
-  day for a person (`AI_USER_DAILY_TOKEN_CAP`) and 1,000,000 a month for a school
+  one prompt is estimated at 5,000 to 8,000 input tokens, from before the 11 inventory and transport
+  reports joined the other 43. The default allowances are 50,000 tokens a day for a person
+  (`AI_USER_DAILY_TOKEN_CAP`) and 1,000,000 a month for a school
   (`AI_MONTHLY_TOKEN_BUDGET_DEFAULT`), so that is about 6 to 10 questions a day, and 125 to 200 a
   month for the whole school. The first eval run should measure the real figure. If it holds, send
   fewer reports or names, or raise the allowances, before a school's flag is turned on.
 - **A question cannot fill every filter.** Section, lesson period, campaign, department, designation,
-  leave type and book category names are not sent to the provider, so the person picks those. Sections
-  matter most, because four attendance reports filter by section and not by class. Add them to
-  `OFFERED_LISTS` in `apps/reporting_analytics/ai.py` after a review of what a prompt may hold.
+  leave type, book category and asset category names are not sent to the provider, so the person picks
+  those. Sections matter most, because four attendance reports filter by section and not by class.
+  Add them to `OFFERED_LISTS` in `apps/reporting_analytics/ai.py` after a review of what a prompt may hold.
+- **The catalog's asset register has no holder filter.** `/inventory/reports/asset-register` takes
+  `holder_staff_id`. The catalog needs a list of people to choose from first, which the issued-by
+  filter of certificates waits for too.
 - **Names past the 50th of a list are not sent.** Sending the names nearest to the question's words
   instead of the first 50 would help a school with more exams or classes.
 - **Names typed into a report question reach the provider,** as for the library's AI search.

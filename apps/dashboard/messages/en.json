@@ -10670,8 +10670,10 @@
       "exams": "Exams",
       "fees": "Fees and finance",
       "hr": "HR and leave",
+      "inventory": "Inventory and assets",
       "library": "Library",
-      "other": "Other reports"
+      "other": "Other reports",
+      "transport": "Transport"
     },
     "catalog": {
       "title": "Reports",
@@ -10736,12 +10738,20 @@
         "hr": {
           "on-leave-today": "Staff on leave today"
         },
+        "inventory": {
+          "low-stock": "Low stock"
+        },
         "library": {
           "overdue": "Overdue books"
+        },
+        "transport": {
+          "maintenance-due": "Vehicle maintenance due"
         }
       },
       "figures": {
         "absence_rate": "Absent, of those marked today",
+        "low_stock_items": "Active items at or below their reorder level",
+        "maintenance_jobs_due": "Jobs due today or earlier",
         "open_applications": "Submitted, with no final outcome yet",
         "overdue_loans": "Books past their due date",
         "pending_documents": "Documents waiting for approval",
@@ -11151,7 +11161,9 @@
       "leave_type": "Leave type",
       "category": "Book category",
       "member_type": "Member type",
-      "view": "Titles to show"
+      "view": "Titles to show",
+      "asset_category": "Asset category",
+      "status": "Status"
     },
     "totals": {
       "overdue_loans": "Overdue loans",
@@ -11194,16 +11206,20 @@
       "approvals": "Approvals",
       "approved": "Approved",
       "approved_by": "Approved by",
+      "asset_tag": "Asset tag",
       "attendance_rate": "Attendance rate",
       "authors": "Authors",
       "available_days": "Days left",
+      "average_cost": "Average cost",
       "average_late_minutes": "Average minutes late",
+      "average_lead_days": "Average days to first delivery",
       "average_marks": "Average marks",
       "average_percentage": "Average percentage",
       "average_score": "Average score",
       "average_uses": "Average uses",
       "balance": "Balance",
       "bank_name": "Question bank",
+      "billed_value": "Billed",
       "book_category_name": "Book category",
       "book_title": "Book",
       "bucket_0_30": "0 to 30 days",
@@ -11215,7 +11231,9 @@
       "campus": "Campus",
       "campus_name": "Campus",
       "canceled": "Cancelled",
+      "capacity": "Seats",
       "carried_forward_days": "Days carried forward",
+      "category": "Category",
       "category_code": "Category code",
       "category_name": "Category",
       "certificate_type": "Certificate type",
@@ -11225,10 +11243,15 @@
       "closed_on": "Closed on",
       "code": "Code",
       "completed": "Completed",
+      "completed_work": "Completed work",
+      "condition": "Condition",
       "conversion_rate": "Conversion rate",
       "copies_held": "Copies held",
+      "cost": "Cost",
+      "cost_per_km": "Cost per km",
       "count": "Count",
       "counted_days": "Days counted",
+      "counted_quantity": "Counted",
       "current_level": "Current level",
       "date": "Date",
       "date_from": "From",
@@ -11238,17 +11261,21 @@
       "days_count": "Days",
       "days_late": "Days late",
       "days_out": "Days out",
+      "days_out_of_service": "Days out of service",
       "days_waiting": "Days waiting",
       "decided_at": "Decided at",
       "decision": "Decision",
       "decision_status": "Decision status",
+      "department": "Department",
       "department_name": "Department",
       "description": "Description",
       "designation_name": "Designation",
       "difficulty": "Difficulty",
+      "distance_km": "Distance (km)",
       "documents_pending": "Documents pending",
       "documents_rejected": "Documents rejected",
       "documents_verified": "Documents verified",
+      "downtime_days": "Days off the road",
       "draft": "Draft",
       "due_on": "Due on",
       "employee_number": "Employee no.",
@@ -11260,10 +11287,14 @@
       "exception": "Exception",
       "exempt": "Exempt",
       "expected": "Expected",
+      "expected_amount": "Rides come to",
+      "expected_quantity": "Expected",
+      "expense_category": "Expense category",
       "expense_date": "Expense date",
       "expense_no": "Expense no.",
       "failed": "Failed",
       "first_name": "First name",
+      "fitness_expiry": "Fitness expires",
       "full_name": "Name",
       "generated_count": "Generated",
       "gpa": "GPA",
@@ -11275,12 +11306,15 @@
       "guardians_with_access": "Guardians who can sign in",
       "highest_marks": "Highest marks",
       "highest_percentage": "Highest percentage",
+      "holder": "Held by",
       "holder_name": "Holder",
+      "insurance_expiry": "Insurance expires",
       "interview_score": "Interview score",
       "interview_status": "Interview status",
       "interviewed": "Interviewed",
       "interviewer_name": "Interviewer",
       "invoice_count": "Invoices",
+      "invoiced_amount": "Invoiced",
       "is_duplicate": "Duplicate copy",
       "is_paid": "Paid leave",
       "is_passing": "Passing grade",
@@ -11288,6 +11322,8 @@
       "issued_count": "Issued",
       "issued_on": "Issued on",
       "issues": "Issues",
+      "item": "Item",
+      "jobs": "Jobs done",
       "last_lapsed_offer_expired_at": "Last lapsed offer expired at",
       "last_name": "Last name",
       "late_count": "Times late",
@@ -11305,6 +11341,7 @@
       "lost": "Lost",
       "lowest_marks": "Lowest marks",
       "lowest_percentage": "Lowest percentage",
+      "make_model": "Make and model",
       "marked_lost": "Marked lost",
       "marked_withdrawn": "Marked withdrawn",
       "max_marks": "Maximum marks",
@@ -11325,11 +11362,16 @@
       "notices_sent": "Notices sent",
       "offer_expires_at": "Offer expires at",
       "offers_lapsed_in_class": "Offers lapsed in class",
+      "order_count": "Orders",
+      "ordered_value": "Ordered",
       "outcome": "Outcome",
+      "outstanding_value": "Still to come",
+      "over_billed_amount": "Billed too much",
       "overall_rate": "Overall rate",
       "overdrawn": "Overdrawn",
       "overdue_follow_ups": "Overdue follow-ups",
       "owner_name": "Owner",
+      "ownership": "Ownership",
       "pass_marks": "Pass marks",
       "pass_rate": "Pass rate",
       "passed": "Passed",
@@ -11340,37 +11382,55 @@
       "period_name": "Lesson period",
       "period_start": "Period start",
       "present_days": "Days present",
+      "purchase_cost": "Purchase cost",
+      "purchase_date": "Purchase date",
+      "quantity": "Quantity",
       "questions": "Questions",
       "rank_in_class": "Rank in class",
       "rank_in_section": "Rank in section",
       "read_rate": "Read rate",
       "reason": "Reason",
       "received_by": "Received by",
+      "received_not_billed": "Received, not billed",
+      "received_value": "Received",
       "recommended": "Recommended",
+      "registration_no": "Registration no.",
       "remarks": "Remarks",
       "renewals_of_issued_loans": "Renewals",
       "returns": "Returns",
       "revoked_by": "Revoked by",
       "revoked_on": "Revoked on",
+      "route_name": "Route",
+      "routes": "Routes",
       "sat": "Sat the exam",
       "scanned": "Scanned",
       "scheduled": "Scheduled",
       "seat_fill_rate": "Seats filled (%)",
+      "seats": "Seats",
       "seats_filled": "Seats filled",
+      "seats_free": "Seats free",
+      "seats_taken": "Seats taken",
       "seats_target": "Seat target",
       "section_name": "Section",
       "serial_number": "Serial no.",
+      "session_name": "Academic session",
+      "shift": "Shift",
       "signed_in_last_30_days": "Signed in within the last 30 days",
       "signed_in_since_recorded": "Signed in since recording began",
+      "sku": "SKU",
       "staff_name": "Staff member",
       "stage": "Stage",
       "start_date": "Start date",
+      "state": "State",
       "status": "Status",
+      "student_name": "Student",
       "students": "Students",
       "subject_name": "Subject",
       "submitted": "Submitted",
       "submitted_at": "Submitted at",
       "submitted_on": "Submitted on",
+      "supplier": "Supplier",
+      "tax": "Tax",
       "tax_amount": "Tax",
       "template_code": "Template code",
       "template_name": "Template",
@@ -11384,16 +11444,23 @@
       "total_obtained_marks": "Total marks obtained",
       "total_outstanding": "Total outstanding",
       "total_uses": "Total uses",
+      "unbilled_amount": "Not billed",
+      "unit": "Unit",
+      "unit_cost": "Unit cost",
       "unpaid_days": "Unpaid days",
       "used_days": "Days used",
       "utilisation_percent": "Budget used",
+      "utilization_percent": "Seats used (%)",
       "value": "Value",
       "value_type": "Value type",
       "variance": "Variance",
+      "variance_value": "Value of the difference",
+      "vehicle_type": "Vehicle type",
       "vendor_name": "Vendor",
       "version": "Version",
       "waitlist_position": "Position",
       "waitlisted_at": "Waitlisted at",
+      "waived_amount": "Waived",
       "withheld": "Withheld",
       "working_days": "Working days"
     },
@@ -11498,7 +11565,37 @@
       "staff": "Staff",
       "most_issued": "Most issued",
       "least_issued": "Least issued",
-      "idle": "Never issued"
+      "idle": "Never issued",
+      "in_store": "In store",
+      "assigned": "Assigned",
+      "under_maintenance": "Under maintenance",
+      "disposed": "Disposed",
+      "good": "Good",
+      "fair": "Fair",
+      "poor": "Poor",
+      "broken": "Broken",
+      "ordered": "Ordered",
+      "partially_received": "Partly received",
+      "received": "Received",
+      "closed_short": "Closed short",
+      "bus": "Bus",
+      "van": "Van",
+      "coaster": "Coaster",
+      "car": "Car",
+      "owned": "Owned",
+      "leased": "Leased",
+      "contracted": "Contracted",
+      "in_maintenance": "In maintenance",
+      "retired": "Retired",
+      "inactive": "Inactive",
+      "morning": "Morning",
+      "afternoon": "Afternoon",
+      "both": "Morning and afternoon",
+      "billed": "Billed",
+      "not_yet_invoiced": "Not invoiced yet",
+      "needs_bill_now": "Needs Bill now",
+      "no_fee_set": "No fee set",
+      "over_billed": "Billed too much"
     },
     "reports": {
       "admissions": {
@@ -11671,6 +11768,36 @@
           "description": "Days of approved unpaid leave per person, for payroll."
         }
       },
+      "inventory": {
+        "asset-register": {
+          "title": "Asset register",
+          "description": "Every asset, who holds it now and what it is worth."
+        },
+        "audit-variance": {
+          "title": "Stock audit variance",
+          "description": "Counted against expected stock in each audit closed in the period."
+        },
+        "maintenance-cost": {
+          "title": "Maintenance cost and time out of service by asset",
+          "description": "What each asset cost to maintain, and how long it was out of service."
+        },
+        "procurement": {
+          "title": "Purchase orders by supplier and status",
+          "description": "Purchase orders by supplier and status, with what was received and billed. The totals count only orders sent to the supplier."
+        },
+        "procurement-spend": {
+          "title": "Procurement spend by expense category",
+          "description": "What was ordered, received and billed in each expense category."
+        },
+        "stock-consumption": {
+          "title": "Stock consumption by department and item",
+          "description": "Stock issued less stock returned, by the department that took it."
+        },
+        "stock-valuation": {
+          "title": "Stock valuation on a date",
+          "description": "The quantity and value of each stock item at the end of a day."
+        }
+      },
       "library": {
         "circulation": {
           "title": "Library circulation",
@@ -11687,6 +11814,24 @@
         "utilization": {
           "title": "Library utilisation",
           "description": "Most issued, least issued or idle titles, and loans per student."
+        }
+      },
+      "transport": {
+        "billing-reconciliation": {
+          "title": "Transport billing reconciliation",
+          "description": "What each student's rides come to in each month the dates touch, against what was billed."
+        },
+        "fleet-register": {
+          "title": "Fleet and compliance register",
+          "description": "Every vehicle, with the dates its insurance and fitness papers expire."
+        },
+        "maintenance-cost": {
+          "title": "Maintenance cost",
+          "description": "What each vehicle cost to maintain, per kilometer, and its days off the road."
+        },
+        "route-utilization": {
+          "title": "Route utilization",
+          "description": "How many seats each route has, and how many are taken on one day."
         }
       }
     }

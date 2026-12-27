@@ -45,12 +45,12 @@ describe("ReportCatalogScreen", () => {
 
   it("lists a report newer than this build under its server title", async () => {
     fetchReports.mockResolvedValue([
-      { ...byMethod(), key: "transport.routes" as never, title: "Bus routes" },
+      { ...byMethod(), key: "website.visits" as never, title: "Website visits" },
     ]);
     renderWithProviders(<ReportCatalogScreen />);
 
     const other = await screen.findByRole("region", { name: "Other reports" });
-    expect(other).toHaveTextContent("Bus routes");
+    expect(other).toHaveTextContent("Website visits");
   });
 
   it("searches names and descriptions, and keeps the search in the address", async () => {
