@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-09-26
-- **Enforced by:** `.githooks/commit-msg` → `.githooks/lib/check_commit_msg.py` (installed automatically by the root `package.json` `prepare` script on `pnpm install`), and the "Commit messages follow the convention" steps in `repo-hygiene.yml`, which runs the same script over every commit in a PR, plus the script's own unit tests. It blocks a merge through the required `repo-hygiene` check (ADR-0071).
+- **Enforced by:** `.githooks/commit-msg` → `.githooks/lib/check_commit_msg.py` (installed automatically by the root `package.json` `prepare` script on `pnpm install`), and the "Commit messages follow the convention" steps in `repo-hygiene.yml`, which run the same script over every commit in a PR, plus the script's own unit tests. It blocks a merge through the required `repo-hygiene` check (ADR-0071).
 
 ## Context
 

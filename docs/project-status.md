@@ -94,7 +94,7 @@ genuinely doesn't shift the status below (a dependency patch bump, a typo fix).
   auto-deleted on merge.
 - **Classic branch protection is active on `main`** (verified with
   `gh api repos/{owner}/{repo}/branches/main/protection`): a pull request is required
-  (0 approvals), the `repo-hygiene` check is required (not strict; every hygiene check is a step of it,
+  (0 approvals), ADR-0071 makes `repo-hygiene` the one required check (not strict; every hygiene check is a step of it,
   [ADR-0071](decisions/0071-one-repo-hygiene-job.md)), admins are included, and
   force-push and deletion are blocked. Linear history is **off**, so merge commits land
   ([ADR-0006](decisions/0006-merge-commits.md)). The `api` and `frontend` jobs are **not**
@@ -113,8 +113,8 @@ with its reasoning. Read the entry for the area you are about to touch before re
 
 ## Start here next session
 
-0. **Require `repo-hygiene` on `main`** (owner, when merging the one-job change, ADR-0071): in
-   Settings -> Branches, require `repo-hygiene` and remove the six old names.
+0. **Confirm `main` requires `repo-hygiene`** (owner; ADR-0071). The switch from the six old check names
+   is made by hand in Settings -> Branches when the one-job change merges.
 1. **CI is the source of truth for coverage** — the 85% `Test (coverage)` floor is a
    ratchet (never decreases), so a new PR without its own tests fails this check —
    expected, not a gate bug. Check the latest `frontend.yml` run for the current

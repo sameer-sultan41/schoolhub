@@ -16,7 +16,7 @@ control so it is reviewable and reproducible rather than clicked into a settings
 
 **Not applied — and superseded in practice.** The repository is now public, and `main` is
 protected by **classic branch protection** instead (PR required, the `repo-hygiene` check
-required (not strict), admins included, no force-push or deletion, linear history off — see
+required (not strict; ADR-0071), admins included, no force-push or deletion, linear history off — see
 `docs/project-status.md` "Repository settings"). This ruleset has been corrected to match
 [ADR-0006](../../docs/decisions/0006-merge-commits.md) (merge commits only) and to require the
 `repo-hygiene` check, so applying it would tighten, not loosen, protection.
