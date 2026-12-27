@@ -5007,7 +5007,7 @@
       },
       "resultValue": "{percentage}% · {grade}",
       "actions": {
-        "downloadRow": "{name} کا رپورٹ کارڈ ڈاؤن لوڈ کریں",
+        "downloadRow": "{name} کا رپورٹ کارڈ، ورژن {version}، ڈاؤن لوڈ کریں",
         "remarksRow": "{name} کے رپورٹ کارڈ پر تبصرے لکھیں"
       },
       "download": {
@@ -12231,6 +12231,12 @@
       "percentage": "{value}%",
       "marks": "{max} میں سے {obtained} نمبر",
       "rank": "سیکشن میں {rank} واں نمبر",
+      "reportCard": {
+        "download": "رپورٹ کارڈ ڈاؤن لوڈ کریں",
+        "downloadFor": "رپورٹ کارڈ ڈاؤن لوڈ کریں: {exam}",
+        "downloadFailed": "ہم رپورٹ کارڈ ڈاؤن لوڈ نہیں کر سکے۔ براہ کرم دوبارہ کوشش کریں۔",
+        "loadError": "ہم رپورٹ کارڈ نہیں دیکھ سکے۔"
+      },
       "outcome": {
         "pass": "کامیاب",
         "fail": "ناکام",

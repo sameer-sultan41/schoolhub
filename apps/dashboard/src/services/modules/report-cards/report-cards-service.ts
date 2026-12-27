@@ -15,7 +15,7 @@ import type {
 /** The report-card API calls (`/report-cards`, the exam's report-card colon-actions), reached
  * through `Services.reportCards.*`. */
 
-/** One cursor page of an exam's cards; the caller's record scope decides which it may see. */
+/** One cursor page of cards; the caller's record scope decides which it may see. */
 export async function fetchReportCardsPage(
   query: ReportCardPageQuery,
 ): Promise<Page<ReportCardRecord>> {
@@ -24,8 +24,8 @@ export async function fetchReportCardsPage(
   });
 }
 
-/** Queues generation from the published results: `202` + a render job. A re-run versions a
- * published card and keeps every remark. `idempotencyKey` makes a double-click replay the first. */
+/** Queues generation from the published results: `202` + a render job. A published card stays as
+ * it is and its next version starts beside it, with the same remarks. `idempotencyKey` makes a double-click replay the first. */
 export async function generateReportCards(
   examId: string,
   idempotencyKey: string,

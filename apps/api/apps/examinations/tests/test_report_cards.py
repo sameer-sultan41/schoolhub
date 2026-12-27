@@ -34,7 +34,6 @@ from apps.examinations.models import (
 )
 from apps.examinations.tests.factories import (
     ReportCardFactory,
-    ResultFactory,
     StaffFactory,
     TermFactory,
     UserFactory,
@@ -51,28 +50,33 @@ from core.tenancy.context import tenant_context
 REPORT_CARDS = "/api/v1/report-cards"
 
 
+def one_card(*, exam, result, summary, actor_id):
+    """The unpublished card generation prepares for one result."""
+    (card,) = services.prepare_report_cards(
+        exam=exam, results=[result], summaries={result.student_id: summary}, actor_id=actor_id
+    )
+    return card
+
+
 class ReportCardConstraintTests(ProcessingTestCase):
-    def _result(self, student):
-        return ResultFactory(
-            tenant=self.tenant, exam=self.exam, student=student, section=self.section
-        )
-
-    def test_one_card_per_student_per_exam(self) -> None:
+    def test_one_unpublished_and_one_published_card_per_student_per_exam(self) -> None:
         with tenant_context(self.tenant.id):
-            result = self._result(self.students[0])
-            ReportCardFactory(
-                tenant=self.tenant,
-                exam=self.exam,
-                student=self.students[0],
-                result=result,
-            )
+            for card_status in (ReportCardStatus.DRAFT, ReportCardStatus.PUBLISHED):
+                self._card(card_status)
 
-        with (
-            tenant_context(self.tenant.id),
-            transaction.atomic(),
-            self.assertRaises(IntegrityError),
-        ):
-            ReportCardFactory(tenant=self.tenant, exam=self.exam, student=self.students[0])
+        for card_status in ReportCardStatus:
+            with (
+                self.subTest(status=card_status),
+                tenant_context(self.tenant.id),
+                self.assertRaises(IntegrityError),
+                transaction.atomic(),
+            ):
+                self._card(card_status)
+
+    def _card(self, card_status):
+        return ReportCardFactory(
+            tenant=self.tenant, exam=self.exam, student=self.students[0], status=card_status
+        )
 
     def test_an_exam_card_and_a_term_card_coexist(self) -> None:
         """The disjoint-partial-index property. One unique index over both
@@ -200,9 +204,7 @@ class UpsertAndVersionTests(PublishedResultsTestCase):
     def _upsert(self, summary=None):
         with tenant_context(self.tenant.id):
             result = Result.objects.alive().get(exam=self.exam, student=self.students[0])
-            return services.upsert_report_card(
-                exam=self.exam, result=result, summary=summary, actor_id=self.user.pk
-            )
+            return one_card(exam=self.exam, result=result, summary=summary, actor_id=self.user.pk)
 
     def test_a_first_generation_creates_a_draft_at_version_one(self) -> None:
         card = self._upsert()
@@ -389,7 +391,7 @@ class ReportCardDocumentTests(PublishedResultsTestCase):
     def _card_and_result(self):
         with tenant_context(self.tenant.id):
             result = Result.objects.alive().get(exam=self.exam, student=self.students[0])
-            card = services.upsert_report_card(
+            card = one_card(
                 exam=self.exam,
                 result=result,
                 summary={
@@ -486,9 +488,7 @@ class ReportCardDocumentTests(PublishedResultsTestCase):
     def test_a_card_with_no_attendance_says_not_recorded(self) -> None:
         with tenant_context(self.tenant.id):
             result = Result.objects.alive().get(exam=self.exam, student=self.students[0])
-            card = services.upsert_report_card(
-                exam=self.exam, result=result, summary=None, actor_id=self.user.pk
-            )
+            card = one_card(exam=self.exam, result=result, summary=None, actor_id=self.user.pk)
 
         html = documents.report_card_html(
             card=card,
@@ -507,9 +507,7 @@ class RemarkAndPublishTests(PublishedResultsTestCase):
         super().setUp()
         with tenant_context(self.tenant.id):
             result = Result.objects.alive().get(exam=self.exam, student=self.students[0])
-            self.card = services.upsert_report_card(
-                exam=self.exam, result=result, summary=None, actor_id=self.user.pk
-            )
+            self.card = one_card(exam=self.exam, result=result, summary=None, actor_id=self.user.pk)
 
     def test_remarks_are_patchable_on_a_draft(self) -> None:
         response = self.client.patch(
@@ -576,9 +574,7 @@ class ReportCardVisibilityTests(PublishedResultsTestCase):
         super().setUp()
         with tenant_context(self.tenant.id):
             result = Result.objects.alive().get(exam=self.exam, student=self.students[0])
-            self.card = services.upsert_report_card(
-                exam=self.exam, result=result, summary=None, actor_id=self.user.pk
-            )
+            self.card = one_card(exam=self.exam, result=result, summary=None, actor_id=self.user.pk)
             self.student_user = UserFactory(tenant=self.tenant)
             self.students[0].user_id = self.student_user.pk
             self.students[0].save(update_fields=["user_id"])

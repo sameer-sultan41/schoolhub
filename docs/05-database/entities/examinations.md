@@ -168,11 +168,11 @@ A generated report-card record for one student and exam (or term consolidation),
 | class_teacher_remarks | VARCHAR(1000) | yes | NULL | |
 | principal_remarks | VARCHAR(1000) | yes | NULL | |
 | attendance_summary | JSONB | yes | NULL | Snapshot from the attendance module at generation time |
-| version | INTEGER | no | 1 | Incremented on regeneration |
+| version | INTEGER | no | 1 | One row per version (ADR-0070): regenerating a published card adds the next one |
 | status | VARCHAR(20) | no | `draft` | Enum: `draft`, `generated`, `published` |
 | published_at | TIMESTAMPTZ | yes | NULL | |
 
-Indexes: unique partial `(tenant_id, exam_id, student_id)` where `exam_id IS NOT NULL`; unique partial `(tenant_id, term_id, student_id)` where `term_id IS NOT NULL`.
+Indexes: two unique partial `(tenant_id, exam_id, student_id)` where `exam_id IS NOT NULL`, one for `published` rows and one for the rest; unique partial `(tenant_id, term_id, student_id)` where `term_id IS NOT NULL`.
 Relationships: N:1 exams, terms, students, results, files.
 
 ### admit_cards
