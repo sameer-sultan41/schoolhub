@@ -1,19 +1,34 @@
 import { screen } from "@testing-library/react";
-import { renderWithProviders } from "@/test-utils";
+import { buildUser, renderWithProviders } from "@/test-utils";
 import { Services } from "@/services";
 import { ChannelStats } from "../channel-stats";
 
 jest.mock("@/services", () => ({
-  Services: { dashboard: { fetchDashboardOverview: jest.fn() } },
+  Services: {
+    auth: { fetchCurrentUser: jest.fn() },
+    dashboard: { fetchDashboardOverview: jest.fn() },
+  },
 }));
 
 const mockFetchDashboardOverview = Services.dashboard.fetchDashboardOverview as jest.MockedFunction<
   typeof Services.dashboard.fetchDashboardOverview
 >;
 
+const mockFetchCurrentUser = jest.mocked(Services.auth.fetchCurrentUser);
+
+const OVERVIEW = {
+  students: 1280,
+  staff: 97,
+  classes: 12,
+  sections: 34,
+  subjects: 8,
+  campuses: 3,
+};
+
 describe("ChannelStats", () => {
   beforeEach(() => {
     mockFetchDashboardOverview.mockReset();
+    mockFetchCurrentUser.mockReset().mockResolvedValue(buildUser(["students.student.view"]));
   });
 
   it("shows a skeleton card per stat while the overview is in flight", () => {
@@ -25,14 +40,7 @@ describe("ChannelStats", () => {
   });
 
   it("renders the four real counts once the overview loads", async () => {
-    mockFetchDashboardOverview.mockResolvedValue({
-      students: 1280,
-      staff: 97,
-      classes: 12,
-      sections: 34,
-      subjects: 8,
-      campuses: 3,
-    });
+    mockFetchDashboardOverview.mockResolvedValue(OVERVIEW);
 
     renderWithProviders(<ChannelStats />);
 
@@ -65,6 +73,16 @@ describe("ChannelStats", () => {
     renderWithProviders(<ChannelStats />);
 
     expect(await screen.findByText("overview unreachable")).toBeInTheDocument();
+    expect(screen.queryByText("Enrolled students")).not.toBeInTheDocument();
+  });
+
+  it("leaves the student count out for a viewer who may not read students", async () => {
+    mockFetchCurrentUser.mockResolvedValue(buildUser([]));
+    mockFetchDashboardOverview.mockResolvedValue({ ...OVERVIEW, students: null });
+
+    renderWithProviders(<ChannelStats />);
+
+    expect(await screen.findByText("97")).toBeInTheDocument();
     expect(screen.queryByText("Enrolled students")).not.toBeInTheDocument();
   });
 });

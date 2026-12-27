@@ -42,10 +42,15 @@ export interface DashboardOverview {
   campuses: number | null;
 }
 
-/** Headline counts shared by the School Snapshot and Reference Overview widgets. */
-export async function fetchDashboardOverview(): Promise<DashboardOverview> {
+/** Headline counts shared by the School Snapshot and Reference Overview widgets. `/students`
+ * refuses a viewer without its key, so it is read only with `includeStudents`. */
+export async function fetchDashboardOverview({
+  includeStudents,
+}: {
+  includeStudents: boolean;
+}): Promise<DashboardOverview> {
   const [students, staff, classes, sections, subjects, campuses] = await Promise.all([
-    fetchTotal(endpoints.dashboard.students),
+    includeStudents ? fetchTotal(endpoints.dashboard.students) : null,
     fetchTotal(endpoints.dashboard.staff),
     fetchTotal(endpoints.dashboard.classes),
     fetchTotal(endpoints.dashboard.sections),

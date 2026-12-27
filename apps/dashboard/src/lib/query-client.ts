@@ -62,6 +62,9 @@ export const queryKeys = {
   /** The school's setup checklist (`/onboarding`); every write in the wizard refreshes it. */
   onboarding: () => ["onboarding"] as const,
   currentUser: () => ["dashboard", "current-user"] as const,
+  /** The home page's headline counts, apart for viewers with and without the student count. */
+  dashboardOverview: (includeStudents: boolean) =>
+    ["dashboard", "overview", { includeStudents }] as const,
   /** The home screen's read of `/timetables/my` for one date; with no date, every date's
    * entry (a timetable publish refreshes them all). */
   myTimetable: (date?: string, studentId?: string) =>
