@@ -33,7 +33,7 @@ Sections = dict[str, list[dict]]
 #: subscription row may still be live, but it is not being paid for.
 REVENUE_STATUSES = (S.ACTIVE, S.PAST_DUE)
 #: Statuses whose usage counts toward distributions, pressure and adoption.
-OPERATIONAL_STATUSES = (S.TRIAL, S.ACTIVE, S.PAST_DUE, S.SUSPENDED)
+REPORTED_STATUSES = (S.TRIAL, S.ACTIVE, S.PAST_DUE, S.SUSPENDED)
 
 
 @dataclass(frozen=True)
@@ -124,7 +124,7 @@ def _number(value: int | Decimal | float) -> str:
 
 def usage() -> Sections:
     """Usage per metric across schools, the schools near a plan limit, and module adoption."""
-    snapshots = _latest(OPERATIONAL_STATUSES)
+    snapshots = _latest(REPORTED_STATUSES)
     usages = [(snapshot, snapshot_usage(snapshot)) for snapshot in snapshots]
 
     distribution = []

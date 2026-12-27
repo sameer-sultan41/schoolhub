@@ -158,6 +158,7 @@ CORE_APPS = [
     "core.jobs",
     "core.notifications",
     "core.ai",
+    "core.reports",
 ]
 
 # One app per module doc in docs/03-modules/.
@@ -179,6 +180,7 @@ MODULE_APPS = [
     "apps.platform_admin",
     "apps.admissions",
     "apps.inventory_assets",
+    "apps.reporting_analytics",
     "apps.transport",
 ]
 
@@ -523,6 +525,23 @@ SPECTACULAR_SETTINGS = {
         "HrReportCalendarViewEnum": "apps.hr_leave.reports.serializers.CALENDAR_VIEW_CHOICES",
         "HrReportExceptionEnum": "apps.hr_leave.reports.serializers.EXCEPTION_CHOICES",
         "HrReportHistoryEventEnum": "apps.hr_leave.reports.serializers.HISTORY_EVENT_CHOICES",
+        # The report catalog's generic field names (`kind`, `period`, `name`, `compare`).
+        "ReportColumnKindEnum": "core.reports.types.COLUMN_KINDS",
+        "ReportFilterKindEnum": "core.reports.types.FILTER_KINDS",
+        "ReportPeriodKindEnum": "core.reports.types.PERIOD_KINDS",
+        "ReportChartKindEnum": "core.reports.types.CHART_KINDS",
+        "TileFigureKindEnum": "core.reports.tiles.FIGURE_KINDS",
+        "ReportPeriodNameEnum": "apps.reporting_analytics.catalog.periods.PERIOD_NAMES",
+        "ReportComparisonEnum": "apps.reporting_analytics.catalog.periods.COMPARISONS",
+        # Pinned beside it: both are a field named `visibility`.
+        "FileVisibilityEnum": "core.files.models.FileVisibility",
+        "ReportVisibilityEnum": "apps.reporting_analytics.models.ReportVisibility",
+        "ReportScheduleFrequencyEnum": "apps.reporting_analytics.models.ScheduleFrequency",
+        "ReportSchedulePausedReasonEnum": "apps.reporting_analytics.models.SchedulePausedReason",
+        "ReportScheduleRunStatusEnum": "apps.reporting_analytics.models.ScheduleRunStatus",
+        "ReportDeliveryStatusEnum": "apps.reporting_analytics.models.ReportDeliveryStatus",
+        "ReportResultReasonEnum": "apps.reporting_analytics.models.ReportResultReason",
+        "ReportFileStateEnum": "apps.reporting_analytics.deliveries.serializers.FILE_STATES",
         "ReportCardStatusEnum": "apps.examinations.models.ReportCardStatus",
         "QuestionBankStatusEnum": "apps.examinations.models.QuestionBankStatus",
         "QuestionTypeEnum": "apps.examinations.models.QuestionType",
@@ -761,6 +780,7 @@ CELERY_TASK_ROUTES = {
     "apps.certificates_documents.tasks.export_certificate_report_task": {"queue": "bulk"},
     # Opening and recomputing every staff member's leave balances: nobody is waiting on it.
     "apps.hr_leave.tasks.*": {"queue": "bulk"},
+    "apps.reporting_analytics.tasks.*": {"queue": "bulk"},
     "core.idempotency.tasks.*": {"queue": "bulk"},
     "core.jobs.tasks.*": {"queue": "bulk"},
     "core.files.tasks.*": {"queue": "bulk"},
@@ -813,6 +833,10 @@ CELERY_TASK_ROUTES = {
 # is consumed by nothing here, so an unrouted task would wait on it forever.
 CELERY_TASK_DEFAULT_QUEUE = "default"
 
+# A sweep of report schedules, or a delivery it queues, that is still waiting after this long is
+# dropped: the next sweep is due a minute later and queues again what is left.
+REPORT_SWEEP_MESSAGE_EXPIRES_SECONDS = 14 * 60
+
 # The `celery-beat` service (infra/compose/docker-compose.yml, and its
 # singleton-guarded Terraform counterpart) has been running against an empty
 # schedule: nothing was ever declared here, so every "a cleanup job will prune
@@ -820,12 +844,11 @@ CELERY_TASK_DEFAULT_QUEUE = "default"
 # jobs that already had an owner and no scheduler.
 #
 # A static dict rather than django-celery-beat's database schedule, deliberately.
-# Both entries are platform-level and identical for every tenant, so a DB-backed
+# Every entry is platform-level and identical for every tenant, so a DB-backed
 # schedule would add a dependency, its migrations and an admin surface to store
-# two rows that only ever change in a commit. The module that genuinely needs
-# dynamic, tenant-editable schedules is reporting-analytics (`report_schedules`,
-# Tier 7); it should bring django-celery-beat with it, driven by that real
-# requirement rather than in anticipation of it.
+# rows that only ever change in a commit. Schedules a school edits are rows of the
+# module that owns them, read by a static sweep (`sweep-report-schedules` below):
+# django-celery-beat's own tables have no tenant and no RLS policy (ADR-0053).
 #
 # Times are UTC (TIME_ZONE below). Both sweep tenant by tenant rather than doing
 # one cross-tenant delete — core/tenancy/maintenance.py explains why an unbound
@@ -1005,6 +1028,19 @@ CELERY_BEAT_SCHEDULE = {
         "task": "apps.admissions.tasks.remind_interviews",
         "schedule": crontab(hour=7, minute=0),
     },
+    # Every 15 minutes: a report schedule's time is a quarter hour of the school's own day. The
+    # sweep also sends again what a worker left unfinished.
+    "sweep-report-schedules": {
+        "task": "apps.reporting_analytics.tasks.sweep_report_schedules",
+        "schedule": crontab(minute="*/15"),
+        # A tick still queued when the next is due is dropped, so ticks never pile up.
+        "options": {"expires": REPORT_SWEEP_MESSAGE_EXPIRES_SECONDS},
+    },
+    # Daily, off-peak: report files older than REPORT_FILE_RETENTION_DAYS.
+    "prune-report-files": {
+        "task": "apps.reporting_analytics.tasks.prune_report_files",
+        "schedule": crontab(hour="3", minute="55"),
+    },
 }
 
 # The AI gateway (core/ai). The API key is server-side only and never leaves the backend
@@ -1047,6 +1083,28 @@ PLATFORM_EXPORT_TIME_LIMIT_SECONDS = env.int("PLATFORM_EXPORT_TIME_LIMIT_SECONDS
 # Hard time limit of one job making certificate PDFs; its soft limit is a minute earlier. Sized
 # for the 100 certificates of one bulk issue.
 CERTIFICATE_RENDER_TIME_LIMIT_SECONDS = 1800
+# Hard time limit of one report export; its soft limit is a minute earlier.
+REPORT_EXPORT_TIME_LIMIT_SECONDS = 1800
+# Unfinished report exports one person, and one school, may have at a time.
+REPORT_EXPORTS_PER_PERSON = 3
+REPORT_EXPORTS_PER_SCHOOL = 10
+# An unfinished export older than this is taken as lost and no longer counted. Longer than the
+# time limit, so a running export always counts.
+REPORT_EXPORT_COUNTED_SECONDS = 3600
+# Active report schedules one school may have, and people one schedule may send to.
+REPORT_SCHEDULES_PER_SCHOOL = 20
+REPORT_SCHEDULE_RECIPIENTS = 50
+# Hard time limit of making one recipient's scheduled report; its soft limit is a minute earlier.
+REPORT_DELIVERY_TIME_LIMIT_SECONDS = 1200
+# How long a worker holds a delivery before another may take it. Longer than the time limit, so
+# two workers never make the same file at once.
+REPORT_DELIVERY_CLAIM_SECONDS = 1800
+# The wait before each retry of a failed delivery, so one gets three attempts.
+REPORT_DELIVERY_RETRY_SECONDS = (300, 1800)
+# A scheduled report still not sent this long after its due time is given up.
+REPORT_DELIVERY_MAX_AGE_SECONDS = 24 * 3600
+# Days a requested export or a scheduled report's file is kept.
+REPORT_FILE_RETENTION_DAYS = 30
 # Shared secret of the billing provider's webhook. Empty = the webhook answers 503.
 PLATFORM_BILLING_WEBHOOK_SECRET = env("PLATFORM_BILLING_WEBHOOK_SECRET", default="")
 # Billing providers whose webhook is accepted (apps/platform_admin/billing). Empty by default,

@@ -58,7 +58,6 @@ either this file or `project-status.md`.
   - **Names typed into an AI question reach the provider.** Only email addresses and long numbers are aliased. Recognising names would need the school's people read for each question, or a name detector.
   - **AI-LIB-01 (reading recommendations) and AI-LIB-03 (cover OCR).** Recommendations are wave 3 in `ai-features.md`. OCR needs the AI gateway to accept images; it accepts text only.
   - **Domain events.** The module doc plans `library.book.issued`, `library.book.overdue` and `library.fine.posted`, but the repository has no event bus or webhook delivery to send them through. Notifications and audit rows cover today's consumers; emit the events when that delivery exists.
-  - **Fee reminders still run for suspended schools.** `send_fee_reminders` in `fees_finance/tasks.py` visits every school through the same sweep as the library's nightly job, with no status check. A suspended or deprovisioned school's families still get invoice reminders, and its invoices still become overdue. Finance needs to decide whether to skip schools that are not operational, as the library job does.
   - **Invoice generation locks more fines than it bills.** It locks the pending fines of every student the fee structure covers before it skips the ones already billed for the period. A waiver or edit of a skipped student's fine waits for the run and then succeeds. Working out who is already billed before reading the fines would avoid the wait.
   - **Two blocks of code are written twice.** The QR code as a data URI is in `apps/library/labels.py` (`_qr_data_uri`) and in the ID card code of `student_management/services.py`. The export download (find the file, audit it, answer with a signed link and `no-store`) is in `apps/library/exports/viewset.py` and `apps/admissions/reports/viewset.py`. Move the first next to `core.documents` and the second into `core/exports/`; both change another module, so they are left out of the library pull request.
   - **Five local copies of `DetailFact`.** `leave-detail-sheet.tsx` (attendance), `enquiry-detail-sheet.tsx` (admissions), `result-detail-sheet.tsx` (exams), and `approval-detail-sheet.tsx` and `request-timeline-sheet.tsx` (hr) each declare a local `Fact` with the same markup as `apps/dashboard/src/components/detail-fact.tsx`; only the admissions one also breaks long words. Swap each for the shared component when its screen next changes.
@@ -597,10 +596,11 @@ either this file or `project-status.md`.
     go-live item above is what closes this.
   - **`ai-evals` scores one feature on a pull request.** The workflow's `FEATURE` defaults to
     `fees.report-summary` for every trigger but a hand-run dispatch, so a PR that changes
-    `hr_leave/ai.py`, `library/ai.py` or `certificates_documents/ai.py`, or their prompts, scores
-    the fees suite, not `hr.report-summary` (AI-HRL-03), `library.catalogue-search` (AI-LIB-02) or
-    `ai.certificate-template-draft` (AI-CRT-02). Their golden sets exist; none has a committed
-    `baseline.json`, and the certificate set has never been run because the `ai-evals` environment
+    `hr_leave/ai.py`, `library/ai.py`, `reporting_analytics/ai.py` or
+    `certificates_documents/ai.py`, or their prompts, scores the fees suite, not
+    `hr.report-summary` (AI-HRL-03), `library.catalogue-search` (AI-LIB-02), `reports.question`
+    (AI-RPT-01) or `ai.certificate-template-draft` (AI-CRT-02). Their golden sets exist; none has a
+    committed `baseline.json`, and the certificate set has never been run because the `ai-evals` environment
     has no key. Score every registered suite (a
     matrix over `eval_suites.keys()`) before any of these flags is turned on.
   - **The two report summaries leave little room for thinking.** `fees.report-summary` and `hr.report-summary` cap an answer at 600 tokens and state no `effort`, so the model thinks at its default level inside that cap, and a long think cuts the answer off (a 503, still billed). Their first eval run shows how often: a cut-off case prints `stop_reason=max_tokens`. Then set `effort` and the cap for each ([ai-governance.md](04-ai/ai-governance.md) §5).
@@ -845,10 +845,9 @@ either this file or `project-status.md`.
   spreadsheet and a printed register cannot drift) and **§9's historical import**
   (`POST /student-attendance-imports`).
   What remains unbuilt is §14's four AI capabilities (`core/ai` does not exist,
-  and AGENTS.md hard rule 6 forbids a provider SDK) and §6's _scheduled_ monthly
-  export, which needs the per-tenant schedules `reporting-analytics` is the
-  module meant to bring — the static beat dict can run a sweep but has nowhere
-  to deliver the result, since no endpoint lists a tenant's generated reports.
+  and AGENTS.md hard rule 6 forbids a provider SDK). §6's _scheduled_ monthly
+  export is closed: a school schedules an attendance report from the report
+  catalog (`reporting-analytics.md` §20).
 - **The import path deliberately skips three rules the register enforces**, and
   the reasoning generalises to any later migration importer: no calendar gate
   (today's working week describes _this_ year, not the year the register came
@@ -1053,6 +1052,8 @@ either this file or `project-status.md`.
     them the other five (L55). An exam-name source readable with `exams.result.view` (a slim
     `/exams` options read keyed on either key, or exam names in a results-side endpoint) would
     open those reports to the `school_owner`, `accountant` and the other result-viewing roles.
+    The report catalog already does this with its own `exam` choices (reporting-analytics.md §20);
+    the exams screen still needs it.
   - **The Reports section's exam picker lists the newest 100 exams.** It reads one page of
     `/exams` at the API's maximum page size, ordered by `-starts_on`
     (`features/exams/use-exam-options.ts`), as the exam form's grading-scale picker does. A school
@@ -1754,9 +1755,9 @@ period_id)` — a cell in a weekly grid whose times come from the period it
   Two prunes are wired (`core.idempotency`, `core.jobs`), both sweeping tenant
   by tenant via `core.tenancy.maintenance.for_each_tenant` — an unbound
   cross-tenant delete does not raise under RLS, it silently matches zero rows,
-  which is why the sweep shape matters. A static dict, not `django-celery-beat`:
-  reporting-analytics (Tier 7) is the module that genuinely needs tenant-editable
-  schedules and should bring that dependency with it.
+  which is why the sweep shape matters. A static dict, not `django-celery-beat`,
+  also for the schedules a school edits: `report_schedules` rows, which a static
+  15-minute sweep reads (ADR-0053).
 - **RLS is exercised in CI now** (found in PR 0, fixed in PR #34 — see
   "Deliberately NOT done" above for the full account). CI creates a
   `NOSUPERUSER NOCREATEROLE NOBYPASSRLS` `schoolhub_app` role and connects as
@@ -1979,7 +1980,11 @@ period_id)` — a cell in a weekly grid whose times come from the period it
   - **The SSE badge stream** for the unread count (api-architecture §3). The client polls
     `GET /notifications:unread-count`.
   - **AI-PAR-01, AI-PAR-02 and AI-PAR-03** (§14). The AI gateway has merged (#182); the features are not built.
-  - **The parent-engagement report** (§13, owned by reporting-analytics).
+  - **Message response times in the parent-engagement report** (§13). The report has sign-ins and
+    notice reads only.
+  - **Opening a notice on the portal's Notices page does not mark it read**, so the
+    parent-engagement report misses it unless the guardian also acknowledges it. The page should
+    mark the notice's notification read when it is opened.
   - **Per-panel tenant toggles** (§19). A panel shows when its module flag is on and the caller
     holds its key; there is no separate portal toggle per panel.
   - **Expired notices are still listed.** The portal, and My notices for staff, list every published
@@ -2891,11 +2896,11 @@ or subject)."` in English, with no plural form, so a count of one is ungrammatic
   expense register's approver and the grant register's approver print the id prefix (the full id
   in a tooltip) because the fees screens have no read path that returns a staff member's name.
   A name on those rows, or a staff lookup the screens may call, is the follow-up.
-- **Collection's days are UTC days.** The collection report groups by `paid_at__date`
-  (`TruncDate`) and filters its range the same way, with no tenant time zone activated, and the
-  client's `todayIsoDate()` is UTC too. Near midnight at UTC+5 a payment therefore lands on the
-  previous day. The follow-up is tenant-zone date truncation on the server, with the screen's
-  "today" read in the tenant's zone.
+- **Fee postings and statement lines are dated in UTC.** A payment, refund or reversal posts to the
+  ledger with `entry_date=timezone.localdate()` (`services.py`), and `reports.student_ledger` dates
+  payment and refund lines with `.date()`. Before 05:00 in Karachi both fall on the day before, so
+  income and expense and the trial balance can put a payment in another day, or month, than the
+  collection report does. Posted entries are never edited, so the follow-up can only correct new ones.
 - **The generate dialog has its own job hook.** `use-generate-invoices.ts` exists because
   `features/exams/use-exam-job.ts` keeps one idempotency key across form edits; a generic `hooks/`
   job-start hook would serve both.
@@ -2967,7 +2972,7 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
 - **No flag read for the AI panels.** The API does not tell the dashboard whether `ai.hr-report-summary` or the anomaly detector is on, so each panel hides when its endpoint answers 403 `module_disabled`. The anomaly panel learns this on load. The summary panel offers "Summarize report" once and hides after the first refusal. Revisit when `/auth/me` or `/hr-settings` exposes the school's AI flags: then hide both before any request.
 - **Other job screens still show a raw `job.error` (L153).** PR G fixed the shared `ReportJobPanel` and `useJobFileDownload`. `bulk-import-dialog.tsx`, `broadcast-job-panel.tsx`, the fees settlement and invoice-generation results, `tenant-export-panel.tsx`, and the exams admit-card, report-card and process-results buttons still render `job.error ?? <fixed>`. Some producers write a sentence on purpose (`examinations/tasks._job_error` for an API error), but each falls back to `str(exc)` for any other exception. Revisit with a typed error code on the job that the dashboard maps to a translated message.
 - **The paper dialog lost its shortfall sentence.** `useJobFileDownload` now toasts `questionBanks.paper.failed` for every failed paper job, so the rare "the bank changed after the blueprint was accepted" case reads as a generic failure. The typed error code above would bring the specific message back.
-- **Hoist `PickerPopover` and `RemovableChip` into `components/`.** Both live in `features/communication/messages/`, and `student-picker.tsx`, `staff-picker.tsx` and `staff-account-picker.tsx` in `components/`, plus some feature screens, import them from there. Move them to `components/` and update the importers.
+- **Hoist `RemovableChip` into `components/`.** It lives in `features/communication/messages/`, and `student-picker.tsx`, `staff-picker.tsx` and `staff-account-picker.tsx` in `components/` import it from there. Move it beside `picker-popover.tsx` and update the importers.
 
 ### Review follow-ups (PR #224, ADR-0051)
 
@@ -3306,8 +3311,8 @@ What the module leaves out. The first items were decided in the plan (`docs/supe
 - **An asset's purchase order number and who disposed of it.** The API sends only their ids, so the
   asset page says "Received on a purchase order" and shows a disposal's date and reason. The
   sentence links to the order for a user who can open it.
-- **Shared pickers in feature folders.** The staff picker uses `PickerPopover` and `RemovableChip`
-  from `features/communication/messages`. Move them to `components/` with `RowIconButton`.
+- **`RemovableChip` in a feature folder.** The staff picker uses it from
+  `features/communication/messages`. Move it to `components/` with `RowIconButton`.
 - **`ReasonDialog` belongs in `components/`.** The asset actions, the fault report and the purchase
   order page import it from `features/fees/shared`. Move it with the shared pickers. The order page
   also imports the expense labels from fees and `PortalDownloadButton` from the portal.
@@ -3333,3 +3338,74 @@ What the module leaves out. The first items were decided in the plan (`docs/supe
   should only open the menu, for every table at once.
 - **`RowIconButton` belongs in `components/`.** The inventory lists import it from
   `features/admissions/row-icon-button.tsx`. Move it once no admissions branch is open.
+
+## Reporting & analytics
+
+- **AI-RPT-01 has no eval baseline.** Its 28 golden cases exist, but nothing has been scored. Run the
+  `ai-evals` workflow by hand on the branch with `feature` set to `reports.question` and
+  `write_baseline` on, then commit the uploaded `baseline.json`: the `ai-evals:write-baseline` label
+  alone scores the fees suite. It needs the `ai-evals` environment's key. No school's
+  `ai.report_question` may be turned on before that and the governance §10 checklist.
+- **The cost of a report question is an estimate.** For a person who can run every module's reports,
+  one prompt is estimated at 5,000 to 8,000 input tokens, from before the 11 inventory and transport
+  reports joined the other 43. The default allowances are 50,000 tokens a day for a person
+  (`AI_USER_DAILY_TOKEN_CAP`) and 1,000,000 a month for a school
+  (`AI_MONTHLY_TOKEN_BUDGET_DEFAULT`), so that is about 6 to 10 questions a day, and 125 to 200 a
+  month for the whole school. The first eval run should measure the real figure. If it holds, send
+  fewer reports or names, or raise the allowances, before a school's flag is turned on.
+- **A question cannot fill every filter.** Section, lesson period, campaign, department, designation,
+  leave type, book category and asset category names are not sent to the provider, so the person picks
+  those. Sections matter most, because four attendance reports filter by section and not by class.
+  Add them to `OFFERED_LISTS` in `apps/reporting_analytics/ai.py` after a review of what a prompt may hold.
+- **The catalog's asset register has no holder filter.** `/inventory/reports/asset-register` takes
+  `holder_staff_id`. The catalog needs a list of people to choose from first, which the issued-by
+  filter of certificates waits for too.
+- **Names past the 50th of a list are not sent.** Sending the names nearest to the question's words
+  instead of the first 50 would help a school with more exams or classes.
+- **Names typed into a report question reach the provider,** as for the library's AI search.
+- **A finished export keeps the record scope it was made with.** The download checks the person's
+  keys again, not whether their campus or sections became narrower since, so they can still fetch
+  their own older, wider file. Admissions' exports do the same. Storing the scope with the job and
+  comparing it at the download would close it for both.
+- **`library.overdue` is dated when the export job runs.** It has no period, so an export asked for
+  just before midnight can list the next day's overdue books. A date in `ReportContext` for reports
+  without a period is the fix.
+- **A worker killed while it makes an export leaves the job `running`.** The page keeps polling it,
+  although the export's place in the limits is free again after an hour. Every export job in the
+  platform shares this. A periodic task that fails jobs running longer than their time limit would
+  fix it for all of them.
+- **A refused filter always reads as the recipient's own limit.** A scheduled delivery whose filter
+  is refused is `skipped` with `filter_out_of_reach`. That is also what every recipient gets when the
+  campus itself was deleted between the sweep and the build, and the run then closes as
+  `skipped` with `nobody_received`. Checking the filter again as the schedule's owner would tell the
+  two apart.
+- **A scheduled file does not notice a change of someone's sections.** The download compares record
+  scopes, and an `assigned` scope names no sections, so a teacher moved to other sections can still
+  fetch the old file for its 30 days. Storing the sections with the delivery would close it.
+- **A stored report file can be left without a `File` row.** `create_ready_file` uploads first and
+  inserts the row second, so a worker that dies between the two leaves an object that no prune finds.
+  Every module that makes files has this gap. Inserting a `pending` row before the upload, for
+  `expire_pending_uploads` to clean up, would close it.
+- **Urdu review.** The `reporting` namespace in `apps/dashboard/messages/ur.json` (report titles,
+  columns, values, the saved report and schedule screens, the home-page figures, the question panel,
+  and the four new entries in `errors`) was written without a native reader and needs their review.
+- **The Reports menu entry shows while `module.reports` is off.** The dashboard is not told which
+  modules a school has on, so no menu group can hide for it; the page explains the refusal.
+  Sending the module flags with the signed-in user would fix it for every module.
+- **Some English shows in an Urdu report page.** The API's 422 sentence for one filter, and the
+  text of the `approvals` column of `hr.leave-register`, are written by the server in English.
+  Codes in place of sentences would let the dashboard translate them.
+- **A PDF of a cut-off list can fail after it was asked for.** The run does not say how many rows
+  there are, so the page cannot turn Export PDF off above 2,000 rows as the older report screens
+  do; the job fails instead. A row count in the run's answer would allow it.
+- **A saved report's filters cannot be changed.** The dashboard changes only its name and sharing, so
+  other filters mean saving a new report, making a new schedule with its recipients chosen again,
+  and deleting the old schedule and then the old report. The API already takes a new `config`; an
+  "Update the saved report" action on the report page would use it.
+- **A schedule's recipients are counted only by the API.** The form states the limit of 50 people but
+  cannot say how many a role holds, so a list that is too long is refused on saving. A people count
+  in `/report-schedules/recipient-options` would let the form show the total.
+- **Comparing a report whose rows can share a name.** The page pairs the two periods' rows on the
+  `compare_on` column, so that column must name each row once, as the three reports that have one
+  do. A report with repeating names (a section, a person) needs a stable row id in its rows, and the
+  page has to pair on it, before the report gets a `compare_on`.

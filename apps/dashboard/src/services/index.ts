@@ -93,6 +93,12 @@ import { MyCertificatesService } from "./modules/my-certificates";
 import { PeriodsService } from "./modules/periods";
 import { PromotionsService } from "./modules/promotions";
 import { QuestionBanksService } from "./modules/question-banks";
+import { ReportCatalogService } from "./modules/reporting/catalog";
+import { ReportDeliveriesService } from "./modules/reporting/deliveries";
+import { HomeTilesService } from "./modules/reporting/home-tiles";
+import { ReportQuestionsService } from "./modules/reporting/questions";
+import { SavedReportsService } from "./modules/reporting/saved-reports";
+import { ReportSchedulesService } from "./modules/reporting/schedules";
 import { ReportCardsService } from "./modules/report-cards";
 import { RoomsService } from "./modules/rooms";
 import { ScholarshipsService } from "./modules/scholarships";
@@ -150,6 +156,7 @@ export * from "./types-communication";
 export * from "./types-fees";
 export * from "./types-hr";
 export * from "./types-library";
+export * from "./types-reporting";
 export * from "./types-certificates";
 export * from "./types-transport";
 
@@ -297,4 +304,10 @@ export const Services = {
   purchaseInvoices: PurchaseInvoicesService,
   inventoryReports: InventoryReportsService,
   inventoryInsights: InventoryInsightsService,
+  reportCatalog: ReportCatalogService,
+  savedReports: SavedReportsService,
+  reportSchedules: ReportSchedulesService,
+  reportDeliveries: ReportDeliveriesService,
+  reportQuestions: ReportQuestionsService,
+  homeTiles: HomeTilesService,
 } as const;

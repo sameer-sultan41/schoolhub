@@ -121,6 +121,15 @@ export class DashboardPage extends BasePage {
       .filter({ hasText: new RegExp(`^[\\d,]+${escaped}$`) });
   }
 
+  /** The home's row of figures for today. */
+  get today(): Locator {
+    return this.page.getByRole("region", { name: "Today", exact: true });
+  }
+
+  todayTile(label: string): Locator {
+    return this.today.getByRole("listitem").filter({ hasText: label });
+  }
+
   /** The search box of the home's staff grid (`Teams`), which filters the loaded rows client-side. */
   get staffSearch(): Locator {
     return this.page.getByPlaceholder("Search Staff...");

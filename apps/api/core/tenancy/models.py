@@ -28,6 +28,10 @@ class TenantStatus(models.TextChoices):
     DEPROVISIONED = "deprovisioned", "Deprovisioned"
 
 
+#: The school is in use: its people can sign in, and scheduled jobs may message them.
+OPERATIONAL_STATUSES = frozenset({TenantStatus.TRIAL, TenantStatus.ACTIVE, TenantStatus.PAST_DUE})
+
+
 class TimestampedModel(models.Model):
     """Audit columns required on every table (database-architecture.md §column conventions)."""
 
@@ -113,7 +117,7 @@ class Tenant(TimestampedModel):
 
     @property
     def is_operational(self) -> bool:
-        return self.status in {TenantStatus.TRIAL, TenantStatus.ACTIVE, TenantStatus.PAST_DUE}
+        return self.status in OPERATIONAL_STATUSES
 
     @property
     def zone(self) -> ZoneInfo:

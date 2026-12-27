@@ -5,7 +5,7 @@ from __future__ import annotations
 import datetime
 from typing import Any
 
-from django.db.models import Count, DecimalField, OuterRef, Q, Subquery, Sum, Value
+from django.db.models import Count, DecimalField, OuterRef, Q, QuerySet, Subquery, Sum, Value
 from django.db.models.functions import Coalesce
 
 from apps.library.circulation.services import loan_status_filter
@@ -37,9 +37,13 @@ def _due_within(bucket: str, as_of: datetime.date) -> Q:
     return due
 
 
+def overdue_loans(scope: ReportScope) -> QuerySet[Any]:
+    return scope.loans().filter(loan_status_filter(LoanStatus.OVERDUE, scope.filters.as_of))
+
+
 def overdue_report(scope: ReportScope) -> ReportResult:
     as_of = scope.filters.as_of
-    overdue = scope.loans().filter(loan_status_filter(LoanStatus.OVERDUE, as_of))
+    overdue = overdue_loans(scope)
     ageing = overdue.aggregate(
         overdue_loans=Count("pk"),
         **{name: Count("pk", filter=_due_within(name, as_of)) for name in AGEING_BUCKETS},

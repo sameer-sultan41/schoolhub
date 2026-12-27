@@ -34,7 +34,8 @@ async function newSession(admin: ApiClient): Promise<SessionWindow> {
 export async function enrolledStudentScope(admin: ApiClient, inSession?: SessionWindow) {
   const campus = (await admin.post("/campuses", buildLiveCampus())).data as Identified;
   const session = inSession ?? (await newSession(admin));
-  const schoolClass = (await admin.post("/classes", buildLiveClass())).data as Identified;
+  const classPayload = buildLiveClass();
+  const schoolClass = (await admin.post("/classes", classPayload)).data as Identified;
   const section = (
     await admin.post("/sections", {
       ...buildLiveSection(),
@@ -54,9 +55,11 @@ export async function enrolledStudentScope(admin: ApiClient, inSession?: Session
     campusId: campus.id,
     sessionId: session.id,
     classId: schoolClass.id,
+    className: classPayload.name,
     studentId: student.id,
     // What the counter's picker is searched by and shows.
     studentName: `${student.first_name} ${student.last_name}`,
+    admissionNumber: student.admission_number,
     sessionStart: session.start_date,
     // The first of the month the session starts in: the period a run bills.
     periodStart: `${session.start_date.slice(0, 7)}-01`,

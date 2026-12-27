@@ -34,6 +34,9 @@ EXEMPT_PATTERNS = (
 # DRF's SAFE_METHODS, lower-cased the way `http_method_names` and ViewSet action maps spell them.
 SAFE_METHODS = frozenset({"get", "head", "options"})
 
+# A value each path converter accepts, where a UUID is not one.
+SAMPLE_URL_VALUES = {"int": "1", "report_key": "module.report-name"}
+
 
 def _api_routes() -> list[tuple[str, type, dict[str, str] | None]]:
     """Every DRF route under /api/v1/, as (route, view class, method -> action map or None).
@@ -76,8 +79,11 @@ class RouteReachabilityTests(SimpleTestCase):
             # Router patterns are regexes; the colon actions they can hide are plain paths.
             if "^" in route:
                 continue
-            url = "/" + re.sub(r"<int:\w+>", "1", route)
-            url = re.sub(r"<(?:\w+:)?\w+>", str(uuid.uuid4()), url)
+            url = "/" + re.sub(
+                r"<(?:(\w+):)?\w+>",
+                lambda found: SAMPLE_URL_VALUES.get(found[1], str(uuid.uuid4())),
+                route,
+            )
             with self.subTest(route=route):
                 found = resolve(url).func
                 self.assertIs(getattr(found, "cls", None) or found.view_class, view)
@@ -287,6 +293,14 @@ DATA_KEY_SITES = frozenset(
         # A leave-approval step's stored key, written by `student_leave_chain` from a
         # registered constant when the step is created.
         ("apps/attendance/services.py", "step.required_permission"),
+        # A report's own view and export keys, which
+        # `test_every_definition_names_registered_permissions_and_features` checks.
+        ("apps/reporting_analytics/deliveries/access.py", "key"),
+        # A home-page figure's view key, which `test_each_tile_is_guarded_as_the_report_it_opens`
+        # holds to its report's.
+        ("apps/fees_finance/report_catalog.py", "context.view_key"),
+        ("apps/inventory_assets/report_catalog.py", "context.view_key"),
+        ("apps/transport/report_catalog.py", "context.view_key"),
     }
 )
 

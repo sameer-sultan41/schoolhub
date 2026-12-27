@@ -59,6 +59,10 @@ from apps.parent_portal.management.commands.seed_e2e_portal import (
     E2E_NOTICE_TITLE,
     E2E_OVERDUE_RATE_PER_DAY,
 )
+from apps.reporting_analytics.management.commands.seed_e2e_reporting import (
+    E2E_REPORT_DELIVERY_ID,
+)
+from apps.reporting_analytics.models import ReportDelivery
 from apps.school_organization.models import (
     AcademicSession,
     Campus,
@@ -325,6 +329,22 @@ class SeedE2EDataTests(TestCase):
                     tenant=tenant, feature_flag__key="module.inventory"
                 )
             self.assertTrue(override.enabled, slug)
+
+    def test_reports_is_enabled_for_both_tenants_with_one_delivery(self) -> None:
+        """`tenant-isolation.spec.ts` probes the other tenant for a 404, which a disabled module
+        would answer with a 403."""
+        call_command("seed_e2e_data")
+
+        for slug in (E2E_TENANT_SLUG, E2E_OTHER_TENANT_SLUG):
+            tenant = Tenant.objects.get(slug=slug)
+            with tenant_context(tenant.id):
+                override = TenantFeatureOverride.objects.get(
+                    tenant=tenant, feature_flag__key="module.reports"
+                )
+                deliveries = list(ReportDelivery.objects.values_list("pk", flat=True))
+            self.assertTrue(override.enabled, slug)
+            expected = [E2E_REPORT_DELIVERY_ID] if slug == E2E_TENANT_SLUG else []
+            self.assertEqual(deliveries, expected, slug)
 
     def test_fees_and_online_payments_are_enabled_with_ledger_accounts(self) -> None:
         """`online-payments.spec.ts` needs both flags and a fee income account to post to."""

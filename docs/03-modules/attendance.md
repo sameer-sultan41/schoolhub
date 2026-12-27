@@ -168,6 +168,8 @@ Channels and delivery behavior follow [`notifications.md`](../02-architecture/no
 
 All reports respect record scopes (a class teacher sees assigned sections only) and role visibility per RBAC.
 
+**In the reporting catalog** ([reporting-analytics](reporting-analytics.md) §20) the six kinds of `GET /reports/attendance-summary` hold the same rows, by the same keys and record scope. The defaulters' threshold is a filter there, 75% when none is given. **Attendance by class** (`attendance.class-summary`) is only in the catalog: days present, absent and late in each class, and the percentage of its counted days present, by the same day and rate rules as the student summary (§20). A day belongs to the class it was marked in, and the campus and class filters choose among those days, so a class shows the same figures with and without them. A class teacher picks a lesson from the school-wide periods and those of the campuses where they have a section.
+
 ## 14. AI Capabilities
 
 Cross-referenced to [`ai-features.md`](../04-ai/ai-features.md); all AI outputs are advisory and require human review before any action.
@@ -291,6 +293,7 @@ threshold carried into exports behind them. With PR C the module is complete ful
 | §5.5 lock window | `tenant_settings.academic.attendance_lock_window_days`, clamped to §19's 0–7, set through `/attendance-settings`. Persisted nightly by `apps.attendance.tasks.lock_expired_attendance`; the service recomputes from the date and never trusts the column alone |
 | Feature flag | `module.attendance`, `default_enabled=False` |
 | §13 reports | All six — daily register, student summary, defaulters, student late arrivals, staff punctuality, leave — behind one `kind`-parameterised endpoint, with a 202 + job export lane in all three of §6's formats (CSV, XLSX, PDF). Every one asserted with `assertNumQueries`. Each row carries `kind`, the discriminator of one typed row per kind in the generated contract, with rates and day counts as JSON numbers. The defaulters `threshold` reaches the query inline and in the export job (it used to be validated and then dropped, so every defaulters list used 75%), and the job's payload and `result` carry the tenant's mode, as the inline `meta` does |
+| Register progress | `register.register_progress(user=, permission=, on_date=)` counts the registers due on a day and those complete, for the home page's `attendance.today` figure ([`reporting-analytics.md`](reporting-analytics.md) §20). One register per section in daily mode, one per lesson in period mode. Holidays, non-working days and days outside an open session expect none, and students on approved leave are not waited for |
 | §9 import | `POST /student-attendance-imports` → 202 + job, CSV or .xlsx, exact template headers, per-row error report on `GET /jobs/{id}` (`{total, succeeded, failed, errors}`, the shape every importer reports) |
 | Staff attendance and corrections | The staff register (`GET /staff-attendance/register`): active staff who had joined by the date, with the day's record and leave flag, scoped as the list is. A correction names exactly one target, a student row or a staff row; a staff one changes status and times but not remarks, resolves through the caller's scope on staff attendance, and on approval recomputes `late_minutes` and `early_departure_minutes` through `services.staff_minutes`, the helper marking uses. A campus approver's queue holds both kinds (`AttendanceCorrection.filter_by_campus`) |
 | §18 outbound | Marking a teacher absent proposes cover for each published slot they hold that day, via `timetable.services.propose_substitutions_for_absence` |
@@ -408,10 +411,9 @@ type needs only `module.attendance` where a type staff can use needs `module.hr`
   time. Keyed to `it_admin`, not the marking roles: giving import to `teacher`
   would make "rewrite any past register, bypassing the lock window and the
   correction workflow" a routine classroom permission.
-- **§13's scheduled monthly register export** (§6) has no beat entry. It needs a
-  per-tenant schedule, which is `reporting-analytics`' `report_schedules` — the
-  module `CELERY_BEAT_SCHEDULE`'s own comment already names as the one that
-  should bring `django-celery-beat` with it.
+- **§13's scheduled monthly register export** (§6) is a `reporting-analytics`
+  schedule of an attendance report, not an endpoint of this module
+  (`reporting-analytics.md` §20).
 - **`attendance.correction-decision`** (§12). The correction flow ships here, but
   its recipient is a member of staff working inside the dashboard, with no
   off-platform channel to reach; it waits on the in-app inbox surface rather than
