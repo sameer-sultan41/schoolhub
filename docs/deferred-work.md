@@ -2011,8 +2011,6 @@ period_id)` — a cell in a weekly grid whose times come from the period it
 
 - **Parent portal PR 2 (dashboard) left these out** (`docs/03-modules/parent-portal.md` §20 "Built
   (dashboard, PR 2)"). The portal screens are built; the live lane needs no new journey.
-  - **Portal report-card download button.** It waits on PR #154's
-    `POST /report-cards/{id}:download`; the portal lists no report cards until then.
   - **Urdu review.** The `portal` namespace in `apps/dashboard/messages/ur.json` was written
     without a native speaker and needs their review.
   - **Grants: no edit.** Discounts, scholarships and fines can be created and moved along their
@@ -2967,7 +2965,8 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
 ### PR G (dashboard: reports, LOP, staff history, AI panels)
 
 - **No flag read for the AI panels.** The API does not tell the dashboard whether `ai.hr-report-summary` or the anomaly detector is on, so each panel hides when its endpoint answers 403 `module_disabled`. The anomaly panel learns this on load. The summary panel offers "Summarize report" once and hides after the first refusal. Revisit when `/auth/me` or `/hr-settings` exposes the school's AI flags: then hide both before any request.
-- **Other job screens still show a raw `job.error` (L153).** PR G fixed the shared `ReportJobPanel` and `useJobFileDownload`. `bulk-import-dialog.tsx`, `broadcast-job-panel.tsx`, the fees settlement and invoice-generation results, `tenant-export-panel.tsx`, and the exams admit-card, report-card and process-results buttons still render `job.error ?? <fixed>`. Some producers write a sentence on purpose (`examinations/tasks._job_error` for an API error), but each falls back to `str(exc)` for any other exception. Revisit with a typed error code on the job that the dashboard maps to a translated message.
+- **Other job screens still show a raw `job.error` (L153).** PR G fixed the shared `ReportJobPanel` and `useJobFileDownload`. `bulk-import-dialog.tsx`, `broadcast-job-panel.tsx`, the fees settlement and invoice-generation results, `tenant-export-panel.tsx`, and the exams admit-card and process-results buttons still render `job.error ?? <fixed>`. Some producers write a sentence on purpose (`examinations/tasks._job_error` for an API error), but each falls back to `str(exc)` for any other exception. Revisit with a typed error code on the job that the dashboard maps to a translated message.
+- **A report card published while a second generation runs is skipped without saying so.** If two generation runs overlap and the first one's PDF is published before the second reaches it, the second leaves it alone (ADR-0070), and a remark saved between the two is on the row but not in the PDF. The job counts that card as neither rendered nor failed. Add a `skipped` count to the job result and the toast, or refuse a second run while one is going.
 - **The paper dialog lost its shortfall sentence.** `useJobFileDownload` now toasts `questionBanks.paper.failed` for every failed paper job, so the rare "the bank changed after the blueprint was accepted" case reads as a generic failure. The typed error code above would bring the specific message back.
 - **Hoist `RemovableChip` into `components/`.** It lives in `features/communication/messages/`, and `student-picker.tsx`, `staff-picker.tsx` and `staff-account-picker.tsx` in `components/` import it from there. Move it beside `picker-popover.tsx` and update the importers.
 

@@ -89,6 +89,7 @@ fails when the decision is violated. If nothing does, write `review only` — an
 | [0065](0065-json-refresh-tokens-for-non-browser-clients.md) | A client that is not a browser gets, refreshes and ends its session in JSON, and the refresh cookie's token never appears in a response body | Accepted | `core/rbac/tests/test_json_tokens.py`, `core/rbac/tests/test_sessions.py` |
 | [0067](0067-received-notices-route.md) | A recipient reads the notices sent to them on their own route; `notice.view` stays the authoring view | Accepted | `communication/my_notices/tests/test_endpoints.py`, `DefaultRoleReadKeyTests` |
 | [0068](0068-run-only-the-ci-a-pr-needs.md) | A PR runs only the frontend CI its change needs; a push to `main` runs everything | Accepted | `frontend.yml`, `retarget.yml` |
+| [0070](0070-one-row-per-report-card-version.md) | Each issue of a report card is its own row: a family keeps the published card until the next version is published | Accepted | `examinations/0013` indexes, `examinations/tests/test_report_card_versions.py` |
 | [0071](0071-one-repo-hygiene-job.md) | Repo-hygiene checks run as steps of one job, and all of them block a merge | Accepted | `repo-hygiene.yml`, `main`'s required checks |
 
 "Planned" items land in the stacked PRs described in

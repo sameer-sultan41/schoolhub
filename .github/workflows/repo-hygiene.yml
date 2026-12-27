@@ -204,9 +204,16 @@ jobs:
       # linted, and fixing their findings is tracked in docs/deferred-work.md.
       - name: "actionlint: Download actionlint v1.7.12"
         if: ${{ !cancelled() }}
-        # The download script is read at the release's commit, not a branch.
+        # Retried because GitHub's file hosts return a 503 now and then.
+        env:
+          VERSION: 1.7.12
+          SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
         run: |
-          bash <(curl -fsSL https://raw.githubusercontent.com/rhysd/actionlint/914e7df21a07ef503a81201c76d2b11c789d3fca/scripts/download-actionlint.bash) 1.7.12 "$RUNNER_TEMP"
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 6 --retry-delay 10 --retry-all-errors --max-time 60 -o actionlint.tar.gz \
+            "https://github.com/rhysd/actionlint/releases/download/v${VERSION}/actionlint_${VERSION}_linux_amd64.tar.gz"
+          echo "${SHA256}  actionlint.tar.gz" | sha256sum -c -
+          tar -xzf actionlint.tar.gz actionlint
 
       - name: "actionlint: actionlint"
         if: ${{ !cancelled() }}

@@ -55,6 +55,7 @@ export const REPORT_CARD_ACTIONS_COLUMN_ID = "actions";
 type QueryField = readonly [keyof ReportCardPageQuery, string];
 export const REPORT_CARD_QUERY_FIELDS: readonly QueryField[] = [
   ["examId", "exam_id"],
+  ["studentId", "student_id"],
   ["cursor", "cursor"],
   ["ordering", "ordering"],
   ["sectionId", "section_id"],

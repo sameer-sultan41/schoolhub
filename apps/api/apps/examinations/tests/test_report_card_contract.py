@@ -9,7 +9,6 @@ from django.test.utils import CaptureQueriesContext
 from rest_framework import status
 from rest_framework.test import APIClient
 
-from apps.examinations import services
 from apps.examinations.models import ReportCard, ReportCardStatus, Result
 from apps.examinations.tests.factories import (
     CampusFactory,
@@ -18,7 +17,7 @@ from apps.examinations.tests.factories import (
     authenticate,
     grant,
 )
-from apps.examinations.tests.test_report_cards import PublishedResultsTestCase
+from apps.examinations.tests.test_report_cards import PublishedResultsTestCase, one_card
 from core.rbac.models import RecordScope
 from core.tenancy.context import tenant_context
 
@@ -33,7 +32,7 @@ class ReportCardsTestCase(PublishedResultsTestCase):
         with tenant_context(self.tenant.id):
             self.cards = {}
             for result in Result.objects.alive().filter(exam=self.exam):
-                self.cards[result.student_id] = services.upsert_report_card(
+                self.cards[result.student_id] = one_card(
                     exam=self.exam, result=result, summary=None, actor_id=self.user.pk
                 )
         self.card = self.cards[self.students[0].pk]
