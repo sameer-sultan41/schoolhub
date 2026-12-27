@@ -31230,6 +31230,7 @@ export interface components {
          *     * `too_many_recipients` - It has more recipients than a schedule may have.
          *     * `no_matching_term` - The school calendar has no term for its period.
          *     * `delivery_failed` - It could not be made for one or more recipients.
+         *     * `nobody_received` - It was sent to none of its recipients.
          *     * `no_access` - The recipient may not see the report.
          *     * `filter_out_of_reach` - The recipient cannot reach one of its filters.
          *     * `schedule_deleted` - The schedule was deleted before it was sent.
@@ -31240,7 +31241,7 @@ export interface components {
          *     * `too_late` - It could not be sent in time.
          * @enum {string}
          */
-        ReportResultReasonEnum: "module_off" | "report_unavailable" | "filters_invalid" | "error" | "no_recipients" | "too_many_recipients" | "no_matching_term" | "delivery_failed" | "no_access" | "filter_out_of_reach" | "schedule_deleted" | "school_suspended" | "pdf_too_large" | "timed_out" | "worker_lost" | "too_late";
+        ReportResultReasonEnum: "module_off" | "report_unavailable" | "filters_invalid" | "error" | "no_recipients" | "too_many_recipients" | "no_matching_term" | "delivery_failed" | "nobody_received" | "no_access" | "filter_out_of_reach" | "schedule_deleted" | "school_suspended" | "pdf_too_large" | "timed_out" | "worker_lost" | "too_late";
         /** @description Each row is keyed by column key. Totals are null when the run was ``truncated``. */
         ReportRun: {
             columns: components["schemas"]["ReportColumn"][];

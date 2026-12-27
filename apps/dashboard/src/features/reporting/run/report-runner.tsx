@@ -1,11 +1,13 @@
 "use client";
 
+import { useRef } from "react";
 import { skipToken, useQuery } from "@tanstack/react-query";
 import { useLocale, useTranslations } from "next-intl";
 import { Button, Card, CardContent, EmptyState } from "@schoolhub/ui";
 import { CircleAlert, ListFilter } from "lucide-react";
 
 import { ReportFilterForm } from "@/features/reporting/form/report-filter-form";
+import { SaveReportButton } from "@/features/reporting/saved/save-report-button";
 import { ReportLoadError } from "@/features/reporting/shared/report-load-error";
 import { ReportLoading } from "@/features/reporting/shared/report-loading";
 import { useReportLabels } from "@/features/reporting/shared/use-report-labels";
@@ -22,9 +24,11 @@ import {
   reportFieldErrors,
   reportFilterField,
   reportFormIssues,
+  staleReportFields,
   toReportConfig,
 } from "@/services/modules/reporting/catalog/catalog-helper";
 import { ReportResult } from "./report-result";
+import { StaleSettingsAlert } from "./stale-settings-alert";
 import { useReportUrlState } from "./use-report-url-state";
 
 /** Only the page is read here; the filters are `useReportUrlState`'s. */
@@ -46,8 +50,10 @@ export function ReportRunner({ definition }: { definition: ReportDefinition }) {
   const today = useSchoolToday();
   const { values, setValues, applied, isSettling } = useReportUrlState(definition);
   const { pagination, onPaginationChange } = useDataGridUrlState(PAGE_STATE);
+  const pageRef = useRef<HTMLDivElement>(null);
 
   const issues = reportFormIssues(definition, values);
+  const staleFields = staleReportFields(definition, values);
   const canRun = Object.keys(reportFormIssues(definition, applied)).length === 0;
   const config = toReportConfig(definition, applied);
   const run = useQuery({
@@ -80,7 +86,9 @@ export function ReportRunner({ definition }: { definition: ReportDefinition }) {
         </Card>
       );
     }
-    const hasIssues = Object.keys(issues).length > 0;
+    const hasIssues = Object.keys(issues).length > staleFields.length;
+    // The alert above says why nothing ran.
+    if (staleFields.length > 0 && !hasIssues) return null;
     if (hasIssues || Object.keys(refusals).length > 0) {
       return (
         <Card>
@@ -133,6 +141,7 @@ export function ReportRunner({ definition }: { definition: ReportDefinition }) {
         onRunAgain={() => {
           void run.refetch();
         }}
+        actions={<SaveReportButton definition={definition} config={config} />}
         pagination={pagination}
         onPaginationChange={onPaginationChange}
       />
@@ -140,7 +149,18 @@ export function ReportRunner({ definition }: { definition: ReportDefinition }) {
   }
 
   return (
-    <div className="space-y-4">
+    <div ref={pageRef} tabIndex={-1} className="space-y-4 outline-none">
+      {staleFields.length > 0 && (
+        <StaleSettingsAlert
+          onClear={() => {
+            setValues({
+              ...values,
+              unreadable: values.unreadable.filter((field) => !staleFields.includes(field)),
+            });
+            pageRef.current?.focus();
+          }}
+        />
+      )}
       <ReportFilterForm
         definition={definition}
         value={values}

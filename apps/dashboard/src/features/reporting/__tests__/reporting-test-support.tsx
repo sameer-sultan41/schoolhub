@@ -1,5 +1,5 @@
 import type { PermissionKey } from "@schoolhub/types";
-import { screen } from "@testing-library/react";
+import { act, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { ReportExportsProvider } from "@/components/reports/report-exports-provider";
@@ -28,6 +28,24 @@ export const fetchJob = mocked(Services.jobs.fetchJob);
 export const fetchCurrentUser = mocked(Services.auth.fetchCurrentUser);
 
 const RUNNER: PermissionKey[] = ["reports.report.run", "school.settings.view"];
+
+/** Everything a role that saves and schedules its own reports holds. */
+export const SCHEDULER: PermissionKey[] = [
+  ...RUNNER,
+  "reports.report.export",
+  "reports.saved-report.view",
+  "reports.saved-report.create",
+  "reports.saved-report.update",
+  "reports.saved-report.delete",
+  "reports.report-schedule.view",
+  "reports.report-schedule.create",
+  "reports.report-schedule.update",
+  "reports.report-schedule.delete",
+];
+
+export function asUser(permissions: PermissionKey[]) {
+  fetchCurrentUser.mockResolvedValue(buildUser(permissions));
+}
 
 /** The `beforeEach` of the reporting tests: a viewer at a Karachi school, on `url`. */
 export function stubReporting(url: string) {
@@ -70,6 +88,17 @@ export function exportJob(status: JobStatus): BackgroundJobRecord {
         : null,
     error: null,
   };
+}
+
+/** Presses the browser's Back, from the last `history.pushState`. */
+export async function goBack() {
+  await act(async () => {
+    const isBack = new Promise((resolve) => {
+      window.addEventListener("popstate", resolve, { once: true });
+    });
+    window.history.back();
+    await isBack;
+  });
 }
 
 /** The runner as its page renders it: keyed by the report, inside the layout's exports. */

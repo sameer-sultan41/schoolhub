@@ -105,6 +105,7 @@ class ReportResultReason(models.TextChoices):
     TOO_MANY_RECIPIENTS = "too_many_recipients", "It has more recipients than a schedule may have."
     NO_MATCHING_TERM = "no_matching_term", "The school calendar has no term for its period."
     DELIVERY_FAILED = "delivery_failed", "It could not be made for one or more recipients."
+    NOBODY_RECEIVED = "nobody_received", "It was sent to none of its recipients."
 
     # Of a delivery only.
     NO_ACCESS = "no_access", "The recipient may not see the report."

@@ -101,15 +101,18 @@ def close_run(run_id: uuid.UUID) -> None:
     )
     if ReportDeliveryStatus.PENDING in results:
         return
-    failed = ReportDeliveryStatus.FAILED in results
-    run.status = ScheduleRunStatus.FAILED if failed else ScheduleRunStatus.SUCCEEDED
-    run.reason = ReportResultReason.DELIVERY_FAILED if failed else ""
+    if ReportDeliveryStatus.FAILED in results:
+        run.status, run.reason = ScheduleRunStatus.FAILED, ReportResultReason.DELIVERY_FAILED
+    elif results == {ReportDeliveryStatus.SKIPPED}:
+        run.status, run.reason = ScheduleRunStatus.SKIPPED, ReportResultReason.NOBODY_RECEIVED
+    else:
+        run.status, run.reason = ScheduleRunStatus.SUCCEEDED, ""
     run.save(update_fields=["status", "reason", "updated_at"])
     # Not when a later run has started since.
     ReportSchedule.objects.filter(pk=run.schedule_id, last_run_at=run.scheduled_for).update(
         last_run_status=run.status, updated_at=timezone.now()
     )
-    if failed:
+    if run.status == ScheduleRunStatus.FAILED:
         notifications.notify_run_failed(run)
 
 

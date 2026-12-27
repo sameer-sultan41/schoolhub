@@ -68,6 +68,16 @@ interface ReportingMessages {
   values: Record<ReportValue, string>;
   periods: Record<ReportPeriodName, string>;
   comparisons: Record<ReportComparisonName | "none", string>;
+  saved: { visibility: Record<Enum<"ReportVisibilityEnum">, string> };
+  schedules: {
+    frequency: Record<Enum<"ReportScheduleFrequencyEnum">, string>;
+    timing: Record<Enum<"ReportScheduleFrequencyEnum">, string>;
+    runStatus: Record<Enum<"ReportScheduleRunStatusEnum">, string>;
+    deliveryStatus: Record<Enum<"ReportDeliveryStatusEnum">, string>;
+    reasons: Record<Enum<"ReportResultReasonEnum">, string>;
+    pausedReasons: Record<Enum<"ReportSchedulePausedReasonEnum">, string>;
+  };
+  deliveries: { file: Record<Enum<"ReportFileStateEnum">, string> };
 }
 
 declare const enMessagesSample: typeof EnMessages;

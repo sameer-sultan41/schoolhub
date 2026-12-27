@@ -14,6 +14,26 @@ export function reportingServicesMock() {
       "exportReport",
       "fetchExportDownloadUrl",
     ],
+    savedReports: [
+      "fetchSavedReportPage",
+      "createSavedReport",
+      "updateSavedReport",
+      "copySavedReport",
+      "deleteSavedReport",
+      "fetchSharingRoles",
+    ],
+    reportSchedules: [
+      "fetchSchedulePage",
+      "fetchSchedule",
+      "createSchedule",
+      "updateSchedule",
+      "deleteSchedule",
+      "pauseSchedule",
+      "resumeSchedule",
+      "fetchRunPage",
+      "fetchRecipientOptions",
+    ],
+    reportDeliveries: ["fetchDelivery", "fetchDeliveryDownloadUrl"],
     jobs: ["fetchJob", "fetchFileDownloadUrl"],
   });
 }

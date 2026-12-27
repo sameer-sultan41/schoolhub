@@ -6,6 +6,7 @@ import {
   byMethodRun,
   CAMPUS_ID,
   everyFilter,
+  EXAM_ID,
   gradeDistribution,
   reportFilter,
 } from "@/services/modules/reporting/catalog/__tests__/catalog-fixtures";
@@ -16,6 +17,7 @@ import {
   reportFilename,
   reportFormIssues,
   reportRunDates,
+  staleReportFields,
   toReportConfig,
 } from "../catalog-helper";
 
@@ -32,8 +34,11 @@ function formValues(overrides: Partial<CatalogFormValues> = {}): CatalogFormValu
 const custom = (dates: Partial<CatalogFormValues["period"]>) =>
   formValues({ period: { name: "custom", from: "", to: "", date: "", ...dates } });
 
+const NOT_FILTERS = new Set(["name", "from", "to", "date", "compare"]);
+
 function read(definition: ReturnType<typeof byMethod>, params: Record<string, string>) {
   return readReportFormValues(definition, {
+    filterNames: Object.keys(params).filter((name) => !NOT_FILTERS.has(name)),
     filter: (name) => params[name] ?? null,
     period: (part) => params[part] ?? null,
     compare: params["compare"] ?? null,
@@ -67,7 +72,7 @@ describe("readReportFormValues", () => {
 
   it("takes a missing or blank value as not set", () => {
     expect(read(byMethod(), {})).toEqual(formValues());
-    expect(read(byMethod(), { campus: " ", name: "", from: "", compare: "" })).toEqual(
+    expect(read(byMethod(), { campus: " ", section: " ", from: "", compare: "" })).toEqual(
       formValues(),
     );
   });
@@ -91,14 +96,26 @@ describe("readReportFormValues", () => {
     expect(unreadable).toEqual(["period"]);
   });
 
-  it("passes over a period and a comparison where the report has none", () => {
-    const { compare, unreadable } = read(gradeDistribution(), {
-      name: "someday",
-      from: "nope",
+  it("names a filter, a period and a comparison the report does not have", () => {
+    const definition = gradeDistribution();
+    const values = read(definition, {
+      exam: EXAM_ID,
+      section: "any",
+      name: "last_month",
       compare: "previous_year",
     });
-    expect(compare).toBe("");
-    expect(unreadable).toEqual([]);
+    const stale = ["filters.section", "period", "compare"];
+    expect(values).toMatchObject({ filters: { exam: EXAM_ID }, compare: "", unreadable: stale });
+    expect(staleReportFields(definition, values)).toEqual(stale);
+    expect(read(definition, { from: "2026-12-01" }).unreadable).toEqual(["period"]);
+  });
+
+  it("tells a report without a period from one whose period was stored as none", () => {
+    expect(read(gradeDistribution(), { name: "" }).unreadable).toEqual([]);
+
+    const values = read(byMethod(), { name: "" });
+    expect(values.unreadable).toEqual(["period"]);
+    expect(staleReportFields(byMethod(), values)).toEqual([]);
   });
 
   it("keeps a mistyped number, so the form can say what is wrong with it", () => {

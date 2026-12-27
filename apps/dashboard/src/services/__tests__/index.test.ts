@@ -125,9 +125,12 @@ describe("Services", () => {
       "refunds",
       "reportCards",
       "reportCatalog",
+      "reportDeliveries",
+      "reportSchedules",
       "results",
       "rooms",
       "routeStops",
+      "savedReports",
       "scholarships",
       "schoolEvents",
       "schoolOrganization",
@@ -224,6 +227,24 @@ describe("Services", () => {
     expect(typeof Services.dashboard.fetchDashboardOverview).toBe("function");
 
     expect(typeof Services.files.uploadFile).toBe("function");
+
+    expect(typeof Services.savedReports.fetchSavedReportPage).toBe("function");
+    expect(typeof Services.savedReports.createSavedReport).toBe("function");
+    expect(typeof Services.savedReports.updateSavedReport).toBe("function");
+    expect(typeof Services.savedReports.copySavedReport).toBe("function");
+    expect(typeof Services.savedReports.deleteSavedReport).toBe("function");
+    expect(typeof Services.savedReports.fetchSharingRoles).toBe("function");
+    expect(typeof Services.reportSchedules.fetchSchedulePage).toBe("function");
+    expect(typeof Services.reportSchedules.fetchSchedule).toBe("function");
+    expect(typeof Services.reportSchedules.createSchedule).toBe("function");
+    expect(typeof Services.reportSchedules.updateSchedule).toBe("function");
+    expect(typeof Services.reportSchedules.deleteSchedule).toBe("function");
+    expect(typeof Services.reportSchedules.pauseSchedule).toBe("function");
+    expect(typeof Services.reportSchedules.resumeSchedule).toBe("function");
+    expect(typeof Services.reportSchedules.fetchRunPage).toBe("function");
+    expect(typeof Services.reportSchedules.fetchRecipientOptions).toBe("function");
+    expect(typeof Services.reportDeliveries.fetchDelivery).toBe("function");
+    expect(typeof Services.reportDeliveries.fetchDeliveryDownloadUrl).toBe("function");
 
     expect(typeof Services.exams.fetchExamsPage).toBe("function");
     expect(typeof Services.exams.fetchExam).toBe("function");

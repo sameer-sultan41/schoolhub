@@ -281,6 +281,17 @@ describe("MENU_SIDEBAR's Reports group", () => {
     expect(reportsGroup("reports.report.export")).toBeUndefined();
     expect(reportsGroup("fees.report.view")).toBeUndefined();
   });
+
+  it("adds the saved reports and the schedules, each by its own key", () => {
+    const pathsFor = (...keys: Parameters<typeof buildUser>[0]) =>
+      reportsGroup("reports.report.run", ...keys)?.children?.map((child) => child.path);
+
+    expect(pathsFor("reports.saved-report.view")).toEqual([Paths.REPORTS, Paths.REPORTS_SAVED]);
+    expect(pathsFor("reports.report-schedule.view")).toEqual([
+      Paths.REPORTS,
+      Paths.REPORTS_SCHEDULES,
+    ]);
+  });
 });
 
 describe("MENU_SIDEBAR's Inventory group", () => {

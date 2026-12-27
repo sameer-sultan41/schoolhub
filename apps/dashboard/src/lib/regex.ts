@@ -48,6 +48,8 @@ export const Regex = {
   /** A colour as data stores it, `#RGB` or `#RRGGBB` — mirrors the API's `HEX_COLOR`
    * (`school_settings/serializers.py`). */
   HEX_COLOR: /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/,
+  /** A time on the quarter hour, `07:30` (`schedules/serializers.py::ScheduleRunAtSerializer`). */
+  QUARTER_HOUR: /^(?:[01]\d|2[0-3]):(?:00|15|30|45)$/,
   /** Letters only, e.g. an ISO 4217 currency code. */
   LETTERS: /^[A-Za-z]+$/,
   /** A whole number from 0 up, with no sign or decimals — e.g. a notice period in days. */

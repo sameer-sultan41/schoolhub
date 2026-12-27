@@ -16,10 +16,17 @@ export interface ReportLoadErrorProps {
   /** What failed, for an error that carries no reason. */
   fallback: string;
   onRetry: () => void;
+  /** What a 404 means here and the list it leads back to; the report catalog unless given. */
+  notFound?: { title: string; description: string; href: string; linkLabel: string };
+}
+
+/** Whether a refresh that failed means the record shown must go: it is not the viewer's to see. */
+export function isReportRefusal(error: unknown): boolean {
+  return error instanceof ApiError && (error.isPermissionDenied || error.isNotFound);
 }
 
 /** Why a reporting read failed. A refusal trying again cannot change has no Retry. */
-export function ReportLoadError({ error, fallback, onRetry }: ReportLoadErrorProps) {
+export function ReportLoadError({ error, fallback, onRetry, notFound }: ReportLoadErrorProps) {
   const t = useTranslations("reporting");
   const tErrors = useTranslations("errors");
 
@@ -46,11 +53,13 @@ export function ReportLoadError({ error, fallback, onRetry }: ReportLoadErrorPro
       return (
         <EmptyState
           icon={FileQuestion}
-          title={t("refusals.notFound.title")}
-          description={t("refusals.notFound.description")}
+          title={notFound?.title ?? t("refusals.notFound.title")}
+          description={notFound?.description ?? t("refusals.notFound.description")}
           action={
             <Button variant="outline" asChild>
-              <Link href={Paths.REPORTS}>{t("nav.catalog")}</Link>
+              <Link href={notFound?.href ?? Paths.REPORTS}>
+                {notFound?.linkLabel ?? t("nav.catalog")}
+              </Link>
             </Button>
           }
         />

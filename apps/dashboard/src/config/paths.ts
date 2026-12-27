@@ -168,6 +168,8 @@ export const Paths = {
   EXAMS_QUESTION_BANKS: "/exams/question-banks",
   /** The report catalog; one report runs at `/reports/{key}` (`reportPath`). */
   REPORTS: "/reports",
+  REPORTS_SAVED: "/reports/saved",
+  REPORTS_SCHEDULES: "/reports/schedules",
   LIBRARY: "/library",
   LIBRARY_CATALOGUE: "/library/catalogue",
   LIBRARY_DESK: "/library/desk",
@@ -237,6 +239,10 @@ export const questionBankPath = (bankId: string) => `${Paths.EXAMS_QUESTION_BANK
 
 /** One report of the catalog, by its key (`fees.collection-by-day`). */
 export const reportPath = (key: string) => `${Paths.REPORTS}/${encodeURIComponent(key)}`;
+
+/** One report schedule's page; the API's notices link here too. */
+export const reportSchedulePath = (scheduleId: string) =>
+  `${Paths.REPORTS_SCHEDULES}/${scheduleId}`;
 
 /** One stock audit's page, under the audits list. */
 export const libraryStockAuditPath = (auditId: string) =>
