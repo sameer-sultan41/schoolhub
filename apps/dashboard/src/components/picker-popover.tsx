@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode, Ref } from "react";
+import { useId, type ReactNode, type Ref } from "react";
 import { useTranslations } from "next-intl";
 import { Button, Input, Popover, PopoverContent, PopoverTrigger } from "@schoolhub/ui";
 
@@ -35,9 +35,6 @@ export interface PickerPopoverProps {
   disabled?: boolean;
   /** For a caller that moves the focus to the trigger. */
   triggerRef?: Ref<HTMLButtonElement>;
-  /** Marks the trigger as holding a refused value, and names the reason's element. */
-  "aria-invalid"?: boolean;
-  "aria-describedby"?: string;
   /** Shown above the trigger: what is already chosen. */
   children?: ReactNode;
   /** Set by a surrounding `FormControl` (`Slot`): ties the field's label and error to the trigger. */
@@ -69,8 +66,6 @@ export function PickerPopover({
   emptyLabel,
   disabled,
   triggerRef,
-  "aria-invalid": ariaInvalid,
-  "aria-describedby": ariaDescribedBy,
   children,
   id,
   "aria-labelledby": labelId,
@@ -78,6 +73,7 @@ export function PickerPopover({
   "aria-invalid": ariaInvalid,
 }: PickerPopoverProps) {
   const t = useTranslations("common.picker");
+  const triggerTextId = useId();
 
   return (
     <div className="flex flex-col gap-2">
@@ -86,12 +82,14 @@ export function PickerPopover({
         <PopoverTrigger asChild>
           <Button
             ref={triggerRef}
+            id={id}
+            aria-labelledby={labelId ? `${labelId} ${triggerTextId}` : undefined}
+            aria-describedby={ariaDescribedBy}
+            aria-invalid={ariaInvalid}
             type="button"
             variant="outline"
             className="w-full justify-start"
             disabled={disabled}
-            aria-invalid={ariaInvalid}
-            aria-describedby={ariaDescribedBy}
           >
             <span id={triggerTextId}>{triggerLabel}</span>
           </Button>

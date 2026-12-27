@@ -143,9 +143,7 @@ export { ApiError } from "@schoolhub/api-client";
 /** A failed upload, by the step that failed, for the same `instanceof` checks. */
 export { FileUploadError } from "./modules/files/files-errors";
 
-/** Every module's public types live in `./types`, `./types-communication`, `./types-hr`,
- * `./types-library`, `./types-reporting` and `./types-certificates` (this file stays under the
- * 400-line cap). */
+/** Every module's public types live in `./types` and the `./types-*` files (each file stays under the 400-line cap). */
 export * from "./types";
 export * from "./types-communication";
 export * from "./types-fees";

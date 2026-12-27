@@ -32,6 +32,9 @@ export const Regex = {
   PERCENT: /^(?:\d{1,2}(?:\.\d{1,2})?|100(?:\.0{1,2})?)$/,
   /** A plain decimal number, with an optional sign: "75", "-2.5". */
   SIGNED_DECIMAL: /^-?\d+(?:\.\d+)?$/,
+  /** A number typed as an answer. At most 15 whole digits: a longer one would lose digits as a
+   * JSON number. */
+  NUMBER_ANSWER: /^-?\d{1,15}(?:\.\d+)?$/,
   /** The running number in a numbering pattern, `{seq}` or zero-padded `{seq:05d}`. */
   SEQUENCE_TOKEN: /\{seq(?::0\d+d)?\}/,
   /** A combining mark (an accent after NFKD), dropped from a slug. Global: use with `replace`. */
