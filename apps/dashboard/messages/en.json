@@ -1022,10 +1022,20 @@
       }
     },
     "import": {
+      "description": "Add students with their guardians, class and section from a CSV or .xlsx file. The file is checked first, and nothing is saved until you import it.",
+      "importReady": "Import {count, plural, one {# student} other {# students}}",
+      "sessionHint": "The year the students are enrolled in.",
+      "noOpenSession": "Open an academic year first. Students are enrolled in it.",
+      "sessionsFailed": "The academic years could not be loaded.",
+      "dateFormat": {
+        "label": "Date format",
+        "iso": "YYYY-MM-DD (2014-03-25)",
+        "dmy": "DD/MM/YYYY (25/03/2014)",
+        "hint": "For dates typed as text. Excel dates are always read correctly."
+      },
       "button": "Import CSV",
       "permissionTitle": "You don't have permission to import students.",
-      "title": "Import students",
-      "description": "Bulk-create students from a CSV or .xlsx file."
+      "title": "Import students"
     },
     "export": {
       "button": "Export CSV",
@@ -1177,28 +1187,37 @@
       "profile": "Profile",
       "qualifications": "Qualifications",
       "documents": "Documents",
-      "label": "Staff record sections"
+      "label": "Staff record sections",
+      "more": "More"
+    },
+    "records": {
+      "notAvailable": "These records are not available to you.",
+      "loadError": "These records could not be loaded.",
+      "loading": "Loading records",
+      "download": "Download",
+      "downloadFor": "Download {title}",
+      "downloadFailed": "The file could not be opened.",
+      "verify": "Verify",
+      "verifyFor": "Verify {title}",
+      "reject": "Reject",
+      "rejectFor": "Reject {title}",
+      "status": {
+        "pending": "Pending",
+        "verified": "Verified",
+        "rejected": "Rejected"
+      }
     },
     "qualifications": {
       "title": "Qualifications",
       "empty": "No qualifications added yet.",
       "add": "Add qualification",
-      "adding": "Adding",
       "addDescription": "Record a degree, diploma, certification, training, or license.",
-      "close": "Close",
-      "verify": "Verify",
-      "reject": "Reject",
       "type": {
         "degree": "Degree",
         "diploma": "Diploma",
         "certification": "Certification",
         "training": "Training",
         "license": "License"
-      },
-      "status": {
-        "pending": "Pending",
-        "verified": "Verified",
-        "rejected": "Rejected"
       },
       "fields": {
         "qualificationType": "Qualification type",
@@ -1207,19 +1226,33 @@
         "fieldOfStudy": "Field of study",
         "yearAwarded": "Year awarded",
         "grade": "Grade",
-        "document": "Supporting document"
+        "document": "Certificate"
+      },
+      "edit": "Edit qualification",
+      "editFor": "Edit {title}",
+      "saved": "Qualification saved.",
+      "editDecidedDescription": "Saving a change sends this record back to pending, to be checked again.",
+      "yearInvalid": "Enter a year no later than {year}.",
+      "currentDocument": "Current certificate",
+      "documentHint": "PDF, JPEG or PNG, up to 10 MB. It can be attached later, but the qualification can't be verified without it.",
+      "certificateNeeded": "Attach a certificate before verifying this.",
+      "confirm": {
+        "verified": {
+          "title": "Verify {title}?",
+          "description": "Confirm that the certificate matches this record. Editing the record later sends it back to pending.",
+          "done": "Qualification verified."
+        },
+        "rejected": {
+          "title": "Reject {title}?",
+          "description": "The record stays as rejected until it is corrected, which sends it back to pending.",
+          "done": "Qualification rejected."
+        }
       }
     },
     "documents": {
       "title": "Documents",
       "empty": "No documents uploaded yet.",
       "upload": "Upload document",
-      "uploadDescription": "Uploads go straight to storage — the file never passes through this server.",
-      "uploading": "Uploading",
-      "close": "Close",
-      "download": "Download",
-      "verify": "Verify",
-      "reject": "Reject",
       "delete": "Delete",
       "expiresOn": "Expires {date}",
       "fields": {
@@ -1237,10 +1270,26 @@
         "medical_certificate": "Medical certificate",
         "other": "Other"
       },
-      "status": {
-        "pending": "Pending",
-        "verified": "Verified",
-        "rejected": "Rejected"
+      "uploaded": "Document uploaded.",
+      "fileRequired": "Choose a file.",
+      "fileHint": "PDF, JPEG or PNG, up to 10 MB.",
+      "deleteFor": "Delete {title}",
+      "confirm": {
+        "verified": {
+          "title": "Verify {title}?",
+          "description": "Confirm that you have checked this document. The decision can't be changed later.",
+          "done": "Document verified."
+        },
+        "rejected": {
+          "title": "Reject {title}?",
+          "description": "The document stays on the record as rejected. The decision can't be changed later; a corrected one is uploaded as a new document.",
+          "done": "Document rejected."
+        },
+        "delete": {
+          "title": "Delete {title}?",
+          "description": "It is removed from this staff member's record.",
+          "done": "Document deleted."
+        }
       }
     },
     "import": {
@@ -11886,6 +11935,27 @@
     "invalid": "Give the chain 1 to 5 steps, with a role on every role step. Their manager can only be the first step."
   },
   "bulkImport": {
+    "check": "Check file",
+    "startAgain": "Start again",
+    "working": "Working through the file — {progress}%",
+    "downloadTemplate": "Download template",
+    "templateFailed": "The template could not be downloaded.",
+    "summaryReady": "{count, number} ready to import",
+    "summaryProblems": "{count, number} with problems",
+    "guardiansPlanned": "Guardians: {created, number} to add, {linked, number} already known.",
+    "guardiansSaved": "Guardians: {created, number} added, {linked, number} already known.",
+    "problemsTitle": "Problems to fix",
+    "notesTitle": "Worth checking",
+    "moreRows": "{count, plural, one {# more row is} other {# more rows are}} in the downloaded list.",
+    "listsCut": "This report is long, so only the first rows of each list are kept.",
+    "problemsCut": "Correct these problems and check the file again to see the rest.",
+    "nobodyNew": "Every student in this file is already at the school, so there is nobody to import.",
+    "cannotFollow": "This import can no longer be followed. Start again with the same file: rows already imported are skipped.",
+    "downloadReport": "Download list",
+    "nothingReady": "No row is ready to import. Correct the file, then choose it again.",
+    "chooseAgain": "Choose the file again to check and import it.",
+    "stopped": "This stopped before it finished. Start again with the same file: rows already imported are skipped.",
+    "progressLost": "The progress could not be read. The work continues: close this and open it again to see it.",
     "templateTitle": "Required columns",
     "templateHint": "The file's header row must use these exact names. Optional columns are outlined.",
     "fields": {
@@ -11903,6 +11973,7 @@
     "close": "Close",
     "runInBackground": "Run in background",
     "errorTable": {
+      "list": "List",
       "row": "Row",
       "wholeRow": "Whole row",
       "field": "Field",
@@ -12515,7 +12586,7 @@
       },
       "students": {
         "title": "Students",
-        "description": "Import your students from a spreadsheet, then open each one to add a parent and an emergency contact and enroll them in a section. This step is done once a student is enrolled. You can skip this and do it later."
+        "description": "Import your students from a spreadsheet. Each one is added with a parent or guardian and enrolled in a class and section. This step is done once a student is enrolled. You can skip this and do it later."
       },
       "guardians": {
         "title": "Parents and guardians",

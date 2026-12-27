@@ -57,7 +57,7 @@ from core.rbac.permissions import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable
+    from collections.abc import Callable, Iterable
 
     from django.db.models import QuerySet
 
@@ -182,7 +182,14 @@ def _tenant_settings(tenant_id: uuid.UUID) -> dict:
 
 
 @transaction.atomic
-def _verify_record(*, instance, decision: str, actor_id: uuid.UUID, label: str):
+def _verify_record(
+    *,
+    instance,
+    decision: str,
+    actor_id: uuid.UUID,
+    label: str,
+    check: Callable[[Any], None] | None = None,
+):
     """Accept or reject a verification_status/verified_by/verified_at record.
 
     Generic over StaffQualification and StaffDocument — both expose the same
@@ -193,10 +200,14 @@ def _verify_record(*, instance, decision: str, actor_id: uuid.UUID, label: str):
     read PENDING, both pass the guard below, and race to overwrite each other's decision
     with no error surfaced to either caller. The second call now blocks until the first
     commits, then sees the real (already-decided) status.
+
+    ``check`` may refuse the decision; it gets the locked row.
     """
     locked = type(instance).objects.select_for_update().get(pk=instance.pk)
     if locked.verification_status != VerificationStatus.PENDING:
         raise Conflict(f"This {label} was already {locked.verification_status}.")
+    if check is not None:
+        check(locked)
     locked.verification_status = decision
     locked.verified_by = actor_id
     locked.verified_at = timezone.now()

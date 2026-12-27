@@ -1,4 +1,4 @@
-"""Tests for the student-imports/-exports/id-cards:generate background jobs.
+"""Tests for the student-exports/id-cards:generate background jobs.
 
 CELERY_TASK_ALWAYS_EAGER (config/settings/test.py) runs the task synchronously
 when the request's transaction commits, which `self.post` triggers — by the time
@@ -13,7 +13,6 @@ import datetime
 import io
 from unittest.mock import patch
 
-import openpyxl
 from django.db import connection
 from django.test import TransactionTestCase
 from django.test.utils import CaptureQueriesContext
@@ -33,7 +32,6 @@ from apps.student_management.models import Gender, Student, StudentStatus
 from apps.student_management.tasks import (
     export_students_task,
     generate_id_cards_task,
-    import_students_task,
 )
 from apps.student_management.tests.factories import StudentFactory, enable_feature
 from core.files.models import File
@@ -58,199 +56,6 @@ class StudentManagementJobsAPITestCase(APITestCase):
 
     def post(self, path: str, data: dict | None = None, **extra):
         return run_on_commit(self, lambda: self.client.post(path, data, **extra))
-
-
-class StudentImportTests(StudentManagementJobsAPITestCase):
-    HEADER = "first_name,last_name,date_of_birth,gender,campus_code,admission_date\n"
-
-    def _upload(self, content: str | bytes, filename: str = "students.csv"):
-        upload = io.BytesIO(content.encode() if isinstance(content, str) else content)
-        upload.name = filename
-        return self.post("/api/v1/student-imports", {"file": upload}, format="multipart")
-
-    def _job(self, content: str | bytes, filename: str = "students.csv") -> BackgroundJob:
-        response = self._upload(content, filename)
-        self.assertEqual(response.status_code, status.HTTP_202_ACCEPTED, response.json())
-        with tenant_context(self.tenant.id):
-            return BackgroundJob.objects.get(pk=response.json()["data"]["job_id"])
-
-    def _result(self, content: str | bytes, filename: str = "students.csv") -> dict:
-        job = self._job(content, filename)
-        self.assertEqual(job.status, JobStatus.SUCCEEDED, job.error)
-        return job.result
-
-    def test_the_import_is_sent_only_after_its_job_commits(self) -> None:
-        self.allow("students.student.import")
-        upload = io.BytesIO(self.HEADER.encode())
-        upload.name = "students.csv"
-
-        assert_sent_on_commit(
-            self,
-            import_students_task,
-            lambda: self.client.post(
-                "/api/v1/student-imports", {"file": upload}, format="multipart"
-            ),
-            tenant_id=self.tenant.pk,
-            actor_id=self.user.pk,
-        )
-
-    def test_imports_a_valid_row(self) -> None:
-        self.allow("students.student.import")
-        csv_content = (
-            "first_name,last_name,date_of_birth,gender,campus_code,admission_date\n"
-            "Amina,Khan,2015-06-01,female,MAIN,2026-04-01\n"
-        )
-
-        response = self._upload(csv_content)
-
-        self.assertEqual(response.status_code, status.HTTP_202_ACCEPTED, response.json())
-        job_id = response.json()["data"]["job_id"]
-        with tenant_context(self.tenant.id):
-            job = BackgroundJob.objects.get(pk=job_id)
-        self.assertEqual(job.status, JobStatus.SUCCEEDED)
-        self.assertEqual(job.result["succeeded"], 1)
-        self.assertEqual(job.result["failed"], 0)
-
-    def test_records_a_row_level_error_for_an_unknown_campus(self) -> None:
-        self.allow("students.student.import")
-        csv_content = (
-            "first_name,last_name,date_of_birth,gender,campus_code,admission_date\n"
-            "Amina,Khan,2015-06-01,female,NOPE,2026-04-01\n"
-        )
-
-        response = self._upload(csv_content)
-
-        self.assertEqual(response.status_code, status.HTTP_202_ACCEPTED, response.json())
-        job_id = response.json()["data"]["job_id"]
-        with tenant_context(self.tenant.id):
-            job = BackgroundJob.objects.get(pk=job_id)
-        self.assertEqual(job.status, JobStatus.SUCCEEDED)
-        self.assertEqual(job.result["failed"], 1)
-        self.assertEqual(job.result["errors"][0]["field"], "campus_code")
-
-    def test_records_a_row_level_error_for_a_missing_required_field(self) -> None:
-        self.allow("students.student.import")
-        csv_content = (
-            "first_name,last_name,date_of_birth,gender,campus_code,admission_date\n"
-            "Amina,,2015-06-01,female,MAIN,2026-04-01\n"
-        )
-
-        response = self._upload(csv_content)
-
-        job_id = response.json()["data"]["job_id"]
-        with tenant_context(self.tenant.id):
-            job = BackgroundJob.objects.get(pk=job_id)
-        self.assertEqual(job.result["failed"], 1)
-        self.assertEqual(job.result["errors"][0]["field"], "last_name")
-
-    def test_a_second_row_still_imports_after_the_first_fails(self) -> None:
-        self.allow("students.student.import")
-        csv_content = (
-            "first_name,last_name,date_of_birth,gender,campus_code,admission_date\n"
-            "Amina,,2015-06-01,female,MAIN,2026-04-01\n"
-            "Bilal,Rahman,2014-01-15,male,MAIN,2026-04-01\n"
-        )
-
-        response = self._upload(csv_content)
-
-        job_id = response.json()["data"]["job_id"]
-        with tenant_context(self.tenant.id):
-            job = BackgroundJob.objects.get(pk=job_id)
-        self.assertEqual(job.result["succeeded"], 1)
-        self.assertEqual(job.result["failed"], 1)
-
-    def test_rejects_an_oversized_file(self) -> None:
-        self.allow("students.student.import")
-        huge_content = "a" * (6 * 1024 * 1024)
-
-        response = self._upload(huge_content)
-
-        self.assertEqual(
-            response.status_code, status.HTTP_422_UNPROCESSABLE_ENTITY, response.json()
-        )
-
-    def test_requires_the_import_permission(self) -> None:
-        response = self._upload("first_name,last_name\n")
-
-        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
-
-    def test_rejects_a_gender_outside_the_choices(self) -> None:
-        self.allow("students.student.import")
-        result = self._result(self.HEADER + "Amina,Khan,2015-06-01,f,MAIN,2026-04-01\n")
-        self.assertEqual(result["errors"][0]["field"], "gender")
-        with tenant_context(self.tenant.id):
-            self.assertFalse(Student.objects.filter(first_name="Amina").exists())
-
-    def test_accepts_gender_case_insensitively_and_stores_it_lowercase(self) -> None:
-        self.allow("students.student.import")
-        self._result(self.HEADER + "Amina,Khan,2015-06-01,Female,MAIN,2026-04-01\n")
-        with tenant_context(self.tenant.id):
-            self.assertEqual(Student.objects.get(first_name="Amina").gender, Gender.FEMALE)
-
-    def test_a_bad_admission_date_is_reported_against_admission_date(self) -> None:
-        self.allow("students.student.import")
-        result = self._result(self.HEADER + "Amina,Khan,2015-06-01,female,MAIN,01/04/2026\n")
-        self.assertEqual(result["errors"][0]["field"], "admission_date")
-
-    def test_an_over_length_value_fails_only_its_row(self) -> None:
-        self.allow("students.student.import")
-        result = self._result(
-            self.HEADER
-            + f"{'A' * 101},Khan,2015-06-01,female,MAIN,2026-04-01\n"
-            + "Bilal,Rahman,2014-01-15,male,MAIN,2026-04-01\n"
-        )
-        self.assertEqual((result["succeeded"], result["errors"][0]["field"]), (1, "first_name"))
-
-    def test_a_soft_deleted_campus_code_is_not_matched(self) -> None:
-        self.allow("students.student.import")
-        with tenant_context(self.tenant.id):
-            CampusFactory(tenant=self.tenant, code="OLD", deleted_at=timezone.now())
-        result = self._result(self.HEADER + "Amina,Khan,2015-06-01,female,OLD,2026-04-01\n")
-        self.assertEqual(result["errors"][0]["field"], "campus_code")
-
-    def test_progress_is_written_in_steps_not_per_row_and_ends_at_100(self) -> None:
-        from core.jobs import services as job_services
-
-        self.allow("students.student.import")
-        rows = "".join(f"Kid{i},Khan,2015-06-01,female,MAIN,2026-04-01\n" for i in range(40))
-
-        with patch.object(
-            job_services, "update_progress", wraps=job_services.update_progress
-        ) as spy:
-            result = self._result(self.HEADER + rows)
-
-        self.assertEqual(result["succeeded"], 40)
-        self.assertLess(spy.call_count, 40)
-        self.assertEqual(spy.call_args.kwargs["progress"], 100)
-
-    def test_row_numbers_match_the_file_after_a_blank_line(self) -> None:
-        self.allow("students.student.import")
-        result = self._result(
-            self.HEADER
-            + "Amina,Khan,2015-06-01,female,MAIN,2026-04-01\n\n"
-            + "Bilal,,2014-01-15,male,MAIN,2026-04-01\n"
-        )
-        self.assertEqual(result["errors"][0]["row"], "4")
-
-    def test_a_misspelled_header_fails_the_job_with_one_readable_error(self) -> None:
-        self.allow("students.student.import")
-        job = self._job(
-            self.HEADER.replace("first_name", "First Name")
-            + "Amina,Khan,2015-06-01,female,MAIN,2026-04-01\n"
-        )
-        self.assertEqual(job.status, JobStatus.FAILED)
-        self.assertIn("first_name", job.error)
-
-    def test_imports_an_xlsx_with_real_date_cells(self) -> None:
-        self.allow("students.student.import")
-        workbook = openpyxl.Workbook()
-        workbook.active.append(self.HEADER.strip().split(","))
-        born, admitted = datetime.date(2015, 6, 1), datetime.date(2026, 4, 1)
-        workbook.active.append(["Amina", "Khan", born, "female", "MAIN", admitted])
-        buffer = io.BytesIO()
-        workbook.save(buffer)
-        result = self._result(buffer.getvalue(), filename="students.xlsx")
-        self.assertEqual((result["succeeded"], result["failed"]), (1, 0), result["errors"])
 
 
 class StudentExportTests(StudentManagementJobsAPITestCase):

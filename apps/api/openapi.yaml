@@ -30561,13 +30561,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/VerifyRequest'
+              $ref: '#/components/schemas/QualificationVerify'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/VerifyRequest'
+              $ref: '#/components/schemas/QualificationVerify'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/VerifyRequest'
+              $ref: '#/components/schemas/QualificationVerify'
         required: true
       security:
       - jwtAuth: []
@@ -30579,7 +30579,7 @@ paths:
                 $ref: '#/components/schemas/StaffQualification'
           description: ''
         '409':
-          description: Already decided
+          description: Already decided, or changed since the user opened it
   /api/v1/staff/{id}:
     get:
       operationId: staff_retrieve
@@ -32903,13 +32903,9 @@ paths:
   /api/v1/student-imports:
     post:
       operationId: student_imports_create
-      description: |-
-        `POST /student-imports` -> `202` + job (module doc §16, §8's migration
-
-        journey). No list/retrieve — the job returned is the only handle a caller
-        needs; `GET /jobs/{id}` (core.jobs) is where progress and the row-level
-        error report show up.
-      summary: Bulk-import students from a CSV or .xlsx file
+      description: Answers `202` + a job; `GET /jobs/{id}` shows its progress and
+        the report of every row.
+      summary: Check or import students from a CSV or .xlsx file
       tags:
       - student-imports
       requestBody:
@@ -32926,6 +32922,26 @@ paths:
         '409':
           description: 'quota_exceeded: the school''s plan limit would be passed (`meta`
             {metric, limit, usage, adding}).'
+        '422':
+          description: An unreadable file, or a closed academic year.
+  /api/v1/student-imports/template:
+    get:
+      operationId: student_imports_template_retrieve
+      description: An .xlsx with the school's own campuses, classes and sections to
+        pick from.
+      summary: Download the student import template
+      tags:
+      - student-imports
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: binary
+          description: ''
   /api/v1/student-promotions:
     get:
       operationId: student_promotions_list
@@ -43167,6 +43183,14 @@ components:
       - daily-register
       type: string
       description: '* `daily-register` - daily-register'
+    DateFormatEnum:
+      enum:
+      - iso
+      - dmy
+      type: string
+      description: |-
+        * `iso` - YYYY-MM-DD
+        * `dmy` - DD/MM/YYYY
     DayPartEnum:
       enum:
       - full
@@ -62996,6 +63020,19 @@ components:
         * `certification` - Certification
         * `training` - Training
         * `license` - License
+    QualificationVerify:
+      type: object
+      properties:
+        decision:
+          $ref: '#/components/schemas/DocumentVerificationDecisionEnum'
+        updated_at:
+          type: string
+          format: date-time
+          description: The record's `updated_at` as the user saw it; 409 when it changed
+            since.
+      required:
+      - decision
+      - updated_at
     Question:
       type: object
       description: |-
@@ -69437,20 +69474,40 @@ components:
         mapping:
           enrollment: '#/components/schemas/EnrollmentHistoryEvent'
           transfer: '#/components/schemas/TransferHistoryEvent'
+    StudentImportModeEnum:
+      enum:
+      - check
+      - save
+      type: string
+      description: |-
+        * `check` - Check the file and change nothing
+        * `save` - Import the file
     StudentImportRequest:
       type: object
-      description: |-
-        `POST /student-imports` (multipart).
-
-        The file goes straight into the background job's own payload rather than
-        through core.files' two-step presigned flow — that flow exists for large
-        binary media served back out to users later (photos, documents); an
-        import file is read once, synchronously, into the job and never needs a
-        signed download URL of its own.
+      description: 'The file goes into the job''s payload, not through core.files:
+        it is read once and removed.'
       properties:
         file:
           type: string
           format: uri
+        mode:
+          allOf:
+          - $ref: '#/components/schemas/StudentImportModeEnum'
+          default: save
+        academic_session_id:
+          type: string
+          format: uuid
+          description: 'The year to enrol into. Default: the current one, or the only
+            open one.'
+        date_format:
+          allOf:
+          - $ref: '#/components/schemas/DateFormatEnum'
+          default: iso
+          description: |-
+            How dates typed as text are written. Excel date cells are read either way.
+
+            * `iso` - YYYY-MM-DD
+            * `dmy` - DD/MM/YYYY
       required:
       - file
     StudentInviteRequest:

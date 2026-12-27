@@ -10,16 +10,21 @@ a caller reaches; ``staff_documents`` shares it.
 
 from __future__ import annotations
 
+from django.db import transaction
+from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import mixins, viewsets
 from rest_framework.response import Response
 
 from apps.staff_management.models import StaffQualification
-from apps.staff_management.serializers import VerifyRequestSerializer
 from apps.staff_management.services import QUALIFICATION_MANAGERS
-from apps.staff_management.staff_qualifications.serializers import StaffQualificationSerializer
+from apps.staff_management.staff_qualifications.serializers import (
+    QualificationVerifySerializer,
+    StaffQualificationSerializer,
+)
 from apps.staff_management.staff_qualifications.services import (
     add_staff_qualification,
+    update_qualification,
     verify_qualification,
 )
 from apps.staff_management.views import _StaffRecordMixin
@@ -98,25 +103,44 @@ class StaffQualificationViewSet(
     def get_queryset(self):
         return StaffQualification.objects.alive().filter(staff__in=self.reachable_staff())
 
+    @transaction.atomic
+    def perform_update(self, serializer) -> None:
+        from core.audit.services import record_audit
+
+        # Read again under the lock: a `:verify` may have committed since `get_object`.
+        locked = get_object_or_404(
+            self.get_queryset().select_for_update(of=("self",)), pk=serializer.instance.pk
+        )
+        before = self.get_serializer(locked).data
+        serializer.instance = update_qualification(
+            locked=locked, changes=serializer.validated_data, actor_id=self.request.user.pk
+        )
+        after = self.get_serializer(serializer.instance).data
+        if after != before:
+            record_audit(self.request, "update", serializer.instance, before=before, after=after)
+
     @extend_schema(
         summary="Verify or reject a staff qualification",
-        request=VerifyRequestSerializer,
+        request=QualificationVerifySerializer,
         responses={
             200: StaffQualificationSerializer,
-            409: OpenApiResponse(description="Already decided"),
+            409: OpenApiResponse(
+                description="Already decided, or changed since the user opened it"
+            ),
         },
     )
     def verify(self, request, pk=None) -> Response:
         from core.audit.services import record_audit
 
-        payload = VerifyRequestSerializer(data=request.data)
+        qualification = self.get_object()
+        payload = QualificationVerifySerializer(data=request.data)
         payload.is_valid(raise_exception=True)
 
-        qualification = self.get_object()
         before = self.get_serializer(qualification).data
         qualification = verify_qualification(
             qualification=qualification,
             decision=payload.validated_data["decision"],
+            seen=payload.validated_data["updated_at"],
             actor_id=request.user.pk,
         )
         after = self.get_serializer(qualification).data

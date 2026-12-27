@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-09-26 (recording a decision already in effect)
-- **Enforced by:** the `test-placement` job ("Frontend tests live in __tests__/") in `repo-hygiene.yml`, which fails on any `*.test.ts(x)` outside `__tests__/` under `apps/*/src` and `packages/*/src`
+- **Enforced by:** the "Frontend tests live in __tests__/" step of `repo-hygiene.yml`, which fails on any `*.test.ts(x)` outside `__tests__/` under `apps/*/src` and `packages/*/src`
 
 ## Context
 

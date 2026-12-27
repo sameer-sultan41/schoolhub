@@ -74,7 +74,7 @@ suppressions, [ADR-0014](../decisions/0014-no-hardcoded-values.md)):
 
 - **New code can't add a violation** — anything not in the baseline fails `pnpm lint`.
 - **Fixed violations must be pruned** — ESLint exits 2 when a suppression no longer matches.
-- **The baseline can only shrink** — the `lint-baselines` job in `repo-hygiene.yml` fails if
+- **The baseline can only shrink** — the "Lint baselines only shrink" step in `repo-hygiene.yml` fails if
   any file/rule count goes up (a renamed file carries its entries).
 
 Baselines are generated in CI, never locally (ADR-0007): add the `generate-baselines` label to

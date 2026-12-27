@@ -21,23 +21,30 @@ permissions:
   contents: read
 
 jobs:
-  validate-workflows:
-    name: Workflow YAML is valid
+  # One job, so a PR takes one runner slot (ADR-0071). Every step runs even after an earlier
+  # one fails, and is named after its check.
+  hygiene:
+    name: repo-hygiene
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # gitleaks-action reads the PR's commit list to scan only what changed.
+      pull-requests: read
     steps:
-      - uses: actions/checkout@v5
-      - name: Parse every workflow file
+      # Full history: the status-doc, commit and baseline checks diff against the base.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: "Workflow YAML is valid: Parse every workflow file"
+        if: ${{ !cancelled() }}
         run: |
           for f in .github/workflows/*.yml; do
             python3 -c "import yaml, sys; yaml.safe_load(open('$f'))" || { echo "::error file=$f::invalid YAML"; exit 1; }
           done
 
-  markdown-links:
-    name: Markdown links resolve
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-      - name: Check every relative link in every .md file
+      - name: "Markdown links resolve: Check every relative link in every .md file"
+        if: ${{ !cancelled() }}
         run: |
           python3 - <<'PY'
           import pathlib, re, sys, urllib.parse
@@ -63,61 +70,10 @@ jobs:
           print("all relative links resolve")
           PY
 
-  spelling:
-    name: Spelling (cspell)
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 9.15.0
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "24"
-          cache: pnpm
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: cspell
-        run: pnpm spell
-
-  formatting:
-    name: Formatting (Prettier)
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 9.15.0
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "24"
-          cache: pnpm
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Prettier
-        run: pnpm format:check
-
-  project-status-sync:
-    name: project-status.md stays in sync
-    runs-on: ubuntu-latest
-    if: github.event_name == 'pull_request'
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          fetch-depth: 0
-
       # docs/project-status.md documents its own scope on line 1: "what exists, what is
       # deliberately missing, and where the next session should start — across the
       # backend, both frontends, and infra", and its header rule is "Update this file
-      # in the same PR as the work it describes." This job is that rule, enforced — a
+      # in the same PR as the work it describes." This step is that rule, enforced — a
       # PR that changes backend or frontend surface area but not the status doc merges
       # a stale doc, which is exactly how docs/frontend-status.md went stale before
       # (Marigold&Indigo/shadcn/E2E all drifted silently across several merged PRs).
@@ -128,7 +84,8 @@ jobs:
       # docs/deferred-work.md also satisfies the gate: it was split out of the status doc
       # (its old 'Deliberately NOT done' section) to keep that doc short, and recording a
       # deferral is exactly the kind of status change this gate exists to force.
-      - name: Backend- or frontend-surface PRs must update the status doc
+      - name: "project-status.md stays in sync: Backend- or frontend-surface PRs must update the status doc"
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
         run: |
           # No re-fetch: the fetch-depth: 0 checkout already has origin/<base>, and a
           # `git fetch --depth=1` would mark the base tip shallow.
@@ -151,77 +108,41 @@ jobs:
           GITHUB_BASE_REF: ${{ github.base_ref }}
           PR_TITLE: ${{ github.event.pull_request.title }}
 
-  secret-scan:
-    name: Secret scan
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      # gitleaks-action reads the PR's commit list to scan only what changed.
-      pull-requests: read
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          fetch-depth: 0
-      - name: gitleaks
-        uses: gitleaks/gitleaks-action@v2
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-  # The ExitPlanMode gate (.claude/hooks/plan_review_gate.py, ADR-0015) is code that runs in
-  # every agent session; a broken path or quote would either trap sessions in plan mode or
-  # silently stop gating. Its tests run the exact command registered in .claude/settings.json.
-  plan-review-gate:
-    name: Plan-review gate tests
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-      - name: Run the gate's unit tests
+      # The ExitPlanMode gate (.claude/hooks/plan_review_gate.py, ADR-0015) is code that runs in
+      # every agent session; a broken path or quote would either trap sessions in plan mode or
+      # silently stop gating. Its tests run the exact command registered in .claude/settings.json.
+      - name: "Plan-review gate tests: Run the gate's unit tests"
+        if: ${{ !cancelled() }}
         run: python3 -m unittest discover -s .claude/hooks/tests -v
 
-  # Superpowers specs and plans are Tier 2 designs; ADR-0015 requires an independent review
-  # before approval, recorded in the file as an `## Independent review` block with a Verdict
-  # line. Files dated before the rule (2026-09-26) are grandfathered by their filename date.
-  plan-review-record:
-    name: Specs and plans carry an independent review
-    runs-on: ubuntu-latest
-    if: github.event_name == 'pull_request'
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          fetch-depth: 0
-      - name: New or changed specs/plans dated 2026-09-26+ pass the review rule
+      # Superpowers specs and plans are Tier 2 designs; ADR-0015 requires an independent review
+      # before approval, recorded in the file as an `## Independent review` block with a Verdict
+      # line. Files dated before the rule (2026-09-26) are grandfathered by their filename date.
+      - name: "Specs and plans carry an independent review: New or changed specs/plans dated 2026-09-26+ pass the review rule"
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
         # Same rule as the ExitPlanMode gate: the script imports its decide(). HEAD^1 is the
         # base tip of the synthetic merge commit, so no base ref needs fetching.
         run: python3 .claude/hooks/check_review_records.py "HEAD^1"
 
-  # ADR-0016: Conventional Commit subjects, no AI attribution, and a `Root cause:` line on
-  # every `fix` commit. The local commit-msg hook runs the same script; this is the authority,
-  # since a hook can be skipped or not installed. Merge commits are skipped (--no-merges).
-  commit-messages:
-    name: Commit messages follow the convention
-    runs-on: ubuntu-latest
-    if: github.event_name == 'pull_request'
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          fetch-depth: 0
-      - name: Run the checker's unit tests
+      # ADR-0016: Conventional Commit subjects, no AI attribution, and a `Root cause:` line on
+      # every `fix` commit. The local commit-msg hook runs the same script; this is the authority,
+      # since a hook can be skipped or not installed. Merge commits are skipped (--no-merges).
+      - name: "Commit messages follow the convention: Run the checker's unit tests"
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
         run: python3 -m unittest discover -s .githooks/tests -v
-      - name: Check every commit in this PR
+
+      - name: "Commit messages follow the convention: Check every commit in this PR"
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
         # A pull_request checkout's HEAD is GitHub's synthetic merge commit: HEAD^1 is the base
         # tip and HEAD^2 the PR head, so HEAD^1..HEAD^2 is exactly this PR's commits — no base
         # ref to fetch. (A `git fetch --depth=1` here would mark the base tip shallow and widen
         # the range to all history; the script refuses shallow clones for that reason.)
         run: python3 .githooks/lib/check_commit_msg.py --range "HEAD^1..HEAD^2"
 
-  # ADR-0012: a frontend test lives in a sibling __tests__/ folder. The convention was applied
-  # once (80f4af0) and drifted back, which is why it is checked rather than written down.
-  test-placement:
-    name: Frontend tests live in __tests__/
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-      - name: No *.test.ts(x) outside a __tests__/ folder under apps/*/src or packages/*/src
+      # ADR-0012: a frontend test lives in a sibling __tests__/ folder. The convention was applied
+      # once (80f4af0) and drifted back, which is why it is checked rather than written down.
+      - name: "Frontend tests live in __tests__/: No *.test.ts(x) outside a __tests__/ folder under apps/*/src or packages/*/src"
+        if: ${{ !cancelled() }}
         run: |
           stray=$(git ls-files -- 'apps/*/src/*' 'packages/*/src/*' | grep -E '\.test\.tsx?$' | grep -v '/__tests__/' || true)
           if [ -n "$stray" ]; then
@@ -232,81 +153,107 @@ jobs:
           fi
           echo "all frontend tests are in __tests__/ folders"
 
-  # ADR-0014: each workspace's eslint-suppressions.json freezes existing violations and may
-  # only shrink. ESLint already fails on stale entries; this stops the file from growing.
-  lint-baselines:
-    name: Lint baselines only shrink
-    runs-on: ubuntu-latest
-    if: github.event_name == 'pull_request'
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          fetch-depth: 0
-      - name: Run the checker's unit tests
+      # ADR-0014: each workspace's eslint-suppressions.json freezes existing violations and may
+      # only shrink. ESLint already fails on stale entries; this stops the file from growing.
+      - name: "Lint baselines only shrink: Run the checker's unit tests"
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
         run: python3 -m unittest discover -s .github/scripts/tests -v
-      - name: Compare every baseline with the PR's base
+
+      - name: "Lint baselines only shrink: Compare every baseline with the PR's base"
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
         # HEAD^1 is the base tip of the PR's synthetic merge commit.
         run: python3 .github/scripts/check_baselines_shrink.py HEAD^1
 
-  # Terraform once named settings modules that never existed, so no environment could boot.
-  # No path filter here, so renaming a settings file runs this as well as editing Terraform.
-  settings-modules:
-    name: Terraform names existing settings modules
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-      - name: Run the checker's unit tests
+      # Terraform once named settings modules that never existed, so no environment could boot.
+      # No path filter here, so renaming a settings file runs this as well as editing Terraform.
+      - name: "Terraform names existing settings modules: Run the checker's unit tests"
+        if: ${{ !cancelled() }}
         run: python3 -m unittest discover -s .github/scripts/tests -p test_check_settings_modules.py -v
-      - name: Every config.settings.<name> in envs/*/main.tf has a file
+
+      - name: "Terraform names existing settings modules: Every config.settings.<name> in envs/*/main.tf has a file"
+        if: ${{ !cancelled() }}
         run: python3 .github/scripts/check_settings_modules.py .
 
-  # The deploy pipeline's own checkers (deploy.yml, deploy-env.yml). No `if:`, so they
-  # also run on push to main, where ci_gate.py reads this workflow's result.
-  deploy-scripts:
-    name: Deploy checkers' unit tests
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-      - name: Migration guard tests
+      # The deploy pipeline's own checkers (deploy.yml, deploy-env.yml). Not limited to PRs, so
+      # they also run on push to main, where ci_gate.py reads this workflow's result.
+      - name: "Deploy checkers' unit tests: Migration guard tests"
+        if: ${{ !cancelled() }}
         run: python3 -m unittest discover -s .github/scripts/tests -p 'test_check_migrations.py' -v
-      - name: CI gate tests
+
+      - name: "Deploy checkers' unit tests: CI gate tests"
+        if: ${{ !cancelled() }}
         run: python3 -m unittest discover -s .github/scripts/tests -p 'test_ci_gate.py' -v
-      - name: Deployments API tests
+
+      - name: "Deploy checkers' unit tests: Deployments API tests"
+        if: ${{ !cancelled() }}
         run: python3 -m unittest discover -s .github/scripts/tests -p 'test_deployments.py' -v
-      - name: Task definition check tests
+
+      - name: "Deploy checkers' unit tests: Task definition check tests"
+        if: ${{ !cancelled() }}
         run: python3 -m unittest discover -s .github/scripts/tests -p 'test_check_task_definition.py' -v
+
       # Early warning only: a contract migration is legal to merge (it deploys with the
       # override), but the author should see it at review time, not at deploy time.
       # HEAD^1 is the base tip of the PR's synthetic merge commit, HEAD^2 the PR head.
-      - name: Migration guard on this PR (warning only)
-        if: github.event_name == 'pull_request'
+      - name: "Deploy checkers' unit tests: Migration guard on this PR (warning only)"
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
         continue-on-error: true
         run: python3 .github/scripts/check_migrations.py --base HEAD^1 --target HEAD^2
 
-  # Lints the deploy and frontend workflows; the other older workflows were never
-  # linted, and fixing their findings is tracked in docs/deferred-work.md.
-  actionlint:
-    name: actionlint
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Download actionlint v1.7.12
+      # Lints this, the deploy and the frontend workflows; the other older workflows were never
+      # linted, and fixing their findings is tracked in docs/deferred-work.md.
+      - name: "actionlint: Download actionlint v1.7.12"
+        if: ${{ !cancelled() }}
         # Retried because GitHub's file hosts return a 503 now and then.
         env:
           VERSION: 1.7.12
           SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
         run: |
+          cd "$RUNNER_TEMP"
           curl -fsSL --retry 6 --retry-delay 10 --retry-all-errors --max-time 60 -o actionlint.tar.gz \
             "https://github.com/rhysd/actionlint/releases/download/v${VERSION}/actionlint_${VERSION}_linux_amd64.tar.gz"
           echo "${SHA256}  actionlint.tar.gz" | sha256sum -c -
           tar -xzf actionlint.tar.gz actionlint
-      - name: actionlint
+
+      - name: "actionlint: actionlint"
+        if: ${{ !cancelled() }}
         run: |
           files=()
-          for f in .github/workflows/deploy.yml .github/workflows/deploy-env.yml .github/workflows/infra-terraform.yml .github/workflows/frontend.yml .github/workflows/retarget.yml; do
+          for f in .github/workflows/repo-hygiene.yml .github/workflows/deploy.yml .github/workflows/deploy-env.yml .github/workflows/infra-terraform.yml .github/workflows/frontend.yml .github/workflows/retarget.yml; do
             if [ -f "$f" ]; then files+=("$f"); fi
           done
           echo "linting: ${files[*]}"
-          ./actionlint -color "${files[@]}"
+          "$RUNNER_TEMP/actionlint" -color "${files[@]}"
+
+      # Shared by the two checks that need node_modules.
+      - uses: pnpm/action-setup@v4
+        if: ${{ !cancelled() }}
+        with:
+          version: 9.15.0
+
+      - uses: actions/setup-node@v4
+        if: ${{ !cancelled() }}
+        with:
+          node-version: "24"
+          cache: pnpm
+
+      - name: Install dependencies
+        id: install
+        if: ${{ !cancelled() }}
+        run: pnpm install --frozen-lockfile
+
+      - name: "Spelling (cspell): cspell"
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: pnpm spell
+
+      - name: "Formatting (Prettier): Prettier"
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: pnpm format:check
+
+      # Last: gitleaks-action writes results.sarif into the workspace, which Prettier and
+      # cspell would then check.
+      - name: "Secret scan: gitleaks"
+        if: ${{ !cancelled() }}
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

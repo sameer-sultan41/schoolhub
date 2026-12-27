@@ -66,6 +66,7 @@ CREATEROLE
 criticals
 cutover
 dataloaders
+datavalidation
 dataviz
 datname
 dblink
@@ -480,3 +481,7 @@ recased
 tenantsettings
 nuuk
 dorny
+pathspecs
+sarif
+sheetnames
+ufffd

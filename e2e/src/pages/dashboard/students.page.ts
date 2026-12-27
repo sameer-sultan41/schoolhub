@@ -74,7 +74,12 @@ export class StudentsPage extends BasePage {
   }
 
   get importSubmit(): Locator {
-    return this.importDialog.getByRole("button", { name: "Upload" });
+    return this.importDialog.getByRole("button", { name: "Check file" });
+  }
+
+  /** Offered once a check found rows that are ready: "Import 3 students". */
+  get importConfirm(): Locator {
+    return this.importDialog.getByRole("button", { name: /^Import \d/ });
   }
 
   /** The row's selection checkbox, named "Select this student" on every row — hence the

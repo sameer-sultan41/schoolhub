@@ -1,23 +1,27 @@
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import type { AuthenticatedUser } from "@schoolhub/types";
 
 import { Services } from "@/services";
 import type { StaffRow } from "@/services/modules/staff/staff-type";
-import { renderWithProviders, setMatchesMobile } from "@/test-utils";
+import { buildUser, renderWithProviders, setMatchesMobile } from "@/test-utils";
 
 import { StaffDetailSheet } from "../staff-detail-sheet";
 
 jest.mock("@/services", () => ({
+  ApiError: jest.requireActual<{ ApiError: unknown }>("@schoolhub/api-client").ApiError,
   Services: {
     staff: {
       fetchStaffById: jest.fn(),
     },
+    staffRecords: { fetchStaffDocuments: jest.fn(() => Promise.resolve([])) },
   },
 }));
 
 // The invite button reads the signed-in user; this file's tests are about the sheet.
+const mockUser: { current: AuthenticatedUser | undefined } = { current: undefined };
 jest.mock("@/hooks/use-current-user", () => ({
-  useCurrentUser: () => ({ data: undefined }),
+  useCurrentUser: () => ({ data: mockUser.current }),
 }));
 
 const mockFetchStaffById = Services.staff.fetchStaffById as jest.MockedFunction<
@@ -74,6 +78,7 @@ function staffDetail(
 describe("StaffDetailSheet", () => {
   beforeEach(() => {
     mockFetchStaffById.mockReset();
+    mockUser.current = undefined;
   });
 
   it("renders nothing when no row is selected", () => {
@@ -322,5 +327,46 @@ describe("StaffDetailSheet — mobile drawer", () => {
 
     await user.click(screen.getByRole("button", { name: "Exit Ayesha Khan" }));
     expect(onDelete).toHaveBeenCalledWith("st-1", "Ayesha Khan");
+  });
+
+  it("adds the record tabs once the sheet is known to be the viewer's own", async () => {
+    const me = buildUser(["staff.document.view", "staff.qualification.view"]);
+    mockUser.current = me;
+    mockFetchStaffById.mockResolvedValue(staffDetail({ user_id: me.id }));
+    const user = userEvent.setup();
+
+    renderWithProviders(
+      <StaffDetailSheet
+        row={staffRow()}
+        onOpenChange={jest.fn()}
+        onEdit={jest.fn()}
+        onDelete={jest.fn()}
+      />,
+    );
+
+    await user.click(await screen.findByRole("tab", { name: "Documents" }));
+    expect(await screen.findByText("No documents uploaded yet.")).toBeInTheDocument();
+    expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
+      "Profile",
+      "Documents",
+      "Qualifications",
+    ]);
+  });
+
+  it("adds none on a colleague's sheet for someone who only sees their own", async () => {
+    mockUser.current = buildUser(["staff.document.view", "staff.qualification.view"]);
+    mockFetchStaffById.mockResolvedValue(staffDetail({ user_id: "someone-else" }));
+
+    renderWithProviders(
+      <StaffDetailSheet
+        row={staffRow()}
+        onOpenChange={jest.fn()}
+        onEdit={jest.fn()}
+        onDelete={jest.fn()}
+      />,
+    );
+
+    await screen.findByText("EMP-0231");
+    expect(screen.queryByRole("tab")).not.toBeInTheDocument();
   });
 });

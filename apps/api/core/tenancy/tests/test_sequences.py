@@ -8,13 +8,17 @@ from django.test import SimpleTestCase, TestCase
 
 from apps.school_organization.tests.factories import TenantFactory
 from core.tenancy.context import tenant_context
-from core.tenancy.sequences import allocate_number, allocate_numbers
+from core.tenancy.sequences import advance_past, allocate_number, allocate_numbers
 
 
 class AllocationGuardTests(SimpleTestCase):
     def test_outside_a_transaction_it_refuses(self) -> None:
         with self.assertRaises(RuntimeError):
             allocate_numbers(scope="s", series="", tenant_id=uuid.uuid4(), count=1)
+
+    def test_advancing_outside_a_transaction_is_refused(self) -> None:
+        with self.assertRaises(RuntimeError):
+            advance_past(scope="s", series="", tenant_id=uuid.uuid4(), value=1)
 
     def test_a_count_below_one_is_refused(self) -> None:
         for count in (0, -1):
@@ -80,3 +84,10 @@ class AllocateNumberTests(TestCase):
 
         self.assertEqual(self.allocate(at_least=4), 11)
         self.assertEqual(self.allocate(), 12)
+
+    def test_advance_past_moves_forward_and_never_back(self) -> None:
+        for value in (5, 2):
+            with tenant_context(self.tenant.id):
+                advance_past(scope="test", series="", tenant_id=self.tenant.pk, value=value)
+
+        self.assertEqual(self.allocate(), 6)

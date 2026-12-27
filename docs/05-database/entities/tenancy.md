@@ -413,7 +413,7 @@ Tracked long-running operations surfaced at `GET /api/v1/jobs/{id}` (api-archite
 | job_type | varchar(60) | no | — | e.g. `report.export`, `import.students`, `documents.bulk-generate` |
 | status | varchar(20) | no | `'queued'` | Enum: `queued` `running` `succeeded` `failed` |
 | progress | integer | no | `0` | 0–100 |
-| payload | jsonb | no | `'{}'` | Input parameters (PII-minimized) |
+| payload | jsonb | no | `'{}'` | Input parameters (PII-minimized). An uploaded import file waits here as `content_base64`: `claim_import_job` removes it as the job starts, and the daily sweep removes any older than 24 hours and fails its job if unfinished |
 | result | jsonb | yes | — | Result summary / link (e.g. `result_file_id`) |
 | error | text | yes | — | Failure detail |
 | idempotency_key | varchar(64) | yes | — | Unique per tenant when present |

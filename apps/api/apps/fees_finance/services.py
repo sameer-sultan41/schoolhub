@@ -4357,8 +4357,13 @@ def outstanding_invoices(queryset: models.QuerySet[FeeInvoice]) -> models.QueryS
     return queryset.filter(balance_due__gt=0).exclude(status=InvoiceStatus.CANCELED)
 
 
-def student_dues(*, student_id: uuid.UUID) -> Decimal:
-    """What a student owes on every issued invoice, due yet or not; a draft is not owed yet."""
+def unpaid_invoices(*, student_id: uuid.UUID) -> models.QuerySet[FeeInvoice]:
+    """A student's issued invoices with a balance, due yet or not; a draft is not owed yet."""
     invoices = FeeInvoice.objects.alive().filter(student_id=student_id)
-    owed = outstanding_invoices(invoices).exclude(status=InvoiceStatus.DRAFT)
+    return outstanding_invoices(invoices).exclude(status=InvoiceStatus.DRAFT)
+
+
+def student_dues(*, student_id: uuid.UUID) -> Decimal:
+    """What a student owes on every invoice in `unpaid_invoices`."""
+    owed = unpaid_invoices(student_id=student_id)
     return owed.aggregate(total=models.Sum("balance_due"))["total"] or ZERO

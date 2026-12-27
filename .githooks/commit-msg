@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Commit-message gate (ADR-0016): Conventional Commit subject, no AI attribution, and a
 # `Root cause:` line on every `fix` commit. The rules live in lib/check_commit_msg.py so this
-# hook and CI's `repo-hygiene.yml` "Commit messages follow the convention" job apply the same
+# hook and CI's `repo-hygiene.yml` "Commit messages follow the convention" steps apply the same
 # ones — CI is the authority; this just catches it before the push.
 #
 # Skip once:      git commit --no-verify     (humans only — agents never skip hooks)

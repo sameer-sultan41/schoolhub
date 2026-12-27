@@ -67,9 +67,9 @@ Permissions follow the RBAC model in [`auth-and-rbac.md`](../02-architecture/aut
 - **Registration:** duplicate detection on create/import (name + DOB + guardian phone fuzzy match) with override + reason; photo upload with size/type validation; sensitive-field visibility rules (medical notes limited to admins + class teacher) *(recommendation)*.
 - **Enrollment & ID:** one active enrollment per student per session; roll-number auto-assignment (alphabetical or manual) unique within section; admission-number sequence gaps never reused; batch ID-card generation as a background job producing a merged PDF.
 
-**Implementation note (as shipped):** the ID-card template carries a QR code only (encoding `{tenant_id}:{admission_number}`), no barcode — there is no verification endpoint yet to resolve either against, and api-architecture.md §17 does not mandate both appear on one card. `POST /student-imports` requires the exact template column headers (`first_name`, `last_name`, `date_of_birth`, `gender`, `campus_code`, `admission_date`, plus the optional fields) — mapping arbitrary legacy headers is not built; `gender` is matched case-insensitively against `male|female|other|unspecified`; each date and over-length column is reported against its own field. `POST /student-exports` is not record-scope-narrowed (it exports every tenant student); `students.student.export` is admin-only in practice, so this has not needed a per-caller filter yet.
+**Implementation note (as shipped):** the ID-card template carries a QR code only (encoding `{tenant_id}:{admission_number}`), no barcode — there is no verification endpoint yet to resolve either against, and api-architecture.md §17 does not mandate both appear on one card. `POST /student-imports` requires the template's exact column headers (§9 and `student_imports/columns.py`) — mapping arbitrary legacy headers is not built; `gender` is matched case-insensitively against `male|female|other|unspecified`; each date and over-length column is reported against its own field. `POST /student-exports` is not record-scope-narrowed (it exports every tenant student); `students.student.export` is admin-only in practice, so this has not needed a per-caller filter yet.
 - **Transfers:** inter-campus keeps the student record, moves campus + section; outbound sets status `transferred` and feeds certificate issuance.
-- **Withdrawal:** clearance checklist aggregated cross-module (un-returned library books and unsettled library fines today; outstanding invoices and asset assignments are not checked yet, and transport ends the ride instead of blocking); refund handling delegated to fees-finance.
+- **Withdrawal:** clearance checklist aggregated cross-module (un-returned library books, unsettled library fines and unpaid fee invoices today; asset assignments are not checked yet, and transport ends the ride instead of blocking); refund handling delegated to fees-finance.
 - **Guardians:** one guardian may link to multiple children (and vice versa); per-link `relationship`, `is_primary`, `can_pick_up`, `is_fee_responsible`, `receives_communications`; guardian portal account optional; change-request flow via parent-portal.
 - **Documents:** typed uploads (birth certificate, prior transfer certificate, immunization, etc. — tenant-extensible types), verification status, expiry tracking with reminders.
 
@@ -108,7 +108,7 @@ flowchart TD
 
 Transfers follow the same shape (`requested → approved/rejected → completed`), with inter-campus transfers additionally re-allocating section and outbound transfers ending in status `transferred` plus certificate issuance.
 
-**Implementation note (as shipped):** no `student_withdrawals` entity exists — withdrawal is a single audited `POST /api/v1/students/{id}:withdraw` (`students.student.withdraw`), not a separate initiate/approve pair. It is blocked while clearance blockers are non-empty; a caller who both passes `waive_clearance` and holds `students.withdrawal.approve` with a record scope reaching that student may override. That one refusal carries `meta.reason` = `clearance_blocked`, so a client can tell it from a refusal a waiver would not change. The default `principal` role holds both keys the waiver needs; `school_admin` cannot waive. The only clearance check today is the library's: a student with an unreturned library book or an unsettled library fine cannot withdraw without the waiver, and the message names the books and gives the fines' total. Fees have no check yet. Transport never blocks a withdrawal: its exit step ends every ride and rejects a waiting request. A rider holds nothing that has to come back, so a blocker would only force a waiver for every leaving rider; unpaid transport fees are ordinary fees, for finance's check to cover. Other modules add a check through `apps/student_management/exit_hooks.py` (`register_clearance_check`), and a step that runs when a student leaves through `register_exit_handler`; this module never imports them ([ADR-0045](../decisions/0045-library-fines-and-clearance.md)). An outgoing transfer and a graduation run the exit steps but no clearance check, so an open loan or an unsettled library fine does not stop them. An inter-campus transfer runs neither. `DELETE /api/v1/students/{id}` is refused with 409 while a clearance check finds something, has no waiver, and otherwise runs the exit steps. `:cancel` is not implemented for transfers (only `:approve`/`:reject`/`:complete`), and `incoming` transfers have no defined execution workflow — completing one is a status-only change.
+**Implementation note (as shipped):** no `student_withdrawals` entity exists — withdrawal is a single audited `POST /api/v1/students/{id}:withdraw` (`students.student.withdraw`), not a separate initiate/approve pair. It is blocked while clearance blockers are non-empty; a caller who both passes `waive_clearance` and holds `students.withdrawal.approve` with a record scope reaching that student may override. That one refusal carries `meta.reason` = `clearance_blocked`, so a client can tell it from a refusal a waiver would not change. The default `principal` role holds both keys the waiver needs; `school_admin` cannot waive. Two modules check clearance today. The library blocks on an unreturned book or an unsettled fine, and the message names the books and gives the fines' total. Finance blocks on any issued invoice with a balance, due yet or not, and the message gives the number of invoices and what is still owed; a fine or charge not invoiced yet does not block. A library fine already on an invoice appears in both messages and is one debt. Each check is skipped while its module is switched off. Transport never blocks a withdrawal: its exit step ends every ride and rejects a waiting request. A rider holds nothing that has to come back, so a blocker would only force a waiver for every leaving rider; unpaid transport fees are ordinary fees, for finance's check to cover. Other modules add a check through `apps/student_management/exit_hooks.py` (`register_clearance_check`), and a step that runs when a student leaves through `register_exit_handler`; this module never imports them ([ADR-0045](../decisions/0045-library-fines-and-clearance.md)). An outgoing transfer and a graduation run the exit steps but no clearance check, so an open loan, an unsettled library fine or an unpaid invoice does not stop them. An inter-campus transfer runs neither. `DELETE /api/v1/students/{id}` is refused with 409 while a clearance check finds something, has no waiver, and otherwise runs the exit steps. `:cancel` is not implemented for transfers (only `:approve`/`:reject`/`:complete`), and `incoming` transfers have no defined execution workflow — completing one is a status-only change.
 
 ## 8. User Journeys
 
@@ -123,6 +123,19 @@ Transfers follow the same shape (`requested → approved/rejected → completed`
 - Forms: registration, profile edit, guardian/emergency-contact editors, allocation change, transfer request, withdrawal wizard.
 - Admissions handoff payload (application snapshot) — API-internal.
 - Bulk imports: students, guardians, enrollments (CSV/Excel templates; background jobs with row-level error reports).
+
+**Implementation note (as shipped):** one row per student brings the student, one or two guardians, an emergency contact, and the class and section they join ([ADR-0066](../decisions/0066-student-import-one-row-per-student.md)). The columns are declared once in `student_imports/columns.py`, and the template is built from them with the school's own campuses, classes and sections to pick from.
+
+- **Check, then save:** `mode=check` reports what an import would do and creates nothing. `mode=save` plans the file again and saves each good row in its own transaction, through the same services as the forms. A refused row leaves nothing behind, and the other rows are kept.
+- **Report:** each refused cell is listed by row and column, without the cell's text. `succeeded` is the number of rows imported (in a check, ready to import), `failed` counts rows, and `errors` has one entry per cell. Each list holds at most 500 entries beside its true total.
+- **Guardians:** the same national ID and name is one person. Without an ID on both sides, the same name and phone is one person, with a note. A shared phone alone never matches. An ID one row gives counts for the rows after it, and a filler such as `N/A` is refused as an ID. One ID with two names, or one name and phone with two IDs, is refused. A guardian already at the school is linked, never edited.
+- **Students:** a row whose student is already at the school is skipped (same admission number, name and birth date; or, without a number, same name and birth date), so importing a file again adds nobody. A student at a campus the importer cannot reach gets one message whatever number the row has.
+- **Admission numbers:** a typed number is kept, and automatic numbers continue after it. A number typed anywhere in the file is never given to another row. A filler such as `N/A` or `0` is refused.
+- **Class and section:** the student joins the chosen academic year (default: the current one, or the only open one) on the admission date, or on the year's first day if that is later. A full or unknown section refuses the row; the import never creates sections or overrides capacity.
+- **Invitations:** none are sent. Guardians are invited one at a time after review (§7).
+- **Limits:** 5 MB and 5,000 rows a file. The plan limit leaves out rows with a bad cell, students already at the school and repeats within the file.
+- **Headings:** an unknown heading is a note on row 1, and its column is ignored.
+
 - File uploads: photos, documents (two-step presigned flow per [`api-architecture.md`](../02-architecture/api-architecture.md) §2.8); promotion batch execution payloads from the academics module.
 
 ## 10. Outputs
@@ -134,13 +147,13 @@ Transfers follow the same shape (`requested → approved/rejected → completed`
 
 ## 11. Validations
 
-- `admission_number` unique per tenant; auto-generated per pattern; immutable after creation.
+- `admission_number` unique per tenant; auto-generated per pattern; immutable after creation. Automatic numbering never issues a number any student holds or held: it moves past the highest one in its series. A number brought in with an existing student that fits the pattern moves the counter past it (`create_student(admission_number=...)`; `POST /students` does not accept one).
 - One active enrollment per (student, academic_session); roll number unique within section; section capacity enforced (override requires `school_admin` + reason, audited; the override key `students.student.update` must be held with a record scope reaching both the student and the target section, not merely held for some other campus); age-vs-class policy check (tenant-configurable) as a warning, hard block optional *(recommendation)*.
 - At least one guardian link and one emergency contact required to complete enrollment; exactly one `is_primary` guardian per student.
 - Transfers/withdrawals: only `active` students; effective date within the active session; approver ≠ initiator (RBAC §2.4); withdrawal blocked until cross-module clearance passes unless owner explicitly waives (audited).
 - Document uploads: type/size whitelist, AV scan; verification only by users holding `students.document.verify`.
 - Cross-tenant references (section, house, campus IDs) re-validated per [`multi-tenancy.md`](../02-architecture/multi-tenancy.md) §3.
-- **Plan quota** ([`platform-admin.md`](platform-admin.md) §7.8): a create that would take the school past its plan's `students` limit is refused 409 `quota_exceeded` (`error.meta` `{metric, limit, usage, adding}`); a create from 80 % of the limit (`PLATFORM_QUOTA_WARN_RATIO`) succeeds with a `quota_warning` in `meta.warnings`. `POST /student-imports` counts the file's rows and is refused before any job is created when they exceed the places left (`adding` is the row count; an accepted upload carries no warning, which comes from the job's creates); a row the job cannot create because the limit was reached meanwhile is reported as that row's error. A school with no plan, or no limit on `students`, is unlimited.
+- **Plan quota** ([`platform-admin.md`](platform-admin.md) §7.8): a create that would take the school past its plan's `students` limit is refused 409 `quota_exceeded` (`error.meta` `{metric, limit, usage, adding}`); a create from 80 % of the limit (`PLATFORM_QUOTA_WARN_RATIO`) succeeds with a `quota_warning` in `meta.warnings`. `POST /student-imports` counts the students the file would add (§9) and is refused before any job is created when they exceed the places left (`adding` is that count; an accepted upload carries no warning, which comes from the job's creates); a row the job cannot create because the limit was reached meanwhile is reported as that row's error. A school with no plan, or no limit on `students`, is unlimited.
 
 ## 12. Notifications
 
@@ -199,7 +212,7 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md).
 - `POST /api/v1/students/{id}:enroll` · `POST /api/v1/students/{id}:change-section` · `POST /api/v1/students/{id}:withdraw` (colon-actions; `Idempotency-Key` supported).
 - `GET/POST /api/v1/student-transfers` — filters: `student_id`. `POST /api/v1/student-transfers/{id}:approve` · `:reject` · `:complete`.
 - `GET /api/v1/students/{id}/history` — assembled timeline; documented response shape (`StudentHistoryEvent`, a discriminated union — see [ADR-0022](../decisions/0022-polymorphic-history-response-via-dict-dispatch.md)).
-- `POST /api/v1/student-imports` → `202` + job; `POST /api/v1/id-cards:generate` → `202` + job (batch PDF).
+- `POST /api/v1/student-imports` → `202` + job (multipart `file`, `mode` `check` or `save`, `academic_session_id`, `date_format` `iso` or `dmy`); `GET /api/v1/student-imports/template` → the .xlsx template; `POST /api/v1/id-cards:generate` → `202` + job (batch PDF).
 - `POST /api/v1/student-exports/{job_id}:download` (`students.student.export`) · `POST /api/v1/id-card-batches/{job_id}:download` (`students.id-card.generate`) — a signed link to the finished file, for the person who started the job ([ADR-0060](../decisions/0060-file-purposes-closed-by-default.md)). No student file is served by `/files`, and a document can be attached only by the person who uploaded its file.
 - `POST /api/v1/guardians/{id}:invite` (no body; the guardian's email on file, a 400 on `email` when there is none) · `POST /api/v1/students/{id}:invite` (`{email}` required: a student has no email column) — under `students.portal-account.invite`, `Idempotency-Key` supported, `{data: {portal_status}}` back. 409 `portal_disabled` (`module.parent_portal` off), `email_in_use`, `already_active` or `not_eligible`. Students and guardians carry a read-only `portal_status` (`none`, `invited`, `expired`, `send_failed`, `active`, `inactive`) and a read-only `user_id` ([ADR-0033](../decisions/0033-account-invitations-and-auth-email.md)).
 
@@ -216,8 +229,8 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md).
 | school-organization | inbound | Sessions, classes, sections, campuses, houses referenced by profiles/enrollments |
 | academics | inbound | Approved promotion batches executed as enrollment transitions |
 | attendance / examinations | outbound | Student + enrollment identity for marking and results |
-| fees-finance | both | Enrollment triggers fee schedules; dues checked at withdrawal |
-| library / transport / inventory-assets | both | Membership/assignments; clearance checks at withdrawal and deletion, through `exit_hooks.py` (only the library blocks today, and it also suspends the membership; transport ends the ride and never blocks) |
+| fees-finance | both | Enrollment triggers fee schedules; unpaid invoices block withdrawal and deletion, through `exit_hooks.py` |
+| library / transport / inventory-assets | both | Membership/assignments; clearance checks at withdrawal and deletion, through `exit_hooks.py` (the library blocks, and also suspends the membership; transport ends the ride and never blocks) |
 | parent-portal / communication | outbound | Profile data, guardian links, consent flags |
 | certificates & documents module | outbound | Transfer/character/bonafide certificate issuance from student data |
 
@@ -337,10 +350,16 @@ original Roadmap is finished. The toolbar adds Export CSV (`POST /student-export
 Export is a `202 + job` watched by the shared `useJobFileDownload` hook
 (`apps/dashboard/src/hooks/use-job-file-download.ts`), which downloads the finished file, and a
 timed-out or failed poll resumes the same job instead of starting a second. Import opens the
-shared `BulkImportDialog` (`apps/dashboard/src/components/bulk-import-dialog.tsx`): a .csv/.xlsx
-picker, a required/optional column reference shown as badges (there is no template download —
-see `deferred-work.md`), polling, and a per-row result table of row, field and issue beside the
-imported and failed counts. It is a drawer on mobile, and "Run in background" keeps the job in a
+shared `BulkImportDialog` (`apps/dashboard/src/components/bulk-import-dialog.tsx`), through
+`features/students/import/`. The user picks the academic year (open ones only) and how typed dates
+are written, can download the template, and chooses a file. **Check file** shows what an import
+would do: rows ready, problems, rows worth a look and students already here, 100 rows of each list
+on screen and up to 500 of each in a CSV download. **Import N students** then sends the same file. Choosing
+another file needs a new check, and so does a page reload, since a copy of the checked file is kept
+only on the screen; the import sends that copy with the answers it was checked with. A job unfinished after an hour counts as stopped, and the screen offers **Start again**
+(students already added are skipped).
+The live journey `e2e/tests/live/student-import-journey.spec.ts` imports a file, then finds those
+students on today's register and in an invoice run. The dialog is a drawer on mobile, and "Run in background" keeps the job in a
 per-user `sessionStorage` entry so reopening reconnects to it. The directory's card toolbar adds
 a batch "Generate ID cards" action (`StudentIdCardsButton`, gated by `students.id-card.generate`)
 over the rows selected on the current page — every selected row, not only `active` ones, since
@@ -353,7 +372,7 @@ screen. Backend changes behind this: the parser every importer reads its file wi
 student, staff, attendance and exam-marks importers — real row numbers that a blank line no
 longer shifts, Excel date cells read as ISO dates (a datetime cell keeps only its date), short xlsx
 rows padded like CSV, and a missing or misspelled required header failing the job with one readable
-sentence in all four importers; `import_student_row` and `import_staff_row` validate gender, each
+sentence in all four importers; the student and staff importers validate gender, each
 date, over-length values and the campus code per row, reporting each against its own field (the
 task resolves the file's campuses in one query, and writes job progress in 5-point steps rather
 than per row); and both roster exports pass every cell through

@@ -33,11 +33,13 @@ either this file or `project-status.md`.
     Secrets Manager and their ARNs in the Terraform variables. This needs a person.
   - **Move to Django's `MAILERS` before Django 7.0,** which removes every `EMAIL_*` setting. The two cannot
     be mixed, so all settings move in one change.
-  - **Nothing picks up a delivery left `queued`.** If Redis is down when a retry is scheduled, its rows stay
+  - **One school's mail can fill every worker.** An announcement is sent in tasks of 100, but nothing limits
+    how many run at once. If the mail server hangs for the 10-second timeout on each message, a batch holds a
+    worker slot for about 17 minutes, and an audience of 1,200 can take all 12 production slots, so password
+    resets and emergency broadcasts wait. Send announcements on the `bulk` queue and give that queue its own
+    worker or a concurrency limit.
+  - **Nothing picks up a delivery left `queued`.** If Redis is down when a batch or a retry is queued, its rows stay
     `queued` and the delivery log never shows a failure. A periodic task that fails old `queued` rows closes it.
-  - **One task sends a whole audience, one message at a time.** A mail server that hangs for the 10-second
-    timeout on each message holds a worker for hours on a 1,000-person announcement. Split the ids into
-    batches in `_dispatch`.
 - **Library, what the catalogue (PR A) and the plan leave out** ([ADR-0045](decisions/0045-library-fines-and-clearance.md), plan `docs/superpowers/plans/2026-12-22-library.md`).
   - **`book_copies.supplier_id`.** The entity spec has it, and the `suppliers` table (inventory-assets) is now on `main`, but the column is not built. Add the nullable foreign key in a library migration.
   - **An invoice for a single fine.** A fine posted to finance is billed on the student's next invoice run, and invoice generation reads only active enrolments. A student who leaves first is never billed for it. This needs a finance feature that invoices one fine.
@@ -250,8 +252,8 @@ either this file or `project-status.md`.
   - **Major bumps of the actions in `infra-terraform.yml` and the existing workflows**, and moving
     the existing jobs' tag pins to commit SHAs. The new deploy workflows pin every action by SHA;
     the older ones still use tags and older majors.
-  - **actionlint for the existing workflows.** `repo-hygiene`'s `actionlint` job checks the
-    deploy workflows, `frontend.yml` and `retarget.yml` only.
+  - **actionlint for the existing workflows.** `repo-hygiene`'s actionlint step checks
+    `repo-hygiene.yml`, the deploy workflows, `frontend.yml` and `retarget.yml` only.
   - **A merge-blocking check for retargeted PRs.** A PR can merge before the `retarget` run
     finishes; the push to `main` is then the first full run (ADR-0068).
   - **Django test selection.** `api.yml` runs the whole suite on any `apps/api` change;
@@ -659,9 +661,8 @@ either this file or `project-status.md`.
     linked account and lets the API's 409 `already_active` say when it is not. A
     `portal_status`-style field on staff would let the sheet show the state up front.
   - **What the staff roles PR (ADR-0061) left out.**
-    - **Every staff member can read every staff document.** `staff.document.view` is granted to all
-      staff, at the scope of their role, while staff-management.md §11 keeps sensitive documents to
-      the person, HR, the principal and the owner. `custom_fields` is not masked either.
+    - **`custom_fields` on a staff record is not masked** for viewers who may not see the personal
+      fields.
     - **An exit does not protect the last owner.** `:exit` and `DELETE` on the staff record of a
       school's only `school_owner` remove the role without the check role changes make.
     - **Someone may verify their own qualification or document.** `:verify` does not check whose
@@ -1659,8 +1660,9 @@ period_id)` — a cell in a weekly grid whose times come from the period it
   response instead of acting on the second. Follow-up: include the resolved path
   or record id in the fingerprint, or in the `endpoint` string.
 - **Withdrawal is a single audited action**, not initiate/approve — no
-  `student_withdrawals` entity exists. The library registers a clearance
-  check (unreturned books and unsettled fines); fees have none yet, so unpaid dues do not block a withdrawal.
+  `student_withdrawals` entity exists. The library and finance register
+  clearance checks. Finance counts invoices only, so a pending fine or charge not invoiced yet does not
+  block. Transfer out runs no check at all (student-management.md §7.2).
   Transport needs none: leaving ends the ride (student-management.md §7.2).
   `student-transfers`' `:cancel` action and the `incoming` transfer type's
   execution workflow are both undefined — documented gaps, not oversights.
@@ -1821,9 +1823,6 @@ period_id)` — a cell in a weekly grid whose times come from the period it
     proves the audience, not that a person read the confirmation (ADR-0029).
   - **Quiet hours.** No quiet-hours setting exists, so there is nothing for the emergency
     category to bypass yet.
-  - **Broadcast fan-out in batches.** One `notify()` call and one `deliver_notifications` task
-    carry the whole audience; notifications.md §5 asks for ~500-recipient batches so one
-    school's blast cannot starve the lane, against a "seconds" latency target.
   - **A read-receipt tenant toggle** (§19: on by default, tenant-disableable). Receipts are
     always on.
   - **Message soft delete.** The entity doc lists it, but `messages` is append-only
@@ -2323,18 +2322,23 @@ ${guardian.last_name}` `` in `student-guardians-tab.tsx:237` (and the identical
     `Intl` using the active locale directly (relative times want `Intl.RelativeTimeFormat`,
     in one pass over every caller) — a larger change than this phase's scope.
 
-- **No import template download.** `BulkImportDialog` lists a module's required and optional
-  column names as badges and nothing more; a registrar still builds the header row by hand,
-  although module doc §8's migration journey starts from "downloads the import template". A
-  downloadable blank template is a small follow-up per importer, fed from the same column
-  lists the dialog already takes as props.
+- **Only the student import has a template to download.** `BulkImportDialog` lists the other
+  importers' column names and nothing more, so a clerk builds the heading row by hand.
+  `student_imports/template.py` is the example to follow: build the file from the columns the
+  importer already declares.
 
-- **Students import covers students only, not guardians or enrollment.** The importer
-  (`import_student_row`) creates `Student` rows only. Module doc §9 lists guardians and
-  enrollments as bulk-import inputs too, and §8's migration journey uploads "students +
-  guardians"; a school moving a whole register still adds those by hand. Both need a row format
-  that links several records (a guardian shared by siblings, a section chosen by code) — a
-  design of its own, not a column added to this one.
+- **Guardians cannot be invited to the portal in bulk.** The student import sends no invitation
+  (ADR-0066), so after importing 500 students staff invite each guardian from their profile. A
+  bulk action needs a list to review first (who has an email, who is already invited), because a
+  wrong address opens a child's record to a stranger.
+
+- **A person with one name cannot be imported or registered.** `first_name` and `last_name` are both
+  required for students and guardians. Allowing one name touches every screen and document that
+  prints the two together.
+
+- **Only imports check for a repeated guardian.** The guardian form and the admissions handoff
+  create a new guardian even when one with the same national ID exists. The import's matching rules
+  (`student_imports/guardian_matching.py`) are the ones to reuse.
 
 - **ID cards print no photo, school name or logo.** `render_id_cards_pdf` renders the student's
   name, admission number, campus name and a QR code only, although `uploads.py` describes the
@@ -2350,7 +2354,7 @@ ${guardian.last_name}` `` in `student-guardians-tab.tsx:237` (and the identical
 
 - **The `students.import-result` notification (§12) is not emitted.** The module doc lists
   "Import completed/failed" to the importing user, in-app. Nothing calls `notify()` from
-  `import_students_task`, so the importer learns the outcome only by keeping the dialog (or its
+  `save_student_import_task`, so the importer learns the outcome only by keeping the dialog (or its
   background job) open — the dashboard's "Run in background" reconnects, but nothing pushes.
 
 - **No live-lane journey for import, export or ID cards.** Students Phase 4's coverage is
@@ -2884,7 +2888,7 @@ or subject)."` in English, with no plural form, so a count of one is ungrammatic
   - **The decisions and interviews lists repeat the same scaffolding.** `decisions-list.tsx` and `interviews-list.tsx` each wire the status filter, paging, loading, error and empty states and the row-action dialogs. A shared queue-list component is the follow-up.
   - **The interviews, decisions and reports Urdu strings need native review.** The `ur.json` text for these three screens was written without a native reader, and the `grandparent` relationship label is ambiguous. The reports' column headers (`admissions.reports.columns`) and the funnel stage names were translated word for word.
   - **Tabular imports have no row-count cap.** `core/imports/tabular.py` caps the file at 5 MB but not the number of rows, and the bulk-import dialog renders every per-row error unpaginated. The follow-up is a row cap in `core/imports` and a paginated or truncated error list.
-  - **A finished import job keeps the raw file.** The lead import stores the upload, with its personal data, as `content_base64` in `BackgroundJob.payload`, and nothing clears it when the job completes. The follow-up is to drop the content from the payload once the job reaches a final state.
+  - **A finished import job keeps the raw file.** The lead import stores the upload, with its personal data, as `content_base64` in `BackgroundJob.payload`, and it stays there until the daily sweep after it turns 24 hours old (`clear_stale_import_files`; a failed job drops it at once). Only the student import removes it as the job starts. The attendance, staff, leads, marks and settlement imports also start with `mark_running`, so one delivered after the sweep has failed its job runs again and fails without its file. A settlement import whose worker died has a failed job but a `VoucherCollectionImport` still `processing`. The follow-up is to move the other importers to `claim_import_job`, and to fail that record with its job.
   - **The dashboard copies the lead stage and convert rules.** `services/modules/admissions/leads/leads-constant.ts` and `leads-helper.ts` restate which stages a PATCH may set and which rows may be edited or converted, so a server rule change leaves a button that is refused, or hides one that would work. The fix is server-side: a read-only `allowed_actions` on each lead, as admission decisions carry, kept out of the audit serializer (`LeadAuditSerializer`).
   - **`expire_pending_uploads` takes the oldest 500 per run.** `core/files/tasks.py` reads the oldest `SWEEP_BATCH_SIZE` (500) expired pending uploads per tenant per tick, and a row whose storage delete fails rolls back to pending and stays among the oldest, so 500 rows whose delete keeps failing starve newer rows of the sweep. The follow-up is to skip or back off rows that failed recently (an attempt count or last-attempt column), or to page past them within a run.
   - **The reports screen offers the register to users who cannot read it.** `GET /reports/admissions-application-register` also needs `admissions.application.view`, but `features/admissions/reports/report-form.tsx` lists all six kinds to every holder of `admissions.report.view`, so a user without the application key (only a custom role, since every default report reader holds it) picks the register and gets the 403 as a load error. The follow-up is to leave the kind out of the picker without that key.
@@ -2974,9 +2978,12 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
 ### Review follow-ups (PR #224, ADR-0051)
 
 - **Policy applicability options are one page of 100.** The leave-policy editor reads campuses, departments and designations with a single `MAX_PAGE_SIZE` page (`services/modules/dashboard/dashboard-service.ts`), so a stored id past the first 100 shows as "Not found (deleted, or not in the first 100)". Fetch every page, or switch these three lists to a searchable picker, when a school has more than 100 of any of them.
-- **HR screens still missing (audit M24).** Staff documents and qualifications have an API and no
-  screen (plan `docs/superpowers/plans/2026-12-27-staff-hr-screens.md`, PR B). Designations have
-  theirs, and taking approved leave back is built.
+- **What the staff document and qualification tabs leave out.**
+  - A school's own document types (`staff_document_types`) are accepted by the API but no endpoint
+    lists them, so the upload form offers the six built-in ones.
+  - Expiry reminders, and telling a person that a document was verified or rejected
+    (staff-management.md §12).
+  - The students' and admissions' document lists do not use the shared `RecordCard` yet.
 
 ## transport
 
