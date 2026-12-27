@@ -1,4 +1,4 @@
-"""Tests for .github/scripts/check_migrations.py, run by repo-hygiene.yml (deploy-scripts).
+"""Tests for .github/scripts/check_migrations.py, run by repo-hygiene.yml (deploy checkers).
 
 Fixtures are real migration source strings; Django is never imported.
 """

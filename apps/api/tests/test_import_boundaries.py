@@ -12,8 +12,8 @@ Why a contract test rather than import-linter: a forbidden contract can't expres
 app's views, but not your own" without one contract per app, and this repo already keeps its
 architectural rules as tests that walk the code (test_rls_coverage.py,
 test_endpoint_contracts.py). KNOWN_VIOLATIONS is the baseline: it may only shrink — the test
-fails on a new violation *and* on an entry that no longer occurs, and the `lint-baselines` CI
-job (.github/scripts/check_baselines_shrink.py) fails on an added entry. That job reads the set
+fails on a new violation *and* on an entry that no longer occurs, and a CI step
+(.github/scripts/check_baselines_shrink.py) fails on an added entry. That step reads the set
 with `ast.literal_eval`, so keep it a plain literal: spelled-out tuples, no comprehensions.
 """
 

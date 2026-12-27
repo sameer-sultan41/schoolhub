@@ -812,7 +812,7 @@
 
 ### L137. A new `# noqa` grows the lint baseline: fix the cause
 
-- **Mistake.** The year-close job caught `Exception` with `# noqa: BLE001`. Repo-hygiene's "Lint baselines only shrink" job (`.github/scripts/check_baselines_shrink.py`) rejected the grown backend baseline (hr-leave PR A, Task A4, fixed in `e2b8926d`).
+- **Mistake.** The year-close job caught `Exception` with `# noqa: BLE001`. Repo-hygiene's "Lint baselines only shrink" check (`.github/scripts/check_baselines_shrink.py`) rejected the grown backend baseline (hr-leave PR A, Task A4, fixed in `e2b8926d`).
 - **Check.** Never add a `noqa`, `eslint-disable` or baseline entry to pass a rule (stop rule 2). Satisfy the rule instead: here, `logger.exception(...)` plus `mark_failed(...)` makes the broad catch a handled, logged failure.
 
 ### L138. A serializer field's queryset on a tenant-scoped manager is built per request
@@ -1402,6 +1402,12 @@ list, which an empty list also passes.
 
 **Check:** For each assertion, name the wrong value that would still pass: the text used to find the
 element, an output that is mocked, an empty list. Then assert the exact value.
+
+### L291. Jobs merged into one share a workspace
+
+- **Mistake.** A plan ran the secret scan before Prettier in one job. gitleaks-action writes `results.sarif` into the workspace, which Prettier would have failed on for every PR (hygiene one-job plan, caught in review).
+- **Check.** Before turning jobs into steps, list what each one writes to the workspace, and run the writers after the steps that scan it, or point them at `$RUNNER_TEMP`.
+
 
 ## 4. Adding a lesson
 

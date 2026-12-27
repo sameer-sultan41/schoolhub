@@ -40,11 +40,11 @@ fails when the decision is violated. If nothing does, write `review only` — an
 | [0009](0009-ported-ui-primitives.md) | UI primitives are ported vendor source, adapted for RTL and i18n | Accepted | TypeScript required props; ESLint physical-direction ban |
 | [0010](0010-backend-module-layout.md) | Backend apps use one package per resource | Accepted | review only (`schoolhub-backend-module` skill) |
 | [0011](0011-dashboard-services-layer.md) | Dashboard API calls go only through `src/services/` | Accepted | ESLint `no-restricted-imports` (UI layers) |
-| [0012](0012-tests-in-dunder-tests.md) | Frontend tests live in sibling `__tests__/` folders | Accepted | `test-placement` CI job |
+| [0012](0012-tests-in-dunder-tests.md) | Frontend tests live in sibling `__tests__/` folders | Accepted | "Frontend tests live in __tests__/" step in `repo-hygiene.yml` |
 | [0013](0013-cross-app-dependencies.md) | Cross-app dependency rules for the backend | Accepted | `apps/api/tests/test_import_boundaries.py` |
 | [0014](0014-no-hardcoded-values.md) | Every value has one owner — no hardcoding | Accepted | ESLint rules + shrink-only baselines (frontend); ruff `TID251`, `test_env_example.py`, `test_endpoint_contracts.py` (backend) |
-| [0015](0015-independent-plan-review.md) | Non-trivial plans pass an independent reviewer before approval | Accepted | `.claude/hooks/plan_review_gate.py` (tested in `repo-hygiene.yml`), `plan-review-record` CI job |
-| [0016](0016-commit-message-rules.md) | Commit messages: conventional subjects, no AI attribution, fixes name their root cause | Accepted | `.githooks/commit-msg`, `commit-messages` CI job |
+| [0015](0015-independent-plan-review.md) | Non-trivial plans pass an independent reviewer before approval | Accepted | `.claude/hooks/plan_review_gate.py` (tested in `repo-hygiene.yml`), review-record step in `repo-hygiene.yml` |
+| [0016](0016-commit-message-rules.md) | Commit messages: conventional subjects, no AI attribution, fixes name their root cause | Accepted | `.githooks/commit-msg`, commit-message steps in `repo-hygiene.yml` |
 | [0017](0017-generated-wire-types-for-new-domains.md) | A new domain's wire types come from the generated API contract, not a hand-written packages/types copy | Accepted | review only |
 | [0018](0018-per-module-file-split-for-growing-domains.md) | A growing service module splits into constant/type/helper/schema files | Superseded by 0019 | review only — `schoolhub-api-services` skill checklist, `change-reviewer` agent |
 | [0019](0019-every-module-uses-the-five-file-shape.md) | Every service module uses the five-file shape from creation | Accepted | review only — `schoolhub-api-services` skill checklist, `change-reviewer` agent |
@@ -92,6 +92,7 @@ fails when the decision is violated. If nothing does, write `review only` — an
 | [0068](0068-run-only-the-ci-a-pr-needs.md) | A PR runs only the frontend CI its change needs; a push to `main` runs everything | Accepted | `frontend.yml`, `retarget.yml` |
 | [0069](0069-qualification-edit-resets-verification.md) | Changing a verified or rejected qualification returns it to pending, and `:verify` sends the version the verifier saw | Accepted | `staff_management/staff_qualifications/tests/test_endpoints.py` |
 | [0070](0070-one-row-per-report-card-version.md) | Each issue of a report card is its own row: a family keeps the published card until the next version is published | Accepted | `examinations/0013` indexes, `examinations/tests/test_report_card_versions.py` |
+| [0071](0071-one-repo-hygiene-job.md) | Repo-hygiene checks run as steps of one job, and all of them block a merge | Accepted | `repo-hygiene.yml`, `main`'s required checks |
 
 "Planned" items land in the stacked PRs described in
 [`../superpowers/specs/2026-09-26-engineering-standards-and-agent-workflow-design.md`](../superpowers/specs/2026-09-26-engineering-standards-and-agent-workflow-design.md);

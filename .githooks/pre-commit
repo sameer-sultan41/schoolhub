@@ -171,7 +171,7 @@ if ensure_node; then
 fi
 
 # ------------------------------------------------------------------ gitleaks (secrets)
-# Scans only what is staged. CI's `Secret scan` job (repo-hygiene.yml) is the authority;
+# Scans only what is staged. CI's `Secret scan` step (repo-hygiene.yml) is the authority;
 # this catches a committed secret before it ever reaches a remote, where deleting the commit
 # is no longer remediation (infra/AGENTS.md rule 4). v8.19+ spells the staged scan
 # `gitleaks git --pre-commit --staged`; older installs only know `gitleaks protect --staged`.

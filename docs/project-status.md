@@ -81,7 +81,7 @@ diff only re-creates the uncommitted change, so commit it with your work instead
 
 ### Doc-sync gate
 
-`repo-hygiene.yml`'s `project-status-sync` job enforces this file's own rule: any
+`repo-hygiene.yml`'s "project-status.md stays in sync" step enforces this file's own rule: any
 PR that touches `apps/**`, `packages/**`, `e2e/**`, or `infra/**` must also touch this file
 or [`deferred-work.md`](deferred-work.md), or the check fails. Add `[skip-status-doc]` to the PR title for a change that
 genuinely doesn't shift the status below (a dependency patch bump, a typo fix).
@@ -95,16 +95,15 @@ genuinely doesn't shift the status below (a dependency patch bump, a typo fix).
   auto-deleted on merge.
 - **Classic branch protection is active on `main`** (verified with
   `gh api repos/{owner}/{repo}/branches/main/protection`): a pull request is required
-  (0 approvals), six checks are required and strict — the original `repo-hygiene` jobs (Prettier,
-  Markdown links, Secret scan, cspell, Workflow YAML, project-status sync; the plan-review and
-  commit-message jobs added later are not yet required) — admins are included, and
+  (0 approvals), ADR-0071 makes `repo-hygiene` the one required check (not strict; every hygiene check is a step of it,
+  [ADR-0071](decisions/0071-one-repo-hygiene-job.md)), admins are included, and
   force-push and deletion are blocked. Linear history is **off**, so merge commits land
   ([ADR-0006](decisions/0006-merge-commits.md)). The `api` and `frontend` jobs are **not**
   required checks (they are path-filtered, so requiring them would block PRs that never trigger
   them) — "green before merge" for backend and frontend is still discipline.
 - [`.github/rulesets/main.json`](../.github/rulesets/main.json) is **not applied** (no rulesets
   exist). It now matches ADR-0006 (merge commits only, no linear-history rule) and requires the
-  always-running `repo-hygiene` checks, so applying it would add, not remove, protection.
+  `repo-hygiene` check, so applying it would add, not remove, protection.
 
 ## Deliberately NOT done
 
@@ -115,11 +114,8 @@ with its reasoning. Read the entry for the area you are about to touch before re
 
 ## Start here next session
 
-0. **Make the new checks blocking** (owner; the engineering-standards stack #82–#86 has merged,
-   and `main` still requires none of these): add `Plan-review gate tests`, `Specs and plans carry an independent review` and
-   `Commit messages follow the convention` to `main`'s required status checks —
-   `gh api -X POST repos/{owner}/{repo}/branches/main/protection/required_status_checks/contexts -f 'contexts[]=Plan-review gate tests' -f 'contexts[]=Specs and plans carry an independent review' -f 'contexts[]=Commit messages follow the convention'`.
-   Until then they report but don't block (ADR-0015, ADR-0016).
+0. **Confirm `main` requires `repo-hygiene`** (owner; ADR-0071). The switch from the six old check names
+   is made by hand in Settings -> Branches when the one-job change merges.
 1. **CI is the source of truth for coverage** — the 85% `Test (coverage)` floor is a
    ratchet (never decreases), so a new PR without its own tests fails this check —
    expected, not a gate bug. Check the latest `frontend.yml` run for the current

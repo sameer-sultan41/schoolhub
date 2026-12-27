@@ -28,17 +28,7 @@
       "parameters": {
         "strict_required_status_checks_policy": true,
         "do_not_enforce_on_create": false,
-        "required_status_checks": [
-          { "context": "Workflow YAML is valid" },
-          { "context": "Markdown links resolve" },
-          { "context": "Spelling (cspell)" },
-          { "context": "Formatting (Prettier)" },
-          { "context": "project-status.md stays in sync" },
-          { "context": "Secret scan" },
-          { "context": "Plan-review gate tests" },
-          { "context": "Specs and plans carry an independent review" },
-          { "context": "Commit messages follow the convention" }
-        ]
+        "required_status_checks": [{ "context": "repo-hygiene" }]
       }
     }
   ]
