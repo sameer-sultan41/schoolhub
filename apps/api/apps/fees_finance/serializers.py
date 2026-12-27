@@ -44,8 +44,9 @@ from apps.fees_finance.models import (
     VoucherCollectionImport,
     VoucherProvider,
 )
+from apps.fees_finance.uploads import EXPENSE_RECEIPT
 from core.files.models import File
-from core.files.services import openly_servable_file
+from core.files.services import servable_file
 from core.money import MONEY_MAX, quantize_money
 
 
@@ -1047,8 +1048,15 @@ class ExpenseSerializer(serializers.ModelSerializer):
         return value
 
     def validate_receipt_file(self, value: File | None) -> File | None:
-        """`GET /expenses/{id}/receipt` signs this file, so it must be one `/files` would sign."""
-        if value is not None and openly_servable_file(value) is None:
+        """`GET /expenses/{id}/receipt` signs this file, so it must be the caller's own upload."""
+        if value is None or value.pk == getattr(self.instance, "receipt_file_id", None):
+            return value
+        usable = (
+            servable_file(value) is not None
+            and value.purpose == EXPENSE_RECEIPT.key
+            and value.created_by == self.context["request"].user.pk
+        )
+        if not usable:
             # The unknown-id error, echoing the id as sent, so the file's existence is not revealed.
             sent_id = self.initial_data.get("receipt_file")
             self.fields["receipt_file"].fail("does_not_exist", pk_value=sent_id)

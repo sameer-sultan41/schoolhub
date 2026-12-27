@@ -90,7 +90,7 @@ class JobFileDownloadTests:
         cases = {
             "another job type": (404, {"job_type": "import.other"}),
             "still running": (409, {"status": JobStatus.RUNNING, "result": None}),
-            "a file of another kind": (404, {"file_purpose": "fees.report-export"}),
+            "a file of another kind": (404, {"file_purpose": "academics.syllabus"}),
         }
         for name, (expected, fields) in cases.items():
             with self.subTest(name):

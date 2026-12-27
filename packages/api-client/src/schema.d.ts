@@ -5959,6 +5959,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/finance-report-exports/{id}:download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get a signed link to the file of your own finished job
+         * @description `POST /finance-report-exports/{job_id}:download`.
+         */
+        post: operations["finance_report_exports_:download_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/fines": {
         parameters: {
             query?: never;
@@ -18684,7 +18704,7 @@ export interface paths {
          *
          *     The file is stored *and* its bytes go into the job payload. Storing it
          *     is not redundant: a settlement file is a financial record a school has
-         *     to retain, and `file_id` is where an auditor goes for the original. The
+         *     to retain, though no route serves the original yet. The
          *     payload is how the worker reads it, matching the platform's established
          *     import shape.
          */
@@ -42786,6 +42806,34 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["AttachmentDownload"];
                 };
+            };
+        };
+    };
+    "finance_report_exports_:download_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttachmentDownload"];
+                };
+            };
+            /** @description conflict: the job has not succeeded. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

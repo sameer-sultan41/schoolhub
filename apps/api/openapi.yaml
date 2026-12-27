@@ -11476,6 +11476,31 @@ paths:
               schema:
                 $ref: '#/components/schemas/AttachmentDownload'
           description: ''
+  /api/v1/finance-report-exports/{id}:download:
+    post:
+      operationId: finance_report_exports_:download_create
+      description: '`POST /finance-report-exports/{job_id}:download`.'
+      summary: Get a signed link to the file of your own finished job
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - finance-report-exports
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttachmentDownload'
+          description: ''
+        '409':
+          description: 'conflict: the job has not succeeded.'
   /api/v1/fines:
     get:
       operationId: fines_list
@@ -37512,7 +37537,7 @@ paths:
 
         The file is stored *and* its bytes go into the job payload. Storing it
         is not redundant: a settlement file is a financial record a school has
-        to retain, and `file_id` is where an auditor goes for the original. The
+        to retain, though no route serves the original yet. The
         payload is how the worker reads it, matching the platform's established
         import shape.
       tags:
