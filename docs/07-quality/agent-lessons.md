@@ -1352,6 +1352,11 @@
 - **Mistake.** The designations and staff-records tests called `jest.resetAllMocks()` in `beforeEach`. That also wipes the `matchMedia` mock from `jest.setup.ts`, so every test that opened a dialog would have crashed (caught in review).
 - **Check.** Call `mockReset()` on the mocked `Services` functions only (`clearMocks` already clears the rest), as `stubTransport` does. `git grep -n resetAllMocks -- apps/dashboard/src` should show no new file.
 
+### L281. A test over the whole repository is green only against the current `main`
+
+- **Mistake:** #323 added a test that lists every scheduled job, and the reporting stack added two jobs. Each pull request was green alone; with both merged, `main` and every open pull request failed.
+- **Check:** before asking for a merge, if the pull request adds or changes a test over everything of a kind (jobs, routes, purposes, keys), merge the current `main` into it and wait for CI again.
+
 ### L275. A test's starting row is one the code can produce
 
 **Mistake:** The stale-import sweep (#293) found jobs by the file in their payload. Its test made a

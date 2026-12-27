@@ -2028,8 +2028,7 @@ export interface paths {
          *
          *     Returns ten single-use recovery codes, shown this once, and a fresh token pair whose
          *     ``amr`` carries ``"otp"``, so the console opens without signing in again. Its refresh token
-         *     only ever goes in the cookie: a page script holding an access token can enrol and confirm
-         *     by itself, and must not be able to read the 30-day token (ADR-0065).
+         *     only ever goes in the cookie, so a page script can never read the 30-day token (ADR-0065).
          */
         post: operations["auth_mfa:confirm_create"];
         delete?: never;
@@ -2073,6 +2072,9 @@ export interface paths {
         put?: never;
         /**
          * @description ``POST /auth/mfa:enroll``: a new TOTP secret, stored encrypted and not yet enabled.
+         *
+         *     Asks for the current password (400 on ``current_password``): ``:confirm`` answers with a
+         *     30-day session, which an access token alone must not be enough to get.
          *
          *     Platform users only in v1 (a tenant principal gets 404). Refused 409
          *     ``mfa_already_enabled`` once MFA is on, so a password-only token can never replace an
@@ -20921,9 +20923,9 @@ export interface components {
         };
         /** @description The caller's current and new password, and their refresh token if not a browser. */
         ChangePassword: {
+            current_password: string;
             /** @description For clients that are not browsers. When sent, the refresh cookie is ignored, and any new refresh token is returned in the body. */
             refresh_token?: string;
-            current_password: string;
             new_password: string;
         };
         ChangeSectionRequest: {
@@ -21207,6 +21209,10 @@ export interface components {
             to_academic_session_id: string;
             /** Format: uuid */
             class_id: string;
+        };
+        /** @description The caller proves they are the account's owner, not only the holder of its token. */
+        CurrentPassword: {
+            current_password: string;
         };
         /**
          * @description `class_subjects` through the academics contract (§16).
@@ -37666,7 +37672,13 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CurrentPassword"];
+                "application/x-www-form-urlencoded": components["schemas"]["CurrentPassword"];
+                "multipart/form-data": components["schemas"]["CurrentPassword"];
+            };
+        };
         responses: {
             200: {
                 headers: {

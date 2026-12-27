@@ -22,7 +22,9 @@ from core.tenancy.context import tenant_context
 REPORT_CARDS = "/api/v1/report-cards"
 
 
-class ReportCardDownloadTests(ReportCardsTestCase):
+class RenderedCardsTestCase(ReportCardsTestCase):
+    """Every card rendered and published; `self.mine` is `self.students[0]`'s."""
+
     def setUp(self) -> None:
         super().setUp()
         self.mine = self.card
@@ -65,6 +67,8 @@ class ReportCardDownloadTests(ReportCardsTestCase):
         authenticate(client, student_user)
         return client
 
+
+class ReportCardDownloadTests(RenderedCardsTestCase):
     def test_staff_get_a_signed_link(self) -> None:
         response = self.download(self.mine)
 

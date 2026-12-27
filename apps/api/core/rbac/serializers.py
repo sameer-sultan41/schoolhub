@@ -275,6 +275,17 @@ class MfaVerifySerializer(TokenDeliverySerializer):
         return attrs
 
 
+class CurrentPasswordSerializer(serializers.Serializer):
+    """The caller proves they are the account's owner, not only the holder of its token."""
+
+    current_password = serializers.CharField(write_only=True)
+
+    def validate_current_password(self, value: str) -> str:
+        if not self.context["request"].user.check_password(value):
+            raise serializers.ValidationError("Current password is incorrect.")
+        return value
+
+
 class MfaEnrollResponseSerializer(serializers.Serializer):
     """Schema only: the new secret, shown once, and the URI an authenticator app scans."""
 
@@ -295,17 +306,10 @@ class MfaConfirmResponseSerializer(serializers.Serializer):
     recovery_codes = serializers.ListField(child=serializers.CharField())
 
 
-class ChangePasswordSerializer(RefreshTokenInputSerializer):
+class ChangePasswordSerializer(CurrentPasswordSerializer, RefreshTokenInputSerializer):
     """The caller's current and new password, and their refresh token if not a browser."""
 
-    current_password = serializers.CharField(write_only=True)
     new_password = serializers.CharField(write_only=True, min_length=10)
-
-    def validate_current_password(self, value: str) -> str:
-        user = self.context["request"].user
-        if not user.check_password(value):
-            raise serializers.ValidationError("Current password is incorrect.")
-        return value
 
     def validate_new_password(self, value: str) -> str:
         from django.contrib.auth.password_validation import validate_password
@@ -317,4 +321,5 @@ class ChangePasswordSerializer(RefreshTokenInputSerializer):
         user = self.context["request"].user
         user.set_password(self.validated_data["new_password"])
         user.save(update_fields=["password", "updated_at"])
+        mfa.drop_pending_enrolment(user)
         return user

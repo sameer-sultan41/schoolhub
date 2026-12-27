@@ -132,6 +132,7 @@ from core.rbac.permissions import (
     DenyRestrictedPrincipals,
     HasPermissionKey,
     declared_keys,
+    is_restricted_principal,
     route_permission,
     scope_queryset,
 )
@@ -1117,6 +1118,10 @@ class ResultViewSet(
         # so the parent portal reads the same set.
         return services.visible_results(self.request.user, queryset=queryset)
 
+    def get_serializer_context(self) -> dict:
+        for_family = is_restricted_principal(self.request.user)
+        return {**super().get_serializer_context(), "for_family": for_family}
+
     @extend_schema(request=None, responses={202: None})
     def process(self, request: Request, pk: str | None = None):
         """`POST /exams/{id}:process-results` — 202 + a job (§16).
@@ -1253,7 +1258,8 @@ class ResultViewSet(
             after={"outcome": result.outcome, "reason": serializer.validated_data["reason"]},
         )
         return ActionResponse.ok(
-            ResultSerializer(result).data, message="Result withheld from publication."
+            ResultSerializer(result, context=self.get_serializer_context()).data,
+            message="Result withheld from publication.",
         )
 
 
@@ -1338,6 +1344,11 @@ class ReportCardViewSet(
             )
 
     def perform_update(self, serializer) -> None:
+        # Re-read under its lock, through the caller's scope (L203): a publish that commits
+        # after the first read must refuse this write, not be overwritten by it.
+        serializer.instance = get_object_or_404(
+            self.get_queryset().select_for_update(of=("self",)), pk=serializer.instance.pk
+        )
         if serializer.instance.status == ReportCardStatus.PUBLISHED:
             raise Conflict(
                 "This report card is published. Regenerate it to issue a new version with "

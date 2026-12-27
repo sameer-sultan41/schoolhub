@@ -211,11 +211,13 @@ describe("AuthService", () => {
         })
         .mockResolvedValueOnce({ data: { ...SIGNED_IN, recovery_codes: ["AAAA-BBBB-CCCC-DDDD"] } });
 
-      const enrolment = await enrollMfa();
+      const enrolment = await enrollMfa({ current_password: "current-pass" });
       const confirmed = await confirmMfa("123456");
 
       expect(enrolment.otpauth_uri).toBe("otpauth://totp/SchoolHub:ops");
-      expect(mockPost).toHaveBeenNthCalledWith(1, "/auth/mfa:enroll");
+      expect(mockPost).toHaveBeenNthCalledWith(1, "/auth/mfa:enroll", {
+        current_password: "current-pass",
+      });
       expect(mockPost).toHaveBeenNthCalledWith(
         2,
         "/mfa:confirm",
