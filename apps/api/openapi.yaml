@@ -63003,6 +63003,22 @@ components:
       - period
       - required_permissions
       - title
+    ReportDelay:
+      type: object
+      description: '`POST /routes/{id}:report-delay`.'
+      properties:
+        shift:
+          $ref: '#/components/schemas/TripShiftEnum'
+        minutes:
+          type: integer
+          maximum: 180
+          minimum: 5
+        reason:
+          $ref: '#/components/schemas/RouteDelayReasonEnum'
+      required:
+      - minutes
+      - reason
+      - shift
     ReportExport:
       type: object
       description: A report with no filters.

@@ -70,6 +70,9 @@ CLIENT_KNOWN_SERVER_CODES = {
     "upload_missing",
     "finance_disabled",
     "no_matching_term",
+    "role_already_assigned",
+    "own_last_role",
+    "last_school_owner",
 }
 
 
@@ -282,6 +285,10 @@ class ErrorCodeContractTests(APITestCase):
             FinanceDisabled.default_code,
             # A report over a term or session the school's calendar does not have.
             NoMatchingTerm.default_code,
+            # A staff member's roles (ADR-0061).
+            RoleAlreadyAssigned.default_code,
+            OwnLastRole.default_code,
+            LastSchoolOwner.default_code,
         }
         self.assertEqual(
             emitted - CLIENT_KNOWN_SERVER_CODES,

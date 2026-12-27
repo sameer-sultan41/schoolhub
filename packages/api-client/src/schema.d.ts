@@ -30527,6 +30527,12 @@ export interface components {
             readonly required_permissions: string[];
             readonly can_export: boolean;
         };
+        /** @description `POST /routes/{id}:report-delay`. */
+        ReportDelay: {
+            shift: components["schemas"]["TripShiftEnum"];
+            minutes: number;
+            reason: components["schemas"]["RouteDelayReasonEnum"];
+        };
         /** @description A report with no filters. */
         ReportExport: {
             /** @default csv */

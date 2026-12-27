@@ -237,6 +237,10 @@ export const API_ERROR_CODES = [
   // A report over "this term", "last term" or "this session" when the school calendar has none
   // (422; apps/api/apps/reporting_analytics/catalog/periods.py `NoMatchingTerm`).
   "no_matching_term",
+  // A staff member's roles (409; apps/api/core/rbac/role_assignments.py).
+  "role_already_assigned",
+  "own_last_role",
+  "last_school_owner",
   // Synthesised by this client when the request never produced an envelope.
   "network_error",
   "server_error",

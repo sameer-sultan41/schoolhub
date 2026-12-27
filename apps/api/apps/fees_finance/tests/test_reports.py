@@ -48,7 +48,7 @@ from core.jobs.tests.base import assert_sent_on_commit
 from core.money import ZERO
 from core.tenancy.context import tenant_context
 from core.tenancy.models import Tenant
-from core.tenancy.tests.clock import KARACHI
+from core.tenancy.tests.clock import KARACHI, clock_running_from
 
 TODAY = datetime.date(2026, 9, 30)
 
