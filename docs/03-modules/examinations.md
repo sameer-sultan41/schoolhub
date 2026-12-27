@@ -211,6 +211,8 @@ The `exams.marks-entry-reminder` template's `class.name` variable carries the cl
 
 Role visibility per RBAC: teachers see assigned sections; students/guardians see own; leadership sees all.
 
+**In the reporting catalog** ([reporting-analytics](reporting-analytics.md) §20) the six kinds of `GET /reports/exam-summary` hold the same rows, by the same keys and record scope. Each needs an exam, except question-bank usage. Exams are picked under `exams.result.view`, so a reader without `exams.exam.view` can still choose one. A teacher with `assigned` scope picks from the exams they teach a paper in, and from any earlier exam with a result of a section they are class teacher of. The rows include unpublished results, so students and guardians cannot run these reports, although they hold `exams.result.view`.
+
 ## 14. AI Capabilities
 
 Cross-referenced to [`ai-features.md`](../04-ai/ai-features.md). All AI outputs require human approval before becoming records visible to students or guardians.
@@ -248,8 +250,8 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md).
 - `POST /api/v1/exams/{id}:approve-results` · `:send-results-back` · `:publish-results` — colon-actions, permission-guarded, audited
 - `GET /api/v1/exams/{id}/schedule-conflicts` (the clash list) · `POST /api/v1/exams/{id}:publish-schedule`
 - `GET /api/v1/results` (scoped); each row carries `exam_name` and `term_name` (`null` for a session-wide exam) so a portal can group and label results without a second request · `POST /api/v1/results/{id}:withhold` · `GET/PATCH /api/v1/report-cards` (remarks only) · `POST /api/v1/report-cards/{id}:download` · `GET /api/v1/admit-cards` · `POST /api/v1/exams/{id}:generate-report-cards` · `:issue-admit-cards` (jobs) · `:publish-report-cards` · `POST /api/v1/admit-cards/{id}:revoke` · `:download`
-- `GET/POST /api/v1/reports/exam-summary` — one `kind` per report, inline rows under a ceiling, a job above it and for every export
-- `GET/POST/PATCH/DELETE /api/v1/question-banks` · `GET/POST/PATCH/DELETE /api/v1/question-banks/{id}/questions` · `POST /api/v1/question-banks/{bank}/questions/{id}:approve` · `POST /api/v1/question-banks/{id}:generate-questions` (AI, job) · `:assemble-paper` (job → paper PDF file)
+- `GET/POST /api/v1/reports/exam-summary` — one `kind` per report, inline rows under a ceiling, a job above it and for every export · `POST /api/v1/exam-report-exports/{job_id}:download` (the finished file, for the person who ran it; `exams.result.view`, plus the key the job was queued under)
+- `GET/POST/PATCH/DELETE /api/v1/question-banks` · `GET/POST/PATCH/DELETE /api/v1/question-banks/{id}/questions` · `POST /api/v1/question-banks/{bank}/questions/{id}:approve` · `POST /api/v1/question-banks/{id}:generate-questions` (AI, job) · `:assemble-paper` (job → paper PDF file) · `POST /api/v1/question-papers/{job_id}:download` (the paper, for the person who assembled it, while the bank is still in their scope; `exams.question-bank.update`)
 
 List and read shapes the dashboard depends on:
 
@@ -421,6 +423,8 @@ List and read shapes the dashboard depends on:
   with every short section in `error.meta.sections` as `{index, difficulty, topic, requested, available}`. A
   pool that shrinks between the check and the job fails the job rather than truncating the paper, and the
   job's `error` is the plain sentence naming the section, not the error's field dict.
+- **No exam file is served by `/files`** ([ADR-0060](../decisions/0060-file-purposes-closed-by-default.md)). Papers, admit
+  cards, report cards, marks imports and result exports each go through their own route above.
 - **Report rows are typed per `kind`.** `GET /reports/exam-summary` answers `ExamReportRow[]`, a `oneOf` keyed by
   each row's `kind` (`result-register`, `pass-fail-analysis`, `subject-performance`, `marks-entry-status`,
   `grade-distribution`, `question-bank-usage`), each row type mirroring its report function field for field
@@ -436,6 +440,7 @@ List and read shapes the dashboard depends on:
 | Module | Direction | What is shared |
 | ------ | --------- | -------------- |
 | academics | inbound | Classes, sections, subjects, enrollments, sessions/terms |
+| academics, school-organization | outbound | Exams with unpublished results (`services.unpublished_results`), listed before a promotion batch executes or a session closes ([ADR-0064](../decisions/0064-year-end-steps-need-an-acknowledgement.md)) |
 | student-management | inbound | Student records for marks, results, admit cards |
 | attendance | inbound | Attendance summaries for report cards; exam-day attendance |
 | timetable | inbound | Rooms, clash checking with regular periods |
@@ -457,7 +462,10 @@ List and read shapes the dashboard depends on:
 Built as five stacked PRs. This section is updated by each. **All five have landed.**
 
 **PR A — setup.** Grading scales with validated bands, exams, and per-class
-subject configuration.
+subject configuration. A new school starts with one default scale, "Standard letter grades"
+(A from 80, B from 70, C from 60, D from 50, F below 50 failing; no grade points), which
+`:provision` adds through `ensure_default_grading_scale`. The school edits or replaces it; a
+school that already has a scale is left alone.
 **PR B — scheduling and admit cards.** Sittings with a clash engine, schedule
 publish, and the admit-card batch.
 **PR C — marks entry.** The grid, the four entry gates, the lock lifecycle,

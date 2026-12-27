@@ -5,7 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import type { Page } from "@schoolhub/types";
 
-import { PickerPopover } from "@/features/communication/messages/picker-popover";
+import { PickerPopover } from "@/components/picker-popover";
 import { pickerResults } from "@/features/inventory/shared/picker-results";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { SEARCH_DEBOUNCE_MS } from "@/lib/constants";

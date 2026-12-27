@@ -23,7 +23,7 @@ export const exportHrReport = mocked(Services.hrReports.exportHrReport);
 export const summarizeHrReport = mocked(Services.hrReports.summarizeHrReport);
 export const fetchHrAnomalies = mocked(Services.hrReports.fetchHrAnomalies);
 export const fetchJob = mocked(Services.jobs.fetchJob);
-export const fetchFileDownloadUrl = mocked(Services.jobs.fetchFileDownloadUrl);
+export const fetchExportUrl = mocked(Services.hrReports.fetchExportUrl);
 
 export const VIEW: PermissionKey = "hr.report.view";
 export const EXPORT: PermissionKey = "hr.report.export";

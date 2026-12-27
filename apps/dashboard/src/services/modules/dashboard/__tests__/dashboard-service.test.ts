@@ -165,5 +165,16 @@ describe("DashboardService", () => {
       expect(mockGet).toHaveBeenCalledWith("/designations", { query: { page_size: 100 } });
       expect(result).toEqual(designations);
     });
+
+    it("asks for the active ones only with isActive", async () => {
+      const { fetchDesignations } = await import("../dashboard-service");
+      mockGet.mockResolvedValue({ data: [], meta: {} });
+
+      await fetchDesignations({ isActive: true });
+
+      expect(mockGet).toHaveBeenCalledWith("/designations", {
+        query: { page_size: 100, is_active: true },
+      });
+    });
   });
 });

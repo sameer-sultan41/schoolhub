@@ -13,6 +13,7 @@ import uuid
 from celery import shared_task
 
 from apps.school_organization.services import campuses_by_code
+from apps.student_management import uploads
 from core.imports.tabular import parse_rows
 from core.jobs.models import BackgroundJob
 from core.jobs.services import (
@@ -93,7 +94,7 @@ def export_students_task(self, *, tenant_id: str, job_id: str, actor_id: str) ->
         csv_bytes = build_student_export_csv(tenant_id=uuid.UUID(tenant_id))
         file = create_ready_file(
             tenant_id=uuid.UUID(tenant_id),
-            purpose="student.export",
+            purpose=uploads.STUDENT_EXPORT.key,
             original_name="students-export.csv",
             mime_type="text/csv",
             data=csv_bytes,
@@ -120,7 +121,7 @@ def generate_id_cards_task(self, *, tenant_id: str, job_id: str, actor_id: str) 
         )
         file = create_ready_file(
             tenant_id=uuid.UUID(tenant_id),
-            purpose="student.id-card-batch",
+            purpose=uploads.ID_CARD_BATCH.key,
             original_name="id-cards.pdf",
             mime_type="application/pdf",
             data=pdf_bytes,

@@ -17,7 +17,7 @@ from datetime import date
 from typing import Any
 
 from django.db import DataError, IntegrityError, connection, transaction
-from django.db.models import F, Field, OrderBy, OuterRef, QuerySet, Subquery
+from django.db.models import Exists, F, Field, OrderBy, OuterRef, QuerySet, Subquery
 from django.db.models.functions import Length
 from django.utils import timezone
 from rest_framework.exceptions import NotFound
@@ -47,6 +47,7 @@ from core.api.exceptions import Conflict, DomainRuleViolation
 from core.exports.tabular import spreadsheet_safe_row
 from core.files.services import assert_file_usable
 from core.imports.tabular import ROW_NUMBER_KEY
+from core.rbac.models import User
 from core.rbac.permissions import ScopeKwargs
 from core.tenancy import number_patterns
 from core.tenancy.context import tenant_atomic
@@ -655,6 +656,28 @@ def active_students() -> QuerySet[Any]:
     """
     students = Student.objects.alive().filter(status=StudentStatus.ACTIVE)
     return with_active_class(students, student_ref="pk").filter(active_class_id__isnull=False)
+
+
+def portal_guardian_links(students: QuerySet[Any]) -> QuerySet[Any]:
+    """The links through which a guardian of these students can sign in to the portal now.
+
+    Their account exists, is active and is not deleted. An invitation creates it inactive, so a
+    guardian is included from when they accept.
+    Each has `active_class_id`, the student's class now, and `last_login`, when the guardian
+    last signed in: null if not since sign-ins were first recorded.
+    """
+    accounts = User.objects.filter(
+        pk=OuterRef("guardian__user_id"), is_active=True, deleted_at__isnull=True
+    )
+    links = StudentGuardian.objects.alive().filter(
+        Exists(accounts),
+        student__in=students.values("pk"),
+        has_portal_access=True,
+        guardian__deleted_at__isnull=True,
+    )
+    return with_active_class(links, student_ref="student_id").annotate(
+        last_login=Subquery(accounts.values("last_login")[:1])
+    )
 
 
 def _assert_capacity(

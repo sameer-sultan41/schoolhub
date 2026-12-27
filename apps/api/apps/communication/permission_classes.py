@@ -31,6 +31,5 @@ STAFF_PERMISSIONS = [
 
 # Every tenant role reaches `NotificationPreferenceView` — §4's "all roles
 # (scope own)" — including guardians and students managing their own channels.
-# Also used by `NoticeViewSet.get_permissions()` for the `acknowledge` action
-# specifically, since guardians/students hold that key too.
+# Also used by `MyNoticeViewSet`: guardians and students receive notices too.
 OWN_PREFERENCE_PERMISSIONS = [IsAuthenticated, RequiresModuleFeature, HasPermissionKey]

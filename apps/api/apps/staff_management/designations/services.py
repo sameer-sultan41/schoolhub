@@ -11,9 +11,9 @@ from apps.staff_management.models import Designation, Staff
 from core.api.exceptions import DomainRuleViolation
 
 
-def assert_designation_deactivatable(*, designation: Designation) -> None:
-    """Blocked deletion/deactivation while any staff record is assigned (§6)."""
+def assert_designation_deletable(*, designation: Designation) -> None:
+    """Blocked while any staff record holds it, one who has left included (§6)."""
     if Staff.objects.alive().filter(designation=designation).exists():
         raise DomainRuleViolation(
-            {"is_active": "This designation is still assigned to staff and cannot be deactivated."}
+            "This designation is on a staff record, so it cannot be removed. Deactivate it instead."
         )

@@ -1,0 +1,19 @@
+name: retarget
+
+# A stacked PR skips build, image builds and E2E. Changing its base to `main` is not a
+# push, so this runs them then (ADR-0068). Separate from frontend.yml so that a title or
+# body edit cannot create skipped runs under frontend's check names.
+on:
+  pull_request:
+    types: [edited]
+
+permissions:
+  contents: read
+
+jobs:
+  frontend:
+    if: github.event.changes.base && github.base_ref == 'main'
+    permissions:
+      contents: read
+      pull-requests: read
+    uses: ./.github/workflows/frontend.yml

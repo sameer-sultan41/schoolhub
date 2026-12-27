@@ -7,13 +7,15 @@ from unittest import mock
 
 from rest_framework.exceptions import NotFound
 
-from apps.school_organization.tests.factories import UserFactory
+from apps.school_organization.tests.factories import CampusFactory, UserFactory, grant
 from apps.staff_management import exit_hooks
 from apps.staff_management.models import Staff
 from apps.staff_management.staff.services.exit import exit_staff, lock_staff_for_delete
+from apps.staff_management.staff.viewset import StaffViewSet
 from apps.staff_management.tests.base import StaffManagementAPITestCase
 from apps.staff_management.tests.factories import StaffFactory
 from core.api.exceptions import Conflict, DomainRuleViolation
+from core.rbac.models import RecordScope
 from core.tenancy.context import tenant_context
 
 
@@ -60,6 +62,27 @@ class StaffExitHookTests(StaffManagementAPITestCase):
         self.assertEqual(response.status_code, 409, response.content)
         self.assertIn("2 laptops not returned.", response.content.decode())
         handler.assert_not_called()
+
+    def test_delete_of_staff_moved_out_of_reach_meanwhile_is_404(self) -> None:
+        grant(
+            self.user,
+            "staff.staff.delete",
+            "staff.staff.view",
+            scope=RecordScope.CAMPUS,
+            scope_ref=self.campus.pk,
+        )
+        with tenant_context(self.tenant.id):
+            other_campus = CampusFactory(tenant=self.tenant)
+        delete = StaffViewSet.perform_destroy
+
+        def move_then_delete(view: StaffViewSet, instance: Staff) -> None:
+            Staff.objects.filter(pk=instance.pk).update(campus=other_campus)
+            delete(view, instance)
+
+        with mock.patch.object(StaffViewSet, "perform_destroy", move_then_delete):
+            response = self.client.delete(f"/api/v1/staff/{self.staff.pk}")
+
+        self.assertEqual(response.status_code, 404, response.content)
 
     def test_handler_registered_twice_runs_once_with_the_account_and_actor(self) -> None:
         handler = mock.Mock()

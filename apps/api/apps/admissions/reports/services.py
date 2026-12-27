@@ -33,6 +33,7 @@ from django.db.models import (
 from django.db.models.functions import Coalesce, TruncDate
 from django.utils import timezone
 
+from apps.admissions.applications.state import TERMINAL_STATUSES
 from apps.admissions.campaigns.services import seats_filled_expression
 from apps.admissions.models import (
     AdmissionCampaign,
@@ -250,6 +251,12 @@ def _live_applications() -> QuerySet[Application]:
 def _submitted(queryset: QuerySet[Application]) -> QuerySet[Application]:
     """A draft is not an application yet, for the funnel and the campaign volumes."""
     return queryset.exclude(status=ApplicationStatus.DRAFT)
+
+
+def open_application_count(*, user: User, permission: str | AnyOf) -> int:
+    """Submitted applications still waiting for an outcome or an enrolment, whatever their date."""
+    applications = _submitted(_Reader(user, permission).rows(_live_applications(), APPLICATION))
+    return applications.exclude(status__in=TERMINAL_STATUSES).count()
 
 
 def _completed_interview() -> Exists:

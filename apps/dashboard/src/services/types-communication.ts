@@ -13,6 +13,7 @@ export type {
   NoticeInput,
   NoticeRead,
   NoticeRecord,
+  NoticesQuery,
   NoticeStatus,
   NoticeType,
   PortalNoticeRecord,

@@ -7,11 +7,37 @@ import {
   parseLimit,
   readOverUsage,
   statusFilterToStatus,
+  tenantUpdateBody,
   toPlanQueryParams,
   toTenantQueryParams,
 } from "../platform-helper";
 
 describe("platform-helper", () => {
+  it("sends an edit's timezone and currency only when they changed, and the slug only in provisioning", () => {
+    const values = {
+      name: "City School",
+      slug: "city",
+      contact_name: "Ayesha Khan",
+      contact_email: "owner@cityschool.test",
+      contact_phone: "",
+      timezone: "Asia/Karachi",
+      currency: "PKR",
+    };
+    const contact = {
+      name: "City School",
+      contact_name: "Ayesha Khan",
+      contact_email: "owner@cityschool.test",
+      contact_phone: "",
+    };
+
+    expect(
+      tenantUpdateBody(values, { status: "active", timezone: "Asia/Karachi", currency: "PKR" }),
+    ).toEqual(contact);
+    expect(
+      tenantUpdateBody(values, { status: "provisioning", timezone: "UTC", currency: "USD" }),
+    ).toEqual({ ...contact, slug: "city", timezone: "Asia/Karachi", currency: "PKR" });
+  });
+
   it("reads only well-formed breaches out of meta.over_usage", () => {
     // `apps/api/apps/platform_admin/usage/limits.py`'s `breaches`, plus junk the reader drops.
     const meta = {

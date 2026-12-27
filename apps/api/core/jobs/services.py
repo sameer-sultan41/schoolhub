@@ -18,6 +18,7 @@ from __future__ import annotations
 import base64
 import logging
 import uuid
+from typing import TYPE_CHECKING
 
 from celery import Task
 from django.db import transaction
@@ -27,6 +28,11 @@ from kombu.exceptions import OperationalError
 from core.jobs.models import BackgroundJob, JobStatus
 from core.tenancy.context import tenant_atomic
 
+if TYPE_CHECKING:
+    from django.db.models import QuerySet
+
+    from core.rbac.permissions import SignedInUser
+
 logger = logging.getLogger(__name__)
 
 QUEUE_FAILURE_MESSAGE = "The job could not be queued. Try again."
@@ -35,6 +41,12 @@ QUEUE_FAILURE_MESSAGE = "The job could not be queued. Try again."
 IMPORT_FILE_KEY = "content_base64"
 #: Left by `claim_import_job`, so the daily sweep still knows a started job is an import.
 IMPORT_FILE_TAKEN_KEY = "file_taken"
+
+
+def own_jobs(user: SignedInUser) -> QuerySet[BackgroundJob]:
+    """The live jobs ``user`` started. No role scope: a job has no campus and no assignee, so an
+    `own` or `assigned` role would reach none, not even the caller's own."""
+    return BackgroundJob.objects.alive().filter(created_by=user.pk)
 
 
 def create_job(

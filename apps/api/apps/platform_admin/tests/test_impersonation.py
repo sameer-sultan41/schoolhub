@@ -238,6 +238,12 @@ class ExchangeTests(ImpersonationTestCase):
         event = AuditLog.objects.get(action="platform.impersonation.exchanged")
         self.assertEqual(event.tenant_id, self.tenant.pk)
 
+    def test_entering_as_a_user_is_not_their_sign_in(self) -> None:
+        self.impersonate()
+
+        self.target.refresh_from_db()
+        self.assertIsNone(self.target.last_login)
+
     def test_the_token_cannot_be_refreshed(self) -> None:
         access, _ = self.impersonate()
 

@@ -66,6 +66,29 @@ export interface paths {
         patch: operations["academic_sessions_partial_update"];
         trace?: never;
     };
+    "/api/v1/academic-sessions/{id}/close-readiness": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What is unfinished before an academic session closes
+         * @description Academic sessions and their lifecycle (module doc §5.4, §7).
+         *
+         *     No destroy: §16 exposes no DELETE and §4 grants no delete key. A session that
+         *     should no longer be used is closed, which keeps its history addressable.
+         */
+        get: operations["academic_sessions_close_readiness_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/academic-sessions/{id}:activate": {
         parameters: {
             query?: never;
@@ -1746,6 +1769,28 @@ export interface paths {
          *     that is the whole reason it exists as a row rather than as a direct update.
          */
         post: operations["attendance_corrections_:reject_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/attendance-report-exports/{id}:download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get a signed link to the file of your own finished job
+         * @description `POST /attendance-report-exports/{job_id}:download`.
+         *
+         *     Under the view key: a read too large to return inline queues the same job as an export.
+         */
+        post: operations["attendance_report_exports_:download_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3970,6 +4015,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/dashboards/home": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List your home-page tiles
+         * @description Every tile whose modules are on and whose source key you hold, in your role's order.
+         */
+        get: operations["dashboards_home_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/dashboards/home/tiles/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read one home-page tile's figures
+         * @description The figures now, over the records your own access reaches.
+         */
+        get: operations["dashboards_home_tile_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/delivery-logs": {
         parameters: {
             query?: never;
@@ -4731,6 +4816,28 @@ export interface paths {
         put?: never;
         /** @description `POST /enquiries/{id}:merge` — fold a duplicate into this enquiry and close it. */
         post: operations["enquiries_:merge_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/exam-report-exports/{id}:download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get a signed link to the file of your own finished job
+         * @description `POST /exam-report-exports/{job_id}:download`.
+         *
+         *     Under the view key: a read too large to return inline queues the same job as an export.
+         */
+        post: operations["exam_report_exports_:download_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6726,6 +6833,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/hr-report-exports/{id}:download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get a signed link to the file of your own finished job
+         * @description `POST /hr-report-exports/{job_id}:download`.
+         *
+         *     Under the view key: a read too large to return inline queues the same job as an export.
+         */
+        post: operations["hr_report_exports_:download_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/hr-reports/{kind}": {
         parameters: {
             query?: never;
@@ -6876,6 +7005,26 @@ export interface paths {
          *     ``scope_read_exempt_actions`` lists any action with no read requirement.
          */
         patch: operations["hr_settings_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/id-card-batches/{id}:download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get a signed link to the file of your own finished job
+         * @description `POST /id-card-batches/{job_id}:download`.
+         */
+        post: operations["id_card_batches_:download_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/id-cards:generate": {
@@ -9627,6 +9776,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/my-notices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The published notices sent to the caller, staff or family. */
+        get: operations["my_notices_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/my-notices/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The published notices sent to the caller, staff or family. */
+        get: operations["my_notices_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/navigation-menus": {
         parameters: {
             query?: never;
@@ -10561,7 +10744,7 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Edit a school's name and contact; its slug only while provisioning
+         * Edit a school's details; its slug only while provisioning
          * @description `GET/PATCH /platform/tenants/{tenant_pk}` and its lifecycle colon-actions.
          */
         patch: operations["platform_tenants_partial_update"];
@@ -12076,6 +12259,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/question-papers/{id}:download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get a signed link to the file of your own finished job
+         * @description `POST /question-papers/{job_id}:download`.
+         */
+        post: operations["question_papers_:download_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/receipts": {
         parameters: {
             query?: never;
@@ -12343,6 +12546,353 @@ export interface paths {
         put?: never;
         /** @description A short-lived signed link to the report card's PDF. */
         post: operations["report_cards_:download_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/report-deliveries/{delivery_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a scheduled report sent to you
+         * @description Its report, dates and filters, and whether it has a file you can download.
+         */
+        get: operations["report_deliveries_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/report-deliveries/{delivery_id}:download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get a download link for a scheduled report sent to you
+         * @description Only for the recipient, while they may export the report and reach what it holds.
+         */
+        post: operations["report_deliveries_download"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/report-exports/{job_id}:download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get a download link for your finished report export
+         * @description Only for the person who asked, while they may still export the report.
+         */
+        post: operations["report_exports_download"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/report-schedules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Your own schedules, or the whole school's with `reports.report-schedule.oversee`. */
+        get: operations["report_schedules_list"];
+        put?: never;
+        /** @description Schedule one of your own saved reports, which you may export now. */
+        post: operations["report_schedules_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/report-schedules/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Applies tenant + record-scope narrowing and writes audit entries.
+         *
+         *     Subclasses declare::
+         *
+         *         required_feature = "module.students"   # optional; None means "core, ungated"
+         *         required_permission = "students.student.view"
+         *         required_permission_map = {"create": "students.student.create", ...}
+         *         scope_own_field = "user_id"      # optional, the simple `own` record scope
+         *         scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+         *
+         *     ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+         *     docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+         *     ahead of the feature-level (permission-key) check, and DRF evaluates
+         *     ``permission_classes`` in list order.
+         *
+         *     ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+         *     means more than one column — a guardian's own children, say — the model
+         *     declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+         *     it, the same way ``filter_assigned_to_user`` already works for
+         *     ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+         *
+         *     ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+         *     resource in a module tends to have — a child table (a student's guardians,
+         *     documents, …) has no such column of its own. Getting this wrong is not a
+         *     narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+         *     whatever this names, so a table without that column raises ``FieldError``
+         *     for every campus-scoped user the moment they hit the endpoint — override it
+         *     per child viewset rather than leaving the default.
+         *
+         *     A route whose declaration is not the read key (an update, a delete, a colon
+         *     action) is scoped by the read key and then by its own, so its target must be
+         *     one the caller may read as well as act on. The read key is
+         *     ``required_permission`` unless ``scope_read_permission`` names another, and
+         *     ``scope_read_exempt_actions`` lists any action with no read requirement.
+         */
+        get: operations["report_schedules_retrieve"];
+        put?: never;
+        post?: never;
+        /**
+         * @description Applies tenant + record-scope narrowing and writes audit entries.
+         *
+         *     Subclasses declare::
+         *
+         *         required_feature = "module.students"   # optional; None means "core, ungated"
+         *         required_permission = "students.student.view"
+         *         required_permission_map = {"create": "students.student.create", ...}
+         *         scope_own_field = "user_id"      # optional, the simple `own` record scope
+         *         scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+         *
+         *     ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+         *     docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+         *     ahead of the feature-level (permission-key) check, and DRF evaluates
+         *     ``permission_classes`` in list order.
+         *
+         *     ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+         *     means more than one column — a guardian's own children, say — the model
+         *     declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+         *     it, the same way ``filter_assigned_to_user`` already works for
+         *     ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+         *
+         *     ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+         *     resource in a module tends to have — a child table (a student's guardians,
+         *     documents, …) has no such column of its own. Getting this wrong is not a
+         *     narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+         *     whatever this names, so a table without that column raises ``FieldError``
+         *     for every campus-scoped user the moment they hit the endpoint — override it
+         *     per child viewset rather than leaving the default.
+         *
+         *     A route whose declaration is not the read key (an update, a delete, a colon
+         *     action) is scoped by the read key and then by its own, so its target must be
+         *     one the caller may read as well as act on. The read key is
+         *     ``required_permission`` unless ``scope_read_permission`` names another, and
+         *     ``scope_read_exempt_actions`` lists any action with no read requirement.
+         */
+        delete: operations["report_schedules_destroy"];
+        options?: never;
+        head?: never;
+        /** @description Your own only. A new time after today's delivery starts the next day. */
+        patch: operations["report_schedules_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/report-schedules/{id}/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a schedule's past runs
+         * @description Newest first, each with what happened for every recipient.
+         */
+        get: operations["report_schedules_runs_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/report-schedules/{id}:pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pause a report schedule
+         * @description Your own, or anyone's with `reports.report-schedule.oversee`.
+         */
+        post: operations["report_schedules_:pause_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/report-schedules/{id}:resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resume a paused report schedule
+         * @description Your own only, when you may still export the report. It runs at its next time.
+         */
+        post: operations["report_schedules_:resume_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/report-schedules/recipient-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the people and roles a schedule can send to
+         * @description Active staff and staff roles, at most 50 of each; a search narrows them.
+         */
+        get: operations["report_schedules_recipient_options_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the reports you can run
+         * @description Every report whose modules are on and whose source keys the caller holds.
+         */
+        get: operations["reports_catalog_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read one report's definition
+         * @description The report's filters, columns, formats and periods.
+         */
+        get: operations["reports_catalog_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/{key}/filter-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the choices of a report's reference filter
+         * @description The first choices the caller reaches under the report's view key, by search or by id.
+         */
+        get: operations["reports_catalog_filter_options"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/{key}:export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Export a report as CSV, Excel or PDF
+         * @description Queue a file of every row the caller may export, for the dates the period has today.
+         */
+        post: operations["reports_catalog_export"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/{key}:run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run a report
+         * @description The report's rows for the caller's own access, at most 1,000 of them.
+         */
+        post: operations["reports_catalog_run"];
         delete?: never;
         options?: never;
         head?: never;
@@ -12851,6 +13401,30 @@ export interface paths {
          *     calls can overshoot the token budget (ADR-0035).
          */
         post: operations["reports_finance_summary:summarize_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports:query": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask for a report in everyday words
+         * @description The report AI chose and its rows, exactly as `/reports/{key}:run` returns them.
+         *
+         *     When the question leaves something open, `resolved` holds what is known and nothing runs.
+         *     When AI cannot choose or cannot answer, `suggestions` names reports to pick from. 403 when
+         *     the feature is off for the school.
+         */
+        post: operations["reports_query"];
         delete?: never;
         options?: never;
         head?: never;
@@ -13609,6 +14183,173 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/saved-reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Your own reports and those shared with you, when you can run them now. */
+        get: operations["saved_reports_list"];
+        put?: never;
+        /** @description Save a report you can run. A wrong filter is a 422 that names it. */
+        post: operations["saved_reports_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/saved-reports/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Applies tenant + record-scope narrowing and writes audit entries.
+         *
+         *     Subclasses declare::
+         *
+         *         required_feature = "module.students"   # optional; None means "core, ungated"
+         *         required_permission = "students.student.view"
+         *         required_permission_map = {"create": "students.student.create", ...}
+         *         scope_own_field = "user_id"      # optional, the simple `own` record scope
+         *         scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+         *
+         *     ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+         *     docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+         *     ahead of the feature-level (permission-key) check, and DRF evaluates
+         *     ``permission_classes`` in list order.
+         *
+         *     ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+         *     means more than one column — a guardian's own children, say — the model
+         *     declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+         *     it, the same way ``filter_assigned_to_user`` already works for
+         *     ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+         *
+         *     ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+         *     resource in a module tends to have — a child table (a student's guardians,
+         *     documents, …) has no such column of its own. Getting this wrong is not a
+         *     narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+         *     whatever this names, so a table without that column raises ``FieldError``
+         *     for every campus-scoped user the moment they hit the endpoint — override it
+         *     per child viewset rather than leaving the default.
+         *
+         *     A route whose declaration is not the read key (an update, a delete, a colon
+         *     action) is scoped by the read key and then by its own, so its target must be
+         *     one the caller may read as well as act on. The read key is
+         *     ``required_permission`` unless ``scope_read_permission`` names another, and
+         *     ``scope_read_exempt_actions`` lists any action with no read requirement.
+         */
+        get: operations["saved_reports_retrieve"];
+        put?: never;
+        post?: never;
+        /**
+         * @description Applies tenant + record-scope narrowing and writes audit entries.
+         *
+         *     Subclasses declare::
+         *
+         *         required_feature = "module.students"   # optional; None means "core, ungated"
+         *         required_permission = "students.student.view"
+         *         required_permission_map = {"create": "students.student.create", ...}
+         *         scope_own_field = "user_id"      # optional, the simple `own` record scope
+         *         scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+         *
+         *     ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+         *     docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+         *     ahead of the feature-level (permission-key) check, and DRF evaluates
+         *     ``permission_classes`` in list order.
+         *
+         *     ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+         *     means more than one column — a guardian's own children, say — the model
+         *     declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+         *     it, the same way ``filter_assigned_to_user`` already works for
+         *     ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+         *
+         *     ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+         *     resource in a module tends to have — a child table (a student's guardians,
+         *     documents, …) has no such column of its own. Getting this wrong is not a
+         *     narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+         *     whatever this names, so a table without that column raises ``FieldError``
+         *     for every campus-scoped user the moment they hit the endpoint — override it
+         *     per child viewset rather than leaving the default.
+         *
+         *     A route whose declaration is not the read key (an update, a delete, a colon
+         *     action) is scoped by the read key and then by its own, so its target must be
+         *     one the caller may read as well as act on. The read key is
+         *     ``required_permission`` unless ``scope_read_permission`` names another, and
+         *     ``scope_read_exempt_actions`` lists any action with no read requirement.
+         */
+        delete: operations["saved_reports_destroy"];
+        options?: never;
+        head?: never;
+        /** @description Your own only. Sharing needs you to be able to run the report now. */
+        patch: operations["saved_reports_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/saved-reports/{id}:copy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Copy a saved report into your own
+         * @description The copy is private. A filter you cannot reach is a 422 that names it.
+         */
+        post: operations["saved_reports_:copy_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/saved-reports/{id}:run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run a saved report
+         * @description Your own rows, whoever saved it, for the dates its period has today.
+         */
+        post: operations["saved_reports_:run_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/saved-reports/role-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the roles a report can be shared with
+         * @description The default roles and your school's own, without students and guardians.
+         */
+        get: operations["saved_reports_role_options_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/scholarships": {
         parameters: {
             query?: never;
@@ -14094,12 +14835,32 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Top-level access for `DELETE /staff-documents/{id}` and `:verify`. */
+        /** @description Top-level access for `DELETE /staff-documents/{id}`, `:verify` and `:download`. */
         get: operations["staff_documents_retrieve"];
         put?: never;
         post?: never;
-        /** @description Top-level access for `DELETE /staff-documents/{id}` and `:verify`. */
+        /** @description Top-level access for `DELETE /staff-documents/{id}`, `:verify` and `:download`. */
         delete: operations["staff_documents_destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/staff-documents/{id}:download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get a signed download URL for a staff document
+         * @description Top-level access for `DELETE /staff-documents/{id}`, `:verify` and `:download`.
+         */
+        post: operations["staff_documents_:download_create"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -14116,7 +14877,7 @@ export interface paths {
         put?: never;
         /**
          * Verify or reject a staff document
-         * @description Top-level access for `DELETE /staff-documents/{id}` and `:verify`.
+         * @description Top-level access for `DELETE /staff-documents/{id}`, `:verify` and `:download`.
          */
         post: operations["staff_documents_:verify_create"];
         delete?: never;
@@ -14139,6 +14900,26 @@ export interface paths {
          * @description `POST /staff-exports` -> `202` + job.
          */
         post: operations["staff_exports_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/staff-exports/{id}:download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get a signed link to the file of your own finished job
+         * @description `POST /staff-exports/{job_id}:download`.
+         */
+        post: operations["staff_exports_:download_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -14418,15 +15199,35 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Top-level access for `PATCH /staff-qualifications/{id}` and `:verify`. */
+        /** @description Top-level access for `PATCH /staff-qualifications/{id}`, `:verify`, `:download`. */
         get: operations["staff_qualifications_retrieve"];
         put?: never;
         post?: never;
         delete?: never;
         options?: never;
         head?: never;
-        /** @description Top-level access for `PATCH /staff-qualifications/{id}` and `:verify`. */
+        /** @description Top-level access for `PATCH /staff-qualifications/{id}`, `:verify`, `:download`. */
         patch: operations["staff_qualifications_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/staff-qualifications/{id}:download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get a signed download URL for a staff qualification's certificate
+         * @description Top-level access for `PATCH /staff-qualifications/{id}`, `:verify`, `:download`.
+         */
+        post: operations["staff_qualifications_:download_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/staff-qualifications/{id}:verify": {
@@ -14440,7 +15241,7 @@ export interface paths {
         put?: never;
         /**
          * Verify or reject a staff qualification
-         * @description Top-level access for `PATCH /staff-qualifications/{id}` and `:verify`.
+         * @description Top-level access for `PATCH /staff-qualifications/{id}`, `:verify`, `:download`.
          */
         post: operations["staff_qualifications_:verify_create"];
         delete?: never;
@@ -15362,6 +16163,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/student-exports/{id}:download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get a signed link to the file of your own finished job
+         * @description `POST /student-exports/{job_id}:download`.
+         */
+        post: operations["student_exports_:download_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/student-guardians/{id}": {
         parameters: {
             query?: never;
@@ -15511,6 +16332,36 @@ export interface paths {
          *     dedicated `create_batch` handler below.
          */
         get: operations["student_promotions_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/student-promotions/{id}/execute-readiness": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What is unfinished before a batch executes
+         * @description `/student-promotions` — the batch resource (§16).
+         *
+         *     Every `{id}` on this prefix is a **batch id**. That was not true before: GET
+         *     and PATCH resolved a decision-row id while the colon-actions resolved a batch
+         *     id, so one path prefix carried two id spaces and a client could not tell
+         *     which it held. Decisions are now a sub-resource keyed by student, which is
+         *     also the shape §16 describes.
+         *
+         *     A batch has no table — it is aggregated from its rows (see
+         *     `PromotionBatchSerializer`), so this list is read-only and `create` is the
+         *     dedicated `create_batch` handler below.
+         */
+        get: operations["student_promotions_execute_readiness_retrieve"];
         put?: never;
         post?: never;
         delete?: never;
@@ -18176,6 +19027,14 @@ export interface components {
          * @enum {string}
          */
         AcademicSessionStatusEnum: "planned" | "active" | "closed" | "archived";
+        /** @description Input for a year-end step: ``:close`` here, and ``:execute`` on a promotion batch. */
+        AcknowledgeUnfinished: {
+            /**
+             * @description Continue although work is unfinished. Without it, unfinished work is a 422.
+             * @default false
+             */
+            acknowledge_unfinished: boolean;
+        };
         /**
          * @description * `active` - Active
          *     * `inactive` - Inactive
@@ -19827,6 +20686,21 @@ export interface components {
         /** @description A short-lived signed link to a card's PDF. */
         CardDownload: {
             download_url: string;
+        };
+        CatalogExport: {
+            /** @description Values by filter name; null is the same as not sent. */
+            filters?: {
+                [key: string]: string | null;
+            };
+            period?: components["schemas"]["ReportPeriod"] | null;
+            /**
+             * @description One of the report's own `formats`.
+             *
+             *     * `csv` - csv
+             *     * `xlsx` - xlsx
+             *     * `pdf` - pdf
+             */
+            format: components["schemas"]["FormatEnum"];
         };
         /**
          * @description * `csv` - csv
@@ -21679,7 +22553,7 @@ export interface components {
             /** @description What this file is for, e.g. 'student.photo', 'student.document'. */
             readonly purpose: string;
             readonly status: components["schemas"]["FileStatusEnum"];
-            readonly visibility: components["schemas"]["VisibilityEnum"];
+            readonly visibility: components["schemas"]["FileVisibilityEnum"];
             /** Format: date-time */
             readonly created_at: string;
             /** Format: date-time */
@@ -21699,6 +22573,12 @@ export interface components {
          * @enum {string}
          */
         FileStatusEnum: "pending" | "ready" | "quarantined";
+        /**
+         * @description * `private` - Private
+         *     * `public` - Public
+         * @enum {string}
+         */
+        FileVisibilityEnum: "private" | "public";
         /**
          * @description `GET/POST /reports/finance-summary` — §13's parameterised entry point.
          *
@@ -24441,13 +25321,19 @@ export interface components {
          *     * `academic_session` - Academic session and terms
          *     * `classes` - Classes and sections
          *     * `subjects` - Subjects
+         *     * `curriculum` - Curriculum
+         *     * `grading_scale` - Grading scale
+         *     * `periods` - Timetable periods
+         *     * `fee_heads` - Fee heads
          *     * `fee_structures` - Fee structures
+         *     * `leave_types` - Leave types
          *     * `staff_invites` - Staff invitations
          *     * `students` - Students
+         *     * `guardians` - Parents and guardians
          *     * `go_live` - Go live
          * @enum {string}
          */
-        OnboardingStepKeyEnum: "profile" | "campuses" | "academic_session" | "classes" | "subjects" | "fee_structures" | "staff_invites" | "students" | "go_live";
+        OnboardingStepKeyEnum: "profile" | "campuses" | "academic_session" | "classes" | "subjects" | "curriculum" | "grading_scale" | "periods" | "fee_heads" | "fee_structures" | "leave_types" | "staff_invites" | "students" | "guardians" | "go_live";
         /** @description Every value but `billed_tax` is net of tax. */
         OrderMatch: {
             lines: components["schemas"]["OrderMatchLine"][];
@@ -25449,6 +26335,16 @@ export interface components {
                 };
             };
         };
+        PaginatedPortalNoticeList: {
+            data?: components["schemas"]["PortalNotice"][];
+            meta?: {
+                pagination?: {
+                    next_cursor?: string | null;
+                    previous_cursor?: string | null;
+                    page_size?: number;
+                };
+            };
+        };
         PaginatedPromotionBatchList: {
             data?: components["schemas"]["PromotionBatch"][];
             meta?: {
@@ -25577,6 +26473,28 @@ export interface components {
                 };
             };
         };
+        PaginatedReportScheduleList: {
+            data?: components["schemas"]["ReportSchedule"][];
+            meta?: {
+                pagination?: {
+                    page?: number;
+                    page_size?: number;
+                    total_count?: number;
+                    total_pages?: number;
+                };
+            };
+        };
+        PaginatedReportScheduleRunList: {
+            data?: components["schemas"]["ReportScheduleRun"][];
+            meta?: {
+                pagination?: {
+                    page?: number;
+                    page_size?: number;
+                    total_count?: number;
+                    total_pages?: number;
+                };
+            };
+        };
         PaginatedResultList: {
             data?: components["schemas"]["Result"][];
             meta?: {
@@ -25600,6 +26518,17 @@ export interface components {
         };
         PaginatedRouteList: {
             data?: components["schemas"]["Route"][];
+            meta?: {
+                pagination?: {
+                    page?: number;
+                    page_size?: number;
+                    total_count?: number;
+                    total_pages?: number;
+                };
+            };
+        };
+        PaginatedSavedReportList: {
+            data?: components["schemas"]["SavedReport"][];
             meta?: {
                 pagination?: {
                     page?: number;
@@ -27716,6 +28645,14 @@ export interface components {
             /** Format: date-time */
             readonly updated_at?: string;
         };
+        /** @description The saved report cannot change: create another schedule instead. */
+        PatchedReportScheduleUpdate: {
+            frequency?: components["schemas"]["ReportScheduleFrequencyEnum"];
+            run_at?: components["schemas"]["ScheduleRunAt"];
+            format?: components["schemas"]["FormatEnum"];
+            /** @description Replaces every recipient. */
+            recipients?: components["schemas"]["ScheduleRecipients"];
+        };
         /** @description A record scope as a request states it: always named, with a campus only for `campus`. */
         PatchedRoleScope: {
             scope?: components["schemas"]["AssignableScopeEnum"];
@@ -27796,6 +28733,15 @@ export interface components {
             /** Format: date-time */
             readonly updated_at?: string;
         };
+        /** @description The report itself cannot change: save another one instead. */
+        PatchedSavedReportUpdate: {
+            name?: string;
+            /** @description Replaces the whole configuration. */
+            config?: components["schemas"]["ReportConfig"];
+            visibility?: components["schemas"]["ReportVisibilityEnum"];
+            /** Format: uuid */
+            shared_role_id?: string | null;
+        };
         /** @description An award whose `status` follows `SCHOLARSHIP_TRANSITIONS`. */
         PatchedScholarship: {
             /** Format: uuid */
@@ -27853,6 +28799,7 @@ export interface components {
             branding?: unknown;
             timezone?: string;
             locale?: string;
+            /** @description ISO 4217. Fixed (422) once the school has recorded amounts. */
             currency?: string;
         };
         PatchedSection: {
@@ -28168,7 +29115,10 @@ export interface components {
             /** Format: date-time */
             readonly updated_at?: string;
         };
-        /** @description `PATCH`: any subset. The service refuses a slug change after `:provision`. */
+        /**
+         * @description `PATCH`: any subset. The service refuses a slug change after `:provision`, and a currency
+         *     change once the school has recorded amounts.
+         */
         PatchedTenantUpdate: {
             name?: string;
             slug?: string;
@@ -28176,6 +29126,9 @@ export interface components {
             /** Format: email */
             contact_email?: string;
             contact_phone?: string;
+            timezone?: string;
+            /** @description ISO 4217. Fixed (422) once the school has recorded amounts. */
+            currency?: string;
         };
         PatchedTerm: {
             /** Format: uuid */
@@ -28653,7 +29606,7 @@ export interface components {
          *
          *     The staff shape also carries `audience_filter` (a custom audience's user ids),
          *     `approved_by`, `status` and `show_on_website`, none of which a recipient may read.
-         *     `acknowledged_at` is the caller's own, annotated by `NoticeViewSet.get_queryset`
+         *     `acknowledged_at` is the caller's own, annotated by `received_notices`
          *     so a page costs one query rather than one per row.
          */
         PortalNotice: {
@@ -28897,9 +29850,10 @@ export interface components {
          *     * `retained` - Retained
          *     * `promoted_on_trial` - Promoted on trial
          *     * `graduated` - Graduated
+         *     * `undecided` - Undecided
          * @enum {string}
          */
-        PromotionDecisionEnum: "promoted" | "retained" | "promoted_on_trial" | "graduated";
+        PromotionDecisionEnum: "promoted" | "retained" | "promoted_on_trial" | "graduated" | "undecided";
         /**
          * @description * `draft` - Draft
          *     * `pending_approval` - Pending approval
@@ -30014,6 +30968,22 @@ export interface components {
         ReplaceSections: {
             sections: components["schemas"]["SectionInput"][];
         };
+        ReportAnswer: {
+            resolved: components["schemas"]["ResolvedReport"] | null;
+            /** @description As `/reports/{key}:run` returns it; null when nothing ran. */
+            result: components["schemas"]["ReportRun"] | null;
+            /** @description Reports you can run, when AI could not choose one. */
+            suggestions: components["schemas"]["ReportKeyEnum"][];
+        };
+        ReportAnswerMeta: {
+            /**
+             * Format: uuid
+             * @description For POST /ai/requests/{id}:feedback; null when AI gave no answer.
+             */
+            ai_request_id: string | null;
+            /** @description True when most or all of the AI allowance is used. */
+            budget_warning: boolean;
+        };
         /**
          * @description `report_cards` — read, plus the two remark fields (§5.7).
          *
@@ -30068,17 +31038,313 @@ export interface components {
             published: number;
             published_ids: string[];
         };
+        ReportChart: {
+            kind: components["schemas"]["ReportChartKindEnum"];
+            x: components["schemas"]["ReportColumnKeyEnum"];
+            series: components["schemas"]["ReportColumnKeyEnum"][];
+        };
+        /**
+         * @description * `bar` - bar
+         *     * `line` - line
+         * @enum {string}
+         */
+        ReportChartKindEnum: "bar" | "line";
+        ReportColumn: {
+            key: components["schemas"]["ReportColumnKeyEnum"];
+            kind: components["schemas"]["ReportColumnKindEnum"];
+        };
+        /** @enum {string} */
+        ReportColumnKeyEnum: "absent" | "absent_days" | "academic_session" | "accepted" | "accession_no" | "account_type" | "actual" | "adjustment_days" | "admission_number" | "ageing_bucket" | "amount" | "applicant_name" | "application_no" | "applications" | "approvals" | "approved" | "approved_by" | "asset_tag" | "attendance_rate" | "authors" | "available_days" | "average_cost" | "average_late_minutes" | "average_lead_days" | "average_marks" | "average_percentage" | "average_score" | "average_uses" | "balance" | "bank_name" | "billed_value" | "book_category_name" | "book_title" | "bucket_0_30" | "bucket_31_60" | "bucket_61_90" | "bucket_90_plus" | "budgeted" | "campaign_name" | "campus" | "campus_name" | "canceled" | "capacity" | "carried_forward_days" | "category" | "category_code" | "category_name" | "certificate_type" | "check_in_time" | "check_out_time" | "class_name" | "closed_on" | "code" | "completed" | "completed_work" | "condition" | "conversion_rate" | "copies_held" | "cost" | "cost_per_km" | "count" | "counted_days" | "counted_quantity" | "current_level" | "date" | "date_from" | "date_to" | "day" | "day_part" | "days_count" | "days_late" | "days_out" | "days_out_of_service" | "days_waiting" | "decided_at" | "decision" | "decision_status" | "department" | "department_name" | "description" | "designation_name" | "difficulty" | "distance_km" | "documents_pending" | "documents_rejected" | "documents_verified" | "downtime_days" | "draft" | "due_on" | "employee_number" | "end_date" | "enquiries" | "enrolled" | "entered" | "entitled_days" | "exception" | "exempt" | "expected" | "expected_amount" | "expected_quantity" | "expense_category" | "expense_date" | "expense_no" | "failed" | "first_name" | "fitness_expiry" | "full_name" | "generated_count" | "gpa" | "grade" | "grant_type" | "granted_at" | "guardian_name" | "guardian_phone" | "guardians_with_access" | "highest_marks" | "highest_percentage" | "holder" | "holder_name" | "insurance_expiry" | "interview_score" | "interview_status" | "interviewed" | "interviewer_name" | "invoice_count" | "invoiced_amount" | "is_duplicate" | "is_paid" | "is_passing" | "issued_by" | "issued_count" | "issued_on" | "issues" | "item" | "jobs" | "last_lapsed_offer_expired_at" | "last_name" | "late_count" | "late_days" | "late_minutes" | "leads" | "leave_days" | "leave_type_name" | "leave_types" | "level_count" | "locale" | "locked" | "locked_at" | "loss_rate" | "lost" | "lowest_marks" | "lowest_percentage" | "make_model" | "marked_lost" | "marked_withdrawn" | "max_marks" | "max_percent" | "member_name" | "member_no" | "member_type" | "method" | "min_percent" | "minutes" | "missing" | "month" | "name" | "net" | "no_show" | "not_yet_due" | "notices_read" | "notices_sent" | "offer_expires_at" | "offers_lapsed_in_class" | "order_count" | "ordered_value" | "outcome" | "outstanding_value" | "over_billed_amount" | "overall_rate" | "overdrawn" | "overdue_follow_ups" | "owner_name" | "ownership" | "pass_marks" | "pass_rate" | "passed" | "pending_days" | "pending_fines" | "percentage" | "period_end" | "period_name" | "period_start" | "present_days" | "purchase_cost" | "purchase_date" | "quantity" | "questions" | "rank_in_class" | "rank_in_section" | "read_rate" | "reason" | "received_by" | "received_not_billed" | "received_value" | "recommended" | "registration_no" | "remarks" | "renewals_of_issued_loans" | "returns" | "revoked_by" | "revoked_on" | "route_name" | "routes" | "sat" | "scanned" | "scheduled" | "seat_fill_rate" | "seats" | "seats_filled" | "seats_free" | "seats_taken" | "seats_target" | "section_name" | "serial_number" | "session_name" | "shift" | "signed_in_last_30_days" | "signed_in_since_recorded" | "sku" | "staff_name" | "stage" | "start_date" | "state" | "status" | "student_name" | "students" | "subject_name" | "submitted" | "submitted_at" | "submitted_on" | "supplier" | "tax" | "tax_amount" | "template_code" | "template_name" | "title" | "total" | "total_credit" | "total_debit" | "total_early_departure_minutes" | "total_late_minutes" | "total_max_marks" | "total_obtained_marks" | "total_outstanding" | "total_uses" | "unbilled_amount" | "unit" | "unit_cost" | "unpaid_days" | "used_days" | "utilisation_percent" | "utilization_percent" | "value" | "value_type" | "variance" | "variance_value" | "vehicle_type" | "vendor_name" | "version" | "waitlist_position" | "waitlisted_at" | "waived_amount" | "withheld" | "working_days";
+        /**
+         * @description * `text` - text
+         *     * `date` - date
+         *     * `datetime` - datetime
+         *     * `integer` - integer
+         *     * `decimal` - decimal
+         *     * `money` - money
+         *     * `percent` - percent
+         *     * `boolean` - boolean
+         *     * `enum` - enum
+         *     * `user` - user
+         * @enum {string}
+         */
+        ReportColumnKindEnum: "text" | "date" | "datetime" | "integer" | "decimal" | "money" | "percent" | "boolean" | "enum" | "user";
+        ReportComparison: {
+            /** Format: date */
+            start_date: string;
+            /** Format: date */
+            end_date: string;
+            rows: {
+                [key: string]: unknown;
+            }[];
+            totals: {
+                [key: string]: unknown;
+            } | null;
+        };
+        /**
+         * @description * `previous_period` - previous_period
+         *     * `previous_year` - previous_year
+         * @enum {string}
+         */
+        ReportComparisonEnum: "previous_period" | "previous_year";
+        ReportConfig: {
+            /** @description Values by filter name; null is the same as not sent. */
+            filters?: {
+                [key: string]: string | null;
+            };
+            period?: components["schemas"]["ReportPeriod"] | null;
+            compare?: components["schemas"]["ReportComparisonEnum"] | null;
+        };
+        /** @description A report's filters, columns, formats and periods. */
+        ReportDefinition: {
+            key: components["schemas"]["ReportKeyEnum"];
+            title: string;
+            description: string;
+            period: components["schemas"]["ReportPeriodKindEnum"];
+            /** @description The longest date range, in days. */
+            max_days: number;
+            filters: components["schemas"]["ReportFilter"][];
+            columns: components["schemas"]["ReportColumn"][];
+            formats: components["schemas"]["FormatEnum"][];
+            chart: components["schemas"]["ReportChart"] | null;
+            /** @description Pairs the rows of two compared periods; null when it cannot compare. */
+            compare_on: components["schemas"]["ReportColumnKeyEnum"] | null;
+            /** @description The source module's keys that running it needs. */
+            readonly required_permissions: string[];
+            readonly can_export: boolean;
+        };
         /** @description `POST /routes/{id}:report-delay`. */
         ReportDelay: {
             shift: components["schemas"]["TripShiftEnum"];
             minutes: number;
             reason: components["schemas"]["RouteDelayReasonEnum"];
         };
+        ReportDelivery: {
+            /** Format: uuid */
+            readonly id: string;
+            report_key: components["schemas"]["ReportKeyEnum"];
+            report_name: string;
+            /** Format: date */
+            local_date: string;
+            /** @description The body to send to `/reports/{key}:run` to see the same report on screen. */
+            readonly config: components["schemas"]["ReportConfig"];
+            readonly status: components["schemas"]["ReportDeliveryStatusEnum"];
+            /** @description `ready` to download, `none` when it was sent without one, `expired` once it is past its retention, or `access_changed` when the recipient may no longer have what it holds. The last one closes only the file: `config` still opens the report on screen, as far as they can see it now. */
+            readonly file: components["schemas"]["ReportFileStateEnum"];
+            /** Format: date-time */
+            readonly delivered_at: string | null;
+        };
+        /**
+         * @description * `pending` - Pending
+         *     * `delivered` - Delivered
+         *     * `skipped` - Skipped
+         *     * `failed` - Failed
+         * @enum {string}
+         */
+        ReportDeliveryStatusEnum: "pending" | "delivered" | "skipped" | "failed";
         /** @description A report with no filters. */
         ReportExport: {
             /** @default csv */
             format: components["schemas"]["FormatEnum"];
         };
+        /** @enum {string} */
+        ReportFileStateEnum: "ready" | "none" | "expired" | "access_changed";
+        /** @description The choices of a ``reference`` filter come from `/reports/{key}/filter-options`. */
+        ReportFilter: {
+            name: string;
+            kind: components["schemas"]["ReportFilterKindEnum"];
+            required: boolean;
+            choices: string[];
+            /**
+             * Format: decimal
+             * @description The lowest value a `decimal` filter takes; null when it has no limit.
+             */
+            minimum: string | null;
+            /**
+             * Format: decimal
+             * @description The highest value a `decimal` filter takes; null when it has no limit.
+             */
+            maximum: string | null;
+            /** @description The most decimal places the filter takes; null when not set. */
+            decimal_places: number | null;
+        };
+        /**
+         * @description * `reference` - reference
+         *     * `enum` - enum
+         *     * `date` - date
+         *     * `decimal` - decimal
+         * @enum {string}
+         */
+        ReportFilterKindEnum: "reference" | "enum" | "date" | "decimal";
+        /** @enum {string} */
+        ReportKeyEnum: "admissions.application-register" | "admissions.campaign-performance" | "admissions.funnel" | "admissions.interview-outcomes" | "admissions.lead-pipeline" | "admissions.waitlist" | "attendance.class-summary" | "attendance.daily-register" | "attendance.defaulters" | "attendance.leave" | "attendance.staff-punctuality" | "attendance.student-late-arrivals" | "attendance.student-summary" | "certificates.issuance" | "certificates.pending-ageing" | "certificates.revocations" | "certificates.template-usage" | "engagement.parent-engagement" | "exams.grade-distribution" | "exams.marks-entry-status" | "exams.pass-fail-analysis" | "exams.question-bank-usage" | "exams.result-register" | "exams.subject-performance" | "fees.budget-variance" | "fees.collection-by-cashier" | "fees.collection-by-day" | "fees.collection-by-method" | "fees.expense-register" | "fees.grant-register" | "fees.income-vs-expense" | "fees.outstanding-aging" | "fees.trial-balance" | "hr.absence-by-week" | "hr.absence-calendar" | "hr.attendance-exceptions" | "hr.leave-balance" | "hr.leave-register" | "hr.lop" | "inventory.asset-register" | "inventory.audit-variance" | "inventory.maintenance-cost" | "inventory.procurement" | "inventory.procurement-spend" | "inventory.stock-consumption" | "inventory.stock-valuation" | "library.circulation" | "library.overdue" | "library.stock-audit" | "library.utilization" | "transport.billing-reconciliation" | "transport.fleet-register" | "transport.maintenance-cost" | "transport.route-utilization";
+        ReportOption: {
+            id: string;
+            label: string;
+        };
+        /** @description ``custom`` takes ``start_date`` and ``end_date``, or ``date`` for an as-of report. */
+        ReportPeriod: {
+            name: components["schemas"]["ReportPeriodNameEnum"];
+            /** Format: date */
+            start_date?: string;
+            /** Format: date */
+            end_date?: string;
+            /** Format: date */
+            date?: string;
+        };
+        /**
+         * @description * `range` - range
+         *     * `as_of` - as_of
+         *     * `none` - none
+         * @enum {string}
+         */
+        ReportPeriodKindEnum: "range" | "as_of" | "none";
+        /**
+         * @description * `today` - today
+         *     * `yesterday` - yesterday
+         *     * `last_7_days` - last_7_days
+         *     * `last_30_days` - last_30_days
+         *     * `this_month` - this_month
+         *     * `last_month` - last_month
+         *     * `this_term` - this_term
+         *     * `last_term` - last_term
+         *     * `this_session` - this_session
+         *     * `custom` - custom
+         * @enum {string}
+         */
+        ReportPeriodNameEnum: "today" | "yesterday" | "last_7_days" | "last_30_days" | "this_month" | "last_month" | "this_term" | "last_term" | "this_session" | "custom";
+        ReportQuestion: {
+            /** @description What you want to know, in everyday words. */
+            question: string;
+        };
+        ReportQuestionResponse: {
+            data: components["schemas"]["ReportAnswer"];
+            meta: components["schemas"]["ReportAnswerMeta"];
+        };
+        /**
+         * @description * `module_off` - The report's module is turned off.
+         *     * `report_unavailable` - The report is no longer available.
+         *     * `filters_invalid` - A filter or period of the report can no longer be used.
+         *     * `error` - An unexpected error stopped it.
+         *     * `no_recipients` - Nobody is left to send it to.
+         *     * `too_many_recipients` - It has more recipients than a schedule may have.
+         *     * `no_matching_term` - The school calendar has no term for its period.
+         *     * `delivery_failed` - It could not be made for one or more recipients.
+         *     * `nobody_received` - It was sent to none of its recipients.
+         *     * `no_access` - The recipient may not see the report.
+         *     * `filter_out_of_reach` - The recipient cannot reach one of its filters.
+         *     * `schedule_deleted` - The schedule was deleted before it was sent.
+         *     * `school_suspended` - The school was suspended.
+         *     * `pdf_too_large` - The report has too many rows for a PDF.
+         *     * `timed_out` - The file took too long to make.
+         *     * `worker_lost` - Making the file was interrupted each time.
+         *     * `too_late` - It could not be sent in time.
+         * @enum {string}
+         */
+        ReportResultReasonEnum: "module_off" | "report_unavailable" | "filters_invalid" | "error" | "no_recipients" | "too_many_recipients" | "no_matching_term" | "delivery_failed" | "nobody_received" | "no_access" | "filter_out_of_reach" | "schedule_deleted" | "school_suspended" | "pdf_too_large" | "timed_out" | "worker_lost" | "too_late";
+        /** @description Each row is keyed by column key. Totals are null when the run was ``truncated``. */
+        ReportRun: {
+            columns: components["schemas"]["ReportColumn"][];
+            rows: {
+                [key: string]: unknown;
+            }[];
+            totals: {
+                [key: string]: unknown;
+            } | null;
+            /** @description What was applied, with the resolved dates of the period. */
+            filters: {
+                [key: string]: unknown;
+            };
+            comparison: components["schemas"]["ReportComparison"] | null;
+            truncated: boolean;
+        };
+        ReportSchedule: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: uuid */
+            saved_report_id: string;
+            saved_report_name: string;
+            report_key: components["schemas"]["ReportKeyEnum"];
+            readonly frequency: components["schemas"]["ReportScheduleFrequencyEnum"];
+            run_at: components["schemas"]["ScheduleRunAt"];
+            /** @description The school's timezone when next_run_at was worked out. */
+            readonly timezone: string;
+            format: components["schemas"]["FormatEnum"];
+            readonly recipient_users: components["schemas"]["ScheduleRecipientName"][];
+            readonly recipient_roles: components["schemas"]["ScheduleRecipientName"][];
+            readonly is_active: boolean;
+            paused_reason: components["schemas"]["ReportSchedulePausedReasonEnum"] | null;
+            /** Format: date-time */
+            readonly next_run_at: string | null;
+            /** Format: date-time */
+            readonly last_run_at: string | null;
+            last_run_status: components["schemas"]["ReportScheduleRunStatusEnum"] | null;
+            readonly owner_name: string | null;
+            /** @description Only the owner can change, resume or delete it. */
+            readonly is_own: boolean;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+        };
+        ReportScheduleCreate: {
+            /** Format: uuid */
+            saved_report_id: string;
+            frequency: components["schemas"]["ReportScheduleFrequencyEnum"];
+            run_at: components["schemas"]["ScheduleRunAt"];
+            format: components["schemas"]["FormatEnum"];
+            recipients: components["schemas"]["ScheduleRecipients"];
+        };
+        ReportScheduleDelivery: {
+            /** Format: uuid */
+            readonly user_id: string;
+            readonly user_name: string | null;
+            readonly status: components["schemas"]["ReportDeliveryStatusEnum"];
+            reason: components["schemas"]["ReportResultReasonEnum"] | null;
+            /** Format: date-time */
+            readonly delivered_at: string | null;
+        };
+        /**
+         * @description * `daily` - Every day
+         *     * `weekly` - Every week
+         *     * `monthly` - Every month
+         *     * `term_end` - On the last day of each term
+         * @enum {string}
+         */
+        ReportScheduleFrequencyEnum: "daily" | "weekly" | "monthly" | "term_end";
+        /**
+         * @description * `by_user` - Paused by a person
+         *     * `owner_inactive` - The owner's account is not active
+         *     * `owner_lost_access` - The owner may no longer export the report
+         * @enum {string}
+         */
+        ReportSchedulePausedReasonEnum: "by_user" | "owner_inactive" | "owner_lost_access";
+        ReportScheduleRun: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: date-time */
+            readonly scheduled_for: string;
+            /** Format: date */
+            readonly local_date: string;
+            readonly status: components["schemas"]["ReportScheduleRunStatusEnum"];
+            reason: components["schemas"]["ReportResultReasonEnum"] | null;
+            deliveries: components["schemas"]["ReportScheduleDelivery"][];
+        };
+        /**
+         * @description * `running` - Running
+         *     * `succeeded` - Succeeded
+         *     * `failed` - Failed
+         *     * `skipped` - Skipped
+         * @enum {string}
+         */
+        ReportScheduleRunStatusEnum: "running" | "succeeded" | "failed" | "skipped";
+        /**
+         * @description * `private` - Only the owner
+         *     * `role` - Everyone with one role
+         *     * `tenant` - All staff of the school
+         * @enum {string}
+         */
+        ReportVisibilityEnum: "private" | "role" | "tenant";
         /** @description ⚿ `POST /refunds` — §7.3 step one. */
         RequestRefund: {
             /** Format: uuid */
@@ -30105,6 +31371,17 @@ export interface components {
         ResolveGatewayIssue: {
             action: components["schemas"]["GatewayIssueActionEnum"];
             note?: string | null;
+        };
+        /** @description What AI chose, in the shape `/reports/{key}:run` takes. */
+        ResolvedReport: {
+            report_key: components["schemas"]["ReportKeyEnum"];
+            /** @description Values by filter name; null is a filter you still have to fill in. */
+            filters: {
+                [key: string]: string | null;
+            };
+            /** @description Null when the report has none, or you still have to choose it. */
+            period: components["schemas"]["ReportPeriod"] | null;
+            compare: components["schemas"]["ReportComparisonEnum"] | null;
         };
         /**
          * @description `results` — read-only on the wire (§16 declares a `GET` and no writes).
@@ -30434,6 +31711,37 @@ export interface components {
             /** @default true */
             is_active: boolean;
         };
+        SavedReport: {
+            /** Format: uuid */
+            readonly id: string;
+            readonly name: string;
+            report_key: components["schemas"]["ReportKeyEnum"];
+            config: components["schemas"]["ReportConfig"];
+            readonly visibility: components["schemas"]["ReportVisibilityEnum"];
+            /** Format: uuid */
+            shared_role_id: string | null;
+            readonly shared_role_name: string | null;
+            readonly owner_name: string | null;
+            /** @description Only the owner can change, delete or schedule it. */
+            readonly is_own: boolean;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+        };
+        SavedReportCopy: {
+            /** @description Default: the same name, numbered when you already have it. */
+            name?: string;
+        };
+        SavedReportCreate: {
+            name: string;
+            report_key: components["schemas"]["ReportKeyEnum"];
+            config: components["schemas"]["ReportConfig"];
+            /** @default private */
+            visibility: components["schemas"]["ReportVisibilityEnum"];
+            /** Format: uuid */
+            shared_role_id?: string | null;
+        };
         ScanCopy: {
             /** @description A barcode or an accession number, in any case. */
             code: string;
@@ -30452,6 +31760,27 @@ export interface components {
             mode: components["schemas"]["ModeEnum"];
             /** @default  */
             location: string;
+        };
+        ScheduleRecipientName: {
+            /** Format: uuid */
+            id: string;
+            name: string | null;
+        };
+        ScheduleRecipientOptions: {
+            users: components["schemas"]["ReportOption"][];
+            roles: components["schemas"]["ReportOption"][];
+        };
+        ScheduleRecipients: {
+            user_ids?: string[];
+            role_ids?: string[];
+        };
+        /** @description The school's local time. `weekly` also needs ``weekday``, and `monthly` ``day``. */
+        ScheduleRunAt: {
+            time: string;
+            /** @description 0 is Monday. */
+            weekday?: number | null;
+            /** @description A month without this day uses its last day. */
+            day?: number | null;
         };
         /** @description An award whose `status` follows `SCHOLARSHIP_TRANSITIONS`. */
         Scholarship: {
@@ -32714,6 +34043,10 @@ export interface components {
              */
             contact_email: string;
             contact_phone?: string;
+            /** @description IANA name. Asked for: no country is assumed. */
+            timezone: string;
+            /** @description ISO 4217. Fixed once the school has recorded amounts. */
+            currency: string;
         };
         TenantFeatureOverride: {
             /** Format: uuid */
@@ -32872,6 +34205,53 @@ export interface components {
          * @enum {string}
          */
         ThreadTypeEnum: "guardian_school" | "internal" | "group";
+        Tile: {
+            key: components["schemas"]["TileKeyEnum"];
+            title: string;
+            /** @description The report the tile opens. */
+            report_key: components["schemas"]["ReportKeyEnum"];
+            /**
+             * @description The period to open it with; null when no period matches the figure.
+             *
+             *     * `today` - today
+             *     * `yesterday` - yesterday
+             *     * `last_7_days` - last_7_days
+             *     * `last_30_days` - last_30_days
+             *     * `this_month` - this_month
+             *     * `last_month` - last_month
+             *     * `this_term` - this_term
+             *     * `last_term` - last_term
+             *     * `this_session` - this_session
+             *     * `custom` - custom
+             */
+            report_period: components["schemas"]["ReportPeriodNameEnum"] | null;
+        };
+        TileFigure: {
+            key: components["schemas"]["TileFigureKeyEnum"];
+            kind: components["schemas"]["TileFigureKindEnum"];
+            /** @description A decimal number; null when there is nothing to measure yet. */
+            value: string | null;
+        };
+        /** @enum {string} */
+        TileFigureKeyEnum: "absence_rate" | "low_stock_items" | "maintenance_jobs_due" | "open_applications" | "overdue_loans" | "pending_documents" | "staff_on_leave" | "total" | "total_outstanding" | "unmarked_registers";
+        /**
+         * @description * `integer` - integer
+         *     * `money` - money
+         *     * `percent` - percent
+         * @enum {string}
+         */
+        TileFigureKindEnum: "integer" | "money" | "percent";
+        /** @enum {string} */
+        TileKeyEnum: "admissions.open-applications" | "attendance.today" | "certificates.pending" | "fees.collected-this-month" | "fees.outstanding" | "hr.on-leave-today" | "inventory.low-stock" | "library.overdue" | "transport.maintenance-due";
+        TileReading: {
+            key: components["schemas"]["TileKeyEnum"];
+            /**
+             * Format: date
+             * @description The school's date when the figures were read.
+             */
+            as_of: string;
+            figures: components["schemas"]["TileFigure"][];
+        };
         /**
          * @description One finding of the conflict engine (§6): what `slots.conflicts.detect_conflicts`
          *     returns, typed so the client reads `:validate`, `:publish` and every slot write's
@@ -33246,6 +34626,25 @@ export interface components {
          * @enum {string}
          */
         TripShiftEnum: "morning" | "afternoon";
+        /**
+         * @description * `session_not_ended` - The session has not ended
+         *     * `unpublished_results` - Exams with unpublished results
+         *     * `pending_promotions` - Promotion batches not executed
+         *     * `students_not_promoted` - Students still enrolled in the session
+         * @enum {string}
+         */
+        UnfinishedCodeEnum: "session_not_ended" | "unpublished_results" | "pending_promotions" | "students_not_promoted";
+        UnfinishedWork: {
+            code: components["schemas"]["UnfinishedCodeEnum"];
+            count: number;
+            /** @description The first few exams or classes; `count` is the total. */
+            names: string[];
+            /**
+             * Format: date
+             * @description The session's last day, for `session_not_ended` only.
+             */
+            ends_on: string | null;
+        };
         UnreadCount: {
             unread: number;
         };
@@ -33489,12 +34888,6 @@ export interface components {
         VerifyRequest: {
             decision: components["schemas"]["DocumentVerificationDecisionEnum"];
         };
-        /**
-         * @description * `private` - Private
-         *     * `public` - Public
-         * @enum {string}
-         */
-        VisibilityEnum: "private" | "public";
         VoucherCollectionImport: {
             /** Format: uuid */
             readonly id: string;
@@ -33656,6 +35049,10 @@ export interface components {
             /** Format: date */
             year_end: string;
         };
+        /** @description What is unfinished before a year-end step. Empty means it needs no acknowledgement. */
+        YearEndReadiness: {
+            unfinished: components["schemas"]["UnfinishedWork"][];
+        };
     };
     responses: never;
     parameters: never;
@@ -33804,6 +35201,27 @@ export interface operations {
             };
         };
     };
+    academic_sessions_close_readiness_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["YearEndReadiness"];
+                };
+            };
+        };
+    };
     "academic_sessions_:activate_create": {
         parameters: {
             query?: never;
@@ -33868,7 +35286,13 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AcknowledgeUnfinished"];
+                "application/x-www-form-urlencoded": components["schemas"]["AcknowledgeUnfinished"];
+                "multipart/form-data": components["schemas"]["AcknowledgeUnfinished"];
+            };
+        };
         responses: {
             200: {
                 headers: {
@@ -33880,6 +35304,13 @@ export interface operations {
             };
             /** @description Not active */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unfinished work that was not acknowledged */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -35904,6 +37335,34 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["AttendanceCorrection"];
                 };
+            };
+        };
+    };
+    "attendance_report_exports_:download_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttachmentDownload"];
+                };
+            };
+            /** @description conflict: the job has not succeeded. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -38335,6 +39794,46 @@ export interface operations {
             };
         };
     };
+    dashboards_home_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Tile"][];
+                };
+            };
+        };
+    };
+    dashboards_home_tile_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TileReading"];
+                };
+            };
+        };
+    };
     delivery_logs_list: {
         parameters: {
             query?: {
@@ -38574,6 +40073,7 @@ export interface operations {
     designations_list: {
         parameters: {
             query?: {
+                is_active?: boolean;
                 /** @description Which field to use when ordering the results. */
                 ordering?: string;
                 /** @description A page number within the paginated result set. */
@@ -39393,6 +40893,34 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Enquiry"];
                 };
+            };
+        };
+    };
+    "exam_report_exports_:download_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttachmentDownload"];
+                };
+            };
+            /** @description conflict: the job has not succeeded. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -42853,6 +44381,34 @@ export interface operations {
             };
         };
     };
+    "hr_report_exports_:download_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttachmentDownload"];
+                };
+            };
+            /** @description conflict: the job has not succeeded. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     hr_reports_retrieve: {
         parameters: {
             query?: {
@@ -42992,6 +44548,34 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HrSettings"];
                 };
+            };
+        };
+    };
+    "id_card_batches_:download_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttachmentDownload"];
+                };
+            };
+            /** @description conflict: the job has not succeeded. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -46569,6 +48153,58 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PaginatedMyCertificateOptionList"];
+                };
+            };
+        };
+    };
+    my_notices_list: {
+        parameters: {
+            query?: {
+                /** @description The pagination cursor value. */
+                cursor?: string;
+                notice_type?: string;
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                requires_acknowledgment?: boolean;
+                /** @description A search term. */
+                search?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedPortalNoticeList"];
+                };
+            };
+        };
+    };
+    my_notices_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this notice. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalNotice"];
                 };
             };
         };
@@ -50999,6 +52635,34 @@ export interface operations {
             };
         };
     };
+    "question_papers_:download_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttachmentDownload"];
+                };
+            };
+            /** @description conflict: the job has not succeeded. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     receipts_list: {
         parameters: {
             query?: {
@@ -51349,6 +53013,467 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    report_deliveries_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                delivery_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportDelivery"];
+                };
+            };
+        };
+    };
+    report_deliveries_download: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                delivery_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttachmentDownload"];
+                };
+            };
+            /** @description report_access_changed: what you can see is not what the file was made with. permission_denied or module_disabled: you may not export this report now. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not sent to you, or its file is gone. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description conflict: it was sent without a file. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    report_exports_download: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttachmentDownload"];
+                };
+            };
+            /** @description Not an export of yours, or its file is gone. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description conflict: the job has not succeeded. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    report_schedules_list: {
+        parameters: {
+            query?: {
+                is_active?: boolean;
+                /** @description true: only your own. false: only other people's. */
+                mine?: boolean;
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                saved_report_id?: string;
+                /** @description A search term. */
+                search?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedReportScheduleList"];
+                };
+            };
+        };
+    };
+    report_schedules_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportScheduleCreate"];
+                "application/x-www-form-urlencoded": components["schemas"]["ReportScheduleCreate"];
+                "multipart/form-data": components["schemas"]["ReportScheduleCreate"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportSchedule"];
+                };
+            };
+            /** @description schedule_limit_reached: the school has its most active schedules. conflict: the schedule is not in the state this needs. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    report_schedules_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this report schedule. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportSchedule"];
+                };
+            };
+        };
+    };
+    report_schedules_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this report schedule. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    report_schedules_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this report schedule. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedReportScheduleUpdate"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedReportScheduleUpdate"];
+                "multipart/form-data": components["schemas"]["PatchedReportScheduleUpdate"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportSchedule"];
+                };
+            };
+        };
+    };
+    report_schedules_runs_list: {
+        parameters: {
+            query?: {
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedReportScheduleRunList"];
+                };
+            };
+        };
+    };
+    "report_schedules_:pause_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportSchedule"];
+                };
+            };
+            /** @description schedule_limit_reached: the school has its most active schedules. conflict: the schedule is not in the state this needs. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "report_schedules_:resume_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportSchedule"];
+                };
+            };
+            /** @description schedule_limit_reached: the school has its most active schedules. conflict: the schedule is not in the state this needs. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    report_schedules_recipient_options_retrieve: {
+        parameters: {
+            query?: {
+                search?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduleRecipientOptions"];
+                };
+            };
+        };
+    };
+    reports_catalog_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportDefinition"][];
+                };
+            };
+        };
+    };
+    reports_catalog_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportDefinition"];
+                };
+            };
+        };
+    };
+    reports_catalog_filter_options: {
+        parameters: {
+            query: {
+                filter: string;
+                /** @description Return only the choice with this id, or an empty list. Not with `search`. */
+                id?: string;
+                search?: string;
+            };
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportOption"][];
+                };
+            };
+        };
+    };
+    reports_catalog_export: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A retry with the same key and body within 24 hours returns the first job. The same key with another report or body is refused with 422. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CatalogExport"];
+            };
+        };
+        responses: {
+            /** @description A job resource; poll GET /jobs/{id}. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description too_many_exports: you or your school have too many being made. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    reports_catalog_run: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ReportConfig"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportRun"];
+                };
             };
         };
     };
@@ -52025,6 +54150,29 @@ export interface operations {
             };
         };
     };
+    reports_query: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportQuestion"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportQuestionResponse"];
+                };
+            };
+        };
+    };
     results_list: {
         parameters: {
             query?: {
@@ -52625,6 +54773,248 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RouteStop"][];
+                };
+            };
+        };
+    };
+    saved_reports_list: {
+        parameters: {
+            query?: {
+                /** @description true: only your own. false: only other people's. */
+                mine?: boolean;
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                report_key?: string;
+                /** @description A search term. */
+                search?: string;
+                /**
+                 * @description * `private` - Only the owner
+                 *     * `role` - Everyone with one role
+                 *     * `tenant` - All staff of the school
+                 */
+                visibility?: "private" | "role" | "tenant";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedSavedReportList"];
+                };
+            };
+        };
+    };
+    saved_reports_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SavedReportCreate"];
+                "application/x-www-form-urlencoded": components["schemas"]["SavedReportCreate"];
+                "multipart/form-data": components["schemas"]["SavedReportCreate"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedReport"];
+                };
+            };
+            /** @description permission_denied or module_disabled: you may not run this report now. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    saved_reports_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this saved report. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedReport"];
+                };
+            };
+            /** @description permission_denied or module_disabled: you may not run this report now. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    saved_reports_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this saved report. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description conflict: a schedule sends it. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    saved_reports_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this saved report. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedSavedReportUpdate"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedSavedReportUpdate"];
+                "multipart/form-data": components["schemas"]["PatchedSavedReportUpdate"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedReport"];
+                };
+            };
+            /** @description permission_denied or module_disabled: you may not run this report now. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "saved_reports_:copy_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["SavedReportCopy"];
+                "application/x-www-form-urlencoded": components["schemas"]["SavedReportCopy"];
+                "multipart/form-data": components["schemas"]["SavedReportCopy"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedReport"];
+                };
+            };
+            /** @description permission_denied or module_disabled: you may not run this report now. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "saved_reports_:run_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportRun"];
+                };
+            };
+            /** @description permission_denied or module_disabled: you may not run this report now. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    saved_reports_role_options_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportOption"][];
                 };
             };
         };
@@ -53452,6 +55842,27 @@ export interface operations {
             };
         };
     };
+    "staff_documents_:download_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttachmentDownload"];
+                };
+            };
+        };
+    };
     "staff_documents_:verify_create": {
         parameters: {
             query?: never;
@@ -53497,6 +55908,34 @@ export interface operations {
         responses: {
             /** @description {'data': {'job_id': str, 'status': 'queued'}} */
             202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "staff_exports_:download_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttachmentDownload"];
+                };
+            };
+            /** @description conflict: the job has not succeeded. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -53897,6 +56336,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StaffQualification"];
+                };
+            };
+        };
+    };
+    "staff_qualifications_:download_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttachmentDownload"];
                 };
             };
         };
@@ -55615,6 +58075,34 @@ export interface operations {
             };
         };
     };
+    "student_exports_:download_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttachmentDownload"];
+                };
+            };
+            /** @description conflict: the job has not succeeded. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     student_guardians_retrieve: {
         parameters: {
             query?: never;
@@ -55731,8 +58219,9 @@ export interface operations {
                  *     * `retained` - Retained
                  *     * `promoted_on_trial` - Promoted on trial
                  *     * `graduated` - Graduated
+                 *     * `undecided` - Undecided
                  */
-                decision?: "graduated" | "promoted" | "promoted_on_trial" | "retained";
+                decision?: "graduated" | "promoted" | "promoted_on_trial" | "retained" | "undecided";
                 from_academic_session_id?: string;
                 from_class_id?: string;
                 /** @description Which field to use when ordering the results. */
@@ -55844,6 +58333,27 @@ export interface operations {
             };
         };
     };
+    student_promotions_execute_readiness_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["YearEndReadiness"];
+                };
+            };
+        };
+    };
     "student_promotions_:approve_create": {
         parameters: {
             query?: never;
@@ -55874,10 +58384,23 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AcknowledgeUnfinished"];
+                "application/x-www-form-urlencoded": components["schemas"]["AcknowledgeUnfinished"];
+                "multipart/form-data": components["schemas"]["AcknowledgeUnfinished"];
+            };
+        };
         responses: {
             /** @description {'data': {'job_id': str, 'status': 'queued'}}. Poll GET /jobs/{id}; the per-student execution report is the finished job's `result`. */
             202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unfinished work that was not acknowledged */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -56414,6 +58937,13 @@ export interface operations {
         responses: {
             /** @description No response body */
             204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description conflict: another module still has a claim on this student, such as an unreturned library book. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

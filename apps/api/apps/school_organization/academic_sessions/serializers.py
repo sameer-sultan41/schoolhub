@@ -13,6 +13,7 @@ from apps.school_organization.academic_sessions.services.validate import (
 )
 from apps.school_organization.models import AcademicSession
 from apps.school_organization.serializer_helpers import READ_ONLY_FIELDS
+from apps.school_organization.session_readiness import UnfinishedCode
 
 
 class AcademicSessionSerializer(serializers.ModelSerializer):
@@ -51,3 +52,30 @@ class SessionCloneSerializer(serializers.Serializer):
     name = serializers.CharField(max_length=50)
     start_date = serializers.DateField()
     end_date = serializers.DateField()
+
+
+class AcknowledgeUnfinishedSerializer(serializers.Serializer):
+    """Input for a year-end step: ``:close`` here, and ``:execute`` on a promotion batch."""
+
+    acknowledge_unfinished = serializers.BooleanField(
+        default=False,
+        help_text="Continue although work is unfinished. Without it, unfinished work is a 422.",
+    )
+
+
+class UnfinishedWorkSerializer(serializers.Serializer):
+    code = serializers.ChoiceField(choices=UnfinishedCode.choices)
+    count = serializers.IntegerField()
+    names = serializers.ListField(
+        child=serializers.CharField(),
+        help_text="The first few exams or classes; `count` is the total.",
+    )
+    ends_on = serializers.DateField(
+        allow_null=True, help_text="The session's last day, for `session_not_ended` only."
+    )
+
+
+class YearEndReadinessSerializer(serializers.Serializer):
+    """What is unfinished before a year-end step. Empty means it needs no acknowledgement."""
+
+    unfinished = UnfinishedWorkSerializer(many=True)

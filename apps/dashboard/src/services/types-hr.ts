@@ -59,3 +59,9 @@ export type {
   StaffHistoryReportRow,
 } from "./modules/staff-history";
 export type { AssignableRole, StaffRole } from "./modules/staff-roles";
+export type {
+  DesignationInput,
+  DesignationPageQuery,
+  DesignationRecord,
+} from "./modules/designations";
+export type { DesignationOption } from "./modules/dashboard";

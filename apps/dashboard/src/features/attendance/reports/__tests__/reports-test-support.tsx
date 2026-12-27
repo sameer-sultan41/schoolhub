@@ -24,7 +24,7 @@ export { pick, rowOf, urlParam } from "@/test-fixtures/list-screen";
 export const runReport = mocked(Services.attendanceReports.runReport);
 export const exportReport = mocked(Services.attendanceReports.exportReport);
 export const fetchJob = mocked(Services.jobs.fetchJob);
-export const fetchFileDownloadUrl = mocked(Services.jobs.fetchFileDownloadUrl);
+export const fetchExportUrl = mocked(Services.attendanceReports.fetchExportUrl);
 export const fetchCampusPeriods = mocked(Services.periods.fetchCampusPeriods);
 
 export const VIEW: PermissionKey = "attendance.report.view";

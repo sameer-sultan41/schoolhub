@@ -1,26 +1,14 @@
 "use client";
 
-import { useId, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
-import {
-  Alert,
-  AlertDescription,
-  Button,
-  Card,
-  CardContent,
-  EmptyState,
-  Input,
-  Label,
-} from "@schoolhub/ui";
-import { SearchX, Sparkles } from "lucide-react";
+import { Alert, AlertDescription, Card, CardContent, EmptyState } from "@schoolhub/ui";
+import { SearchX } from "lucide-react";
 
 import { AiGeneratedBadge } from "@/components/ai-generated-badge";
-import { useSubmitGuard } from "@/hooks/use-submit-guard";
-import { MODULE_DISABLED_CODE } from "@/lib/constants";
-import { foldUnknownFieldErrors, NON_FIELD, resolveErrorMessage } from "@/lib/error-message";
+import { AskForm } from "@/components/ask-form";
 import { queryKeys } from "@/lib/query-client";
-import { ApiError, Services, type BookTitleAskResult } from "@/services";
+import { Services, type BookTitleAskResult } from "@/services";
 import {
   TITLE_QUESTION_MAX,
   TITLES_RESOURCE,
@@ -40,12 +28,7 @@ export interface AskPanelProps {
  * first matching titles. The question stays out of the URL, since it may hold a name. */
 export function AskPanel({ categoryPaths, removedIds, onOpen }: AskPanelProps) {
   const t = useTranslations("library.ask");
-  const tErrors = useTranslations("errors");
-  const inputId = useId();
-  const hintId = useId();
-  const [question, setQuestion] = useState("");
   const queryClient = useQueryClient();
-  const { guard } = useSubmitGuard();
 
   const ask = useMutation({
     mutationFn: Services.bookTitles.askTitles,
@@ -59,25 +42,9 @@ export function AskPanel({ categoryPaths, removedIds, onOpen }: AskPanelProps) {
       }
     },
   });
-  const asked = question.trim();
-  const isDisabled = ask.error instanceof ApiError && ask.error.code === MODULE_DISABLED_CODE;
   const answer = ask.data;
   const results = (answer?.results ?? []).filter((title) => !removedIds.has(title.id));
   const total = answer ? answer.totalCount - (answer.results.length - results.length) : 0;
-
-  function submit() {
-    if (asked === "") return;
-    void guard(
-      () =>
-        new Promise<void>((resolve) => {
-          ask.mutate(asked, {
-            onSettled: () => {
-              resolve();
-            },
-          });
-        }),
-    );
-  }
 
   function status() {
     if (ask.isPending) return t("searching");
@@ -90,50 +57,22 @@ export function AskPanel({ categoryPaths, removedIds, onOpen }: AskPanelProps) {
   return (
     <Card>
       <CardContent className="space-y-4">
-        <form
-          noValidate
-          className="flex flex-col gap-2"
-          onSubmit={(event) => {
-            event.preventDefault();
-            submit();
+        <AskForm
+          texts={{
+            label: t("label"),
+            placeholder: t("placeholder"),
+            hint: t("namesHint"),
+            submit: t("submit"),
+            failed: t("failed"),
+            whenDisabled: t("searchStillWorks"),
           }}
-        >
-          <Label htmlFor={inputId}>{t("label")}</Label>
-          <div className="flex flex-wrap gap-2.5">
-            <Input
-              id={inputId}
-              dir="auto"
-              className="min-w-48 flex-1"
-              value={question}
-              maxLength={TITLE_QUESTION_MAX}
-              placeholder={t("placeholder")}
-              aria-describedby={hintId}
-              onChange={(event) => {
-                setQuestion(event.target.value);
-              }}
-            />
-            <Button type="submit" disabled={asked === "" || ask.isPending}>
-              <Sparkles aria-hidden="true" />
-              {t("submit")}
-            </Button>
-          </div>
-          <p id={hintId} className="text-sm text-muted-foreground">
-            {t("namesHint")}
-          </p>
-        </form>
-        {ask.isError && (
-          <Alert variant="destructive">
-            <AlertDescription>
-              {resolveErrorMessage(
-                foldUnknownFieldErrors(ask.error),
-                tErrors,
-                t("failed"),
-                NON_FIELD,
-              )}
-              {isDisabled && <p>{t("searchStillWorks")}</p>}
-            </AlertDescription>
-          </Alert>
-        )}
+          maxLength={TITLE_QUESTION_MAX}
+          isPending={ask.isPending}
+          error={ask.error}
+          onAsk={(question, onSettled) => {
+            ask.mutate(question, { onSettled });
+          }}
+        />
         {answer && <AskNotices answer={answer} />}
         {answer && (
           <div className="flex flex-wrap items-center gap-2.5">

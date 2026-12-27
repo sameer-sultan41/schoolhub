@@ -66,6 +66,7 @@ CREATEROLE
 criticals
 cutover
 dataloaders
+dataviz
 datname
 dblink
 dbname
@@ -171,6 +172,7 @@ navigations
 navs
 negotiables
 networkidle
+NFKD
 NOBYPASSRLS
 NOCREATEDB
 NOCREATEROLE
@@ -476,4 +478,6 @@ libfine
 austen
 recased
 tenantsettings
+nuuk
+dorny
 sheetnames

@@ -2,7 +2,6 @@ import { act, screen, waitFor, within } from "@testing-library/react";
 
 import {
   HR_CAMPUS_ID,
-  HR_FILE_ID,
   HR_JOB_ID,
   hrAnomalies,
   hrSummary,
@@ -13,7 +12,7 @@ import {
   asUser,
   EXPORT,
   exportHrReport,
-  fetchFileDownloadUrl,
+  fetchExportUrl,
   fetchHrAnomalies,
   fetchJob,
   hrReportJob,
@@ -74,7 +73,7 @@ describe("HrReportsScreen", () => {
     exportHrReport.mockResolvedValue({ jobId: HR_JOB_ID });
     fetchJob.mockResolvedValueOnce(hrReportJob("running"));
     fetchJob.mockResolvedValue(hrReportJob("succeeded"));
-    fetchFileDownloadUrl.mockResolvedValue("https://storage.test/hr-leave-register.xlsx");
+    fetchExportUrl.mockResolvedValue("https://storage.test/hr-leave-register.xlsx");
     const clickSpy = jest.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
     const user = await renderHrReports();
 
@@ -93,12 +92,12 @@ describe("HrReportsScreen", () => {
     await waitFor(() => {
       expect(fetchJob).toHaveBeenCalledWith(HR_JOB_ID);
     });
-    expect(fetchFileDownloadUrl).not.toHaveBeenCalled();
+    expect(fetchExportUrl).not.toHaveBeenCalled();
     await act(async () => {
       await jest.advanceTimersByTimeAsync(2000);
     });
     await waitFor(() => {
-      expect(fetchFileDownloadUrl).toHaveBeenCalledWith(HR_FILE_ID);
+      expect(fetchExportUrl).toHaveBeenCalledWith(HR_JOB_ID);
     });
     await waitFor(() => {
       expect(clickSpy).toHaveBeenCalled();
@@ -109,7 +108,7 @@ describe("HrReportsScreen", () => {
   it("polls a report too large to show, then offers its file", async () => {
     runHrReport.mockResolvedValue({ jobId: HR_JOB_ID });
     fetchJob.mockResolvedValue(hrReportJob("succeeded"));
-    fetchFileDownloadUrl.mockResolvedValue("https://storage.test/hr-leave-register.csv");
+    fetchExportUrl.mockResolvedValue("https://storage.test/hr-leave-register.csv");
     const clickSpy = jest.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
     const user = await renderHrReports();
 
@@ -117,7 +116,7 @@ describe("HrReportsScreen", () => {
     await user.click(await screen.findByRole("button", { name: "Download CSV" }));
 
     await waitFor(() => {
-      expect(fetchFileDownloadUrl).toHaveBeenCalledWith(HR_FILE_ID);
+      expect(fetchExportUrl).toHaveBeenCalledWith(HR_JOB_ID);
     });
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
     clickSpy.mockRestore();

@@ -76,4 +76,12 @@ describe("exam-reports-service", () => {
     });
     expect(accepted).toEqual({ jobId: JOB_ID });
   });
+
+  it("asks the job's own route for its file's link", async () => {
+    const { fetchExportUrl } = await import("../exam-reports-service");
+    mockPost.mockResolvedValue({ data: { download_url: "https://files.test/x" }, status: 200 });
+
+    await expect(fetchExportUrl("j1")).resolves.toBe("https://files.test/x");
+    expect(mockPost).toHaveBeenCalledWith("/exam-report-exports/j1:download");
+  });
 });
