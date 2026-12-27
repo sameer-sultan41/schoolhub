@@ -36,6 +36,8 @@ export interface FormDialogLayoutProps<TValues extends FieldValues> {
   holdOpenWhilePending?: boolean;
   /** True for a form opened from inside an open sheet (see `ResponsiveDialog`). */
   nested?: boolean;
+  /** Moves the focus once the dialog is gone, for one opened with no Radix trigger. */
+  onCloseFocus?: () => void;
   children: ReactNode;
 }
 
@@ -58,6 +60,7 @@ export function FormDialogLayout<TValues extends FieldValues>({
   submitDisabled,
   holdOpenWhilePending = false,
   nested,
+  onCloseFocus,
   children,
 }: FormDialogLayoutProps<TValues>) {
   const tCommon = useTranslations("common");
@@ -75,6 +78,13 @@ export function FormDialogLayout<TValues extends FieldValues>({
         className="max-w-lg"
         closeLabel={tCommon("close")}
         showCloseButton={!isHeldOpen}
+        onCloseAutoFocus={
+          onCloseFocus &&
+          ((event) => {
+            event.preventDefault();
+            onCloseFocus();
+          })
+        }
       >
         <ResponsiveDialogHeader>
           <ResponsiveDialogTitle>

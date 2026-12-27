@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, type NetworkMode } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 
 import { useSubmitGuard } from "@/hooks/use-submit-guard";
@@ -21,6 +21,8 @@ export interface ConfirmActionOptions<TResult> {
   describeError?: (error: unknown) => string | undefined;
   /** Runs after a refusal, alongside the inline message (e.g. reload a list that is now stale). */
   onError?: (error: unknown) => void;
+  /** `"always"` fails at once offline, instead of waiting for the network. */
+  networkMode?: NetworkMode;
 }
 
 /**
@@ -37,6 +39,7 @@ export function useConfirmAction<TResult>({
   fallbackMessage,
   describeError,
   onError,
+  networkMode,
 }: ConfirmActionOptions<TResult>) {
   const tErrors = useTranslations("errors");
   const [error, setError] = useState<string | null>(null);
@@ -46,6 +49,7 @@ export function useConfirmAction<TResult>({
 
   const mutation = useMutation({
     mutationFn,
+    ...(networkMode === undefined ? {} : { networkMode }),
     onSuccess: (result) => {
       onSuccess(result);
       closeWhileMounted(result);

@@ -154,13 +154,15 @@ export function localMidnight(day: string, addDays = 0): string {
   return new Date(Number(year), Number(month) - 1, Number(date) + addDays).toISOString();
 }
 
-/** An API timestamp as the viewer's own date and time ("Aug 1, 2026, 9:00 AM"); the raw value
- * when it isn't a date. */
-export function formatDateTime(value: string, locale: string): string {
+/** An API timestamp as a date and time ("Aug 1, 2026, 9:00 AM") in `timeZone`, or on the viewer's
+ * own clock without one; the raw value when it isn't a date. */
+export function formatDateTime(value: string, locale: string, timeZone?: string): string {
   const date = new Date(value);
   return Number.isNaN(date.getTime())
     ? value
-    : new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(date);
+    : new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short", timeZone }).format(
+        date,
+      );
 }
 
 /** Humanizes an unlabelled snake_case value, e.g. "on_leave" -> "On leave". Shared by

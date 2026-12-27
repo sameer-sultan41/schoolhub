@@ -29,6 +29,7 @@ from rest_framework_simplejwt.tokens import AccessToken, RefreshToken
 
 from apps.school_organization.tests.factories import TEST_PASSWORD, TenantFactory, UserFactory
 from core.api.throttling import AuthEndpointThrottle
+from core.audit.models import AuditLog
 from core.integrations import crypto
 from core.rbac import mfa
 from core.rbac.models import MfaRecoveryCode, User
@@ -49,6 +50,7 @@ ENROLL = "/api/v1/auth/mfa:enroll"
 CONFIRM = "/api/v1/auth/mfa:confirm"
 DISABLE = "/api/v1/auth/mfa:disable"
 PASSWORD = "x-platform-pass-1"  # platform_user's password
+ENROLL_BODY = {"current_password": PASSWORD}
 
 
 def enable_mfa(user: User) -> pyotp.TOTP:
@@ -287,6 +289,18 @@ class SecondFactorLoginTests(MfaTestCase):
         rotated = RefreshToken(response.cookies[REFRESH_COOKIE_NAME].value)
         self.assertEqual(rotated["amr"], ["pwd", "otp"])
 
+    def test_mfa_login_updates_last_login(self) -> None:
+        totp = enable_mfa(self.user)
+        mfa_token = self.challenge()
+        self.user.refresh_from_db()
+        # The password alone is not a sign-in for an account with a second factor.
+        self.assertIsNone(self.user.last_login)
+
+        self.assertEqual(self.verify(mfa_token, code=totp.now()).status_code, status.HTTP_200_OK)
+
+        self.user.refresh_from_db()
+        self.assertIsNotNone(self.user.last_login)
+
 
 class EnrolmentTests(MfaTestCase):
     def setUp(self) -> None:
@@ -294,7 +308,7 @@ class EnrolmentTests(MfaTestCase):
         self.client.credentials(HTTP_AUTHORIZATION=bearer(self.user, amr=["pwd"]))
 
     def test_enroll_returns_secret_and_otpauth_uri(self) -> None:
-        response = self.client.post(ENROLL)
+        response = self.client.post(ENROLL, ENROLL_BODY, format="json")
 
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.content)
         data = response.json()["data"]
@@ -305,8 +319,48 @@ class EnrolmentTests(MfaTestCase):
         self.user.refresh_from_db()
         self.assertFalse(self.user.mfa_enabled)
 
+    def test_enroll_needs_the_current_password(self) -> None:
+        """A stolen access token alone must not lead to `:confirm`'s 30-day session."""
+        for body in ({}, {"current_password": "not-the-password-1"}):
+            with self.subTest(body=body):
+                response = self.client.post(ENROLL, body, format="json")
+
+                self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+                self.assertEqual(
+                    response.json()["error"]["details"][0]["field"], "current_password"
+                )
+                self.user.refresh_from_db()
+                self.assertIsNone(self.user.mfa_secret)
+        self.assertEqual(
+            AuditLog.objects.filter(action="auth.password.check_failed", actor=self.user).count(), 2
+        )
+
+    def test_a_password_change_drops_an_enrolment_started_with_the_old_one(self) -> None:
+        secret = self.client.post(ENROLL, ENROLL_BODY, format="json").json()["data"]["secret"]
+        changed = self.client.post(
+            "/api/v1/auth/change-password",
+            {"current_password": PASSWORD, "new_password": "a-new-pass-123456"},
+            format="json",
+        )
+        self.assertEqual(changed.status_code, status.HTTP_204_NO_CONTENT, changed.content)
+
+        response = self.client.post(CONFIRM, {"code": pyotp.TOTP(secret).now()}, format="json")
+
+        self.assert_error(response, status.HTTP_409_CONFLICT, "conflict")
+
+    def test_a_password_change_keeps_an_enabled_factor(self) -> None:
+        totp = enable_mfa(self.user)
+
+        self.client.post(
+            "/api/v1/auth/change-password",
+            {"current_password": PASSWORD, "new_password": "a-new-pass-123456"},
+            format="json",
+        )
+
+        self.assertTrue(mfa.verify(self.user, totp.now()))
+
     def test_secret_stored_encrypted(self) -> None:
-        secret = self.client.post(ENROLL).json()["data"]["secret"]
+        secret = self.client.post(ENROLL, ENROLL_BODY, format="json").json()["data"]["secret"]
 
         with connection.cursor() as cursor:
             cursor.execute("SELECT mfa_secret FROM users WHERE id = %s", [self.user.pk])
@@ -316,7 +370,7 @@ class EnrolmentTests(MfaTestCase):
         self.assertEqual(crypto.decrypt(raw), {"secret": secret})
 
     def test_confirm_enables_mfa_and_returns_recovery_codes_and_otp_tokens(self) -> None:
-        secret = self.client.post(ENROLL).json()["data"]["secret"]
+        secret = self.client.post(ENROLL, ENROLL_BODY, format="json").json()["data"]["secret"]
 
         response = self.client.post(CONFIRM, {"code": pyotp.TOTP(secret).now()}, format="json")
 
@@ -333,7 +387,7 @@ class EnrolmentTests(MfaTestCase):
         )
 
     def test_confirm_with_wrong_code_leaves_mfa_off(self) -> None:
-        secret = self.client.post(ENROLL).json()["data"]["secret"]
+        secret = self.client.post(ENROLL, ENROLL_BODY, format="json").json()["data"]["secret"]
 
         response = self.client.post(
             CONFIRM, {"code": wrong_code(pyotp.TOTP(secret))}, format="json"
@@ -353,7 +407,7 @@ class EnrolmentTests(MfaTestCase):
         totp = enable_mfa(self.user)
         before = bytes(User.objects.get(pk=self.user.pk).mfa_secret)
 
-        response = self.client.post(ENROLL)
+        response = self.client.post(ENROLL, ENROLL_BODY, format="json")
 
         self.assert_error(response, status.HTTP_409_CONFLICT, "mfa_already_enabled")
         self.assertEqual(bytes(User.objects.get(pk=self.user.pk).mfa_secret), before)
@@ -380,7 +434,7 @@ class EnrolmentTests(MfaTestCase):
 
     def test_a_second_confirm_keeps_the_first_recovery_codes(self) -> None:
         """Two racing confirms: the loser is refused and the codes already shown stay valid."""
-        secret = self.client.post(ENROLL).json()["data"]["secret"]
+        secret = self.client.post(ENROLL, ENROLL_BODY, format="json").json()["data"]["secret"]
         stale = User.objects.get(pk=self.user.pk)
         totp = pyotp.TOTP(secret)
         now = time.time()

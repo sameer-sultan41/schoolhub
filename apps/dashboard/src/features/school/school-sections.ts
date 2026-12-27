@@ -5,6 +5,7 @@ import {
   CAMPUS_KEYS,
   CLASS_KEYS,
   DEPARTMENT_KEYS,
+  DESIGNATION_KEYS,
   HOUSE_KEYS,
   SCHOOL_SETTINGS_UPDATE,
   SECTION_KEYS,
@@ -55,6 +56,13 @@ export const SCHOOL_SECTIONS = [
     labelKey: "nav.departments",
     menuTitle: "Departments",
     permission: anyWriteKey(DEPARTMENT_KEYS),
+  },
+  {
+    // The staff module's resource, kept here beside the departments people are placed in.
+    href: Paths.SCHOOL_DESIGNATIONS,
+    labelKey: "nav.designations",
+    menuTitle: "Designations",
+    permission: anyWriteKey(DESIGNATION_KEYS),
   },
   {
     href: Paths.SCHOOL_HOUSES,

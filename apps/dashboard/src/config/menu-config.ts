@@ -5,6 +5,7 @@ import {
   Briefcase,
   Bus,
   CalendarClock,
+  ChartColumn,
   ClipboardCheck,
   FileText,
   Globe,
@@ -33,6 +34,7 @@ import { HR_SECTIONS } from "@/features/hr/hr-sections";
 import { INVENTORY_SECTIONS } from "@/features/inventory/inventory-sections";
 import { LIBRARY_SECTIONS } from "@/features/library/library-sections";
 import { PLATFORM_SECTIONS } from "@/features/platform/platform-sections";
+import { REPORTING_SECTIONS } from "@/features/reporting/reporting-sections";
 import { SCHOOL_SECTIONS } from "@/features/school/school-sections";
 import { TIMETABLE_SECTIONS } from "@/features/timetable/timetable-sections";
 import { TRANSPORT_SECTIONS } from "@/features/transport/transport-sections";
@@ -154,5 +156,12 @@ export const MENU_SIDEBAR: MenuConfig = [
     // own key (`website-sections.ts`), the same way as the Website tabs and landing.
     module: "website",
     children: sectionMenuItems(WEBSITE_SECTIONS),
+  },
+  {
+    title: "Reports",
+    icon: ChartColumn,
+    module: "reports",
+    // Shared with the Reports tabs, gated the same way.
+    children: sectionMenuItems(REPORTING_SECTIONS),
   },
 ];

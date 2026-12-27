@@ -1,14 +1,14 @@
 # ERD Overview
 
 > **Agent Context** — Load this block first.
-> **Summary:** Entity-relationship overview of the full SchoolHub schema (138 tables across 12 entity files): a domain map of which file owns which tables, per-domain Mermaid ER diagrams showing key relationships only (no attribute lists), a catalog of representative 1:1 / 1:N / M:N and cross-domain relationships, and a conventions recap. Column-level truth lives in [`entities/`](entities/); platform-wide column and RLS rules live in [`../02-architecture/database-architecture.md`](../02-architecture/database-architecture.md).
+> **Summary:** Entity-relationship overview of the full SchoolHub schema (140 tables across 12 entity files): a domain map of which file owns which tables, per-domain Mermaid ER diagrams showing key relationships only (no attribute lists), a catalog of representative 1:1 / 1:N / M:N and cross-domain relationships, and a conventions recap. Column-level truth lives in [`entities/`](entities/); platform-wide column and RLS rules live in [`../02-architecture/database-architecture.md`](../02-architecture/database-architecture.md).
 > **Co-load with:** [`../02-architecture/database-architecture.md`](../02-architecture/database-architecture.md) · [`entities/`](entities/) (the file owning the domain under discussion)
 
 ## 1. Domain Map
 
 | Entity file | Domain | Tables |
 | ----------- | ------ | ------ |
-| [`entities/tenancy.md`](entities/tenancy.md) | Tenancy, identity & platform core | tenants, tenant_settings, plans, subscriptions, feature_flags, tenant_feature_overrides, custom_domains, users, roles, permissions, role_permissions, user_roles, audit_logs, files, webhooks, webhook_deliveries, background_jobs, saved_reports, report_schedules |
+| [`entities/tenancy.md`](entities/tenancy.md) | Tenancy, identity & platform core | tenants, tenant_settings, plans, subscriptions, feature_flags, tenant_feature_overrides, custom_domains, users, roles, permissions, role_permissions, user_roles, audit_logs, files, webhooks, webhook_deliveries, background_jobs, saved_reports, report_schedules, report_schedule_runs, report_deliveries |
 | [`entities/people.md`](entities/people.md) | Students, guardians & staff | students, guardians, student_guardians, emergency_contacts, student_documents, student_transfers, staff, designations, staff_qualifications, staff_documents |
 | [`entities/academics.md`](entities/academics.md) | Academic structure, enrollment & timetable | campuses, departments, academic_sessions, terms, classes, sections, subjects, houses, student_enrollments, class_subjects, teacher_subject_allocations, student_promotions, rooms, periods, timetable_slots, teacher_substitutions |
 | [`entities/attendance.md`](entities/attendance.md) | Attendance & leave | student_attendance, staff_attendance, attendance_corrections, leave_types, leave_policies, leave_balances, leave_requests, leave_approvals |
@@ -43,6 +43,8 @@ erDiagram
     users ||--o{ audit_logs : "acts in"
     webhooks ||--o{ webhook_deliveries : "attempts"
     saved_reports ||--o{ report_schedules : "delivered by"
+    report_schedules ||--o{ report_schedule_runs : "runs"
+    report_schedule_runs ||--o{ report_deliveries : "sends"
 ```
 
 ### 2.2 People & Academics Core

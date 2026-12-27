@@ -4,6 +4,7 @@ import { certificatesEndpoints } from "./endpoints-certificates";
 import { hrEndpoints } from "./endpoints-hr";
 import { inventoryEndpoints } from "./endpoints-inventory";
 import { libraryEndpoints } from "./endpoints-library";
+import { reportingEndpoints } from "./endpoints-reporting";
 import { transportEndpoints } from "./endpoints-transport";
 import { websiteEndpoints } from "./endpoints-website";
 
@@ -79,7 +80,6 @@ export const endpoints = {
     subjects: "/subjects",
     campuses: "/campuses",
     departments: "/departments",
-    designations: "/designations",
     academicSessions: "/academic-sessions",
   },
   /**
@@ -201,6 +201,11 @@ export const endpoints = {
   examReports: {
     summary: "/reports/exam-summary",
     exportDownload: (jobId: string) => `/exam-report-exports/${jobId}:download`,
+  },
+  /** The designation catalogue (`staff_management/designations/urls.py`). */
+  designations: {
+    list: "/designations",
+    detail: (id: string) => `/designations/${id}`,
   },
   /** A staff member's roles (`staff_management/staff_roles/urls.py`, ADR-0061). */
   staffRoles: {
@@ -560,5 +565,6 @@ export const endpoints = {
   ...communicationEndpoints,
   ...hrEndpoints,
   ...certificatesEndpoints,
+  ...reportingEndpoints,
   ...transportEndpoints,
 } as const;

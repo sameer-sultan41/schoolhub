@@ -5,10 +5,12 @@ from __future__ import annotations
 from collections.abc import Sequence
 
 from django.contrib.auth import authenticate
+from django.contrib.auth.models import update_last_login
 from django.utils.translation import gettext_lazy as _
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
+from rest_framework_simplejwt.settings import api_settings
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from core.rbac import mfa
@@ -133,7 +135,12 @@ def issue_token_pair(user: User, *, amr: Sequence[str]) -> RefreshToken:
     ``["pwd", "otp"]`` after the second factor. SimpleJWT copies every claim of the refresh
     token into each access token it derives, on refresh and rotation too, so the claim lasts
     the whole session. The platform console requires ``"otp"`` (``IsPlatformPrincipal``).
+
+    Records the sign-in, which also ends an unused password-reset link. A refresh and an
+    impersonation session do not come through here.
     """
+    if api_settings.UPDATE_LAST_LOGIN:
+        update_last_login(User, user)
     refresh = LoginSerializer.get_token(user)
     refresh["amr"] = list(amr)
     return refresh
@@ -268,6 +275,17 @@ class MfaVerifySerializer(TokenDeliverySerializer):
         return attrs
 
 
+class CurrentPasswordSerializer(serializers.Serializer):
+    """The caller proves they are the account's owner, not only the holder of its token."""
+
+    current_password = serializers.CharField(write_only=True)
+
+    def validate_current_password(self, value: str) -> str:
+        if not self.context["request"].user.check_password(value):
+            raise serializers.ValidationError("Current password is incorrect.")
+        return value
+
+
 class MfaEnrollResponseSerializer(serializers.Serializer):
     """Schema only: the new secret, shown once, and the URI an authenticator app scans."""
 
@@ -288,17 +306,10 @@ class MfaConfirmResponseSerializer(serializers.Serializer):
     recovery_codes = serializers.ListField(child=serializers.CharField())
 
 
-class ChangePasswordSerializer(RefreshTokenInputSerializer):
+class ChangePasswordSerializer(CurrentPasswordSerializer, RefreshTokenInputSerializer):
     """The caller's current and new password, and their refresh token if not a browser."""
 
-    current_password = serializers.CharField(write_only=True)
     new_password = serializers.CharField(write_only=True, min_length=10)
-
-    def validate_current_password(self, value: str) -> str:
-        user = self.context["request"].user
-        if not user.check_password(value):
-            raise serializers.ValidationError("Current password is incorrect.")
-        return value
 
     def validate_new_password(self, value: str) -> str:
         from django.contrib.auth.password_validation import validate_password
@@ -310,4 +321,5 @@ class ChangePasswordSerializer(RefreshTokenInputSerializer):
         user = self.context["request"].user
         user.set_password(self.validated_data["new_password"])
         user.save(update_fields=["password", "updated_at"])
+        mfa.drop_pending_enrolment(user)
         return user

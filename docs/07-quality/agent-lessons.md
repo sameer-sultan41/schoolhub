@@ -1242,6 +1242,16 @@
 - **Mistake.** Staff `:exit` serialized the audit's `before`, then called a service that locked and reloaded the row. A change committed in between appeared in the audit log as part of the exit (library PR B's follow-up, caught in review).
 - **Check.** In an action whose service locks a row, take the lock first, read the row again through `get_object()` (L203), then serialize `before`. Test it with a change made between loading and locking.
 
+### L222. A type error is read before it is fixed
+
+- **Mistake.** The pre-push hook says only that mypy failed. The first fix was guessed from the code, changed two files that were not the cause, and was reported as done. The cause was `created_by`, which may be empty, passed to a `pk` lookup (reporting PR C).
+- **Check.** Read the message first. The hook's own run leaves it in `apps/api/.mypy_cache/3.14/*.db`, table `files2`, in the row ending `.meta_ex.ff`. `created_by` and `updated_by` are `UUID | None` on every tenant table: handle the empty case before a lookup.
+
+### L223. A live spec works on rows of its own and deletes them even when it fails
+
+- **Mistake:** `reporting-journey.spec.ts` looked for the seeded student on page 1 of a shared class's report, and it and `tenant-isolation.spec.ts` left their saved reports behind. On a stack that stays up, both lists grow until the row a spec needs is on page 2.
+- **Check:** in `tests/live/`, a row the spec looks for is run-unique, and the list is searched or filtered down to it first. What the spec creates and the API can delete goes in a fixture's teardown (`savedReportName`) or a `finally`, not in the last step of the test.
+
 ### L250. A test reads the real message before it asserts on it
 
 - **Mistake.** Transport PR F's vehicle and route page tests clicked a button named "Retry". `LoadErrorCard` renders `common.retry`, which reads "Try again"; the name came from the message key and the component's comment (review of PR #263).
@@ -1336,6 +1346,11 @@
 
 - **Mistake.** The check that fixes a school's currency filtered `deleted_at` on each model in a list. `LedgerEntry` and `StockMovement` are append-only and have no such column, so every currency change would have answered 500 (new-school defaults, caught in review).
 - **Check.** For a list of models, look up each one's base (`TenantOwnedModel` or `AppendOnlyTenantModel`) before filtering, and write one test per base where only that model has a row.
+
+### L280. A dashboard test resets its service mocks, never every mock
+
+- **Mistake.** The designations and staff-records tests called `jest.resetAllMocks()` in `beforeEach`. That also wipes the `matchMedia` mock from `jest.setup.ts`, so every test that opened a dialog would have crashed (caught in review).
+- **Check.** Call `mockReset()` on the mocked `Services` functions only (`clearMocks` already clears the rest), as `stubTransport` does. `git grep -n resetAllMocks -- apps/dashboard/src` should show no new file.
 
 ### L281. Jobs merged into one share a workspace
 

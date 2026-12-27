@@ -21,6 +21,7 @@ from collections.abc import Callable
 from decimal import Decimal
 from typing import TYPE_CHECKING, Any
 
+from django.db.models import Count
 from django.http import Http404
 
 from apps.attendance.models import DayPart, LeaveBalance, LeaveRequest, LeaveStatus, RequesterType
@@ -304,6 +305,25 @@ def leave_register(
 # -- absence-calendar ------------------------------------------------------------------------
 
 
+def _approved_leave(filters: ReportFilters, staff: QuerySet[Staff]) -> QuerySet[LeaveRequest]:
+    return _staff_requests(filters, staff).filter(status=LeaveStatus.APPROVED)
+
+
+def on_leave_count(*, on_date: datetime.date, user: RbacUser, permission: str | AnyOf) -> int:
+    """How many people the daily absence calendar lists on `on_date`. One row per campus."""
+    filters = ReportFilters(start_date=on_date, end_date=on_date)
+    staff = scoped_staff(filters=filters, user=user, permission=permission)
+    people = dict(
+        _approved_leave(filters, staff)
+        .order_by()
+        .values("staff__campus_id")
+        .annotate(people=Count("staff_id", distinct=True))
+        .values_list("staff__campus_id", "people")
+    )
+    working = calendar.working_day_map((on_date, campus_id) for campus_id in people)
+    return sum(count for campus_id, count in people.items() if working[(on_date, campus_id)][0])
+
+
 def absence_calendar(
     *, filters: ReportFilters, staff: QuerySet[Staff], user: RbacUser, limit: int | None = None
 ) -> list[Row]:
@@ -316,8 +336,7 @@ def absence_calendar(
     """
     start, end = report_range(filters)
     requests = list(
-        _staff_requests(filters, staff)
-        .filter(status=LeaveStatus.APPROVED)
+        _approved_leave(filters, staff)
         .select_related(*_STAFF_RELATED, "leave_type")
         .order_by("start_date", "id")
     )

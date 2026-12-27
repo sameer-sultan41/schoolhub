@@ -11,7 +11,7 @@ import { LoadErrorCard } from "@/components/load-error-card";
 import { useSignOut } from "@/hooks/use-sign-out";
 import { MODULE_DISABLED_CODE } from "@/lib/constants";
 import { ApiError } from "@/services";
-import { useUnreadCount } from "@/features/portal/notifications/use-unread-count";
+import { useUnreadCount } from "@/features/notifications/use-unread-count";
 import { usePortalSummary } from "@/features/portal/use-portal-summary";
 import { ChildSwitcher } from "./child-switcher";
 import { PortalNav } from "./portal-nav";

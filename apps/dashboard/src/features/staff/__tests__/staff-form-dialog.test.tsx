@@ -95,6 +95,7 @@ function detailRecord(overrides: Partial<StaffDetailRecord> = {}): StaffDetailRe
     campus_id: "c1",
     department_id: null,
     designation_id: null,
+    designation_name: null,
     reports_to_staff_id: null,
     employment_type: null,
     employment_status: "active",
@@ -288,6 +289,40 @@ describe("StaffFormDialog", () => {
       });
       expect(onOpenChange).toHaveBeenCalledWith(false);
       expect(mockToastSuccess).toHaveBeenCalledWith("Staff member updated");
+    });
+
+    it("offers active designations, and keeps the inactive one the person holds", async () => {
+      mockReferenceData();
+      mockFetchDesignations.mockResolvedValue([{ id: "des-teacher", name: "Teacher" }]);
+      mockFetchStaffById.mockResolvedValue(
+        detailRecord({ designation_id: "des-monitor", designation_name: "Monitor" }),
+      );
+      const user = userEvent.setup();
+      renderWithProviders(
+        <StaffFormDialog open mode="edit" staffId="st-1" onOpenChange={jest.fn()} />,
+      );
+
+      const trigger = await screen.findByRole("combobox", { name: /^designation$/i });
+      await waitFor(() => {
+        expect(trigger).toHaveTextContent("Monitor");
+        expect(trigger).toBeEnabled();
+      });
+      expect(mockFetchDesignations).toHaveBeenCalledWith({ isActive: true });
+      await user.click(trigger);
+      expect((await screen.findAllByRole("option")).map((option) => option.textContent)).toEqual([
+        "None",
+        "Monitor",
+        "Teacher",
+      ]);
+      await user.keyboard("{Escape}");
+      await user.click(screen.getByRole("button", { name: /save changes/i }));
+
+      await waitFor(() => {
+        expect(mockUpdateStaff).toHaveBeenCalledWith(
+          "st-1",
+          expect.objectContaining({ designationId: "des-monitor" }),
+        );
+      });
     });
 
     it("reopening Edit for the SAME staff member after closing shows their real data, not a blank form", async () => {

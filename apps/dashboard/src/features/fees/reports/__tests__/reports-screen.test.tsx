@@ -8,6 +8,7 @@ import {
   LEDGER_INVOICE,
   STUDENT_ID,
 } from "@/services/modules/finance-reports/__tests__/finance-reports-fixtures";
+import { deferred } from "@/services/modules/promotions/__tests__/promotions-fixtures";
 
 import {
   asUser,
@@ -22,11 +23,14 @@ import {
   fetchFileDownloadUrl,
   fetchJob,
   fetchReport,
+  fetchSchoolSettings,
   JOB_ID,
+  mountReports,
   pick,
   REFERENCE_READS,
   renderReports,
   reportJob,
+  schoolInZone,
   SESSION_ID,
   stubReportsServices,
   tooLarge,
@@ -66,6 +70,7 @@ jest.mock("@/components/student-picker", () => {
   };
 });
 
+/** The tests' school is in UTC. */
 const TODAY = todayIsoDate();
 
 describe("Reports screen", () => {
@@ -85,6 +90,63 @@ describe("Reports screen", () => {
       groupBy: "day",
     });
     expect(screen.getByText("1,500.00")).toBeInTheDocument();
+  });
+
+  describe("the school's date", () => {
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    /** The clock at `now`, for a school in `timezone`. */
+    function atSchool(timezone: string, now: string) {
+      jest.useFakeTimers({ advanceTimers: true, now: new Date(now) });
+      fetchSchoolSettings.mockResolvedValue(schoolInZone(timezone));
+    }
+
+    it.each([
+      ["ahead of UTC", "Asia/Karachi", "2026-12-20T20:00:00Z", "2026-12-21"],
+      // Jest runs in New York, where it is the 21st too: neither UTC's day nor the browser's.
+      ["behind UTC", "Pacific/Honolulu", "2026-12-21T06:00:00Z", "2026-12-20"],
+    ])("is what the collection opens on, %s", async (_side, timezone, now, today) => {
+      atSchool(timezone, now);
+      await renderReports();
+
+      expect(screen.getByLabelText("From")).toHaveValue(today);
+      expect(screen.getByLabelText("To")).toHaveValue(today);
+      await waitFor(() => {
+        expect(fetchReport).toHaveBeenCalledWith(
+          expect.objectContaining({ kind: "collection", dateFrom: today, dateTo: today }),
+        );
+      });
+    });
+
+    it("ends the last 30 days another range report opens on", async () => {
+      stubReportsServices("/fees/reports?kind=trial-balance");
+      atSchool("Asia/Karachi", "2026-12-20T20:00:00Z");
+      await renderReports();
+
+      expect(screen.getByLabelText("From")).toHaveValue("2026-11-22");
+      expect(screen.getByLabelText("To")).toHaveValue("2026-12-21");
+    });
+
+    it("is waited for, so no report runs for another day first", async () => {
+      atSchool("Asia/Karachi", "2026-12-20T20:00:00Z");
+      const settings = deferred<ReturnType<typeof schoolInZone>>();
+      fetchSchoolSettings.mockReturnValue(settings.promise);
+      await mountReports();
+
+      expect(screen.getByText("Running the report…")).toBeInTheDocument();
+      expect(fetchReport).not.toHaveBeenCalled();
+
+      settings.resolve(schoolInZone("Asia/Karachi"));
+
+      await waitFor(() => {
+        expect(fetchReport).toHaveBeenCalledTimes(1);
+      });
+      expect(fetchReport).toHaveBeenCalledWith(
+        expect.objectContaining({ dateFrom: "2026-12-21", dateTo: "2026-12-21" }),
+      );
+    });
   });
 
   it("groups the collection by cashier for §6's register, and keeps it in the URL", async () => {

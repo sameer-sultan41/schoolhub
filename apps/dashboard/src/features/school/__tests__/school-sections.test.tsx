@@ -65,6 +65,10 @@ describe("school sections", () => {
         "/school/departments",
         ["school.department.create", "school.department.update", "school.department.delete"],
       ],
+      [
+        "/school/designations",
+        ["staff.designation.create", "staff.designation.update", "staff.designation.delete"],
+      ],
       ["/school/houses", ["school.house.create", "school.house.update", "school.house.delete"]],
       ["/school/calendar", SETTINGS_UPDATE],
     ]);
@@ -78,6 +82,20 @@ describe("school sections", () => {
     await waitFor(() => {
       expect(mockReplace).toHaveBeenCalledWith("/school/campuses");
     });
+  });
+
+  it("gives HR the School group with Designations alone", async () => {
+    // `hr_staff` reads the school's structure and writes only its designations.
+    const hr = buildUser(["school.department.view", "staff.designation.update"]);
+    mockFetchCurrentUser.mockResolvedValue(hr);
+
+    renderWithProviders(<ModuleLanding sections={SCHOOL_SECTIONS} />);
+
+    await waitFor(() => {
+      expect(mockReplace).toHaveBeenCalledWith("/school/designations");
+    });
+    const school = filterMenuByAccess(MENU_SIDEBAR, hr).find((item) => item.title === "School");
+    expect(school?.children?.map((child) => child.title)).toEqual(["Designations"]);
   });
 
   it("draws only the permitted tabs, under the labelled nav", async () => {

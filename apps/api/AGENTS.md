@@ -34,6 +34,7 @@ core/idempotency/  Idempotency-Key replay for mutating colon-actions (money, enr
 core/money/        money primitives shared by finance code
 core/notifications/ notify(), templates, delivery lanes (Tier-4 apps hook in via AppConfig.ready)
 core/ai/           the AI gateway: provider adapter, feature registry, budgets, grounding, audit, evals
+core/reports/      report registry, filter options, and the one access check every report use passes (ADR-0053)
 core/common/       empty placeholder (nothing lives here yet)
 apps/<module>/     one app per module doc. Layout: models.py + permissions.py at the app root,
                    one package per resource (serializers/viewset/urls/filters/services + tests) —
