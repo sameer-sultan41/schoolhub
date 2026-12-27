@@ -265,7 +265,7 @@ export class FinanceReportsState {
   constructor(readonly options: FinanceReportsOptions) {}
 
   jobsOptions(): JobsOptions {
-    return { jobs: this.jobs, files: this.files };
+    return { jobs: this.jobs, files: this.files, downloadRoute: "finance-report-exports" };
   }
 
   holds(key: PermissionKey): boolean {

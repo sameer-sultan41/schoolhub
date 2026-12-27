@@ -157,4 +157,12 @@ describe("finance-reports-service", () => {
       idempotencyKey: "key-1",
     });
   });
+
+  it("asks the job's own route for its file's link", async () => {
+    const { fetchExportUrl } = await import("../finance-reports-service");
+    mockPost.mockResolvedValue({ data: { download_url: "https://files.test/x" }, status: 200 });
+
+    await expect(fetchExportUrl(JOB_ID)).resolves.toBe("https://files.test/x");
+    expect(mockPost).toHaveBeenCalledWith(`/finance-report-exports/${JOB_ID}:download`);
+  });
 });

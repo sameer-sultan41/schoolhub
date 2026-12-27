@@ -16,11 +16,10 @@ import {
   CLASS_ID,
   EXPORT,
   exportReport,
-  FILE_ID,
+  fetchExportUrl,
   fetchAcademicSessions,
   fetchCampuses,
   fetchClasses,
-  fetchFileDownloadUrl,
   fetchJob,
   fetchReport,
   fetchSchoolSettings,
@@ -328,7 +327,7 @@ describe("Reports screen", () => {
       fetchReport.mockRejectedValue(tooLarge(1000));
       exportReport.mockResolvedValue({ jobId: JOB_ID });
       fetchJob.mockResolvedValue(reportJob("succeeded"));
-      fetchFileDownloadUrl.mockResolvedValue("https://storage.test/fees-collection.xlsx");
+      fetchExportUrl.mockResolvedValue("https://storage.test/fees-collection.xlsx");
       const clickSpy = jest
         .spyOn(HTMLAnchorElement.prototype, "click")
         .mockImplementation(() => {});
@@ -350,7 +349,7 @@ describe("Reports screen", () => {
         expect(fetchJob).toHaveBeenCalledWith(JOB_ID);
       });
       await waitFor(() => {
-        expect(fetchFileDownloadUrl).toHaveBeenCalledWith(FILE_ID);
+        expect(fetchExportUrl).toHaveBeenCalledWith(JOB_ID);
       });
       await waitFor(() => {
         expect(clickSpy).toHaveBeenCalled();

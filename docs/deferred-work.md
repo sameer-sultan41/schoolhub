@@ -2208,11 +2208,12 @@ first_name, id) > (<previous chunk's last row>) ORDER BY last_name, first_name, 
   to the `if`, and add `populatedStaffId` to the effect's dependency array.
 
 - **File access: what [ADR-0060](decisions/0060-file-purposes-closed-by-default.md) left open.**
-  - **The `fees.*` files are still open to every staff member through `/files`:** receipts,
-    vouchers, report exports and settlement files. Finance needs a `:download` for each, and
-    then `module_gated=True`.
-  - **An expense receipt has no upload purpose of its own.** The API takes any openly servable
-    file. Register one (`fees.expense-receipt`) before the dashboard's expense form gets an upload.
+  - **The bank's settlement file cannot be downloaded after its import.** A route needs a rule for
+    campus scope first: the file lists every campus's payments, and `/payments` is narrowed by campus.
+  - **The PDF stored for each fee receipt has no route.** `/receipts/{id}/download` renders a new one
+    every time. Either serve the stored copy or stop writing it (`render_receipt_task`).
+  - **`useJobFileDownload` still falls back to the generic `/files` link.** Every job file is gated now,
+    so a screen that omits `fetchDownloadUrl` gets a 404. Make the prop required and drop the fallback.
   - **Attaching a student or guardian photo does not check who uploaded the file (L142).**
   - **`Staff.photo_url` signs the photo without checking its purpose**
     (`staff/serializers.py`; the student and guardian ones check). New photos are checked when
@@ -2818,8 +2819,8 @@ or subject)."` in English, with no plural form, so a count of one is ungrammatic
   needs its invoice (`POST /fee-invoices/{id}/vouchers`), so it lives on the invoice page. A bulk
   issue per class or defaulters list is not built.
 - **An expense's receipt attachment has no screen.** `Expense.receipt_file` is on the wire, but
-  the Expenses form takes no file: attaching one needs the generic `/files` upload wired into the
-  form (and a download link on the row), as the student documents do. Expenses are recorded
+  the Expenses form takes no file: attaching one needs a `/files` upload with the purpose
+  `fees.expense-receipt` wired into the form (and a download link on the row), as the student documents do. Expenses are recorded
   without a receipt until then. The server half of the link exists: `GET /expenses/{id}/receipt`
   returns the download URL, for receipts another module attached too (ADR-0046).
 - **An approved budget is not editable from the dashboard.** The server allows it; the screen offers

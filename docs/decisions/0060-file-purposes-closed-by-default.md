@@ -61,3 +61,18 @@ every staff role so that people can see their own record, but nothing limited th
   [`deferred-work.md`](../deferred-work.md).
 - `openly_servable_file`, which finance uses for a receipt, still accepts an undeclared purpose.
   No code writes one now, and the contract test keeps it that way.
+
+## Amendment (2026-12-28): the finance files are closed too
+
+Points 2 and 6 describe the state on 2026-12-26, when four `fees.*` purposes were still open.
+
+- **`fees.receipt`, `fees.voucher`, `fees.report-export` and `fees.settlement-file` are gated.** The
+  pinned open list is now the school logo and the syllabus.
+- **A report export is served by `POST /finance-report-exports/{job_id}:download`,** on the shared base
+  of point 4. A receipt or voucher keeps its own route, which renders the PDF each time.
+- **A settlement file has no download route yet.** It holds every campus's payments, so whoever opens
+  it must be allowed to see them all, and no screen needs it today.
+- **A hand-entered expense takes only a `fees.expense-receipt`** the caller uploaded. Once finance's
+  files were gated, "any open file" would have left only logos and syllabi.
+- **The four purposes join `RECEIPT_PURPOSES_BEFORE_GATING`,** because an expense could still take one
+  until this change. A receipt already attached keeps opening.

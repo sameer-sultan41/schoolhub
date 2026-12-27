@@ -343,7 +343,7 @@ def import_settlement_file_task(self, *, tenant_id: str, job_id: str, actor_id: 
             # notes these rows carry base64 payloads and are the heavier
             # retention sweep). The `File` row still exists and is still linked:
             # a settlement file is a financial record a school has to retain,
-            # and `file_id` is where an auditor goes to find the original.
+            # though no route serves the original yet.
             parsed = adapter_for(voucher_import.provider).parse(
                 base64.b64decode(job.payload["content_base64"])
             )
