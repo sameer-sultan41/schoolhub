@@ -17,6 +17,7 @@ from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import IntegrityError, transaction
 from django.utils import timezone
+from kombu.exceptions import OperationalError
 from rest_framework import serializers
 
 from core.api.exceptions import InvalidLink
@@ -128,7 +129,9 @@ def create_invited_user(
     return user
 
 
-def create_invitation(*, user: User, kind: str, actor_id: uuid.UUID | None) -> Invitation:
+def create_invitation(
+    *, user: User, kind: str, actor_id: uuid.UUID | None, queue: str | None = None
+) -> Invitation:
     """Replace ``user``'s pending invitations with a new one and send it once this commits.
 
     The token does not exist yet: the send task creates it, so it never sits in this row
@@ -138,6 +141,10 @@ def create_invitation(*, user: User, kind: str, actor_id: uuid.UUID | None) -> I
     after the caller read it. The decision is made on the row re-read under a lock, and an
     account active there is a 409 ``already_active`` with nothing revoked or created, so no
     live link ever points at an active login.
+
+    ``queue`` moves the email off its usual lane, for a caller sending thousands. When the
+    broker refuses the email, the invitation is marked not delivered and the error is raised
+    from the commit, so the caller must not report it as sent.
     """
     from core.rbac.invitations.tasks import send_invitation_email
 
@@ -156,9 +163,22 @@ def create_invitation(*, user: User, kind: str, actor_id: uuid.UUID | None) -> I
         updated_by=actor_id,
     )
     tenant_id, invitation_id = str(user.tenant_id), str(invitation.id)
-    transaction.on_commit(
-        lambda: send_invitation_email.delay(tenant_id=tenant_id, invitation_id=invitation_id)
-    )
+    options = {"queue": queue} if queue else {}
+
+    def send() -> None:
+        try:
+            send_invitation_email.apply_async(
+                kwargs={"tenant_id": tenant_id, "invitation_id": invitation_id}, **options
+            )
+        except OperationalError as refusal:
+            mark_send_failed(
+                tenant_id=invitation.tenant_id,
+                invitation_id=invitation.pk,
+                error=type(refusal).__name__,
+            )
+            raise
+
+    transaction.on_commit(send)
     return invitation
 
 

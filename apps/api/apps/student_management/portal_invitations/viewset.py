@@ -1,4 +1,4 @@
-"""`/guardian-invitations`: review guardians before inviting them to the portal."""
+"""`/guardian-invitations`: review guardians, then invite the checked ones to the portal."""
 
 from __future__ import annotations
 
@@ -12,6 +12,7 @@ from rest_framework.response import Response
 
 from apps.student_management.guardians.services import GUARDIAN_SCOPE
 from apps.student_management.models import Guardian
+from apps.student_management.portal_accounts.services import PORTAL_FEATURE
 from apps.student_management.portal_invitations.children import (
     GUARDIAN_VIEW_KEY,
     INVITE_KEY,
@@ -20,6 +21,7 @@ from apps.student_management.portal_invitations.children import (
 )
 from apps.student_management.portal_invitations.filters import GuardianInvitationFilterSet
 from apps.student_management.portal_invitations.review import (
+    MAX_GUARDIANS_PER_SEND,
     SENDABLE,
     InviteProblem,
     InviteState,
@@ -27,16 +29,23 @@ from apps.student_management.portal_invitations.review import (
     review_version,
     with_invite_state,
 )
+from apps.student_management.portal_invitations.send import BULK_INVITE_JOB
 from apps.student_management.portal_invitations.serializers import (
+    BulkInvitationRequestSerializer,
     GuardianInvitationSerializer,
     InvitationSelectionSerializer,
     InvitationSummarySerializer,
 )
+from apps.student_management.tasks import send_portal_invitations_task
 from core.api.exceptions import DomainRuleViolation
 from core.api.pagination import PageNumberPagination
 from core.api.viewsets import ActionResponse, TenantScopedViewSetMixin
-
-MAX_GUARDIANS_PER_SEND = 5_000
+from core.audit.services import record_audit
+from core.idempotency.header import IDEMPOTENCY_KEY, request_key
+from core.idempotency.services import replay_or_execute
+from core.jobs.services import create_job, enqueue_job
+from core.rbac.invitations.exceptions import PortalDisabled
+from core.tenancy.features import is_feature_enabled
 
 
 class GuardianInvitationViewSet(TenantScopedViewSetMixin, viewsets.GenericViewSet):
@@ -56,7 +65,7 @@ class GuardianInvitationViewSet(TenantScopedViewSetMixin, viewsets.GenericViewSe
     scope_own_field = GUARDIAN_SCOPE["own_field"]
     scope_campus_field = GUARDIAN_SCOPE["campus_field"]
     scope_campus_allows_null = GUARDIAN_SCOPE["campus_allows_null"]
-    http_method_names = ["get", "head", "options"]
+    http_method_names = ["get", "post", "head", "options"]
 
     def get_queryset(self) -> QuerySet[Guardian]:
         # The campus scope joins children, so a guardian of two would come back twice.
@@ -119,3 +128,42 @@ class GuardianInvitationViewSet(TenantScopedViewSetMixin, viewsets.GenericViewSe
             for guardian in guardians
         ]
         return ActionResponse.ok({"items": items, "total": len(items)})
+
+    @extend_schema(
+        summary="Invite the checked guardians in a background job",
+        description="Each guardian is checked again and committed alone (module doc §16).",
+        parameters=[IDEMPOTENCY_KEY],
+        request=BulkInvitationRequestSerializer,
+        responses={
+            202: OpenApiResponse(description="{'data': {'job_id': str, 'status': 'queued'}}"),
+            409: OpenApiResponse(description="portal_disabled"),
+        },
+    )
+    def bulk_send(self, request: Request) -> Response:
+        body = BulkInvitationRequestSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        guardians = [
+            {"id": str(guardian["id"]), "version": guardian["version"]}
+            for guardian in body.validated_data["guardians"]
+        ]
+
+        def execute() -> Response:
+            if not is_feature_enabled(PORTAL_FEATURE, tenant_id=request.tenant.pk):
+                raise PortalDisabled()
+            job = create_job(
+                tenant_id=request.tenant.pk,
+                job_type=BULK_INVITE_JOB,
+                payload={"guardians": guardians},
+                actor_id=request.user.pk,
+            )
+            enqueue_job(job=job, task=send_portal_invitations_task)
+            record_audit(request, "bulk_invite", job, after={"guardians": len(guardians)})
+            return ActionResponse.accepted(str(job.pk))
+
+        return replay_or_execute(
+            tenant_id=request.tenant.pk,
+            key=request_key(request),
+            endpoint="guardian-invitations:bulk-send",
+            request_data={"guardians": guardians},
+            execute=execute,
+        )

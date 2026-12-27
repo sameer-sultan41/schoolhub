@@ -9,7 +9,11 @@ from rest_framework import serializers
 
 from apps.student_management.models import Guardian
 from apps.student_management.portal_accounts.serializers import PortalStatusField
-from apps.student_management.portal_invitations.review import InviteProblem, InviteState
+from apps.student_management.portal_invitations.review import (
+    MAX_GUARDIANS_PER_SEND,
+    InviteProblem,
+    InviteState,
+)
 
 
 class InvitationChildSerializer(serializers.Serializer):
@@ -69,7 +73,18 @@ class InvitationSummarySerializer(serializers.Serializer):
 
 class SelectedGuardianSerializer(serializers.Serializer):
     id = serializers.UUIDField()
-    version = serializers.CharField()
+    version = serializers.CharField(max_length=64)
+
+
+class BulkInvitationRequestSerializer(serializers.Serializer):
+    guardians = SelectedGuardianSerializer(
+        many=True, allow_empty=False, max_length=MAX_GUARDIANS_PER_SEND
+    )
+
+    def validate_guardians(self, guardians: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        if len({guardian["id"] for guardian in guardians}) != len(guardians):
+            raise serializers.ValidationError("A guardian is in the list twice.")
+        return guardians
 
 
 class InvitationSelectionSerializer(serializers.Serializer):

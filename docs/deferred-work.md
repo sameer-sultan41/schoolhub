@@ -2327,10 +2327,9 @@ ${guardian.last_name}` `` in `student-guardians-tab.tsx:237` (and the identical
   `student_imports/template.py` is the example to follow: build the file from the columns the
   importer already declares.
 
-- **Guardians cannot be invited to the portal in bulk.** The student import sends no invitation
-  (ADR-0066), so after importing 500 students staff invite each guardian from their profile. A
-  bulk action needs a list to review first (who has an email, who is already invited), because a
-  wrong address opens a child's record to a stranger.
+- **Bulk portal invitations have no screen yet.** The API lists guardians for review and invites
+  the chosen ones (`/guardian-invitations`, ADR-0073), but until the dashboard screen ships staff
+  still invite each guardian from their profile.
 
 - **A person with one name cannot be imported or registered.** `first_name` and `last_name` are both
   required for students and guardians. Allowing one name touches every screen and document that

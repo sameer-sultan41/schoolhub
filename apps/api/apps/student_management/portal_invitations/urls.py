@@ -9,6 +9,11 @@ urlpatterns = [
         name="guardian-invitations",
     ),
     path(
+        "guardian-invitations:bulk-send",
+        GuardianInvitationViewSet.as_view({"post": "bulk_send"}),
+        name="guardian-invitations-bulk-send",
+    ),
+    path(
         "guardian-invitations/summary",
         GuardianInvitationViewSet.as_view({"get": "summary"}, pagination_class=None),
         name="guardian-invitations-summary",

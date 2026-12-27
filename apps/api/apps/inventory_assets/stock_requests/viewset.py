@@ -9,7 +9,6 @@ from rest_framework import mixins, status, viewsets
 from rest_framework.request import Request
 from rest_framework.response import Response
 
-from apps.inventory_assets.idempotency import IDEMPOTENCY_KEY, request_key
 from apps.inventory_assets.models import StockItem, StockItemStatus, StockRequest
 from apps.inventory_assets.stock_requests import services
 from apps.inventory_assets.stock_requests.filters import (
@@ -29,6 +28,7 @@ from apps.school_organization.models import Campus
 from core.api.pagination import PageNumberPagination
 from core.api.viewsets import ActionResponse, TenantScopedViewSetMixin
 from core.audit.services import record_audit
+from core.idempotency.header import IDEMPOTENCY_KEY, request_key
 from core.rbac.permissions import (
     AnyOf,
     own_or_wider_scope,

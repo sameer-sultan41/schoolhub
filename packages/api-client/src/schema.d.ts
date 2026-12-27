@@ -6705,6 +6705,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/guardian-invitations:bulk-send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Invite the checked guardians in a background job
+         * @description Each guardian is checked again and committed alone (module doc §16).
+         */
+        post: operations["guardian_invitations:bulk_send_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/guardians": {
         parameters: {
             query?: never;
@@ -20681,6 +20701,9 @@ export interface components {
              */
             replace: boolean;
             student_ids: string[];
+        };
+        BulkInvitationRequest: {
+            guardians: components["schemas"]["SelectedGuardian"][];
         };
         /**
          * @description `POST /student-attendance:bulk-mark` — one section, one date, one period.
@@ -44385,6 +44408,40 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["InvitationSummary"];
                 };
+            };
+        };
+    };
+    "guardian_invitations:bulk_send_create": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A retry with the same key and body returns the first answer and posts nothing. */
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkInvitationRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["BulkInvitationRequest"];
+                "multipart/form-data": components["schemas"]["BulkInvitationRequest"];
+            };
+        };
+        responses: {
+            /** @description {'data': {'job_id': str, 'status': 'queued'}} */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description portal_disabled */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

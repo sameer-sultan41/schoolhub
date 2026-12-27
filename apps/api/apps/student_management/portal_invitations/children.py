@@ -9,6 +9,7 @@ from typing import Any
 
 from django.db.models import QuerySet
 
+from apps.student_management.guardians.services import GUARDIAN_SCOPE
 from apps.student_management.models import (
     EnrollmentStatus,
     Guardian,
@@ -37,6 +38,15 @@ def reachable_students(user: Any) -> QuerySet[Student]:
     for permission in (GUARDIAN_VIEW_KEY, INVITE_KEY):
         students = scope_queryset(students, user, permission=permission, **STUDENT_SCOPE)
     return students
+
+
+def reachable_guardians(user: Any) -> QuerySet[Guardian]:
+    """Guardians the review list shows `user`. The campus scope joins children, so the ids are
+    matched rather than the joined rows, which would repeat and cannot be locked."""
+    scoped = Guardian.objects.alive()
+    for permission in (GUARDIAN_VIEW_KEY, INVITE_KEY):
+        scoped = scope_queryset(scoped, user, permission=permission, **GUARDIAN_SCOPE)
+    return Guardian.objects.filter(pk__in=scoped.order_by().values("pk"))
 
 
 def attach_children(guardians: Sequence[Guardian], *, reachable: QuerySet[Student]) -> None:

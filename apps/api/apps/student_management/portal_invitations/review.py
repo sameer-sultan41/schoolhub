@@ -54,9 +54,15 @@ class InviteProblem(TextChoices):
     EMAIL_SHARED = "email_shared", "Another guardian has the same address"
 
 
+MAX_GUARDIANS_PER_SEND = 5_000
+
 SENDABLE = (InviteState.READY, InviteState.RESEND)
 
 _NO_PROBLEM = ""
+
+
+def comparable_address(guardian: Guardian) -> str:
+    return (guardian.email or "").strip().lower()
 
 
 def _comparable_email() -> Lower:
@@ -76,12 +82,20 @@ def _was_used() -> Q:
     return Q(Exists(has_password)) | Q(Exists(accepted))
 
 
-def with_invite_state(queryset: QuerySet[Guardian], *, tenant_id: uuid.UUID) -> QuerySet[Guardian]:
-    """Annotate `portal_status`, `invite_problem` ("" for none) and `invite_state`."""
+def with_invite_state(
+    queryset: QuerySet[Guardian], *, tenant_id: uuid.UUID, address: str | None = None
+) -> QuerySet[Guardian]:
+    """Annotate `portal_status`, `invite_problem` ("" for none) and `invite_state`.
+
+    `address` is the one address `queryset` holds, from `comparable_address`: the school's
+    other accounts and guardians are then not all compared for a single row.
+    """
+    same_address = Q() if address is None else Q(comparable=address)
     # `users` has no row-level security, so the tenant is named here.
     taken = (
         User.objects.filter(tenant_id=tenant_id, deleted_at__isnull=True)
         .annotate(comparable=_comparable_email())
+        .filter(same_address)
         .values("comparable")
     )
     signed_in = User.objects.filter(pk=OuterRef("user_id"), is_active=True)
@@ -89,6 +103,7 @@ def with_invite_state(queryset: QuerySet[Guardian], *, tenant_id: uuid.UUID) -> 
         eligible_guardians()
         .filter(~Exists(signed_in))
         .annotate(comparable=_comparable_email())
+        .filter(same_address)
         .order_by()
         .values("comparable")
         .annotate(guardians=Count("pk"))
@@ -159,6 +174,5 @@ def review_version(guardian: Guardian, *, child_ids: Iterable[uuid.UUID]) -> str
 
     `updated_at` would miss a child linked later, which does not touch the guardian.
     """
-    address = (guardian.email or "").strip().lower()
-    parts = [address, *sorted(str(child_id) for child_id in child_ids)]
+    parts = [comparable_address(guardian), *sorted(str(child_id) for child_id in child_ids)]
     return hashlib.sha256("\n".join(parts).encode()).hexdigest()

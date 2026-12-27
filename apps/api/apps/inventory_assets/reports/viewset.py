@@ -15,7 +15,6 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.inventory_assets.dates import assert_not_future
-from apps.inventory_assets.idempotency import OPTIONAL_IDEMPOTENCY_KEY, optional_request_key
 from apps.inventory_assets.job_files import finished_job_file
 from apps.inventory_assets.reports import services
 from apps.inventory_assets.reports.filters import InventoryReportFilters
@@ -32,6 +31,7 @@ from core.audit.services import record_audit
 from core.exports.scope import SCOPE_PERMISSION, scope_permission_payload
 from core.files.serializers import AttachmentDownloadSerializer
 from core.files.services import get_download_url
+from core.idempotency.header import OPTIONAL_IDEMPOTENCY_KEY, optional_request_key
 from core.jobs.services import create_job, enqueue_job
 from core.rbac.permissions import route_permission
 
