@@ -3766,8 +3766,7 @@ paths:
 
         Returns ten single-use recovery codes, shown this once, and a fresh token pair whose
         ``amr`` carries ``"otp"``, so the console opens without signing in again. Its refresh token
-        only ever goes in the cookie: a page script holding an access token can enrol and confirm
-        by itself, and must not be able to read the 30-day token (ADR-0065).
+        only ever goes in the cookie, so a page script can never read the 30-day token (ADR-0065).
       tags:
       - auth
       requestBody:
@@ -3814,6 +3813,9 @@ paths:
       description: |-
         ``POST /auth/mfa:enroll``: a new TOTP secret, stored encrypted and not yet enabled.
 
+        Asks for the current password (400 on ``current_password``): ``:confirm`` answers with a
+        30-day session, which an access token alone must not be enough to get.
+
         Platform users only in v1 (a tenant principal gets 404). Refused 409
         ``mfa_already_enabled`` once MFA is on, so a password-only token can never replace an
         enrolled factor (ruling A2); an operator who lost theirs is reset with
@@ -3821,6 +3823,18 @@ paths:
         impersonation (ADR-0037).
       tags:
       - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CurrentPassword'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CurrentPassword'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CurrentPassword'
+        required: true
       security:
       - jwtAuth: []
       responses:
@@ -41304,14 +41318,14 @@ components:
       description: The caller's current and new password, and their refresh token
         if not a browser.
       properties:
+        current_password:
+          type: string
+          writeOnly: true
         refresh_token:
           type: string
           writeOnly: true
           description: For clients that are not browsers. When sent, the refresh cookie
             is ignored, and any new refresh token is returned in the body.
-        current_password:
-          type: string
-          writeOnly: true
         new_password:
           type: string
           writeOnly: true
@@ -41858,6 +41872,16 @@ components:
       - class_id
       - from_academic_session_id
       - to_academic_session_id
+    CurrentPassword:
+      type: object
+      description: The caller proves they are the account's owner, not only the holder
+        of its token.
+      properties:
+        current_password:
+          type: string
+          writeOnly: true
+      required:
+      - current_password
     Curriculum:
       type: object
       description: |-

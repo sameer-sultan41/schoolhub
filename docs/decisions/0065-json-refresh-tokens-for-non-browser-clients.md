@@ -69,7 +69,6 @@ token, and that must stay true. Separately, changing a password left every other
   or reset can finish after it and stay live. Closing it needs a lock that refresh also takes. If
   it is another tab of the caller's own browser, the caller may have to sign in again.
 - Access tokens of the ended sessions still work until they expire, at most 15 minutes (ADR-0033).
-- **Known gap, older than this record:** in that time, a stolen access token of a platform operator
-  who has no second factor yet can enrol one from outside a browser. `/auth/mfa:confirm` then
-  answers with a new 30-day session, which a password change made earlier does not end. Asking for
-  the current password on `/auth/mfa:enroll` would close it.
+- **Closed since:** in that time, a stolen access token of a platform operator with no second factor
+  yet could enrol one, and `/auth/mfa:confirm` answered with a new 30-day session.
+  `/auth/mfa:enroll` now asks for the current password.

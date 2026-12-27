@@ -59,6 +59,7 @@ from core.rbac.models import User
 from core.rbac.permissions import FIRST_FACTOR_AMR, OTP_AMR, IsPlatformUser
 from core.rbac.serializers import (
     ChangePasswordSerializer,
+    CurrentPasswordSerializer,
     LoginSerializer,
     MeSerializer,
     MfaChallengeResponseSerializer,
@@ -276,6 +277,9 @@ class MfaVerifyView(APIView):
 class MfaEnrollView(APIView):
     """``POST /auth/mfa:enroll``: a new TOTP secret, stored encrypted and not yet enabled.
 
+    Asks for the current password (400 on ``current_password``): ``:confirm`` answers with a
+    30-day session, which an access token alone must not be enough to get.
+
     Platform users only in v1 (a tenant principal gets 404). Refused 409
     ``mfa_already_enabled`` once MFA is on, so a password-only token can never replace an
     enrolled factor (ruling A2); an operator who lost theirs is reset with
@@ -286,8 +290,10 @@ class MfaEnrollView(APIView):
     permission_classes = [IsAuthenticated, RefuseImpersonation, IsPlatformUser]
     throttle_classes = [AuthEndpointThrottle]
 
-    @extend_schema(request=None, responses={200: MfaEnrollResponseSerializer})
+    @extend_schema(request=CurrentPasswordSerializer, responses={200: MfaEnrollResponseSerializer})
     def post(self, request):
+        serializer = CurrentPasswordSerializer(data=request.data, context={"request": request})
+        serializer.is_valid(raise_exception=True)
         secret, otpauth_uri = mfa.begin_enrolment(request.user)
         record_security_event(request, "auth.mfa.enrolment_started")
         return Response({"data": {"secret": secret, "otpauth_uri": otpauth_uri}})
@@ -298,8 +304,7 @@ class MfaConfirmView(APIView):
 
     Returns ten single-use recovery codes, shown this once, and a fresh token pair whose
     ``amr`` carries ``"otp"``, so the console opens without signing in again. Its refresh token
-    only ever goes in the cookie: a page script holding an access token can enrol and confirm
-    by itself, and must not be able to read the 30-day token (ADR-0065).
+    only ever goes in the cookie, so a page script can never read the 30-day token (ADR-0065).
     """
 
     permission_classes = [IsAuthenticated, RefuseImpersonation, IsPlatformUser]

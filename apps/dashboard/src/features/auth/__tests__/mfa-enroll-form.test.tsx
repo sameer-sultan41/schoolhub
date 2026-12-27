@@ -40,6 +40,7 @@ const operator = {
 
 async function startAndScan() {
   const user = userEvent.setup();
+  await user.type(screen.getByLabelText(/^your password/i), "current-pass");
   await user.click(screen.getByRole("button", { name: "Set up authenticator" }));
   await screen.findByText("Scan this code");
   return user;
@@ -59,9 +60,34 @@ describe("MfaEnrollForm", () => {
 
     await startAndScan();
 
+    expect(auth.enrollMfa.mock.calls[0]?.[0]).toEqual({ current_password: "current-pass" });
     // The SVG's <title> names the code for a screen reader.
     expect(screen.getByTitle("QR code for your authenticator app")).toBeInTheDocument();
     expect(screen.getByText("test-secret-key")).toBeInTheDocument();
+  });
+
+  it("needs the password, and shows a wrong one under its field", async () => {
+    auth.enrollMfa.mockRejectedValue(
+      new ApiError({
+        code: "validation_error",
+        message: "x",
+        status: 400,
+        url: "/auth/mfa:enroll",
+        details: [{ field: "current_password", issue: "Current password is incorrect." }],
+      }),
+    );
+    renderWithProviders(<MfaEnrollForm />);
+    const user = userEvent.setup();
+    const start = screen.getByRole("button", { name: "Set up authenticator" });
+
+    await user.click(start);
+    expect(await screen.findByText("This field is required.")).toBeInTheDocument();
+    expect(auth.enrollMfa).not.toHaveBeenCalled();
+
+    await user.type(screen.getByLabelText(/^your password/i), "wrong-pass");
+    await user.click(start);
+    expect(await screen.findByText("Current password is incorrect.")).toBeInTheDocument();
+    expect(screen.queryByText("Scan this code")).not.toBeInTheDocument();
   });
 
   it("keeps the scan step after a wrong first code", async () => {
@@ -130,6 +156,7 @@ describe("MfaEnrollForm", () => {
     renderWithProviders(<MfaEnrollForm />);
     const user = userEvent.setup();
 
+    await user.type(screen.getByLabelText(/^your password/i), "current-pass");
     await user.click(screen.getByRole("button", { name: "Set up authenticator" }));
 
     expect(await screen.findByRole("link", { name: "Sign in again" })).toHaveAttribute(

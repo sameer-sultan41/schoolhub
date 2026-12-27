@@ -30,6 +30,7 @@ import type {
   PasswordResetConfirm,
   PasswordResetRequest,
 } from "./auth-type";
+import type { CurrentPasswordValues } from "./auth.schema";
 
 /**
  * The auth domain's API calls. Every dashboard consumer reaches these through
@@ -113,9 +114,10 @@ export async function verifyMfa(factor: MfaFactor): Promise<LoginResponse> {
   }
 }
 
-/** A new, not-yet-enabled TOTP secret for the signed-in platform user (a password-only session). */
-export async function enrollMfa(): Promise<MfaEnrollResponse> {
-  const { data } = await apiClient.post<MfaEnrollResponse>(endpoints.auth.mfaEnroll);
+/** A new, not-yet-enabled TOTP secret for the signed-in platform user (a password-only session),
+ * who gives their password again. */
+export async function enrollMfa(values: CurrentPasswordValues): Promise<MfaEnrollResponse> {
+  const { data } = await apiClient.post<MfaEnrollResponse>(endpoints.auth.mfaEnroll, values);
   return data;
 }
 
