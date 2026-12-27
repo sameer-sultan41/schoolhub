@@ -1,4 +1,7 @@
-"""Reading the `Idempotency-Key` header, required or optional."""
+"""The `Idempotency-Key` header: required where stock moves, optional on a report export.
+
+The row that guards against a repeat stores the key: the movement, the purchase receipt or the job.
+"""
 
 from __future__ import annotations
 

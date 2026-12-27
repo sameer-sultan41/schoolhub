@@ -18,7 +18,7 @@ from apps.school_organization.tests.factories import (
     authenticate,
     grant,
 )
-from apps.student_management.models import Guardian
+from apps.student_management.models import Guardian, Student
 from apps.student_management.portal_accounts.services import invite_to_portal
 from apps.student_management.portal_invitations import send
 from apps.student_management.portal_invitations.review import opened_child_ids, review_version
@@ -32,7 +32,7 @@ from apps.student_management.tests.portal_helpers import (
 )
 from core.jobs.services import create_job
 from core.rbac.invitations.tasks import send_invitation_email
-from core.rbac.models import Invitation, User
+from core.rbac.models import Invitation, RecordScope, UserRole
 from core.rbac.tests.link_helpers import LINK_SETTINGS
 from core.tenancy.context import tenant_atomic
 from core.tenancy.tests.concurrency import LOCK_WAIT_SECONDS, LockWaitMixin
@@ -50,8 +50,8 @@ class CommittedSendTests(LockWaitMixin, TransactionTestCase):
             enable_feature(self.tenant, PORTAL_FEATURE)
             self.actor = UserFactory(tenant=self.tenant)
             grant(self.actor, INVITE_KEY, "students.guardian.view", GUARDIAN_UPDATE)
-            campus = CampusFactory(tenant=self.tenant)
-            self.student = enrolled_student(self.tenant, campus)
+            self.campus = CampusFactory(tenant=self.tenant)
+            self.student = enrolled_student(self.tenant, self.campus)
             self.guardian = self.linked("parent@example.test")
 
     def linked(self, email: str) -> Guardian:
@@ -93,7 +93,9 @@ class CommittedSendTests(LockWaitMixin, TransactionTestCase):
     def test_two_bulk_invites_send_one_email(self) -> None:
         item = self.item(self.guardian)
         code = self.send_while_uncommitted(
-            lambda: send._invite(item, tenant_id=self.tenant.id, actor_id=self.actor.pk)
+            lambda: send._invite(
+                item, tenant_id=self.tenant.id, actor_id=self.actor.pk, operator_id=None
+            )
         )
 
         self.assertEqual(code, "already_invited")
@@ -108,13 +110,16 @@ class CommittedSendTests(LockWaitMixin, TransactionTestCase):
             job = create_job(
                 tenant_id=self.tenant.id,
                 job_type=send.BULK_INVITE_JOB,
-                payload={"guardians": items},
+                payload={"guardians": items, "impersonated_by": None},
                 actor_id=self.actor.pk,
             )
         publish = send_invitation_email.apply_async
         answers = iter([None, OperationalError("broker down")])
 
+        lanes = []
+
         def down_after_one(**options):
+            lanes.append(options.get("queue"))
             failure = next(answers)
             if failure is not None:
                 raise failure
@@ -130,14 +135,31 @@ class CommittedSendTests(LockWaitMixin, TransactionTestCase):
             guardians[1].refresh_from_db()
             guardians[2].refresh_from_db()
             unsent = Invitation.objects.get(user_id=guardians[1].user_id)
+        self.assertEqual(lanes, ["bulk", "bulk"])
         self.assertEqual((job.status, job.error), ("failed", send.QUEUE_DOWN))
         self.assertEqual((job.result["invited"], job.result["not_attempted"]), (1, 1))
         self.assertEqual(job.result["reasons"], {"not_delivered": 1})
         self.assertIsNotNone(unsent.send_failed_at)
         self.assertIsNone(guardians[2].user_id)
 
-    def test_a_guardian_edit_keeps_an_account_linked_meanwhile(self) -> None:
-        def edit():
+    def test_a_single_invite_whose_email_is_refused_is_an_error(self) -> None:
+        client = APIClient(raise_request_exception=False)
+        authenticate(client, self.actor)
+        url = f"/api/v1/guardians/{self.guardian.pk}"
+
+        with mock.patch.object(
+            send_invitation_email, "apply_async", side_effect=OperationalError("broker down")
+        ) as publish:
+            response = client.post(f"{url}:invite")
+
+        self.assertEqual(response.status_code, 500)
+        self.assertNotIn("queue", publish.call_args.kwargs)
+        self.assertEqual(client.get(url).json()["data"]["portal_status"], "send_failed")
+
+    def edit_while_uncommitted(self, first) -> int:
+        """The status of an edit that waits while `first` holds the guardian, then commits."""
+
+        def edit() -> int:
             try:
                 client = APIClient()
                 authenticate(client, self.actor)
@@ -151,13 +173,41 @@ class CommittedSendTests(LockWaitMixin, TransactionTestCase):
 
         with ThreadPoolExecutor(max_workers=1) as pool:
             with tenant_atomic(self.tenant.id):
-                user = invite_to_portal(person=self.guardian, actor_id=self.actor.pk)
+                first()
                 contending = pool.submit(edit)
                 self.wait_until_blocked(contending)
-            self.assertEqual(contending.result(timeout=LOCK_WAIT_SECONDS), 200)
+            return contending.result(timeout=LOCK_WAIT_SECONDS)
 
+    def reload_guardian(self) -> Guardian:
         with tenant_atomic(self.tenant.id):
             self.guardian.refresh_from_db()
-        self.assertEqual(self.guardian.user_id, user.pk)
-        self.assertEqual(self.guardian.occupation, "Teacher")
-        self.assertTrue(User.objects.filter(pk=user.pk).exists())
+        return self.guardian
+
+    def test_a_guardian_edit_keeps_an_account_linked_meanwhile(self) -> None:
+        code = self.edit_while_uncommitted(
+            lambda: invite_to_portal(person=self.guardian, actor_id=self.actor.pk)
+        )
+
+        self.assertEqual(code, 200)
+        guardian = self.reload_guardian()
+        self.assertIsNotNone(guardian.user_id)
+        self.assertEqual(guardian.occupation, "Teacher")
+
+    def test_a_guardian_edit_is_refused_once_their_child_has_left_the_campus(self) -> None:
+        UserRole.objects.filter(user=self.actor).delete()
+        grant(
+            self.actor,
+            "students.guardian.view",
+            GUARDIAN_UPDATE,
+            scope=RecordScope.CAMPUS,
+            scope_ref=self.campus.pk,
+        )
+
+        def move_child() -> None:
+            Guardian.objects.select_for_update().get(pk=self.guardian.pk)
+            Student.objects.filter(pk=self.student.pk).update(
+                campus=CampusFactory(tenant=self.tenant)
+            )
+
+        self.assertEqual(self.edit_while_uncommitted(move_child), 404)
+        self.assertNotEqual(self.reload_guardian().occupation, "Teacher")
