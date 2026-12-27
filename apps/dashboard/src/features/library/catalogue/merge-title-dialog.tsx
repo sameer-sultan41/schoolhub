@@ -8,7 +8,7 @@ import { toast } from "sonner";
 import { Alert, AlertDescription } from "@schoolhub/ui";
 
 import { FormDialogLayout } from "@/components/form-dialog-layout";
-import { PickerPopover } from "@/features/communication/messages/picker-popover";
+import { PickerPopover } from "@/components/picker-popover";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useFormDialogSubmit } from "@/hooks/use-form-dialog-submit";
 import { useInvalidateModule } from "@/hooks/use-invalidate-module";

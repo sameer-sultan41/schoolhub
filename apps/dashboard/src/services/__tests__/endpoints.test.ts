@@ -14,13 +14,17 @@ describe("endpoints", () => {
     expect(endpoints.dashboard.subjects).toBe("/subjects");
     expect(endpoints.dashboard.campuses).toBe("/campuses");
     expect(endpoints.dashboard.departments).toBe("/departments");
-    expect(endpoints.dashboard.designations).toBe("/designations");
     expect(endpoints.dashboard.academicSessions).toBe("/academic-sessions");
   });
 
   it("builds the id-scoped staff paths, staffExit as a colon-action not a nested path", () => {
     expect(endpoints.dashboard.staffDetail("staff-1")).toBe("/staff/staff-1");
     expect(endpoints.dashboard.staffExit("staff-1")).toBe("/staff/staff-1:exit");
+  });
+
+  it("builds the designation paths", () => {
+    expect(endpoints.designations.list).toBe("/designations");
+    expect(endpoints.designations.detail("designation-1")).toBe("/designations/designation-1");
   });
 
   it("builds the teacher-allocation paths, the load summary a fixed path beside the detail", () => {

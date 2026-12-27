@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 
 import { DateRangeInputs } from "@/components/date-range-inputs";
 
-function setup(props: { from?: string; to?: string } = {}) {
+function setup(props: { from?: string; to?: string; max?: string } = {}) {
   const onChange = jest.fn();
   render(
     <DateRangeInputs
@@ -10,6 +10,7 @@ function setup(props: { from?: string; to?: string } = {}) {
       to={props.to ?? ""}
       fromLabel="From"
       toLabel="To"
+      max={props.max}
       onChange={onChange}
     />,
   );
@@ -29,6 +30,13 @@ describe("DateRangeInputs", () => {
 
     expect(screen.getByLabelText("From")).not.toHaveAttribute("max");
     expect(screen.getByLabelText("To")).not.toHaveAttribute("min");
+  });
+
+  it("holds both dates to the latest day it is given", () => {
+    setup({ max: "9999-12-31" });
+
+    expect(screen.getByLabelText("From")).toHaveAttribute("max", "9999-12-31");
+    expect(screen.getByLabelText("To")).toHaveAttribute("max", "9999-12-31");
   });
 
   it("reports only the end that changed", () => {

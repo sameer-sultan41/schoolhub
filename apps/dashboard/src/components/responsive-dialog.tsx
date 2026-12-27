@@ -120,6 +120,7 @@ export function ResponsiveDialogContent({
   children,
   closeLabel,
   showCloseButton = true,
+  onCloseAutoFocus,
 }: {
   /** Applied to `DialogContent` only — a desktop centered dialog's width/position
    * overrides (e.g. `max-w-2xl`) have no equivalent meaning on a full-bleed bottom
@@ -134,13 +135,24 @@ export function ResponsiveDialogContent({
    * so a dialog that must not close mid-operation also ignores that in its own handler
    * (see `BulkImportDialog`). */
   showCloseButton?: boolean;
+  /** Radix's own event, for a dialog opened with no trigger to give the focus back to. */
+  onCloseAutoFocus?: (event: Event) => void;
 }) {
   return useIsDrawer() ? (
-    <DrawerContent closeLabel={closeLabel} close={showCloseButton}>
+    <DrawerContent
+      closeLabel={closeLabel}
+      close={showCloseButton}
+      onCloseAutoFocus={onCloseAutoFocus}
+    >
       {children}
     </DrawerContent>
   ) : (
-    <DialogContent className={className} closeLabel={closeLabel} showCloseButton={showCloseButton}>
+    <DialogContent
+      className={className}
+      closeLabel={closeLabel}
+      showCloseButton={showCloseButton}
+      onCloseAutoFocus={onCloseAutoFocus}
+    >
       {children}
     </DialogContent>
   );

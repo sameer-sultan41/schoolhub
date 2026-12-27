@@ -360,10 +360,13 @@ class EmergencyContactTests(StudentManagementAPITestCase):
 
 
 class StudentDocumentTests(StudentManagementAPITestCase):
-    def _ready_file(self):
+    def _ready_file(self, *, uploader=None):
         with tenant_context(self.tenant.id):
             return FileFactory(
-                tenant=self.tenant, purpose="student.document", status=FileStatus.READY
+                tenant=self.tenant,
+                purpose="student.document",
+                status=FileStatus.READY,
+                created_by=(uploader or self.user).pk,
             )
 
     def test_upload_a_document_and_verify_it(self) -> None:
@@ -406,7 +409,10 @@ class StudentDocumentTests(StudentManagementAPITestCase):
         self.allow("students.document.create")
         with tenant_context(self.tenant.id):
             pending_file = FileFactory(
-                tenant=self.tenant, purpose="student.document", status=FileStatus.PENDING
+                tenant=self.tenant,
+                purpose="student.document",
+                status=FileStatus.PENDING,
+                created_by=self.user.pk,
             )
 
         response = self.client.post(
@@ -421,7 +427,10 @@ class StudentDocumentTests(StudentManagementAPITestCase):
         self.allow("students.document.create")
         with tenant_context(self.tenant.id):
             photo_file = FileFactory(
-                tenant=self.tenant, purpose="student.photo", status=FileStatus.READY
+                tenant=self.tenant,
+                purpose="student.photo",
+                status=FileStatus.READY,
+                created_by=self.user.pk,
             )
 
         response = self.client.post(
@@ -431,6 +440,20 @@ class StudentDocumentTests(StudentManagementAPITestCase):
         )
 
         self.assertEqual(response.status_code, status.HTTP_422_UNPROCESSABLE_ENTITY)
+
+    def test_a_colleagues_upload_cannot_be_attached(self) -> None:
+        """Attaching it would make it downloadable from a student the caller reaches (L142)."""
+        self.allow("students.document.create")
+        file = self._ready_file(uploader=UserFactory(tenant=self.tenant))
+
+        response = self.client.post(
+            f"/api/v1/students/{self.student.pk}/documents",
+            {"file_id": str(file.pk), "document_type": "birth_certificate", "title": "x"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_422_UNPROCESSABLE_ENTITY)
+        self.assertEqual(response.json()["error"]["details"][0]["field"], "file_id")
 
     def test_deleting_a_document_soft_deletes_it(self) -> None:
         self.allow("students.document.create", "students.document.delete", "students.document.view")

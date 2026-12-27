@@ -6,6 +6,8 @@ import {
   enrollStudent,
   fetchDocuments,
   fetchEmergencyContacts,
+  fetchExportUrl,
+  fetchIdCardsUrl,
   fetchStudentById,
   fetchStudentHistory,
   fetchStudentsPage,
@@ -40,7 +42,9 @@ export const StudentsService = {
   triggerStudentImport,
   downloadStudentImportTemplate,
   triggerStudentExport,
+  fetchExportUrl,
   generateIdCards,
+  fetchIdCardsUrl,
   inviteStudent,
 };
 export type {

@@ -27,6 +27,11 @@ urlpatterns = [
         name="academic-sessions-close",
     ),
     path(
+        "academic-sessions/<uuid:pk>/close-readiness",
+        AcademicSessionViewSet.as_view({"get": "close_readiness"}),
+        name="academic-sessions-close-readiness",
+    ),
+    path(
         "academic-sessions/<uuid:pk>:clone",
         AcademicSessionViewSet.as_view({"post": "clone"}),
         name="academic-sessions-clone",

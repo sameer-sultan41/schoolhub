@@ -210,10 +210,10 @@ Per-student promotion decision within an approvable batch (batch = shared `batch
 | from_academic_session_id | uuid | no | — | FK → academic_sessions(id) |
 | to_academic_session_id | uuid | no | — | FK → academic_sessions(id) |
 | from_class_id | uuid | no | — | FK → classes(id) |
-| to_class_id | uuid | yes | null | FK → classes(id); null when decision = `graduated` |
+| to_class_id | uuid | yes | null | FK → classes(id); null when decision = `graduated` or `undecided` |
 | to_section_id | uuid | yes | null | FK → sections(id); assigned at/before execution |
-| decision | varchar(30) | no | — | Enum: `promoted` \| `retained` \| `promoted_on_trial` \| `graduated` |
-| decision_basis | jsonb | yes | null | Snapshot: result aggregates, attendance %, rule evaluation. Also holds `proposed_decision` and `proposed_to_class_id`, the proposal as made, written at batch creation and never edited (read-only through the API). `proposed_to_class_id` is always present and null for a graduating proposal, so a missing key means a row from before they were recorded |
+| decision | varchar(30) | no | — | Enum: `promoted` \| `retained` \| `promoted_on_trial` \| `graduated` \| `undecided` (proposed when the next level's class is inactive or missing; refused at submit) |
+| decision_basis | jsonb | yes | null | Snapshot: result aggregates, attendance %, rule evaluation. Also holds `proposed_decision` and `proposed_to_class_id`, the proposal as made, written at batch creation and never edited (read-only through the API). `proposed_to_class_id` is always present and null for a graduating or undecided proposal, so a missing key means a row from before they were recorded |
 | override_reason | varchar(500) | yes | null | Required, checked at submit, when the decision or the target class differs from the recorded proposal (`decision_basis`) |
 | remarks | varchar(500) | yes | null | Class-teacher input |
 | status | varchar(30) | no | `'draft'` | Enum: `draft` \| `pending_approval` \| `approved` \| `executed` \| `reverted` |

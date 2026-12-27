@@ -134,6 +134,7 @@ export function ReportsScreen() {
         }}
         start={(format) => Services.attendanceReports.exportReport(applied, format)}
         filenameFor={(format) => reportFilename(applied, format)}
+        fetchDownloadUrl={({ jobId }) => Services.attendanceReports.fetchExportUrl(jobId)}
         disabledReason={exportDisabledReason}
       />
     );
@@ -146,6 +147,7 @@ export function ReportsScreen() {
             jobId={report.data.jobId}
             filename={reportFilename(applied, QUEUED_REPORT_FORMAT)}
             rowLimit={REPORT_INLINE_ROW_LIMIT}
+            fetchDownloadUrl={({ jobId }) => Services.attendanceReports.fetchExportUrl(jobId)}
             onSucceeded={(result) => {
               const mode = jobResultMode(result);
               if (mode !== null) setLastMode(mode);

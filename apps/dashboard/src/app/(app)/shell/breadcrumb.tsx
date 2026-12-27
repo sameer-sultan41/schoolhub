@@ -18,7 +18,7 @@ import { MENU_SIDEBAR } from "@/config/menu-config";
  * richer version, consolidated to the one place a trail belongs: this is now the only
  * `Breadcrumb` in the app.
  *
- * `MENU_SIDEBAR` has no literal "Home" entry (its actual first entry is "Dashboards"), so
+ * `MENU_SIDEBAR` has no "Home" entry (its first entry is "Dashboard"), so
  * it's prepended here rather than derived from the menu tree — every page in this app's
  * own vendor reference gets a hardcoded Home crumb ahead of its real chain.
  */

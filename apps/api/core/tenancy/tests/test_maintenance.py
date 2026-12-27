@@ -17,7 +17,8 @@ from apps.school_organization.tests.factories import TenantFactory
 from core.jobs.models import BackgroundJob
 from core.jobs.tests.factories import BackgroundJobFactory
 from core.tenancy.context import set_database_tenant, tenant_context
-from core.tenancy.maintenance import active_tenant_ids, for_each_tenant
+from core.tenancy.maintenance import active_tenant_ids, for_each_tenant, operational_tenant_ids
+from core.tenancy.models import Tenant, TenantStatus
 
 
 class ActiveTenantIdsTests(TestCase):
@@ -38,6 +39,25 @@ class ActiveTenantIdsTests(TestCase):
         gone.save(update_fields=["deleted_at"])
 
         self.assertNotIn(gone.pk, set(active_tenant_ids()))
+
+
+class OperationalTenantIdsTests(TestCase):
+    def test_lists_only_the_schools_in_use(self) -> None:
+        from django.utils import timezone
+
+        by_status = {status: TenantFactory(status=status).pk for status in TenantStatus}
+        gone = TenantFactory(status=TenantStatus.ACTIVE)
+        Tenant.objects.filter(pk=gone.pk).update(deleted_at=timezone.now())
+
+        ids = set(operational_tenant_ids())
+
+        self.assertEqual(
+            ids & {*by_status.values(), gone.pk},
+            {
+                by_status[status]
+                for status in (TenantStatus.TRIAL, TenantStatus.ACTIVE, TenantStatus.PAST_DUE)
+            },
+        )
 
 
 class ForEachTenantTests(TestCase):

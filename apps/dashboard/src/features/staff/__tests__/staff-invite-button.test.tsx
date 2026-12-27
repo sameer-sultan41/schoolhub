@@ -46,6 +46,7 @@ function staffDetail(overrides: Partial<StaffDetailRecord> = {}): StaffDetailRec
     campus_id: "c1",
     department_id: null,
     designation_id: null,
+    designation_name: null,
     reports_to_staff_id: null,
     employment_type: null,
     employment_status: "active",

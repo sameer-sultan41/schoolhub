@@ -293,6 +293,41 @@ test.describe("promotion batch review, executing", () => {
     await expect(promotionBatchPage.statusBadge("Executed")).toBeVisible();
     await expect(promotionBatchPage.execute).toHaveCount(0);
   });
+
+  test("lists what the year has unfinished, and executes only once acknowledged", async ({
+    page,
+    mockApi,
+    promotionBatchPage,
+    signedIn: _signedIn,
+  }) => {
+    const batch = buildBatch({
+      status: "approved",
+      decisions: [toGrade2(hamza, grade2SectionA)],
+    });
+    const report: PromotionExecutionReport = {
+      enrolled: [{ student_id: hamza.id }],
+      graduated: [],
+      skipped: [],
+      failed: [],
+    };
+    stubPromotionsApi(mockApi, [batch], {
+      unfinished: [{ code: "unpublished_results", count: 1, names: ["Annual"], ends_on: null }],
+    });
+    mockApi.use(jobsModule({ jobs: promotionExecuteJob(report) }));
+    await promotionBatchPage.gotoBatch(batch.batch_id);
+
+    await promotionBatchPage.execute.click();
+    await expect(promotionBatchPage.confirmDialog).toContainText(
+      "1 exam has no published results: Annual.",
+    );
+    await expect(promotionBatchPage.confirm("Execute")).toBeDisabled();
+    await promotionBatchPage.cancelConfirm.click();
+
+    const request = page.waitForRequest((r) => isTransition(r, "execute"));
+    await promotionBatchPage.executeOverUnfinishedAndConfirm();
+    expect((await request).postDataJSON()).toEqual({ acknowledge_unfinished: true });
+    await expect(promotionBatchPage.statusBadge("Executed")).toBeVisible();
+  });
 });
 
 test.describe("promotion batch review, a batch that is not there", () => {

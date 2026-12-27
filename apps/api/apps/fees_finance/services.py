@@ -82,6 +82,7 @@ from apps.fees_finance.models import (
     VoucherCollectionImport,
     VoucherStatus,
 )
+from apps.fees_finance.uploads import RECEIPT_PURPOSES_BEFORE_GATING
 from apps.school_organization.models import AcademicSession, Campus
 from apps.student_management.models import EnrollmentStatus, Student, StudentEnrollment
 from core.ai.context import input_digest
@@ -89,7 +90,7 @@ from core.ai.redaction import Pseudonymizer
 from core.api.exceptions import CodedAPIException, Conflict, DomainRuleViolation
 from core.audit.services import record_system_audit
 from core.files.models import File
-from core.files.services import servable_file
+from core.files.services import openly_servable_file, servable_file
 from core.integrations import crypto
 from core.integrations.payments.base import (
     CheckoutRequest,
@@ -100,6 +101,7 @@ from core.integrations.payments.base import (
 from core.integrations.payments.registry import adapter_for
 from core.money import MONEY_MAX, ZERO, quantize_money
 from core.tenancy.context import require_current_tenant_id, tenant_atomic
+from core.tenancy.dates import zone_for
 from core.tenancy.features import is_feature_enabled
 from core.tenancy.locks import AdvisoryLockNamespace, advisory_xact_lock
 from core.tenancy.models import Tenant
@@ -3742,6 +3744,18 @@ def _is_source_collision(exc: IntegrityError) -> bool:
     )
 
 
+def signable_receipt(expense: Expense) -> File | None:
+    """The expense's receipt if its download route may sign it, else None.
+
+    A client chose the file of an expense with no source module, so it has to be an openly
+    servable one, or have been one when it was attached.
+    """
+    file = servable_file(expense.receipt_file)
+    if file is None or expense.source_module or file.purpose in RECEIPT_PURPOSES_BEFORE_GATING:
+        return file
+    return openly_servable_file(file)
+
+
 @transaction.atomic
 def record_module_expense(
     *,
@@ -3962,6 +3976,7 @@ def build_report_rows(
             reports.filter_payments(scoped(Payment.objects.alive()), filters),
             date_from=date_from,
             date_to=date_to,
+            tz=zone_for(require_current_tenant_id()),
             group_by=group_by,
             limit=limit,
         )
@@ -4115,12 +4130,13 @@ def report_summary_facts(
 
     if kind == "collection":
         payments = scoped(Payment.objects.alive())
-        totals = reports.collection_totals(payments, date_from=date_from, date_to=date_to)
+        tz = zone_for(require_current_tenant_id())
+        totals = reports.collection_totals(payments, date_from=date_from, date_to=date_to, tz=tz)
         facts["total_collected"] = _money(totals["total"], currency)
         facts["payment_count"] = str(totals["count"])
         empty = not totals["count"]
         rows = reports.collection_report(
-            payments, date_from=date_from, date_to=date_to, group_by=group_by
+            payments, date_from=date_from, date_to=date_to, tz=tz, group_by=group_by
         )
         cashiers = (
             _cashier_names({row["received_by"] for row in rows if row["received_by"]})

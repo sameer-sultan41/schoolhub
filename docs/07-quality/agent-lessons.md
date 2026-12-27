@@ -98,6 +98,11 @@
 
 - **Mistake.** Adding Promotions to the Academics sidebar made the allocations spec ("a user with only the promotion view key sees no Academics group") false, in a PR that was already open.
 - **Mistake (again, #119).** Registering `Services.periods`/`Services.rooms` broke `services/__tests__/index.test.ts`, which lists every domain; CI's coverage job caught it.
+- **Mistake (again, year-end guards, ADR-0064).** A promotion proposal stopped guessing past a missing level, and a record-scope fixture in the same test file had a class two levels below the next one, so its batch could no longer be submitted (caught by CI).
+- **Mistake (again, #301).** `main` changed the live onboarding journey to expect imported students
+  not to be enrolled; the student import enrolls them. Git merged the file without a conflict, and
+  the live lane does not run on PRs, so only the reviewer saw it. After merging `main`, read its
+  changes to the tests and texts of the feature you changed, conflict or not.
 - **Check.** When you change shared navigation, permissions, barrels or fixtures, grep the specs and tests on sibling branches and open PRs for the behaviour, and fix them in the PR that causes the change. A new `Services` domain also updates the aggregate test that enumerates them.
 
 ### L8. Row ids must be unique in the data the API returns
@@ -1241,6 +1246,16 @@
 - **Mistake.** Staff `:exit` serialized the audit's `before`, then called a service that locked and reloaded the row. A change committed in between appeared in the audit log as part of the exit (library PR B's follow-up, caught in review).
 - **Check.** In an action whose service locks a row, take the lock first, read the row again through `get_object()` (L203), then serialize `before`. Test it with a change made between loading and locking.
 
+### L222. A type error is read before it is fixed
+
+- **Mistake.** The pre-push hook says only that mypy failed. The first fix was guessed from the code, changed two files that were not the cause, and was reported as done. The cause was `created_by`, which may be empty, passed to a `pk` lookup (reporting PR C).
+- **Check.** Read the message first. The hook's own run leaves it in `apps/api/.mypy_cache/3.14/*.db`, table `files2`, in the row ending `.meta_ex.ff`. `created_by` and `updated_by` are `UUID | None` on every tenant table: handle the empty case before a lookup.
+
+### L223. A live spec works on rows of its own and deletes them even when it fails
+
+- **Mistake:** `reporting-journey.spec.ts` looked for the seeded student on page 1 of a shared class's report, and it and `tenant-isolation.spec.ts` left their saved reports behind. On a stack that stays up, both lists grow until the row a spec needs is on page 2.
+- **Check:** in `tests/live/`, a row the spec looks for is run-unique, and the list is searched or filtered down to it first. What the spec creates and the API can delete goes in a fixture's teardown (`savedReportName`) or a `finally`, not in the last step of the test.
+
 ### L250. A test reads the real message before it asserts on it
 
 - **Mistake.** Transport PR F's vehicle and route page tests clicked a button named "Retry". `LoadErrorCard` renders `common.retry`, which reads "Try again"; the name came from the message key and the component's comment (review of PR #263).
@@ -1316,6 +1331,31 @@
 - **Mistake.** Twelve race tests waited on `pg_locks`, which covers the whole server. Under `--parallel`, a test could see another worker's waiter, commit early and pass without proving the lock (PR #309 review).
 - **Check.** Inherit `LockWaitMixin` or `RaceMixin` from `core/tenancy/tests/concurrency.py`. A query on `pg_locks` of your own filters by the current database.
 
+### L253. A new file purpose is closed, and a key granted to everyone for their own record is checked against the record
+
+- **Mistake.** `/files` hid only the purposes whose module set `module_gated=True`, and three job files had no registered purpose. Any staff login could download exam papers and whole rosters. `staff.document.view` was given to all staff "for their own", with nothing limiting it to their own (audit C1 and C2, open for three months while new modules copied the default).
+- **Check.** Register each purpose with `module_gated=True` and a `:download` in its module, unless every staff member may read the files: then add it to the list in `core/files/tests/test_upload_purposes.py` and say why. For a key that all staff hold for their own record, test a second staff member's record and expect 404, at scope `all`. Before you gate a purpose that was open, search for stored references to its files, such as expense receipts, and keep them opening.
+
+### L273. A count of enrollments leaves out deleted students
+
+- **Mistake.** The close check counted active enrollments with `StudentEnrollment.objects.alive()` alone. A deleted student can keep a live enrollment, so the school would have been asked about a student no screen shows (ADR-0064, caught in review).
+- **Check.** A query that counts or lists students through `StudentEnrollment` also filters `student__deleted_at__isnull=True`, with a test that deletes the student and keeps the enrollment.
+
+### L274. A confirm that waits for a read is held by a failed reload too
+
+- **Mistake.** `useYearEndReadiness` held the confirm on `!data`. TanStack Query keeps `data` when a refetch fails (L173), so after a refusal and a failed reload the button was enabled over an answer the server had just denied (caught in review).
+- **Check.** Where an action depends on fresh data, ask about `error` as well as `data`, and test a good read followed by a failed one.
+
+### L279. A loop over several models filters only on columns every one of them has
+
+- **Mistake.** The check that fixes a school's currency filtered `deleted_at` on each model in a list. `LedgerEntry` and `StockMovement` are append-only and have no such column, so every currency change would have answered 500 (new-school defaults, caught in review).
+- **Check.** For a list of models, look up each one's base (`TenantOwnedModel` or `AppendOnlyTenantModel`) before filtering, and write one test per base where only that model has a row.
+
+### L280. A dashboard test resets its service mocks, never every mock
+
+- **Mistake.** The designations and staff-records tests called `jest.resetAllMocks()` in `beforeEach`. That also wipes the `matchMedia` mock from `jest.setup.ts`, so every test that opened a dialog would have crashed (caught in review).
+- **Check.** Call `mockReset()` on the mocked `Services` functions only (`clearMocks` already clears the rest), as `stubTransport` does. `git grep -n resetAllMocks -- apps/dashboard/src` should show no new file.
+
 ### L275. A test's starting row is one the code can produce
 
 **Mistake:** The stale-import sweep (#293) found jobs by the file in their payload. Its test made a
@@ -1348,7 +1388,7 @@ filler value (`N/A`, `0`, `-`) shared by two different people. Do so for every n
 - **Mistake.** The student import screen (#305) offered "Import" when some check had finished and some file was chosen. A check that finished late could approve another file, a refetch could change the year between check and import, and the kept `File` still pointed at a document the clerk might edit.
 - **Check.** For any "check, then confirm" screen, store what was checked (a copy of the bytes, the answers, the job id) in one object and confirm that object only. Test a late answer from an unmounted screen and a refetch between the two steps.
 
-### L280. An assertion must fail when the thing it names is wrong
+### L281. An assertion must fail when the thing it names is wrong
 
 **Mistake:** Three tests of the student import (#305, #307) passed with their behaviour broken. One
 picked a row by a text containing "section", then asserted the row contains "section". One checked

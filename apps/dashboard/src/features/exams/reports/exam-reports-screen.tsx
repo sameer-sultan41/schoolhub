@@ -147,6 +147,7 @@ function ExamReports({ canPickExam, canExport }: { canPickExam: boolean; canExpo
         label={{ title: exportTitle }}
         start={(format) => Services.examReports.exportReport(applied, format)}
         filenameFor={(format) => examReportFilename(applied, format)}
+        fetchDownloadUrl={({ jobId }) => Services.examReports.fetchExportUrl(jobId)}
       />
     );
     if ("jobId" in report.data) {
@@ -158,6 +159,7 @@ function ExamReports({ canPickExam, canExport }: { canPickExam: boolean; canExpo
             jobId={report.data.jobId}
             filename={examReportFilename(applied, QUEUED_REPORT_FORMAT)}
             rowLimit={EXAM_REPORT_INLINE_ROW_LIMIT}
+            fetchDownloadUrl={({ jobId }) => Services.examReports.fetchExportUrl(jobId)}
             onRestart={() => {
               void report.refetch();
             }}

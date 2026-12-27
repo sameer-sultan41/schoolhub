@@ -8,18 +8,7 @@ on:
   push:
     branches: [main]
   pull_request:
-    # `main` *and* feature branches, so a **stacked** PR gets the same gate.
-    # `pull_request.branches` filters on the branch a PR *targets*, so with
-    # `[main]` alone a PR based on another feature branch — which is what PR
-    # stacking is — ran none of this: no cspell, no Prettier, no schema-freshness
-    # check, no coverage floor, no doc-sync. `api.yml` declares no `branches:` at
-    # all and so always ran, which is exactly why the gap was easy to miss: the
-    # backend suite went green on a stacked PR while five other gates never fired.
-    #
-    # GitHub does re-target a stacked PR at `main` once its base merges, which
-    # would eventually run these — but "eventually, after the parent merges" is
-    # not a gate, and the whole point of stacking is to review the child before
-    # then.
+    # `main` *and* feature branches, so a **stacked** PR gets these checks too.
     branches: [main, "feat/**", "fix/**", "chore/**", "refactor/**"]
 
 # On main, one group per SHA: ci_gate.py (deploy.yml) reads every main run, so none may
@@ -296,10 +285,10 @@ jobs:
         continue-on-error: true
         run: python3 .github/scripts/check_migrations.py --base HEAD^1 --target HEAD^2
 
-  # Lints only the workflows the deploy plan writes; the older workflows were never
+  # Lints the deploy and frontend workflows; the other older workflows were never
   # linted, and fixing their findings is tracked in docs/deferred-work.md.
   actionlint:
-    name: actionlint (deploy workflows)
+    name: actionlint
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -310,7 +299,7 @@ jobs:
       - name: actionlint
         run: |
           files=()
-          for f in .github/workflows/deploy.yml .github/workflows/deploy-env.yml .github/workflows/infra-terraform.yml; do
+          for f in .github/workflows/deploy.yml .github/workflows/deploy-env.yml .github/workflows/infra-terraform.yml .github/workflows/frontend.yml .github/workflows/retarget.yml; do
             if [ -f "$f" ]; then files+=("$f"); fi
           done
           echo "linting: ${files[*]}"

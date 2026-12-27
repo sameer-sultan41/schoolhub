@@ -5,6 +5,7 @@ export type CommunicationSection =
   | "Messages"
   | "Announcements"
   | "Notices"
+  | "My notices"
   | "Broadcast"
   | "Oversight"
   | "Delivery logs"

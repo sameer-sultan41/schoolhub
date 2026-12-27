@@ -171,16 +171,24 @@ describe("promotions-service", () => {
     );
   });
 
+  it("reads what is unfinished before executing from the batch's own route", async () => {
+    const { fetchExecuteReadiness } = await import("../promotions-service");
+    mockGet.mockResolvedValue({ data: { unfinished: [] } });
+
+    expect(await fetchExecuteReadiness("b1")).toEqual({ unfinished: [] });
+    expect(mockGet).toHaveBeenCalledWith("/student-promotions/b1/execute-readiness");
+  });
+
   describe("executeBatch", () => {
-    it("posts :execute with no body and the key, resolving with the accepted job", async () => {
+    it("posts :execute with the acknowledgement and the key, resolving with the accepted job", async () => {
       const { executeBatch } = await import("../promotions-service");
       mockPost.mockResolvedValue({ data: { job_id: "job-1", status: "queued" } });
 
-      const result = await executeBatch("b1", "key-execute");
+      const result = await executeBatch("b1", "key-execute", true);
 
       expect(mockPost).toHaveBeenCalledWith(
         "/student-promotions/b1:execute",
-        undefined,
+        { acknowledge_unfinished: true },
         expect.objectContaining({ idempotencyKey: "key-execute" }),
       );
       expect(result).toEqual({ job_id: "job-1", status: "queued" });

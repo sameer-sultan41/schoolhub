@@ -13,8 +13,8 @@ import { StudentIdCardsButton } from "../student-id-cards-button";
 
 jest.mock("@/services", () => ({
   Services: {
-    students: { generateIdCards: jest.fn() },
-    jobs: { fetchJob: jest.fn(), fetchFileDownloadUrl: jest.fn() },
+    students: { generateIdCards: jest.fn(), fetchIdCardsUrl: jest.fn() },
+    jobs: { fetchJob: jest.fn() },
   },
 }));
 
@@ -27,8 +27,8 @@ const mockGenerateIdCards = Services.students.generateIdCards as jest.MockedFunc
   typeof Services.students.generateIdCards
 >;
 const mockFetchJob = Services.jobs.fetchJob as jest.MockedFunction<typeof Services.jobs.fetchJob>;
-const mockFetchFileDownloadUrl = Services.jobs.fetchFileDownloadUrl as jest.MockedFunction<
-  typeof Services.jobs.fetchFileDownloadUrl
+const mockFetchIdCardsUrl = Services.students.fetchIdCardsUrl as jest.MockedFunction<
+  typeof Services.students.fetchIdCardsUrl
 >;
 const mockToastSuccess = toast.success as jest.MockedFunction<typeof toast.success>;
 const mockToastError = toast.error as jest.MockedFunction<typeof toast.error>;
@@ -67,7 +67,7 @@ describe("StudentIdCardsButton", () => {
   beforeEach(() => {
     mockGenerateIdCards.mockReset();
     mockFetchJob.mockReset();
-    mockFetchFileDownloadUrl.mockReset();
+    mockFetchIdCardsUrl.mockReset();
     mockToastSuccess.mockReset();
     mockToastError.mockReset();
   });
@@ -88,7 +88,7 @@ describe("StudentIdCardsButton", () => {
   it("posts the selected ids and downloads the PDF once the job succeeds", async () => {
     mockGenerateIdCards.mockResolvedValue({ jobId: "job-1" });
     mockFetchJob.mockResolvedValue(idCardJob("job-1", "succeeded", 100));
-    mockFetchFileDownloadUrl.mockResolvedValue("https://storage.test/id-cards.pdf");
+    mockFetchIdCardsUrl.mockResolvedValue("https://storage.test/id-cards.pdf");
     const clickSpy = jest.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
 
     render(<StudentIdCardsButton studentIds={["s1", "s2"]} />, { wrapper: makeWrapper() });
@@ -98,7 +98,7 @@ describe("StudentIdCardsButton", () => {
       expect(mockGenerateIdCards).toHaveBeenCalledWith(["s1", "s2"]);
     });
     await waitFor(() => {
-      expect(mockFetchFileDownloadUrl).toHaveBeenCalledWith("f1");
+      expect(mockFetchIdCardsUrl).toHaveBeenCalledWith("job-1");
     });
     await waitFor(() => {
       expect(mockToastSuccess).toHaveBeenCalledWith("ID cards ready (2)");
@@ -129,7 +129,7 @@ describe("StudentIdCardsButton", () => {
     jest.useFakeTimers({ advanceTimers: true });
     mockGenerateIdCards.mockResolvedValue({ jobId: "job-3" });
     mockFetchJob.mockResolvedValue(idCardJob("job-3", "running", 40));
-    mockFetchFileDownloadUrl.mockResolvedValue("https://storage.test/id-cards.pdf");
+    mockFetchIdCardsUrl.mockResolvedValue("https://storage.test/id-cards.pdf");
     jest.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
 
     const { rerender } = render(<StudentIdCardsButton studentIds={["s1", "s2"]} />, {
@@ -153,7 +153,7 @@ describe("StudentIdCardsButton", () => {
     await user.click(checkStatus);
 
     await waitFor(() => {
-      expect(mockFetchFileDownloadUrl).toHaveBeenCalledWith("f1");
+      expect(mockFetchIdCardsUrl).toHaveBeenCalledWith("job-3");
     });
     expect(mockGenerateIdCards).toHaveBeenCalledTimes(1);
     expect(mockFetchJob).toHaveBeenLastCalledWith("job-3");

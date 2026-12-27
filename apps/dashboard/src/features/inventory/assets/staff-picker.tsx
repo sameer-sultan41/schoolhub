@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 
-import { PickerPopover } from "@/features/communication/messages/picker-popover";
+import { PickerPopover } from "@/components/picker-popover";
 import { RemovableChip } from "@/features/communication/messages/removable-chip";
 import { pickerResults } from "@/features/inventory/shared/picker-results";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";

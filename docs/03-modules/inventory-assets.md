@@ -245,6 +245,13 @@ them: it is `GET /stock-movements`.
   the school's today; the sheet name of an XLSX is cut at 31 characters, so rely on the file name. Only the user who asked for the file can download it; the request and each download are
   audited.
 
+**In the reporting catalog** ([reporting-analytics](reporting-analytics.md) §20) the same seven
+reports hold the same rows and totals, by the same keys and record scope. The reports over a period
+always need one there, of at most 366 days. The holder filter is only in this module, because the
+catalog has no list of people to choose from. The home page's low-stock figure counts active items
+at or below their reorder level. The stock list's "Low stock" filter shows inactive ones too, unless
+the status filter is set.
+
 ## 14. AI Capabilities
 
 Cross-referenced to [`ai-features.md`](../04-ai/ai-features.md).
@@ -705,15 +712,15 @@ shows the API's refusal.
 
 | PR | Content | State |
 | -- | ------- | ----- |
-| A | App, settings, suppliers, asset categories, finance service | In progress |
-| B | Asset register, custody, disposal | In progress |
-| C | Maintenance, my items, fault reports, import, labels, daily notices | Built, not merged |
-| D | Stock items, movements, adjustments, requests, audits | Built, not merged |
-| E | Purchase orders, receipts, invoices | Built, not merged |
-| F | Reports and insights | Built, not merged |
-| G | Dashboard: asset register, maintenance, my items, suppliers, asset categories, settings | In progress |
-| H | Dashboard: stock items and movements, stock requests, adjustments, stock counts | In progress |
-| I | Dashboard: purchase orders, invoices, reports and insights; the live purchase journey | Built, not merged |
-| J | Staff exit check on held assets | Built, not merged |
+| A | App, settings, suppliers, asset categories, finance service | Merged (#231) |
+| B | Asset register, custody, disposal | Merged (#245) |
+| C | Maintenance, my items, fault reports, import, labels, daily notices | Merged (#246) |
+| D | Stock items, movements, adjustments, requests, audits | Merged (#247) |
+| E | Purchase orders, receipts, invoices | Merged (#248) |
+| F | Reports and insights | Merged (#249) |
+| G | Dashboard: asset register, maintenance, my items, suppliers, asset categories, settings | Merged (#252) |
+| H | Dashboard: stock items and movements, stock requests, adjustments, stock counts | Merged (#257) |
+| I | Dashboard: purchase orders, invoices, reports and insights; the live purchase journey | Merged (#259) |
+| J | Staff exit check on held assets | Merged (#268) |
 
 What is left out on purpose is in [`deferred-work.md`](../deferred-work.md), "Inventory & assets".

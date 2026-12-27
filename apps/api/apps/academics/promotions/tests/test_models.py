@@ -82,6 +82,17 @@ class PromotionConstraintTests(TestCase):
             row = self._promotion(decision=PromotionDecision.GRADUATED, to_class=None)
         self.assertIsNone(row.to_class_id)
 
+    def test_an_undecided_student_has_no_target_class(self) -> None:
+        with tenant_context(self.tenant.id):
+            row = self._promotion(decision=PromotionDecision.UNDECIDED, to_class=None)
+            self.assertIsNone(row.to_class_id)
+            with self.assertRaises(IntegrityError), transaction.atomic():
+                self._promotion(
+                    decision=PromotionDecision.UNDECIDED,
+                    to_class=self.next_class,
+                    status=PromotionStatus.REVERTED,
+                )
+
     def test_a_student_cannot_sit_in_two_live_batches_for_one_session_pair(self) -> None:
         """What survives two `create_promotion_batch` calls racing each other.
 

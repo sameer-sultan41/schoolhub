@@ -112,6 +112,7 @@ export interface StaffDetailRecord {
   campus_id: string;
   department_id: string | null;
   designation_id: string | null;
+  designation_name: string | null;
   reports_to_staff_id: string | null;
   employment_type: string | null;
   employment_status: string;

@@ -114,6 +114,45 @@ class StaffCreateTests(StaffManagementAPITestCase):
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
 
+class StaffInactivePlacementTests(StaffManagementAPITestCase):
+    """A department or designation deactivated after someone was placed in it (§6, §11)."""
+
+    PLACEMENTS = (("department", DepartmentFactory), ("designation", DesignationFactory))
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.allow("staff.staff.view", "staff.staff.update")
+
+    def test_a_holder_of_an_inactive_one_can_still_be_edited(self) -> None:
+        for field, factory in self.PLACEMENTS:
+            with tenant_context(self.tenant.id):
+                held = factory(tenant=self.tenant, is_active=False)
+                staff = StaffFactory(tenant=self.tenant, campus=self.campus, **{field: held})
+            for body in (
+                {"phone": "+923009999999"},
+                {"phone": "+923008888888", f"{field}_id": str(held.pk)},
+            ):
+                with self.subTest(field=field, body=body):
+                    response = self.client.patch(f"/api/v1/staff/{staff.pk}", body, format="json")
+
+                    self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
+                    self.assertEqual(response.json()["data"]["phone"], body["phone"])
+
+    def test_nobody_is_moved_to_an_inactive_one(self) -> None:
+        for field, factory in self.PLACEMENTS:
+            with tenant_context(self.tenant.id):
+                held = factory(tenant=self.tenant, is_active=False)
+                other = factory(tenant=self.tenant, is_active=False)
+                staff = StaffFactory(tenant=self.tenant, campus=self.campus, **{field: held})
+            with self.subTest(field):
+                response = self.client.patch(
+                    f"/api/v1/staff/{staff.pk}", {f"{field}_id": str(other.pk)}, format="json"
+                )
+
+                self.assertEqual(response.status_code, status.HTTP_422_UNPROCESSABLE_ENTITY)
+                self.assertEqual(response.json()["error"]["details"][0]["field"], f"{field}_id")
+
+
 class StaffUpdateTests(StaffManagementAPITestCase):
     def _create_staff(self, **overrides):
         with tenant_context(self.tenant.id):

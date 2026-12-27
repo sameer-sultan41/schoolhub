@@ -24,6 +24,7 @@ from rest_framework.routers import SimpleRouter
 
 from apps.examinations.views import (
     AdmitCardViewSet,
+    ExamReportDownloadViewSet,
     ExamReportView,
     ExamScheduleViewSet,
     ExamSubjectViewSet,
@@ -33,6 +34,7 @@ from apps.examinations.views import (
     MarksImportViewSet,
     MarksViewSet,
     QuestionBankViewSet,
+    QuestionPaperDownloadViewSet,
     QuestionViewSet,
     ReportCardViewSet,
     ResultViewSet,
@@ -56,9 +58,19 @@ urlpatterns = [
         name="exam-report-summary",
     ),
     path(
+        "exam-report-exports/<uuid:pk>:download",
+        ExamReportDownloadViewSet.as_view({"post": "download"}),
+        name="exam-report-exports-download",
+    ),
+    path(
         "question-banks/<uuid:pk>:assemble-paper",
         QuestionBankViewSet.as_view({"post": "assemble_paper"}),
         name="question-banks-assemble-paper",
+    ),
+    path(
+        "question-papers/<uuid:pk>:download",
+        QuestionPaperDownloadViewSet.as_view({"post": "download"}),
+        name="question-papers-download",
     ),
     path(
         "question-banks/<uuid:bank_pk>/questions",
