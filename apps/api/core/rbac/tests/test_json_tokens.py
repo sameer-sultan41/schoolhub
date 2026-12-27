@@ -18,7 +18,15 @@ from apps.school_organization.tests.factories import TEST_PASSWORD, TenantFactor
 from core.api.throttling import AuthEndpointThrottle
 from core.audit.models import AuditLog
 from core.rbac.serializers import issue_token_pair
-from core.rbac.tests.test_mfa import CONFIRM, ENROLL, PASSWORD, VERIFY, MfaTestCase, enable_mfa
+from core.rbac.tests.test_mfa import (
+    CONFIRM,
+    ENROLL,
+    ENROLL_BODY,
+    PASSWORD,
+    VERIFY,
+    MfaTestCase,
+    enable_mfa,
+)
 from core.rbac.views import REFRESH_COOKIE_NAME
 from core.tenancy.models import Tenant, TenantStatus
 
@@ -146,10 +154,10 @@ class SecondFactorTests(MfaTestCase):
         self.assertEqual(set(response.json()["data"]), {"mfa_required", "mfa_token"})
 
     def test_confirm_never_returns_a_refresh_token(self) -> None:
-        """An access token alone is enough to enrol and confirm, so a page script could."""
+        """A page script that got hold of the password could enrol and confirm."""
         access = self.login().json()["data"]["access_token"]
         self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {access}")
-        secret = self.client.post(ENROLL).json()["data"]["secret"]
+        secret = self.client.post(ENROLL, ENROLL_BODY, format="json").json()["data"]["secret"]
 
         response = self.client.post(
             CONFIRM,

@@ -80,6 +80,13 @@ export function createChangePasswordSchema(messages: {
 
 export type ChangePasswordFormValues = z.infer<ReturnType<typeof createChangePasswordSchema>>;
 
+/** Setting up the second factor asks for the password again. */
+export function createCurrentPasswordSchema(messages: { required: string }) {
+  return z.object({ current_password: z.string().min(1, messages.required) });
+}
+
+export type CurrentPasswordValues = z.infer<ReturnType<typeof createCurrentPasswordSchema>>;
+
 /** The second factor's messages: already translated by the caller. */
 export interface MfaCodeMessages {
   codeInvalid: string;

@@ -11,6 +11,7 @@ import type {
   PortalModules,
   PortalRide,
   ReceiptRecord,
+  ReportCardRecord,
   ResultRecord,
   VoucherRecord,
 } from "@/services";
@@ -230,6 +231,33 @@ export function portalAdmitCard(overrides: Partial<AdmitCardRecord> = {}): Admit
     revoked_reason: null,
     created_at: "2026-11-20T08:59:00Z",
     updated_at: "2026-11-20T09:00:00Z",
+    ...overrides,
+  };
+}
+
+/** Ayesha's published report card for `portalResult`'s exam. */
+export function portalReportCard(overrides: Partial<ReportCardRecord> = {}): ReportCardRecord {
+  return {
+    id: "99999999-9999-4999-8999-000000000001",
+    exam_id: "55555555-5555-4555-8555-555555555555",
+    term_id: "99999999-9999-4999-8999-000000000003",
+    student_id: AYESHA_ID,
+    student_name: "Ayesha Khan",
+    admission_number: "ADM-001",
+    result_id: "66666666-6666-4666-8666-666666666666",
+    section_id: "44444444-4444-4444-8444-444444444444",
+    section_name: "A",
+    percentage: "81.50",
+    grade: "A",
+    file_id: "99999999-9999-4999-8999-000000000002",
+    class_teacher_remarks: null,
+    principal_remarks: null,
+    attendance_summary: null,
+    version: 1,
+    status: "published",
+    published_at: "2026-10-21T09:00:00Z",
+    created_at: "2026-10-20T10:00:00Z",
+    updated_at: "2026-10-21T09:00:00Z",
     ...overrides,
   };
 }

@@ -1244,10 +1244,10 @@ class ReportCard(TenantOwnedModel):
     on read, last year's card would silently restate itself against this year's
     register every time anyone opened it.
 
-    `version` increments on regeneration rather than a second row being written
-    — §6 asks for "regeneration versioning", and a school that reissues a card
-    after fixing a remark needs the old one to stop being the current card
-    without the record of it disappearing.
+    **Each issue of an exam card is its own row** (§6, ADR-0070). Regenerating a
+    published card writes the next `version` as an unpublished row beside it, so
+    the family keeps the card they have; publishing that row soft-deletes the
+    one it replaces.
     """
 
     exam = models.ForeignKey(
@@ -1306,8 +1306,18 @@ class ReportCard(TenantOwnedModel):
             ),
             models.UniqueConstraint(
                 fields=["tenant", "exam", "student"],
-                name="report_cards_one_per_exam",
-                condition=models.Q(exam__isnull=False, deleted_at__isnull=True),
+                name="report_cards_one_published_per_exam",
+                condition=models.Q(
+                    exam__isnull=False,
+                    deleted_at__isnull=True,
+                    status=ReportCardStatus.PUBLISHED,
+                ),
+            ),
+            models.UniqueConstraint(
+                fields=["tenant", "exam", "student"],
+                name="report_cards_one_unpublished_per_exam",
+                condition=models.Q(exam__isnull=False, deleted_at__isnull=True)
+                & ~models.Q(status=ReportCardStatus.PUBLISHED),
             ),
             models.UniqueConstraint(
                 fields=["tenant", "term", "student"],

@@ -378,6 +378,7 @@ export const GUARDIAN_PERMISSIONS: PermissionKey[] = [
   "communication.thread.create",
   "communication.message.create",
   "exams.result.view",
+  "exams.report-card.view",
   "attendance.student-attendance.view",
   "attendance.leave-request.view",
   "attendance.leave-request.create",

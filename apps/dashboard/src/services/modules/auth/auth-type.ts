@@ -24,7 +24,8 @@ export type ImpersonationExchange = ApiSchemas["ImpersonationExchangeResponse"];
  * for clients that are not browsers (ADR-0065). */
 export type ChangePasswordInput = Omit<ApiSchemas["ChangePassword"], "refresh_token">;
 
-/** `:enroll`'s generated wire shape (`core/rbac/views.py`). */
+/** `:enroll`'s generated wire shapes (`core/rbac/views.py`). */
+export type MfaEnrollInput = ApiSchemas["CurrentPassword"];
 export type MfaEnrollResponse = ApiSchemas["MfaEnrollResponse"];
 /** `:confirm` answers a completed sign-in plus the recovery codes. Its user is the dashboard's
  * `AuthenticatedUser`, as for login and `:verify`, so every sign-in path hands back one model. */
