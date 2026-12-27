@@ -280,10 +280,6 @@ either this file or `project-status.md`.
   - **A refresh at the same moment as a password change or reset can survive it.** The new token is
     written after the revocation has read the live ones. Closing it needs a lock that refresh,
     change and reset all take, without signing out two tabs that refresh together.
-  - **MFA enrolment does not ask for the current password.** A stolen access token of a platform
-    operator with no second factor yet is enough for `/auth/mfa:enroll` and `:confirm`, and
-    `:confirm` answers with a new 30-day session. Ask for the password on `:enroll`, in the API
-    and in the dashboard's enrolment page together.
 
 - **TOTP MFA, what platform-admin PR A leaves out** (Task 2, `apps/api/core/rbac/mfa.py`,
   auth-and-rbac §1). v1 builds the shared TOTP machinery and enforces it for platform users only.

@@ -186,6 +186,8 @@
         "metaTitle": "Set up two-step sign-in",
         "title": "Set up two-step sign-in",
         "subtitle": "The platform console needs a second step at every sign-in: a code from an authenticator app on your phone.",
+        "password": "Your password",
+        "passwordHint": "Enter it again to confirm it's you.",
         "start": "Set up authenticator",
         "starting": "Setting up",
         "signInAgain": "Sign in again",
