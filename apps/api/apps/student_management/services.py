@@ -800,8 +800,8 @@ CLEARANCE_BLOCKED = "clearance_blocked"
 def clearance_blockers(student: Student) -> list[str]:
     """What the student must settle before leaving (module doc §7.2), one phrase each.
 
-    Each owning module registers its own check in `exit_hooks`. The library reports unreturned
-    books; fee dues, transport and asset assignments have no check yet.
+    Each owning module registers its own check in `exit_hooks`: the library reports unreturned
+    books and unsettled fines, finance reports unpaid invoices.
     """
     return exit_hooks.registered_blockers(student)
 

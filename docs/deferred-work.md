@@ -1660,8 +1660,9 @@ period_id)` — a cell in a weekly grid whose times come from the period it
   response instead of acting on the second. Follow-up: include the resolved path
   or record id in the fingerprint, or in the `endpoint` string.
 - **Withdrawal is a single audited action**, not initiate/approve — no
-  `student_withdrawals` entity exists. The library registers a clearance
-  check (unreturned books and unsettled fines); fees have none yet, so unpaid dues do not block a withdrawal.
+  `student_withdrawals` entity exists. The library and finance register
+  clearance checks. Finance counts invoices only, so a pending fine or charge not invoiced yet does not
+  block. Transfer out runs no check at all (student-management.md §7.2).
   Transport needs none: leaving ends the ride (student-management.md §7.2).
   `student-transfers`' `:cancel` action and the `incoming` transfer type's
   execution workflow are both undefined — documented gaps, not oversights.
