@@ -9,6 +9,7 @@ import hashlib
 import uuid
 from collections import defaultdict
 from collections.abc import Iterable
+from typing import Any
 
 from django.contrib.auth.hashers import UNUSABLE_PASSWORD_PREFIX
 from django.db.models import (
@@ -84,7 +85,7 @@ def _was_used() -> Q:
 
 def with_invite_state(
     queryset: QuerySet[Guardian], *, tenant_id: uuid.UUID, address: str | None = None
-) -> QuerySet[Guardian]:
+) -> QuerySet[Any]:
     """Annotate `portal_status`, `invite_problem` ("" for none) and `invite_state`.
 
     `address` is the one address `queryset` holds, from `comparable_address`: the school's
