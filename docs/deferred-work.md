@@ -33,11 +33,13 @@ either this file or `project-status.md`.
     Secrets Manager and their ARNs in the Terraform variables. This needs a person.
   - **Move to Django's `MAILERS` before Django 7.0,** which removes every `EMAIL_*` setting. The two cannot
     be mixed, so all settings move in one change.
-  - **Nothing picks up a delivery left `queued`.** If Redis is down when a retry is scheduled, its rows stay
+  - **One school's mail can fill every worker.** An announcement is sent in tasks of 100, but nothing limits
+    how many run at once. If the mail server hangs for the 10-second timeout on each message, a batch holds a
+    worker slot for about 17 minutes, and an audience of 1,200 can take all 12 production slots, so password
+    resets and emergency broadcasts wait. Send announcements on the `bulk` queue and give that queue its own
+    worker or a concurrency limit.
+  - **Nothing picks up a delivery left `queued`.** If Redis is down when a batch or a retry is queued, its rows stay
     `queued` and the delivery log never shows a failure. A periodic task that fails old `queued` rows closes it.
-  - **One task sends a whole audience, one message at a time.** A mail server that hangs for the 10-second
-    timeout on each message holds a worker for hours on a 1,000-person announcement. Split the ids into
-    batches in `_dispatch`.
 - **Library, what the catalogue (PR A) and the plan leave out** ([ADR-0045](decisions/0045-library-fines-and-clearance.md), plan `docs/superpowers/plans/2026-12-22-library.md`).
   - **`book_copies.supplier_id`.** The entity spec has it, and the `suppliers` table (inventory-assets) is now on `main`, but the column is not built. Add the nullable foreign key in a library migration.
   - **An invoice for a single fine.** A fine posted to finance is billed on the student's next invoice run, and invoice generation reads only active enrolments. A student who leaves first is never billed for it. This needs a finance feature that invoices one fine.
@@ -1821,9 +1823,6 @@ period_id)` — a cell in a weekly grid whose times come from the period it
     proves the audience, not that a person read the confirmation (ADR-0029).
   - **Quiet hours.** No quiet-hours setting exists, so there is nothing for the emergency
     category to bypass yet.
-  - **Broadcast fan-out in batches.** One `notify()` call and one `deliver_notifications` task
-    carry the whole audience; notifications.md §5 asks for ~500-recipient batches so one
-    school's blast cannot starve the lane, against a "seconds" latency target.
   - **A read-receipt tenant toggle** (§19: on by default, tenant-disableable). Receipts are
     always on.
   - **Message soft delete.** The entity doc lists it, but `messages` is append-only

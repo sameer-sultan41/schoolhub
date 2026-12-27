@@ -266,6 +266,30 @@ class NormalDispatchLaneTests(DispatchLaneTestCase):
         self.assertEqual(options["kwargs"]["tenant_id"], str(self.tenant.pk))
 
 
+class DispatchBatchTests(NotifyTestCase):
+    @mock.patch.object(notify_services, "DELIVERY_BATCH_SIZE", 2)
+    def test_a_large_audience_is_split_and_every_notification_is_sent_once(self) -> None:
+        recipients = [Recipient(user_id=UserFactory(tenant=self.tenant).pk) for _ in range(5)]
+
+        with (
+            mock.patch.object(deliver_notifications, "apply_async") as apply_async,
+            self.captureOnCommitCallbacks(execute=True),
+            tenant_context(self.tenant.id),
+        ):
+            created = notify(
+                EVENT,
+                tenant_id=self.tenant.pk,
+                recipients=recipients,
+                context={"name": "Ayesha"},
+            )
+
+        batches = [call.kwargs["kwargs"]["notification_ids"] for call in apply_async.mock_calls]
+        self.assertEqual([len(batch) for batch in batches], [2, 2, 1])
+        self.assertCountEqual(
+            [pk for batch in batches for pk in batch], [str(row.pk) for row in created]
+        )
+
+
 class EmergencyDispatchLaneTests(DispatchLaneTestCase):
     priority = NotificationPriority.EMERGENCY
 

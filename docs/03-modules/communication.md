@@ -138,7 +138,7 @@ The birthday trigger is system-scheduled (daily job over active students/staff, 
 | Event | Recipients | Channels | Template ref |
 | ----- | ---------- | -------- | ------------ |
 | Notice published | Resolved audience | per preferences (email, SMS, push, in-app) | `communication.notice-published` |
-| Announcement published | Resolved audience | in-app, push | `communication.announcement-published` |
+| Announcement published | Resolved audience | per preferences (email, push, in-app) | `communication.announcement-published` |
 | Acknowledgment reminder | Non-acknowledgers | push, SMS | `communication.notice-ack-reminder` |
 | Thread reply | Thread participants | push, in-app | `communication.thread-reply` |
 | Emergency broadcast | Audience (preferences bypassed) | all channels | `communication.emergency-broadcast` |
@@ -303,7 +303,7 @@ Backend fixes ahead of the announcements and notices screens
 | Permissions | Gap-fills registered and added to §4: `communication.thread.view` (every role), `communication.thread.close` (staff roles), `communication.thread.oversee` (`school_owner`, `principal`), and the RBAC verb `oversee` in `core/rbac/registry.py`'s `EXTRA_ACTIONS` |
 | Endpoints | §16's `/message-threads` (+ `/{id}`, `/{id}/messages`, `:mark-read`, `:close`, `:reopen`, `/recipients`, `/{id}/attachments/{file_id}:download`), `/message-thread-oversight` (+ `/{id}`, `/{id}/messages`, `/{id}/attachments/{file_id}:download`), `/broadcasts:scope`, `/broadcasts:preview`, `/broadcasts:emergency`. Every list declares `ordering_fields` (the cursor's own column) |
 | Live lane | `e2e/tests/live/api/communication-threads-broadcast.spec.ts` on `seed_e2e_data`'s comms fixture (a guardian linked to a child in the baseline section, whose class teacher is an `assigned`-scope login): the thread routed, answered with an internal note hidden from the guardian, read receipts, the notifications read from `/delivery-logs`, the principal's oversight and inbox `404`, the other tenant's `404`; a broadcast previewed, refused on a tampered digest, sent, replayed by key and fanned out as a job |
-| Deferred | See `docs/deferred-work.md`'s communication entries: the `GET /notifications` inbox (since built, see "Built (parent portal)"); message soft delete; uploader-checked attachments for staff (the portal is checked); sender names on messages; audited replies and read receipts; batched broadcast fan-out; the live delivery board; MFA step-up; quiet hours; a read-receipt tenant toggle; the `message_participants` join table; §10's webhook events; `AI-COM-03`; parent-portal §7's topic category; the thread SLA report; campus-narrowed oversight |
+| Deferred | See `docs/deferred-work.md`'s communication entries: the `GET /notifications` inbox (since built, see "Built (parent portal)"); message soft delete; uploader-checked attachments for staff (the portal is checked); sender names on messages; audited replies and read receipts; the live delivery board; MFA step-up; quiet hours; a read-receipt tenant toggle; the `message_participants` join table; §10's webhook events; `AI-COM-03`; parent-portal §7's topic category; the thread SLA report; campus-narrowed oversight |
 
 ### Built (PR D)
 

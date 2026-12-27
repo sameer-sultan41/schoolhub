@@ -57,6 +57,7 @@ Templates resolve through the same tenant-override lookup as for users.
 
 from __future__ import annotations
 
+import itertools
 import logging
 import re
 import uuid
@@ -140,6 +141,9 @@ def _enabled_map_for_channel(
         return {}
     return _preference_resolver(user_ids, category, channel, tenant_id)
 
+
+#: Notifications one delivery task sends (notifications.md §5).
+DELIVERY_BATCH_SIZE = 100
 
 #: The channels an external recipient can be reached on: they have an address, not an account.
 EXTERNAL_CHANNELS = frozenset({NotificationChannel.EMAIL})
@@ -482,14 +486,18 @@ def _dispatch(tenant_id: uuid.UUID, notification_ids: list[uuid.UUID], *, priori
     broadcast never waits behind routine transactional traffic. Every other
     priority keeps `CELERY_TASK_ROUTES`' route for the task; an explicit `queue`
     overrides that route for this one send only.
+
+    One task per `DELIVERY_BATCH_SIZE` notifications, so no single task runs for hours. The
+    batches still share the lane's workers with everything else on it.
     """
     from core.notifications.tasks import deliver_notifications
 
     options = {"queue": EMERGENCY_QUEUE} if priority == NotificationPriority.EMERGENCY else {}
-    deliver_notifications.apply_async(
-        kwargs={
-            "tenant_id": str(tenant_id),
-            "notification_ids": [str(pk) for pk in notification_ids],
-        },
-        **options,
-    )
+    for batch in itertools.batched(notification_ids, DELIVERY_BATCH_SIZE, strict=False):
+        deliver_notifications.apply_async(
+            kwargs={
+                "tenant_id": str(tenant_id),
+                "notification_ids": [str(pk) for pk in batch],
+            },
+            **options,
+        )
