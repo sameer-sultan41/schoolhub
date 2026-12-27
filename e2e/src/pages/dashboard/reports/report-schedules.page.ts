@@ -5,6 +5,10 @@ import { BasePage } from "../../base.page";
 export class ReportSchedulesPage extends BasePage {
   readonly path = "/reports/schedules";
 
+  get search(): Locator {
+    return this.page.getByRole("textbox", { name: "Search schedules", exact: true });
+  }
+
   row(name: string): Locator {
     return this.page.getByRole("row").filter({ hasText: name });
   }

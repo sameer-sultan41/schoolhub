@@ -39,7 +39,7 @@ jest.mock("@/services", () =>
 
 const PAGE = "/reports/fees.collection-by-method";
 const DEFAULT_CONFIG = { filters: {}, period: { name: "this_month" } };
-const UNREADABLE = "The link's value could not be read. Choose one.";
+const UNREADABLE = "This value could not be read. Choose one.";
 const STALE = "The report has changed since this link was made";
 
 describe("ReportRunnerScreen", () => {

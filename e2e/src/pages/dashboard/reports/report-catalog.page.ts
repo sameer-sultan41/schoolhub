@@ -16,4 +16,18 @@ export class ReportCatalogPage extends BasePage {
   report(title: string): Locator {
     return this.page.getByRole("link", { name: title, exact: true });
   }
+
+  /** The question panel's field. */
+  get question(): Locator {
+    return this.page.getByRole("textbox", { name: "Ask for a report", exact: true });
+  }
+
+  /** The report a question was read as, with its filters and rows. */
+  answer(title: string): Locator {
+    return this.page.getByRole("region", { name: title, exact: true });
+  }
+
+  get suggestions(): Locator {
+    return this.page.getByRole("list", { name: "Suggested reports", exact: true });
+  }
 }

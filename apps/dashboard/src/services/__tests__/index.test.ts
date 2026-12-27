@@ -82,6 +82,7 @@ describe("Services", () => {
       "galleryAlbums",
       "gradingScales",
       "guardians",
+      "homeTiles",
       "hrReports",
       "hrSettings",
       "interviews",
@@ -126,6 +127,7 @@ describe("Services", () => {
       "reportCards",
       "reportCatalog",
       "reportDeliveries",
+      "reportQuestions",
       "reportSchedules",
       "results",
       "rooms",
@@ -245,6 +247,9 @@ describe("Services", () => {
     expect(typeof Services.reportSchedules.fetchRecipientOptions).toBe("function");
     expect(typeof Services.reportDeliveries.fetchDelivery).toBe("function");
     expect(typeof Services.reportDeliveries.fetchDeliveryDownloadUrl).toBe("function");
+    expect(typeof Services.homeTiles.fetchTiles).toBe("function");
+    expect(typeof Services.homeTiles.fetchTile).toBe("function");
+    expect(typeof Services.reportQuestions.askReport).toBe("function");
 
     expect(typeof Services.exams.fetchExamsPage).toBe("function");
     expect(typeof Services.exams.fetchExam).toBe("function");

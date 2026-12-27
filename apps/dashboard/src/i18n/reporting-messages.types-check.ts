@@ -1,6 +1,8 @@
 import type { ApiSchemas } from "@schoolhub/api-client";
 
 import type {
+  HomeTileFigure,
+  HomeTileKey,
   ReportArea,
   ReportColumnKey,
   ReportComparisonName,
@@ -61,6 +63,14 @@ type ReportTexts = {
   };
 };
 
+type AreaOf<Key extends string> = Key extends `${infer Area}.${string}` ? Area : never;
+/** Tile keys nest the same way: `today.tiles.<area>.<tile>`. */
+type TileTexts = {
+  [Area in AreaOf<HomeTileKey>]: {
+    [Key in HomeTileKey as Key extends `${Area}.${infer Name}` ? Name : never]: string;
+  };
+};
+
 interface ReportingMessages {
   areas: Record<ReportArea | "other", string>;
   reports: ReportTexts;
@@ -78,6 +88,7 @@ interface ReportingMessages {
     pausedReasons: Record<Enum<"ReportSchedulePausedReasonEnum">, string>;
   };
   deliveries: { file: Record<Enum<"ReportFileStateEnum">, string> };
+  today: { tiles: TileTexts; figures: Record<HomeTileFigure["key"], string> };
 }
 
 declare const enMessagesSample: typeof EnMessages;

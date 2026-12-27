@@ -34,6 +34,8 @@ export function reportingServicesMock() {
       "fetchRecipientOptions",
     ],
     reportDeliveries: ["fetchDelivery", "fetchDeliveryDownloadUrl"],
+    reportQuestions: ["askReport"],
+    homeTiles: ["fetchTiles", "fetchTile"],
     jobs: ["fetchJob", "fetchFileDownloadUrl"],
   });
 }
