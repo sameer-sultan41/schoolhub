@@ -25,6 +25,7 @@ export function FinanceReportExport({ query }: { query: FinanceReportQuery }) {
         to: dates === "none" ? undefined : query.dateTo,
       }}
       start={(format) => Services.financeReports.exportReport(query, format)}
+      fetchDownloadUrl={({ jobId }) => Services.financeReports.fetchExportUrl(jobId)}
       filenameFor={(format) => financeReportFilename(query, format)}
     />
   );

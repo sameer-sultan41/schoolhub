@@ -18,8 +18,8 @@ export { pick, urlParam } from "@/test-fixtures/list-screen";
 
 export const fetchReport = mocked(Services.financeReports.fetchReport);
 export const exportReport = mocked(Services.financeReports.exportReport);
+export const fetchExportUrl = mocked(Services.financeReports.fetchExportUrl);
 export const fetchJob = mocked(Services.jobs.fetchJob);
-export const fetchFileDownloadUrl = mocked(Services.jobs.fetchFileDownloadUrl);
 export const fetchCampuses = mocked(Services.dashboard.fetchCampuses);
 export const fetchClasses = mocked(Services.schoolOrganization.fetchClasses);
 export const fetchAcademicSessions = mocked(Services.schoolOrganization.fetchAcademicSessions);

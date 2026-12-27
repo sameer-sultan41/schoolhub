@@ -1,6 +1,12 @@
-import { exportReport, fetchReport, fetchStudentStatement } from "./finance-reports-service";
+import {
+  exportReport,
+  fetchExportUrl,
+  fetchReport,
+  fetchStudentStatement,
+} from "./finance-reports-service";
 
 export const FinanceReportsService = {
+  fetchExportUrl,
   fetchReport,
   exportReport,
   fetchStudentStatement,

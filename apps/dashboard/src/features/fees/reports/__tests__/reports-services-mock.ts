@@ -4,9 +4,9 @@ import { servicesMock } from "@/test-fixtures/services-mock";
 export function reportsServicesMock() {
   return servicesMock({
     auth: ["fetchCurrentUser"],
-    financeReports: ["fetchReport", "exportReport", "fetchStudentStatement"],
+    financeReports: ["fetchReport", "exportReport", "fetchExportUrl", "fetchStudentStatement"],
     students: ["fetchStudentById"],
-    jobs: ["fetchJob", "fetchFileDownloadUrl"],
+    jobs: ["fetchJob"],
     schoolOrganization: ["fetchAcademicSessions", "fetchClasses"],
     dashboard: ["fetchCampuses"],
     schoolSettings: ["fetchSchoolSettings"],

@@ -18,6 +18,7 @@ import { awaitJobResult, LIVE_JOB_TIMEOUT_MS } from "@/lib/live-jobs";
  * server's balance.
  *
  * Endpoints covered: `GET /reports/finance-summary`, `POST /reports/finance-summary`,
+ * `POST /finance-report-exports/{job_id}:download`, `POST /files/{id}:download`,
  * `GET /students/{id}/ledger`, `GET /jobs/{id}`, `POST /payments:record`.
  */
 
@@ -256,6 +257,12 @@ test.describe("finance reports (live API)", () => {
 
     // One method row for the one session: the job filtered as the inline report does.
     expect(result).toMatchObject({ rows: 1, format: "csv" });
-    expect(result.result_file_id).toEqual(expect.any(String));
+    const link = await accountant.post<{ download_url: string }>(
+      `/finance-report-exports/${accepted.data.job_id}:download`,
+    );
+    expect(link.data.download_url).toMatch(/^https?:\/\//);
+    // Every staff role holds the `/files` key, so the report must not be reachable there.
+    const generic = await refusal(accountant.post(`/files/${result.result_file_id}:download`));
+    expect(generic.status).toBe(404);
   });
 });

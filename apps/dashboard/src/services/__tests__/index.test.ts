@@ -209,6 +209,7 @@ describe("Services", () => {
     expect(typeof Services.budgets.approveBudget).toBe("function");
     expect(typeof Services.financeReports.fetchReport).toBe("function");
     expect(typeof Services.financeReports.exportReport).toBe("function");
+    expect(typeof Services.financeReports.fetchExportUrl).toBe("function");
     expect(typeof Services.financeReports.fetchStudentStatement).toBe("function");
     expect(typeof Services.refunds.listRefunds).toBe("function");
     expect(typeof Services.refunds.createRefund).toBe("function");
@@ -451,6 +452,7 @@ describe("Services", () => {
     expect(typeof Services.deliveryLogs.fetchDeliveryLog).toBe("function");
     expect(typeof Services.deliveryLogs.fetchDeliverySummary).toBe("function");
     expect(typeof Services.feeInvoices.listFeeInvoices).toBe("function");
+    expect(typeof Services.feeInvoices.createFeeInvoice).toBe("function");
     expect(typeof Services.feeInvoices.generateFeeInvoices).toBe("function");
     expect(typeof Services.feeInvoices.cancelFeeInvoice).toBe("function");
     expect(typeof Services.payments.listPayments).toBe("function");

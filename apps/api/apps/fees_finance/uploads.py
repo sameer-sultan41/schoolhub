@@ -20,6 +20,7 @@ RECEIPT = registry.register(
     "A rendered fee receipt for one payment (§10).",
     mime_types={"application/pdf"},
     max_size_bytes=5 * MEGABYTE,
+    module_gated=True,
 )
 
 VOUCHER = registry.register(
@@ -27,6 +28,7 @@ VOUCHER = registry.register(
     "A rendered bank/wallet payment voucher for one invoice (§10).",
     mime_types={"application/pdf"},
     max_size_bytes=5 * MEGABYTE,
+    module_gated=True,
 )
 
 REPORT_EXPORT = registry.register(
@@ -38,6 +40,7 @@ REPORT_EXPORT = registry.register(
         "application/pdf",
     },
     max_size_bytes=25 * MEGABYTE,
+    module_gated=True,
 )
 
 SETTLEMENT_FILE = registry.register(
@@ -50,10 +53,20 @@ SETTLEMENT_FILE = registry.register(
         "application/vnd.ms-excel",
     },
     max_size_bytes=25 * MEGABYTE,
+    module_gated=True,
 )
 
-# Gated by ADR-0060; until then a manual expense could take one of these files as its
-# receipt. A frozen record of the past: the form refuses them now, so never add a purpose.
+# What a person attaches to an expense they enter by hand; `GET /expenses/{id}/receipt` serves it.
+EXPENSE_RECEIPT = registry.register(
+    "fees.expense-receipt",
+    "The bill or receipt behind an expense entered by hand (§9).",
+    mime_types={"application/pdf", "image/jpeg", "image/png", "image/webp"},
+    max_size_bytes=10 * MEGABYTE,
+    module_gated=True,
+)
+
+# Gated by ADR-0060 and its amendment; until then a manual expense could take one of these files
+# as its receipt. For stored rows only: the form takes `EXPENSE_RECEIPT` and nothing else.
 RECEIPT_PURPOSES_BEFORE_GATING = frozenset(
     {
         "attendance.import",
@@ -63,6 +76,10 @@ RECEIPT_PURPOSES_BEFORE_GATING = frozenset(
         "exams.marks-import",
         "exams.report-card",
         "exams.result-export",
+        "fees.receipt",
+        "fees.report-export",
+        "fees.settlement-file",
+        "fees.voucher",
         "guardian.photo",
         "hr.report-export",
         "staff.document",

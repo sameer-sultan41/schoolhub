@@ -44,8 +44,9 @@ from apps.fees_finance.models import (
     VoucherCollectionImport,
     VoucherProvider,
 )
+from apps.fees_finance.uploads import EXPENSE_RECEIPT
 from core.files.models import File
-from core.files.services import openly_servable_file
+from core.files.services import servable_file
 from core.money import MONEY_MAX, quantize_money
 
 
@@ -370,6 +371,32 @@ class FeeInvoiceSerializer(serializers.ModelSerializer):
     def get_student_name(self, obj: FeeInvoice) -> str:
         student = obj.student
         return f"{student.first_name} {student.last_name}".strip()
+
+
+ONE_OFF_INVOICE_MAX_LINES = 20
+
+
+class OneOffInvoiceLineSerializer(serializers.Serializer):
+    fee_head = serializers.UUIDField()
+    description = serializers.CharField(
+        max_length=FeeInvoiceLine._meta.get_field("description").max_length
+    )
+    amount = serializers.DecimalField(max_digits=12, decimal_places=2, min_value=Decimal("0.01"))
+
+
+class CreateFeeInvoiceSerializer(serializers.Serializer):
+    """`POST /fee-invoices`: bill one student for something outside the fee structures."""
+
+    student = serializers.UUIDField()
+    academic_session = serializers.UUIDField()
+    title = serializers.CharField(
+        max_length=FeeInvoice._meta.get_field("period_label").max_length,
+        help_text="What the bill is for. One live invoice per student and title.",
+    )
+    due_date = serializers.DateField()
+    lines = OneOffInvoiceLineSerializer(
+        many=True, min_length=1, max_length=ONE_OFF_INVOICE_MAX_LINES
+    )
 
 
 class GenerateInvoicesSerializer(serializers.Serializer):
@@ -1047,8 +1074,15 @@ class ExpenseSerializer(serializers.ModelSerializer):
         return value
 
     def validate_receipt_file(self, value: File | None) -> File | None:
-        """`GET /expenses/{id}/receipt` signs this file, so it must be one `/files` would sign."""
-        if value is not None and openly_servable_file(value) is None:
+        """`GET /expenses/{id}/receipt` signs this file, so it must be the caller's own upload."""
+        if value is None or value.pk == getattr(self.instance, "receipt_file_id", None):
+            return value
+        usable = (
+            servable_file(value) is not None
+            and value.purpose == EXPENSE_RECEIPT.key
+            and value.created_by == self.context["request"].user.pk
+        )
+        if not usable:
             # The unknown-id error, echoing the id as sent, so the file's existence is not revealed.
             sent_id = self.initial_data.get("receipt_file")
             self.fields["receipt_file"].fail("does_not_exist", pk_value=sent_id)

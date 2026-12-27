@@ -122,11 +122,6 @@ class OpenPurposeContractTests(SimpleTestCase):
         {
             "academics.syllabus",
             "school.logo",
-            # Not yet given their own route: docs/03-modules/fees-finance.md owns the change.
-            "fees.receipt",
-            "fees.report-export",
-            "fees.settlement-file",
-            "fees.voucher",
         }
     )
 

@@ -5579,23 +5579,7 @@ export interface paths {
          */
         get: operations["fee_invoices_list"];
         put?: never;
-        /**
-         * @description `/fee-invoices` — §5.2's invoices, readable by the family they concern.
-         *
-         *     **Portal-readable, and it uses `get_permissions` rather than a class
-         *     attribute.** §3 gives a guardian and student a view of their own invoices,
-         *     so reads drop `DenyRestrictedPrincipals` and let the record scope narrow
-         *     them through `FeeInvoice.filter_owned_by_user`. Every write keeps the guard,
-         *     and it has to be resolved per action because **DRF resolves
-         *     `permission_classes` per view, not per action** — the privilege-escalation
-         *     finding PR #42 produced, where a viewset-wide portal exemption covered a
-         *     bulk write too. Generating a term's invoices for a whole school is not a
-         *     scoped read of one child's row.
-         *
-         *     A restricted principal is additionally held to *issued* invoices. A draft is
-         *     a working document the accountant has not handed over, and showing a parent
-         *     a charge that may still change is worse than showing them nothing.
-         */
+        /** @description ⚿ `POST /fee-invoices` — one student, the caller's own lines, issued at once. */
         post: operations["fee_invoices_create"];
         delete?: never;
         options?: never;
@@ -5953,6 +5937,26 @@ export interface paths {
          *     uploading a new file, not mutating this one.
          */
         post: operations["files_:download_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance-report-exports/{id}:download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get a signed link to the file of your own finished job
+         * @description `POST /finance-report-exports/{job_id}:download`.
+         */
+        post: operations["finance_report_exports_:download_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -18700,7 +18704,7 @@ export interface paths {
          *
          *     The file is stored *and* its bytes go into the job payload. Storing it
          *     is not redundant: a settlement file is a financial record a school has
-         *     to retain, and `file_id` is where an auditor goes for the original. The
+         *     to retain, though no route serves the original yet. The
          *     payload is how the worker reads it, matching the platform's established
          *     import shape.
          */
@@ -21217,6 +21221,18 @@ export interface components {
             ratio: number;
             /** @description True when `ratio` is under the school's coverage_min_ratio. */
             below_threshold: boolean;
+        };
+        /** @description `POST /fee-invoices`: bill one student for something outside the fee structures. */
+        CreateFeeInvoice: {
+            /** Format: uuid */
+            student: string;
+            /** Format: uuid */
+            academic_session: string;
+            /** @description What the bill is for. One live invoice per student and title. */
+            title: string;
+            /** Format: date */
+            due_date: string;
+            lines: components["schemas"]["OneOffInvoiceLine"][];
         };
         CreatePromotionBatch: {
             /** Format: uuid */
@@ -25362,6 +25378,13 @@ export interface components {
          * @enum {string}
          */
         OnboardingStepKeyEnum: "profile" | "campuses" | "academic_session" | "classes" | "subjects" | "curriculum" | "grading_scale" | "periods" | "fee_heads" | "fee_structures" | "leave_types" | "staff_invites" | "students" | "guardians" | "go_live";
+        OneOffInvoiceLine: {
+            /** Format: uuid */
+            fee_head: string;
+            description: string;
+            /** Format: decimal */
+            amount: string;
+        };
         /** @description Every value but `billed_tax` is net of tax. */
         OrderMatch: {
             lines: components["schemas"]["OrderMatchLine"][];
@@ -42218,9 +42241,9 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["FeeInvoice"];
-                "application/x-www-form-urlencoded": components["schemas"]["FeeInvoice"];
-                "multipart/form-data": components["schemas"]["FeeInvoice"];
+                "application/json": components["schemas"]["CreateFeeInvoice"];
+                "application/x-www-form-urlencoded": components["schemas"]["CreateFeeInvoice"];
+                "multipart/form-data": components["schemas"]["CreateFeeInvoice"];
             };
         };
         responses: {
@@ -42829,6 +42852,34 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["AttachmentDownload"];
                 };
+            };
+        };
+    };
+    "finance_report_exports_:download_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttachmentDownload"];
+                };
+            };
+            /** @description conflict: the job has not succeeded. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

@@ -113,6 +113,7 @@ from apps.fees_finance.report_serializers import (
 from apps.fees_finance.serializers import (
     BudgetSerializer,
     CancelInvoiceSerializer,
+    CreateFeeInvoiceSerializer,
     DiscountSerializer,
     ExpenseCategorySerializer,
     ExpenseSerializer,
@@ -174,6 +175,7 @@ from core.files.serializers import AttachmentDownloadSerializer
 from core.files.services import create_ready_file, get_download_url
 from core.idempotency.services import replay_or_execute, require_idempotency_key
 from core.integrations.payments.base import GatewayUnavailable, InvalidSignature
+from core.jobs.downloads import JobFileDownloadViewSet
 from core.jobs.services import create_job, enqueue_job
 from core.money import ZERO
 from core.rbac.permissions import (
@@ -196,6 +198,8 @@ DOCUMENT_FORMAT_PARAMETER = OpenApiParameter(
     enum=["pdf", "thermal"],
     description="Layout: A4 `pdf` (default) or `thermal` roll.",
 )
+
+REPORT_EXPORT_JOB = "fees.export-report"
 
 # A chart of accounts and a fee structure have no per-family reading, so the
 # PR A viewsets are staff-only outright.
@@ -572,6 +576,77 @@ class FeeInvoiceViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
         )
         # Drafts hidden from a student or guardian: one rule, shared with the parent portal.
         return services.visible_invoices(self.request.user, queryset=queryset)
+
+    def _billable_students(self) -> models.QuerySet[Student]:
+        """The students the caller may both read and bill."""
+        students = scope_queryset(
+            Student.objects.alive(),
+            self.request.user,
+            permission="students.student.view",
+            **STUDENT_SCOPE,
+        )
+        return scope_queryset(
+            students, self.request.user, permission="fees.invoice.create", **STUDENT_SCOPE
+        )
+
+    @extend_schema(request=CreateFeeInvoiceSerializer, responses={201: FeeInvoiceSerializer})
+    def create(self, request: Request, *args, **kwargs) -> Response:
+        """⚿ `POST /fee-invoices` — one student, the caller's own lines, issued at once."""
+        key = require_idempotency_key(request)
+        serializer = CreateFeeInvoiceSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        payload = serializer.validated_data
+        if not self._billable_students().filter(pk=payload["student"]).exists():
+            raise DomainRuleViolation({"student": "Unknown student."})
+        # Before the replay check: a second click waits here, then finds the first one's answer.
+        services.lock_billed_students([payload["student"]])
+
+        def execute() -> Response:
+            invoice = services.issue_one_off_invoice(
+                student_id=payload["student"],
+                session_id=payload["academic_session"],
+                title=payload["title"],
+                due_date=payload["due_date"],
+                lines=[
+                    services.OneOffLine(
+                        fee_head_id=line["fee_head"],
+                        description=line["description"],
+                        amount=line["amount"],
+                    )
+                    for line in payload["lines"]
+                ],
+                actor_id=request.user.pk,
+            )
+            # Ids and amounts only: the title and the descriptions are typed about a child.
+            record_audit(
+                request,
+                "create",
+                invoice,
+                after={
+                    "invoice_no": invoice.invoice_no,
+                    "student": str(invoice.student_id),
+                    "academic_session": str(invoice.academic_session_id),
+                    "status": invoice.status,
+                    "due_date": invoice.due_date.isoformat(),
+                    "balance_due": str(invoice.balance_due),
+                    "line_count": len(payload["lines"]),
+                },
+            )
+            transaction.on_commit(
+                lambda: notify_invoice_issued.delay(
+                    tenant_id=str(request.tenant.pk), invoice_id=str(invoice.pk)
+                )
+            )
+            data = self.get_serializer(invoice).data
+            return ActionResponse.ok(data, message="Invoice issued.", status=201)
+
+        return replay_or_execute(
+            tenant_id=request.tenant.pk,
+            key=key,
+            endpoint="fee-invoices:create",
+            request_data=request.data,
+            execute=execute,
+        )
 
     @extend_schema(request=GenerateInvoicesSerializer, responses={202: None})
     def generate(self, request: Request) -> Response:
@@ -1598,7 +1673,7 @@ class VoucherCollectionImportViewSet(
 
         The file is stored *and* its bytes go into the job payload. Storing it
         is not redundant: a settlement file is a financial record a school has
-        to retain, and `file_id` is where an auditor goes for the original. The
+        to retain, though no route serves the original yet. The
         payload is how the worker reads it, matching the platform's established
         import shape.
         """
@@ -1863,6 +1938,17 @@ class BudgetViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
         return ActionResponse.ok(self.get_serializer(approved).data, message="Budget approved.")
 
 
+class FinanceReportDownloadViewSet(JobFileDownloadViewSet):
+    """`POST /finance-report-exports/{job_id}:download`."""
+
+    permission_classes = STAFF_PERMISSIONS
+    job_type = REPORT_EXPORT_JOB
+    file_purpose = uploads.REPORT_EXPORT.key
+    required_feature = FEATURE
+    required_permission = "fees.report.view"
+    required_permission_map = {"download": "fees.report.view"}
+
+
 class FinanceReportView(TenantScopedViewSetMixin, APIView):
     """`GET/POST /reports/finance-summary` — §13, `kind`-parameterised.
 
@@ -1951,7 +2037,7 @@ class FinanceReportView(TenantScopedViewSetMixin, APIView):
 
         job = create_job(
             tenant_id=request.tenant.pk,
-            job_type="fees.export-report",
+            job_type=REPORT_EXPORT_JOB,
             payload={
                 "kind": payload["kind"],
                 "date_from": payload["date_from"].isoformat(),

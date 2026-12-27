@@ -23,6 +23,7 @@ from apps.fees_finance.views import (
     FeeScheduleViewSet,
     FeeStructureViewSet,
     FeeVoucherViewSet,
+    FinanceReportDownloadViewSet,
     FinanceReportSummaryView,
     FinanceReportView,
     FineViewSet,
@@ -229,6 +230,11 @@ urlpatterns = [
         "reports/finance-summary",
         FinanceReportView.as_view(),
         name="reports-finance-summary",
+    ),
+    path(
+        "finance-report-exports/<uuid:pk>:download",
+        FinanceReportDownloadViewSet.as_view({"post": "download"}),
+        name="finance-report-exports-download",
     ),
     # AI-FEE-02. `non_atomic_requests`: the gateway calls the provider with no
     # transaction open and commits its audit row in its own (ADR-0035).

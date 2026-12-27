@@ -41,10 +41,10 @@ from apps.fees_finance.tests.factories import (
     grant,
 )
 from apps.fees_finance.tests.test_spend import SpendTestCase
-from apps.fees_finance.uploads import RECEIPT_PURPOSES_BEFORE_GATING
+from apps.fees_finance.uploads import EXPENSE_RECEIPT, RECEIPT_PURPOSES_BEFORE_GATING
 from core.api.exceptions import DomainRuleViolation
 from core.audit.models import AuditLog
-from core.files.models import FileStatus
+from core.files.models import File, FileStatus
 from core.files.purposes import registry as upload_purposes
 from core.files.tests.factories import FileFactory
 from core.rbac.impersonation import LiveGrant, bind_impersonation, unbind_impersonation
@@ -396,11 +396,16 @@ class ExpenseReceiptTests(ModuleExpenseTestCase):
         self.assertLessEqual(RECEIPT_PURPOSES_BEFORE_GATING, upload_purposes.module_gated_keys())
         with tenant_context(self.tenant.id):
             grant(self.viewer, "fees.expense.view")
-            stored = FileFactory(tenant=self.tenant, purpose="student.document")
+            stored = [
+                FileFactory(tenant=self.tenant, purpose=purpose)
+                for purpose in ("student.document", "fees.receipt")
+            ]
 
-        response = self.open_receipt(self._expense(receipt_file=stored))
+        for file in stored:
+            with self.subTest(purpose=file.purpose):
+                response = self.open_receipt(self._expense(receipt_file=file))
 
-        self.assertEqual(response.status_code, status.HTTP_200_OK, response.content)
+                self.assertEqual(response.status_code, status.HTTP_200_OK, response.content)
 
     def test_an_ordinary_receipt_opens_on_a_manual_expense(self) -> None:
         with tenant_context(self.tenant.id):
@@ -416,10 +421,14 @@ class ExpenseReceiptFormTests(ModuleExpenseTestCase):
 
     def setUp(self) -> None:
         super().setUp()
+        self.receipt = self.upload()
+        self.gated = self.upload(purpose=GATED_PURPOSE)
+        self.unfinished = self.upload(status=FileStatus.PENDING)
+
+    def upload(self, **fields) -> File:
+        values = {"purpose": EXPENSE_RECEIPT.key, "created_by": self.user.pk, **fields}
         with tenant_context(self.tenant.id):
-            self.ordinary = FileFactory(tenant=self.tenant)
-            self.gated = FileFactory(tenant=self.tenant, purpose=GATED_PURPOSE)
-            self.unfinished = FileFactory(tenant=self.tenant, status=FileStatus.PENDING)
+            return FileFactory(tenant=self.tenant, **values)
 
     def create(self, file_id: uuid.UUID | str):
         return self.client.post(
@@ -436,17 +445,17 @@ class ExpenseReceiptFormTests(ModuleExpenseTestCase):
         fields = [entry["field"] for entry in response.json()["error"]["details"]]
         self.assertEqual(fields, ["receipt_file"])
 
-    def test_an_ordinary_file_is_accepted_on_create_and_on_change(self) -> None:
-        created = self.create(self.ordinary.pk)
+    def test_the_callers_own_receipt_is_accepted_on_create_and_on_change(self) -> None:
+        created = self.create(self.receipt.pk)
         self.assertEqual(created.status_code, status.HTTP_201_CREATED, created.content)
-        self.assertEqual(created.json()["data"]["receipt_file"], str(self.ordinary.pk))
+        self.assertEqual(created.json()["data"]["receipt_file"], str(self.receipt.pk))
 
-        changed = self.change(self._expense(), self.ordinary.pk)
+        changed = self.change(self._expense(), self.receipt.pk)
         self.assertEqual(changed.status_code, status.HTTP_200_OK, changed.content)
-        self.assertEqual(changed.json()["data"]["receipt_file"], str(self.ordinary.pk))
+        self.assertEqual(changed.json()["data"]["receipt_file"], str(self.receipt.pk))
 
     def test_a_receipt_can_be_removed(self) -> None:
-        expense = self._expense(receipt_file=self.ordinary)
+        expense = self._expense(receipt_file=self.receipt)
 
         response = self.client.patch(
             f"/api/v1/expenses/{expense.pk}", {"receipt_file": None}, format="json"
@@ -455,21 +464,48 @@ class ExpenseReceiptFormTests(ModuleExpenseTestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.content)
         self.assertIsNone(response.json()["data"]["receipt_file"])
 
-    def test_a_module_gated_file_is_refused_on_create(self) -> None:
+    def test_an_uploaded_receipt_opens_from_its_expense_and_not_from_files(self) -> None:
+        created = self.create(self.receipt.pk)
         with tenant_context(self.tenant.id):
-            newly_gated = FileFactory(tenant=self.tenant, purpose="student.document")
+            grant(self.user, "fees.expense.view", "platform.file.view")
 
-        self.assert_receipt_refused(self.create(self.gated.pk))
-        self.assert_receipt_refused(self.create(newly_gated.pk))
+        opened = self.client.get(f"/api/v1/expenses/{created.json()['data']['id']}/receipt")
+        generic = self.client.post(f"/api/v1/files/{self.receipt.pk}:download")
+
+        self.assertEqual(opened.status_code, status.HTTP_200_OK, opened.content)
+        self.assertTrue(opened.json()["data"]["download_url"])
+        self.assertEqual(generic.status_code, status.HTTP_404_NOT_FOUND)
+
+    def test_a_colleagues_receipt_is_refused(self) -> None:
+        with tenant_context(self.tenant.id):
+            colleague = UserFactory(tenant=self.tenant)
+        theirs = self.upload(created_by=colleague.pk)
+
+        self.assert_receipt_refused(self.create(theirs.pk))
+        self.assert_receipt_refused(self.change(self._expense(), theirs.pk))
+
+    def test_the_receipt_an_expense_already_has_can_be_sent_back(self) -> None:
+        """An older row's file has another purpose, and may be a colleague's."""
+        with tenant_context(self.tenant.id):
+            stored = FileFactory(tenant=self.tenant)
+
+        response = self.change(self._expense(receipt_file=stored), stored.pk)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.content)
+
+    def test_a_file_of_another_kind_is_refused_on_create(self) -> None:
+        for purpose in (GATED_PURPOSE, "student.document", "fees.report-export", "school.logo"):
+            with self.subTest(purpose=purpose):
+                self.assert_receipt_refused(self.create(self.upload(purpose=purpose).pk))
 
     def test_a_module_gated_file_is_refused_on_change(self) -> None:
-        expense = self._expense(receipt_file=self.ordinary)
+        expense = self._expense(receipt_file=self.receipt)
 
         self.assert_receipt_refused(self.change(expense, self.gated.pk))
 
         with tenant_context(self.tenant.id):
             expense.refresh_from_db()
-        self.assertEqual(expense.receipt_file_id, self.ordinary.pk)
+        self.assertEqual(expense.receipt_file_id, self.receipt.pk)
 
     def test_an_unfinished_upload_is_refused_on_create_and_on_change(self) -> None:
         self.assert_receipt_refused(self.create(self.unfinished.pk))

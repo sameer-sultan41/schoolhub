@@ -1,6 +1,7 @@
 import { apiClient } from "@/lib/auth";
 import { endpoints } from "@/services/endpoints";
 import type { JobAccepted } from "@/services/modules/jobs/jobs-service";
+import { fetchSignedDownloadUrl } from "@/services/shared/signed-download";
 import {
   readClosingBalance,
   toFinanceReportParams,
@@ -47,6 +48,11 @@ export async function exportReport(
           idempotencyKey,
         });
   return { jobId: data.job_id };
+}
+
+/** The link to a finished report job's file, for whoever ran it. */
+export async function fetchExportUrl(jobId: string): Promise<string> {
+  return fetchSignedDownloadUrl(endpoints.financeReports.exportDownload(jobId));
 }
 
 /**

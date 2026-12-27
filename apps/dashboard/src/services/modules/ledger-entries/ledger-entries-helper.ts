@@ -95,22 +95,19 @@ export function journalDifference(lines: readonly { debit: string; credit: strin
   return { debit, credit, difference: Math.abs(debit - credit), balanced: debit === credit };
 }
 
-const LINE_ERROR_FIELD = /^lines\[(\d+)\]\.(\w+)$/;
+const LINE_ERROR_FIELD = /^lines\.(\d+)\.(\w+)$/;
 const LINE_ERROR_ANCHOR = "debit";
 
 /**
- * Re-keys the server's per-line errors (`lines[1].ledger_account`) as the form's own field path
- * (`lines.1.ledger_account`), so the message shows under that line's input. A line's own refusal
- * (`lines[1].non_field_errors`: "exactly one of debit or credit") has no input of its own and
- * shows under the line's Debit. Anything else comes back untouched.
+ * Puts a line's own refusal (`lines.1.non_field_errors`: "exactly one of debit or credit"),
+ * which has no input, under that line's Debit. The server's path for a line's field is already
+ * the form's own, so it comes back untouched, as does anything else.
  */
 export function mapJournalLineErrors(error: unknown): unknown {
   return rekeyFieldErrors(error, (field) => {
-    const match = LINE_ERROR_FIELD.exec(field);
-    const index = match?.[1];
-    const name = match?.[2];
-    if (index === undefined || name === undefined) return undefined;
-    const input = JOURNAL_LINE_FIELDS.find((known) => known === name) ?? LINE_ERROR_ANCHOR;
-    return `lines.${index}.${input}`;
+    const [, index, name] = LINE_ERROR_FIELD.exec(field) ?? [];
+    if (index === undefined || JOURNAL_LINE_FIELDS.some((known) => known === name))
+      return undefined;
+    return `lines.${index}.${LINE_ERROR_ANCHOR}`;
   });
 }
