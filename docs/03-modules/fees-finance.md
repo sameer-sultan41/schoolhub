@@ -337,6 +337,7 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md):
 | Module              | Direction | What is shared                                                                        |
 | ------------------- | --------- | ------------------------------------------------------------------------------------- |
 | student-management  | inbound   | `students`, `student_guardians`, enrollments to bill                                  |
+| student-management  | outbound  | unpaid invoices, which block a withdrawal or deletion (`clearance.py`)                |
 | academics           | inbound   | `academic_sessions`, `terms`, `classes`, `sections`, `campuses` for structure scoping |
 | staff-management    | inbound   | `staff`, `designations` for payroll                                                   |
 | hr-leave            | inbound   | approved leave / LOP days → payroll deductions                                        |
