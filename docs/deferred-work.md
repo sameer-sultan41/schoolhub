@@ -683,12 +683,6 @@ either this file or `project-status.md`.
   - **A staff member who is also a parent needs two accounts.** A guardian invite on a staff
     email is a 409 `email_in_use` (the user's decision, plan "Shared email"), so the parent uses
     a second address. Merging the two into one login with both role sets is not built.
-  - **The emailed journey has no live-lane test.** `config/settings/dev.py` hard-codes the
-    console email backend, so the compose stack never reaches Mailpit and
-    `e2e/tests/live/api/account-invitations.spec.ts` can only prove what an anonymous caller
-    sees. Make `EMAIL_BACKEND` env-driven (SMTP to Mailpit in compose and the e2e-live job),
-    then add a live journey that invites, reads the link from Mailpit's API, accepts and signs
-    in. That is an env-config change, which needs the user's go-ahead (`.env` rule).
 
 - **`notify_results_pending_approval` picks recipients by "holds `exams.result.approve` anywhere".**
   It predates ADR-0031 and is on `main` too (`apps/examinations/tasks.py`). It sends only an exam name and a

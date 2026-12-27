@@ -99,6 +99,18 @@ To run against the compose stack's own `next dev` apps instead (`seed-dev.sh` wi
 `--backend-only`), pass `E2E_NO_SERVER=1` in place of `E2E_REAL_API=1`: otherwise
 Playwright's `webServer` tries to serve the apps on the ports compose already bound.
 
+Compose sends every email to Mailpit, where `invitationLink(email)`
+(`src/lib/live-mail.ts`) reads the link a person was sent. `E2E_MAILPIT_URL` moves it from
+`http://localhost:8025`. `pilot-school-journey.spec.ts` keeps a trace when it fails, and that
+trace holds the invitation links and the random passwords of that throwaway stack.
+
+#### Guide pictures
+
+With `E2E_CAPTURE_GUIDE=1`, `pilot-school-journey.spec.ts` also saves the user guides' pictures,
+one per named step in each language, under `e2e/guide-shots/{en,ur}/` (gitignored). In CI, start
+`e2e-live` by hand with `capture_guide` ticked and download the `guide-shots` artifact. A capture
+run names its school without a run tag, so it needs a fresh database.
+
 The `live` project splits into two Playwright projects: `live-setup` (see
 `tests/live/live.setup.ts`) and `live` (the actual specs, depending on it). `pnpm
 e2e:live` runs both automatically. `AuthEndpointThrottle` allows only 10 requests/minute

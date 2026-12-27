@@ -189,7 +189,9 @@ export async function setUpTeaching(owner: SignedInPerson, school: PilotSchool):
   await expect(page.getByText("Working week saved.")).toBeVisible();
   await shot(page, "owner-11-working-week");
 
+  // Before go-live no session is current, so this screen asks for one.
   await dashboard.openInGroup("Academics", "Curriculum");
+  await curriculum.chooseOption(curriculum.sessionPicker, school.session.name);
   for (const schoolClass of Object.values(school.classes)) {
     await curriculum.addSubjectButton.click();
     await curriculum.chooseOption(curriculum.formSelect("Class"), schoolClass.name);
@@ -267,6 +269,7 @@ export async function assignTeacher(owner: SignedInPerson, school: PilotSchool):
   await expect(setup.formDialog).toBeHidden();
 
   await dashboard.openInGroup("Academics", "Teacher allocation");
+  await allocations.chooseOption(allocations.sessionPicker, school.session.name);
   await allocations.allocateButton.click();
   await allocations.chooseOption(allocations.formSelect("Class"), own.name);
   await allocations.chooseOption(allocations.formSelect("Section"), own.section);
