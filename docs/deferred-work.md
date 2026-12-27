@@ -1980,7 +1980,7 @@ period_id)` — a cell in a weekly grid whose times come from the period it
   - **An office-hours auto-notice** on a guardian's thread.
   - **The SSE badge stream** for the unread count (api-architecture §3). The client polls
     `GET /notifications:unread-count`.
-  - **AI-PAR-01, AI-PAR-02 and AI-PAR-03** (§14). No AI gateway exists yet.
+  - **AI-PAR-01, AI-PAR-02 and AI-PAR-03** (§14). The AI gateway has merged (#182); the features are not built.
   - **Message response times in the parent-engagement report** (§13). The report has sign-ins and
     notice reads only.
   - **Opening a notice on the portal's Notices page does not mark it read**, so the
