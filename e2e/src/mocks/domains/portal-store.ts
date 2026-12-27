@@ -290,7 +290,7 @@ export function buildPortalReportCard(overrides: Partial<PortalReportCard> = {})
   return {
     id: PORTAL_IDS.reportCard,
     exam_id: PORTAL_IDS.midTerm,
-    term_id: null,
+    term_id: "00000000-0000-4000-b000-000000000049",
     student_id: PORTAL_IDS.ayesha,
     student_name: "Ayesha Khan",
     admission_number: "ADM-001",

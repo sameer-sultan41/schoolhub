@@ -240,7 +240,7 @@ export function portalReportCard(overrides: Partial<ReportCardRecord> = {}): Rep
   return {
     id: "99999999-9999-4999-8999-000000000001",
     exam_id: "55555555-5555-4555-8555-555555555555",
-    term_id: null,
+    term_id: "99999999-9999-4999-8999-000000000003",
     student_id: AYESHA_ID,
     student_name: "Ayesha Khan",
     admission_number: "ADM-001",
