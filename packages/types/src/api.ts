@@ -246,6 +246,10 @@ export const API_ERROR_CODES = [
   // The file of a scheduled report, when its recipient's access is not what the file was made with
   // (403; apps/api/apps/reporting_analytics/deliveries/access.py `ReportAccessChanged`).
   "report_access_changed",
+  // A staff member's roles (409; apps/api/core/rbac/role_assignments.py).
+  "role_already_assigned",
+  "own_last_role",
+  "last_school_owner",
   // Synthesised by this client when the request never produced an envelope.
   "network_error",
   "server_error",

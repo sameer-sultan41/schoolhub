@@ -73,6 +73,9 @@ CLIENT_KNOWN_SERVER_CODES = {
     "too_many_exports",
     "schedule_limit_reached",
     "report_access_changed",
+    "role_already_assigned",
+    "own_last_role",
+    "last_school_owner",
 }
 
 
@@ -294,6 +297,10 @@ class ErrorCodeContractTests(APITestCase):
             ScheduleLimitReached.default_code,
             # A sent file whose recipient's access has changed since it was made.
             ReportAccessChanged.default_code,
+            # A staff member's roles (ADR-0061).
+            RoleAlreadyAssigned.default_code,
+            OwnLastRole.default_code,
+            LastSchoolOwner.default_code,
         }
         self.assertEqual(
             emitted - CLIENT_KNOWN_SERVER_CODES,
