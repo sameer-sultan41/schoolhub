@@ -555,8 +555,8 @@ either this file or `project-status.md`.
 
 - **New-school defaults, what PR #287 leaves out**
   ([ADR-0062](decisions/0062-explicit-timezone-and-currency.md), platform-admin §11, §16).
-  - **A job titles step on the setup checklist.** No dashboard screen creates a designation (the
-    staff form only picks one), so the step would have nothing to link to. It comes with that screen.
+  - **A designations step on the setup checklist.** The screen it would link to now exists
+    (`/school/designations`). Revisit with the next change to the checklist.
   - **Correcting the currency of a school that already has recorded amounts.** The change is refused,
     and nothing in the product gets round it. Needed before a school with real amounts can be fixed.
   - **Currencies with three decimals** (KWD, BHD, OMR, JOD, TND, IQD, LYD). The code is accepted, but
@@ -770,7 +770,7 @@ either this file or `project-status.md`.
   - The public website does not show the uploaded logo yet: it still reads
     `branding.logo_url`, and `/school-settings`' `logo_url` is a short-lived signed link, so the
     renderer needs its own logo resolution (a public file or a website-side signer).
-  - A duplicate campus or department code, or a duplicate house name, reaches the API's
+  - A duplicate campus or department code, house name, or designation name or code reaches the API's
     `IntegrityError` handler as a generic 409, which the dialog shows as "That change conflicts
     with the current data." The serializers need a validator naming the field.
   - The campus head, department head and house master pickers (`head_staff_id`,
@@ -2978,9 +2978,9 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
 ### Review follow-ups (PR #224, ADR-0051)
 
 - **Policy applicability options are one page of 100.** The leave-policy editor reads campuses, departments and designations with a single `MAX_PAGE_SIZE` page (`services/modules/dashboard/dashboard-service.ts`), so a stored id past the first 100 shows as "Not found (deleted, or not in the first 100)". Fetch every page, or switch these three lists to a searchable picker, when a school has more than 100 of any of them.
-- **HR screens still missing (audit M24).** Job titles (`/designations`), staff documents and
-  qualifications have an API and no screen. They change the same staff files as #286, #290 and #291,
-  so they are built once those are merged. Taking approved leave back is built.
+- **HR screens still missing (audit M24).** Staff documents and qualifications have an API and no
+  screen (plan `docs/superpowers/plans/2026-12-27-staff-hr-screens.md`, PR B). Designations have
+  theirs, and taking approved leave back is built.
 
 ## transport
 

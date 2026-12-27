@@ -80,7 +80,6 @@ export const endpoints = {
     subjects: "/subjects",
     campuses: "/campuses",
     departments: "/departments",
-    designations: "/designations",
     academicSessions: "/academic-sessions",
   },
   /**
@@ -202,6 +201,11 @@ export const endpoints = {
   examReports: {
     summary: "/reports/exam-summary",
     exportDownload: (jobId: string) => `/exam-report-exports/${jobId}:download`,
+  },
+  /** The designation catalogue (`staff_management/designations/urls.py`). */
+  designations: {
+    list: "/designations",
+    detail: (id: string) => `/designations/${id}`,
   },
   /** A staff member's roles (`staff_management/staff_roles/urls.py`, ADR-0061). */
   staffRoles: {

@@ -309,6 +309,7 @@
       "classes": "Classes & sections",
       "subjects": "Subjects",
       "departments": "Departments",
+      "designations": "Designations",
       "houses": "Houses",
       "calendar": "Calendar"
     },
@@ -602,6 +603,33 @@
         "createTitle": "Add a department",
         "editTitle": "Edit this department",
         "description": "A department code is unique in the school. Leave the campus as all campuses for one that spans the school."
+      }
+    },
+    "designations": {
+      "title": "Designations",
+      "summary": "The positions staff hold, such as Senior Teacher or Accountant. Leave policies and HR reports use them too.",
+      "saved": "Designation saved.",
+      "fields": {
+        "level": "Level",
+        "description": "Description"
+      },
+      "actions": {
+        "create": "Add designation"
+      },
+      "list": {
+        "caption": "Designations",
+        "loadError": "The designations couldn't be loaded.",
+        "searchPlaceholder": "Search by name or code",
+        "emptyTitle": "No designations yet",
+        "emptyDescription": "Add designations to give each staff member a position."
+      },
+      "form": {
+        "createTitle": "Add a designation",
+        "editTitle": "Edit this designation",
+        "description": "A designation's name and code are unique in the school.",
+        "levelHint": "Optional. A number that shows seniority.",
+        "levelInvalid": "Enter a whole number from 1 to {max, number}.",
+        "isActiveHint": "People who hold an inactive designation keep it, but it can't be given to anyone else."
       }
     },
     "houses": {

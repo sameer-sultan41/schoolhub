@@ -62,6 +62,7 @@ describe("Services", () => {
       "customDomains",
       "dashboard",
       "deliveryLogs",
+      "designations",
       "discounts",
       "drivers",
       "enquiries",
@@ -470,6 +471,7 @@ describe("Services", () => {
     expect(typeof Services.feeStructures.deleteFeeStructure).toBe("function");
     expect(typeof Services.feeStructures.activateFeeStructure).toBe("function");
     expect(typeof Services.feeStructures.archiveFeeStructure).toBe("function");
+    expect(typeof Services.designations.fetchDesignationPage).toBe("function");
     expect(typeof Services.discounts.listDiscounts).toBe("function");
     expect(typeof Services.discounts.createDiscount).toBe("function");
     expect(typeof Services.discounts.updateDiscount).toBe("function");

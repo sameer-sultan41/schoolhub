@@ -23,30 +23,28 @@ class DesignationCrudTests(StaffManagementAPITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.json())
 
+    def test_a_level_below_one_is_refused(self) -> None:
+        self.allow("staff.designation.create")
+
+        response = self.client.post(
+            "/api/v1/designations", {"name": "Head", "level": 0}, format="json"
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(response.json()["error"]["details"][0]["field"], "level")
+
     def test_create_without_the_permission_is_403(self) -> None:
         response = self.client.post(
             "/api/v1/designations", {"name": "Senior Teacher"}, format="json"
         )
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
 
-    def test_deactivating_a_designation_assigned_to_staff_is_rejected(self) -> None:
-        self.allow("staff.designation.view", "staff.designation.create", "staff.designation.update")
+    def test_a_designation_people_hold_can_be_deactivated(self) -> None:
+        """§6 blocks only deletion; the people who hold it keep it."""
+        self.allow("staff.designation.view", "staff.designation.update")
         with tenant_context(self.tenant.id):
             designation = DesignationFactory(tenant=self.tenant)
-            StaffFactory(tenant=self.tenant, campus=self.campus, designation=designation)
-
-        response = self.client.patch(
-            f"/api/v1/designations/{designation.pk}", {"is_active": False}, format="json"
-        )
-
-        self.assertEqual(response.status_code, status.HTTP_422_UNPROCESSABLE_ENTITY)
-        self.assertEqual(response.json()["error"]["code"], "domain_rule_violation")
-
-    def test_deactivating_an_unassigned_designation_succeeds(self) -> None:
-        """Positive control: the block above is about assignment, not about PATCH itself."""
-        self.allow("staff.designation.view", "staff.designation.create", "staff.designation.update")
-        with tenant_context(self.tenant.id):
-            designation = DesignationFactory(tenant=self.tenant)
+            holder = StaffFactory(tenant=self.tenant, campus=self.campus, designation=designation)
 
         response = self.client.patch(
             f"/api/v1/designations/{designation.pk}", {"is_active": False}, format="json"
@@ -54,6 +52,9 @@ class DesignationCrudTests(StaffManagementAPITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
         self.assertFalse(response.json()["data"]["is_active"])
+        with tenant_context(self.tenant.id):
+            holder.refresh_from_db()
+        self.assertEqual(holder.designation_id, designation.pk)
 
     def test_deleting_a_designation_assigned_to_staff_is_rejected(self) -> None:
         self.allow("staff.designation.view", "staff.designation.delete")
@@ -64,6 +65,28 @@ class DesignationCrudTests(StaffManagementAPITestCase):
         response = self.client.delete(f"/api/v1/designations/{designation.pk}")
 
         self.assertEqual(response.status_code, status.HTTP_422_UNPROCESSABLE_ENTITY)
+
+    def test_deleting_a_designation_nobody_holds_succeeds(self) -> None:
+        """Positive control: the block above is about the holder, not about DELETE itself."""
+        self.allow("staff.designation.view", "staff.designation.delete")
+        with tenant_context(self.tenant.id):
+            designation = DesignationFactory(tenant=self.tenant)
+
+        response = self.client.delete(f"/api/v1/designations/{designation.pk}")
+
+        self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
+
+    def test_the_active_filter_returns_only_matching_designations(self) -> None:
+        self.allow("staff.designation.view")
+        with tenant_context(self.tenant.id):
+            DesignationFactory(tenant=self.tenant, name="Teacher")
+            DesignationFactory(tenant=self.tenant, name="Monitor", is_active=False)
+
+        for value, expected in (("true", ["Teacher"]), ("false", ["Monitor"])):
+            with self.subTest(is_active=value):
+                response = self.client.get(f"/api/v1/designations?is_active={value}")
+
+                self.assertEqual([row["name"] for row in response.json()["data"]], expected)
 
 
 class DesignationOrderingTests(StaffManagementAPITestCase):
