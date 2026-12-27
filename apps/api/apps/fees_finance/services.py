@@ -633,7 +633,7 @@ def _collect_generation_inputs(
     }
 
 
-def _lock_billed_students(student_ids: Collection[uuid.UUID]) -> None:
+def lock_billed_students(student_ids: Collection[uuid.UUID]) -> None:
     """By id, before a source locks its own rows or anything is written.
 
     A change to a student locks the student first too, so neither can hold what the other
@@ -742,13 +742,16 @@ def _issue_invoice(
     session_id: uuid.UUID,
     structure: FeeStructure | None,
     label: str,
-    window: tuple[datetime.date, datetime.date],
+    window: tuple[datetime.date, datetime.date] | None,
     issue_date: datetime.date,
     due_date: datetime.date,
     actor_id: uuid.UUID | None,
 ) -> FeeInvoice:
-    """Write a computed draft as an issued invoice with its lines."""
-    period_start, period_end = window
+    """Write a computed draft as an issued invoice with its lines.
+
+    ``window`` is the period billed, None when the invoice bills no period.
+    """
+    period_start, period_end = window or (None, None)
     invoice = FeeInvoice.objects.create(
         tenant_id=tenant_id,
         invoice_no=invoice_no,
@@ -859,7 +862,7 @@ def generate_invoices(
     covered = _covered_enrollments(structure=structure, session_id=session.pk)
     sources = charge_sources.applicable_sources(tenant_id)
     if sources:
-        _lock_billed_students(
+        lock_billed_students(
             [item.student_id for item in covered if item.student_id not in already]
         )
         # The locks may have waited for a student to leave, so the enrollments are read again.
@@ -1257,7 +1260,7 @@ def invoice_student_charges(
     sources = charge_sources.applicable_sources(tenant_id)
     if not sources:
         return None
-    _lock_billed_students([student_id])
+    lock_billed_students([student_id])
     charges = _confirmed_charges(
         ChargeRun(
             tenant_id=tenant_id,
@@ -1305,6 +1308,108 @@ def invoice_student_charges(
         charges=charges, discounted_ids=_discounted_charge_ids(draft), actor_id=actor_id
     )
     return invoice
+
+
+@dataclass(frozen=True)
+class OneOffLine:
+    fee_head_id: uuid.UUID
+    description: str
+    amount: Decimal
+
+
+def _assert_one_off_heads_are_usable(lines: Sequence[OneOffLine]) -> None:
+    """Refuse a head that is unknown, inactive, for fines, or whose account takes no posting."""
+    heads = {
+        head.pk: head
+        for head in FeeHead.objects.alive()
+        .filter(pk__in={line.fee_head_id for line in lines})
+        .select_related("ledger_account")
+    }
+    problems: dict[str, str] = {}
+    for index, line in enumerate(lines):
+        head = heads.get(line.fee_head_id)
+        if head is None:
+            problem = "Unknown fee head."
+        elif not head.is_active:
+            problem = f"{head.name} is inactive."
+        elif head.category == FeeHeadCategory.FINE:
+            problem = "Record a fine as a fine, so that it can be waived."
+        elif not head.ledger_account.is_active:
+            problem = f"The income account of {head.name} is archived, so it could not be paid."
+        else:
+            continue
+        # The path the serializer's own line errors have.
+        problems[f"lines[{index}].fee_head"] = problem
+    if problems:
+        raise DomainRuleViolation(problems)
+
+
+@transaction.atomic
+def issue_one_off_invoice(
+    *,
+    student_id: uuid.UUID,
+    session_id: uuid.UUID,
+    title: str,
+    due_date: datetime.date,
+    lines: Sequence[OneOffLine],
+    actor_id: uuid.UUID | None,
+) -> FeeInvoice:
+    """Bill one student for something outside the fee structures (ADR-0071).
+
+    A closed session and a student who has left are allowed: an old balance names both. No
+    grant applies, and the billed period stays null, or the month would read as invoiced and
+    a charge source would pass over it (``invoiced_months``).
+    """
+    tenant_id = require_current_tenant_id()
+    lock_billed_students([student_id])
+    if not AcademicSession.objects.alive().filter(pk=session_id).exists():
+        raise DomainRuleViolation({"academic_session": "Unknown academic session."})
+    today = Tenant.objects.get(pk=tenant_id).local_date()
+    if due_date < today:
+        raise DomainRuleViolation({"due_date": "The due date cannot be in the past."})
+    _assert_one_off_heads_are_usable(lines)
+    subtotal = quantize_money(sum((line.amount for line in lines), ZERO))
+    if subtotal > MONEY_MAX:
+        raise DomainRuleViolation({"lines": f"The total cannot be above {MONEY_MAX}."})
+    # What `fee_invoices_no_duplicate_period` refuses, said on the field.
+    if (
+        FeeInvoice.objects.alive()
+        .filter(student_id=student_id, fee_structure__isnull=True, period_label=title)
+        .exclude(status=InvoiceStatus.CANCELED)
+        .exists()
+    ):
+        raise DomainRuleViolation(
+            {"title": "This student already has an invoice with this title. Use another title."}
+        )
+
+    draft = invoicing.DraftInvoice(
+        lines=[
+            invoicing.DraftLine(
+                fee_head_id=line.fee_head_id,
+                description=line.description,
+                amount=quantize_money(line.amount),
+                source_type=InvoiceLineSource.ADJUSTMENT,
+            )
+            for line in lines
+        ],
+        subtotal=subtotal,
+    )
+    return _issue_invoice(
+        draft=draft,
+        tenant_id=tenant_id,
+        invoice_no=numbering.allocate_invoice_no(tenant_id=tenant_id, issue_date=today),
+        student_id=student_id,
+        enrollment=StudentEnrollment.objects.alive()
+        .filter(student_id=student_id, academic_session_id=session_id)
+        .first(),
+        session_id=session_id,
+        structure=None,
+        label=title,
+        window=None,
+        issue_date=today,
+        due_date=due_date,
+        actor_id=actor_id,
+    )
 
 
 @transaction.atomic

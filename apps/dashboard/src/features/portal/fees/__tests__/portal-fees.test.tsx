@@ -216,6 +216,16 @@ describe("PortalFees", () => {
     expect(await screen.findByRole("button", { name: /Receipt RCP-0001/ })).toBeInTheDocument();
   });
 
+  it("says what a bill outside the fee structures is for", async () => {
+    mockFetchInvoice.mockResolvedValue(
+      portalInvoice({ fee_structure: null, period_label: "Museum trip" }),
+    );
+
+    renderWithProviders(<PortalInvoiceDetail />);
+
+    expect(await screen.findByText("Museum trip")).toBeInTheDocument();
+  });
+
   it("shows every amount on an invoice with two decimals", async () => {
     mockFetchInvoice.mockResolvedValue(
       portalInvoice({

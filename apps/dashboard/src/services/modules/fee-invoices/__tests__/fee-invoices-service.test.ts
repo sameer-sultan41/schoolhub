@@ -109,6 +109,34 @@ describe("fee-invoices-service", () => {
     );
   });
 
+  it("createFeeInvoice POSTs the student, title and lines with the Idempotency-Key", async () => {
+    const { createFeeInvoice } = await import("../fee-invoices-service");
+    mockPost.mockResolvedValue({ data: { id: "x1" } });
+
+    await createFeeInvoice(
+      {
+        studentId: "s1",
+        academicSessionId: "a1",
+        title: "Museum trip",
+        dueDate: "2026-11-10",
+        lines: [{ feeHeadId: "h1", description: "Entry", amount: "500.00" }],
+      },
+      "key-1",
+    );
+
+    expect(mockPost).toHaveBeenCalledWith(
+      "/fee-invoices",
+      {
+        student: "s1",
+        academic_session: "a1",
+        title: "Museum trip",
+        due_date: "2026-11-10",
+        lines: [{ fee_head: "h1", description: "Entry", amount: "500.00" }],
+      },
+      { idempotencyKey: "key-1" },
+    );
+  });
+
   it("cancelFeeInvoice POSTs the colon-action with the reason", async () => {
     const { cancelFeeInvoice } = await import("../fee-invoices-service");
     mockPost.mockResolvedValue({ data: { id: "x1", status: "canceled" } });

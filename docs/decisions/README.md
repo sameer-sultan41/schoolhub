@@ -90,6 +90,7 @@ fails when the decision is violated. If nothing does, write `review only` — an
 | [0067](0067-received-notices-route.md) | A recipient reads the notices sent to them on their own route; `notice.view` stays the authoring view | Accepted | `communication/my_notices/tests/test_endpoints.py`, `DefaultRoleReadKeyTests` |
 | [0068](0068-run-only-the-ci-a-pr-needs.md) | A PR runs only the frontend CI its change needs; a push to `main` runs everything | Accepted | `frontend.yml`, `retarget.yml` |
 | [0070](0070-one-row-per-report-card-version.md) | Each issue of a report card is its own row: a family keeps the published card until the next version is published | Accepted | `examinations/0013` indexes, `examinations/tests/test_report_card_versions.py` |
+| [0071](0071-one-off-invoice.md) | An accountant can invoice one student with their own lines, issued at once; the title guards against a second bill | Accepted | `fees_finance/tests/test_one_off_invoice.py`, `test_cross_tenant.py` |
 
 "Planned" items land in the stacked PRs described in
 [`../superpowers/specs/2026-09-26-engineering-standards-and-agent-workflow-design.md`](../superpowers/specs/2026-09-26-engineering-standards-and-agent-workflow-design.md);

@@ -63,6 +63,7 @@ export const createFeeStructure = mocked(Services.feeStructures.createFeeStructu
 export const fetchFeeStructureOptions = mocked(Services.feeStructures.fetchFeeStructureOptions);
 export const listFeeInvoices = mocked(Services.feeInvoices.listFeeInvoices);
 export const fetchFeeInvoice = mocked(Services.feeInvoices.fetchFeeInvoice);
+export const createFeeInvoice = mocked(Services.feeInvoices.createFeeInvoice);
 export const generateFeeInvoices = mocked(Services.feeInvoices.generateFeeInvoices);
 export const cancelFeeInvoice = mocked(Services.feeInvoices.cancelFeeInvoice);
 export const listPayments = mocked(Services.payments.listPayments);

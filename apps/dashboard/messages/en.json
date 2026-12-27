@@ -5456,6 +5456,7 @@
       "summary": "Every fee invoice. Filter by status, session or structure, or switch on Defaulters to see who still owes.",
       "adHoc": "Ad hoc",
       "actions": {
+        "create": "New invoice",
         "generate": "Generate invoices",
         "cancel": "Cancel invoice",
         "backToList": "Back to invoices",
@@ -5491,6 +5492,28 @@
         "due": "Due",
         "balance": "Balance due",
         "status": "Status"
+      },
+      "create": {
+        "title": "New invoice for one student",
+        "intro": "For something outside the fee structures, such as a trip or last year's balance. It is issued at once and the family is told. Enter the final amounts: discounts and scholarships are not applied. Only someone who may cancel invoices can undo it.",
+        "student": "Student",
+        "titleField": "What it is for",
+        "titleHint": "The family sees this. A student can have one open invoice with a given title.",
+        "dueDate": "Due date",
+        "line": "Line {number}",
+        "feeHead": "Fee head",
+        "feeHeadPlaceholder": "Choose a fee head",
+        "description": "Description",
+        "amount": "Amount",
+        "addLine": "Add line",
+        "removeLine": "Remove line {number}",
+        "total": "Total {total}",
+        "invalidAmount": "Write an amount above zero, like 1250.00.",
+        "headsError": "The fee heads could not be loaded. Close this and try again.",
+        "noHeads": "There is no active fee head to bill under. Add one in Fee heads first.",
+        "submit": "Issue invoice",
+        "submitting": "Issuing the invoice…",
+        "done": "Invoice {number} issued."
       },
       "generate": {
         "title": "Generate invoices",
@@ -7645,7 +7668,10 @@
         "title": "Stock movements",
         "loadError": "The stock movements could not be loaded.",
         "empty": "No stock has moved yet.",
-        "source": { "delivery": "Delivery", "request": "Stock request" },
+        "source": {
+          "delivery": "Delivery",
+          "request": "Stock request"
+        },
         "movedAt": "Date",
         "type": "Type",
         "quantity": "Quantity",

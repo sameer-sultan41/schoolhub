@@ -88,6 +88,12 @@ export function PortalInvoiceDetail() {
               {enumLabel(t, FEE_STATUS_LABEL_KEY, invoice.status)}
             </Badge>
           </div>
+          {/* What a bill outside the fee structures is for. */}
+          {invoice.fee_structure === null && invoice.period_label && (
+            <p className="font-medium text-foreground" dir="auto">
+              {invoice.period_label}
+            </p>
+          )}
           <p className="text-sm text-muted-foreground">
             {t("detail.dates", {
               issued: formatDate(invoice.issue_date, locale),
