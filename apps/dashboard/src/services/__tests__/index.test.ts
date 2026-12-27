@@ -129,6 +129,7 @@ describe("Services", () => {
       "reportSchedules",
       "results",
       "rooms",
+      "routeStops",
       "savedReports",
       "scholarships",
       "schoolEvents",

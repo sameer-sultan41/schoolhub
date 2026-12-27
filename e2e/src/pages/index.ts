@@ -82,6 +82,7 @@ export * from "./dashboard/reports/report-catalog.page";
 export * from "./dashboard/reports/report-runner.page";
 export * from "./dashboard/reports/report-schedules.page";
 export * from "./dashboard/reports/saved-reports.page";
+export * from "./dashboard/staff-account.page";
 export * from "./dashboard/students.page";
 export * from "./dashboard/students/student-create-stepper.page";
 export * from "./dashboard/students/student-detail.page";

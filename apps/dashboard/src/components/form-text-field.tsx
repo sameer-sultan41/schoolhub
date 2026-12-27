@@ -18,7 +18,7 @@ export interface FormTextFieldProps<TFieldValues extends FieldValues> {
   label: string;
   maxLength?: number;
   description?: string;
-  type?: "text" | "email" | "tel" | "date" | "datetime-local" | "time";
+  type?: "text" | "email" | "tel" | "date" | "month" | "time" | "datetime-local";
   /** The picker's step: seconds for a time. */
   step?: number;
   placeholder?: string;
