@@ -37,8 +37,19 @@ export class ExamSchedulePage extends BasePage {
     });
   }
 
+  get addSittingButton(): Locator {
+    return this.page.getByRole("button", { name: "Add sitting", exact: true });
+  }
+
+  /** Add and Reschedule are one form in one dialog; only the title differs. */
   get sittingDialog(): Locator {
-    return this.page.getByRole("dialog", { name: "Reschedule sitting", exact: true });
+    return this.page.getByRole("dialog", { name: /^(Add|Reschedule) sitting$/ });
+  }
+
+  /** Picks an option of the sitting form; options render in a portal, outside the dialog. */
+  async pickSitting(label: "Paper" | "Section", option: string): Promise<void> {
+    await this.sittingDialog.getByRole("combobox", { name: label, exact: true }).click();
+    await this.page.getByRole("option", { name: option, exact: true }).click();
   }
 
   sittingField(label: "Date" | "Starts" | "Ends"): Locator {

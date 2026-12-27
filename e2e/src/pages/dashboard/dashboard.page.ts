@@ -44,6 +44,15 @@ export class DashboardPage extends BasePage {
     return this.nav.getByRole("button", { name, exact: true });
   }
 
+  /** Opens a screen inside a sidebar group. The group stays open on its own screens, where a
+   * second click would close it. */
+  async openInGroup(group: string, name: string): Promise<void> {
+    await this.navGroup(group).waitFor();
+    const link = this.nav.getByRole("link", { name, exact: true });
+    if (!(await link.isVisible())) await this.navGroup(group).click();
+    await link.click();
+  }
+
   /**
    * A tab of the bar above a module's screens, e.g. `sectionTab("Promotions")` or
    * `sectionTab("Week grid", "Timetable")`: only the sections the viewer may open are in it.
