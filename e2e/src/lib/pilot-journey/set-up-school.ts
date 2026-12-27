@@ -311,5 +311,6 @@ export async function importAndGoLive(owner: SignedInPerson, school: PilotSchool
   await wizard.button(`Activate ${school.session.name}`).click();
   await shot(page, "owner-20-go-live");
   await setup.alertButton("Activate session").click();
-  await expect(page.getByText("Your school is live: a session is active.")).toBeVisible();
+  // No step is left to do or skip, so the wizard closes itself.
+  await expect(page.getByText("Your school is set up", { exact: true })).toBeVisible();
 }
