@@ -22,7 +22,7 @@ from django.utils import timezone
 from apps.platform_admin import notifications
 from core.api.exceptions import CodedAPIException
 from core.audit.services import record_system_audit
-from core.tenancy.models import Tenant, TenantStatus
+from core.tenancy.models import OPERATIONAL_STATUSES, Tenant, TenantStatus
 
 S = TenantStatus
 
@@ -42,7 +42,7 @@ ALLOWED_TRANSITIONS: dict[str, frozenset[str]] = {
     S.DEPROVISIONED: frozenset({S.SUSPENDED}),
 }
 
-OPERATIONAL = frozenset({S.TRIAL, S.ACTIVE, S.PAST_DUE})
+OPERATIONAL = OPERATIONAL_STATUSES
 
 
 class InvalidTransition(CodedAPIException):

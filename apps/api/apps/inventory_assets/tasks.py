@@ -30,7 +30,7 @@ from core.jobs.services import (
 )
 from core.rbac.models import User
 from core.tenancy.context import tenant_atomic
-from core.tenancy.maintenance import for_each_tenant
+from core.tenancy.maintenance import for_each_tenant, operational_tenant_ids
 from core.tenancy.tasks import TenantAwareTask
 
 logger = logging.getLogger(__name__)
@@ -152,4 +152,9 @@ def export_report_task(self, *, tenant_id: str, job_id: str, actor_id: str) -> N
 def inventory_daily_notices() -> dict[str, int]:
     """Beat: warranties ending, overdue returns and maintenance due, once per date."""
     # Not atomic: each notice commits on its own, so a failed one does not undo the ones sent.
-    return for_each_tenant(send_daily_notices, job="inventory_daily_notices", atomic=False)
+    return for_each_tenant(
+        send_daily_notices,
+        job="inventory_daily_notices",
+        atomic=False,
+        tenant_ids=operational_tenant_ids(),
+    )
