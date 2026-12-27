@@ -10670,35 +10670,21 @@ paths:
           description: ''
     post:
       operationId: fee_invoices_create
-      description: |-
-        `/fee-invoices` — §5.2's invoices, readable by the family they concern.
-
-        **Portal-readable, and it uses `get_permissions` rather than a class
-        attribute.** §3 gives a guardian and student a view of their own invoices,
-        so reads drop `DenyRestrictedPrincipals` and let the record scope narrow
-        them through `FeeInvoice.filter_owned_by_user`. Every write keeps the guard,
-        and it has to be resolved per action because **DRF resolves
-        `permission_classes` per view, not per action** — the privilege-escalation
-        finding PR #42 produced, where a viewset-wide portal exemption covered a
-        bulk write too. Generating a term's invoices for a whole school is not a
-        scoped read of one child's row.
-
-        A restricted principal is additionally held to *issued* invoices. A draft is
-        a working document the accountant has not handed over, and showing a parent
-        a charge that may still change is worse than showing them nothing.
+      description: ⚿ `POST /fee-invoices` — one student, the caller's own lines, issued
+        at once.
       tags:
       - fee-invoices
       requestBody:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/FeeInvoice'
+              $ref: '#/components/schemas/CreateFeeInvoice'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/FeeInvoice'
+              $ref: '#/components/schemas/CreateFeeInvoice'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/FeeInvoice'
+              $ref: '#/components/schemas/CreateFeeInvoice'
         required: true
       security:
       - jwtAuth: []
@@ -42890,6 +42876,34 @@ components:
       - department_id
       - ratio
       - staff_total
+    CreateFeeInvoice:
+      type: object
+      description: '`POST /fee-invoices`: bill one student for something outside the
+        fee structures.'
+      properties:
+        student:
+          type: string
+          format: uuid
+        academic_session:
+          type: string
+          format: uuid
+        title:
+          type: string
+          description: What the bill is for. One live invoice per student and title.
+          maxLength: 40
+        due_date:
+          type: string
+          format: date
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/OneOffInvoiceLine'
+      required:
+      - academic_session
+      - due_date
+      - lines
+      - student
+      - title
     CreatePromotionBatch:
       type: object
       properties:
@@ -52020,6 +52034,23 @@ components:
         * `students` - Students
         * `guardians` - Parents and guardians
         * `go_live` - Go live
+    OneOffInvoiceLine:
+      type: object
+      properties:
+        fee_head:
+          type: string
+          format: uuid
+        description:
+          type: string
+          maxLength: 255
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+      required:
+      - amount
+      - description
+      - fee_head
     OrderMatch:
       type: object
       description: Every value but `billed_tax` is net of tax.

@@ -216,6 +216,22 @@ describe("PortalFees", () => {
     expect(await screen.findByRole("button", { name: /Receipt RCP-0001/ })).toBeInTheDocument();
   });
 
+  it.each([
+    ["adjustment", true],
+    ["charge", false],
+  ] as const)("says what the bill is for on a line of source %s: %s", async (source, shown) => {
+    const invoice = portalInvoice({ fee_structure: null, period_label: "Museum trip" });
+    mockFetchInvoice.mockResolvedValue({
+      ...invoice,
+      lines: invoice.lines.map((line) => ({ ...line, source_type: source })),
+    });
+
+    renderWithProviders(<PortalInvoiceDetail />);
+
+    await screen.findByRole("table", { name: "Invoice lines" });
+    expect(screen.queryByText("Museum trip") !== null).toBe(shown);
+  });
+
   it("shows every amount on an invoice with two decimals", async () => {
     mockFetchInvoice.mockResolvedValue(
       portalInvoice({

@@ -186,6 +186,48 @@ test.describe("the accountant", () => {
     await expect(feeInvoicesPage.cancelButton).toHaveCount(0);
   });
 
+  test("bills one student for a trip, once, and is refused the same title again", async ({
+    page,
+    mockApi,
+    feeInvoicesPage,
+    signedIn: _signedIn,
+  }) => {
+    const invoices = stubInvoicingApi(mockApi);
+    mockApi.use(
+      studentsModule({
+        students: [buildStudent({ id: ayesha.id, first_name: "Ayesha", last_name: "Khan" })],
+      }),
+    );
+    await feeInvoicesPage.goto();
+
+    const dialog = feeInvoicesPage.newInvoiceDialog;
+    const issue = dialog.getByRole("button", { name: "Issue invoice", exact: true });
+    await feeInvoicesPage.newInvoiceButton.click();
+    await feeInvoicesPage.pickStudent("Ayesha", "Ayesha Khan");
+    await dialog.getByLabel("What it is for", { exact: true }).fill("Museum trip");
+    await dialog.getByLabel("Due date", { exact: true }).fill("2026-11-10");
+    await feeInvoicesPage.fillLine(1, "TUI Tuition fee", "Museum entry", "500.00");
+    await dialog.getByRole("button", { name: "Add line", exact: true }).click();
+    await feeInvoicesPage.fillLine(2, "TUI Tuition fee", "Bus", "250.50");
+    await expect(dialog.getByText("Total 750.50")).toBeVisible();
+    await issue.dblclick();
+
+    await expect(page.getByText("Invoice INV-E2E-0001 issued.")).toBeVisible();
+    await expect(feeInvoicesPage.row("INV-E2E-0001")).toContainText("750.50");
+    expect(invoices).toHaveLength(1);
+
+    await feeInvoicesPage.newInvoiceButton.click();
+    await feeInvoicesPage.pickStudent("Ayesha", "Ayesha Khan");
+    await dialog.getByLabel("What it is for", { exact: true }).fill("Museum trip");
+    await dialog.getByLabel("Due date", { exact: true }).fill("2026-11-10");
+    await feeInvoicesPage.fillLine(1, "TUI Tuition fee", "Museum entry", "500.00");
+    await issue.click();
+    await expect(
+      dialog.getByText("This student already has an invoice with this title. Use another title."),
+    ).toBeVisible();
+    expect(invoices).toHaveLength(1);
+  });
+
   test("lists only the invoices still owing money under Defaulters", async ({
     page,
     mockApi,

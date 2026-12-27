@@ -2797,8 +2797,14 @@ or subject)."` in English, with no plural form, so a count of one is ungrammatic
   with it off gets the API's `module_disabled` 403, whose message the load-error card shows.
 - **Structure clone (§6).** An active structure is fixed and §6's answer is "clone and edit the
   copy", but there is no clone endpoint, so the dashboard offers none.
-- **Ad-hoc invoice needs a writable lines contract** (`POST /fee-invoices` takes only the header;
-  `lines` is read-only and no invoice-line endpoint exists); the dashboard offers no Create until then.
+- **`PATCH /fee-invoices/{id}` can rewrite an issued invoice's header.** It accepts the student, the
+  session, the dates and the label, so an invoice can move to another student, and a one-off
+  invoice's title, which stops a second bill, can change. No screen calls it. It should refuse all of
+  that once the invoice is issued.
+- **A one-off invoice's title is not on the reminder, the receipt or the voucher.** The family sees it
+  on the invoice page in the portal, and the staff in the invoice list.
+- **One-off invoices are for one student at a time.** Billing a trip to a class means one each, or a
+  fee structure for it.
 - **The invoice page reads discounts and fines from the invoice's own lines.** It does not link a
   line to the grant or fine behind it. The `discounts` and `fines` services now exist (PR B's
   Grants screens), but linking is deferred: `/discounts` and `/fines` filter by student, not by

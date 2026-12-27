@@ -102,3 +102,16 @@ export const FEE_INVOICES_URL_FILTERS = {
 
 export const FEE_INVOICE_GENERATE_ERROR_FIELDS = ["fee_structure", "period_start", "term"] as const;
 export const FEE_INVOICE_CANCEL_ERROR_FIELDS = ["reason"] as const;
+
+/** The API's own limits on a one-off invoice (`CreateFeeInvoiceSerializer`). */
+export const ONE_OFF_INVOICE_TITLE_MAX = 40;
+export const ONE_OFF_INVOICE_DESCRIPTION_MAX = 255;
+export const ONE_OFF_INVOICE_MAX_LINES = 20;
+export const ONE_OFF_INVOICE_ERROR_FIELDS = [
+  "student",
+  "academic_session",
+  "title",
+  "due_date",
+] as const;
+/** A line's inputs, by the name the form and the server's `lines.<i>.<name>` share. */
+export const ONE_OFF_INVOICE_LINE_FIELDS = ["fee_head", "description", "amount"] as const;
