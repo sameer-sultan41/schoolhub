@@ -485,3 +485,5 @@ pathspecs
 sarif
 sheetnames
 ufffd
+Tariq
+Zoya
