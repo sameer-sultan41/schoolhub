@@ -89,7 +89,7 @@ export function PortalInvoiceDetail() {
             </Badge>
           </div>
           {/* What a bill outside the fee structures is for. */}
-          {invoice.fee_structure === null && invoice.period_label && (
+          {invoice.lines.some((line) => line.source_type === "adjustment") && (
             <p className="font-medium text-foreground" dir="auto">
               {invoice.period_label}
             </p>

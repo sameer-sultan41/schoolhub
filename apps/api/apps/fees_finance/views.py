@@ -614,13 +614,27 @@ class FeeInvoiceViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
                 ],
                 actor_id=request.user.pk,
             )
-            data = self.get_serializer(invoice).data
-            record_audit(request, "create", invoice, after=data)
+            # Ids and amounts only: the title and the descriptions are typed about a child.
+            record_audit(
+                request,
+                "create",
+                invoice,
+                after={
+                    "invoice_no": invoice.invoice_no,
+                    "student": str(invoice.student_id),
+                    "academic_session": str(invoice.academic_session_id),
+                    "status": invoice.status,
+                    "due_date": invoice.due_date.isoformat(),
+                    "balance_due": str(invoice.balance_due),
+                    "line_count": len(payload["lines"]),
+                },
+            )
             transaction.on_commit(
                 lambda: notify_invoice_issued.delay(
                     tenant_id=str(request.tenant.pk), invoice_id=str(invoice.pk)
                 )
             )
+            data = self.get_serializer(invoice).data
             return ActionResponse.ok(data, message="Invoice issued.", status=201)
 
         return replay_or_execute(

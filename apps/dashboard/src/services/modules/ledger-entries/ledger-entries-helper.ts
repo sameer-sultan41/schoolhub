@@ -1,6 +1,6 @@
 import type { QueryParams } from "@schoolhub/api-client";
 import { FILTER_ALL } from "@/lib/constants";
-import { rekeyFieldErrors } from "@/lib/error-message";
+import { rekeyLineErrors } from "@/lib/error-message";
 import { copyMappedFields } from "@/lib/helpers";
 import {
   JOURNAL_LINE_FIELDS,
@@ -95,7 +95,6 @@ export function journalDifference(lines: readonly { debit: string; credit: strin
   return { debit, credit, difference: Math.abs(debit - credit), balanced: debit === credit };
 }
 
-const LINE_ERROR_FIELD = /^lines\[(\d+)\]\.(\w+)$/;
 const LINE_ERROR_ANCHOR = "debit";
 
 /**
@@ -105,12 +104,5 @@ const LINE_ERROR_ANCHOR = "debit";
  * shows under the line's Debit. Anything else comes back untouched.
  */
 export function mapJournalLineErrors(error: unknown): unknown {
-  return rekeyFieldErrors(error, (field) => {
-    const match = LINE_ERROR_FIELD.exec(field);
-    const index = match?.[1];
-    const name = match?.[2];
-    if (index === undefined || name === undefined) return undefined;
-    const input = JOURNAL_LINE_FIELDS.find((known) => known === name) ?? LINE_ERROR_ANCHOR;
-    return `lines.${index}.${input}`;
-  });
+  return rekeyLineErrors(error, JOURNAL_LINE_FIELDS, LINE_ERROR_ANCHOR);
 }

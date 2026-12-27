@@ -4,8 +4,12 @@ import userEvent from "@testing-library/user-event";
 import { toast } from "sonner";
 
 import { InvoicesHome } from "@/features/fees/invoices/invoices-home";
+import { queryKeys } from "@/lib/query-client";
+import { FEE_INVOICES_QUERY_MODULE } from "@/services/modules/fee-invoices/fee-invoices-constant";
+import { FINANCE_REPORTS_QUERY_MODULE } from "@/services/modules/finance-reports/finance-reports-constant";
+import { heldReply } from "@/test-fixtures/list-screen";
 import { USER_LOADED, UserLoaded } from "@/test-fixtures/user-loaded";
-import { renderWithProviders } from "@/test-utils";
+import { renderWithClient, renderWithProviders } from "@/test-utils";
 import {
   asUser,
   createFeeInvoice,
@@ -14,7 +18,6 @@ import {
   headRecord,
   invoiceRecord,
   INVOICING_PERMISSIONS,
-  listFeeInvoices,
   ruleViolation,
   SESSION_ID,
   STUDENT_ID,
@@ -59,7 +62,7 @@ const ISSUE = { name: "Issue invoice" } as const;
 const TITLE = "New invoice for one student";
 
 async function openDialog() {
-  renderWithProviders(
+  const { queryClient } = renderWithClient(
     <>
       <UserLoaded />
       <InvoicesHome />
@@ -69,7 +72,7 @@ async function openDialog() {
   const user = userEvent.setup();
   await user.click(await screen.findByRole("button", NEW_INVOICE));
   const dialog = await screen.findByRole("dialog", { name: TITLE });
-  return { user, dialog };
+  return { user, dialog, invalidated: jest.spyOn(queryClient, "invalidateQueries") };
 }
 
 type User = Awaited<ReturnType<typeof openDialog>>["user"];
@@ -124,14 +127,13 @@ describe("new invoice for one student", () => {
     expect(screen.queryByRole("button", NEW_INVOICE)).not.toBeInTheDocument();
   });
 
-  it("issues the lines typed, shows their total, and reloads the list", async () => {
-    const { user, dialog } = await openDialog();
+  it("issues the lines typed, shows their total, and reloads what they change", async () => {
+    const { user, dialog, invalidated } = await openDialog();
     await fillHeader(user, dialog);
     await fillLine(user, 1, "Museum entry", "500.00");
     await user.click(within(dialog).getByRole("button", { name: "Add line" }));
     await fillLine(user, 2, "Bus", "250.5");
     expect(within(dialog).getByText("Total 750.50")).toBeInTheDocument();
-    const reads = listFeeInvoices.mock.calls.length;
 
     await user.click(within(dialog).getByRole("button", ISSUE));
 
@@ -152,8 +154,57 @@ describe("new invoice for one student", () => {
       expect.stringMatching(/\S+/),
     );
     expect(toast.success).toHaveBeenCalledWith("Invoice INV-2026-0099 issued.");
+    for (const name of [FEE_INVOICES_QUERY_MODULE, FINANCE_REPORTS_QUERY_MODULE]) {
+      expect(invalidated).toHaveBeenCalledWith({ queryKey: queryKeys.module(name) });
+    }
+  });
+
+  it("sends one request for two clicks, and stays open until it is answered", async () => {
+    const reply = heldReply(invoiceRecord());
+    createFeeInvoice.mockReturnValue(reply.pending);
+    const { user, dialog } = await openDialog();
+    await fillHeader(user, dialog);
+    await fillLine(user, 1, "Museum entry", "500.00");
+
+    await user.dblClick(within(dialog).getByRole("button", ISSUE));
     await waitFor(() => {
-      expect(listFeeInvoices.mock.calls.length).toBeGreaterThan(reads);
+      expect(createFeeInvoice).toHaveBeenCalled();
+    });
+    await user.keyboard("{Escape}");
+
+    expect(screen.getByRole("dialog", { name: TITLE })).toBeInTheDocument();
+    expect(createFeeInvoice).toHaveBeenCalledTimes(1);
+    reply.finish();
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+  });
+
+  it("reloads the list after a failure, whose invoice may exist", async () => {
+    createFeeInvoice.mockRejectedValue(new Error("connection lost"));
+    const { user, dialog, invalidated } = await openDialog();
+    await fillHeader(user, dialog);
+    await fillLine(user, 1, "Museum entry", "500.00");
+
+    await user.click(within(dialog).getByRole("button", ISSUE));
+
+    await waitFor(() => {
+      expect(invalidated).toHaveBeenCalledWith({
+        queryKey: queryKeys.module(FEE_INVOICES_QUERY_MODULE),
+      });
+    });
+    expect(dialog).toBeInTheDocument();
+  });
+
+  it("holds Issue back while the fee heads load", async () => {
+    const reply = heldReply([headRecord()]);
+    fetchFeeHeadOptions.mockReturnValue(reply.pending);
+    const { dialog } = await openDialog();
+
+    expect(within(dialog).getByRole("button", ISSUE)).toBeDisabled();
+    reply.finish();
+    await waitFor(() => {
+      expect(within(dialog).getByRole("button", ISSUE)).toBeEnabled();
     });
   });
 

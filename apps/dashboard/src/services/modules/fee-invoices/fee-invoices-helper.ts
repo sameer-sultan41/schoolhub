@@ -1,13 +1,11 @@
 import type { QueryParams } from "@schoolhub/api-client";
 import { FILTER_ALL } from "@/lib/constants";
-import { rekeyFieldErrors } from "@/lib/error-message";
 import { copyMappedFields } from "@/lib/helpers";
 import {
   FEE_INVOICE_COLLECTIBLE_STATUSES,
   FEE_INVOICE_STATUS_CANCELED,
   FEE_INVOICES_GENERATE_FIELDS,
   FEE_INVOICES_QUERY_FIELDS,
-  ONE_OFF_INVOICE_LINE_FIELDS,
   OUTSTANDING_ON,
 } from "./fee-invoices-constant";
 import type {
@@ -149,15 +147,4 @@ export function buildCreateFeeInvoiceInput(values: OneOffInvoiceFormValues): Cre
       amount,
     })),
   };
-}
-
-const LINE_ERROR_FIELD = /^lines\[(\d+)\]\.(\w+)$/;
-
-/** Re-keys `lines[1].amount` as the form's own path (`lines.1.amount`), to show under that input. */
-export function mapInvoiceLineErrors(error: unknown): unknown {
-  return rekeyFieldErrors(error, (field) => {
-    const [, index, name] = LINE_ERROR_FIELD.exec(field) ?? [];
-    const input = ONE_OFF_INVOICE_LINE_FIELDS.find((known) => known === name);
-    return index === undefined || input === undefined ? undefined : `lines.${index}.${input}`;
-  });
 }

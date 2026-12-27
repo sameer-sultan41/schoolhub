@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { Regex } from "@/lib/regex";
 import {
   FEE_INVOICE_REASON_MAX,
   ONE_OFF_INVOICE_DESCRIPTION_MAX,
@@ -41,8 +42,6 @@ export function createCancelInvoiceFormSchema(messages: FeeInvoiceFormMessages) 
 export const cancelInvoiceFormSchema = createCancelInvoiceFormSchema({ required: "required" });
 export type CancelInvoiceFormValues = z.infer<typeof cancelInvoiceFormSchema>;
 
-const AMOUNT_PATTERN = /^\d+(\.\d{1,2})?$/;
-
 /** One student, one title and the lines to bill. The amount stays as typed: the server owns the decimal. */
 export function createOneOffInvoiceFormSchema(
   messages: Record<"required" | "invalidAmount", string>,
@@ -61,7 +60,7 @@ export function createOneOffInvoiceFormSchema(
           .string()
           .trim()
           .refine(
-            (value) => AMOUNT_PATTERN.test(value) && Number(value) > 0,
+            (value) => Regex.MONEY_AMOUNT.test(value) && Number(value) > 0,
             messages.invalidAmount,
           ),
       }),

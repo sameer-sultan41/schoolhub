@@ -134,3 +134,22 @@ export function applyServerFieldErrors<TValues extends FieldValues>({
     setFormError(resolveErrorMessage(error, tErrors, fallback, NON_FIELD));
   }
 }
+
+const LINE_FIELD = /^lines\[(\d+)\]\.(\w+)$/;
+
+/**
+ * Re-keys the server's per-line errors (`lines[1].amount`) as a field array's own path
+ * (`lines.1.amount`), to show under that line's input. An error on a line that names none of
+ * `inputs` goes under `anchor`, or stays as it was without one.
+ */
+export function rekeyLineErrors(
+  error: unknown,
+  inputs: readonly string[],
+  anchor?: string,
+): unknown {
+  return rekeyFieldErrors(error, (field) => {
+    const [, index, name] = LINE_FIELD.exec(field) ?? [];
+    const input = inputs.find((known) => known === name) ?? anchor;
+    return index === undefined || input === undefined ? undefined : `lines.${index}.${input}`;
+  });
+}

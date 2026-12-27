@@ -116,7 +116,9 @@ class IssueTests(OneOffInvoiceTestCase):
         )
         with tenant_context(self.tenant.id):
             audit = AuditLog.objects.get(resource_id=invoice.pk, action="create")
-        self.assertEqual(audit.after["balance_due"], "750.50")
+        self.assertEqual((audit.after["balance_due"], audit.after["line_count"]), ("750.50", 2))
+        for typed in ("Museum trip", "Museum entry", self.student.first_name):
+            self.assertNotIn(typed, str(audit.after))
 
     def test_no_month_reads_as_invoiced(self) -> None:
         """A charge source passes over a month it finds invoiced, and would lose its charge."""
@@ -178,6 +180,7 @@ class IssueTests(OneOffInvoiceTestCase):
 
         self.assertEqual(paid.status_code, 201, paid.content)
         self.assertEqual(self.invoices()[0].status, InvoiceStatus.PAID)
+        self.assertEqual(self.fields(self.bill()), ["title"], "a paid bill keeps its title")
 
 
 class RepeatTests(OneOffInvoiceTestCase):

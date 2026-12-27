@@ -14,7 +14,7 @@ import { useFeeHeadOptions } from "@/features/fees/shared/use-fee-options";
 import { useFormDialogSubmit } from "@/hooks/use-form-dialog-submit";
 import { useIdempotencyKey } from "@/hooks/use-idempotency-key";
 import { useInvalidateModule } from "@/hooks/use-invalidate-module";
-import { resolveErrorMessage } from "@/lib/error-message";
+import { rekeyLineErrors, resolveErrorMessage } from "@/lib/error-message";
 import { Services } from "@/services";
 import {
   FEE_INVOICES_QUERY_MODULE,
@@ -26,7 +26,6 @@ import {
   blankOneOffInvoiceLine,
   buildCreateFeeInvoiceInput,
   defaultOneOffInvoiceFormValues,
-  mapInvoiceLineErrors,
 } from "@/services/modules/fee-invoices/fee-invoices-helper";
 import {
   createOneOffInvoiceFormSchema,
@@ -73,8 +72,14 @@ export function CreateInvoiceDialog({ onOpenChange }: { onOpenChange: (open: boo
   const { fields, append, remove } = useFieldArray({ control: form.control, name: "lines" });
   const idempotencyKey = useIdempotencyKey(form);
 
+  function refresh() {
+    invalidateInvoices();
+    invalidateReports();
+  }
+
   const { handleSubmit, formError, isPending } = useFormDialogSubmit({
     form,
+    networkMode: "always",
     mutationFn: async (values: OneOffInvoiceFormValues) => {
       try {
         return await Services.feeInvoices.createFeeInvoice(
@@ -82,7 +87,7 @@ export function CreateInvoiceDialog({ onOpenChange }: { onOpenChange: (open: boo
           idempotencyKey.current(),
         );
       } catch (error) {
-        throw mapInvoiceLineErrors(error);
+        throw rekeyLineErrors(error, ONE_OFF_INVOICE_LINE_FIELDS);
       }
     },
     knownFields: () => [
@@ -93,13 +98,14 @@ export function CreateInvoiceDialog({ onOpenChange }: { onOpenChange: (open: boo
     ],
     onSuccess: (invoice) => {
       idempotencyKey.clear();
-      invalidateInvoices();
-      invalidateReports();
+      refresh();
       toast.success(t("done", { number: invoice.invoice_no }));
     },
     close: () => {
       onOpenChange(false);
     },
+    // The answer may be what was lost: the list then shows whether the invoice exists.
+    onError: refresh,
     fallbackMessage: tCommon("submitFailed"),
   });
 
@@ -112,7 +118,8 @@ export function CreateInvoiceDialog({ onOpenChange }: { onOpenChange: (open: boo
       form={form}
       onSubmit={handleSubmit}
       formError={formError ?? headsProblem}
-      submitDisabled={headsProblem !== null}
+      submitDisabled={heads === undefined || headsProblem !== null}
+      holdOpenWhilePending
       isPending={isPending}
       submittingLabel={t("submitting")}
       submitLabel={t("submit")}

@@ -5498,7 +5498,7 @@
         "intro": "For something outside the fee structures, such as a trip or last year's balance. It is issued at once and the family is told. Enter the final amounts: discounts and scholarships are not applied. Only someone who may cancel invoices can undo it.",
         "student": "Student",
         "titleField": "What it is for",
-        "titleHint": "The family sees this. A student can have one open invoice with a given title.",
+        "titleHint": "The family sees this. A title works once per student, unless that invoice was cancelled.",
         "dueDate": "Due date",
         "line": "Line {number}",
         "feeHead": "Fee head",
@@ -7668,10 +7668,7 @@
         "title": "Stock movements",
         "loadError": "The stock movements could not be loaded.",
         "empty": "No stock has moved yet.",
-        "source": {
-          "delivery": "Delivery",
-          "request": "Stock request"
-        },
+        "source": { "delivery": "Delivery", "request": "Stock request" },
         "movedAt": "Date",
         "type": "Type",
         "quantity": "Quantity",
