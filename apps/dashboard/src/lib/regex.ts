@@ -30,6 +30,8 @@ export const Regex = {
   MONEY_AMOUNT: /^\d{1,10}(\.\d{1,2})?$/,
   /** A percentage from 0 to 100 with up to 2 decimals (`numeric(5,2)`). */
   PERCENT: /^(?:\d{1,2}(?:\.\d{1,2})?|100(?:\.0{1,2})?)$/,
+  /** A plain decimal number, with an optional sign: "75", "-2.5". */
+  SIGNED_DECIMAL: /^-?\d+(?:\.\d+)?$/,
   /** A number typed as an answer. At most 15 whole digits: a longer one would lose digits as a
    * JSON number. */
   NUMBER_ANSWER: /^-?\d{1,15}(?:\.\d+)?$/,

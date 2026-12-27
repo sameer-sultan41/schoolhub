@@ -124,6 +124,7 @@ describe("Services", () => {
       "receipts",
       "refunds",
       "reportCards",
+      "reportCatalog",
       "results",
       "rooms",
       "routeStops",

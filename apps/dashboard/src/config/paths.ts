@@ -166,6 +166,8 @@ export const Paths = {
   EXAMS_GRADING_SCALES: "/exams/grading-scales",
   EXAMS_REPORTS: "/exams/reports",
   EXAMS_QUESTION_BANKS: "/exams/question-banks",
+  /** The report catalog; one report runs at `/reports/{key}` (`reportPath`). */
+  REPORTS: "/reports",
   LIBRARY: "/library",
   LIBRARY_CATALOGUE: "/library/catalogue",
   LIBRARY_DESK: "/library/desk",
@@ -232,6 +234,9 @@ export const examPath = (examId: string) => `${Paths.EXAMS}/${examId}`;
 
 /** One question bank's page, under the banks list. */
 export const questionBankPath = (bankId: string) => `${Paths.EXAMS_QUESTION_BANKS}/${bankId}`;
+
+/** One report of the catalog, by its key (`fees.collection-by-day`). */
+export const reportPath = (key: string) => `${Paths.REPORTS}/${encodeURIComponent(key)}`;
 
 /** One stock audit's page, under the audits list. */
 export const libraryStockAuditPath = (auditId: string) =>

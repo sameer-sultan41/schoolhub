@@ -78,6 +78,8 @@ export * from "./dashboard/login.page";
 export * from "./dashboard/platform/platform-console.page";
 export * from "./dashboard/platform/impersonation.page";
 export * from "./dashboard/staff.page";
+export * from "./dashboard/reports/report-catalog.page";
+export * from "./dashboard/reports/report-runner.page";
 export * from "./dashboard/staff-account.page";
 export * from "./dashboard/students.page";
 export * from "./dashboard/students/student-create-stepper.page";

@@ -1,4 +1,4 @@
-import { mfaVerifyPath } from "../paths";
+import { mfaVerifyPath, reportPath } from "../paths";
 
 describe("mfaVerifyPath", () => {
   it("carries a same-origin next through the second factor", () => {
@@ -13,4 +13,10 @@ describe("mfaVerifyPath", () => {
       expect(mfaVerifyPath(next)).toBe("/mfa/verify");
     },
   );
+});
+
+describe("reportPath", () => {
+  it("points at one report", () => {
+    expect(reportPath("fees.collection-by-day")).toBe("/reports/fees.collection-by-day");
+  });
 });
