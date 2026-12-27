@@ -11,6 +11,7 @@ from collections import defaultdict
 from collections.abc import Iterable
 
 from django.contrib.auth.hashers import UNUSABLE_PASSWORD_PREFIX
+from django.db import connection
 from django.db.models import (
     Case,
     CharField,
@@ -72,6 +73,16 @@ def _was_used() -> Q:
     has_password = account.exclude(password__startswith=UNUSABLE_PASSWORD_PREFIX)
     accepted = Invitation.objects.filter(user_id=OuterRef("user_id"), accepted_at__isnull=False)
     return Q(Exists(has_password)) | Q(Exists(accepted))
+
+
+def disable_jit() -> None:
+    """Stop PostgreSQL compiling the queries of this transaction.
+
+    It overestimates the review query: for 5,000 guardians it spent 3.5 seconds compiling a count
+    that runs in 0.05.
+    """
+    with connection.cursor() as cursor:
+        cursor.execute("SET LOCAL jit = off")
 
 
 def with_invite_state(queryset: QuerySet[Guardian], *, tenant_id: uuid.UUID) -> QuerySet[Guardian]:
