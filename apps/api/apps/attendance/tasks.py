@@ -70,7 +70,9 @@ def send_attendance_alerts(*, tenant_id: str, attendance_ids: list[str]) -> dict
             "guardian"
         )
         for link in links:
-            guardians_by_student.setdefault(link.student_id, []).append(link.guardian.user_id)
+            # The query keeps only guardians with an account; this narrows the type.
+            if link.guardian.user_id is not None:
+                guardians_by_student.setdefault(link.student_id, []).append(link.guardian.user_id)
 
         for event, status_value in (
             (notifications.ABSENCE_ALERT, AttendanceStatus.ABSENT),
