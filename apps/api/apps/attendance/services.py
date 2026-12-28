@@ -47,7 +47,12 @@ from apps.attendance.models import (
 from apps.school_organization import calendar
 from apps.school_organization.models import AcademicSession
 from apps.school_organization.services import assert_session_writable, lock_settings_row
-from apps.student_management.models import EnrollmentStatus, Student, StudentEnrollment
+from apps.student_management.models import (
+    EnrollmentStatus,
+    Student,
+    StudentEnrollment,
+    StudentGuardian,
+)
 from apps.student_management.services import enrollment_roll_order
 from apps.timetable.slots.services import effective_slots_for
 from core.api.exceptions import Conflict, DomainRuleViolation
@@ -63,7 +68,7 @@ from core.tenancy.models import TenantSettings
 logger = logging.getLogger(__name__)
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Collection, Sequence
+    from collections.abc import Callable, Collection, Iterable, Sequence
 
     from django.db.models import QuerySet
 
@@ -776,10 +781,12 @@ def bulk_mark_student_attendance(
     alerts = (
         []
         if is_locked(on_date)
-        else _first_alerts_of_the_day(
-            [row for row in transitioned if row.status in ALERT_STATUSES],
-            on_date=on_date,
-            written=rows,
+        else _with_reachable_guardian(
+            _first_alerts_of_the_day(
+                [row for row in transitioned if row.status in ALERT_STATUSES],
+                on_date=on_date,
+                written=rows,
+            )
         )
     )
     if alerts:
@@ -839,6 +846,32 @@ def _first_alerts_of_the_day(
         .values_list("student_id", "status")
     )
     return [row for row in candidates if (row.student_id, row.status) not in already]
+
+
+def reachable_guardian_links(student_ids: Iterable[uuid.UUID]) -> QuerySet[StudentGuardian]:
+    """The guardian links an attendance alert is sent to: live, portal-enabled, with an account.
+
+    The same gate `Student.filter_owned_by_user` uses for a guardian's read access, so a guardian
+    whose access was revoked stops hearing of the child's attendance.
+    """
+    return StudentGuardian.objects.alive().filter(
+        student_id__in=student_ids,
+        has_portal_access=True,
+        guardian__deleted_at__isnull=True,
+        guardian__user_id__isnull=False,
+    )
+
+
+def _with_reachable_guardian(rows: list[StudentAttendance]) -> list[StudentAttendance]:
+    """The rows whose alert reaches someone, so the teacher is not told of one that cannot."""
+    if not rows:
+        return []
+    reachable = set(
+        reachable_guardian_links({row.student_id for row in rows}).values_list(
+            "student_id", flat=True
+        )
+    )
+    return [row for row in rows if row.student_id in reachable]
 
 
 def _queue_alerts(*, tenant_id: uuid.UUID, rows: list[StudentAttendance]) -> None:

@@ -47,12 +47,9 @@ def send_attendance_alerts(*, tenant_id: str, attendance_ids: list[str]) -> dict
     absence alert to a class of forty guardians was eighty round trips before it
     did.
 
-    Recipients are the students' guardians with a live, portal-enabled link — the
-    same gate `Student.filter_owned_by_user` uses for a guardian's read access.
-    A guardian whose access has been revoked (`access_revoked_reason` on the
-    link) must not keep receiving their child's attendance.
+    Recipients are `services.reachable_guardian_links`, which also decides what the
+    register counts as queued.
     """
-    from apps.student_management.models import StudentGuardian
     from core.notifications.services import Recipient, notify
     from core.tenancy.context import tenant_atomic
     from core.tenancy.models import Tenant
@@ -69,15 +66,8 @@ def send_attendance_alerts(*, tenant_id: str, attendance_ids: list[str]) -> dict
 
         school_name = Tenant.objects.get(pk=tenant_id).name
         guardians_by_student: dict[uuid.UUID, list[uuid.UUID]] = {}
-        links = (
-            StudentGuardian.objects.alive()
-            .filter(
-                student_id__in=[row.student_id for row in rows],
-                has_portal_access=True,
-                guardian__deleted_at__isnull=True,
-                guardian__user_id__isnull=False,
-            )
-            .select_related("guardian")
+        links = services.reachable_guardian_links([row.student_id for row in rows]).select_related(
+            "guardian"
         )
         for link in links:
             guardians_by_student.setdefault(link.student_id, []).append(link.guardian.user_id)
