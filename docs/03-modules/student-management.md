@@ -232,7 +232,7 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md).
 | academics | inbound | Approved promotion batches executed as enrollment transitions |
 | attendance / examinations | outbound | Student + enrollment identity for marking and results |
 | fees-finance | both | Enrollment triggers fee schedules; unpaid invoices block withdrawal and deletion, through `exit_hooks.py` |
-| library / transport / inventory-assets | both | Membership/assignments; clearance checks at withdrawal and deletion, through `exit_hooks.py` (the library blocks, and also suspends the membership; transport ends the ride and never blocks) |
+| library / transport / inventory-assets | both | Membership/assignments; clearance checks at withdrawal and deletion, through `exit_hooks.py` (the library blocks, and also suspends the membership; transport ends the ride on the recorded leaving date and never blocks) |
 | parent-portal / communication | outbound | Profile data, guardian links, consent flags |
 | certificates & documents module | outbound | Transfer/character/bonafide certificate issuance from student data |
 

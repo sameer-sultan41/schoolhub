@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import datetime
 import uuid
 
 from django.db import transaction
@@ -22,22 +23,26 @@ LEFT = "The student left the school."
 
 
 @transaction.atomic
-def end_on_exit(*, student_id: uuid.UUID, actor_id: uuid.UUID) -> None:
-    """Make today the last day of every ride that runs past it, whatever its status.
+def end_on_exit(
+    *, student_id: uuid.UUID, actor_id: uuid.UUID, left_on: datetime.date | None = None
+) -> None:
+    """Make the leaving date, or today if sooner, the last day of every ride that runs past it.
 
-    Pending requests are rejected and rides that have not started are removed. The caller
-    holds the student's lock already; taking it again keeps the order if one ever does not.
+    Pending requests are rejected, and rides that start after that day are removed, ended ones
+    too. What was already invoiced stays invoiced. The caller holds the student's lock already;
+    taking it again keeps the order if one ever does not.
     """
     lock_student(student_id)
     today = local_date_for(require_current_tenant_id())
+    last_day = min(left_on or today, today)
     unfinished = (
         StudentTransportAssignment.objects.alive()
         .filter(student_id=student_id)
         .exclude(status=AssignmentStatus.REJECTED)
         .filter(
             Q(status=AssignmentStatus.PENDING)
-            | Q(end_date__isnull=True, academic_session__end_date__gte=today)
-            | Q(end_date__gt=today)
+            | Q(end_date__isnull=True, academic_session__end_date__gte=last_day)
+            | Q(end_date__gt=last_day)
         )
     )
     route_ids = set(unfinished.values_list("route_id", flat=True))
@@ -48,8 +53,8 @@ def end_on_exit(*, student_id: uuid.UUID, actor_id: uuid.UUID) -> None:
     for ride in unfinished.select_for_update(of=("self",)).order_by("pk"):
         if ride.status == AssignmentStatus.PENDING:
             reject_request(ride, note=LEFT, actor_id=actor_id)
-        elif ride.start_date > today:
+        elif ride.start_date > last_day:
             remove_ride(ride, actor_id=actor_id)
         else:
-            set_end(ride, on=today, actor_id=actor_id)
+            set_end(ride, on=last_day, actor_id=actor_id)
         audit_ride(ride, "student_exit", actor_id=actor_id)

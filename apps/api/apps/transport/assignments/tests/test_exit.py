@@ -6,9 +6,12 @@ import datetime
 
 from apps.academics.promotions import services as promotions
 from apps.academics.promotions.tests.test_promotion import PREPARE_KEYS, PromotionTestCase
+from apps.fees_finance.models import StudentChargeStatus
+from apps.fees_finance.tests.charge_base import SEP
 from apps.school_organization.tests.factories import AcademicSessionFactory, SectionFactory
 from apps.student_management.models import TransferType
 from apps.student_management.services import approve_transfer, complete_transfer, request_transfer
+from apps.transport.assignments.exit import end_on_exit
 from apps.transport.assignments.riders import route_rider_counts
 from apps.transport.models import AssignmentStatus, StudentTransportAssignment
 from apps.transport.tests.assignment_base import DAY, MANAGER_KEYS, RIDES, AssignmentTestCase
@@ -20,6 +23,7 @@ from apps.transport.tests.factories import (
     authenticate,
     enable_feature,
 )
+from apps.transport.tests.test_charges import RiderBillingTestCase
 from core.audit.models import AuditLog
 from core.tenancy.context import tenant_context
 
@@ -31,22 +35,29 @@ class ExitTests(AssignmentTestCase):
         self.allow(*MANAGER_KEYS, "students.student.withdraw", "students.student.delete")
         self.leaver = self.student()
 
-    def withdraw(self) -> None:
+    def withdraw(self, on: datetime.date | None = None) -> None:
         response = self.client.post(
             f"/api/v1/students/{self.leaver.pk}:withdraw",
-            {"reason": "Family relocation", "effective_date": self.today.isoformat()},
+            {"reason": "Family relocation", "effective_date": (on or self.today).isoformat()},
             format="json",
         )
         self.assertEqual(response.status_code, 200, response.json())
 
-    def complete(self, transfer_type: str, *, section=None, **fields) -> None:
+    def complete(
+        self,
+        transfer_type: str,
+        *,
+        section=None,
+        effective_date: datetime.date | None = None,
+        **fields,
+    ) -> None:
         requester = UserFactory(tenant=self.tenant)
         with tenant_context(self.tenant.id):
             transfer = request_transfer(
                 student=self.leaver,
                 transfer_type=transfer_type,
                 reason="Family relocation.",
-                effective_date=self.today,
+                effective_date=effective_date or self.today,
                 from_campus=self.campus,
                 actor_id=requester.pk,
                 tenant_id=self.tenant.id,
@@ -55,9 +66,12 @@ class ExitTests(AssignmentTestCase):
             approve_transfer(transfer=transfer, actor_id=self.user.pk)
             complete_transfer(transfer=transfer, actor_id=self.user.pk, section=section)
 
-    def assert_ended_today(self, ride: StudentTransportAssignment) -> None:
+    def assert_ended(self, ride: StudentTransportAssignment, on: datetime.date) -> None:
         ride = self.reload(ride)
-        self.assertEqual((ride.status, ride.end_date), (AssignmentStatus.ENDED, self.today))
+        self.assertEqual((ride.status, ride.end_date), (AssignmentStatus.ENDED, on))
+
+    def assert_ended_today(self, ride: StudentTransportAssignment) -> None:
+        self.assert_ended(ride, self.today)
 
     def test_withdrawal_ends_ride_without_waiver(self) -> None:
         ride = self.ride(self.leaver)
@@ -76,6 +90,47 @@ class ExitTests(AssignmentTestCase):
         self.complete(TransferType.OUTGOING, external_school_name="Another School")
 
         self.assert_ended_today(ride)
+
+    def test_a_withdrawal_recorded_late_ends_the_ride_on_the_leaving_date(self) -> None:
+        left = self.today - 10 * DAY
+        before = self.ride(
+            self.leaver, status=AssignmentStatus.ENDED, start_date=left - 9 * DAY, end_date=left
+        )
+        # Ended already, but after the leaving date.
+        ride = self.ride(
+            self.leaver,
+            status=AssignmentStatus.ENDED,
+            start_date=left - 5 * DAY,
+            end_date=self.today - DAY,
+        )
+        self.ride(self.leaver, self.route(), start_date=left + DAY)
+
+        self.withdraw(on=left)
+
+        # The ride that started after that day is gone.
+        self.assertEqual([row.pk for row in self.rides_of(self.leaver)], [before.pk, ride.pk])
+        self.assert_ended(ride, left)
+        self.assertEqual(self.reload(before).updated_at, before.updated_at)
+
+    def test_a_running_ride_ends_on_the_leaving_date_and_never_after_today(self) -> None:
+        for days, last_day in ((-10, self.today - 10 * DAY), (0, self.today), (10, self.today)):
+            with self.subTest(days=days):
+                self.leaver = self.student()
+                ride = self.ride(self.leaver)
+
+                self.withdraw(on=self.today + days * DAY)
+
+                self.assert_ended(ride, last_day)
+
+    def test_a_transfer_recorded_late_ends_the_ride_on_its_date(self) -> None:
+        ride = self.ride(self.leaver)
+        left = self.today - 10 * DAY
+
+        self.complete(
+            TransferType.OUTGOING, external_school_name="Another School", effective_date=left
+        )
+
+        self.assert_ended(ride, left)
 
     def test_moving_campus_keeps_the_ride(self) -> None:
         ride = self.ride(self.leaver)
@@ -131,6 +186,27 @@ class ExitTests(AssignmentTestCase):
         self.withdraw()
 
         self.assertEqual(self.reload(ride).end_date, last_day)
+
+
+class InvoicedRideExitTests(RiderBillingTestCase):
+    def test_what_was_invoiced_stays_invoiced(self) -> None:
+        """Whether the ride is cut short by the leaving date or removed by it."""
+        stayed, joined_late = self.students[:2]
+        cut = self.ride(stayed)
+        self.ride(joined_late, start=SEP)
+        self.generate(self.structure)
+
+        for student, left in ((stayed, SEP + 9 * DAY), (joined_late, SEP - DAY)):
+            with tenant_context(self.tenant.id):
+                end_on_exit(student_id=student.pk, actor_id=self.user.pk, left_on=left)
+
+        with tenant_context(self.tenant.id):
+            rides = StudentTransportAssignment.objects.alive().values_list("pk", "end_date")
+            self.assertEqual(list(rides), [(cut.pk, SEP + 9 * DAY)])
+        for student in (stayed, joined_late):
+            (charge,) = self.charges(student=student)
+            self.assertEqual(charge.status, StudentChargeStatus.INVOICED)
+            self.assertEqual(len(self.charge_lines(fee_invoice=self.invoice(student))), 1)
 
 
 class GraduationTests(PromotionTestCase):
