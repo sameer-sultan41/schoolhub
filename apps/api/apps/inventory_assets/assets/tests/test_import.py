@@ -20,7 +20,7 @@ from apps.inventory_assets.tests.factories import (
     grant,
     grant_default_role,
 )
-from apps.inventory_assets.tests.imports import ImportTestMixin
+from apps.inventory_assets.tests.imports import ImportTestMixin, sheet_rows_read
 from core.audit.models import AuditLog
 from core.rbac.models import RecordScope
 from core.tenancy.context import tenant_context
@@ -312,6 +312,31 @@ class AssetImportRefusalTests(AssetImportTestCase):
         self.assertEqual(self.job_count(), 0)
 
         self.assertEqual(self.post_file(self.file({}, {})).status_code, 202)
+
+    def test_the_upload_is_read_no_further_than_the_row_limit(self) -> None:
+        self.allow(IMPORT)
+        limit = "apps.inventory_assets.spreadsheet_imports.MAX_IMPORT_ROWS"
+
+        with patch(limit, 3), sheet_rows_read() as read:
+            response = self.post_file(self.workbook(rows=40))
+
+        self.assert_refused(response, "file")
+        self.assertIn("at most 3 rows at a time", response.content.decode())
+        # The header, the three rows and the one too many.
+        self.assertEqual(len(read), 5)
+        self.assertEqual(self.job_count(), 0)
+
+    def test_the_job_is_read_no_further_than_the_row_limit(self) -> None:
+        self.allow(IMPORT)
+
+        with patch("apps.inventory_assets.tasks.MAX_IMPORT_ROWS", 3), sheet_rows_read() as read:
+            job = self.run_job(IMPORT_URL, self.workbook(rows=40))
+
+        self.assertEqual(job.status, "failed")
+        self.assertIn("at most 3 rows", job.error)
+        # All 41 by the upload, whose limit is untouched, then five by the job.
+        self.assertEqual(len(read), 41 + 5)
+        self.assertEqual(self.stored_names(), [])
 
     def test_the_row_limit_is_a_thousand(self) -> None:
         self.allow(IMPORT)

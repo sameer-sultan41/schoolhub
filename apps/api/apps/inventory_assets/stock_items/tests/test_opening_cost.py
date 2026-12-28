@@ -132,6 +132,8 @@ class CorrectOpeningCostTests(OpeningCostTestCase):
         self.assertEqual(len(self.movements_of(item)), 1)
 
     def test_no_reorder_notice_is_sent(self) -> None:
+        # Who the notice goes to, or none would be sent whatever the code did.
+        self.allow("inventory.stock-movement.view")
         # The pair passes through a balance of zero, which is below the level.
         item = self.opened(reorder_level=Decimal(5))
 

@@ -21,7 +21,13 @@ from apps.school_organization.services import campuses_by_code
 from core.api.exceptions import DomainRuleViolation
 from core.api.viewsets import ActionResponse
 from core.audit.services import record_audit
-from core.imports.tabular import ROW_NUMBER_KEY, count_rows, read_import_file
+from core.imports.tabular import (
+    ROW_NUMBER_KEY,
+    ImportFileError,
+    TooManyRowsError,
+    parse_rows,
+    read_import_file,
+)
 from core.jobs.services import create_job, enqueue_job
 from core.rbac.models import User
 from core.rbac.permissions import scope_queryset
@@ -51,10 +57,7 @@ def queue_import(request: Request, *, job_type: str, task: Any) -> Response:
     serializer.is_valid(raise_exception=True)
     upload = serializer.validated_data["file"]
     content = read_import_file(upload)
-    if count_rows(filename=upload.name, data=content) > MAX_IMPORT_ROWS:
-        raise DomainRuleViolation(
-            {"file": f"Import at most {MAX_IMPORT_ROWS} rows at a time; split the file."}
-        )
+    _refuse_too_many_rows(filename=upload.name, content=content)
     job = create_job(
         tenant_id=request.tenant.pk,
         job_type=job_type,
@@ -67,6 +70,19 @@ def queue_import(request: Request, *, job_type: str, task: Any) -> Response:
     enqueue_job(job=job, task=task)
     record_audit(request, "import", job, after={"job_id": str(job.pk), "filename": upload.name})
     return ActionResponse.accepted(str(job.pk), message="Import queued.")
+
+
+def _refuse_too_many_rows(*, filename: str, content: bytes) -> None:
+    """Reads no further than the limit: a small .xlsx can unpack to millions of rows."""
+    try:
+        parse_rows(filename=filename, data=content, max_rows=MAX_IMPORT_ROWS)
+    except TooManyRowsError as exc:
+        raise DomainRuleViolation(
+            {"file": f"Import at most {MAX_IMPORT_ROWS} rows at a time; split the file."}
+        ) from exc
+    except ImportFileError:
+        # The job reports why the file cannot be read.
+        return
 
 
 def cell(row: Row, column: str) -> str:
@@ -93,7 +109,9 @@ class RowImporter(ABC):
         with tenant_atomic(tenant_id):
             self.user = User.objects.get(pk=actor_id)
             self.categories = CategoryLookup()
-            self.campus_ids = self._campuses_in_reach()
+            self.campus_ids = _campuses_in_reach(
+                rows, tenant_id=tenant_id, user=self.user, permission=self.permission
+            )
 
     @classmethod
     def columns(cls) -> tuple[str, ...]:
@@ -184,18 +202,6 @@ class RowImporter(ABC):
             kept.append(row)
         return kept, repeated
 
-    def _campuses_in_reach(self) -> dict[str, uuid.UUID]:
-        """The file's campuses the user may import to, by code. Any other counts as unknown."""
-        codes: Iterable[str] = {
-            code for row in self.rows if (code := cell(row, "campus_code")) and NUL not in code
-        }
-        found = campuses_by_code(codes, tenant_id=self.tenant_id).values()
-        campuses = Campus.objects.filter(pk__in=[campus.pk for campus in found])
-        in_reach = scope_queryset(
-            campuses, self.user, permission=self.permission, campus_field="id"
-        )
-        return dict(in_reach.values_list("code", "pk"))
-
 
 class CategoryLookup:
     """The school's live categories by name, and by parent and name; loaded once per file."""
@@ -219,6 +225,17 @@ class CategoryLookup:
             )
         (category_id,) = matches
         return category_id
+
+
+def _campuses_in_reach(
+    rows: Iterable[Row], *, tenant_id: uuid.UUID, user: User, permission: str
+) -> dict[str, uuid.UUID]:
+    """The file's campuses the user may import to, by code. Any other counts as unknown."""
+    codes = {code for row in rows if (code := cell(row, "campus_code")) and NUL not in code}
+    found = campuses_by_code(codes, tenant_id=tenant_id).values()
+    campuses = Campus.objects.filter(pk__in=[campus.pk for campus in found])
+    in_reach = scope_queryset(campuses, user, permission=permission, campus_field="id")
+    return dict(in_reach.values_list("code", "pk"))
 
 
 def _path_key(value: str) -> str:

@@ -16,7 +16,7 @@ from apps.inventory_assets.assets.labels import printable_assets, render_labels_
 from apps.inventory_assets.daily_notices import send_daily_notices
 from apps.inventory_assets.reports import services as reports
 from apps.inventory_assets.reports.filters import InventoryReportFilters
-from apps.inventory_assets.spreadsheet_imports import RowImporter
+from apps.inventory_assets.spreadsheet_imports import MAX_IMPORT_ROWS, RowImporter
 from apps.inventory_assets.stock_items.import_stock_items import StockItemImporter
 from apps.inventory_assets.uploads import ASSET_LABELS, REPORT_EXPORT
 from core.documents import PdfTooLarge
@@ -54,6 +54,7 @@ def _run_import(importer: type[RowImporter], *, tenant_id: str, job_id: str, act
             filename=job.payload["filename"],
             data=base64.b64decode(job.payload["content_base64"]),
             required_columns=importer.required_columns,
+            max_rows=MAX_IMPORT_ROWS,
         )
         last_progress = 0
 

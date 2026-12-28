@@ -2,11 +2,33 @@
 
 from __future__ import annotations
 
+import io
+from collections.abc import Iterator
+from contextlib import contextmanager
+from unittest.mock import patch
+
+import openpyxl
 from django.core.files.uploadedfile import SimpleUploadedFile
+from openpyxl.worksheet._read_only import ReadOnlyWorksheet
 
 from apps.inventory_assets.tests.base import InventoryAPITestCase
 from core.jobs.models import BackgroundJob
 from core.tenancy.context import tenant_context
+
+
+@contextmanager
+def sheet_rows_read() -> Iterator[list[tuple]]:
+    """Collects each row openpyxl gives the reader, the header included."""
+    read: list[tuple] = []
+    iter_rows = ReadOnlyWorksheet.iter_rows
+
+    def recording(sheet, *args, **kwargs):
+        for row in iter_rows(sheet, *args, **kwargs):
+            read.append(row)
+            yield row
+
+    with patch.object(ReadOnlyWorksheet, "iter_rows", recording):
+        yield read
 
 
 class ImportTestMixin(InventoryAPITestCase):
@@ -22,6 +44,16 @@ class ImportTestMixin(InventoryAPITestCase):
         lines = [columns, *([row.get(column, "") for column in columns] for row in filled)]
         content = "\n".join(",".join(line) for line in lines).encode()
         return {"file": SimpleUploadedFile("rows.csv", content, content_type="text/csv")}
+
+    def workbook(self, *, rows: int) -> dict[str, SimpleUploadedFile]:
+        """An .xlsx upload of this many valid rows."""
+        book = openpyxl.Workbook()
+        valid = self.valid_row()
+        for line in (list(valid), *[list(valid.values())] * rows):
+            book.active.append(line)
+        buffer = io.BytesIO()
+        book.save(buffer)
+        return {"file": SimpleUploadedFile("rows.xlsx", buffer.getvalue())}
 
     def import_rows(self, *rows: dict[str, str]) -> dict:
         job = self.run_job(self.import_url, self.file(*rows))
