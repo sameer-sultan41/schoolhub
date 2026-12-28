@@ -49,6 +49,13 @@ class UncoveredReason(models.TextChoices):
     DRIVER_UNAVAILABLE = "driver_unavailable", "Driver unavailable"
 
 
+class RouteWarning(models.TextChoices):
+    """What to put right on a route that can still run. Shown, never refused (ADR-0077)."""
+
+    VEHICLE_INSURANCE_EXPIRED = "vehicle_insurance_expired", "Vehicle insurance expired"
+    VEHICLE_FITNESS_EXPIRED = "vehicle_fitness_expired", "Vehicle fitness certificate expired"
+
+
 def _assert_available(driver: Driver, *, on: datetime.date, field: str) -> None:
     reasons = unavailable_reasons([driver], on=on)[driver.pk]
     if reasons:
@@ -144,6 +151,30 @@ def uncovered_reasons(
             if route.driver.transport_role != TransportRole.DRIVER:
                 reasons.append(UncoveredReason.DRIVER_WRONG_ROLE)
             reasons.extend(UncoveredReason(f"driver_{why}") for why in away[route.driver.pk])
+    return found
+
+
+def route_warnings(
+    routes: Collection[Route], *, on: datetime.date
+) -> dict[uuid.UUID, list[RouteWarning]]:
+    """The expired papers of each active route's vehicle. A paper is good on its expiry day.
+
+    No query; load the routes with `vehicle` selected.
+    """
+    found: dict[uuid.UUID, list[RouteWarning]] = {}
+    for route in routes:
+        warnings = found.setdefault(route.pk, [])
+        vehicle = route.vehicle
+        if (
+            route.status != RouteStatus.ACTIVE
+            or vehicle is None
+            or vehicle.status == VehicleStatus.RETIRED
+        ):
+            continue
+        if vehicle.insurance_expiry is not None and vehicle.insurance_expiry < on:
+            warnings.append(RouteWarning.VEHICLE_INSURANCE_EXPIRED)
+        if vehicle.fitness_expiry is not None and vehicle.fitness_expiry < on:
+            warnings.append(RouteWarning.VEHICLE_FITNESS_EXPIRED)
     return found
 
 

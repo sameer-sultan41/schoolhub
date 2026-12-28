@@ -13162,6 +13162,10 @@
       "driver_on_leave": "ڈرائیور چھٹی پر ہے",
       "driver_unavailable": "ڈرائیور دستیاب نہیں"
     },
+    "routeWarning": {
+      "vehicle_insurance_expired": "گاڑی کی انشورنس ختم ہو چکی ہے",
+      "vehicle_fitness_expired": "گاڑی کا فٹنس سرٹیفکیٹ ختم ہو چکا ہے"
+    },
     "stopWarning": {
       "pickup_out_of_order": "پک اپ کا وقت پچھلے اسٹاپ سے پہلے ہے",
       "drop_out_of_order": "ڈراپ کا وقت ترتیب میں نہیں"

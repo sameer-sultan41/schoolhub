@@ -1,4 +1,4 @@
-"""The nightly transport notices: expiring papers, due work, uncovered routes (transport.md §12)."""
+"""The hourly transport sweep: expiring papers, due work, uncovered routes (transport.md §12)."""
 
 from __future__ import annotations
 
@@ -10,7 +10,8 @@ from django.db import connection
 from django.test.utils import CaptureQueriesContext
 
 from apps.staff_management.models import EmploymentStatus
-from apps.transport import reminders
+from apps.student_management.tests.portal_helpers import linked_guardian, portal_account
+from apps.transport import notifications, reminders
 from apps.transport.models import DriverStatus, MaintenanceStatus, Route, VehicleStatus
 from apps.transport.tasks import transport_daily_notices
 from apps.transport.tests.assignment_base import AssignmentTestCase
@@ -27,11 +28,12 @@ from apps.transport.tests.factories import (
 from core.notifications.models import Notification
 from core.rbac.models import RecordScope
 from core.tenancy.context import tenant_context
-from core.tenancy.models import Tenant, TenantSettings
+from core.tenancy.models import TenantSettings
 
 EXPIRY = "transport.compliance-expiry"
 DUE = "transport.vehicle-maintenance-due"
 UNCOVERED = "transport.route-uncovered"
+ROUTE_CHANGED = "transport.route-changed"
 VEHICLE_VIEW = "transport.vehicle.view"
 DRIVER_VIEW = "transport.driver.view"
 MAINTENANCE_VIEW = "transport.maintenance.view"
@@ -93,6 +95,25 @@ class ComplianceExpiryTests(ReminderTestCase):
         self.vehicle(insurance_expiry=self.today - DAY)
 
         self.assertEqual((self.sweep(), self.sweep()), (1, 0))
+
+    def test_a_vehicles_paper_is_told_on_its_last_day_then_weekly_until_renewed(self) -> None:
+        vehicle = self.vehicle(insurance_expiry=self.today + 7 * DAY)
+        # Days from now, and whether that day's sweep sends. Day 7 is the expiry day.
+        days = {0: 1, 6: 0, 7: 1, 8: 0, 13: 0, 14: 1, 20: 0, 21: 1, 45: 1, 46: 0}
+
+        for day, sent in days.items():
+            with self.subTest(day=day):
+                self.assertEqual(self.sweep(self.today + day * DAY), sent)
+
+        self.assertEqual(self.reload(vehicle).insurance_alert_stage, -35)
+
+    def test_an_expired_licence_is_not_repeated(self) -> None:
+        self.holder(DRIVER_VIEW)
+        self.driver(license_expiry=self.today + 7 * DAY)
+
+        sent = [self.sweep(self.today + day * DAY) for day in (0, 7, 14)]
+
+        self.assertEqual(sent, [1, 0, 0])
 
     def test_renewed_insurance_resets_stage(self) -> None:
         self.allow("transport.vehicle.update", VEHICLE_VIEW)
@@ -157,7 +178,7 @@ class ComplianceExpiryTests(ReminderTestCase):
             self.assertEqual(self.sweep(), 1)
 
         self.assertIsNone(self.reload(first).insurance_alert_stage)
-        self.assertEqual(self.reload(second).insurance_alert_stage, 7)
+        self.assertEqual(self.reload(second).insurance_alert_stage, 0)
 
 
 class MaintenanceDueTests(ReminderTestCase):
@@ -260,6 +281,27 @@ class UncoveredRouteTests(ReminderTestCase):
 
         self.assertEqual(self.sweep(), 0)
 
+    def test_expired_papers_alone_do_not_report_the_route(self) -> None:
+        expired = {"insurance_expiry": self.today - DAY, "fitness_expiry": self.today - DAY}
+        self.ride(route=self.route(vehicle=self.vehicle(**expired), driver=self.driver()))
+
+        self.sweep()
+
+        self.assertEqual(self.notices(UNCOVERED), [])
+
+    def test_an_uncovered_route_also_names_its_vehicles_expired_papers(self) -> None:
+        route = self.route(vehicle=self.vehicle(fitness_expiry=self.today - DAY))
+        self.ride(route=route)
+
+        self.sweep()
+
+        (notice,) = self.notices(UNCOVERED)
+        self.assertEqual(
+            notice.body,
+            f"{route.name} cannot run as allocated on {self.today.isoformat()}: no driver."
+            " Also: vehicle fitness certificate expired.",
+        )
+
     def test_only_someone_who_can_open_and_change_the_route_is_told(self) -> None:
         self.holder(ROUTE_VIEW)
         self.holder(ROUTE_UPDATE)
@@ -325,7 +367,7 @@ class UncoveredRouteTests(ReminderTestCase):
 class DailySweepTests(ReminderTestCase):
     def setUp(self) -> None:
         super().setUp()
-        self.at(self.today, hour=reminders.NOTICE_HOUR)
+        self.at(self.today, hour=reminders.NOTICE_HOURS[0])
         self.other = TenantFactory()
         enable_feature(self.other, "module.transport")
         for tenant in (self.tenant, self.other):
@@ -340,18 +382,38 @@ class DailySweepTests(ReminderTestCase):
         patcher.start()
         self.addCleanup(patcher.stop)
 
-    def test_each_school_is_told_in_its_own_early_morning(self) -> None:
-        # Zones without daylight saving time: 05:30 is 12:30 UTC there and 21:30 UTC.
-        zones = {self.tenant: ("America/Phoenix", 12), self.other: ("Asia/Singapore", 21)}
-        for tenant, (zone, _) in zones.items():
-            Tenant.objects.filter(pk=tenant.pk).update(timezone=zone)
+    def test_a_school_is_told_from_five_until_six_in_the_evening_of_its_own_day(self) -> None:
+        # Zones without daylight saving time, by their offset from UTC.
+        for zone, offset in (("America/Phoenix", -7), ("Asia/Singapore", 8)):
+            for hour, sent in ((4, 0), (5, 1), (17, 1), (18, 0)):
+                with self.subTest(zone=zone, hour=hour):
+                    school = TenantFactory(timezone=zone)
+                    enable_feature(school, "module.transport")
+                    self.holder(VEHICLE_VIEW, tenant=school)
+                    with tenant_context(school.id):
+                        VehicleFactory(tenant=school, insurance_expiry=self.today)
+                    utc = datetime.datetime.combine(
+                        self.today, datetime.time(hour, 30), tzinfo=datetime.UTC
+                    ) - datetime.timedelta(hours=offset)
+                    self.at(utc.date(), hour=utc.hour)
 
-        for hour in range(24):
+                    transport_daily_notices()
+
+                    self.assertEqual(len(self.notices(EXPIRY, school)), sent)
+
+    def test_later_passes_of_the_day_repeat_nothing(self) -> None:
+        self.holder(ROUTE_VIEW, ROUTE_UPDATE)
+        with tenant_context(self.tenant.id):
+            TenantSettings.objects.update_or_create(
+                tenant=self.tenant, defaults={"academic": {"working_days": list(range(7))}}
+            )
+        self.ride()
+        for hour in reminders.NOTICE_HOURS:
             self.at(self.today, hour=hour)
             transport_daily_notices()
-            for tenant, (zone, due) in zones.items():
-                with self.subTest(zone=zone, hour=hour):
-                    self.assertEqual(len(self.notices(EXPIRY, tenant)), int(hour >= due))
+
+        self.assertEqual(len(self.notices(EXPIRY)), 1)
+        self.assertEqual(len(self.notices(UNCOVERED)), 1)
 
     def test_disabled_tenant_is_skipped(self) -> None:
         disable_feature(self.other, "module.transport")
@@ -379,11 +441,65 @@ class DailySweepTests(ReminderTestCase):
         self.assertEqual(len(self.notices(EXPIRY, self.other)), 1)
 
     def test_the_sweep_is_on_the_beat_schedule(self) -> None:
-        (schedule,) = [
-            entry["schedule"]
+        (entry,) = [
+            entry
             for entry in settings.CELERY_BEAT_SCHEDULE.values()
             if entry["task"] == "apps.transport.tasks.transport_daily_notices"
         ]
 
         # Every hour, or a school in another time zone would never be told.
-        self.assertEqual(schedule.hour, set(range(24)))
+        self.assertEqual(entry["schedule"].hour, set(range(24)))
+        # Two late ticks running together could both report one uncovered route.
+        self.assertLess(entry["options"]["expires"], 60 * 60)
+
+
+class LostRouteChangeTests(ReminderTestCase):
+    """A change whose own task never ran (ADR-0077)."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        child = self.student()
+        with tenant_context(self.tenant.id):
+            self.parent = portal_account(linked_guardian(self.tenant, child))
+        self.ride(child)
+
+    def mark(self, due_at: datetime.datetime) -> None:
+        with tenant_context(self.tenant.id):
+            Route.objects.filter(pk=self.line.pk).update(families_notice_due_at=due_at)
+
+    def test_any_hourly_pass_sends_it_once(self) -> None:
+        # Outside the hours of the staff notices.
+        night = datetime.datetime.combine(self.today, datetime.time(2, 30), tzinfo=datetime.UTC)
+        minute = datetime.timedelta(minutes=1)
+        with mock.patch("django.utils.timezone.now", return_value=night):
+            self.mark(night + minute)
+            transport_daily_notices()
+            self.assertEqual(self.told(ROUTE_CHANGED), [])
+
+            self.mark(night - minute)
+            transport_daily_notices()
+            transport_daily_notices()
+
+        self.assertEqual(self.told(ROUTE_CHANGED), [self.parent.pk])
+
+    def test_one_that_fails_stays_due_and_does_not_stop_the_staff_notices(self) -> None:
+        self.holder(VEHICLE_VIEW)
+        self.vehicle(insurance_expiry=self.today)
+        morning = datetime.datetime.combine(self.today, datetime.time(5, 30), tzinfo=datetime.UTC)
+        self.mark(morning)
+        real = notifications.notify
+
+        def fail_for_families(event_key, **kwargs):
+            if event_key == ROUTE_CHANGED:
+                raise RuntimeError
+            return real(event_key, **kwargs)
+
+        with (
+            mock.patch("django.utils.timezone.now", return_value=morning),
+            mock.patch.object(notifications, "notify", side_effect=fail_for_families),
+            self.assertLogs("apps.transport.reminders", level="ERROR"),
+        ):
+            transport_daily_notices()
+
+        self.assertEqual(self.reload(self.line).families_notice_due_at, morning)
+        self.assertEqual(len(self.notices(EXPIRY)), 1)

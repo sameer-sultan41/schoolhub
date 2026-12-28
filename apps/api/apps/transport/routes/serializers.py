@@ -11,7 +11,7 @@ from rest_framework import serializers
 from apps.school_organization.models import Campus
 from apps.transport.fields import AliveRowField, ReachableRowField
 from apps.transport.models import Driver, Route, TripShift, Vehicle
-from apps.transport.routes.allocation import UncoveredReason
+from apps.transport.routes.allocation import RouteWarning, UncoveredReason
 from apps.transport.routes.delays import MAX_DELAY_MINUTES, MIN_DELAY_MINUTES, DelayReason
 from apps.transport.scope import reachable_drivers, reachable_vehicles
 
@@ -44,6 +44,9 @@ class RouteSerializer(serializers.ModelSerializer):
         help_text="Why the route cannot run today as allocated; empty when it can. A reader who "
         "may not see the driver's record gets `driver_unavailable` for any reason about the driver."
     )
+    warnings = serializers.SerializerMethodField(
+        help_text="Expired papers of the route's vehicle. These alone do not stop it running."
+    )
 
     class Meta:
         model = Route
@@ -64,6 +67,7 @@ class RouteSerializer(serializers.ModelSerializer):
             "attendant_id",
             "attendant_name",
             "uncovered_reasons",
+            "warnings",
             "created_at",
             "updated_at",
         )
@@ -93,6 +97,13 @@ class RouteSerializer(serializers.ModelSerializer):
     def get_uncovered_reasons(self, route: Route) -> list[str]:
         # The viewset works them out for the whole page in one query.
         found: list[str] = self.context.get("uncovered", {}).get(route.pk, [])
+        return found
+
+    @extend_schema_field(
+        serializers.ListField(child=serializers.ChoiceField(choices=RouteWarning.choices))
+    )
+    def get_warnings(self, route: Route) -> list[str]:
+        found: list[str] = self.context.get("route_warnings", {}).get(route.pk, [])
         return found
 
 
