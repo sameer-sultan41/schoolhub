@@ -325,12 +325,15 @@ class StudentViewSet(TenantModelViewSet):
         payload.is_valid(raise_exception=True)
         data = payload.validated_data
 
-        enrollment = active_enrollment(student)
-        if enrollment is None:
-            raise Http404
-
         def execute() -> Response:
             from core.audit.services import record_audit
+
+            lock_loaded_student(student)
+            # Read again under the lock: the row, or the caller's reach to it, may have changed.
+            current = self.get_object()
+            enrollment = active_enrollment(current)
+            if enrollment is None:
+                raise Http404
 
             before = StudentEnrollmentSerializer(enrollment).data
             updated = change_section_service(
@@ -339,7 +342,7 @@ class StudentViewSet(TenantModelViewSet):
                 roll_number=data.get("roll_number"),
                 capacity_override_reason=data.get("capacity_override_reason"),
                 actor_has_capacity_override=bool(data.get("capacity_override_reason"))
-                and self._may_override_capacity(request.user, student, data["section"]),
+                and self._may_override_capacity(request.user, current, data["section"]),
                 actor_id=request.user.pk,
             )
             after = StudentEnrollmentSerializer(updated).data
@@ -911,6 +914,11 @@ class StudentTransferViewSet(
         )
         record_audit(self.request, "create", serializer.instance, after=serializer.data)
 
+    def _lock_and_reload(self, transfer: StudentTransfer) -> StudentTransfer:
+        """Every action on a transfer locks its student first, then reads the transfer again."""
+        lock_loaded_student(transfer.student)
+        return self.get_object()
+
     @extend_schema(
         summary="Approve a student transfer",
         request=None,
@@ -925,8 +933,9 @@ class StudentTransferViewSet(
         def execute() -> Response:
             from core.audit.services import record_audit
 
-            before = self.get_serializer(transfer).data
-            approved = approve_transfer(transfer=transfer, actor_id=request.user.pk)
+            current = self._lock_and_reload(transfer)
+            before = self.get_serializer(current).data
+            approved = approve_transfer(transfer=current, actor_id=request.user.pk)
             after = self.get_serializer(approved).data
             record_audit(request, "approve", approved, before=before, after=after)
             return ActionResponse.ok(after, message="Transfer approved.")
@@ -953,8 +962,9 @@ class StudentTransferViewSet(
         def execute() -> Response:
             from core.audit.services import record_audit
 
-            before = self.get_serializer(transfer).data
-            rejected = reject_transfer(transfer=transfer, actor_id=request.user.pk)
+            current = self._lock_and_reload(transfer)
+            before = self.get_serializer(current).data
+            rejected = reject_transfer(transfer=current, actor_id=request.user.pk)
             after = self.get_serializer(rejected).data
             record_audit(request, "reject", rejected, before=before, after=after)
             return ActionResponse.ok(after, message="Transfer rejected.")
@@ -983,9 +993,10 @@ class StudentTransferViewSet(
         def execute() -> Response:
             from core.audit.services import record_audit
 
-            before = self.get_serializer(transfer).data
+            current = self._lock_and_reload(transfer)
+            before = self.get_serializer(current).data
             completed = complete_transfer(
-                transfer=transfer,
+                transfer=current,
                 section=payload.validated_data.get("section"),
                 actor_id=request.user.pk,
             )

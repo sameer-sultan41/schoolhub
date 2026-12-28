@@ -10,14 +10,11 @@ either this file or `project-status.md`.
 
 ## Deliberately NOT done
 
-- **Student transfer decisions do not lock the row before reading it** (`StudentTransferViewSet` in `student_management/views.py`, found reviewing #292; lessons L203 and L217).
-  - **`:approve` and `:reject` take no lock.** Two people deciding at the same moment both read `requested` and both get 200, and the later write wins, so an approval can be replaced by a rejection.
-  - **`:complete` reads the audit `before` and checks the caller's scope ahead of the lock in `complete_transfer`**, so a change committed in between is logged as part of the completion, and the scope is not checked again.
 - **Deleting a student or staff record leaves three cases open** (found adding Delete to the dashboard).
   - **The API lets someone delete or exit their own staff record.** The dashboard hides Delete there; Exit is still offered. A refusal belongs in `lock_staff_for_delete` and `exit_staff`, for the caller's own `user_id`.
   - **An open transfer request outlives its deleted student.** It stays in the transfer list and can be approved, but completing it answers 404. Reject it when the student is deleted.
   - **Students deleted before this change keep a live enrollment.** It still holds the seat and the roll number. No school was live then, so there is no data migration; add one if such rows turn up.
-- **Student `:change-section` takes no lock.** It serializes the audit `before` and saves without locking the student or the enrollment, so a change committed in between is logged as part of it.
+- **Student `:enroll` does not check the caller's scope again after its lock** (`StudentViewSet.enroll` in `student_management/views.py`; lesson L203). `enroll_student` locks the student, but the view does not read the row through `get_object()` again, and it checks the capacity-override key on the row loaded before the lock. A student moved to another campus during the wait is still enrolled by a user who can no longer reach them.
 - **Staff exit and teaching, what the check leaves out.**
   - **No reassignment from the exit screen.** §11 of the module doc asks for "guided reassignment". The
     refusal names the subjects and sections, and the school changes them on the allocations and timetable
@@ -2328,6 +2325,11 @@ ${guardian.last_name}` `` in `student-guardians-tab.tsx:237` (and the identical
   importers' column names and nothing more, so a clerk builds the heading row by hand.
   `student_imports/template.py` is the example to follow: build the file from the columns the
   importer already declares.
+
+- **A campus user keeps seeing a guardian whose link at that campus was removed.** The campus scope
+  of guardians (`GUARDIAN_SCOPE`) joins every link, removed ones and deleted students included, so
+  the guardian's contact details stay readable while another child is at another campus. It affects
+  `GET /guardians`, `:invite`, the import and `/guardian-invitations`. Fix it once, in the scope.
 
 - **Guardians cannot be invited to the portal in bulk.** The student import sends no invitation
   (ADR-0066), so after importing 500 students staff invite each guardian from their profile. A
