@@ -13,5 +13,6 @@ export const invitationsServicesMock = () =>
     ],
     guardians: ["fetchGuardianById", "updateGuardian"],
     jobs: ["fetchJob"],
+    students: ["fetchStudentById"],
     schoolOrganization: ["fetchClasses", "fetchSections"],
   });

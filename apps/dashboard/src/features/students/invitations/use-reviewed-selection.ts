@@ -17,21 +17,51 @@ function without(reviewed: Reviewed, ids: ReadonlySet<string>): Reviewed {
   return Object.fromEntries(Object.entries(reviewed).filter(([id]) => !ids.has(id)));
 }
 
+interface Selection {
+  matchKey: string;
+  reviewed: Reviewed;
+  /** Counts the changes, so an answer asked for before one of them is known to be late. */
+  revision: number;
+  /** Left out of the last "select all": changed since they were ticked. */
+  leftOut: number;
+}
+
 /**
  * The guardians ticked across pages, each with the version that was on screen. They belong to
  * one `matchKey` (the filters and search): once that changes, nobody is ticked.
  */
 export function useReviewedSelection() {
-  const [{ matchKey, reviewed }, setSelection] = useState({ matchKey: "", reviewed: NOBODY });
+  const [{ matchKey, reviewed, revision, leftOut }, setSelection] = useState<Selection>({
+    matchKey: "",
+    reviewed: NOBODY,
+    revision: 0,
+    leftOut: 0,
+  });
   const guardians = Object.values(reviewed);
+
+  function change(next: (current: Reviewed) => Reviewed) {
+    setSelection((current) => ({
+      ...current,
+      reviewed: next(current.reviewed),
+      revision: current.revision + 1,
+      leftOut: 0,
+    }));
+  }
 
   return {
     guardians,
+    revision,
+    leftOut,
     rowSelection: Object.fromEntries(guardians.map(({ id }) => [id, true])),
     /** Called while rendering, with what the list shows now. */
     keepInStep: (currentKey: string, rows: readonly GuardianInvitationRow[]) => {
       if (currentKey !== matchKey) {
-        setSelection({ matchKey: currentKey, reviewed: NOBODY });
+        setSelection({
+          matchKey: currentKey,
+          reviewed: NOBODY,
+          revision: revision + 1,
+          leftOut: 0,
+        });
         return;
       }
       // Somebody changed the row since it was ticked, so it has to be checked again.
@@ -39,40 +69,37 @@ export function useReviewedSelection() {
         ({ id, version }) => reviewed[id] !== undefined && reviewed[id].version !== version,
       );
       if (changed.length > 0) {
-        setSelection({
-          matchKey,
-          reviewed: without(reviewed, new Set(changed.map(({ id }) => id))),
-        });
+        change((current) => without(current, new Set(changed.map(({ id }) => id))));
       }
     },
     /** The table's ticks: a newly ticked row is on the page, an older one keeps its version. */
     tick: (next: RowSelectionState, rows: readonly GuardianInvitationRow[]) => {
       const kept = guardians.filter(({ id }) => next[id]);
       const added = rows.filter(({ id }) => next[id] && reviewed[id] === undefined);
-      setSelection({
-        matchKey,
-        reviewed: Object.fromEntries([...kept, ...added].map((row) => [row.id, toReviewed(row)])),
+      change(() => Object.fromEntries([...kept, ...added].map((row) => [row.id, toReviewed(row)])));
+    },
+    /** Takes everyone in `items`, but not after the ticks or filters changed from `askedAt`, and
+     * not somebody ticked before with another version: what was checked is out of date. */
+    takeAll: (askedAt: number, items: readonly ReviewedGuardian[]) => {
+      setSelection((current) => {
+        if (current.revision !== askedAt) return current;
+        const unchanged = items.filter(({ id, version }) => {
+          const ticked = current.reviewed[id];
+          return ticked === undefined || ticked.version === version;
+        });
+        return {
+          ...current,
+          reviewed: Object.fromEntries(unchanged.map((item) => [item.id, toReviewed(item)])),
+          revision: current.revision + 1,
+          leftOut: items.length - unchanged.length,
+        };
       });
     },
-    /** `forKey` is what was matched when the items were asked for; a late answer is dropped. */
-    replaceAll: (forKey: string, items: readonly ReviewedGuardian[]) => {
-      setSelection((current) =>
-        current.matchKey === forKey
-          ? {
-              matchKey: forKey,
-              reviewed: Object.fromEntries(items.map((item) => [item.id, toReviewed(item)])),
-            }
-          : current,
-      );
-    },
     drop: (id: string) => {
-      setSelection((current) => ({
-        ...current,
-        reviewed: without(current.reviewed, new Set([id])),
-      }));
+      change((current) => without(current, new Set([id])));
     },
     clear: () => {
-      setSelection((current) => ({ ...current, reviewed: NOBODY }));
+      change(() => NOBODY);
     },
   };
 }

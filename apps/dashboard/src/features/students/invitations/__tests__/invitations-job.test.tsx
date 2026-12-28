@@ -65,7 +65,7 @@ describe("the sending job", () => {
   it("a running job is picked up after a reload, and holds back the next batch", async () => {
     const { user } = renderInvitations();
 
-    expect(await screen.findByText("Sending invitations: 40% done")).toBeInTheDocument();
+    expect(await screen.findByText(/^40% done/)).toBeInTheDocument();
     expect(fetchJob).toHaveBeenCalledWith(JOB_ID);
     await user.click(await tick("Ayesha Raza"));
     expect(screen.getByRole("button", { name: "Invite 1 parent" })).toBeDisabled();
@@ -76,10 +76,10 @@ describe("the sending job", () => {
     fetchJob.mockResolvedValue(sendingJob({ created_at: twoHoursAgo, started_at: twoHoursAgo }));
     const { user } = renderInvitations();
 
-    expect(await screen.findByText(/^The sending stopped\. /)).toBeInTheDocument();
+    expect(await screen.findByText(/^We can't tell whether/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Close" }));
 
-    expect(screen.queryByText(/^The sending stopped/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/^We can't tell whether/)).not.toBeInTheDocument();
     await user.click(await tick("Ayesha Raza"));
     expect(screen.getByRole("button", { name: "Invite 1 parent" })).toBeEnabled();
   });
@@ -111,7 +111,7 @@ describe("the sending job", () => {
 
     await user.click(await screen.findByRole("button", { name: "Try again" }));
 
-    expect(await screen.findByText("Sending invitations: 40% done")).toBeInTheDocument();
+    expect(await screen.findByText(/^40% done/)).toBeInTheDocument();
   });
 
   it("reloads the list once the job has ended", async () => {
@@ -124,5 +124,16 @@ describe("the sending job", () => {
         mocked(Services.guardianInvitations.fetchInvitationPage).mock.calls.length,
       ).toBeGreaterThan(1);
     });
+  });
+
+  it("a job that can no longer be read does not claim that it stopped", async () => {
+    fetchJob.mockRejectedValue(
+      new ApiError({ code: "not_found", message: "No.", status: 404, url: "/jobs/job-1" }),
+    );
+    const { user } = renderInvitations();
+
+    expect(await screen.findByText(/^We can't tell whether/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Close" }));
+    expect(screen.getByRole("tabpanel")).toHaveFocus();
   });
 });

@@ -1,7 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMemo, useRef, useState } from "react";
+import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { EmptyState, Tabs, TabsContent } from "@schoolhub/ui";
 import { MailCheck } from "lucide-react";
@@ -9,7 +9,6 @@ import { toast } from "sonner";
 
 import { PagedGridCard } from "@/components/paged-grid-card";
 import { ResponsiveTabsList } from "@/components/responsive-tabs-list";
-import { GuardianFormDialog } from "@/features/students/guardian-form-dialog";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { usePagedList } from "@/hooks/use-paged-list";
 import { NON_FIELD, resolveErrorMessage } from "@/lib/error-message";
@@ -37,10 +36,12 @@ import { STUDENTS_QUERY_MODULE } from "@/services/modules/students/students-cons
 import { useInvitationColumns } from "./invitation-columns";
 import { InvitationFilters, type InvitationFilterValues } from "./invitation-filters";
 import { InvitationJobCard } from "./invitation-job-card";
+import { GuardianEditorDialog, OpenedStudentSheet } from "./invitation-row-dialogs";
 import { InvitationSelectionBar } from "./invitation-selection-bar";
 import { SendInvitationsDialog } from "./send-invitations-dialog";
 import { useGuardianEditor } from "./use-guardian-editor";
 import { useInvitationJob } from "./use-invitation-job";
+import { useOpenedStudent } from "./use-opened-student";
 import { useReviewedSelection } from "./use-reviewed-selection";
 
 const toPlacement = (filters: InvitationFilterValues) => ({
@@ -64,10 +65,19 @@ export function InvitationsTable() {
   const canEdit = hasPermission(currentUser, GUARDIAN_UPDATE_PERMISSION);
   const selection = useReviewedSelection();
   const editor = useGuardianEditor(selection.drop);
+  const opened = useOpenedStudent();
   const sending = useInvitationJob();
+  // Where the focus goes when the control that had it is gone.
+  const listRef = useRef<HTMLDivElement>(null);
+  const jobRef = useRef<HTMLDivElement>(null);
+  const focusList = () => listRef.current?.focus();
   const [isConfirming, setIsConfirming] = useState(false);
 
-  const columns = useInvitationColumns({ canEdit, onEdit: editor.edit });
+  const columns = useInvitationColumns({
+    canEdit,
+    onEdit: editor.edit,
+    onOpenStudent: opened.open,
+  });
   const list = usePagedList<
     GuardianInvitationRow,
     keyof InvitationFilterValues,
@@ -93,14 +103,11 @@ export function InvitationsTable() {
   const matchKey = JSON.stringify(matching);
   selection.keepInStep(matchKey, list.rows);
 
-  const placement = toPlacement(filters);
+  const counted = { ...toPlacement(filters), search };
   const summary = useQuery({
-    queryKey: queryKeys.list(
-      STUDENTS_QUERY_MODULE,
-      GUARDIAN_INVITATIONS_SUMMARY_RESOURCE,
-      placement,
-    ),
-    queryFn: () => Services.guardianInvitations.fetchInvitationSummary(placement),
+    queryKey: queryKeys.list(STUDENTS_QUERY_MODULE, GUARDIAN_INVITATIONS_SUMMARY_RESOURCE, counted),
+    queryFn: () => Services.guardianInvitations.fetchInvitationSummary(counted),
+    placeholderData: keepPreviousData,
   });
   const states = summary.data?.states;
   // Stable, so the tab list measures itself again only when a label changes.
@@ -116,10 +123,10 @@ export function InvitationsTable() {
   );
 
   const selectAll = useMutation({
-    mutationFn: (asked: { matching: typeof matching; matchKey: string }) =>
+    mutationFn: (asked: { matching: typeof matching; revision: number }) =>
       Services.guardianInvitations.fetchInvitationSelection(asked.matching),
     onSuccess: ({ items }, asked) => {
-      selection.replaceAll(asked.matchKey, items);
+      selection.takeAll(asked.revision, items);
     },
     onError: (error) => {
       toast.error(resolveErrorMessage(error, tErrors, t("selection.failed"), NON_FIELD));
@@ -137,8 +144,15 @@ export function InvitationsTable() {
       {sending.job && (
         <InvitationJobCard
           job={sending.job}
-          onDismiss={sending.dismiss}
-          onReadAgain={sending.readAgain}
+          ref={jobRef}
+          onDismiss={() => {
+            sending.dismiss();
+            focusList();
+          }}
+          onReadAgain={() => {
+            sending.readAgain();
+            jobRef.current?.focus();
+          }}
         />
       )}
       <Tabs value={state} onValueChange={selectTab} className="space-y-4">
@@ -150,7 +164,7 @@ export function InvitationsTable() {
           label={t("statesLabel")}
           className="relative border-b border-border"
         />
-        <TabsContent value={state} className="space-y-4">
+        <TabsContent ref={listRef} value={state} className="space-y-4">
           <p className="text-sm text-muted-foreground">{t(`stateHints.${state}`)}</p>
           <PagedGridCard
             table={list.table}
@@ -165,10 +179,15 @@ export function InvitationsTable() {
                   count={count}
                   selectable={canSelectMore ? list.totalCount : null}
                   onSelectAll={() => {
-                    selectAll.mutate({ matching, matchKey });
+                    selectAll.mutate({ matching, revision: selection.revision });
+                    focusList();
                   }}
                   isSelectingAll={selectAll.isPending}
-                  onClear={selection.clear}
+                  onClear={() => {
+                    selection.clear();
+                    focusList();
+                  }}
+                  leftOut={selection.leftOut}
                   onInvite={() => {
                     setIsConfirming(true);
                   }}
@@ -206,18 +225,18 @@ export function InvitationsTable() {
             selection.clear();
             sending.follow(jobId);
           }}
+          onStartedFocus={() => jobRef.current?.focus()}
         />
       )}
       {editor.guardian && (
-        <GuardianFormDialog
-          open
+        <GuardianEditorDialog
           guardian={editor.guardian}
-          onOpenChange={(open) => {
-            if (!open) editor.close();
-          }}
+          onClose={editor.close}
           onSaved={editor.onSaved}
+          onSavedFocus={focusList}
         />
       )}
+      {opened.student && <OpenedStudentSheet student={opened.student} onClose={opened.close} />}
     </div>
   );
 }

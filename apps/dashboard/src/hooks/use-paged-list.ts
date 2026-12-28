@@ -129,7 +129,8 @@ export function usePagedList<
   const rowSelection = selection?.state ?? ownSelection;
   const setRowSelection: OnChangeFn<RowSelectionState> = (updater) => {
     if (selection === undefined) setOwnSelection(updater);
-    else {
+    // Until the new filters' rows arrive the old ones stay on screen, and are not theirs to tick.
+    else if (!query.isPlaceholderData) {
       const next = typeof updater === "function" ? updater(selection.state) : updater;
       selection.onChange(next, rows);
     }

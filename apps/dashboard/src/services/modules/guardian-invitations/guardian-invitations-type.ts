@@ -21,6 +21,9 @@ export type InvitationListFilters = InvitationPlacementQuery & {
   problem?: string;
 };
 
+/** What the counts are of: the list's matches in every state. */
+export type InvitationSummaryQuery = InvitationPlacementQuery & { search?: string };
+
 /** What the list matches, without its page: a selection is of all of it. */
 export type InvitationMatchQuery = InvitationListFilters & { search?: string };
 

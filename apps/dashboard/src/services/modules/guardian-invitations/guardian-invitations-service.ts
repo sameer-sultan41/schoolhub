@@ -9,9 +9,9 @@ import type {
   GuardianInvitationPageQuery,
   GuardianInvitationRow,
   InvitationMatchQuery,
-  InvitationPlacementQuery,
   InvitationSelection,
   InvitationSummary,
+  InvitationSummaryQuery,
   ReviewedGuardian,
 } from "./guardian-invitations-type";
 
@@ -29,7 +29,7 @@ export async function fetchInvitationPage(
 
 /** How many guardians are in each state and have each problem. */
 export async function fetchInvitationSummary(
-  query: InvitationPlacementQuery,
+  query: InvitationSummaryQuery,
 ): Promise<InvitationSummary> {
   const { data } = await apiClient.get<InvitationSummary>(paths.summary, {
     query: toInvitationQueryParams(query),

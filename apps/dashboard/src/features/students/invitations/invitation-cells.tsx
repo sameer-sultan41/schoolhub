@@ -1,10 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { Badge, Button } from "@schoolhub/ui";
 
-import { Paths } from "@/config/paths";
 import type { GuardianInvitationRow } from "@/services";
 import { PortalStatusBadge } from "@/features/students/portal-status-badge";
 
@@ -58,10 +56,16 @@ export interface InvitationRowActionProps {
   guardian: GuardianInvitationRow;
   canEdit: boolean;
   onEdit: (id: string) => void;
+  onOpenStudent: (id: string) => void;
 }
 
 /** Corrects the guardian; one whose child is the problem opens the child instead. */
-export function InvitationRowAction({ guardian, canEdit, onEdit }: InvitationRowActionProps) {
+export function InvitationRowAction({
+  guardian,
+  canEdit,
+  onEdit,
+  onOpenStudent,
+}: InvitationRowActionProps) {
   const t = useTranslations("students.invitations");
   const name = `${guardian.first_name} ${guardian.last_name}`;
   const [child] = guardian.children;
@@ -69,13 +73,15 @@ export function InvitationRowAction({ guardian, canEdit, onEdit }: InvitationRow
   if (guardian.problem === "not_eligible") {
     if (!child) return null;
     return (
-      <Button variant="outline" size="sm" asChild>
-        <Link
-          href={Paths.STUDENT_SEARCH(child.name)}
-          aria-label={t("openChild", { name: child.name })}
-        >
-          {t("openStudent")}
-        </Link>
+      <Button
+        variant="outline"
+        size="sm"
+        aria-label={t("openChild", { name: child.name })}
+        onClick={() => {
+          onOpenStudent(child.id);
+        }}
+      >
+        {t("openStudent")}
       </Button>
     );
   }

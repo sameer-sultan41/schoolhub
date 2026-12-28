@@ -163,6 +163,8 @@ export interface GuardianFormDialogProps {
   onSaved: (guardian: GuardianRecord) => void;
   /** True when it opens over another dialog or sheet (the student's). */
   nested?: boolean;
+  /** Where the focus goes on closing, for a caller whose button is not a Radix trigger. */
+  onCloseFocus?: () => void;
 }
 
 /** The shell: owns `ResponsiveDialog`'s open state and nothing else. `GuardianFormBody`
@@ -175,6 +177,7 @@ export function GuardianFormDialog({
   guardian,
   onSaved,
   nested = false,
+  onCloseFocus,
 }: GuardianFormDialogProps) {
   const tCommon = useTranslations("common");
   const t = useTranslations("students");
@@ -182,7 +185,17 @@ export function GuardianFormDialog({
 
   return (
     <ResponsiveDialog open={open} onOpenChange={onOpenChange} nested={nested}>
-      <ResponsiveDialogContent className="max-w-lg" closeLabel={tCommon("close")}>
+      <ResponsiveDialogContent
+        className="max-w-lg"
+        closeLabel={tCommon("close")}
+        onCloseAutoFocus={
+          onCloseFocus &&
+          ((event) => {
+            event.preventDefault();
+            onCloseFocus();
+          })
+        }
+      >
         <ResponsiveDialogHeader>
           <ResponsiveDialogTitle>{t("guardians.editGuardianTitle")}</ResponsiveDialogTitle>
         </ResponsiveDialogHeader>

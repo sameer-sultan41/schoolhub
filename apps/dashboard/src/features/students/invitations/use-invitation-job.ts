@@ -19,8 +19,9 @@ import {
 import { toInvitationJobResult } from "@/services/modules/guardian-invitations/guardian-invitations-helper";
 import { STUDENTS_QUERY_MODULE } from "@/services/modules/students/students-constant";
 
-/** `stopped`: it lost its worker, or can't be followed. `unread`: only the last read failed. */
-export type InvitationJobStatus = "running" | "succeeded" | "failed" | "stopped" | "unread";
+/** `lost`: unfinished after an hour, or no longer readable, so nobody knows whether it goes on.
+ * `unread`: only the last read failed. */
+export type InvitationJobStatus = "running" | "succeeded" | "failed" | "lost" | "unread";
 
 /** The tab's one sending job, followed until it is dismissed; it survives a reload. */
 export function useInvitationJob() {
@@ -43,7 +44,7 @@ export function useInvitationJob() {
   const { job } = watch;
   let status: InvitationJobStatus = "running";
   if (job?.status === "succeeded" || job?.status === "failed") status = job.status;
-  else if (job?.isStale || watch.isTimedOut || isPollRefused(watch)) status = "stopped";
+  else if (job?.isStale || watch.isTimedOut || isPollRefused(watch)) status = "lost";
   else if (watch.isError) status = "unread";
 
   const reload = useEffectEvent(() => {

@@ -1,7 +1,7 @@
 import type { PermissionKey } from "@schoolhub/types";
 import { screen, waitFor } from "@testing-library/react";
 
-import { Services, type GuardianRecord } from "@/services";
+import { Services, type GuardianRecord, type StudentRecord } from "@/services";
 import { mocked, rowOf } from "@/test-fixtures/list-screen";
 import { renderWithClient, setUrl } from "@/test-utils";
 
@@ -12,6 +12,7 @@ import {
   renderInvitations,
   SCHOOL_ADMIN,
   stubInvitations,
+  tick,
 } from "./invitations-test-support";
 
 jest.mock("next/navigation", () =>
@@ -79,6 +80,10 @@ describe("fixing what stops an invitation", () => {
     stubInvitations([NO_EMAIL], PRINCIPAL);
     openProblems();
     renderInvitations();
+    await waitFor(() => {
+      expect(Services.auth.fetchCurrentUser).toHaveBeenCalled();
+    });
+    await mocked(Services.auth.fetchCurrentUser).mock.results[0]?.value;
 
     expect(await screen.findByText("Sana Raza")).toBeInTheDocument();
     const row = rowOf("Sana Raza");
@@ -86,16 +91,61 @@ describe("fixing what stops an invitation", () => {
     expect(row.queryByRole("button")).not.toBeInTheDocument();
   });
 
-  it("a parent whose child has no access opens the child", async () => {
+  it("a parent whose child has no access opens the child, whatever the child's status", async () => {
     stubInvitations([NOT_ELIGIBLE]);
     openProblems();
-    renderInvitations();
-
-    expect(await screen.findByRole("link", { name: "Open Zara Raza" })).toHaveAttribute(
-      "href",
-      "/students?search=Zara%20Raza",
-    );
+    mocked(Services.students.fetchStudentById).mockResolvedValue({
+      id: "s4",
+      admission_number: "2026-0004",
+      first_name: "Zara",
+      last_name: "Raza",
+      status: "withdrawn",
+      gender: "female",
+      admission_date: "2026-04-01",
+      updated_at: "2026-12-01T00:00:00Z",
+      portal_status: "none",
+    } as StudentRecord);
+    const { user } = renderInvitations();
+    const button = await screen.findByRole("button", { name: "Open Zara Raza" });
     expect(rowOf("Hina Raza").getByText(/portal access off/)).toBeInTheDocument();
+    await user.click(button);
+
+    expect(await screen.findByRole("dialog", { name: /Zara Raza/ })).toBeInTheDocument();
+    expect(mocked(Services.students.fetchStudentById).mock.calls[0]?.[0]).toBe("s4");
+    await user.keyboard("{Escape}");
+    await waitFor(() => {
+      expect(button).toHaveFocus();
+    });
+  });
+
+  it("an edited guardian leaves the selection, even when what was reviewed is the same", async () => {
+    stubInvitations();
+    const ayesha = { ...SANA, id: "g1", first_name: "Ayesha", email: "ayesha@example.test" };
+    mocked(Services.guardians.fetchGuardianById).mockResolvedValue(ayesha);
+    mocked(Services.guardians.updateGuardian).mockResolvedValue(ayesha);
+    const { user } = renderInvitations();
+    await user.click(await tick("Ayesha Raza"));
+    await user.click(await tick("Omar Raza"));
+    await user.click(await screen.findByRole("button", { name: "Edit Ayesha Raza" }));
+    await user.click(await screen.findByRole("button", { name: /save/i }));
+
+    expect(await screen.findByText("1 selected")).toBeInTheDocument();
+    expect(await tick("Ayesha Raza")).not.toBeChecked();
+    expect(await tick("Omar Raza")).toBeChecked();
+  });
+
+  it("cancelling an edit gives the focus back to its row", async () => {
+    stubInvitations([NO_EMAIL]);
+    openProblems();
+    mocked(Services.guardians.fetchGuardianById).mockResolvedValue(SANA);
+    const { user } = renderInvitations();
+    const button = await screen.findByRole("button", { name: "Edit Sana Raza" });
+    await user.click(button);
+    await user.click(await screen.findByRole("button", { name: "Cancel" }));
+
+    await waitFor(() => {
+      expect(button).toHaveFocus();
+    });
   });
 });
 

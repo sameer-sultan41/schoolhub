@@ -1124,7 +1124,7 @@
       },
       "fixes": {
         "no_email": "Add an email address.",
-        "not_eligible": "No child of theirs has portal access. Check the child's status and guardian link.",
+        "not_eligible": "No enrolled child of theirs has portal access. Check the child's status and guardian link.",
         "email_in_use": "Another account uses this email. Enter a different one.",
         "email_shared": "Another parent has the same email. Each parent needs their own."
       },
@@ -1176,7 +1176,8 @@
         "invite": "{count, plural, one {Invite # parent} other {Invite # parents}}",
         "tooMany": "At most {max, number} parents can be invited at once. Choose a class or campus to select them all.",
         "busy": "Wait until the current invitations are sent.",
-        "failed": "Couldn't select everyone."
+        "failed": "Couldn't select everyone.",
+        "changed": "{count, plural, one {# parent changed after you ticked them and was left out. Check them again.} other {# parents changed after you ticked them and were left out. Check them again.}}"
       },
       "confirm": {
         "title": "{count, plural, one {Invite # parent to the portal?} other {Invite # parents to the portal?}}",
@@ -1186,12 +1187,15 @@
         "failed": "Couldn't send the invitations."
       },
       "job": {
-        "running": "Sending invitations: {progress, number}% done",
+        "label": "Sending invitations",
+        "status": {
+          "running": "Sending invitations",
+          "unread": "Couldn't check the progress. The invitations may still be going out.",
+          "failed": "The sending stopped before it finished.",
+          "lost": "We can't tell whether the sending is still going. The lists below show who has been invited."
+        },
+        "running": "{progress, number}% done. You can leave this page. The sending goes on.",
         "progressLabel": "Invitations sent",
-        "canLeave": "You can leave this page. The sending goes on.",
-        "unread": "Couldn't check the progress. The invitations may still be going out.",
-        "failed": "The sending stopped before it finished.",
-        "stopped": "The sending stopped. The lists below show who has been invited.",
         "invited": "{count, plural, one {# parent invited} other {# parents invited}}",
         "notAttempted": "{count, plural, one {# parent was not reached. Select them and send again.} other {# parents were not reached. Select them and send again.}}",
         "reasonsLabel": "Not invited",

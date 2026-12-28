@@ -1,4 +1,5 @@
 import { screen, waitFor, within } from "@testing-library/react";
+import { toast } from "sonner";
 
 import { Services } from "@/services";
 import { heldReply, mocked, numberedPage } from "@/test-fixtures/list-screen";
@@ -28,6 +29,24 @@ jest.mock("@/services", () =>
 jest.mock("sonner", () => ({ toast: { success: jest.fn(), error: jest.fn() } }));
 
 const send = mocked(api.sendInvitations);
+const PAGE_BOX = { name: "Select every parent on this page" };
+const ALL_THREE = {
+  total: 3,
+  items: [
+    { id: "g1", version: "v1", has_other_children: false },
+    { id: "g2", version: "v2", has_other_children: false },
+    { id: "g9", version: "v9", has_other_children: true },
+  ],
+};
+
+/** Two parents on the page, and a third the filters match. */
+function stubThreeMatches(total = 3) {
+  mocked(api.fetchInvitationPage).mockResolvedValue({
+    ...numberedPage([AYESHA, OMAR]),
+    pagination: { page: 1, page_size: 25, total_count: total, total_pages: 1 },
+  });
+  mocked(api.fetchInvitationSelection).mockResolvedValue(ALL_THREE);
+}
 
 describe("choosing the parents to invite", () => {
   beforeEach(() => {
@@ -55,21 +74,10 @@ describe("choosing the parents to invite", () => {
   });
 
   it("select all sends every matching parent with the version that was read", async () => {
-    mocked(api.fetchInvitationPage).mockResolvedValue({
-      ...numberedPage([AYESHA, OMAR]),
-      pagination: { page: 1, page_size: 25, total_count: 3, total_pages: 1 },
-    });
-    mocked(api.fetchInvitationSelection).mockResolvedValue({
-      total: 3,
-      items: [
-        { id: "g1", version: "v1", has_other_children: false },
-        { id: "g2", version: "v2", has_other_children: false },
-        { id: "g9", version: "v9", has_other_children: true },
-      ],
-    });
+    stubThreeMatches();
     const { user } = renderInvitations();
     await tick("Ayesha Raza");
-    await user.click(screen.getByRole("checkbox", { name: "Select every parent on this page" }));
+    await user.click(screen.getByRole("checkbox", PAGE_BOX));
     await user.click(screen.getByRole("button", { name: "Select all 3" }));
     await user.click(await screen.findByRole("button", { name: "Invite 3 parents" }));
 
@@ -146,7 +154,7 @@ describe("choosing the parents to invite", () => {
 
     expect(send).toHaveBeenCalledTimes(1);
     reply.finish();
-    expect(await screen.findByText("Sending invitations: 40% done")).toBeInTheDocument();
+    expect(await screen.findByText(/^40% done/)).toBeInTheDocument();
   });
 
   it("sending again after a lost answer uses the same key", async () => {
@@ -165,5 +173,106 @@ describe("choosing the parents to invite", () => {
     expect(first).toBeTruthy();
     expect(second).toBe(first);
     expect(Services.jobs.fetchJob).toHaveBeenCalledWith("job-1");
+  });
+
+  it("the rows still shown for the last status cannot be ticked into the next one", async () => {
+    const reply = heldReply(numberedPage([OMAR]));
+    mocked(api.fetchInvitationPage).mockImplementation(({ state }) =>
+      state === "resend" ? reply.pending : Promise.resolve(numberedPage([AYESHA])),
+    );
+    const { user } = renderInvitations();
+    await tick("Ayesha Raza");
+    await user.click(screen.getByRole("tab", { name: "To send again (0)" }));
+    await user.click(await tick("Ayesha Raza"));
+    reply.finish();
+
+    expect(await tick("Omar Raza")).not.toBeChecked();
+    expect(screen.queryByRole("button", { name: /^Invite \d/ })).not.toBeInTheDocument();
+  });
+
+  it("searching clears the selection and counts what it finds", async () => {
+    const { user } = renderInvitations();
+    await user.click(await tick("Ayesha Raza"));
+    await user.type(screen.getByRole("textbox", { name: "Search parents" }), "omar");
+
+    await waitFor(() => {
+      expect(mocked(api.fetchInvitationSummary).mock.lastCall?.[0]).toMatchObject({
+        search: "omar",
+      });
+    });
+    await waitFor(() => {
+      expect(screen.queryByText("1 selected")).not.toBeInTheDocument();
+    });
+  });
+
+  it("unticking somebody while everyone is being selected is not undone", async () => {
+    stubThreeMatches();
+    const reply = heldReply(ALL_THREE);
+    mocked(api.fetchInvitationSelection).mockReturnValueOnce(reply.pending);
+    const { user } = renderInvitations();
+    await tick("Ayesha Raza");
+    await user.click(screen.getByRole("checkbox", PAGE_BOX));
+    await user.click(screen.getByRole("button", { name: "Select all 3" }));
+    await user.click(await tick("Omar Raza"));
+    reply.finish();
+
+    expect(await screen.findByRole("button", { name: "Invite 1 parent" })).toBeEnabled();
+    expect(await tick("Omar Raza")).not.toBeChecked();
+  });
+
+  it("select all leaves out a parent changed since they were ticked, and says so", async () => {
+    stubThreeMatches();
+    mocked(api.fetchInvitationSelection).mockResolvedValue({
+      ...ALL_THREE,
+      items: ALL_THREE.items.map((item) =>
+        item.id === "g2" ? { ...item, version: "v2-changed" } : item,
+      ),
+    });
+    const { user } = renderInvitations();
+    await tick("Ayesha Raza");
+    await user.click(screen.getByRole("checkbox", PAGE_BOX));
+    await user.click(screen.getByRole("button", { name: "Select all 3" }));
+
+    expect(await screen.findByText(/^1 parent changed after you ticked them/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Invite 2 parents" })).toBeEnabled();
+    expect(await tick("Omar Raza")).not.toBeChecked();
+  });
+
+  it("a failed select all keeps the ticks and says so", async () => {
+    stubThreeMatches();
+    mocked(api.fetchInvitationSelection).mockRejectedValue(new Error("offline"));
+    const { user } = renderInvitations();
+    await tick("Ayesha Raza");
+    await user.click(screen.getByRole("checkbox", PAGE_BOX));
+    await user.click(screen.getByRole("button", { name: "Select all 3" }));
+
+    await waitFor(() => {
+      expect(toast.error).toHaveBeenCalledTimes(1);
+    });
+    expect(screen.getByRole("button", { name: "Invite 2 parents" })).toBeEnabled();
+  });
+
+  it("more parents than one job takes cannot all be selected", async () => {
+    stubThreeMatches(5001);
+    const { user } = renderInvitations();
+    await tick("Ayesha Raza");
+    await user.click(screen.getByRole("checkbox", PAGE_BOX));
+
+    expect(screen.getByText(/5,000/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Select all/ })).not.toBeInTheDocument();
+  });
+
+  it("keeps the keyboard focus when a button goes away", async () => {
+    const { user } = renderInvitations();
+    await user.click(await tick("Ayesha Raza"));
+    await user.click(screen.getByRole("button", { name: "Clear selection" }));
+    expect(screen.getByRole("tabpanel")).toHaveFocus();
+
+    await user.click(await tick("Ayesha Raza"));
+    await user.click(screen.getByRole("button", { name: "Invite 1 parent" }));
+    await user.click(screen.getByRole("button", { name: "Send 1 invitation" }));
+    await waitFor(() => {
+      expect(screen.getByRole("group", { name: "Sending invitations" })).toHaveFocus();
+    });
   });
 });

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 
@@ -14,6 +14,8 @@ export interface SendInvitationsDialogProps {
   guardians: readonly ReviewedGuardian[];
   onClose: () => void;
   onStarted: (jobId: string) => void;
+  /** The button that opened this goes away with the selection it sent. */
+  onStartedFocus: () => void;
 }
 
 /** The last look before the emails go. Mounted only while open: one mount is one batch, sent under
@@ -22,11 +24,13 @@ export function SendInvitationsDialog({
   guardians,
   onClose,
   onStarted,
+  onStartedFocus,
 }: SendInvitationsDialogProps) {
   const t = useTranslations("students.invitations.confirm");
   const tPortal = useTranslations("students.portal.errors");
   const tErrors = useTranslations("errors");
   const returnFocus = useOpenerFocus();
+  const isStarted = useRef(false);
   const [batch] = useState(() => ({ guardians, key: crypto.randomUUID() }));
   const count = batch.guardians.length;
   const unseen = batch.guardians.filter((guardian) => guardian.has_other_children).length;
@@ -34,6 +38,7 @@ export function SendInvitationsDialog({
   const send = useMutation({
     mutationFn: () => Services.guardianInvitations.sendInvitations(batch.guardians, batch.key),
     onSuccess: ({ jobId }) => {
+      isStarted.current = true;
       onStarted(jobId);
     },
   });
@@ -58,7 +63,10 @@ export function SendInvitationsDialog({
         send.mutate();
       }}
       isPending={send.isPending}
-      onCloseFocus={returnFocus}
+      onCloseFocus={() => {
+        if (isStarted.current) onStartedFocus();
+        else returnFocus();
+      }}
       {...(send.isError ? { error: describe(send.error) } : {})}
     >
       {unseen > 0 && (

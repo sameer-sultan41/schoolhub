@@ -17,8 +17,8 @@ jest.mock("@schoolhub/api-client", () => {
   return {
     ...actual,
     createApiClient: jest.fn((_config: ApiClientConfig) => ({
-      get: mockGet,
-      post: mockPost,
+      get: (...args: unknown[]): unknown => mockGet(...args),
+      post: (...args: unknown[]): unknown => mockPost(...args),
       put: jest.fn(),
       patch: jest.fn(),
       delete: jest.fn(),

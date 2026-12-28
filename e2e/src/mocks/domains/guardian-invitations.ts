@@ -34,12 +34,14 @@ export interface GuardianInvitationsOptions {
   rows: GuardianInvitation[];
   /** The same guardians as `guardiansModule` serves: an email saved there makes a row ready. */
   guardians?: Guardian[];
+  /** Guardians the job leaves out, so they stay as they are. */
+  skipped?: string[];
   onSend?: (body: unknown, idempotencyKey: string | undefined) => void;
 }
 
 /**
  * `/guardian-invitations` (ADR-0073): the review list, its counts, a selection of everything the
- * filters match, and the send, which marks its rows invited and names a job for `jobsModule`.
+ * filters match, and the send, which marks its rows invited, less `skipped`, and names a job for `jobsModule`.
  */
 export function guardianInvitationsModule(options: GuardianInvitationsOptions): MockModule {
   return (api) => {
@@ -76,11 +78,14 @@ export function guardianInvitationsModule(options: GuardianInvitationsOptions): 
       });
     });
 
-    api.get("/guardian-invitations/summary", () => {
+    api.get("/guardian-invitations/summary", (request) => {
       refresh();
-      const inState = (state: InvitationState) => rows.filter((row) => row.state === state).length;
+      const params = new URLSearchParams({ search: request.searchParams.get("search") ?? "" });
+      const counted = matching(params);
+      const inState = (state: InvitationState) =>
+        counted.filter((row) => row.state === state).length;
       const having = (problem: InvitationProblem) =>
-        rows.filter((row) => row.problem === problem).length;
+        counted.filter((row) => row.problem === problem).length;
       const summary: ApiSchemas["InvitationSummary"] = {
         states: {
           ready: inState("ready"),
@@ -114,7 +119,8 @@ export function guardianInvitationsModule(options: GuardianInvitationsOptions): 
       options.onSend?.(body, request.headers["idempotency-key"]);
       for (const { id } of body.guardians) {
         const row = rows.find((candidate) => candidate.id === id);
-        if (row) Object.assign(row, { state: "invited", portal_status: "invited" });
+        if (row && !options.skipped?.includes(id))
+          Object.assign(row, { state: "invited", portal_status: "invited" });
       }
       return ok({ job_id: PORTAL_INVITATIONS_JOB_ID, status: "queued" }, { status: 202 });
     });

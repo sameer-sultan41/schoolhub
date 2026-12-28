@@ -16,6 +16,8 @@ export interface InvitationSelectionBarProps {
   onInvite: () => void;
   /** Another batch is still being sent. */
   isBusy: boolean;
+  /** Changed since they were ticked, so "select all" left them out. */
+  leftOut: number;
 }
 
 export function InvitationSelectionBar({
@@ -26,6 +28,7 @@ export function InvitationSelectionBar({
   onClear,
   onInvite,
   isBusy,
+  leftOut,
 }: InvitationSelectionBarProps) {
   const t = useTranslations("students.invitations.selection");
   const isTooMany = selectable !== null && selectable > MAX_GUARDIANS_PER_SEND;
@@ -50,6 +53,11 @@ export function InvitationSelectionBar({
       {isTooMany && (
         <p className="basis-full text-sm text-muted-foreground">
           {t("tooMany", { max: MAX_GUARDIANS_PER_SEND })}
+        </p>
+      )}
+      {leftOut > 0 && (
+        <p role="status" className="basis-full text-sm text-muted-foreground">
+          {t("changed", { count: leftOut })}
         </p>
       )}
       {isBusy && <p className="basis-full text-sm text-muted-foreground">{t("busy")}</p>}

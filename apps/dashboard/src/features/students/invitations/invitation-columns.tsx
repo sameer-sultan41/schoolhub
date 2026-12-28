@@ -18,12 +18,14 @@ import { ChildrenCell, InvitationRowAction, InvitationStatusCell } from "./invit
 export interface InvitationColumnsOptions {
   canEdit: boolean;
   onEdit: (id: string) => void;
+  onOpenStudent: (id: string) => void;
 }
 
 /** The review list's columns; the sortable id is the key of `GUARDIAN_INVITATIONS_SORT_FIELD`. */
 export function useInvitationColumns({
   canEdit,
   onEdit,
+  onOpenStudent,
 }: InvitationColumnsOptions): ColumnDef<GuardianInvitationRow>[] {
   const t = useTranslations("students.invitations");
 
@@ -109,10 +111,15 @@ export function useInvitationColumns({
         enableSorting: false,
         enableHiding: false,
         cell: ({ row }) => (
-          <InvitationRowAction guardian={row.original} canEdit={canEdit} onEdit={onEdit} />
+          <InvitationRowAction
+            guardian={row.original}
+            canEdit={canEdit}
+            onEdit={onEdit}
+            onOpenStudent={onOpenStudent}
+          />
         ),
         meta: { skeleton: <Skeleton className="h-8 w-16" /> },
       },
     ];
-  }, [t, canEdit, onEdit]);
+  }, [t, canEdit, onEdit, onOpenStudent]);
 }

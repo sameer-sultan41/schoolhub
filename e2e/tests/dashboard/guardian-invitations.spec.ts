@@ -90,7 +90,12 @@ test.describe("parent invitations", () => {
     guardianInvitationsPage: invitations,
   }) => {
     const sent: { body: unknown; key: string | undefined }[] = [];
-    mockApi.use(...invitationsApi({ onSend: (body, key) => sent.push({ body, key }) }));
+    mockApi.use(
+      ...invitationsApi({
+        skipped: ["guardian-2"],
+        onSend: (body, key) => sent.push({ body, key }),
+      }),
+    );
     await page.goto("/students");
     await page.getByRole("link", { name: "Parent invitations", exact: true }).click();
     await expect(invitations.tab("Ready to invite", 2)).toHaveAttribute("aria-selected", "true");
@@ -107,7 +112,8 @@ test.describe("parent invitations", () => {
     await expect(page.getByRole("list", { name: "Not invited" })).toHaveText(
       "1 whose details changed after you checked them. Check them again.",
     );
-    await expect(invitations.tab("Invited", 2)).toBeVisible();
+    await expect(invitations.tab("Invited", 1)).toBeVisible();
+    await expect(invitations.tab("Ready to invite", 1)).toBeVisible();
     expect(sent).toHaveLength(1);
     expect(sent[0]?.key).toBeTruthy();
     expect(sent[0]?.body).toEqual({
@@ -132,7 +138,10 @@ test.describe("parent invitations", () => {
     await expect(invitations.guardianForm).toBeHidden();
     await invitations.tab("Ready to invite", 3).click();
     await expect(invitations.row("Sana Raza")).toContainText("sana.raza@example.test");
-    await expect(page.getByRole("checkbox", { name: "Select Sana Raza" })).toBeEnabled();
+    await page.getByRole("checkbox", { name: "Select Sana Raza" }).click();
+    await page.getByRole("button", { name: "Invite 1 parent", exact: true }).click();
+    await invitations.confirmation.getByRole("button", { name: "Send 1 invitation" }).click();
+    await expect(invitations.tab("Invited", 1)).toBeVisible();
   });
 
   test("it fits a phone, in Urdu and right to left", async ({

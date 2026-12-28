@@ -216,7 +216,7 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md).
 - `POST /api/v1/student-exports/{job_id}:download` (`students.student.export`) · `POST /api/v1/id-card-batches/{job_id}:download` (`students.id-card.generate`) — a signed link to the finished file, for the person who started the job ([ADR-0060](../decisions/0060-file-purposes-closed-by-default.md)). No student file is served by `/files`, and a document can be attached only by the person who uploaded its file.
 - `POST /api/v1/guardians/{id}:invite` (no body; the guardian's email on file, a 400 on `email` when there is none) · `POST /api/v1/students/{id}:invite` (`{email}` required: a student has no email column) — under `students.portal-account.invite`, `Idempotency-Key` supported, `{data: {portal_status}}` back. 409 `portal_disabled` (`module.parent_portal` off), `email_in_use`, `already_active` or `not_eligible`. Students and guardians carry a read-only `portal_status` (`none`, `invited`, `expired`, `send_failed`, `active`, `inactive`) and a read-only `user_id` ([ADR-0033](../decisions/0033-account-invitations-and-auth-email.md)).
 
-- `GET /api/v1/guardian-invitations` — the review list before a bulk invitation: each guardian's email, the children you can see (each with `has_portal_access`), `state` (`ready`, `resend`, `problem`, `invited`, `active`, `inactive`), `problem` (`no_email`, `not_eligible`, `email_in_use`, `email_shared`) and an opaque `version` of what was reviewed. Filters: `state`, `problem`, `campus_id`, `class_id`, `section_id`, `search`. `GET …/summary` takes the same filters except `state` and `problem`, and counts each of those; `GET …/selection` returns `{items: [{id, version}], total}` for every match that can be invited, at most 5,000 (422 above). All need `students.portal-account.invite`, and show only guardians and children within the scope of that key and of `students.guardian.view`.
+- `GET /api/v1/guardian-invitations` — the review list before a bulk invitation: each guardian's email, the children you can see (each with `has_portal_access`), `state` (`ready`, `resend`, `problem`, `invited`, `active`, `inactive`), `problem` (`no_email`, `not_eligible`, `email_in_use`, `email_shared`) and an opaque `version` of what was reviewed. Filters: `state`, `problem`, `campus_id`, `class_id`, `section_id`, `search`. `GET …/summary` takes the same filters except `state` and `problem`, and counts each of those; `GET …/selection` returns `{items: [{id, version, has_other_children}], total}` for every match that can be invited, at most 5,000 (422 above). All need `students.portal-account.invite`, and show only guardians and children within the scope of that key and of `students.guardian.view`.
 - `POST /api/v1/guardian-invitations:bulk-send` — `{guardians: [{id, version}]}` from the review list, 1 to 5,000, with an `Idempotency-Key`. 202 and a job; 409 `portal_disabled` before one exists. Each guardian is checked again and committed alone ([ADR-0073](../decisions/0073-bulk-portal-invitations.md)). The result has `total`, `invited`, `skipped`, `failed`, `not_attempted`, `reasons` (a count per code) and at most 500 `rows` (`guardian_id`, `code`). Codes: the four problems, `changed`, `already_invited`, `already_active`, `inactive`, `not_found`, `not_delivered`, `failed`. The job stops if the sender loses access, a module is turned off or the email queue is down.
 
 ## 17. Integration Requirements
@@ -433,15 +433,16 @@ from a finished student import.
   checkbox. The ticks last across pages, and **Select all** takes everyone the filters match, up to
   5,000. Changing a filter clears them.
 - **What is sent is what was checked.** Each tick keeps the row's `version`. A guardian who was
-  edited, or whose row changed on a reload, loses the tick. One who changes later than that is
-  skipped by the job and reported.
+  edited, or whose row is seen to have changed, loses the tick, and **Select all** leaves them out
+  and says so. The job checks each version again, and reports the ones it skips.
 - **The confirmation** says that each parent will see their children's records, and how many of them
   also have a child the sender cannot open (`has_other_children` in `/selection`).
 - **Fixing a row:** **Edit** opens the guardian's own form, for holders of
   `students.guardian.update`. A principal does not hold it, so the row says to ask a school admin.
-  A guardian whose child has no portal access links to the child instead.
+  A guardian whose child has no portal access opens the child's record instead.
 - **The result** counts the invited and gives a reason for each group left out. It survives a
-  reload in the same tab. A job unfinished after an hour is shown as stopped and can be dismissed.
+  reload in the same tab. After an hour without an end, the card says it can't tell whether the job
+  is still going, and can be dismissed.
 
 Mocked Playwright coverage is `e2e/tests/dashboard/guardian-invitations.spec.ts`. The live journey
 is `e2e/tests/live/portal-invitations-journey.spec.ts`.
