@@ -2822,9 +2822,11 @@ or subject)."` in English, with no plural form, so a count of one is ungrammatic
   all three providers, so the upload dialog does not name a provider-specific layout; it hints
   "a CSV file from the provider". A real per-provider layout replaces one registration line
   server-side and the hint here.
-- **Vouchers are issued only from an invoice.** The Vouchers tab lists, downloads and voids; Issue
-  needs its invoice (`POST /fee-invoices/{id}/vouchers`), so it lives on the invoice page. A bulk
-  issue per class or defaulters list is not built.
+- **A voucher run has no thermal layout and is one period and one provider at a time.** The A4 PDF
+  suits a period's printing; a single voucher still prints at 80 mm. A run over 500 invoices is
+  split by class or section by hand. The section list does not name the campus, so a class with a
+  section "A" at two campuses shows "A" twice. When the download itself fails, the result has no
+  "Download again": printing the period again gives the same vouchers.
 - **An expense's receipt attachment has no screen.** `Expense.receipt_file` is on the wire, but
   the Expenses form takes no file: attaching one needs a `/files` upload with the purpose
   `fees.expense-receipt` wired into the form (and a download link on the row), as the student documents do. Expenses are recorded
@@ -2908,6 +2910,7 @@ or subject)."` in English, with no plural form, so a count of one is ungrammatic
   payment and refund lines with `.date()`. Before 05:00 in Karachi both fall on the day before, so
   income and expense and the trial balance can put a payment in another day, or month, than the
   collection report does. Posted entries are never edited, so the follow-up can only correct new ones.
+  A voucher's last day, the nightly expiry and a voucher run read the same UTC date; move all three together.
 - **The generate dialog has its own job hook.** `use-generate-invoices.ts` exists because
   `features/exams/use-exam-job.ts` keeps one idempotency key across form edits; a generic `hooks/`
   job-start hook would serve both.

@@ -18797,6 +18797,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/voucher-run-periods": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the billing periods that still have invoices to collect
+         * @description `GET /voucher-run-periods`: each label, and how many invoices of it the caller can
+         *     issue a voucher for.
+         */
+        get: operations["voucher_run_periods_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/voucher-runs/{id}:download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get a signed link to the file of your own finished job
+         * @description `POST /voucher-runs/{job_id}:download`.
+         */
+        post: operations["voucher_runs_:download_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/vouchers": {
         parameters: {
             query?: never;
@@ -18871,6 +18912,27 @@ export interface paths {
         put?: never;
         /** @description `POST /vouchers/{id}:void` — §7.2's correction, which is never an edit. */
         post: operations["vouchers_:void_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/vouchers:issue-run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Issue and print the bank vouchers of one billing period
+         * @description ⚿ `POST /vouchers:issue-run`: 202 + job. The job reads the invoices again with the
+         *     requester's access at that time.
+         */
+        post: operations["vouchers:issue_run_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -23949,6 +24011,18 @@ export interface components {
         IssueVoucher: {
             provider: components["schemas"]["VoucherProviderEnum"];
             validity_days?: number;
+        };
+        /** @description `POST /vouchers:issue-run`. Provider and validity are the single issue's own fields. */
+        IssueVoucherRun: {
+            provider: components["schemas"]["VoucherProviderEnum"];
+            validity_days?: number;
+            /** Format: uuid */
+            academic_session_id: string;
+            period_label: string;
+            /** Format: uuid */
+            class_id?: string;
+            /** Format: uuid */
+            section_id?: string;
         };
         /**
          * @description One registry row, for staff. The queryset joins its document and academic session.
@@ -35130,6 +35204,10 @@ export interface components {
          * @enum {string}
          */
         VoucherProviderEnum: "bank_branch" | "easypaisa" | "jazzcash";
+        VoucherRunPeriod: {
+            period_label: string;
+            invoice_count: number;
+        };
         /**
          * @description * `issued` - Issued
          *     * `paid` - Paid
@@ -61505,6 +61583,55 @@ export interface operations {
             };
         };
     };
+    voucher_run_periods_list: {
+        parameters: {
+            query: {
+                academic_session_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoucherRunPeriod"][];
+                };
+            };
+        };
+    };
+    "voucher_runs_:download_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttachmentDownload"];
+                };
+            };
+            /** @description conflict: the job has not succeeded. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     vouchers_list: {
         parameters: {
             query?: {
@@ -61608,6 +61735,32 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["FeeVoucher"];
                 };
+            };
+        };
+    };
+    "vouchers:issue_run_create": {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IssueVoucherRun"];
+                "application/x-www-form-urlencoded": components["schemas"]["IssueVoucherRun"];
+                "multipart/form-data": components["schemas"]["IssueVoucherRun"];
+            };
+        };
+        responses: {
+            /** @description A job resource; poll GET /jobs/{id}. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

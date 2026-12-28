@@ -195,6 +195,9 @@ describe("Services", () => {
     expect(typeof Services.vouchers.downloadVoucher).toBe("function");
     expect(typeof Services.vouchers.issueVoucher).toBe("function");
     expect(typeof Services.vouchers.voidVoucher).toBe("function");
+    expect(typeof Services.vouchers.issueVoucherRun).toBe("function");
+    expect(typeof Services.vouchers.fetchVoucherRunPeriods).toBe("function");
+    expect(typeof Services.vouchers.fetchVoucherRunDownloadUrl).toBe("function");
     expect(typeof Services.expenseCategories.listExpenseCategories).toBe("function");
     expect(typeof Services.expenseCategories.deleteExpenseCategory).toBe("function");
     expect(typeof Services.ledgerEntries.listLedgerEntries).toBe("function");

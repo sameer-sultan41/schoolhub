@@ -37795,6 +37795,58 @@ paths:
               schema:
                 $ref: '#/components/schemas/VoucherCollectionImport'
           description: ''
+  /api/v1/voucher-run-periods:
+    get:
+      operationId: voucher_run_periods_list
+      description: |-
+        `GET /voucher-run-periods`: each label, and how many invoices of it the caller can
+        issue a voucher for.
+      summary: List the billing periods that still have invoices to collect
+      parameters:
+      - in: query
+        name: academic_session_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - voucher-run-periods
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/VoucherRunPeriod'
+          description: ''
+  /api/v1/voucher-runs/{id}:download:
+    post:
+      operationId: voucher_runs_:download_create
+      description: '`POST /voucher-runs/{job_id}:download`.'
+      summary: Get a signed link to the file of your own finished job
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - voucher-runs
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttachmentDownload'
+          description: ''
+        '409':
+          description: 'conflict: the job has not succeeded.'
   /api/v1/vouchers:
     get:
       operationId: vouchers_list
@@ -37956,6 +38008,38 @@ paths:
               schema:
                 $ref: '#/components/schemas/FeeVoucher'
           description: ''
+  /api/v1/vouchers:issue-run:
+    post:
+      operationId: vouchers:issue_run_create
+      description: |-
+        ⚿ `POST /vouchers:issue-run`: 202 + job. The job reads the invoices again with the
+        requester's access at that time.
+      summary: Issue and print the bank vouchers of one billing period
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+        required: true
+      tags:
+      - vouchers:issue-run
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IssueVoucherRun'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/IssueVoucherRun'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/IssueVoucherRun'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '202':
+          description: A job resource; poll GET /jobs/{id}.
   /api/v1/website-pages:
     get:
       operationId: website_pages_list
@@ -48795,6 +48879,33 @@ components:
           maximum: 365
           minimum: 1
       required:
+      - provider
+    IssueVoucherRun:
+      type: object
+      description: '`POST /vouchers:issue-run`. Provider and validity are the single
+        issue''s own fields.'
+      properties:
+        provider:
+          $ref: '#/components/schemas/VoucherProviderEnum'
+        validity_days:
+          type: integer
+          maximum: 365
+          minimum: 1
+        academic_session_id:
+          type: string
+          format: uuid
+        period_label:
+          type: string
+          maxLength: 40
+        class_id:
+          type: string
+          format: uuid
+        section_id:
+          type: string
+          format: uuid
+      required:
+      - academic_session_id
+      - period_label
       - provider
     IssuedCertificate:
       type: object
@@ -73061,6 +73172,16 @@ components:
         * `bank_branch` - Bank branch
         * `easypaisa` - Easypaisa
         * `jazzcash` - JazzCash
+    VoucherRunPeriod:
+      type: object
+      properties:
+        period_label:
+          type: string
+        invoice_count:
+          type: integer
+      required:
+      - invoice_count
+      - period_label
     VoucherStatusEnum:
       enum:
       - issued

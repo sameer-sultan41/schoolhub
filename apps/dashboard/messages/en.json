@@ -6396,7 +6396,7 @@
           "pagination": "Vouchers pages",
           "loadError": "The vouchers could not be loaded.",
           "emptyTitle": "No vouchers yet",
-          "emptyDescription": "Issue a voucher from an invoice to give a family a bank slip."
+          "emptyDescription": "Print a period's vouchers here, or issue one from an invoice."
         },
         "columns": {
           "consumer": "Consumer number",
@@ -6421,6 +6421,51 @@
           "reason": "Reason",
           "submit": "Void voucher",
           "done": "Voucher {number} voided."
+        },
+        "run": {
+          "action": "Print vouchers",
+          "title": "Print vouchers",
+          "intro": "Issues a bank voucher for every invoice of one period that still has a balance, and prints them in one PDF. A family's open voucher for the same amount is printed again.",
+          "period": "Billing period",
+          "choosePeriod": "Choose a period",
+          "periodOption": "{label} ({count, plural, one {# invoice} other {# invoices}})",
+          "noPeriods": "No invoice in this session has a balance to collect.",
+          "periodsLoadError": "The billing periods could not be loaded. Close this and try again.",
+          "class": "Class",
+          "allClasses": "All classes",
+          "section": "Section",
+          "allSections": "All sections",
+          "validityHint": "Leave it blank for the school's usual number of days. A voucher printed again keeps its own last day.",
+          "submit": "Print vouchers",
+          "starting": "Starting",
+          "tooMany": "This covers {count, plural, one {# invoice} other {# invoices}}, and one run prints at most {limit}. Choose a class or a section.",
+          "running": "Printing vouchers, {progress}% done",
+          "mayClose": "You can close this and use the other tabs. The PDF downloads when it is ready.",
+          "stalled": "This is taking longer than expected. The vouchers may still be printing on the server.",
+          "pollFailed": "We couldn't check this run. Reload the vouchers to see what was issued.",
+          "resume": "Check again",
+          "showProgress": "Printing, {progress}%",
+          "showResult": "Last print result",
+          "ready": "{count, plural, one {# voucher is ready to print.} other {# vouchers are ready to print.}}",
+          "downloadFailed": "The PDF could not be downloaded. Print the period again to get it.",
+          "failed": "The vouchers could not be printed. Try again.",
+          "stopped": "This stopped before the PDF was made. The vouchers already issued are kept: print the period again to get them all.",
+          "nothingPrinted": "There was no voucher to print.",
+          "issued": "{count, plural, one {# new voucher issued} other {# new vouchers issued}}",
+          "reprinted": "{count, plural, one {# open voucher printed again} other {# open vouchers printed again}}",
+          "skipped": "{count, plural, one {# invoice skipped} other {# invoices skipped}}",
+          "skippedTitle": "Skipped invoices",
+          "openVoucher": "Voucher {number}.",
+          "more": "{count, plural, one {and # more} other {and # more}}",
+          "done": "Done",
+          "another": "Print another period",
+          "reasons": {
+            "open_for_another_amount": "The family holds an open voucher for another amount. Void it, then run this again.",
+            "settled": "It was paid in the meantime.",
+            "canceled": "It was canceled in the meantime.",
+            "closed_before_printing": "Its voucher was paid or voided, or its balance changed, before printing.",
+            "could_not_issue": "No voucher could be issued. Issue one from the invoice."
+          }
         }
       },
       "refunds": {

@@ -31,6 +31,15 @@ VOUCHER = registry.register(
     module_gated=True,
 )
 
+# One file per run: every voucher of a billing period, a page each (ADR-0086).
+VOUCHER_RUN = registry.register(
+    "fees.voucher-run",
+    "The printed bank vouchers of one billing period (§7.2).",
+    mime_types={"application/pdf"},
+    max_size_bytes=25 * MEGABYTE,
+    module_gated=True,
+)
+
 REPORT_EXPORT = registry.register(
     "fees.report-export",
     "A generated financial report export (§13).",

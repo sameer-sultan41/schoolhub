@@ -754,6 +754,7 @@ CELERY_TASK_ROUTES = {
     "apps.fees_finance.tasks.send_fee_reminders": {"queue": "bulk"},
     "apps.fees_finance.tasks.import_settlement_file_task": {"queue": "bulk"},
     "apps.fees_finance.tasks.render_receipt_task": {"queue": "bulk"},
+    "apps.fees_finance.tasks.print_voucher_run_task": {"queue": "bulk"},
     "apps.fees_finance.tasks.expire_fee_vouchers": {"queue": "bulk"},
     "apps.fees_finance.tasks.export_finance_report_task": {"queue": "bulk"},
     "apps.fees_finance.tasks.expire_pending_online_payments": {"queue": "bulk"},

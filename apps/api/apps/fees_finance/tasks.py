@@ -55,6 +55,11 @@ OUTSTANDING_STATUSES = (
     InvoiceStatus.OVERDUE,
 )
 
+#: One voucher run: 500 issues and a render that took 10 seconds on its own, with room for a
+#: worker sharing one CPU between four jobs. The soft limit leaves a minute to record the end.
+VOUCHER_RUN_TIME_LIMIT_SECONDS = 600
+VOUCHER_RUN_SOFT_TIME_LIMIT_SECONDS = VOUCHER_RUN_TIME_LIMIT_SECONDS - 60
+
 
 @shared_task(base=TenantAwareTask, bind=True)
 def generate_invoices_task(self, *, tenant_id: str, job_id: str, actor_id: str) -> None:
@@ -364,6 +369,22 @@ def import_settlement_file_task(self, *, tenant_id: str, job_id: str, actor_id: 
                 status=ImportStatus.FAILED
             )
         mark_failed(job=job, error=str(exc))
+
+
+@shared_task(
+    base=TenantAwareTask,
+    bind=True,
+    time_limit=VOUCHER_RUN_TIME_LIMIT_SECONDS,
+    soft_time_limit=VOUCHER_RUN_SOFT_TIME_LIMIT_SECONDS,
+)
+def print_voucher_run_task(self, *, tenant_id: str, job_id: str, actor_id: str) -> None:
+    """`POST /vouchers:issue-run`'s worker (`voucher_runs.run_job`), once per job."""
+    from apps.fees_finance.voucher_runs import run_job
+    from core.jobs.services import claim_queued_job
+
+    job = claim_queued_job(tenant_id=uuid.UUID(tenant_id), job_id=job_id)
+    if job is not None:
+        run_job(job, actor_id=uuid.UUID(actor_id))
 
 
 @shared_task(base=TenantAwareTask)
