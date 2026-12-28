@@ -21,6 +21,7 @@ from apps.school_organization.tests.factories import (
 )
 from apps.student_management.models import Student
 from apps.student_management.tests.factories import StudentFactory, enable_feature
+from apps.student_management.tests.portal_helpers import enrolled_student, linked_guardian
 from core.files.tests.factories import FileFactory
 from core.rbac.registry import registry
 from core.tenancy.context import tenant_context
@@ -79,6 +80,20 @@ class CrossTenantAccessTests(APITestCase):
         returned = {row["id"] for row in response.json()["data"]}
         self.assertEqual(returned, {str(self.own["students"].pk)})
         self.assertNotIn(str(self.foreign["students"].pk), returned)
+
+    def test_guardian_invitations_never_include_another_tenants_guardian(self) -> None:
+        for tenant, structure in ((self.tenant_a, self.own), (self.tenant_b, self.foreign)):
+            with tenant_context(tenant.id):
+                student = enrolled_student(tenant, structure["_campus"])
+                linked_guardian(tenant, student, email=f"{tenant.pk}@example.test")
+
+        rows = self.client.get("/api/v1/guardian-invitations").json()["data"]
+        summary = self.client.get("/api/v1/guardian-invitations/summary").json()["data"]
+        selection = self.client.get("/api/v1/guardian-invitations/selection").json()["data"]
+
+        self.assertEqual([row["email"] for row in rows], [f"{self.tenant_a.pk}@example.test"])
+        self.assertEqual(sum(summary["states"].values()), 1)
+        self.assertEqual([item["id"] for item in selection["items"]], [rows[0]["id"]])
 
     def test_the_same_routes_succeed_for_the_callers_own_records(self) -> None:
         """Positive control: the 404s above are isolation, not a broken route table."""

@@ -168,7 +168,7 @@ class QuotaRefusalTests(QuotaTestCase):
                 tenant=self.tenant, school_class=school_class, campus=self.campus
             )
         on_plan(self.tenant, students=1)
-        grant(self.user, "students.enrollment.enroll")
+        grant(self.user, "students.enrollment.enroll", "students.student.view")
 
         response = self.client.post(
             f"/api/v1/students/{graduate.pk}:enroll",
