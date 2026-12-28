@@ -1,9 +1,12 @@
 import { screen } from "@testing-library/react";
+import { NextIntlClientProvider } from "next-intl";
+import en from "../../../../../../messages/en.json";
+import ur from "../../../../../../messages/ur.json";
 import { renderWithProviders } from "@/test-utils";
 import { Services } from "@/services";
 import { effectiveSlotRecord } from "@/services/modules/timetable-slots/__tests__/timetable-slots-fixtures";
 import { TeamMeeting } from "../team-meeting";
-import { SERVER_ERROR_TEXT, serverError } from "./dashboard-test-support";
+import { fieldRefusal, SERVER_ERROR_TEXT, serverError } from "./dashboard-test-support";
 
 jest.mock("@/services", () => ({
   Services: { timetableSlots: { fetchMyTimetable: jest.fn() } },
@@ -16,6 +19,11 @@ const mockFetchMyTimetable = Services.timetableSlots.fetchMyTimetable as jest.Mo
 /** Wednesday 2026-09-09, 10:20 local. `day_of_week` is Monday-based, so Wednesday is 2. */
 const WEDNESDAY_MID_MORNING = new Date(2026, 8, 9, 10, 20);
 const WEDNESDAY = 2;
+
+/** `_resolve_session` in `apps/api/apps/timetable/slots/viewset.py`. */
+const NO_SESSION_ISSUE = "This school has no current academic session; name one explicitly.";
+const noSessionRefusal = () =>
+  fieldRefusal("domain_rule_violation", 422, "academic_session_id", NO_SESSION_ISSUE);
 
 describe("TeamMeeting", () => {
   beforeEach(() => {
@@ -134,5 +142,35 @@ describe("TeamMeeting", () => {
 
     expect(await screen.findByText(SERVER_ERROR_TEXT)).toBeInTheDocument();
     expect(screen.queryByText("No more classes today")).not.toBeInTheDocument();
+  });
+
+  it.each([
+    { locale: "en", messages: en },
+    { locale: "ur", messages: ur },
+  ])("says in $locale that the school has no current session", async ({ locale, messages }) => {
+    mockFetchMyTimetable.mockRejectedValue(noSessionRefusal());
+
+    renderWithProviders(
+      <NextIntlClientProvider locale={locale} messages={messages}>
+        <TeamMeeting />
+      </NextIntlClientProvider>,
+    );
+
+    expect(
+      await screen.findByText(messages.dashboard.teacherLoad.noSessionTitle),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(NO_SESSION_ISSUE)).not.toBeInTheDocument();
+  });
+
+  it("keeps the reason of a refusal about anything else", async () => {
+    const issue = "This date is outside the session.";
+    mockFetchMyTimetable.mockRejectedValue(
+      fieldRefusal("domain_rule_violation", 422, "date", issue),
+    );
+
+    renderWithProviders(<TeamMeeting />);
+
+    expect(await screen.findByText(issue)).toBeInTheDocument();
+    expect(screen.queryByText(en.dashboard.teacherLoad.noSessionTitle)).not.toBeInTheDocument();
   });
 });

@@ -7,6 +7,7 @@ import { useTranslations } from "next-intl";
 
 import { Card, CardContent, Skeleton } from "@schoolhub/ui";
 
+import { isNoCurrentSession } from "@/lib/is-no-current-session";
 import { queryKeys } from "@/lib/query-client";
 import { Services } from "@/services";
 import { QueryErrorMessage } from "@/app/(app)/shell/dashboard/query-error-message";
@@ -55,6 +56,7 @@ function useNow(intervalMs: number): Date {
 
 export function TeamMeeting() {
   const t = useTranslations("dashboard.nextClass");
+  const tLoad = useTranslations("dashboard.teacherLoad");
   const tFields = useTranslations("timetable.fields");
   const now = useNow(60_000);
   const date = useMemo(() => toIsoDate(now), [now]);
@@ -79,7 +81,11 @@ export function TeamMeeting() {
   if (isError) {
     return (
       <Card className="h-full">
-        <QueryErrorMessage error={error} />
+        {isNoCurrentSession(error) ? (
+          <p className="p-5 text-sm text-muted-foreground">{tLoad("noSessionTitle")}</p>
+        ) : (
+          <QueryErrorMessage error={error} />
+        )}
       </Card>
     );
   }

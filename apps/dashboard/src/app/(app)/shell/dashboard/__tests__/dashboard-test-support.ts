@@ -11,4 +11,15 @@ export function serverError(): ApiError {
   });
 }
 
+/** A refusal that names one field. The API repeats a lone detail as the message. */
+export function fieldRefusal(code: string, status: number, field: string, issue: string): ApiError {
+  return new ApiError({
+    code,
+    message: issue,
+    status,
+    url: "https://api.test.invalid/api/v1/any",
+    details: [{ field, issue }],
+  });
+}
+
 export const SERVER_ERROR_TEXT = en.errors.server_error;
