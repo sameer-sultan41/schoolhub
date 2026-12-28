@@ -58,6 +58,8 @@ async function showIn(page: Page, locale: "en" | "ur"): Promise<void> {
  */
 export async function shot(page: Page, name: string): Promise<void> {
   if (!env.CAPTURE_GUIDE) return;
+  // Off the last thing clicked, which stays highlighted, and which mirrors away under Urdu.
+  await page.mouse.move(0, 0);
   await save(page, "en", name);
   await showIn(page, "ur");
   await save(page, "ur", name);
