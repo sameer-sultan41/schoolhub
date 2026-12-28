@@ -25,6 +25,7 @@ from django.db.models import (
     Exists,
     F,
     OuterRef,
+    Q,
     QuerySet,
     Subquery,
     TextChoices,
@@ -99,20 +100,29 @@ def student_is_eligible(student: Student) -> bool:
     )
 
 
-def guardian_is_eligible(guardian: Guardian) -> bool:
-    if guardian.deleted_at is not None:
-        return False
-    return (
-        StudentGuardian.objects.alive()
-        .filter(
-            guardian_id=guardian.pk,
-            has_portal_access=True,
-            student__deleted_at__isnull=True,
-            student__status=StudentStatus.ACTIVE,
-        )
-        .filter(_has_active_enrollment("student_id"))
-        .exists()
+def portal_links() -> QuerySet[StudentGuardian]:
+    """The links whose child a guardian's account opens (`Student.filter_owned_by_user`).
+
+    A child who has left is included: eligibility needs one enrolled child, and the account
+    then reads every child linked with portal access.
+    """
+    return StudentGuardian.objects.alive().filter(
+        has_portal_access=True, student__deleted_at__isnull=True
     )
+
+
+def eligible_guardians() -> QuerySet[Guardian]:
+    """Guardians who may hold a portal account: one enrolled child with portal access."""
+    enrolled = (
+        portal_links()
+        .filter(guardian_id=OuterRef("pk"), student__status=StudentStatus.ACTIVE)
+        .filter(_has_active_enrollment("student_id"))
+    )
+    return Guardian.objects.alive().filter(Exists(enrolled))
+
+
+def guardian_is_eligible(guardian: Guardian) -> bool:
+    return eligible_guardians().filter(pk=guardian.pk).exists()
 
 
 def guardian_invitation_eligible(user: User) -> bool:
@@ -232,27 +242,40 @@ def _invite(
     return user
 
 
-def is_portal_account(user_id: uuid.UUID, *, kind: str) -> bool:
-    """Whether ``user_id`` is purely a ``kind`` portal login, safe to invite or deactivate.
+def holds_other_identity(user_ref: str, *, kind: str) -> Q:
+    """Whether the account at ``user_ref`` is more than a ``kind`` portal login.
 
-    Not if it is linked to a staff row or to a person of the other kind, or holds any role
-    that is not a restricted principal. Since ``user_id`` became read-only this only
-    guards rows linked before that, or by hand; deactivating or adding a role to such an account
-    would act on someone else's login.
+    It is linked to a staff row or to a person of the other kind, or holds a role that is
+    not a restricted principal.
     """
     from apps.staff_management.models import Staff
 
     other: type[Guardian] | type[Student] = Student if kind == InvitationKind.GUARDIAN else Guardian
-    return not (
-        Staff.objects.alive().filter(user_id=user_id).exists()
-        or other.objects.alive().filter(user_id=user_id).exists()
-        or UserRole.objects.filter(
-            user_id=user_id,
-            deleted_at__isnull=True,
-            role__deleted_at__isnull=True,
-            role__is_restricted_principal=False,
-        ).exists()
+    user = OuterRef(user_ref)
+    return (
+        Q(Exists(Staff.objects.alive().filter(user_id=user)))
+        | Q(Exists(other.objects.alive().filter(user_id=user)))
+        | Q(
+            Exists(
+                UserRole.objects.filter(
+                    user_id=user,
+                    deleted_at__isnull=True,
+                    role__deleted_at__isnull=True,
+                    role__is_restricted_principal=False,
+                )
+            )
+        )
     )
+
+
+def is_portal_account(user_id: uuid.UUID, *, kind: str) -> bool:
+    """Whether ``user_id`` is purely a ``kind`` portal login, safe to invite or deactivate.
+
+    Since ``user_id`` became read-only this only guards rows linked before that, or by hand;
+    deactivating or adding a role to an account with another identity would act on someone
+    else's login.
+    """
+    return not User.objects.filter(holds_other_identity("pk", kind=kind), pk=user_id).exists()
 
 
 def _portal_role(*, tenant_id: uuid.UUID, slug: str) -> Role:

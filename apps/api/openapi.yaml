@@ -13094,6 +13094,219 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/guardian-invitations:
+    get:
+      operationId: guardian_invitations_list
+      description: Guardians with the children an invitation opens, its state, and
+        what blocks it.
+      summary: Guardians to review before inviting them to the portal
+      parameters:
+      - in: query
+        name: campus_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: class_id
+        schema:
+          type: string
+          format: uuid
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: problem
+        schema:
+          type: string
+          enum:
+          - email_in_use
+          - email_shared
+          - no_email
+          - not_eligible
+        description: |-
+          * `no_email` - No email address
+          * `not_eligible` - No enrolled child with portal access
+          * `email_in_use` - The address belongs to another account
+          * `email_shared` - Another guardian has the same address
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: section_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: state
+        schema:
+          type: string
+          enum:
+          - active
+          - inactive
+          - invited
+          - problem
+          - ready
+          - resend
+        description: |-
+          * `ready` - Ready to invite
+          * `resend` - Expired or not delivered
+          * `problem` - Needs correcting first
+          * `invited` - Invited
+          * `active` - Active
+          * `inactive` - Inactive
+      tags:
+      - guardian-invitations
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedGuardianInvitationList'
+          description: ''
+  /api/v1/guardian-invitations/selection:
+    get:
+      operationId: guardian_invitations_selection_retrieve
+      description: Guardians with the children an invitation opens, its state, and
+        what blocks it.
+      summary: Every guardian matching the filters who can be invited
+      parameters:
+      - in: query
+        name: campus_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: class_id
+        schema:
+          type: string
+          format: uuid
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - in: query
+        name: problem
+        schema:
+          type: string
+          enum:
+          - email_in_use
+          - email_shared
+          - no_email
+          - not_eligible
+        description: |-
+          * `no_email` - No email address
+          * `not_eligible` - No enrolled child with portal access
+          * `email_in_use` - The address belongs to another account
+          * `email_shared` - Another guardian has the same address
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: section_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: state
+        schema:
+          type: string
+          enum:
+          - active
+          - inactive
+          - invited
+          - problem
+          - ready
+          - resend
+        description: |-
+          * `ready` - Ready to invite
+          * `resend` - Expired or not delivered
+          * `problem` - Needs correcting first
+          * `invited` - Invited
+          * `active` - Active
+          * `inactive` - Inactive
+      tags:
+      - guardian-invitations
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvitationSelection'
+          description: ''
+        '422':
+          description: Too many match; narrow the filters.
+  /api/v1/guardian-invitations/summary:
+    get:
+      operationId: guardian_invitations_summary_retrieve
+      description: Guardians with the children an invitation opens, its state, and
+        what blocks it.
+      summary: How many guardians are in each state, and have each problem
+      parameters:
+      - in: query
+        name: campus_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: class_id
+        schema:
+          type: string
+          format: uuid
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: section_id
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - guardian-invitations
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvitationSummary'
+          description: ''
   /api/v1/guardians:
     get:
       operationId: guardians_list
@@ -47252,6 +47465,67 @@ components:
       - id
       - last_name
       - phone
+    GuardianInvitation:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        version:
+          type: string
+          readOnly: true
+          description: 'Send it back with the id: it changes with what was reviewed.'
+        first_name:
+          type: string
+          readOnly: true
+        last_name:
+          type: string
+          readOnly: true
+        email:
+          type: string
+          format: email
+          readOnly: true
+          nullable: true
+        phone:
+          type: string
+          readOnly: true
+          description: Primary contact; indexed for duplicate matching.
+        children:
+          type: array
+          items:
+            $ref: '#/components/schemas/InvitationChild'
+          readOnly: true
+          description: The guardian's children you can see.
+        has_other_children:
+          type: boolean
+          readOnly: true
+          description: The account also opens a child you cannot see.
+        portal_status:
+          allOf:
+          - $ref: '#/components/schemas/PortalStatusEnum'
+          readOnly: true
+        state:
+          allOf:
+          - $ref: '#/components/schemas/InviteStateEnum'
+          readOnly: true
+        problem:
+          allOf:
+          - $ref: '#/components/schemas/InviteProblemEnum'
+          nullable: true
+          readOnly: true
+      required:
+      - children
+      - email
+      - first_name
+      - has_other_children
+      - id
+      - last_name
+      - phone
+      - portal_status
+      - problem
+      - state
+      - version
     HolidayCalendar:
       type: object
       description: |-
@@ -48236,6 +48510,30 @@ components:
       - password
       - school
       - token
+    InvitationChild:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        class_name:
+          type: string
+          nullable: true
+          description: Null when not enrolled now.
+        section_name:
+          type: string
+          nullable: true
+        has_portal_access:
+          type: boolean
+          description: False when the account does not open this child's record.
+      required:
+      - class_name
+      - has_portal_access
+      - id
+      - name
+      - section_name
     InvitationLink:
       type: object
       properties:
@@ -48265,6 +48563,78 @@ components:
       - email
       - expires_at
       - school_name
+    InvitationProblemCounts:
+      type: object
+      properties:
+        no_email:
+          type: integer
+        not_eligible:
+          type: integer
+        email_in_use:
+          type: integer
+        email_shared:
+          type: integer
+      required:
+      - email_in_use
+      - email_shared
+      - no_email
+      - not_eligible
+    InvitationSelection:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/SelectedGuardian'
+        total:
+          type: integer
+      required:
+      - items
+      - total
+    InvitationStateCounts:
+      type: object
+      properties:
+        ready:
+          type: integer
+        resend:
+          type: integer
+        problem:
+          type: integer
+        invited:
+          type: integer
+        active:
+          type: integer
+        inactive:
+          type: integer
+      required:
+      - active
+      - inactive
+      - invited
+      - problem
+      - ready
+      - resend
+    InvitationSummary:
+      type: object
+      properties:
+        states:
+          $ref: '#/components/schemas/InvitationStateCounts'
+        problems:
+          $ref: '#/components/schemas/InvitationProblemCounts'
+      required:
+      - problems
+      - states
+    InviteProblemEnum:
+      enum:
+      - no_email
+      - not_eligible
+      - email_in_use
+      - email_shared
+      type: string
+      description: |-
+        * `no_email` - No email address
+        * `not_eligible` - No enrolled child with portal access
+        * `email_in_use` - The address belongs to another account
+        * `email_shared` - Another guardian has the same address
     InviteRequest:
       type: object
       description: |-
@@ -48276,6 +48646,22 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/StaffRoleGrant'
+    InviteStateEnum:
+      enum:
+      - ready
+      - resend
+      - problem
+      - invited
+      - active
+      - inactive
+      type: string
+      description: |-
+        * `ready` - Ready to invite
+        * `resend` - Expired or not delivered
+        * `problem` - Needs correcting first
+        * `invited` - Invited
+        * `active` - Active
+        * `inactive` - Inactive
     InvoiceStudentCharges:
       type: object
       description: '`POST /students/{id}:invoice-charges`.'
@@ -53376,6 +53762,27 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/GradingScale'
+        meta:
+          type: object
+          properties:
+            pagination:
+              type: object
+              properties:
+                page:
+                  type: integer
+                page_size:
+                  type: integer
+                total_count:
+                  type: integer
+                total_pages:
+                  type: integer
+    PaginatedGuardianInvitationList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/GuardianInvitation'
         meta:
           type: object
           properties:
@@ -66324,6 +66731,17 @@ components:
         * `contact_form` - Contact form
         * `rich_text` - Rich text
         * `faq` - FAQ
+    SelectedGuardian:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        version:
+          type: string
+      required:
+      - id
+      - version
     SendResultsBack:
       type: object
       description: |-
