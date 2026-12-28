@@ -1424,7 +1424,6 @@ element, an output that is mocked, an empty list. Then assert the exact value.
 - **Mistake.** The plan to take the date off the aging report listed seven places that read a stored configuration and missed an eighth: copying a saved report sends the stored one through the same check as a request, so every copy of an old report would have been a 422 (found while building ADR-0075).
 - **Check.** When a stored configuration's rules change, follow each stored value (`SavedReport.config`, `ReportDelivery.config`, an export job's payload) to everything that reads it, not only the callers of the parser. Test each with a value stored under the old rule: run, copy, schedule, sweep, delivery, queued export, download.
 
-
 ## 4. Adding a lesson
 
 1. Number it next (`L14`) and give it a short title that states the rule.
