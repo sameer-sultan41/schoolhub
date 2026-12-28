@@ -1,12 +1,11 @@
 "use client";
 
 import { Building2, GraduationCap, IdCard, type LucideIcon } from "lucide-react";
-import { useQuery } from "@tanstack/react-query";
 
 import { BadgeDot, Card, CardContent, CardHeader, CardTitle, Skeleton } from "@schoolhub/ui";
 
-import { Services } from "@/services";
 import { QueryErrorMessage } from "@/app/(app)/shell/dashboard/query-error-message";
+import { useDashboardOverview } from "@/hooks/use-dashboard-overview";
 
 /**
  * Repurposed from the vendor Metronic template's highlights.tsx (originally a sales
@@ -25,10 +24,8 @@ function formatValue(value: number | null): string {
 }
 
 export function Highlights({ limit }: { limit?: number }) {
-  const { data, isPending, isError, error } = useQuery({
-    queryKey: ["dashboard", "overview"],
-    queryFn: () => Services.dashboard.fetchDashboardOverview(),
-  });
+  const { overview, canViewStudents } = useDashboardOverview();
+  const { data, isPending, isError, error } = overview;
 
   if (isError) {
     return (
@@ -82,10 +79,12 @@ export function Highlights({ limit }: { limit?: number }) {
         <CardTitle>Reference Overview</CardTitle>
       </CardHeader>
       <CardContent className="flex flex-col gap-4 p-5 lg:p-7.5 lg:pt-4">
-        <div className="flex flex-col gap-0.5">
-          <span className="text-sm font-normal text-secondary-foreground">Enrolled students</span>
-          <span className="text-mono text-3xl font-semibold">{formatValue(data.students)}</span>
-        </div>
+        {canViewStudents && (
+          <div className="flex flex-col gap-0.5">
+            <span className="text-sm font-normal text-secondary-foreground">Enrolled students</span>
+            <span className="text-mono text-3xl font-semibold">{formatValue(data.students)}</span>
+          </div>
+        )}
         {segmentTotal > 0 ? (
           <div className="mb-1.5 flex items-center gap-1">
             {segments.map((segment) => (

@@ -51,7 +51,7 @@ describe("DashboardService", () => {
         });
       });
 
-      const overview = await fetchDashboardOverview();
+      const overview = await fetchDashboardOverview({ includeStudents: true });
 
       expect(overview).toEqual({
         students: 1280,
@@ -80,7 +80,7 @@ describe("DashboardService", () => {
         return Promise.resolve({ data: rows(0), meta: {} });
       });
 
-      const overview = await fetchDashboardOverview();
+      const overview = await fetchDashboardOverview({ includeStudents: true });
 
       expect(overview.students).toBeNull();
     });
@@ -102,9 +102,32 @@ describe("DashboardService", () => {
         });
       });
 
-      const overview = await fetchDashboardOverview();
+      const overview = await fetchDashboardOverview({ includeStudents: true });
 
       expect(overview.staff).toBeNull();
+    });
+  });
+
+  describe("fetchDashboardOverview without student access", () => {
+    it("never asks for /students, which would refuse and lose the other counts", async () => {
+      const { fetchDashboardOverview } = await import("../dashboard-service");
+      mockGet.mockImplementation((path: string) =>
+        path === "/students"
+          ? Promise.reject(new Error("forbidden"))
+          : Promise.resolve({ data: rows(1), meta: { pagination: { total_count: 7 } } }),
+      );
+
+      const overview = await fetchDashboardOverview({ includeStudents: false });
+
+      expect(overview).toEqual({
+        students: null,
+        staff: 7,
+        classes: 7,
+        sections: 7,
+        subjects: 7,
+        campuses: 7,
+      });
+      expect(mockGet).not.toHaveBeenCalledWith("/students", expect.anything());
     });
   });
 

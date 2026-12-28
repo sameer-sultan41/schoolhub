@@ -12,8 +12,14 @@ from apps.student_management.tests.factories import EmergencyContactFactory
 from apps.transport.models import AssignmentStatus, Route, RouteStop
 from apps.transport.routes.manifest import MANIFEST_COLUMNS
 from apps.transport.tests.assignment_base import DAY, AssignmentTestCase
-from apps.transport.tests.factories import UserFactory, authenticate, grant
+from apps.transport.tests.factories import (
+    UserFactory,
+    authenticate,
+    grant,
+    grant_default_role,
+)
 from apps.transport.tests.route_base import ROUTES, VIEW
+from core.rbac.permissions import effective_permission_keys
 from core.tenancy.context import tenant_context
 
 REPORT_VIEW = "transport.report.view"
@@ -106,6 +112,18 @@ class ManifestTests(AssignmentTestCase):
 
         self.assertEqual(self.manifest(mine).status_code, 200)
         self.assertEqual(self.manifest().status_code, 404)
+
+    def test_the_default_driver_role_reads_its_riders_without_the_student_key(self) -> None:
+        user = UserFactory(tenant=self.tenant)
+        driver = self.driver(user=user)
+        with tenant_context(self.tenant.id):
+            Route.objects.filter(pk=self.line.pk).update(driver=driver)
+        self.ride(self.student(first_name="Ali", last_name="Khan"))
+        grant_default_role(user, "transport_staff")
+        authenticate(self.client, user)
+
+        self.assertEqual(self.names(), ["Ali Khan"])
+        self.assertNotIn("students.student.view", effective_permission_keys(user))
 
     def test_guardian_refused_on_their_child_route_manifest(self) -> None:
         self.ride()

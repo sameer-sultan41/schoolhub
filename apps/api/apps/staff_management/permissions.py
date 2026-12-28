@@ -27,7 +27,7 @@ here.
 
 from core.rbac.registry import registry
 
-# Mirrors school_organization/student_management's ALL_STAFF exactly.
+# Mirrors school_organization's ALL_STAFF exactly.
 ALL_STAFF = (
     "school_owner",
     "school_admin",

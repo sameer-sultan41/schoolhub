@@ -253,6 +253,24 @@ class ExamCatalogAccessTests(ProcessingTestCase):
                             mode="view",
                         )
 
+    def test_an_office_role_reads_no_results_and_a_principal_does(self) -> None:
+        """Staff see unpublished results, so an accountant's login must not (ADR-0074)."""
+        for slug, code in (("accountant", 403), ("principal", 200)):
+            with self.subTest(slug):
+                user = UserFactory(tenant=self.tenant)
+                grant_default_role(user, slug)
+                client = self.client_for(user)
+
+                run = client.post(
+                    f"{CATALOG_URL}/exams.result-register:run",
+                    {"filters": {"exam": str(self.exam.pk)}},
+                    format="json",
+                )
+                results = client.get("/api/v1/results", {"exam_id": str(self.exam.pk)})
+
+                self.assertEqual(run.status_code, code, run.content)
+                self.assertEqual(results.status_code, code, results.content)
+
     def test_a_report_about_one_exam_needs_the_exam(self) -> None:
         grant(self.user, RUN_KEY)
 

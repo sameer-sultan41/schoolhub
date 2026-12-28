@@ -37,7 +37,7 @@ Permissions follow the RBAC model in [`auth-and-rbac.md`](../02-architecture/aut
 
 | Permission key | Description | Default roles |
 | -------------- | ----------- | ------------- |
-| `students.student.view` | View student profiles (record scopes apply: `own`, `assigned`, `campus`, `all`) | all staff (scoped); `guardian`/`student` (own) |
+| `students.student.view` | View student profiles (record scopes apply: `own`, `assigned`, `campus`, `all`) | all staff (scoped) except `transport_staff` and `store_keeper` ([ADR-0074](../decisions/0074-default-readers-of-students-and-results.md)); `guardian`/`student` (own) |
 | `students.student.create` / `.update` / `.delete` | Manage student records (delete = soft, admin-only) | `school_admin`; create also `admission_staff` |
 | `students.student.import` / `.export` | Bulk CSV/Excel import & export (audited) | `school_admin`, `it_admin` |
 | `students.enrollment.enroll` / `.update` | Enroll into session/class/section; change allocation | `school_admin`, `admission_staff` |
