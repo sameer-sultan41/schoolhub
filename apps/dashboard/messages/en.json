@@ -233,6 +233,8 @@
   "dashboard": {
     "title": "Dashboard",
     "welcome": "Welcome back, {name}",
+    "welcomeUnnamed": "Welcome back",
+    "welcomeNote": "Here's what's happening across your school today.",
     "summary": "Today at a glance",
     "empty": "Nothing to show yet.",
     "nowBand": {
@@ -247,12 +249,13 @@
       "viewTimetable": "Open my timetable"
     },
     "teacherLoad": {
-      "title": "Teaching load this week",
+      "title": "Teacher Load",
       "description": "Weekly periods per teacher, heaviest first.",
+      "seriesLabel": "Weekly periods",
       "periodsLabel": "{count, plural, one {period} other {periods}}",
       "overNorm": "Over norm",
       "remainder": "{count, plural, one {# more teacher not shown.} other {# more teachers not shown.}}",
-      "emptyTitle": "No teaching load yet",
+      "emptyTitle": "No teaching load recorded for the current session.",
       "emptyDescription": "Allocate teachers to sections and subjects, and each teacher's weekly load appears here.",
       "noSessionTitle": "No current academic session",
       "noSessionDescription": "Teaching load is counted per session. Activate an academic session to see it here."
@@ -269,6 +272,9 @@
     },
     "shape": {
       "title": "Your school at a glance",
+      "referenceOverview": "Reference Overview",
+      "enrolledStudents": "Enrolled students",
+      "staffMembers": "Staff members",
       "classes": "Classes",
       "sections": "Sections",
       "subjects": "Subjects",
@@ -300,6 +306,24 @@
       "importStudents": "Import students",
       "buildTimetable": "Build timetable",
       "reviewPromotions": "Review promotions"
+    },
+    "nextClass": {
+      "noneTitle": "No more classes today",
+      "noneDescription": "Nothing left on your timetable for today."
+    },
+    "staffTable": {
+      "title": "Staff",
+      "lastModified": "Last Modified",
+      "teaching": "Teaching staff",
+      "nonTeaching": "Non-teaching staff",
+      "selectAll": "Select all staff",
+      "selectRow": "Select {name}",
+      "viewAll": "View all",
+      "search": "Search staff",
+      "searchPlaceholder": "Search Staff...",
+      "clearSearch": "Clear search",
+      "emptyTitle": "No staff found",
+      "emptyDescription": "Try a different search."
     }
   },
   "school": {
@@ -12023,8 +12047,8 @@
     "edit": "Edit",
     "import": "Import",
     "clearFilters": "Clear filters",
-    "sortAscending": "Sort by {column}, A to Z",
-    "sortDescending": "Sort by {column}, Z to A",
+    "sortAscending": "Sort {column} ascending",
+    "sortDescending": "Sort {column} descending",
     "rowsPerPage": "Rows per page",
     "pageOf": "Page {page} of {pages}",
     "totalRows": "{count} in total",

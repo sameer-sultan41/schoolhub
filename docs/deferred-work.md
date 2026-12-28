@@ -3395,6 +3395,14 @@ What the module leaves out. The first items were decided in the plan (`docs/supe
 - **Urdu review.** The `reporting` namespace in `apps/dashboard/messages/ur.json` (report titles,
   columns, values, the saved report and schedule screens, the home-page figures, the question panel,
   and the four new entries in `errors`) was written without a native reader and needs their review.
+- **Other tables still say "Rows per page" in English.** The home page's staff table takes its words
+  from `useDataGridLabels`; every other `DataGrid` uses the English `DASHBOARD_DATA_GRID_LABELS`.
+  Moving each to the hook, then deleting the constant, would finish it.
+- **The home page's Urdu.** The widgets' text (`dashboard.*` in `ur.json`) was written without a native
+  reader and needs their review. The "Today" row's dates still name months in English, because
+  `formatDate` does.
+- **Unused home page messages.** `dashboard.nowBand`, `capacity`, `pending`, `actions` and parts of
+  `teacherLoad` and `shape` belong to widgets no page shows. They can be deleted.
 - **The Reports menu entry shows while `module.reports` is off.** The dashboard is not told which
   modules a school has on, so no menu group can hide for it; the page explains the refusal.
   Sending the module flags with the signed-in user would fix it for every module.

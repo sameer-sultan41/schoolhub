@@ -3,6 +3,7 @@ import { renderWithProviders } from "@/test-utils";
 import { Services } from "@/services";
 import { effectiveSlotRecord } from "@/services/modules/timetable-slots/__tests__/timetable-slots-fixtures";
 import { TeamMeeting } from "../team-meeting";
+import { SERVER_ERROR_TEXT, serverError } from "./dashboard-test-support";
 
 jest.mock("@/services", () => ({
   Services: { timetableSlots: { fetchMyTimetable: jest.fn() } },
@@ -126,12 +127,12 @@ describe("TeamMeeting", () => {
     expect(await screen.findByText("No more classes today")).toBeInTheDocument();
   });
 
-  it("shows the error's own message rather than an empty state when the timetable fetch fails", async () => {
-    mockFetchMyTimetable.mockRejectedValue(new Error("timetable unreachable"));
+  it("shows the API's error rather than an empty state when the timetable fetch fails", async () => {
+    mockFetchMyTimetable.mockRejectedValue(serverError());
 
     renderWithProviders(<TeamMeeting />);
 
-    expect(await screen.findByText("timetable unreachable")).toBeInTheDocument();
+    expect(await screen.findByText(SERVER_ERROR_TEXT)).toBeInTheDocument();
     expect(screen.queryByText("No more classes today")).not.toBeInTheDocument();
   });
 });
