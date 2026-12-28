@@ -23,6 +23,8 @@ async function readableText(page: Page): Promise<string> {
 }
 
 async function save(page: Page, locale: "en" | "ur", name: string): Promise<void> {
+  // A picture of grey loading blocks shows a reader nothing.
+  await page.waitForFunction(() => !document.querySelector("[data-slot=skeleton]"));
   const text = await readableText(page);
   if (SECRETS.some((secret) => text.includes(secret))) {
     throw new Error(`guide picture ${name} would show an invitation link or a password`);
