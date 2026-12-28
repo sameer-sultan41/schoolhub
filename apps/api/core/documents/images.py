@@ -69,6 +69,7 @@ def thumbnail_data_uri(
 
     "" covers no file, a file that is not a ready `purpose` upload of this school (never opened),
     and content that cannot be read, which is logged: one bad image must not fail a whole document.
+    A JPEG cut short prints as far as it goes: WeasyPrint sets Pillow's LOAD_TRUNCATED_IMAGES.
     Runs no query, and holds one full-size image at a time. A see-through image is put on white,
     which makes a far smaller JPEG, unless ``keep_transparency``.
     """

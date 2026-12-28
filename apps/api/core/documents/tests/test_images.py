@@ -96,11 +96,9 @@ class ThumbnailTests(SimpleTestCase):
         self.open_object.assert_not_called()
 
     def test_content_that_cannot_be_read_is_blank_and_logged(self) -> None:
-        whole = image_bytes((800, 800))
         contents = {
             "empty": b"",
             "not an image": b"%PDF-1.7",
-            "cut short": whole[: len(whole) // 2],
             "a type we do not accept": image_bytes(fmt="GIF"),
         }
         for name, content in contents.items():
