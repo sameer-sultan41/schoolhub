@@ -10,10 +10,7 @@ either this file or `project-status.md`.
 
 ## Deliberately NOT done
 
-- **Student transfer decisions do not lock the row before reading it** (`StudentTransferViewSet` in `student_management/views.py`, found reviewing #292; lessons L203 and L217).
-  - **`:approve` and `:reject` take no lock.** Two people deciding at the same moment both read `requested` and both get 200, and the later write wins, so an approval can be replaced by a rejection.
-  - **`:complete` reads the audit `before` and checks the caller's scope ahead of the lock in `complete_transfer`**, so a change committed in between is logged as part of the completion, and the scope is not checked again.
-- **Student `:change-section` takes no lock.** It serializes the audit `before` and saves without locking the student or the enrollment, so a change committed in between is logged as part of it.
+- **Student `:enroll` does not check the caller's scope again after its lock** (`StudentViewSet.enroll` in `student_management/views.py`; lesson L203). `enroll_student` locks the student, but the view does not read the row through `get_object()` again, and it checks the capacity-override key on the row loaded before the lock. A student moved to another campus during the wait is still enrolled by a user who can no longer reach them.
 - **Staff exit and teaching, what the check leaves out.**
   - **No reassignment from the exit screen.** §11 of the module doc asks for "guided reassignment". The
     refusal names the subjects and sections, and the school changes them on the allocations and timetable
