@@ -772,7 +772,10 @@ def change_section(
     actor_has_capacity_override: bool = False,
     actor_id: uuid.UUID,
 ) -> StudentEnrollment:
-    """Mid-session reallocation to a different section of the same class."""
+    """Mid-session reallocation to a different section of the same class.
+
+    The caller holds the student's lock and read `enrollment` under it.
+    """
     assert_session_writable(enrollment.academic_session)
     assert_section_belongs_to_class(section=section, school_class=enrollment.school_class)
     _assert_capacity(
@@ -947,6 +950,15 @@ def request_transfer(
     )
 
 
+def _lock_transfer(transfer: StudentTransfer) -> None:
+    """Lock the transfer's student and re-read the status, so a second action sees the first.
+
+    Withdrawal and enrollment take the same lock, so the student cannot leave part-way either.
+    """
+    lock_loaded_student(transfer.student)
+    transfer.refresh_from_db(fields=["status"])
+
+
 def assert_transfer_decidable(*, transfer: StudentTransfer, actor_id: uuid.UUID) -> None:
     if transfer.status != TransferStatus.REQUESTED:
         raise Conflict(f"Transfer is already {transfer.status}.")
@@ -958,6 +970,7 @@ def assert_transfer_decidable(*, transfer: StudentTransfer, actor_id: uuid.UUID)
 
 @transaction.atomic
 def approve_transfer(*, transfer: StudentTransfer, actor_id: uuid.UUID) -> StudentTransfer:
+    _lock_transfer(transfer)
     assert_transfer_decidable(transfer=transfer, actor_id=actor_id)
     assert_student_active(transfer.student)
     transfer.status = TransferStatus.APPROVED
@@ -970,6 +983,7 @@ def approve_transfer(*, transfer: StudentTransfer, actor_id: uuid.UUID) -> Stude
 
 @transaction.atomic
 def reject_transfer(*, transfer: StudentTransfer, actor_id: uuid.UUID) -> StudentTransfer:
+    _lock_transfer(transfer)
     assert_transfer_decidable(transfer=transfer, actor_id=actor_id)
     transfer.status = TransferStatus.REJECTED
     transfer.decided_by = actor_id
@@ -995,10 +1009,8 @@ def complete_transfer(
     is a status-only no-op for that type, documented rather than silently
     guessed at.
     """
+    _lock_transfer(transfer)
     student = transfer.student
-    lock_loaded_student(student)
-    # Read under the lock, so the second of two completions sees the first.
-    transfer.refresh_from_db(fields=["status"])
     if transfer.status != TransferStatus.APPROVED:
         raise Conflict(
             f"Transfer must be approved before it can be completed (currently {transfer.status})."
