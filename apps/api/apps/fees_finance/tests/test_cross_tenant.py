@@ -42,8 +42,11 @@ from apps.fees_finance.models import (
     GatewayIssueKind,
     GatewayReconciliationIssue,
     LedgerEntry,
+    PaymentMethod,
     PaymentStatus,
     Receipt,
+    Refund,
+    RefundStatus,
     StudentChargeStatus,
 )
 from apps.fees_finance.services import ensure_system_accounts
@@ -67,6 +70,7 @@ from apps.fees_finance.tests.factories import (
     StudentChargeFactory,
     StudentFactory,
     TenantFactory,
+    UserFactory,
     enable_feature,
     fine_head,
     grant,
@@ -132,6 +136,18 @@ class FinanceCrossTenantTests(FeesFinanceAPITestCase):
                 student=self.other_student,
                 status=PaymentStatus.CONFIRMED,
                 paid_at=timezone.now(),
+            )
+            Refund.objects.create(
+                tenant=self.other_tenant,
+                payment=self.other_payment,
+                student=self.other_student,
+                amount=Decimal("100.00"),
+                reason="Overpaid",
+                status=RefundStatus.PROCESSED,
+                requested_by=UserFactory(tenant=self.other_tenant).pk,
+                approved_by=UserFactory(tenant=self.other_tenant).pk,
+                method=PaymentMethod.CASH,
+                processed_at=timezone.now(),
             )
             self.other_receipt = Receipt.objects.create(
                 tenant=self.other_tenant,

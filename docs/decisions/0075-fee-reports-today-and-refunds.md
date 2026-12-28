@@ -49,6 +49,8 @@ Two fee reports gave figures that were not true.
 - A past day's collection no longer changes when one of its payments is refunded later.
 - Opening an old saved aging report on the dashboard names the period as a setting the report no
   longer has. Running it from a schedule needs no change.
+- The ledger dates a refund in UTC, so one paid out before 05:00 in Karachi is a day earlier in the
+  trial balance than here ([`../deferred-work.md`](../deferred-work.md)).
 - **Known defect, not fixed here:** `process_refund` posts to the account of the original payment,
   whatever method the refund was paid out by. A bank payment refunded in cash is taken off the bank
   account in the ledger, while the collection report shows it under cash.

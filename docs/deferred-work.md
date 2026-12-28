@@ -2912,8 +2912,8 @@ or subject)."` in English, with no plural form, so a count of one is ungrammatic
 - **Fee postings and statement lines are dated in UTC.** A payment, refund or reversal posts to the
   ledger with `entry_date=timezone.localdate()` (`services.py`), and `reports.student_ledger` dates
   payment and refund lines with `.date()`. Before 05:00 in Karachi both fall on the day before, so
-  income and expense and the trial balance can put a payment in another day, or month, than the
-  collection report does. Posted entries are never edited, so the follow-up can only correct new ones.
+  income and expense and the trial balance can put a payment or a refund in another day, or month,
+  than the collection report does ([ADR-0075](decisions/0075-fee-reports-today-and-refunds.md)). Posted entries are never edited, so the follow-up can only correct new ones.
 - **The generate dialog has its own job hook.** `use-generate-invoices.ts` exists because
   `features/exams/use-exam-job.ts` keeps one idempotency key across form edits; a generic `hooks/`
   job-start hook would serve both.
