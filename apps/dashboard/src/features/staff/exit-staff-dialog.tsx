@@ -38,6 +38,7 @@ import {
   useIsMobile,
 } from "@schoolhub/ui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { useForm, type UseFormReturn } from "react-hook-form";
 
@@ -46,6 +47,7 @@ import { queryKeys } from "@/lib/query-client";
 import { EXIT_REASON_MAX_LENGTH, EXIT_TYPE_OPTIONS } from "@/services/modules/staff/staff-constant";
 import { exitFormSchema, type ExitFormValues } from "@/services/modules/staff/staff.schema";
 import type { ExitStaffInput } from "@/services/modules/staff/staff-type";
+import { roleRefusal } from "@/services/modules/staff-roles/staff-roles-helper";
 
 export interface ExitStaffDialogProps {
   open: boolean;
@@ -208,6 +210,7 @@ export function ExitStaffDialog({
   staffIds,
   staffNames,
 }: ExitStaffDialogProps) {
+  const tErrors = useTranslations("errors");
   const queryClient = useQueryClient();
   const isBulk = staffIds.length > 1;
 
@@ -216,6 +219,13 @@ export function ExitStaffDialog({
     defaultValues: EMPTY_DEFAULTS,
   });
   const { handleSubmit } = form;
+
+  /** A clearance refusal keeps the API's text, which names what to settle first. */
+  function describe(reason: unknown): string {
+    if (!(reason instanceof ApiError)) return "Unknown error";
+    const refusal = roleRefusal(reason.code);
+    return refusal ? tErrors(refusal) : reason.message;
+  }
 
   const mutation = useMutation({
     mutationFn: async (values: ExitFormValues): Promise<ExitOutcome> => {
@@ -247,11 +257,7 @@ export function ExitStaffDialog({
         if (result.status === "fulfilled") {
           succeeded.push(id);
         } else {
-          const reason: unknown = result.reason;
-          failed.push({
-            id,
-            message: reason instanceof ApiError ? reason.message : "Unknown error",
-          });
+          failed.push({ id, message: describe(result.reason) });
         }
       });
       return { succeeded, failed };

@@ -77,9 +77,10 @@ export function LoginForm() {
     },
   });
 
+  const isRefused = mutation.error instanceof ApiError && mutation.error.isUnauthenticated;
   const formError =
     mutation.error instanceof ApiError
-      ? mutation.error.isUnauthenticated
+      ? isRefused
         ? t("genericError")
         : tErrors.has(mutation.error.code)
           ? tErrors(mutation.error.code)
@@ -92,7 +93,11 @@ export function LoginForm() {
 
       {formError ? (
         <Alert variant="destructive">
-          <AlertDescription>{formError}</AlertDescription>
+          <AlertDescription>
+            <p>{formError}</p>
+            {/* On every 401: the API never says that an account is locked (ADR-0084). */}
+            {isRefused ? <p>{t("pauseHint")}</p> : null}
+          </AlertDescription>
         </Alert>
       ) : null}
 

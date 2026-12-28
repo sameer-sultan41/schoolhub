@@ -56542,7 +56542,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description conflict: another module still has a claim on this staff member, such as an unreturned library book or school asset. */
+            /** @description conflict: they still have duties, loans or assets that must be settled first. last_school_owner: they are the school's only active owner. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -56625,7 +56625,7 @@ export interface operations {
                     "application/json": components["schemas"]["Staff"];
                 };
             };
-            /** @description Already exited */
+            /** @description conflict: already exited. last_school_owner: they are the school's only active owner. */
             409: {
                 headers: {
                     [name: string]: unknown;

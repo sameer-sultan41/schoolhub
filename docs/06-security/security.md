@@ -19,7 +19,7 @@
 **Implementation** (full detail: [`auth-and-rbac.md`](../02-architecture/auth-and-rbac.md) §1):
 - JWT access (15 min) + rotating refresh (30 days); refresh reuse revokes the whole token family (theft detection).
   *As built ([ADR-0065](../decisions/0065-json-refresh-tokens-for-non-browser-clients.md)):* a reused token is refused; revoking its family is not built yet. A client that is not a browser carries its refresh token in JSON; the browser's cookie token never appears in a response body.
-- Login rate limiting per account and per IP; lockout with exponential backoff; secure one-time-token reset.
+- Login rate limiting per account and per IP; lockout with exponential backoff; secure one-time-token reset. *As built ([ADR-0084](../decisions/0084-password-lockout.md)):* ten wrong passwords in a row lock the account for a minute, doubling up to 15 minutes, never for good; every refusal is the same 401 after the same number of password hashes; checks of a signed-in person's current password are limited per user.
 - Machine access (website renderer → API) uses scoped, read-only tokens ([`api-architecture.md`](../02-architecture/api-architecture.md) §2.2) — never shared human credentials.
 - Impersonation by platform support only via audited, time-boxed elevation grants with visible banner. *As built ([ADR-0037](../decisions/0037-impersonation-grants.md)):* a hashed, single-use, two-minute handoff code becomes an access-only token (`act`, `grant_id`, `amr=["impersonation"]`, no refresh); the grant and its holder are re-checked on every request (401 `impersonation_ended`); password and MFA changes are refused under it; every grant, exchange, release, revocation and expiry is a security event.
 

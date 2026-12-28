@@ -20,6 +20,7 @@ from django.utils.http import urlsafe_base64_decode, urlsafe_base64_encode
 from rest_framework import serializers
 
 from core.api.exceptions import InvalidLink
+from core.rbac import password_lockout
 from core.rbac.account_links import account_link
 from core.rbac.auth_emails import PASSWORD_CHANGED, PASSWORD_RESET, send_auth_email
 from core.rbac.models import User
@@ -107,6 +108,7 @@ def confirm_password_reset(*, tenant: Tenant, uid: str, token: str, new_password
 
     user.set_password(new_password)
     user.save(update_fields=["password", "updated_at"])
+    password_lockout.clear(user)
     revoke_refresh_tokens(user.id)
     tenant_id, user_id = str(tenant.id), str(user.id)
     transaction.on_commit(

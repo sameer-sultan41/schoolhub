@@ -272,6 +272,13 @@ either this file or `project-status.md`.
     the text and blocks it; implementers wrote those files with the Write tool instead. A
     guardrail false positive, to report to the plugin's owners.
 
+- **Password lockout, what it leaves out** ([ADR-0084](decisions/0084-password-lockout.md)).
+  - **A stranger can keep an account locked** by guessing for as long as they like. OWASP's device
+    cookie gives a browser that has signed in before its own count. It needs a second signed cookie
+    through the dashboard's proxy, and an answer for clients that keep no cookies.
+  - **The holder is not told.** A lock writes the security event `auth.password.locked`, but no email
+    goes to the account's holder. It needs a limit of its own, or a stranger could fill an inbox.
+
 - **Refresh tokens and sessions, what JSON sign-in leaves out**
   ([ADR-0065](decisions/0065-json-refresh-tokens-for-non-browser-clients.md)).
   - **Reusing a refresh token does not end the sign-in's other tokens.** A token that was already
@@ -294,13 +301,9 @@ either this file or `project-status.md`.
     `:enroll` accepts that token, so whoever holds the password first can enrol. Accounts exist
     only through `create_platform_admin`, run by an operator who enrols at once; a one-time
     enrolment link from the command would close the gap.
-  - **Password attempts have no per-account lockout.** The second factor does
-    (an exponential lockout counted on the `users` row, held for an operator at 100 failures),
-    but the password step has only the per-IP `AuthEndpointThrottle`, which a spoofed
-    `X-Forwarded-For` escapes while `NUM_PROXIES` is unset (entry above). auth-and-rbac §1 asks
-    for per-account lockout with exponential backoff on login. The MFA lockout lets anyone who
-    holds the password lock the operator out of the console, up to the operator-only lock at
-    100 failures (NIST SP 800-63B §5.2.2 accepts this trade-off).
+  - **Whoever holds an operator's password can lock them out of the console**, by failing the
+    second factor up to the operator-only lock at 100 failures (NIST SP 800-63B §5.2.2 accepts
+    this trade-off).
   - **The MFA challenge is not bound to the password state.** A challenge minted before a
     password change or reset stays redeemable for its `MFA_CHALLENGE_TTL_SECONDS` (300). Binding
     it means signing a fingerprint of the password hash (as Django's reset tokens do) into the
@@ -663,8 +666,6 @@ either this file or `project-status.md`.
   - **What the staff roles PR (ADR-0061) left out.**
     - **`custom_fields` on a staff record is not masked** for viewers who may not see the personal
       fields.
-    - **An exit does not protect the last owner.** `:exit` and `DELETE` on the staff record of a
-      school's only `school_owner` remove the role without the check role changes make.
     - **Someone may verify their own qualification or document.** `:verify` does not check whose
       record it is. A role at `assigned` now reaches its holder's own rows, so it applies there too.
     - **A staff edit, exit or delete still writes personal values to its audit row.** `PATCH`,

@@ -65,8 +65,8 @@ from core.tenancy.quotas import QUOTA_EXCEEDED_RESPONSE, assert_room
         responses={
             204: None,
             409: OpenApiResponse(
-                description="conflict: another module still has a claim on this staff member, "
-                "such as an unreturned library book or school asset."
+                description="conflict: they still have duties, loans or assets that must be "
+                "settled first. last_school_owner: they are the school's only active owner."
             ),
         }
     ),
@@ -287,7 +287,10 @@ class StaffViewSet(_StaffModuleViewSetMixin, viewsets.ModelViewSet):
         request=ExitRequestSerializer,
         responses={
             200: StaffSerializer,
-            409: OpenApiResponse(description="Already exited"),
+            409: OpenApiResponse(
+                description="conflict: already exited. last_school_owner: they are the school's "
+                "only active owner."
+            ),
             422: OpenApiResponse(description="Clearance blockers or invalid dates"),
         },
     )

@@ -1414,6 +1414,10 @@ element, an output that is mocked, an empty list. Then assert the exact value.
 - **Mistake.** The non-teaching roles kept `students.student.view` and `exams.result.view` from the day the keys were written, and editing `default_roles` alone would have changed new databases only: `sync_default_roles` adds grants and never removes one (ADR-0036). The first migration test also called the live models, whose signals evict the cache, so it would have passed with no eviction in the migration (caught in plan review).
 - **Check.** When you narrow `default_roles`, delete the grant from the shared roles in a data migration, and evict the holders' caches there, because historical models send no signals. Run its test on `MigrationLoader(connection).project_state(...)`, with a holder whose keys are already cached. Then search the dashboard for reads the role can no longer make.
 
+### L322. Every refusal of a sign-in must hash the same number of times
+
+- **Mistake.** `IdentifierBackend` hashed once for an unknown address but twice for a wrong password on a real account, because the "nobody matched" branch ran the dummy hash as well. The first lockout plan then skipped the hash for a locked account and hashed under the row lock (caught in plan review). Each difference shows in the response time which addresses exist.
+- **Check.** For any endpoint that must not reveal an account, list its refusals and count the slow calls (hash, email, provider) on each. Test the count per path, by patching the hasher's `encode`, as `HashCountTests` does. Hash before you lock a row, then read the row again under the lock. `User.check_password` also saves an upgraded hash, which locks the row: use `verify_password` and upgrade later.
 
 ## 4. Adding a lesson
 
