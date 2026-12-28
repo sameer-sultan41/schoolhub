@@ -1,5 +1,5 @@
 import type { SortingState } from "@tanstack/react-table";
-import { format, formatDistanceToNow, parseISO } from "date-fns";
+import { format, formatDistanceToNow, intlFormatDistance, parseISO } from "date-fns";
 import { enUS } from "date-fns/locale";
 import { Regex } from "./regex";
 
@@ -92,11 +92,14 @@ export function stableSignedUrl(url: string | null, now: number = Date.now()): s
 }
 
 /** "3 days ago" rather than a raw ISO timestamp. Shared by students and staff, each of
- * which renders a record's `updated_at` this way on its own detail view/directory row. */
-export function formatLastUpdated(value: string): string {
+ * which renders a record's `updated_at` this way on its own detail view/directory row.
+ * Urdu goes through `Intl`, as in `formatDate`; a caller that passes no locale gets English. */
+export function formatLastUpdated(value: string, locale: string = "en"): string {
   const parsed = new Date(value);
   if (Number.isNaN(parsed.getTime())) return value;
-  return formatDistanceToNow(parsed, { addSuffix: true });
+  return locale === "ur"
+    ? intlFormatDistance(parsed, new Date(), { locale })
+    : formatDistanceToNow(parsed, { addSuffix: true });
 }
 
 /** A longer, absolute rendering ("January 5, 2026") — distinct from `formatLastUpdated`'s

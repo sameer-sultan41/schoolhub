@@ -2308,9 +2308,8 @@ ${guardian.last_name}` `` in `student-guardians-tab.tsx:237` (and the identical
     TanStack Query's cache, not component state) so it survives a tab switch or the sheet
     closing, without needing a backend change.
   - **Relative times read in English under `ur`.** `formatDate` writes Urdu dates through `Intl`,
-    but `formatLastUpdated` (`lib/helpers.ts`) uses date-fns, which has no Urdu locale, so "3 days
-    ago" in the promotion batch, students and staff lists stays English. Use
-    `Intl.RelativeTimeFormat`, in one pass over every caller.
+    and `formatLastUpdated` (`lib/helpers.ts`) does the same when given the locale. Only Messages
+    passes it, so "3 days ago" on the staff screens stays English. Pass the locale in every caller.
 
 - **Only the student import has a template to download.** `BulkImportDialog` lists the other
   importers' column names and nothing more, so a clerk builds the heading row by hand.

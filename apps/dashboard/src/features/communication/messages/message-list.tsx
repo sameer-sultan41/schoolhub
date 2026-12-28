@@ -2,16 +2,15 @@
 
 import { useEffect, useMemo, useRef } from "react";
 import { useInfiniteQuery, useMutation } from "@tanstack/react-query";
-import { format } from "date-fns";
 import { Paperclip } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { isCursorPagination } from "@schoolhub/types";
 import { Badge, Button, cn, Skeleton } from "@schoolhub/ui";
 import { toast } from "sonner";
 
 import { LoadErrorCard } from "@/components/load-error-card";
 import { resolveErrorMessage } from "@/lib/error-message";
-import { downloadFile } from "@/lib/helpers";
+import { downloadFile, formatDateTime } from "@/lib/helpers";
 import { queryKeys } from "@/lib/query-client";
 import { MESSAGES_PAGE_SIZE } from "@/services/modules/message-threads/message-threads-constant";
 import type { MessageRecord } from "@/services/modules/message-threads/message-threads-type";
@@ -68,6 +67,7 @@ function MessageBubble({
   isOwn: boolean;
 }) {
   const t = useTranslations("communication.messages.message");
+  const locale = useLocale();
 
   return (
     <li className={cn("flex", isOwn ? "justify-end" : "justify-start")}>
@@ -85,9 +85,7 @@ function MessageBubble({
               {t("internalNote")}
             </Badge>
           )}
-          <span className="font-normal opacity-80">
-            {format(new Date(message.sent_at), "PP p")}
-          </span>
+          <span className="font-normal opacity-80">{formatDateTime(message.sent_at, locale)}</span>
         </div>
         <p className="break-words whitespace-pre-wrap">{message.body}</p>
         {message.attachments && message.attachments.length > 0 && (

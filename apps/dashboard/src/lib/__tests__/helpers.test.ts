@@ -3,6 +3,7 @@ import {
   decimalFormat,
   downloadFile,
   formatDate,
+  formatLastUpdated,
   isIsoDate,
   isoToLocalDate,
   isoToLocalInput,
@@ -97,6 +98,15 @@ describe("downloadFile", () => {
     const anchor = click.mock.contexts[0] as HTMLAnchorElement;
     expect(anchor.href).toBe("https://storage.test/o/2");
     expect(anchor.hasAttribute("download")).toBe(false);
+  });
+});
+
+describe("formatLastUpdated", () => {
+  const threeDaysAgo = () => new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString();
+
+  it("writes the elapsed time in the reader's language", () => {
+    expect(formatLastUpdated(threeDaysAgo())).toBe("3 days ago");
+    expect(formatLastUpdated(threeDaysAgo(), "ur")).toMatch(/پہلے$/);
   });
 });
 

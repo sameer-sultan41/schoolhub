@@ -488,3 +488,7 @@ pathspecs
 sarif
 sheetnames
 ufffd
+نومبر
+پچھلا
+مہینہ
+پہلے

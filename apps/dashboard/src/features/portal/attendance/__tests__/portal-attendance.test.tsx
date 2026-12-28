@@ -1,10 +1,13 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 
+import { NextIntlClientProvider } from "next-intl";
+
 import { Services } from "@/services";
 import { attendanceRecord } from "@/services/modules/student-attendance/__tests__/student-attendance-fixtures";
 import { AYESHA_ID, portalDashboard } from "@/test-fixtures/portal";
 import { renderWithProviders } from "@/test-utils";
 
+import urduMessages from "../../../../../messages/ur.json";
 import { PortalAttendance } from "../portal-attendance";
 
 jest.mock("next/navigation", () => ({
@@ -65,6 +68,19 @@ describe("PortalAttendance", () => {
       );
     });
     expect(screen.queryByText(/Attendance this month/)).not.toBeInTheDocument();
+  });
+
+  it("shows and announces the calendar in Urdu", async () => {
+    renderWithProviders(
+      <NextIntlClientProvider locale="ur" messages={urduMessages}>
+        <PortalAttendance />
+      </NextIntlClientProvider>,
+    );
+
+    const grid = await screen.findByRole("grid", { name: "نومبر 2026" });
+    expect(within(grid).getByRole("columnheader", { name: "پیر" })).toBeInTheDocument();
+    expect(within(grid).getByRole("gridcell", { name: "2 نومبر، 2026" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "پچھلا مہینہ" })).toBeInTheDocument();
   });
 
   it("says so when the month has no attendance", async () => {
