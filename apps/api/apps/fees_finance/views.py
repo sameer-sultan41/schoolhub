@@ -1988,7 +1988,9 @@ class FinanceReportView(TenantScopedViewSetMixin, APIView):
         },
     )
     def get(self, request: Request) -> Response:
-        serializer = FinanceReportQuerySerializer(data=request.query_params)
+        serializer = FinanceReportQuerySerializer(
+            data=request.query_params, context={"request": request}
+        )
         serializer.is_valid(raise_exception=True)
         payload = serializer.validated_data
 
@@ -2031,7 +2033,7 @@ class FinanceReportView(TenantScopedViewSetMixin, APIView):
         responses={202: OpenApiResponse(description="A job resource; poll GET /jobs/{id}.")},
     )
     def post(self, request: Request) -> Response:
-        serializer = FinanceReportQuerySerializer(data=request.data)
+        serializer = FinanceReportQuerySerializer(data=request.data, context={"request": request})
         serializer.is_valid(raise_exception=True)
         payload = serializer.validated_data
 
@@ -2103,7 +2105,9 @@ class FinanceReportSummaryView(TenantScopedViewSetMixin, APIView):
         responses={200: FinanceReportSummaryResponseSerializer},
     )
     def post(self, request: Request) -> Response:
-        serializer = FinanceReportSummaryRequestSerializer(data=request.data)
+        serializer = FinanceReportSummaryRequestSerializer(
+            data=request.data, context={"request": request}
+        )
         serializer.is_valid(raise_exception=True)
         payload = serializer.validated_data
         tenant = request.tenant

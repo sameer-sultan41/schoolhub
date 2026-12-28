@@ -207,15 +207,7 @@
       "expected": {
         "report": "fees.outstanding-aging",
         "filters": {},
-        "period": [
-          {
-            "name": "today"
-          },
-          {
-            "name": "custom",
-            "date": "2026-12-26"
-          }
-        ],
+        "period": [],
         "compare": null,
         "complete": true
       },

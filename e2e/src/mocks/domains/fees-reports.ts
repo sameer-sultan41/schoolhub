@@ -4,6 +4,7 @@ import { uuid } from "@/data/factories";
 import { fail, ok, type MockResponse } from "../envelope";
 import type { MockModule } from "../router";
 import type { FileDownloadStub, JobStub, JobsOptions } from "./jobs";
+import { todayUtc } from "./attendance-register-store";
 import { REPORT_EXPORT_GLOB } from "./attendance-reports-import";
 
 /**
@@ -14,8 +15,8 @@ import { REPORT_EXPORT_GLOB } from "./attendance-reports-import";
  *
  * It enforces what the server enforces and the screen surfaces (L5), in its words: an unknown
  * kind, group or format is a 400 under its field, a missing or malformed date is a 400, a range
- * that ends before it starts is a 400 under `date_to`, a statement without a student is a 400
- * under `student`, a campus, session or class filter on a kind that has no such dimension is a
+ * that ends before it starts is a 400 under `date_to`, as is any day but today for the aging, a
+ * statement without a student is a 400 under `student`, a campus, session or class filter on a kind that has no such dimension is a
  * 400 under that filter, and a report over the inline ceiling is a 422 carrying
  * `meta.row_limit` (the stub's `rowLimit` stands in for the server's 1000, so a spec need not
  * seed a thousand rows). `fees.report.view` reads and `fees.report.export` exports; without the
@@ -44,6 +45,7 @@ const MESSAGES = {
   invalidUuid: "Must be a valid UUID.",
   invalidDate: "Date has wrong format. Use one of these formats instead: YYYY-MM-DD.",
   reversed: "The end of the period cannot precede its start.",
+  todayOnly: "This report shows balances as they are today. Send today's date.",
   needsStudent: "A student ledger needs the student it is for.",
   notFilterable: "This report cannot be filtered this way.",
   tooLarge:
@@ -152,7 +154,8 @@ interface Query {
   filters: Partial<Record<Filter, string>>;
 }
 
-/** `FinanceReportQuerySerializer`, in field order, answering the first refusal. */
+/** `FinanceReportQuerySerializer`, in field order, answering the first refusal. Its school is in
+ * UTC. */
 function parseQuery(source: Record<string, unknown>): Query | MockResponse {
   const text = (key: string) => {
     const value = source[key];
@@ -185,6 +188,9 @@ function parseQuery(source: Record<string, unknown>): Query | MockResponse {
   if (!FORMATS.includes(format as ReportFormat)) return badChoice("format", format);
 
   if (dates.date_to < dates.date_from) return invalid("date_to", MESSAGES.reversed);
+  if (kind === "outstanding-aging" && dates.date_to !== todayUtc()) {
+    return invalid("date_to", MESSAGES.todayOnly);
+  }
   if (kind === "student-ledger" && student === null) {
     return invalid("student", MESSAGES.needsStudent);
   }
@@ -233,6 +239,9 @@ function collectionRows(payments: CollectionSeed[], query: Query): FinanceReport
     received_by: query.group_by === "cashier" ? sample.received_by : null,
     total: decimal(total),
     count,
+    // No spec seeds a refund.
+    refunded: decimal(0),
+    net: decimal(total),
   }));
   return query.group_by === "day"
     ? rows.sort((a, b) => (a.day ?? "").localeCompare(b.day ?? ""))

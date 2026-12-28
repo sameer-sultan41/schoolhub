@@ -240,13 +240,26 @@ describe("Reports screen", () => {
       expect(query?.classId).toBeUndefined();
     });
 
-    it("writes a range's dates, and one as-of date for the aging", async () => {
-      stubReportsServices("/fees/reports?kind=outstanding-aging");
+    it("offers one as-of date for the budget variance", async () => {
+      stubReportsServices("/fees/reports?kind=budget-variance");
       asUser(...REFERENCE_READS);
       await renderReports();
 
       expect(screen.getByLabelText("As of")).toHaveValue(TODAY);
       expect(screen.queryByLabelText("From")).not.toBeInTheDocument();
+    });
+
+    it("offers no date for the aging, and runs it for today whatever the URL names", async () => {
+      stubReportsServices("/fees/reports?kind=outstanding-aging&to=2026-01-31");
+      asUser(...REFERENCE_READS);
+      await renderReports();
+
+      expect(await screen.findByRole("combobox", { name: "Campus" })).toBeInTheDocument();
+      expect(screen.queryByLabelText("As of")).not.toBeInTheDocument();
+      expect(screen.queryByLabelText("To")).not.toBeInTheDocument();
+      expect(fetchReport).toHaveBeenLastCalledWith(
+        expect.objectContaining({ kind: "outstanding-aging", dateFrom: TODAY, dateTo: TODAY }),
+      );
     });
   });
 

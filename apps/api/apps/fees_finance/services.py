@@ -2185,6 +2185,7 @@ def process_refund(
     locked.method = method
     locked.reference_no = reference_no
     locked.processed_at = timezone.now()
+    locked.processed_by = actor_id
     locked.updated_by = actor_id
     locked.save(
         update_fields=[
@@ -2192,6 +2193,7 @@ def process_refund(
             "method",
             "reference_no",
             "processed_at",
+            "processed_by",
             "updated_by",
             "updated_at",
         ]
@@ -4081,6 +4083,7 @@ def build_report_rows(
     if kind == "collection":
         return reports.collection_report(
             reports.filter_payments(scoped(Payment.objects.alive()), filters),
+            refunds=reports.filter_refunds(scoped(Refund.objects.alive()), filters),
             date_from=date_from,
             date_to=date_to,
             tz=zone_for(require_current_tenant_id()),
@@ -4237,13 +4240,23 @@ def report_summary_facts(
 
     if kind == "collection":
         payments = scoped(Payment.objects.alive())
+        refunds = scoped(Refund.objects.alive())
         tz = zone_for(require_current_tenant_id())
-        totals = reports.collection_totals(payments, date_from=date_from, date_to=date_to, tz=tz)
+        totals = reports.collection_totals(
+            payments, refunds=refunds, date_from=date_from, date_to=date_to, tz=tz
+        )
         facts["total_collected"] = _money(totals["total"], currency)
         facts["payment_count"] = str(totals["count"])
-        empty = not totals["count"]
+        facts["total_refunded"] = _money(totals["refunded"], currency)
+        facts["net_collected"] = _money(totals["net"], currency)
+        empty = not totals["count"] and not totals["refunded"]
         rows = reports.collection_report(
-            payments, date_from=date_from, date_to=date_to, tz=tz, group_by=group_by
+            payments,
+            refunds=refunds,
+            date_from=date_from,
+            date_to=date_to,
+            tz=tz,
+            group_by=group_by,
         )
         cashiers = (
             _cashier_names({row["received_by"] for row in rows if row["received_by"]})
@@ -4251,7 +4264,12 @@ def report_summary_facts(
             else {}
         )
         for row in rows:
-            entry = {"total": _money(row["total"], currency), "count": str(row["count"])}
+            entry = {
+                "total": _money(row["total"], currency),
+                "count": str(row["count"]),
+                "refunded": _money(row["refunded"], currency),
+                "net": _money(row["net"], currency),
+            }
             if group_by == "method":
                 entry["method"] = _label(row["method"])
             elif group_by == "cashier":

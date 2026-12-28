@@ -236,7 +236,7 @@ The registry and access check are in `core/reports/`; the routes are in `apps/re
 | `library.utilization` | range | campus, category, `view` (most issued when not sent) | `library.report.*` |
 | `library.stock-audit` | range | campus, category | `library.report.*` |
 | `fees.collection-by-day`, `fees.collection-by-method`, `fees.collection-by-cashier` | range | campus, session, class | `fees.report.*` |
-| `fees.outstanding-aging` | as of | campus, session, class | `fees.report.*` |
+| `fees.outstanding-aging` | none: the school's date today | campus, session, class | `fees.report.*` |
 | `fees.grant-register` | none | campus, session, class | `fees.report.*` |
 | `fees.budget-variance` | as of | none | `fees.report.*` |
 | `fees.expense-register` | range | campus | `fees.report.*` |
@@ -285,7 +285,7 @@ The HR reports need the attendance module on as well, and the parent-engagement 
 `apps/reporting_analytics/exports/` queues the job, makes the file and serves it.
 
 - **Access is checked three times:** at the request, in the job and at the download, each time with `assert_can_run` in `export` mode. A job whose requester was deactivated or lost a key, or whose module was turned off, fails with a fixed message and makes no file. So does a job whose report refuses its filters or dates while it runs.
-- **Dates.** A named period is turned into dates when the export is requested, from the school's own date, and the job keeps those dates. A report without a period (`library.overdue`, `fees.grant-register`) shows the records as they are when the job runs.
+- **Dates.** A named period is turned into dates when the export is requested, from the school's own date, and the job keeps those dates. A report without a period (`library.overdue`, `fees.outstanding-aging`, `fees.grant-register`) shows the records as they are when the job runs.
 - **File.** Every row the requester may export, with no 1,000-row limit. The headers are the column keys in declared order, also when there are no rows. A `boolean` column is written as Yes or No, and empty when unknown. A `decimal`, `money` or `percent` column is written as a number, also when negative, so a spreadsheet can add it up. A PDF over 2,000 rows fails the job and says to use CSV or XLSX. The file name holds the report's key and its dates.
 - **Limits.** 3 unfinished exports per person and 10 per school (`REPORT_EXPORTS_PER_PERSON`, `REPORT_EXPORTS_PER_SCHOOL`). An unfinished job older than an hour is taken as lost and not counted. A lock per school makes simultaneous requests take turns.
 - **`Idempotency-Key`.** A retry within 24 hours gets the first job, also at the limit. Keys are separate for each person.
@@ -299,6 +299,7 @@ The download checks the person's keys, not whether their record scope became nar
 `apps/reporting_analytics/saved_reports/`.
 
 - **Configuration.** Checked when saved and again at each run, for the person asking. A filter the report no longer has, or a deleted or out-of-reach record, is a 422 that names the filter; the report never runs without it. A named period is stored as its name, so "last month" is always the month before the run.
+- **A report that stops taking a period.** Everything stored before then still runs: saved reports, copies, schedules, queued exports and deliveries drop the period when they are read (`engine.parse_stored_config`, [ADR-0075](../decisions/0075-fee-reports-today-and-refunds.md)). A request that sends one is refused.
 - **Who sees one.** The owner, and with `role` or `tenant` visibility the people it is shared with. No key or role opens someone else's private report. The list leaves out reports the person cannot run now; opening, running or copying a shared one without access is a 403. The rows are always those of the person running it.
 - **Sharing.** The owner must be able to run the report at that moment. They can still rename, stop sharing or delete it after losing access. A role must be a default role or one of the school's own, not a platform, student or guardian role.
 - **Copy.** A private report of the person's own, numbered when they already have the name. It is how someone schedules a report shared with them.
@@ -340,8 +341,8 @@ A tile is one or two figures, and opens the report behind them. Each module regi
 | Tile | Figures | Opens |
 | ---- | ------- | ----- |
 | `attendance.today` | Absence rate today; registers not yet complete | `attendance.class-summary`, today |
-| `fees.collected-this-month` | Confirmed payments this month | `fees.collection-by-day`, this month |
-| `fees.outstanding` | Open balance of unpaid invoices | `fees.outstanding-aging`, today |
+| `fees.collected-this-month` | Confirmed payments this month, less refunds paid out | `fees.collection-by-day`, this month |
+| `fees.outstanding` | Open balance of unpaid invoices | `fees.outstanding-aging` |
 | `admissions.open-applications` | Submitted applications with no final outcome yet | `admissions.funnel` |
 | `hr.on-leave-today` | People on approved leave today | `hr.absence-calendar`, today |
 | `library.overdue` | Books past their due date | `library.overdue` |

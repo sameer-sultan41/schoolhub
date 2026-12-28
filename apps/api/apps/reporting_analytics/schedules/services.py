@@ -15,7 +15,7 @@ from rest_framework import status
 from rest_framework.exceptions import NotFound, ValidationError
 
 from apps.reporting_analytics.audit import Change
-from apps.reporting_analytics.catalog.engine import freeze_config, parse_config
+from apps.reporting_analytics.catalog.engine import freeze_config, parse_stored_config
 from apps.reporting_analytics.catalog.periods import NoMatchingTerm
 from apps.reporting_analytics.exports.services import assert_format_offered
 from apps.reporting_analytics.models import (
@@ -67,7 +67,7 @@ def _exportable(
 
 def _assert_can_send(saved_report: SavedReport, *, user: User, tenant: Tenant, fmt: str) -> None:
     definition = _exportable(saved_report, user=user, tenant=tenant, fmt=fmt)
-    config = parse_config(definition, saved_report.config, user=user, mode="export")
+    config = parse_stored_config(definition, saved_report.config, user=user, mode="export")
     # Refuses a named period that is too long today. A term can still be added before it runs.
     with suppress(NoMatchingTerm):
         freeze_config(definition, config, on=tenant.local_date(), tenant=tenant)

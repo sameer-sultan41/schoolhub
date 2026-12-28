@@ -6837,6 +6837,7 @@
         "noCashier": "Online or system",
         "total": "Total",
         "payments": "Payments",
+        "refunded": "Refunded",
         "student": "Student",
         "totalOutstanding": "Outstanding",
         "invoices": "Invoices",
@@ -10854,11 +10855,11 @@
         "absence_rate": "Absent, of those marked today",
         "low_stock_items": "Active items at or below their reorder level",
         "maintenance_jobs_due": "Jobs due today or earlier",
+        "net": "Confirmed payments, less refunds",
         "open_applications": "Submitted, with no final outcome yet",
         "overdue_loans": "Books past their due date",
         "pending_documents": "Documents waiting for approval",
         "staff_on_leave": "People on approved leave",
-        "total": "Confirmed payments",
         "total_outstanding": "Open balance of unpaid invoices",
         "unmarked_registers": "Registers not complete"
       }
@@ -11496,6 +11497,7 @@
       "received_not_billed": "Received, not billed",
       "received_value": "Received",
       "recommended": "Recommended",
+      "refunded": "Refunded",
       "registration_no": "Registration no.",
       "remarks": "Remarks",
       "renewals_of_issued_loans": "Renewals",
@@ -11813,15 +11815,15 @@
         },
         "collection-by-cashier": {
           "title": "Fee collection by cashier",
-          "description": "Confirmed payments in the period, by the person who received them."
+          "description": "Payments and refunds in the period, by who received or paid them out."
         },
         "collection-by-day": {
           "title": "Fee collection by day",
-          "description": "Confirmed payments received on each day of the period."
+          "description": "Payments received and refunds paid out on each day of the period."
         },
         "collection-by-method": {
           "title": "Fee collection by payment method",
-          "description": "Confirmed payments in the period, by payment method."
+          "description": "Payments received and refunds paid out in the period, by payment method."
         },
         "expense-register": {
           "title": "Expense register",
@@ -11837,7 +11839,7 @@
         },
         "outstanding-aging": {
           "title": "Outstanding fees and aging",
-          "description": "What each student still owes, by how many days it is past due."
+          "description": "What each student owes today, by how many days it is past due."
         },
         "trial-balance": {
           "title": "Trial balance",

@@ -47,7 +47,7 @@ export function ReportsHome() {
       <Toolbar>
         <ToolbarHeading title={t("reports.title")} description={t("reports.summary")} />
       </Toolbar>
-      {isLoading ? <ReportLoading /> : <FinanceReport today={todayInZone(timeZone)} />}
+      {isLoading ? <ReportLoading /> : <FinanceReport timeZone={timeZone} />}
     </>
   );
 }
@@ -62,7 +62,9 @@ function ReportLoading() {
   );
 }
 
-function FinanceReport({ today }: { today: string }) {
+function FinanceReport({ timeZone }: { timeZone: string | undefined }) {
+  // Read here, so a change to the form after midnight sends the new day: the aging takes no other.
+  const today = todayInZone(timeZone);
   const t = useTranslations("fees");
   const tErrors = useTranslations("errors");
   const { data: user } = useCurrentUser();

@@ -5,7 +5,7 @@ from __future__ import annotations
 import datetime
 from decimal import Decimal
 
-from apps.fees_finance import services
+from apps.fees_finance import reports, services
 from apps.fees_finance.models import BudgetStatus, Payment, PaymentMethod
 from apps.fees_finance.report_serializers import serialize_report_rows
 from apps.fees_finance.tests.factories import (
@@ -28,7 +28,6 @@ from core.tenancy.context import tenant_context
 from core.tenancy.tests.clock import KARACHI, school_clock
 
 PERIOD = {"start_date": datetime.date(2026, 1, 1), "end_date": datetime.date(2030, 1, 1)}
-# The invoices fell due on 10 September, so this puts them in the 31-60 bucket.
 AS_OF = {"as_of": datetime.date(2026, 10, 20)}
 QUERY_NAMES = {"campus": "campus_id", "session": "academic_session_id", "class": "class_id"}
 #: The source's query for each catalog key whose name is not its `kind`.
@@ -53,6 +52,9 @@ class FeesCatalogParityTests(CatalogParityTests, ReportFilterTestCase):
             self._reduce(student, session)
         for campus in (self.campus, self.campus_b):
             self._spend(campus)
+        self._refund(self.pay_a, "30.00")
+        # A method with no payment, so each collection has a row that is only a refund.
+        self._refund(self.pay_b, "60.00", method=PaymentMethod.CHEQUE)
 
     def _reduce(self, student, session) -> None:
         """A discount and a waived fine."""
@@ -102,7 +104,7 @@ class FeesCatalogParityTests(CatalogParityTests, ReportFilterTestCase):
             ParityCase("fees.collection-by-day", PERIOD, choices, kind | {"method", "received_by"}),
             ParityCase("fees.collection-by-method", PERIOD, choices, kind | {"day", "received_by"}),
             ParityCase("fees.collection-by-cashier", PERIOD, choices, kind | {"day", "method"}),
-            ParityCase("fees.outstanding-aging", AS_OF, choices, kind | {"student_id"}),
+            ParityCase("fees.outstanding-aging", {}, choices, kind | {"student_id"}),
             ParityCase("fees.grant-register", {}, choices, kind | {"id"}),
             ParityCase("fees.budget-variance", AS_OF, {}, kind | {"budget_id"}),
             ParityCase("fees.expense-register", PERIOD, {"campus": self.campus.pk}, kind | {"id"}),
@@ -115,19 +117,21 @@ class FeesCatalogParityTests(CatalogParityTests, ReportFilterTestCase):
             return lambda rows, totals: {column: sum(Decimal(row[column]) for row in rows)}
 
         return [
-            TileCase("fees.collected-this-month", sum_of("total")),
+            TileCase("fees.collected-this-month", sum_of("net")),
             TileCase("fees.outstanding", sum_of("total_outstanding")),
         ]
 
     def _query(self, case: ParityCase) -> dict[str, str]:
         chosen = dict(case.filters)
+        source = COLLECTIONS.get(case.key, {"kind": case.key.removeprefix("fees.")})
+        today_only = source["kind"] in reports.TODAY_ONLY_KINDS
+        last = self.tenant.local_date() if today_only else PERIOD["end_date"]
         as_of = chosen.pop("as_of", None)
         dates = {
             "date_from": chosen.pop("start_date", PERIOD["start_date"]),
-            "date_to": chosen.pop("end_date", as_of or PERIOD["end_date"]),
+            "date_to": chosen.pop("end_date", as_of or last),
         }
         named = {QUERY_NAMES[name]: value for name, value in chosen.items()}
-        source = COLLECTIONS.get(case.key, {"kind": case.key.removeprefix("fees.")})
         return {name: str(value) for name, value in {**source, **dates, **named}.items()}
 
     def source_rows(self, client, case):
@@ -158,7 +162,15 @@ class FeesCatalogRunTests(ReportFilterTestCase):
         self.assertEqual(response.status_code, 200, response.content)
         self.assertEqual(
             response.json()["data"]["rows"],
-            [{"received_by": "Ayesha Khan", "count": 3, "total": "700.00"}],
+            [
+                {
+                    "received_by": "Ayesha Khan",
+                    "count": 3,
+                    "total": "700.00",
+                    "refunded": "0.00",
+                    "net": "700.00",
+                }
+            ],
         )
 
 
@@ -184,6 +196,13 @@ class FeesTileTests(ReportFilterTestCase):
         self.assertEqual(self.collected(self.principal(self.campus)), "500.00")
         self.assertEqual(self.collected(self.principal(self.campus_b)), "200.00")
 
+    def test_the_figure_is_net_of_the_campus_refunds(self) -> None:
+        self._refund(self.pay_a, "30.00")
+        self._refund(self.pay_b, "50.00")
+
+        self.assertEqual(self.collected(self.principal(self.campus)), "470.00")
+        self.assertEqual(self.collected(self.principal(self.campus_b)), "150.00")
+
     def test_the_month_is_the_schools(self) -> None:
         # 02:00 on 1 October in Karachi is still September in UTC.
         with tenant_context(self.tenant.id):
@@ -201,4 +220,4 @@ class FeesTileTests(ReportFilterTestCase):
             context = TileContext(user=reader, tenant=self.tenant, view_key=tile.view_key)
             figures = tile.value(context)
 
-        self.assertEqual(figures, {"total": Decimal("600.00")})
+        self.assertEqual(figures, {"net": Decimal("600.00")})

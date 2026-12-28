@@ -44,7 +44,7 @@ def _money() -> serializers.DecimalField:
 
 
 class CollectionReportRowSerializer(serializers.Serializer):
-    """`reports.collection_report`: confirmed money by day, method or cashier.
+    """`reports.collection_report`: money taken and refunded by day, method or cashier.
 
     The row carries only the key it was grouped by; the other two are null.
     They are not `read_only` so the schema does not list them as always present.
@@ -54,8 +54,11 @@ class CollectionReportRowSerializer(serializers.Serializer):
     day = serializers.DateField(required=False, allow_null=True)
     method = serializers.ChoiceField(choices=PaymentMethod.choices, required=False, allow_null=True)
     received_by = serializers.UUIDField(required=False, allow_null=True)
+    #: Confirmed payments, before refunds.
     total = _money()
     count = serializers.IntegerField(read_only=True)
+    refunded = _money()
+    net = _money()
 
 
 class OutstandingAgingReportRowSerializer(serializers.Serializer):

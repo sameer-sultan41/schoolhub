@@ -95,6 +95,7 @@ fails when the decision is violated. If nothing does, write `review only` — an
 | [0071](0071-one-repo-hygiene-job.md) | Repo-hygiene checks run as steps of one job, and all of them block a merge | Accepted | `repo-hygiene.yml`, `main`'s required checks |
 | [0072](0072-one-off-invoice.md) | An accountant can invoice one student with their own lines, issued at once; the title guards against a second bill | Accepted | `fees_finance/tests/test_one_off_invoice.py`, `test_cross_tenant.py` |
 | [0074](0074-default-readers-of-students-and-results.md) | By default, drivers and store keepers do not read student records, and only teaching, exam and leadership roles read exam results | Accepted | `core/rbac/tests/test_student_and_result_viewers.py` |
+| [0075](0075-fee-reports-today-and-refunds.md) | The aging report is for today only, and a refund counts on the day, method and person it was paid out by | Accepted | `fees_finance/tests/test_reports.py`, `reporting_analytics/tests/test_stored_period.py` |
 
 "Planned" items land in the stacked PRs described in
 [`../superpowers/specs/2026-09-26-engineering-standards-and-agent-workflow-design.md`](../superpowers/specs/2026-09-26-engineering-standards-and-agent-workflow-design.md);

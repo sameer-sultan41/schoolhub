@@ -18,7 +18,7 @@ from apps.reporting_analytics.catalog.engine import (
     ReportConfig,
     ReportRun,
     freeze_config,
-    parse_config,
+    parse_stored_config,
     run_report,
 )
 from apps.reporting_analytics.tasks import export_report_task
@@ -175,7 +175,7 @@ def _run_again(job: BackgroundJob, *, actor_id: uuid.UUID) -> tuple[ReportDefini
     tenant = Tenant.objects.get(pk=job.tenant_id)
     try:
         assert_can_run(user=user, tenant_id=tenant.pk, definition=definition, mode="export")
-        config = parse_config(definition, job.payload, user=user, mode="export")
+        config = parse_stored_config(definition, job.payload, user=user, mode="export")
     except PermissionDenied:
         raise ExportRefused(NOT_ALLOWED) from None
     except ModuleDisabled:

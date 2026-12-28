@@ -2783,6 +2783,14 @@ or subject)."` in English, with no plural form, so a count of one is ungrammatic
 
 ## Fees dashboard (staff screens)
 
+- **A refund's ledger entry ignores the method it was paid out by (known defect).** `process_refund`
+  posts to the original payment's account, so a bank payment refunded in cash is taken off the bank
+  account and the cash account stays too high. The collection report shows it under cash
+  ([ADR-0075](decisions/0075-fee-reports-today-and-refunds.md)). The fix posts the credit to the
+  method's own account, and needs a decision on refunds already posted.
+- **No aging report for a past date.** Balances are kept only as they are now. Working out a past one
+  needs a dated history of cancelled invoices and waived fines. The trial balance reads dated ledger
+  entries and serves the year end.
 - **Portal money shows `formatDecimal` (no fixed decimals).** The portal fees screens print
   "1,500" for "1500.00"; switch them to `formatMoney` (`src/lib/format-decimal.ts`), which the
   staff Fees screens use.

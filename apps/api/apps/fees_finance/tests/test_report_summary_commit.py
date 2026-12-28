@@ -38,7 +38,6 @@ from core.rbac.models import RecordScope
 from core.tenancy.context import tenant_atomic
 
 URL = "/api/v1/reports/finance-summary:summarize"
-BODY = {"kind": "outstanding-aging", "date_from": "2026-01-01", "date_to": "2026-12-31"}
 
 
 class SummaryUnderTokenAuthTests(APITransactionTestCase):
@@ -80,6 +79,10 @@ class SummaryUnderTokenAuthTests(APITransactionTestCase):
         # Token only: no `force_login`, so there is no session to resolve the tenant from.
         self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {AccessToken.for_user(user)}")
 
+    def body(self) -> dict[str, str]:
+        today = self.tenant.local_date().isoformat()
+        return {"kind": "outstanding-aging", "date_from": "2026-01-01", "date_to": today}
+
     def committed_outcomes(self) -> list[str]:
         # A fresh transaction sees only what an earlier one committed.
         with tenant_atomic(self.tenant.id):
@@ -88,7 +91,7 @@ class SummaryUnderTokenAuthTests(APITransactionTestCase):
     def test_summary_answers_with_the_callers_campus_facts(self) -> None:
         fake_provider.script(ok_result("{{fact:student_count}} families owe money."))
 
-        response = self.client.post(URL, BODY, format="json")
+        response = self.client.post(URL, self.body(), format="json")
 
         self.assertEqual(response.status_code, 200, response.content)
         facts = response.json()["data"]["facts"]
@@ -100,7 +103,7 @@ class SummaryUnderTokenAuthTests(APITransactionTestCase):
     def test_a_503_leaves_exactly_one_committed_refused_row(self) -> None:
         fake_provider.script(ok_result("Families owe 9,999 in total."))
 
-        response = self.client.post(URL, BODY, format="json")
+        response = self.client.post(URL, self.body(), format="json")
 
         self.assertEqual(response.status_code, 503, response.content)
         self.assertEqual(response.json()["error"]["code"], "ai_unavailable")

@@ -44,11 +44,12 @@ from apps.fees_finance.tests.factories import (
     jwt_only_client,
 )
 from core.api.exceptions import DomainRuleViolation
+from core.jobs.models import BackgroundJob
 from core.jobs.tests.base import assert_sent_on_commit
 from core.money import ZERO
 from core.tenancy.context import tenant_context
 from core.tenancy.models import Tenant
-from core.tenancy.tests.clock import KARACHI, clock_running_from
+from core.tenancy.tests.clock import KARACHI, clock_running_from, school_clock
 
 TODAY = datetime.date(2026, 9, 30)
 
@@ -112,6 +113,36 @@ class ReportTestCase(FeesFinanceAPITestCase):
                 tenant_id=self.tenant.pk,
             )
 
+    def _refund(
+        self,
+        payment,
+        amount: str,
+        *,
+        by=None,
+        method=PaymentMethod.CASH,
+        at: datetime.datetime | None = None,
+    ) -> Refund:
+        """A refund requested by the user, approved, and paid out by ``by`` at ``at``."""
+        approver = UserFactory(tenant=self.tenant)
+        with tenant_context(self.tenant.id):
+            refund = services.request_refund(
+                payment=payment,
+                amount=Decimal(amount),
+                reason="Overpaid",
+                actor_id=self.user.pk,
+                tenant_id=self.tenant.pk,
+            )
+            services.decide_refund(refund=refund, approve=True, note=None, actor_id=approver.pk)
+            refund = services.process_refund(
+                refund=refund,
+                method=method,
+                reference_no="RF-1" if method != PaymentMethod.CASH else None,
+                actor_id=(by or self.user).pk,
+            )
+            if at is not None:
+                Refund.objects.filter(pk=refund.pk).update(processed_at=at)
+        return refund
+
 
 class CollectionReportTests(ReportTestCase):
     def test_collection_totals_by_day(self) -> None:
@@ -122,6 +153,7 @@ class CollectionReportTests(ReportTestCase):
         with tenant_context(self.tenant.id):
             rows = reports.collection_report(
                 Payment.objects.alive(),
+                refunds=Refund.objects.alive(),
                 date_from=datetime.date(2026, 1, 1),
                 date_to=datetime.date(2027, 1, 1),
                 tz=datetime.UTC,
@@ -141,6 +173,7 @@ class CollectionReportTests(ReportTestCase):
                 row["method"]: row["total"]
                 for row in reports.collection_report(
                     Payment.objects.alive(),
+                    refunds=Refund.objects.alive(),
                     date_from=datetime.date(2026, 1, 1),
                     date_to=datetime.date(2027, 1, 1),
                     tz=datetime.UTC,
@@ -183,6 +216,7 @@ class CollectionReportTests(ReportTestCase):
             )
             rows = reports.collection_report(
                 Payment.objects.alive(),
+                refunds=Refund.objects.alive(),
                 date_from=datetime.date(2026, 1, 1),
                 date_to=datetime.date(2027, 1, 1),
                 tz=datetime.UTC,
@@ -190,18 +224,171 @@ class CollectionReportTests(ReportTestCase):
 
         self.assertEqual(rows, [])
 
-    def test_collection_is_one_query(self) -> None:
+    def test_collection_is_two_queries_however_many_payments(self) -> None:
+        """One for the payments, one for the refunds."""
         invoice = self._invoice(due=datetime.date(2026, 9, 10))
         for _ in range(5):
             self._pay(invoice, Decimal("100.00"))
 
-        with tenant_context(self.tenant.id), self.assertNumQueries(1):
+        with tenant_context(self.tenant.id), self.assertNumQueries(2):
             reports.collection_report(
                 Payment.objects.alive(),
+                refunds=Refund.objects.alive(),
                 date_from=datetime.date(2026, 1, 1),
                 date_to=datetime.date(2027, 1, 1),
                 tz=datetime.UTC,
             )
+
+
+class CollectionRefundTests(ReportTestCase):
+    """A refund counts where it was paid out, not where its payment was taken (ADR-0075)."""
+
+    FIGURES = ("total", "count", "refunded", "net")
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.payment = self._pay(self._invoice(due=datetime.date(2026, 9, 10)), Decimal("1000.00"))
+        with tenant_context(self.tenant.id):
+            Payment.objects.filter(pk=self.payment.pk).update(
+                paid_at=datetime.datetime(2026, 9, 28, 12, tzinfo=datetime.UTC)
+            )
+
+    def figures(self, key: str, **params: str) -> dict[str, tuple]:
+        """Each row's figures by the value it is grouped by, in the order they came."""
+        period = {"date_from": "2026-09-01", "date_to": "2026-09-30"}
+        response = self.client.get(
+            "/api/v1/reports/finance-summary", {"kind": "collection", **period, **params}
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        return {
+            row[key]: tuple(row[name] for name in self.FIGURES) for row in response.json()["data"]
+        }
+
+    def test_a_later_refund_has_its_own_day_with_a_negative_net(self) -> None:
+        self._refund(self.payment, "250.00")
+
+        self.assertEqual(
+            list(self.figures("day").items()),
+            [
+                ("2026-09-28", ("1000.00", 1, "0.00", "1000.00")),
+                ("2026-09-30", ("0.00", 0, "250.00", "-250.00")),
+            ],
+        )
+
+    def test_a_refund_counts_under_the_method_it_was_paid_by(self) -> None:
+        self._refund(self.payment, "250.00", method=PaymentMethod.BANK_TRANSFER)
+
+        self.assertEqual(
+            self.figures("method", group_by="method"),
+            {
+                "cash": ("1000.00", 1, "0.00", "1000.00"),
+                "bank_transfer": ("0.00", 0, "250.00", "-250.00"),
+            },
+        )
+
+    def test_a_refund_counts_under_the_person_who_paid_it_out(self) -> None:
+        colleague = UserFactory(tenant=self.tenant)
+        self._refund(self.payment, "250.00", by=colleague)
+
+        self.assertEqual(
+            self.figures("received_by", group_by="cashier"),
+            {
+                str(self.user.pk): ("1000.00", 1, "0.00", "1000.00"),
+                str(colleague.pk): ("0.00", 0, "250.00", "-250.00"),
+            },
+        )
+
+    def test_a_refund_in_the_same_group_is_taken_off_its_total(self) -> None:
+        self._refund(self.payment, "100.00")
+        self._refund(self.payment, "50.00")
+
+        self.assertEqual(
+            self.figures("method", group_by="method"),
+            {"cash": ("1000.00", 1, "150.00", "850.00")},
+        )
+
+    def test_a_refund_at_0200_karachi_counts_on_that_local_day(self) -> None:
+        """02:00 on the 15th in Karachi is 21:00 on the 14th in UTC."""
+        with tenant_context(self.tenant.id):
+            Tenant.objects.filter(pk=self.tenant.pk).update(timezone=str(KARACHI))
+        self._refund(self.payment, "250.00", at=datetime.datetime(2026, 9, 15, 2, tzinfo=KARACHI))
+
+        self.assertEqual(
+            self.figures("day", date_from="2026-09-15", date_to="2026-09-15"),
+            {"2026-09-15": ("0.00", 0, "250.00", "-250.00")},
+        )
+        self.assertEqual(self.figures("day", date_from="2026-09-14", date_to="2026-09-14"), {})
+
+    def test_a_refund_not_paid_out_yet_is_not_counted(self) -> None:
+        with tenant_context(self.tenant.id):
+            services.request_refund(
+                payment=self.payment,
+                amount=Decimal("250.00"),
+                reason="Overpaid",
+                actor_id=self.user.pk,
+                tenant_id=self.tenant.pk,
+            )
+
+        self.assertEqual(self.figures("day"), {"2026-09-28": ("1000.00", 1, "0.00", "1000.00")})
+
+    def test_the_row_limit_applies_to_payments_and_refunds_together(self) -> None:
+        self._refund(
+            self.payment, "250.00", at=datetime.datetime(2026, 9, 20, 12, tzinfo=datetime.UTC)
+        )
+
+        with tenant_context(self.tenant.id):
+            rows = reports.collection_report(
+                Payment.objects.alive(),
+                refunds=Refund.objects.alive(),
+                date_from=datetime.date(2026, 9, 1),
+                date_to=TODAY,
+                tz=datetime.UTC,
+                limit=1,
+            )
+
+        self.assertEqual([row["day"] for row in rows], [datetime.date(2026, 9, 20)])
+
+
+class TodayOnlyReportTests(ReportTestCase):
+    """The aging reads balances kept only as they are now, so no other day is answered."""
+
+    URL = "/api/v1/reports/finance-summary"
+
+    def query(self, day: str) -> dict[str, str]:
+        return {"kind": "outstanding-aging", "date_from": "2026-01-01", "date_to": day}
+
+    def test_only_the_schools_today_is_accepted(self) -> None:
+        # 02:00 on 1 October in Karachi is still 30 September in UTC.
+        with school_clock(self.tenant, datetime.datetime(2026, 10, 1, 2)):
+            for day, answers in (
+                ("2026-09-30", (400, 400)),
+                ("2026-10-01", (200, 202)),
+                ("2026-10-02", (400, 400)),
+            ):
+                with self.subTest(day=day):
+                    shown = self.client.get(self.URL, self.query(day))
+                    exported = self.client.post(self.URL, self.query(day), format="json")
+
+                    self.assertEqual((shown.status_code, exported.status_code), answers)
+                    if answers[0] == 400:
+                        fields = [d["field"] for d in shown.json()["error"]["details"]]
+                        self.assertEqual(fields, ["date_to"])
+
+    def test_an_export_queued_before_midnight_still_runs_after_it(self) -> None:
+        self._invoice(due=datetime.date(2026, 9, 10))
+        with school_clock(self.tenant, datetime.datetime(2026, 9, 30, 23, 59)):
+            queued = self.client.post(self.URL, self.query("2026-09-30"), format="json")
+        self.assertEqual(queued.status_code, 202, queued.content)
+        job_id = queued.json()["data"]["job_id"]
+
+        with school_clock(self.tenant, datetime.datetime(2026, 10, 1, 0, 1)):
+            export_finance_report_task(
+                tenant_id=str(self.tenant.pk), job_id=job_id, actor_id=str(self.user.pk)
+            )
+
+        with tenant_context(self.tenant.id):
+            job = BackgroundJob.objects.get(pk=job_id)
+        self.assertEqual(job.status, "succeeded", job.error)
 
 
 class AgingReportTests(ReportTestCase):
@@ -612,7 +799,7 @@ class ReportEndpointTests(ReportTestCase):
             {
                 "kind": "outstanding-aging",
                 "date_from": "2026-01-01",
-                "date_to": "2027-01-01",
+                "date_to": TODAY.isoformat(),
                 "format": "csv",
             },
             format="json",
@@ -630,7 +817,7 @@ class ReportEndpointTests(ReportTestCase):
                 {
                     "kind": "outstanding-aging",
                     "date_from": "2026-01-01",
-                    "date_to": "2027-01-01",
+                    "date_to": TODAY.isoformat(),
                     "format": "csv",
                 },
                 format="json",
@@ -642,8 +829,6 @@ class ReportEndpointTests(ReportTestCase):
     def test_the_export_job_carries_the_requester_for_scope_recomputation(self) -> None:
         """An export must not widen what its requester could see inline, which
         it would if the job re-queried without the record scope."""
-        from core.jobs.models import BackgroundJob
-
         self.client.post(
             "/api/v1/reports/finance-summary",
             {"kind": "collection", "date_from": "2026-01-01", "date_to": "2027-01-01"},

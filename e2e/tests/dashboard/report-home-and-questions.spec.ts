@@ -108,7 +108,7 @@ function stubHome(mockApi: MockApi): HomeTilesOptions {
           report_key: METHOD_KEY,
           report_period: "this_month",
         },
-        figures: [{ key: "total", kind: "money", value: "98765432109.50" }],
+        figures: [{ key: "net", kind: "money", value: "98765432109.50" }],
       },
     ],
     failing: new Set(),

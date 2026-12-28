@@ -48,13 +48,19 @@ describe("effectiveFinanceReportDates", () => {
 
   it("reads a one-date kind's date from `to`, the one the server uses", () => {
     expect(
-      effectiveFinanceReportDates(form({ kind: "outstanding-aging", to: "2026-09-30" }), TODAY),
+      effectiveFinanceReportDates(form({ kind: "budget-variance", to: "2026-09-30" }), TODAY),
     ).toEqual({ from: "2026-09-30", to: "2026-09-30" });
   });
 
   it("sends today for a kind with no dates", () => {
     expect(
       effectiveFinanceReportDates(form({ kind: "grant-register", from: "2020-01-01" }), TODAY),
+    ).toEqual({ from: TODAY, to: TODAY });
+  });
+
+  it("sends today for the aging, even when an old link names another date", () => {
+    expect(
+      effectiveFinanceReportDates(form({ kind: "outstanding-aging", to: "2026-09-30" }), TODAY),
     ).toEqual({ from: TODAY, to: TODAY });
   });
 });

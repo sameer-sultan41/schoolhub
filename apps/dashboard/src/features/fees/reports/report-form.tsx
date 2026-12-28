@@ -31,8 +31,8 @@ export interface ReportFormProps {
 }
 
 /**
- * The report's options: which report, its dates (a range, or one "as of" date for the aging and
- * the budget variance, or none for the statement and the grant register), the student a statement
+ * The report's options: which report, its dates (a range, or one "as of" date for the budget
+ * variance, or none for the aging, the statement and the grant register), the student a statement
  * is for, how the collection groups, and campus, session and class. Every value lives in the URL
  * and the report on screen follows it.
  */

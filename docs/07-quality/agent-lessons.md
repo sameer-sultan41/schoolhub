@@ -1414,6 +1414,11 @@ element, an output that is mocked, an empty list. Then assert the exact value.
 - **Mistake.** The non-teaching roles kept `students.student.view` and `exams.result.view` from the day the keys were written, and editing `default_roles` alone would have changed new databases only: `sync_default_roles` adds grants and never removes one (ADR-0036). The first migration test also called the live models, whose signals evict the cache, so it would have passed with no eviction in the migration (caught in plan review).
 - **Check.** When you narrow `default_roles`, delete the grant from the shared roles in a data migration, and evict the holders' caches there, because historical models send no signals. Run its test on `MigrationLoader(connection).project_state(...)`, with a holder whose keys are already cached. Then search the dashboard for reads the role can no longer make.
 
+### L293. Changing what a report accepts breaks what was saved before
+
+- **Mistake.** The plan to take the date off the aging report listed seven places that read a stored configuration and missed an eighth: copying a saved report sends the stored one through the same check as a request, so every copy of an old report would have been a 422 (found while building ADR-0075).
+- **Check.** When a stored configuration's rules change, follow each stored value (`SavedReport.config`, `ReportDelivery.config`, an export job's payload) to everything that reads it, not only the callers of the parser. Test each with a value stored under the old rule: run, copy, schedule, sweep, delivery, queued export, download.
+
 
 ## 4. Adding a lesson
 

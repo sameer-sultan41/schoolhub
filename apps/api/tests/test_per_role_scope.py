@@ -517,7 +517,7 @@ class FinanceReportScopeTests(FinanceReportTestCase):
 
         response = self.client.get(
             "/api/v1/reports/finance-summary"
-            "?kind=outstanding-aging&date_from=2026-01-01&date_to=2027-01-01"
+            f"?kind=outstanding-aging&date_from=2026-01-01&date_to={self.tenant.local_date()}"
         )
 
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
