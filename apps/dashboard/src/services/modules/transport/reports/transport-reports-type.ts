@@ -52,11 +52,13 @@ export type NoFeeReason = "noPrice" | "noFeeHead" | "passedOver";
 export type BillRidersInput = ApiSchemas["BillRiders"];
 export type RidersToBill = ApiSchemas["RidersToBill"];
 
-/** A student Bill now could not bill. The job's `result` is untyped in the contract. */
+/** A student Bill now could not bill for one session. The job's `result` is untyped in the contract. */
 export interface RefusedRider {
   student_id: string;
   student_name: string;
   admission_number: string;
+  session_id: string;
+  session_name: string;
   reason: string;
 }
 

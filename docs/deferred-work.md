@@ -510,6 +510,10 @@ either this file or `project-status.md`.
     - **Expiry is recorded within five minutes, not to the second.** The authenticator refuses
       an expired grant's token at once; the sweep only writes the `expired` end, its event and
       the owners' notice.
+    - **Most background jobs do not record the operator.** A worker has no impersonation bound, so
+      the audit rows a job writes name only the user. Transport's bulk Bill now carries the
+      operator's id in its payload (`record_system_audit(impersonated_by=...)`). A shared fix would
+      be for `create_job` to store it and the worker to bind it.
     - **No limit on how many grants an operator holds at once** across different users, and no
       alert on `platform.impersonation.*` events (SEC-19 lists impersonation grants).
     - **Dashboard (Task 11):** the console has no list of an operator's open grants and no

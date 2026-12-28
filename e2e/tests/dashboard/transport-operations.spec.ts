@@ -152,9 +152,9 @@ test.describe("someone who reads transport reports and issues invoices", () => {
     expect(reports.billRequests).toEqual([]);
     const reportRuns = reports.runs.length;
 
-    await dialog.getByRole("button", { name: "Issue 2 invoices" }).click();
+    await dialog.getByRole("button", { name: "Bill 2 students" }).click();
 
-    await expect(dialog.getByText("2 invoices were issued.")).toBeVisible();
+    await expect(dialog.getByText("2 students were billed.")).toBeVisible();
     expect(reports.billRequests).toEqual([{ month: "2026-09-01" }]);
     await expect.poll(() => reports.runs.length).toBeGreaterThan(reportRuns);
   });

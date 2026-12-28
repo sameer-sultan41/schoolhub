@@ -1429,6 +1429,11 @@ element, an output that is mocked, an empty list. Then assert the exact value.
 - **Mistake.** Bill now queued the family's notice with a plain `transaction.on_commit(...)`. The callback runs as the caller's `with tenant_atomic(...)` ends, so with the queue down its error reached the bulk job, which reported an invoice that was already committed as "could not be billed" (`fees_finance/bill_now.py`).
 - **Check.** Pass `robust=True` where a failed notice must not fail the work, as `transport/notifications.py` does. Test it in a `TransactionTestCase` with `.delay` raising: under `TestCase` the callback never runs.
 
+### L298. A job does not know who was impersonating its user
+
+- **Mistake.** Bulk Bill now wrote each invoice's audit row from the worker, where no impersonation is bound, so `impersonated_by` was empty although the one-student action records the operator (`fees_finance/bill_now.py`, review of #358).
+- **Check.** A job that writes audit rows stores the operator's id in its payload at request time, from `get_current_impersonation()` and never from the body, and passes it to `record_system_audit(impersonated_by=...)`. Test it with an impersonation token on the request and nothing bound when the task runs.
+
 ## 4. Adding a lesson
 
 1. Number it next (`L14`) and give it a short title that states the rule.

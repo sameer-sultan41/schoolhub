@@ -138,6 +138,7 @@ def bill_riders_task(*, tenant_id: str, job_id: str, actor_id: str) -> None:
 
     try:
         campus = job.payload["campus_id"]
+        operator = job.payload["impersonated_by"]
         with tenant_atomic(tenant):
             user = User.objects.get(pk=actor_id)
         result = bill_riders(
@@ -146,6 +147,7 @@ def bill_riders_task(*, tenant_id: str, job_id: str, actor_id: str) -> None:
             actor_id=user.pk,
             month=datetime.date.fromisoformat(job.payload["month"]),
             campus_id=uuid.UUID(campus) if campus else None,
+            impersonated_by=uuid.UUID(operator) if operator else None,
             on_rider=on_rider,
         )
         mark_succeeded(job=job, result=dict(result))

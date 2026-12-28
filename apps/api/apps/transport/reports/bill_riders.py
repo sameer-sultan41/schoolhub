@@ -30,21 +30,36 @@ UNEXPECTED = "This student could not be billed because of an unexpected error. T
 
 @dataclass(frozen=True)
 class RidersToBill:
+    """Whom to bill and how many are left out, each student under one heading only.
+
+    A student can owe in two sessions of one month. One with anything to bill is not left out, and
+    a missing price comes before a missing structure.
+    """
+
+    # One per student and session.
     riders: list[MonthBalance]
     # Left out: an invoice run can still bill them, once a structure covers them.
     no_fee_structure: int
     # Left out: a ride of theirs has no price yet.
     no_price: int
 
+    @property
+    def students(self) -> int:
+        return len({balance.student.pk for balance in self.riders})
+
 
 class RefusedRider(TypedDict):
     student_id: str
     student_name: str
     admission_number: str
+    session_id: str
+    session_name: str
     reason: str
 
 
 class BillRidersResult(TypedDict):
+    """Students, each counted once; one refused for any session counts as refused only."""
+
     billed: int
     nothing_owed: int
     refused: list[RefusedRider]
@@ -81,17 +96,23 @@ def riders_to_bill(
     """The riders with a priced ride in ``month`` that no later invoice run bills."""
     assert_month_can_be_billed(month)
     riders: list[MonthBalance] = []
-    no_fee_structure = no_price = 0
+    no_fee_structure: set[uuid.UUID] = set()
+    no_price: set[uuid.UUID] = set()
     for balance in month_balances(students=_students(user, campus_id), months=[month]):
         is_unbilled = balance.unbilled > ZERO
         if balance.no_price:
-            no_price += 1
+            no_price.add(balance.student.pk)
         # Before the structure: no run goes back for these, whatever covers them.
         elif balance.passed_over or (is_unbilled and balance.needs_bill_now):
             riders.append(balance)
         elif is_unbilled and balance.no_fee_structure:
-            no_fee_structure += 1
-    return RidersToBill(riders=riders, no_fee_structure=no_fee_structure, no_price=no_price)
+            no_fee_structure.add(balance.student.pk)
+    billed = {balance.student.pk for balance in riders}
+    return RidersToBill(
+        riders=riders,
+        no_fee_structure=len(no_fee_structure - no_price - billed),
+        no_price=len(no_price - billed),
+    )
 
 
 def refusal_text(refusal: DomainRuleViolation) -> str:
@@ -107,15 +128,16 @@ def bill_riders(
     month: datetime.date,
     campus_id: uuid.UUID | None,
     on_rider: Callable[[int, int], None],
+    impersonated_by: uuid.UUID | None = None,
 ) -> BillRidersResult:
-    """Bill each rider in a transaction of their own, so one refusal leaves the rest billed.
+    """Bill each rider's session in its own transaction, so one refusal leaves the rest billed.
 
     Safe to repeat: whoever is billed already is no longer selected, and the per-student service
     bills only what is unbilled. ``on_rider`` gets how many are done, and of how many.
     """
     with tenant_atomic(tenant_id):
         riders = riders_to_bill(user, month=month, campus_id=campus_id).riders
-    billed = 0
+    billed: set[uuid.UUID] = set()
     refused: list[RefusedRider] = []
     for done, balance in enumerate(riders, start=1):
         student = balance.student
@@ -127,6 +149,7 @@ def bill_riders(
                     session_id=balance.session.pk,
                     through=month,
                     actor_id=actor_id,
+                    impersonated_by=impersonated_by,
                 )
         except DomainRuleViolation as refusal:
             reason = refusal_text(refusal)
@@ -134,19 +157,25 @@ def bill_riders(
             logger.exception("bulk Bill now failed for student %s", student.pk)
             reason = UNEXPECTED
         else:
-            billed += invoice is not None
+            if invoice is not None:
+                billed.add(student.pk)
         if reason is not None:
             refused.append(
                 {
                     "student_id": str(student.pk),
                     "student_name": f"{student.first_name} {student.last_name}".strip(),
                     "admission_number": student.admission_number,
+                    "session_id": str(balance.session.pk),
+                    "session_name": balance.session.name,
                     "reason": reason,
                 }
             )
         on_rider(done, len(riders))
+    students = {balance.student.pk for balance in riders}
+    refused_ids = {uuid.UUID(row["student_id"]) for row in refused}
+    settled = students - refused_ids
     return {
-        "billed": billed,
-        "nothing_owed": len(riders) - billed - len(refused),
+        "billed": len(settled & billed),
+        "nothing_owed": len(settled - billed),
         "refused": refused,
     }

@@ -150,21 +150,31 @@ def audit_trail(*, tenant_id, instance, action: str) -> QuerySet[AuditLog]:
 
 
 def record_system_audit(
-    tenant_id, action: str, instance, *, context: dict | None = None, actor_id=None
+    tenant_id,
+    action: str,
+    instance,
+    *,
+    context: dict | None = None,
+    actor_id=None,
+    impersonated_by=None,
 ) -> AuditLog | None:
     """``record_audit`` with no request: a gateway callback, a sweep, a service hook.
 
     No IP or request id. ``actor_id`` is the user a service ran for, None for work no user
-    performed; the operator impersonating that user is recorded too (ADR-0037). ``context`` says
-    what happened and is stored as ``after``. Never raises, for ``record_audit``'s reason.
+    performed; the operator impersonating that user is recorded too (ADR-0037). A worker has no
+    impersonation bound, so a job passes ``impersonated_by``, stored when it was requested.
+    ``context`` says what happened and is stored as ``after``. Never raises, for
+    ``record_audit``'s reason.
     """
     try:
-        impersonation = get_current_impersonation() if actor_id is not None else None
+        if impersonated_by is None and actor_id is not None:
+            impersonation = get_current_impersonation()
+            impersonated_by = impersonation.operator_id if impersonation else None
         with transaction.atomic():
             return AuditLog.objects.create(
                 tenant_id=tenant_id,
                 actor_id=actor_id,
-                impersonated_by=impersonation.operator_id if impersonation else None,
+                impersonated_by=impersonated_by,
                 action=action,
                 resource_type=instance._meta.label_lower,
                 resource_id=getattr(instance, "pk", None),

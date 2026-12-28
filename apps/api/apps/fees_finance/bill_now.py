@@ -27,10 +27,12 @@ def bill_charges_now(
     through: datetime.date,
     actor_id: uuid.UUID,
     request: Request | None = None,
+    impersonated_by: uuid.UUID | None = None,
 ) -> dict | None:
     """The new invoice as the API shows it, or None when nothing is owed.
 
-    ``request`` puts the caller's address on the audit row; a job has none.
+    ``request`` puts the caller's address on the audit row. A job has none, so it passes the
+    operator who was impersonating ``actor_id`` when it was requested.
     """
     invoice = services.invoice_student_charges(
         student_id=student_id, session_id=session_id, through=through, actor_id=actor_id
@@ -39,7 +41,14 @@ def bill_charges_now(
         return None
     data: dict = FeeInvoiceSerializer(invoice).data
     if request is None:
-        record_system_audit(invoice.tenant_id, "create", invoice, context=data, actor_id=actor_id)
+        record_system_audit(
+            invoice.tenant_id,
+            "create",
+            invoice,
+            context=data,
+            actor_id=actor_id,
+            impersonated_by=impersonated_by,
+        )
     else:
         record_audit(request, "create", invoice, after=data)
     notify = partial(

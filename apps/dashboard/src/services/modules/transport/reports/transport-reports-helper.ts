@@ -122,9 +122,14 @@ export function toBillRidersInput(month: string, campusId?: string): BillRidersI
 function isRefusedRider(value: unknown): value is RefusedRider {
   if (typeof value !== "object" || value === null) return false;
   const row = value as Record<string, unknown>;
-  return ["student_id", "student_name", "admission_number", "reason"].every(
-    (key) => typeof row[key] === "string",
-  );
+  return [
+    "student_id",
+    "student_name",
+    "admission_number",
+    "session_id",
+    "session_name",
+    "reason",
+  ].every((key) => typeof row[key] === "string");
 }
 
 /** The finished billing job's own counts and refusals. */

@@ -358,8 +358,10 @@ Plan: [`2026-12-25-transport.md`](../superpowers/plans/2026-12-25-transport.md).
   - It needs `fees.invoice.create`, as the per-student `:invoice-charges` does, and `transport.report.view`. A student must be in the scope of both keys. `campus` narrows them; another school's campus is a 404.
   - It takes each rider who has something to bill in the month that no later run picks up: `needs_bill_now`, or a ride that was passed over. It bills at today's price, also a ride that had no price or was free when its month was invoiced. A rider with an unpriced ride is left out and counted apart (`no_price`). A deleted student is left out, because `:invoice-charges` does not find them either.
   - An enrolled rider whom no active fee structure covers is left out and counted apart (`no_fee_structure`) only while a run can still bill them, once a structure is activated. `:invoice-charges` bills them one at a time. Where no run goes back for them (`needs_bill_now`, or a ride passed over), as in a finished session whose structure was archived, they are billed here.
+  - A student who rode in two sessions of the month gets an invoice for each, and every count is of students, each under one heading. In `GET`: anything to bill, then `no_price`, then `no_fee_structure`. In the result: `refused` for any session, then `billed`, then `nothing_owed`.
+  - Started under impersonation, the job keeps the operator's id from the token, and each invoice's audit row has it in `impersonated_by`.
   - With no usable fee head, or for a month before `billing_starts_on`, it is refused (422) and names the setting.
-  - The job chooses the riders again and bills each through `:invoice-charges`' own service, in a transaction of its own, with the same audit row and family notice. Its result has `billed`, `nothing_owed` and `refused` (the student and the reason). One refusal leaves the rest billed, and running it again bills nobody twice.
+  - The job chooses the riders again and bills each through `:invoice-charges`' own service, in a transaction of its own, with the same audit row and family notice. Its result has `billed`, `nothing_owed` and `refused` (the student, the session and the reason). One refusal leaves the rest billed, and running it again bills nobody twice.
 
 The first state that applies is shown:
 

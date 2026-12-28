@@ -206,6 +206,8 @@ describe("the transport reports service", () => {
       student_id: "s1",
       student_name: "Ayesha Khan",
       admission_number: "A-1",
+      session_id: "y1",
+      session_name: "2026-27",
       reason: "No.",
     };
 

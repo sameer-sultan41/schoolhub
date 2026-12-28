@@ -7,12 +7,15 @@ import uuid
 from unittest import mock
 
 from django.utils import timezone
+from rest_framework_simplejwt.tokens import AccessToken
 
 from apps.fees_finance import services as fees_services
 from apps.fees_finance.models import FeeInvoice, FeeStructureStatus
 from apps.fees_finance.tests.charge_base import OCT, SEP
-from apps.school_organization.tests.factories import CampusFactory
+from apps.school_organization.tests.factories import AcademicSessionFactory, CampusFactory
 from apps.student_management.models import EnrollmentStatus, StudentEnrollment
+from apps.student_management.tests.factories import StudentEnrollmentFactory
+from apps.transport.models import Route
 from apps.transport.reports.bill_riders import bill_riders
 from apps.transport.settings.services import update_transport_settings
 from apps.transport.tasks import bill_riders_task
@@ -23,6 +26,12 @@ from core.api.exceptions import DomainRuleViolation
 from core.audit.models import AuditLog
 from core.jobs.models import BackgroundJob, JobStatus
 from core.jobs.tests.base import assert_sent_on_commit
+from core.rbac.impersonation import (
+    ACTOR_CLAIM,
+    GRANT_CLAIM,
+    LiveGrant,
+    get_current_impersonation,
+)
 from core.rbac.models import RecordScope
 from core.tenancy.context import tenant_atomic, tenant_context
 
@@ -160,7 +169,9 @@ class BillRidersTests(BillRidersTestCase):
             self, bill_riders_task, self.post, tenant_id=self.tenant.pk, actor_id=self.user.pk
         )
 
-        self.assertEqual(job.payload, {"month": SEP.isoformat(), "campus_id": None})
+        self.assertEqual(
+            job.payload, {"month": SEP.isoformat(), "campus_id": None, "impersonated_by": None}
+        )
 
     def test_one_refusal_leaves_the_rest_billed(self) -> None:
         for index, student in enumerate(self.students):
@@ -221,6 +232,37 @@ class BillRidersTests(BillRidersTestCase):
         entry = AuditLog.objects.get(action="create", resource_id=invoice.pk)
         self.assertEqual((entry.tenant_id, entry.actor_id), (self.tenant.pk, self.user.pk))
         self.assertEqual(entry.after["invoice_no"], invoice.invoice_no)
+
+    def test_the_operator_who_started_the_job_is_on_the_invoices_row(self) -> None:
+        self.ride()
+        self.leave()
+        live = LiveGrant(
+            grant_id=uuid.uuid4(),
+            operator_id=uuid.uuid4(),
+            operator_name="Support",
+            expires_at=timezone.now() + datetime.timedelta(minutes=5),
+        )
+        token = AccessToken.for_user(self.user)
+        token[GRANT_CLAIM] = str(live.grant_id)
+        token[ACTOR_CLAIM] = {"sub": str(live.operator_id)}
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {token}")
+
+        with mock.patch("core.rbac.impersonation.check_grant", return_value=live):
+            self.assert_result(self.bill(), billed=1)
+
+        self.assertIsNone(get_current_impersonation())
+        entry = AuditLog.objects.get(action="create", resource_id=self.invoice().pk)
+        self.assertEqual((entry.actor_id, entry.impersonated_by), (self.user.pk, live.operator_id))
+
+    def test_an_operator_named_in_the_body_is_ignored(self) -> None:
+        self.ride()
+        self.leave()
+
+        self.assert_result(self.bill(impersonated_by=str(uuid.uuid4())), billed=1)
+
+        entry = AuditLog.objects.get(action="create", resource_id=self.invoice().pk)
+        self.assertEqual(entry.actor_id, self.user.pk)
+        self.assertIsNone(entry.impersonated_by)
 
 
 class RidersToBillTests(BillRidersTestCase):
@@ -299,6 +341,84 @@ class RidersToBillTests(BillRidersTestCase):
 
         self.assertEqual(job.status, JobStatus.FAILED)
         self.assertIn("starts in October 2026", job.error)
+
+
+class TwoSessionTests(BillRidersTestCase):
+    """The first student's session ends on 14 September and their next one starts the day after."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        starts_on = datetime.date(2026, 9, 15)
+        self.change(self.session, end_date=starts_on - datetime.timedelta(days=1))
+        with tenant_context(self.tenant.id):
+            self.next_session = AcademicSessionFactory(tenant=self.tenant, start_date=starts_on)
+            self.next_enrollment = StudentEnrollmentFactory(
+                tenant=self.tenant,
+                student=self.student,
+                academic_session=self.next_session,
+                school_class=self.school_class,
+                section=self.section,
+                enrollment_date=starts_on,
+            )
+
+    def ride_next(self, route: Route | None = None) -> None:
+        self.ride(
+            route=route,
+            start=self.next_session.start_date,
+            academic_session=self.next_session,
+        )
+
+    def owe_in_both(self) -> None:
+        self.ride()
+        self.ride_next()
+        self.change(self.next_enrollment, status=EnrollmentStatus.WITHDRAWN)
+
+    def invoiced_sessions(self) -> list[uuid.UUID]:
+        with tenant_context(self.tenant.id):
+            invoices = FeeInvoice.objects.filter(student=self.student)
+            return list(invoices.values_list("academic_session_id", flat=True))
+
+    def test_a_student_owing_in_both_is_counted_once_and_billed_for_each(self) -> None:
+        self.owe_in_both()
+
+        self.assertEqual(self.count(), (1, 0, 0))
+        self.assert_result(self.bill(), billed=1)
+
+        self.assertCountEqual(self.invoiced_sessions(), [self.session.pk, self.next_session.pk])
+
+    def test_a_student_with_anything_to_bill_is_not_counted_as_left_out(self) -> None:
+        self.ride()
+        self.ride_next()
+        self.assertEqual(self.count(), (1, 0, 0), "no structure covers the next session")
+
+        self.change(self.line, default_fee_amount=None)
+        self.change(self.next_enrollment, status=EnrollmentStatus.WITHDRAWN)
+        self.assertEqual(self.count(), (0, 0, 1), "neither ride has a price")
+
+    def test_a_missing_price_comes_before_a_missing_structure(self) -> None:
+        self.ride(route=self.route(None))
+        self.ride_next()
+
+        self.assertEqual(self.count(), (0, 0, 1))
+
+    def test_a_student_refused_for_one_session_counts_as_refused_only(self) -> None:
+        self.owe_in_both()
+        real = fees_services.invoice_student_charges
+
+        def bill(*, session_id, **options):
+            if session_id == self.next_session.pk:
+                raise DomainRuleViolation({"non_field": "This one is refused."})
+            return real(session_id=session_id, **options)
+
+        with mock.patch.object(fees_services, "invoice_student_charges", side_effect=bill):
+            result = self.bill()
+
+        self.assertEqual((result["billed"], result["nothing_owed"]), (0, 0))
+        (row,) = result["refused"]
+        self.assertEqual(row["student_id"], str(self.student.pk))
+        self.assertEqual(row["session_id"], str(self.next_session.pk))
+        self.assertEqual(row["session_name"], self.next_session.name)
+        self.assertEqual(self.invoiced_sessions(), [self.session.pk])
 
 
 class BillRidersAccessTests(BillRidersTestCase):

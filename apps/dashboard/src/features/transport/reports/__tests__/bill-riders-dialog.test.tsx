@@ -85,9 +85,9 @@ describe("Bill now for a month's riders", () => {
     expect(fetchRidersToBill).toHaveBeenCalledWith(asked);
     expect(billRiders).not.toHaveBeenCalled();
     const reportRuns = runReport.mock.calls.length;
-    await user.click(within(dialog).getByRole("button", { name: "Issue 2 invoices" }));
+    await user.click(within(dialog).getByRole("button", { name: "Bill 2 students" }));
 
-    expect(await screen.findByText("2 invoices were issued.")).toBeInTheDocument();
+    expect(await screen.findByText("2 students were billed.")).toBeInTheDocument();
     expect(billRiders).toHaveBeenCalledTimes(1);
     expect(billRiders).toHaveBeenCalledWith(asked, expect.any(String));
     await waitFor(() => {
@@ -107,7 +107,7 @@ describe("Bill now for a month's riders", () => {
     expect(
       await within(dialog).findByText("No student needs Bill now for October 2026."),
     ).toBeInTheDocument();
-    expect(within(dialog).getByRole("button", { name: "Issue invoices" })).toBeDisabled();
+    expect(within(dialog).getByRole("button", { name: "Bill students" })).toBeDisabled();
   });
 
   it("says whom it leaves out for having no fee structure", async () => {
@@ -135,13 +135,13 @@ describe("Bill now for a month's riders", () => {
     const { dialog } = await openDialog();
 
     expect(await within(dialog).findByText(reason)).toBeInTheDocument();
-    expect(within(dialog).getByRole("button", { name: "Issue invoices" })).toBeDisabled();
+    expect(within(dialog).getByRole("button", { name: "Bill students" })).toBeDisabled();
   });
 
   it("retries a lost answer under the same key", async () => {
     billRiders.mockRejectedValueOnce(new Error("down"));
     const { user, dialog } = await openDialog();
-    const submit = await within(dialog).findByRole("button", { name: "Issue 2 invoices" });
+    const submit = await within(dialog).findByRole("button", { name: "Bill 2 students" });
 
     await user.click(submit);
     await waitFor(() => {
@@ -150,7 +150,7 @@ describe("Bill now for a month's riders", () => {
     });
     await user.click(submit);
 
-    await screen.findByText("2 invoices were issued.");
+    await screen.findByText("2 students were billed.");
     const [first, second] = billRiders.mock.calls;
     expect(second?.[1]).toBe(first?.[1]);
   });
@@ -159,7 +159,7 @@ describe("Bill now for a month's riders", () => {
     fetchJob.mockResolvedValue(job({ status: "running", progress: 40, result: null }));
     const { user, dialog } = await openDialog();
 
-    await user.click(await within(dialog).findByRole("button", { name: "Issue 2 invoices" }));
+    await user.click(await within(dialog).findByRole("button", { name: "Bill 2 students" }));
 
     expect(await screen.findByText("Issuing the invoices, 40% done")).toBeInTheDocument();
   });
@@ -169,25 +169,51 @@ describe("Bill now for a month's riders", () => {
       student_id: "s1",
       student_name: "Bilal Ahmed",
       admission_number: "A-17",
+      session_id: "y1",
+      session_name: "2026-27",
       reason: "This one is refused.",
     };
     fetchJob.mockResolvedValue(job({ result: { billed: 1, nothing_owed: 1, refused: [refused] } }));
     const { user, dialog } = await openDialog();
 
-    await user.click(await within(dialog).findByRole("button", { name: "Issue 2 invoices" }));
+    await user.click(await within(dialog).findByRole("button", { name: "Bill 2 students" }));
 
-    expect(await screen.findByText("1 invoice was issued.")).toBeInTheDocument();
+    expect(await screen.findByText("1 student was billed.")).toBeInTheDocument();
     expect(screen.getByText("1 student owed nothing.")).toBeInTheDocument();
     const list = screen.getByRole("list", { name: "Students not billed" });
     expect(within(list).getByText(/Bilal Ahmed/)).toHaveTextContent("Bilal Ahmed (A-17)");
     expect(within(list).getByText("This one is refused.")).toBeInTheDocument();
   });
 
+  it("counts a student refused for two sessions once, and lists both sessions", async () => {
+    const errors = jest.spyOn(console, "error").mockImplementation(() => undefined);
+    const refused = ["2025-26", "2026-27"].map((session) => ({
+      student_id: "s1",
+      student_name: "Bilal Ahmed",
+      admission_number: "A-17",
+      session_id: session,
+      session_name: session,
+      reason: "This one is refused.",
+    }));
+    fetchJob.mockResolvedValue(job({ result: { billed: 1, nothing_owed: 0, refused } }));
+    const { user, dialog } = await openDialog();
+
+    await user.click(await within(dialog).findByRole("button", { name: "Bill 2 students" }));
+
+    expect(await screen.findByText("1 student could not be billed:")).toBeInTheDocument();
+    const list = screen.getByRole("list", { name: "Students not billed" });
+    expect(within(list).getByText("2025-26")).toBeInTheDocument();
+    expect(within(list).getByText("2026-27")).toBeInTheDocument();
+    const messages = errors.mock.calls.map(([message]) => String(message));
+    expect(messages.filter((message) => message.includes("same key"))).toEqual([]);
+    errors.mockRestore();
+  });
+
   it("shows a failed job's reason", async () => {
     fetchJob.mockResolvedValue(job({ status: "failed", result: null, error: "Billing stopped." }));
     const { user, dialog } = await openDialog();
 
-    await user.click(await within(dialog).findByRole("button", { name: "Issue 2 invoices" }));
+    await user.click(await within(dialog).findByRole("button", { name: "Bill 2 students" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Billing stopped.");
   });

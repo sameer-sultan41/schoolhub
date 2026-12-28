@@ -53,6 +53,7 @@ from core.files.services import get_download_url, servable_file
 from core.idempotency.services import replay_or_execute, require_idempotency_key
 from core.jobs.models import BackgroundJob, JobStatus
 from core.jobs.services import create_job, enqueue_job
+from core.rbac.impersonation import get_current_impersonation
 from core.rbac.permissions import effective_permission_keys, route_permission
 
 if TYPE_CHECKING:
@@ -247,7 +248,7 @@ class BillRidersView(TenantScopedViewSetMixin, APIView):
         return ActionResponse.ok(
             RidersToBillSerializer(
                 {
-                    "riders": len(found.riders),
+                    "riders": found.students,
                     "no_fee_structure": found.no_fee_structure,
                     "no_price": found.no_price,
                 }
@@ -266,18 +267,21 @@ class BillRidersView(TenantScopedViewSetMixin, APIView):
 
         def execute() -> Response:
             assert_month_can_be_billed(month)
+            asked = {
+                "month": month.isoformat(),
+                "campus_id": str(campus_id) if campus_id else None,
+            }
+            # From the token, never the body: the worker has no impersonation bound (ADR-0037).
+            live = get_current_impersonation()
             job = create_job(
                 tenant_id=request.tenant.pk,
                 job_type=BILL_JOB_TYPE,
-                payload={
-                    "month": month.isoformat(),
-                    "campus_id": str(campus_id) if campus_id else None,
-                },
+                payload={**asked, "impersonated_by": str(live.operator_id) if live else None},
                 actor_id=request.user.pk,
                 idempotency_key=key,
             )
             enqueue_job(job=job, task=bill_riders_task)
-            record_audit(request, "create", job, after={"job_type": job.job_type, **job.payload})
+            record_audit(request, "create", job, after={"job_type": job.job_type, **asked})
             return ActionResponse.accepted(str(job.pk), message="Billing queued.")
 
         return replay_or_execute(

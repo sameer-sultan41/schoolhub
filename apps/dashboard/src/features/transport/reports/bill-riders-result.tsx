@@ -24,6 +24,8 @@ export function BillRidersResult({
 
   if (endedJob) {
     const { billed, nothingOwed, refused } = toBillRidersResult(endedJob.result);
+    // A student can be refused for two sessions, one row each.
+    const refusedStudents = new Set(refused.map((rider) => rider.student_id)).size;
     return (
       <div className="space-y-4 text-sm">
         <div role="status" className="space-y-1">
@@ -32,16 +34,17 @@ export function BillRidersResult({
             <p className="text-muted-foreground">{t("nothingOwed", { count: nothingOwed })}</p>
           )}
           {refused.length > 0 && (
-            <p className="text-muted-foreground">{t("refused", { count: refused.length })}</p>
+            <p className="text-muted-foreground">{t("refused", { count: refusedStudents })}</p>
           )}
         </div>
         {refused.length > 0 && (
           <ul aria-label={t("refusedList")} className="divide-y divide-border">
             {refused.map((rider) => (
-              <li key={rider.student_id} className="py-2">
+              <li key={`${rider.student_id}:${rider.session_id}`} className="py-2">
                 <p className="font-medium">
                   {rider.student_name} <span dir="ltr">({rider.admission_number})</span>
                 </p>
+                <p className="text-muted-foreground">{rider.session_name}</p>
                 <p className="text-muted-foreground">{rider.reason}</p>
               </li>
             ))}
