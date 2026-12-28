@@ -343,7 +343,7 @@ describe("StudentDetailSheet", () => {
 
     renderWithProviders(
       <StudentDetailSheet
-        row={studentRow({ status: "graduated" })}
+        row={studentRow({ id: "stu-9", name: "Ayesha Khan", status: "graduated" })}
         canUpdate
         canWithdraw
         canDelete
