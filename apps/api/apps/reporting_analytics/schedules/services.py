@@ -26,7 +26,7 @@ from apps.reporting_analytics.models import (
 )
 from apps.reporting_analytics.saved_reports.services import lock_own_report, usable_definition
 from apps.reporting_analytics.schedules.occurrences import set_next_run
-from apps.reporting_analytics.schedules.recipients import checked_recipients
+from apps.reporting_analytics.schedules.recipients import checked_recipients, sendable_by_owner
 from core.api.exceptions import CodedAPIException, Conflict, DomainRuleViolation
 from core.tenancy.locks import AdvisoryLockNamespace, advisory_xact_lock
 
@@ -198,8 +198,15 @@ def resume_schedule(
 
 @transaction.atomic
 def delete_schedule(schedule: ReportSchedule, *, user: User) -> ReportSchedule:
-    """The deleted row, otherwise as it was read under the lock."""
+    """The deleted row, otherwise as it was read under the lock.
+
+    Someone else's only when its owner can no longer use it.
+    """
     schedule = _locked(schedule)
+    if schedule.created_by != user.pk and sendable_by_owner(
+        [schedule], tenant_id=schedule.tenant_id
+    ):
+        raise Conflict("Its owner can still use this schedule. Pause it instead.")
     schedule.deleted_at = timezone.now()
     schedule.updated_by = user.pk
     schedule.save(update_fields=["deleted_at", "updated_by", "updated_at"])

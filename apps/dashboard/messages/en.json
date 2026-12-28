@@ -11090,7 +11090,8 @@
         "title": "Delete the schedule for {name}?",
         "description": "It is no longer sent, and its history can no longer be seen. The saved report and what was already sent stay.",
         "confirm": "Delete",
-        "done": "Schedule deleted"
+        "done": "Schedule deleted",
+        "conflict": "Its owner can still use this schedule. Pause it instead."
       },
       "form": {
         "createTitle": "Schedule {name}",

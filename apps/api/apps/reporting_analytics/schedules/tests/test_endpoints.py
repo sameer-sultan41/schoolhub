@@ -4,11 +4,15 @@ from __future__ import annotations
 
 import datetime
 import json
+from typing import Any
 from unittest import mock
 
+from django.db import connection
 from django.test import override_settings
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
+from apps.fees_finance.tests.factories import disable_feature, enable_feature
 from apps.reporting_analytics.models import ReportDelivery
 from apps.reporting_analytics.schedules.recipients import resolve_recipients
 from apps.reporting_analytics.schedules.tests.base import OVERSEE, OWNER_KEYS, ScheduleTestCase
@@ -17,7 +21,13 @@ from apps.reporting_analytics.tests.base import RUN, SAVED, SCHEDULES
 from apps.school_organization.tests.factories import TenantFactory, UserFactory, grant
 from core.audit.models import AuditLog
 from core.rbac.models import Role, User
-from core.reports.tests.support import VIEW_KEY, fake_report, only_reports
+from core.reports.tests.support import (
+    SOURCE_EXPORT_KEY,
+    SOURCE_FEATURE,
+    VIEW_KEY,
+    fake_report,
+    only_reports,
+)
 from core.reports.types import FilterSpec
 from core.tenancy.context import tenant_context
 from core.tenancy.tests.clock import school_clock
@@ -314,15 +324,90 @@ class LifecycleTests(ScheduleTestCase):
 
         (listed,) = admin.get(SCHEDULES).json()["data"]
         self.assertEqual((listed["id"], listed["is_own"]), (schedule["id"], False))
+        self.assertTrue(listed["owner_can_send"])
         self.assertEqual(admin.get(f"{SCHEDULES}?mine=true").json()["data"], [])
         self.assertEqual(self.change(schedule, admin, format="xlsx").status_code, 404)
-        self.assertEqual(admin.delete(f"{SCHEDULES}/{schedule['id']}").status_code, 404)
 
         self.assertEqual(self.act(schedule, "pause", admin).status_code, 200)
         self.assertEqual(self.act(schedule, "resume", admin).status_code, 404)
         # The private saved report itself stays closed to them.
         report = f"{SAVED}/{schedule['saved_report_id']}"
         self.assertEqual(admin.get(report).status_code, 404)
+
+    def _assert_overseer_deletes(self, schedule: dict[str, Any]) -> None:
+        # Overseeing is enough: the delete key covers only a person's own.
+        overseer, client = self.staff("reports.report-schedule.view", OVERSEE)
+        path = f"{SCHEDULES}/{schedule['id']}"
+        self.assertFalse(client.get(path).json()["data"]["owner_can_send"])
+
+        self.assertEqual(client.delete(path).status_code, 204)
+
+        self.assertIsNotNone(self.row(schedule).deleted_at)
+        entry = AuditLog.objects.get(resource_id=schedule["id"], action="delete")
+        self.assertEqual(entry.actor_id, overseer.pk)
+
+    def test_an_overseer_deletes_the_schedule_of_someone_who_left(self) -> None:
+        schedule = self.schedule()
+        # Paused by hand first, so no sweep ever records that the owner left.
+        self.act(schedule, "pause")
+        User.objects.filter(pk=self.user.pk).update(is_active=False)
+
+        self._assert_overseer_deletes(schedule)
+
+    def test_an_overseer_deletes_the_schedule_of_someone_who_may_not_export_it(self) -> None:
+        schedule = self.schedule()
+        self.lose_all_keys(self.user)
+        grant(self.user, *(key for key in OWNER_KEYS if key != SOURCE_EXPORT_KEY))
+
+        self._assert_overseer_deletes(schedule)
+
+    def test_an_overseer_cannot_delete_a_schedule_its_owner_can_use(self) -> None:
+        schedule = self.schedule()
+        _, admin = self.staff(*OWNER_KEYS, OVERSEE)
+        # A module that is off is the school's doing, not the owner's.
+        for switch in (enable_feature, disable_feature):
+            with self.subTest(switch.__name__):
+                switch(self.tenant, SOURCE_FEATURE)
+                refused = admin.delete(f"{SCHEDULES}/{schedule['id']}")
+                self.assertEqual(refused.status_code, 409, refused.content)
+                self.assertEqual(refused.json()["error"]["code"], "conflict")
+        self.assertIsNone(self.row(schedule).deleted_at)
+
+    def test_someone_without_the_oversee_key_cannot_delete_a_leavers_schedule(self) -> None:
+        schedule = self.schedule()
+        User.objects.filter(pk=self.user.pk).update(is_active=False)
+        _, client = self.staff(*OWNER_KEYS)
+
+        self.assertEqual(client.delete(f"{SCHEDULES}/{schedule['id']}").status_code, 404)
+        self.assertIsNone(self.row(schedule).deleted_at)
+
+    def test_overseeing_does_not_replace_the_delete_key_for_your_own(self) -> None:
+        schedule = self.schedule()
+        self.lose_all_keys(self.user)
+        kept = (key for key in OWNER_KEYS if key != "reports.report-schedule.delete")
+        grant(self.user, *kept, OVERSEE)
+
+        response = self.client.delete(f"{SCHEDULES}/{schedule['id']}")
+
+        self.assertEqual(response.status_code, 403, response.content)
+        self.assertIsNone(self.row(schedule).deleted_at)
+
+    def test_the_list_checks_owners_without_a_query_for_each_schedule(self) -> None:
+        _, admin = self.staff(*OWNER_KEYS, OVERSEE)
+
+        def queries() -> int:
+            admin.get(SCHEDULES)  # fills the caches
+            with CaptureQueriesContext(connection) as captured:
+                self.assertEqual(admin.get(SCHEDULES).status_code, 200)
+            return len(captured.captured_queries)
+
+        self.schedule()
+        one = queries()
+        for _ in range(2):
+            self.schedule()
+        self.schedule(self.staff(*OWNER_KEYS)[1])
+
+        self.assertEqual(queries(), one)
 
     def test_runs_show_each_recipients_result(self) -> None:
         schedule = self.schedule()

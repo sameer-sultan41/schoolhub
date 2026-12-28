@@ -1,7 +1,7 @@
 """`/report-schedules` (module doc §16).
 
 People reach their own schedules. `reports.report-schedule.oversee` also opens everyone's, to
-read and to pause.
+read and to pause, and to delete once their owner can no longer use them.
 """
 
 from __future__ import annotations
@@ -12,6 +12,7 @@ from uuid import UUID
 from django.db.models import Prefetch, Q
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import mixins, viewsets
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 
 from apps.reporting_analytics.audit import Change, edited_schedule_state, schedule_state
@@ -26,7 +27,7 @@ from apps.reporting_analytics.permissions import (
 )
 from apps.reporting_analytics.schedules import services
 from apps.reporting_analytics.schedules.filters import ReportScheduleFilterSet
-from apps.reporting_analytics.schedules.recipients import recipient_options
+from apps.reporting_analytics.schedules.recipients import recipient_options, sendable_by_owner
 from apps.reporting_analytics.schedules.serializers import (
     RecipientSearchSerializer,
     ReportScheduleCreateSerializer,
@@ -76,7 +77,7 @@ class ReportScheduleViewSet(
     required_permission_map = {
         "create": SCHEDULE_CREATE,
         "partial_update": SCHEDULE_UPDATE,
-        "destroy": SCHEDULE_DELETE,
+        "destroy": AnyOf(SCHEDULE_DELETE, SCHEDULE_OVERSEE),
         "pause": AnyOf(SCHEDULE_UPDATE, SCHEDULE_OVERSEE),
         "resume": SCHEDULE_UPDATE,
         "recipient_options": AnyOf(SCHEDULE_CREATE, SCHEDULE_UPDATE),
@@ -89,7 +90,7 @@ class ReportScheduleViewSet(
             return ReportSchedule.objects.none()
         rows = ReportSchedule.objects.alive().select_related("saved_report")
         own = Q(created_by=user.pk)
-        if self.action in ("partial_update", "destroy", "resume"):
+        if self.action in ("partial_update", "resume"):
             return rows.filter(own)
         return own_or_wider_scope(
             rows, user, own=own, wider=SCHEDULE_OVERSEE, **self.scope_kwargs()
@@ -105,6 +106,7 @@ class ReportScheduleViewSet(
             "user": self.request.user,
             "user_names": user_names(people),
             "role_names": role_names(roles),
+            "sendable": sendable_by_owner(schedules, tenant_id=self.request.tenant.pk),
         }
         return list(ReportScheduleSerializer(schedules, many=True, context=context).data)
 
@@ -145,9 +147,19 @@ class ReportScheduleViewSet(
         )
         return self._changed("update", change)
 
-    @extend_schema(responses={204: None})
+    @extend_schema(
+        responses={
+            204: None,
+            409: OpenApiResponse(description="conflict: its owner can still use the schedule."),
+        }
+    )
     def destroy(self, request: Request, *args: Any, **kwargs: Any) -> Response:
-        deleted = services.delete_schedule(self.get_object(), user=request.user)
+        """Your own, or with `reports.report-schedule.oversee` one its owner cannot use any more."""
+        schedule = self.get_object()
+        is_own = schedule.created_by == request.user.pk
+        if is_own and SCHEDULE_DELETE not in effective_permission_keys(request.user):
+            raise PermissionDenied()
+        deleted = services.delete_schedule(schedule, user=request.user)
         record_audit(request, "delete", deleted, before=schedule_state(deleted))
         return Response(status=204)
 

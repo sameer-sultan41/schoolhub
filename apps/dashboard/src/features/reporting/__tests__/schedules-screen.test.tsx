@@ -25,6 +25,7 @@ jest.mock("@/services", () =>
 
 const fetchSchedulePage = mocked(Services.reportSchedules.fetchSchedulePage);
 const pauseSchedule = mocked(Services.reportSchedules.pauseSchedule);
+const deleteSchedule = mocked(Services.reportSchedules.deleteSchedule);
 const resumeSchedule = mocked(Services.reportSchedules.resumeSchedule);
 
 const NAME = "December collection";
@@ -132,6 +133,31 @@ describe("SchedulesScreen", () => {
     await waitFor(() => {
       expect(lastArg(fetchSchedulePage)).toEqual(expect.objectContaining({ mine: false }));
     });
+  });
+
+  it("lets someone who oversees them delete a schedule its owner can no longer use", async () => {
+    // The delete key covers only a person's own.
+    asUser([
+      ...SCHEDULER.filter((key) => key !== "reports.report-schedule.delete"),
+      "reports.report-schedule.oversee",
+    ]);
+    fetchSchedulePage.mockResolvedValue(
+      numberedPage([reportSchedule({ is_own: false, owner_can_send: false })]),
+    );
+    deleteSchedule.mockRejectedValue(refusal(409, "conflict"));
+    const user = renderScreen();
+    await user.click(await screen.findByRole("button", { name: `Delete ${NAME}` }));
+
+    const dialog = within(
+      screen.getByRole("alertdialog", { name: `Delete the schedule for ${NAME}?` }),
+    );
+    await user.click(dialog.getByRole("button", { name: "Delete" }));
+
+    // The owner got their access back in the meantime.
+    expect(
+      await dialog.findByText("Its owner can still use this schedule. Pause it instead."),
+    ).toBeInTheDocument();
+    expect(deleteSchedule).toHaveBeenCalledWith(SCHEDULE_ID);
   });
 
   it("offers no owner filter to someone who sees only their own", async () => {
