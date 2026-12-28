@@ -387,7 +387,7 @@ Operational expense records with approval state and attachments.
 | amount | numeric(12,2) | no | — | Net of tax |
 | tax_amount | numeric(12,2) | no | `0` | Per tenant tax configuration |
 | expense_date | date | no | — | |
-| payment_method | varchar(20) | yes | null | Enum as `payments.method` minus `online_gateway` |
+| payment_method | varchar(20) | yes | null | Enum as `payments.method` minus `online_gateway`. Decides the account approval credits; set by the approver when missing ([ADR-0076](../../decisions/0076-expense-payment-method-at-approval.md)) |
 | status | varchar(15) | no | `'draft'` | Enum: `draft`, `submitted`, `approved`, `paid`, `rejected`, `reversed` |
 | approved_by | uuid | yes | null | FK → `users.id`; must differ from created_by |
 | receipt_file_id | uuid | yes | null | FK → `files.id` |

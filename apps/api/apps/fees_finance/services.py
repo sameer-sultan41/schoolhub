@@ -3638,7 +3638,9 @@ def submit_expense(*, expense: Expense, actor_id: uuid.UUID) -> Expense:
 
 
 @transaction.atomic
-def decide_expense(*, expense: Expense, approve: bool, actor_id: uuid.UUID) -> Expense:
+def decide_expense(
+    *, expense: Expense, approve: bool, actor_id: uuid.UUID, payment_method: str | None = None
+) -> Expense:
     """Approve or reject a submitted expense, posting the ledger on approval.
 
     **Neither the creator nor the submitter may decide the expense.** §15 says so, and the
@@ -3650,6 +3652,9 @@ def decide_expense(*, expense: Expense, approve: bool, actor_id: uuid.UUID) -> E
     credit cash or bank. Recognising the cost at approval rather than at payment
     is what makes §13's income-vs-expense report describe the period a school
     committed the money in.
+
+    ``payment_method`` is needed to approve an expense that has none, because it decides
+    which account is credited (ADR-0076). It cannot change one already recorded.
     """
     locked = (
         Expense.objects.select_for_update()
@@ -3670,17 +3675,49 @@ def decide_expense(*, expense: Expense, approve: bool, actor_id: uuid.UUID) -> E
             }
         )
 
-    locked.status = ExpenseStatus.APPROVED if approve else ExpenseStatus.REJECTED
     locked.approved_by = actor_id
     locked.updated_by = actor_id
-    locked.save(update_fields=["status", "approved_by", "updated_by", "updated_at"])
+    if not approve:
+        locked.status = ExpenseStatus.REJECTED
+        locked.save(update_fields=["status", "approved_by", "updated_by", "updated_at"])
+        return locked
 
-    if approve:
-        _post_expense_to_ledger(expense=locked, actor_id=actor_id)
+    method = _method_to_post(expense=locked, given=payment_method)
+    locked.status = ExpenseStatus.APPROVED
+    locked.payment_method = method
+    locked.save(
+        update_fields=["status", "payment_method", "approved_by", "updated_by", "updated_at"]
+    )
+    _post_expense_to_ledger(expense=locked, payment_method=method, actor_id=actor_id)
     return locked
 
 
-def _post_expense_to_ledger(*, expense: Expense, actor_id: uuid.UUID) -> uuid.UUID:
+def _method_to_post(*, expense: Expense, given: str | None) -> str:
+    """The recorded payment method, or the approver's when none is recorded."""
+    recorded = expense.payment_method
+    if recorded:
+        if given not in (None, recorded):
+            raise DomainRuleViolation(
+                {
+                    "payment_method": (
+                        "This expense already has a payment method. Reject it and record a "
+                        "new one to change that."
+                    )
+                }
+            )
+        return recorded
+    if given is None:
+        raise DomainRuleViolation(
+            {"payment_method": "Choose how this expense is paid before approving it."}
+        )
+    if problems := expense_problems(payment_method=given):
+        raise DomainRuleViolation(problems)
+    return given
+
+
+def _post_expense_to_ledger(
+    *, expense: Expense, payment_method: str, actor_id: uuid.UUID
+) -> uuid.UUID:
     """Debit the category's expense account, credit the asset it was paid from.
 
     Tax is posted on the same expense account rather than a separate liability:
@@ -3688,7 +3725,7 @@ def _post_expense_to_ledger(*, expense: Expense, actor_id: uuid.UUID) -> uuid.UU
     account for a school whose jurisdiction may not have one would be a
     guess an auditor has to unpick. Recorded in §20.
     """
-    asset_code = _cash_account_for(expense.payment_method or PaymentMethod.BANK_TRANSFER)
+    asset_code = _cash_account_for(payment_method)
     asset = LedgerAccount.objects.alive().get(code=asset_code)
     gross = quantize_money(expense.amount + expense.tax_amount)
 
@@ -3883,11 +3920,12 @@ def record_module_expense(
     """Record and submit an expense another module incurred (ADR-0046).
 
     Nothing is posted: finance approves it through `decide_expense` like any other, and
-    `actor_id`, as creator and submitter, cannot be the approver. Pass `payment_method`
-    whenever it is known, because approval credits the bank account when it is missing.
+    `actor_id`, as creator and submitter, cannot be the approver. Without a `payment_method`
+    the approver has to choose one (ADR-0076).
 
     A repeat call for the same source returns the live expense, and is refused when the
-    category, an amount or the payment method differs. The ids are checked against the
+    category, an amount or the payment method differs. A call without a method matches
+    any, because the approver may have chosen it since. The ids are checked against the
     tenant; whether the actor may use that campus or file is the calling module's rule.
     """
     if not is_feature_enabled(FEATURE, tenant_id=tenant_id):
@@ -3903,13 +3941,9 @@ def record_module_expense(
         )
         if existing is None:
             return None
-        recorded = (
-            str(existing.expense_category_id),
-            existing.amount,
-            existing.tax_amount,
-            existing.payment_method or None,
-        )
-        if recorded != (str(expense_category_id), amount, tax_amount, payment_method):
+        recorded = (str(existing.expense_category_id), existing.amount, existing.tax_amount)
+        same_method = payment_method in (None, existing.payment_method)
+        if not same_method or recorded != (str(expense_category_id), amount, tax_amount):
             raise DomainRuleViolation(
                 {
                     "source_reference": (

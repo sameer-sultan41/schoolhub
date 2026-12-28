@@ -104,4 +104,17 @@ describe("expenses-service", () => {
     ]);
     expect(mockPost).toHaveBeenLastCalledWith("/expenses/e1:reverse", { reason: "Duplicate" });
   });
+
+  it("approveExpense sends a payment method only when one was chosen", async () => {
+    const { approveExpense } = await import("../expenses-service");
+    mockPost.mockResolvedValue({ data: { id: "e1" } });
+
+    await approveExpense("e1", "cash");
+    await approveExpense("e1");
+
+    expect(mockPost.mock.calls).toEqual([
+      ["/expenses/e1:approve", { payment_method: "cash" }],
+      ["/expenses/e1:approve", {}],
+    ]);
+  });
 });

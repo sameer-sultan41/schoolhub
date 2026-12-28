@@ -172,6 +172,29 @@ class RecordModuleExpenseTests(ModuleExpenseTestCase):
             with self.subTest(change=change):
                 self.assertIn("source_reference", self.refused(**change))
 
+    def test_a_repeat_call_without_a_method_matches_any_recorded_one(self) -> None:
+        """Whether it was sent, chosen by the approver, or is still missing."""
+        sent = self.record(payment_method=PaymentMethod.CASH)
+        self.assertEqual(self.record(payment_method=None).pk, sent.pk)
+
+        self.source = uuid.uuid4()
+        unpaid = self.record(payment_method=None)
+        self.assertEqual(self.record(payment_method=None).pk, unpaid.pk)
+
+        with tenant_context(self.tenant.id):
+            services.decide_expense(
+                expense=unpaid,
+                approve=True,
+                actor_id=self.approver.pk,
+                payment_method=PaymentMethod.CASH,
+            )
+        self.assertEqual(self.record(payment_method=None).pk, unpaid.pk)
+
+    def test_a_repeat_call_that_adds_a_method_is_refused(self) -> None:
+        self.record(payment_method=None)
+
+        self.assertIn("source_reference", self.refused(payment_method=PaymentMethod.CASH))
+
     def test_cash_expense_credits_cash_on_approval(self) -> None:
         expense = self.record(payment_method=PaymentMethod.CASH)
 

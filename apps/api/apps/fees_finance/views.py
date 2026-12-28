@@ -111,6 +111,7 @@ from apps.fees_finance.report_serializers import (
     serialize_report_rows,
 )
 from apps.fees_finance.serializers import (
+    ApproveExpenseSerializer,
     BudgetSerializer,
     CancelInvoiceSerializer,
     CreateFeeInvoiceSerializer,
@@ -1840,18 +1841,31 @@ class ExpenseViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
         record_audit(request, "update", submitted, after={"status": submitted.status})
         return ActionResponse.ok(self.get_serializer(submitted).data, message="Expense submitted.")
 
-    @extend_schema(request=None, responses={200: ExpenseSerializer})
+    @extend_schema(request=ApproveExpenseSerializer, responses={200: ExpenseSerializer})
     def approve(self, request: Request, pk: str | None = None) -> Response:
         """`POST /expenses/{id}:approve` — and post it to the ledger.
+
+        `payment_method` is required when the expense has none, and cannot change one it has.
 
         The submitter cannot approve their own, checked in `services` for the
         reason refunds' equivalent is: the rule is the module's and has to hold
         through any door.
         """
+        expense = self.get_object()
+        serializer = ApproveExpenseSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
         approved = services.decide_expense(
-            expense=self.get_object(), approve=True, actor_id=request.user.pk
+            expense=expense,
+            approve=True,
+            actor_id=request.user.pk,
+            payment_method=serializer.validated_data.get("payment_method"),
         )
-        record_audit(request, "approve", approved, after={"status": approved.status})
+        record_audit(
+            request,
+            "approve",
+            approved,
+            after={"status": approved.status, "payment_method": approved.payment_method},
+        )
         return ActionResponse.ok(self.get_serializer(approved).data, message="Expense approved.")
 
     @extend_schema(request=None, responses={200: ExpenseSerializer})

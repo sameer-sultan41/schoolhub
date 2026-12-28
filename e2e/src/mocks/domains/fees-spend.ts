@@ -95,6 +95,10 @@ const REQUIRED = "This field is required.";
 const EXPENSE_POSITIVE = "An expense must be for a positive amount.";
 const SELF_APPROVAL =
   "The person who created or submitted an expense cannot approve it (§15, and auth-and-rbac §2.4).";
+const METHOD_MISSING = "Choose how this expense is paid before approving it.";
+const METHOD_RECORDED =
+  "This expense already has a payment method. Reject it and record a new one to change that.";
+const GATEWAY_METHOD = "An expense is not paid through the fee gateway.";
 const NOT_SUBMITTED = "Only a submitted expense can be approved or rejected.";
 const NOT_APPROVED = "Only an approved expense can be paid.";
 const NOT_REVERSIBLE = "Only an approved or paid expense can be reversed.";
@@ -142,7 +146,9 @@ function ordered<T extends object>(rows: T[], params: URLSearchParams, keys: str
  *   expense or a budget filed against it cannot be deleted (422 under `id`);
  * - an expense is created as a draft by the caller; only a draft takes an edit or `:submit`
  *   (422 under `status`); `:approve` and `:reject` need a submitted expense, and the creator
- *   cannot approve one they created or submitted (422 under `approved_by`); `:mark-paid` needs an approved one;
+ *   cannot approve one they created or submitted (422 under `approved_by`);
+ *   `:approve` needs a `payment_method` when the expense has none, and cannot change one
+ *   (422 under `payment_method`); `:mark-paid` needs an approved one;
  *   `:reverse` needs an approved or paid one and a reason;
  * - `GET /expenses?awaiting_approval=true` lists only submitted expenses;
  * - a budget names exactly one of an account and a category (400, no field), and `:approve`
@@ -324,6 +330,19 @@ function registerExpenses(api: MockApi, state: SpendState) {
         if (expense.status !== "submitted") return ruleViolation("status", NOT_SUBMITTED);
         if (expense.created_by === state.actorId || expense.submitted_by === state.actorId) {
           return ruleViolation("approved_by", SELF_APPROVAL);
+        }
+        if (action === "approve") {
+          const given =
+            (request.json() as Pick<FeeExpense, "payment_method"> | null)?.payment_method ?? null;
+          const recorded = expense.payment_method ?? null;
+          if (recorded === null && given === null) {
+            return ruleViolation("payment_method", METHOD_MISSING);
+          }
+          if (recorded !== null && given !== null && given !== recorded) {
+            return ruleViolation("payment_method", METHOD_RECORDED);
+          }
+          if (given === "online_gateway") return ruleViolation("payment_method", GATEWAY_METHOD);
+          expense.payment_method = recorded ?? given;
         }
         expense.status = action === "approve" ? "approved" : "rejected";
         expense.approved_by = state.actorId;

@@ -10,7 +10,7 @@ from unittest import mock
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 
-from apps.fees_finance.models import Expense, LedgerAccountType
+from apps.fees_finance.models import Expense, LedgerAccountType, PaymentMethod
 from apps.fees_finance.services import decide_expense, reverse_expense
 from apps.fees_finance.tests.factories import LedgerAccountFactory
 from apps.inventory_assets.purchase_invoices.services import NOTE_NEEDED
@@ -48,7 +48,12 @@ class InvoiceExpenseTestCase(PurchaseInvoiceTestCase):
     def reverse(self, expense: Expense) -> None:
         approver = uuid.uuid4()
         with tenant_context(self.tenant.id):
-            approved = decide_expense(expense=expense, approve=True, actor_id=approver)
+            approved = decide_expense(
+                expense=expense,
+                approve=True,
+                actor_id=approver,
+                payment_method=expense.payment_method or PaymentMethod.CASH,
+            )
             reverse_expense(expense=approved, reason="Wrong amount", actor_id=approver)
 
 

@@ -5421,6 +5421,8 @@ export interface paths {
         /**
          * @description `POST /expenses/{id}:approve` — and post it to the ledger.
          *
+         *     `payment_method` is required when the expense has none, and cannot change one it has.
+         *
          *     The submitter cannot approve their own, checked in `services` for the
          *     reason refunds' equivalent is: the rule is the module's and has to hold
          *     through any door.
@@ -19573,6 +19575,10 @@ export interface components {
         ApproveDecision: {
             /** @default  */
             seat_override_reason: string;
+        };
+        /** @description `:approve` — how it is paid, for an expense recorded without a method. */
+        ApproveExpense: {
+            payment_method?: components["schemas"]["PaymentMethodEnum"] | null;
         };
         /** @description A role a chain's `role` step may name (`GET /leave-policies/approver-roles`). */
         ApproverRole: {
@@ -41966,7 +41972,13 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ApproveExpense"];
+                "application/x-www-form-urlencoded": components["schemas"]["ApproveExpense"];
+                "multipart/form-data": components["schemas"]["ApproveExpense"];
+            };
+        };
         responses: {
             200: {
                 headers: {

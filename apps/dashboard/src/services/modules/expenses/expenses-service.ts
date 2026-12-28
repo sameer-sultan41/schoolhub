@@ -2,8 +2,18 @@ import { fetchPage } from "@schoolhub/api-client";
 import type { Page } from "@schoolhub/types";
 import { apiClient } from "@/lib/auth";
 import { endpoints } from "@/services/endpoints";
-import { toExpenseBody, toExpensesQueryParams, toReverseExpenseBody } from "./expenses-helper";
-import type { ExpenseInput, ExpenseRecord, ExpensesQuery } from "./expenses-type";
+import {
+  toApproveExpenseBody,
+  toExpenseBody,
+  toExpensesQueryParams,
+  toReverseExpenseBody,
+} from "./expenses-helper";
+import type {
+  ExpenseInput,
+  ExpensePaymentMethod,
+  ExpenseRecord,
+  ExpensesQuery,
+} from "./expenses-type";
 
 /** The expenses API calls (`/expenses`, `fees.expense.view`), reached through `Services.expenses.*`. There is no delete: an expense is reversed, never removed. */
 
@@ -45,9 +55,15 @@ export async function submitExpense(id: string): Promise<ExpenseRecord> {
   return data;
 }
 
-/** Approves a submitted expense and posts it (`fees.expense.approve`). The submitter approving their own is a 422 under `approved_by`. */
-export async function approveExpense(id: string): Promise<ExpenseRecord> {
-  const { data } = await apiClient.post<ExpenseRecord>(endpoints.expenses.approve(id));
+/** Approves a submitted expense and posts it (`fees.expense.approve`). The submitter approving their own is a 422 under `approved_by`; an expense with no payment method needs one here. */
+export async function approveExpense(
+  id: string,
+  paymentMethod?: ExpensePaymentMethod,
+): Promise<ExpenseRecord> {
+  const { data } = await apiClient.post<ExpenseRecord>(
+    endpoints.expenses.approve(id),
+    toApproveExpenseBody(paymentMethod),
+  );
   return data;
 }
 

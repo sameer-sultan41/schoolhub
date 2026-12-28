@@ -545,7 +545,7 @@ A supplier bill for the received goods of a purchase order. Each one has at most
 | invoice_date | date | NO | — | Not after the school's today |
 | amount | numeric(12,2) | NO | — | Net of tax; CHECK > 0 |
 | tax_amount | numeric(12,2) | NO | `0` | CHECK ≥ 0 |
-| payment_method | varchar(20) | NO | `''` | Passed to finance; decides which account approval credits |
+| payment_method | varchar(20) | NO | `''` | Passed to finance; decides which account approval credits. When empty, finance's approver chooses one on the expense |
 | expense_category_id | uuid | YES | — | FK → `expense_categories.id` ([`finance.md`](finance.md)) |
 | file_id | uuid | YES | — | FK → `files.id`; the bill |
 | variance_note | text | NO | `''` | Why more is billed than was received; required then |

@@ -176,6 +176,38 @@ test.describe("an accountant working the expense queue", () => {
     expect(expenses[0]?.status).toBe("reversed");
   });
 
+  test("chooses how an expense without a payment method is paid before approving it", async ({
+    mockApi,
+    feeExpensesPage,
+    signedIn: _signedIn,
+  }) => {
+    const { expenses } = stubSpendApi(mockApi, accountant.id, {
+      expenses: (category) => [
+        sub(category, {
+          expense_no: "EXP-E2E-0001",
+          created_by: uuid(),
+          payment_method: null,
+        }),
+      ],
+    });
+    await feeExpensesPage.gotoTab("expenses");
+
+    await feeExpensesPage.button("Approve expense EXP-E2E-0001").click();
+    const approve = feeExpensesPage.confirmDialog.getByRole("button", {
+      name: "Approve",
+      exact: true,
+    });
+    await expect(approve).toBeDisabled();
+    await feeExpensesPage.confirmDialog.getByRole("combobox", { name: "Paid by" }).click();
+    await feeExpensesPage.option("Cash").click();
+    await approve.click();
+
+    await expect(
+      feeExpensesPage.row("expenses", "EXP-E2E-0001").getByText("Approved"),
+    ).toBeVisible();
+    expect(expenses[0]).toMatchObject({ status: "approved", payment_method: "cash" });
+  });
+
   test("records a draft expense and submits it, then cannot decide it", async ({
     mockApi,
     feeExpensesPage,

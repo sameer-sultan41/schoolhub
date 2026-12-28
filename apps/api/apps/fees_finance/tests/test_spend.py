@@ -33,6 +33,7 @@ from apps.fees_finance.tests.factories import (
     expense_account,
 )
 from core.api.exceptions import DomainRuleViolation
+from core.audit.models import AuditLog
 from core.tenancy.context import tenant_context
 
 
@@ -238,6 +239,93 @@ class ExpenseApprovalTests(SpendTestCase):
             credit = LedgerEntry.objects.get(reference_id=cash_expense.pk, credit__gt=0)
 
         self.assertEqual(credit.ledger_account_id, self.cash.pk)
+
+
+class ApprovalPaymentMethodTests(SpendTestCase):
+    """An expense with no method gets one from its approver, and no other way (ADR-0076)."""
+
+    def submitted(self, **kwargs) -> Expense:
+        """Created and submitted by someone else, so ``self.client`` may approve it."""
+        expense = self._expense(created_by=self.approver.pk, **kwargs)
+        with tenant_context(self.tenant.id):
+            return services.submit_expense(expense=expense, actor_id=self.approver.pk)
+
+    def decide(self, expense: Expense, action: str = "approve", **body):
+        return self.client.post(f"/api/v1/expenses/{expense.pk}:{action}", body, format="json")
+
+    def credited_account(self, expense: Expense):
+        with tenant_context(self.tenant.id):
+            entry = LedgerEntry.objects.get(reference_id=expense.pk, credit__gt=0)
+        return entry.ledger_account_id
+
+    def assert_refused(self, response, expense: Expense, *, status: int = 422) -> None:
+        """Refused on ``payment_method``, with nothing saved or posted."""
+        self.assertEqual(response.status_code, status, response.content)
+        fields = [detail["field"] for detail in response.json()["error"]["details"]]
+        self.assertEqual(fields, ["payment_method"])
+        with tenant_context(self.tenant.id):
+            method = expense.payment_method
+            expense.refresh_from_db()
+            self.assertEqual(
+                (expense.status, expense.payment_method), (ExpenseStatus.SUBMITTED, method)
+            )
+            self.assertFalse(LedgerEntry.objects.filter(reference_id=expense.pk).exists())
+
+    def test_approving_without_any_method_is_refused(self) -> None:
+        expense = self.submitted(payment_method=None)
+
+        self.assert_refused(self.decide(expense), expense)
+
+    def test_the_method_the_approver_chooses_is_saved_and_decides_the_account(self) -> None:
+        for method, account in (
+            (PaymentMethod.CASH, self.cash),
+            (PaymentMethod.CHEQUE, self.bank),
+        ):
+            with self.subTest(method=method):
+                expense = self.submitted(payment_method=None)
+
+                response = self.decide(expense, payment_method=method.value)
+
+                self.assertEqual(response.status_code, 200, response.content)
+                self.assertEqual(response.json()["data"]["payment_method"], method.value)
+                self.assertEqual(self.credited_account(expense), account.pk)
+                with tenant_context(self.tenant.id):
+                    audit = AuditLog.objects.get(resource_id=expense.pk, action="approve")
+                self.assertEqual(audit.after["payment_method"], method.value)
+
+    def test_a_recorded_method_cannot_be_changed_at_approval(self) -> None:
+        expense = self.submitted(payment_method=PaymentMethod.CASH)
+
+        self.assert_refused(self.decide(expense, payment_method="bank_transfer"), expense)
+
+        self.assertEqual(self.decide(expense, payment_method="cash").status_code, 200)
+        self.assertEqual(self.credited_account(expense), self.cash.pk)
+
+    def test_the_fee_gateway_and_an_unknown_method_are_refused(self) -> None:
+        expense = self.submitted(payment_method=None)
+
+        self.assert_refused(self.decide(expense, payment_method="online_gateway"), expense)
+        self.assert_refused(self.decide(expense, payment_method="barter"), expense, status=400)
+
+    def test_the_creator_is_told_they_cannot_approve_before_being_asked_for_a_method(self) -> None:
+        expense = self._expense(payment_method=None)
+        with tenant_context(self.tenant.id):
+            services.submit_expense(expense=expense, actor_id=self.user.pk)
+
+        response = self.decide(expense)
+
+        self.assertEqual(response.status_code, 422, response.content)
+        self.assertEqual(
+            [detail["field"] for detail in response.json()["error"]["details"]], ["approved_by"]
+        )
+
+    def test_rejecting_needs_no_method(self) -> None:
+        expense = self.submitted(payment_method=None)
+
+        response = self.decide(expense, "reject")
+
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json()["data"]["status"], "rejected")
 
 
 class ExpenseCreatedByTests(SpendTestCase):
