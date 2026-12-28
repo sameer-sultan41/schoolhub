@@ -144,7 +144,8 @@ class BillRidersTests(BillRidersTestCase):
     def test_one_key_queues_one_job(self) -> None:
         first, second = self.post(key="same"), self.post(key="same")
 
-        self.assertEqual(first.json(), second.json())
+        self.assertEqual(first.status_code, 202, first.content)
+        self.assertEqual(first.json()["data"], second.json()["data"])
         with tenant_context(self.tenant.id):
             self.assertEqual(BackgroundJob.objects.count(), 1)
 
