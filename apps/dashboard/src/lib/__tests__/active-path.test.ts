@@ -34,3 +34,5 @@ describe("mostSpecificPath", () => {
     expect(mostSpecificPath(paths, "/exams-archive")).toBeUndefined();
   });
 });
+
+// Throwaway CI proof: a unit-test-only change.
