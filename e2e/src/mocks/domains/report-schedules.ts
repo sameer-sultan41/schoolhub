@@ -20,7 +20,7 @@ const NOT_FOUND = "Not found.";
 const SCHEDULED = "A schedule sends this report. Delete the schedule first.";
 const LIMIT_REACHED = "Your school has as many active report schedules as it may.";
 const ALREADY_PAUSED = "This schedule is already paused.";
-const OWNER_CAN_SEND = "Its owner can still use this schedule. Pause it instead.";
+const OWNER_CAN_USE = "Its owner can still use this schedule. Pause it instead.";
 const NOT_PAUSED = "This schedule is not paused.";
 const NO_DELIVERY = "You have no scheduled report with this id.";
 const FILE_GONE = "The file of this scheduled report is no longer available.";
@@ -64,7 +64,7 @@ export function buildReportSchedule(overrides: Partial<ReportSchedule> = {}): Re
     last_run_status: null,
     owner_name: "Test User",
     is_own: true,
-    owner_can_send: true,
+    owner_can_use: true,
     created_at: "2026-12-20T09:00:00Z",
     updated_at: "2026-12-20T09:00:00Z",
     ...overrides,
@@ -323,7 +323,7 @@ export function reportSchedulesModule(state: ReportSchedulesState): MockModule {
         seesAll && !schedule?.is_own ? null : refused("reports.report-schedule.delete");
       if (denied) return denied;
       if (!schedule) return fail(404, NOT_FOUND);
-      if (!schedule.is_own && schedule.owner_can_send) return fail(409, OWNER_CAN_SEND);
+      if (!schedule.is_own && schedule.owner_can_use) return fail(409, OWNER_CAN_USE);
       state.schedules = state.schedules.filter((row) => row !== schedule);
       return noContent();
     });

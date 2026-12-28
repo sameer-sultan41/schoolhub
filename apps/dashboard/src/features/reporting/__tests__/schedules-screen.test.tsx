@@ -142,7 +142,7 @@ describe("SchedulesScreen", () => {
       "reports.report-schedule.oversee",
     ]);
     fetchSchedulePage.mockResolvedValue(
-      numberedPage([reportSchedule({ is_own: false, owner_can_send: false })]),
+      numberedPage([reportSchedule({ is_own: false, owner_can_use: false })]),
     );
     deleteSchedule.mockRejectedValue(refusal(409, "conflict"));
     const user = renderScreen();

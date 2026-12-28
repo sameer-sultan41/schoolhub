@@ -31306,8 +31306,8 @@ export interface components {
             readonly owner_name: string | null;
             /** @description Only the owner can change or resume it. */
             readonly is_own: boolean;
-            /** @description False when the owner's account is not active or may no longer export the report. Someone who oversees schedules can then delete it. */
-            readonly owner_can_send: boolean;
+            /** @description False when the owner is not active staff, or may no longer open or stop their schedules or export the report. Someone who oversees schedules can then delete it. */
+            readonly owner_can_use: boolean;
             /** Format: date-time */
             readonly created_at: string;
             /** Format: date-time */

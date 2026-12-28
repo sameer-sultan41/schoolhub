@@ -134,8 +134,8 @@ The AI **never generates raw SQL against tenant data**; it selects from the same
 | Event | Recipients | Channels | Template ref |
 | ----- | ---------- | -------- | ------------ |
 | Scheduled report delivered | The recipient | In-app, email | `reports.schedule-delivered` |
-| Scheduled run failed, or reached nobody (once per run, final) | Schedule owner, or everyone with `reports.report-schedule.oversee` when the owner is not active | In-app, email | `reports.schedule-failed` |
-| Schedule paused by the system | Schedule owner, or everyone with `reports.report-schedule.oversee` when the owner is not active | In-app, email | `reports.schedule-paused` |
+| Scheduled run failed, or reached nobody (once per run, final) | Schedule owner while they are active staff and may open their schedules; otherwise the active staff who hold both `reports.report-schedule.oversee` and `.view` | In-app, email | `reports.schedule-failed` |
+| Schedule paused by the system | Schedule owner while they are active staff and may open their schedules; otherwise the active staff who hold both `reports.report-schedule.oversee` and `.view` | In-app, email | `reports.schedule-paused` |
 | Large export ready (not built) | Requesting user | In-app | `rpt-export-ready` |
 
 Each notice carries a link: `/reports/deliveries/{id}` for a delivery, `/reports/schedules/{id}` for a schedule.
@@ -309,7 +309,7 @@ The download checks the person's keys, not whether their record scope became nar
 `apps/reporting_analytics/schedules/` stores the schedules and works out when each runs next.
 
 - **Who can schedule.** The owner of the saved report, while they may export it in the chosen format. Only the owner can change or resume a schedule. `reports.report-schedule.oversee` shows every schedule of the school, with the report's name but not its filters, and can pause one.
-- **Who can delete.** The owner. A holder of `oversee` can also delete one whose owner's account is not active, is no longer staff, or may no longer export the report (`owner_can_send` is false); while the owner can still use it, that is a 409 `conflict`. A module that is off does not count. Nobody can take a schedule over: it runs a person's own saved report with their access, so a colleague saves and schedules their own.
+- **Who can delete.** The owner. A holder of `oversee` can also delete one its owner can no longer use (`owner_can_use` is false): the owner is not active staff, or lacks `reports.report-schedule.view`, both `.update` and `.delete`, or a key the report's export needs. While the owner can still use it, that is a 409 `conflict`. A module that is off does not count. Nobody can take a schedule over: it runs a person's own saved report with their access, so a colleague saves and schedules their own.
 - **`run_at`.** `time` on a quarter hour, plus `weekday` (0 is Monday) when weekly or `day` when monthly. Day 31 is the last day of a shorter month. `term_end` is the last day of each term; without a later term `next_run_at` is empty and the schedule stays active.
 - **Timezone.** Times are the school's local times. When the clocks skip the time, the run moves forward by what was skipped; when the time comes twice, the first one counts.
 - **One delivery per local date.** A new time after today's delivery starts the next day. A change of recipients or format leaves the next run as it is.

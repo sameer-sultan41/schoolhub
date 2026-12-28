@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime
+from collections.abc import Callable
 from typing import Any
 from unittest import mock
 
@@ -13,7 +14,12 @@ from apps.fees_finance.tests.factories import disable_feature
 from apps.reporting_analytics.models import ReportDelivery
 from apps.reporting_analytics.schedules import delivery as delivery_module
 from apps.reporting_analytics.schedules import sweep as sweep_module
-from apps.reporting_analytics.schedules.tests.base import OVERSEE
+from apps.reporting_analytics.schedules.tests.base import (
+    OVERSEE,
+    OVERSEER_KEYS,
+    OWNER_KEYS,
+    SCHEDULE_VIEW,
+)
 from apps.reporting_analytics.schedules.tests.sending import (
     DELIVERED,
     EXPORTER_KEYS,
@@ -25,7 +31,12 @@ from apps.reporting_analytics.schedules.tests.sending import (
 )
 from apps.reporting_analytics.tasks import deliver_report
 from apps.reporting_analytics.tests.base import RUN, SCHEDULES
-from apps.school_organization.tests.factories import CampusFactory, ClassFactory, SectionFactory
+from apps.school_organization.tests.factories import (
+    CampusFactory,
+    ClassFactory,
+    SectionFactory,
+    grant,
+)
 from apps.staff_management.tests.factories import StaffFactory
 from core.api.exceptions import DomainRuleViolation
 from core.audit.models import AuditLog
@@ -398,17 +409,39 @@ class RetryTests(SendingTestCase):
         self.assertEqual(self.told(DELIVERED), [])
         self.assertEqual(self.told(FAILED), [])
 
-    def test_overseers_are_told_when_nobody_received_it_and_the_owner_left(self) -> None:
+    def _assert_only_the_overseer_is_told(self, owner_changes: Callable[[], None]) -> None:
         colleague, _ = self.staff(RUN)
-        overseer, _ = self.staff(OVERSEE)
+        overseer, _ = self.staff(*OVERSEER_KEYS)
+        # Neither can open the page the notice links to.
+        self.staff(OVERSEE)
+        self.staff(*OVERSEER_KEYS, is_restricted_principal=True)
         schedule = self._queued(colleague)
-        self.user.is_active = False
-        self.user.save(update_fields=["is_active"])
+        owner_changes()
 
         self.sweep(at(10, 7, 15))
 
         self.assert_run(schedule, "skipped", "nobody_received")
         self.assertEqual(self.told(FAILED), [overseer.pk])
+
+    def _owner_now_holds(self, *keys: str, **role: Any) -> None:
+        self.lose_all_keys(self.user)
+        grant(self.user, *keys, **role)
+
+    def test_overseers_are_told_when_nobody_received_it_and_the_owner_left(self) -> None:
+        def leaves() -> None:
+            self.user.is_active = False
+            self.user.save(update_fields=["is_active"])
+
+        self._assert_only_the_overseer_is_told(leaves)
+
+    def test_overseers_are_told_when_the_owner_is_only_a_guardian_now(self) -> None:
+        self._assert_only_the_overseer_is_told(
+            lambda: self._owner_now_holds(*OWNER_KEYS, is_restricted_principal=True)
+        )
+
+    def test_overseers_are_told_when_the_owner_cannot_open_the_schedule(self) -> None:
+        kept = [key for key in OWNER_KEYS if key != SCHEDULE_VIEW]
+        self._assert_only_the_overseer_is_told(lambda: self._owner_now_holds(*kept))
 
     def test_a_failed_recipient_counts_before_a_skipped_one(self) -> None:
         colleague, _ = self.staff(RUN)

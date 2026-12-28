@@ -19,6 +19,9 @@ from core.tenancy.context import tenant_context
 
 OWNER_KEYS = (RUN, VIEW_KEY, EXPORT, SOURCE_EXPORT_KEY, *SAVED_KEYS, *SCHEDULE_KEYS)
 OVERSEE = "reports.report-schedule.oversee"
+SCHEDULE_VIEW = "reports.report-schedule.view"
+# What it takes to open and stop anyone's schedule.
+OVERSEER_KEYS = (SCHEDULE_VIEW, OVERSEE)
 
 # A person cannot save two reports under one name.
 _numbers = itertools.count(1)

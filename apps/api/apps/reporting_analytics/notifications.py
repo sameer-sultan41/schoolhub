@@ -1,10 +1,10 @@
 """Notification triggers and platform default templates (reporting-analytics.md §12).
 
 `reports.schedule-delivered` goes to each recipient of a scheduled report. `reports.schedule-failed`
-and `reports.schedule-paused` go to the schedule's owner, or to everyone who may oversee the
-school's schedules when the owner's account is not active. The first is also sent when a run
-reached nobody. They carry a link, never the file: the
-link's page checks the reader's access again.
+and `reports.schedule-paused` go to the schedule's owner, or to the staff who oversee the
+school's schedules when the owner cannot open the schedule's page. The first is also sent when a
+run reached nobody. They carry a link, never the file: the link's page checks the reader's access
+again.
 
 Each is sent in the transaction that changes the delivery, run or schedule, so once.
 """
@@ -21,8 +21,9 @@ from apps.reporting_analytics.models import (
     SchedulePausedReason,
     ScheduleRunStatus,
 )
-from apps.reporting_analytics.permissions import SCHEDULE_OVERSEE
-from apps.reporting_analytics.schedules.recipients import is_active_owner, schedule_owner
+from apps.reporting_analytics.people import staff_accounts
+from apps.reporting_analytics.permissions import SCHEDULE_OVERSEE, SCHEDULE_VIEW
+from apps.reporting_analytics.schedules.recipients import owners_who_can_view
 from core.notifications.catalog import registry as catalog
 from core.notifications.models import NotificationCategory, NotificationChannel
 from core.notifications.services import Recipient, notify
@@ -112,15 +113,15 @@ def _link(tenant_id: uuid.UUID, path: str, record_id: uuid.UUID) -> str:
 
 
 def _owner_or_overseers(schedule: ReportSchedule) -> list[Recipient]:
-    owner = schedule_owner(schedule)
-    if is_active_owner(owner, schedule):
-        return [Recipient(user_id=owner.pk)]
-    overseers = [
-        Recipient(user_id=pk)
-        for pk in holders_of_permission(SCHEDULE_OVERSEE, tenant_id=schedule.tenant_id)
-        .order_by("pk")
-        .values_list("pk", flat=True)
-    ]
+    """Only people who can open the page the notice links to."""
+    tenant_id = schedule.tenant_id
+    owners = owners_who_can_view([schedule], tenant_id=tenant_id)
+    if owners:
+        return [Recipient(user_id=pk) for pk in owners]
+    staff = staff_accounts(tenant_id)
+    for key in (SCHEDULE_VIEW, SCHEDULE_OVERSEE):
+        staff = staff.filter(pk__in=holders_of_permission(key, tenant_id=tenant_id).values("pk"))
+    overseers = [Recipient(user_id=pk) for pk in staff.order_by("pk").values_list("pk", flat=True)]
     if not overseers:
         logger.warning("nobody can be told about report schedule %s", schedule.pk)
     return overseers

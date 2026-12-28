@@ -64734,11 +64734,12 @@ components:
           type: boolean
           readOnly: true
           description: Only the owner can change or resume it.
-        owner_can_send:
+        owner_can_use:
           type: boolean
           readOnly: true
-          description: False when the owner's account is not active or may no longer
-            export the report. Someone who oversees schedules can then delete it.
+          description: False when the owner is not active staff, or may no longer
+            open or stop their schedules or export the report. Someone who oversees
+            schedules can then delete it.
         created_at:
           type: string
           format: date-time
@@ -64757,7 +64758,7 @@ components:
       - last_run_at
       - last_run_status
       - next_run_at
-      - owner_can_send
+      - owner_can_use
       - owner_name
       - paused_reason
       - recipient_roles

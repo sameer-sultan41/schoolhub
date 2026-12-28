@@ -15,9 +15,15 @@ from django.utils import timezone
 from apps.fees_finance.tests.factories import disable_feature, enable_feature
 from apps.reporting_analytics.models import ReportDelivery
 from apps.reporting_analytics.schedules.recipients import resolve_recipients
-from apps.reporting_analytics.schedules.tests.base import OVERSEE, OWNER_KEYS, ScheduleTestCase
+from apps.reporting_analytics.schedules.tests.base import (
+    OVERSEE,
+    OVERSEER_KEYS,
+    OWNER_KEYS,
+    SCHEDULE_VIEW,
+    ScheduleTestCase,
+)
 from apps.reporting_analytics.schedules.viewset import ReportScheduleViewSet
-from apps.reporting_analytics.tests.base import RUN, SAVED, SCHEDULES
+from apps.reporting_analytics.tests.base import RUN, SAVED, SCHEDULE_KEYS, SCHEDULES
 from apps.school_organization.tests.factories import TenantFactory, UserFactory, grant
 from core.audit.models import AuditLog
 from core.rbac.models import Role, User
@@ -324,7 +330,7 @@ class LifecycleTests(ScheduleTestCase):
 
         (listed,) = admin.get(SCHEDULES).json()["data"]
         self.assertEqual((listed["id"], listed["is_own"]), (schedule["id"], False))
-        self.assertTrue(listed["owner_can_send"])
+        self.assertTrue(listed["owner_can_use"])
         self.assertEqual(admin.get(f"{SCHEDULES}?mine=true").json()["data"], [])
         self.assertEqual(self.change(schedule, admin, format="xlsx").status_code, 404)
 
@@ -336,9 +342,9 @@ class LifecycleTests(ScheduleTestCase):
 
     def _assert_overseer_deletes(self, schedule: dict[str, Any]) -> None:
         # Overseeing is enough: the delete key covers only a person's own.
-        overseer, client = self.staff("reports.report-schedule.view", OVERSEE)
+        overseer, client = self.staff(*OVERSEER_KEYS)
         path = f"{SCHEDULES}/{schedule['id']}"
-        self.assertFalse(client.get(path).json()["data"]["owner_can_send"])
+        self.assertFalse(client.get(path).json()["data"]["owner_can_use"])
 
         self.assertEqual(client.delete(path).status_code, 204)
 
@@ -360,6 +366,31 @@ class LifecycleTests(ScheduleTestCase):
         grant(self.user, *(key for key in OWNER_KEYS if key != SOURCE_EXPORT_KEY))
 
         self._assert_overseer_deletes(schedule)
+
+    def test_an_overseer_deletes_the_schedule_of_someone_who_cannot_stop_it(self) -> None:
+        # Each keeps the export keys, so the schedule itself would still send.
+        to_act = tuple(key for key in SCHEDULE_KEYS if key != SCHEDULE_VIEW)
+        for lost in (SCHEDULE_KEYS, (SCHEDULE_VIEW,), to_act):
+            with self.subTest(lost=lost):
+                self.lose_all_keys(self.user)
+                grant(self.user, *OWNER_KEYS)
+                schedule = self.schedule()
+                self.lose_all_keys(self.user)
+                grant(self.user, *(key for key in OWNER_KEYS if key not in lost))
+
+                self._assert_overseer_deletes(schedule)
+
+    def test_an_owner_who_can_only_pause_or_only_delete_can_still_use_it(self) -> None:
+        schedule = self.schedule()
+        _, admin = self.staff(*OVERSEER_KEYS)
+        for lost in ("reports.report-schedule.update", "reports.report-schedule.delete"):
+            with self.subTest(lost=lost):
+                self.lose_all_keys(self.user)
+                grant(self.user, *(key for key in OWNER_KEYS if key != lost))
+
+                refused = admin.delete(f"{SCHEDULES}/{schedule['id']}")
+
+                self.assertEqual(refused.status_code, 409, refused.content)
 
     def test_an_overseer_cannot_delete_a_schedule_its_owner_can_use(self) -> None:
         schedule = self.schedule()

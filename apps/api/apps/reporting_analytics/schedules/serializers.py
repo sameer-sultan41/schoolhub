@@ -67,7 +67,7 @@ class ScheduleRecipientNameSerializer(serializers.Serializer):
     name = serializers.CharField(allow_null=True)
 
 
-# Its context needs `user`, `user_names`, `role_names` and `sendable`.
+# Its context needs `user`, `user_names`, `role_names` and `usable`.
 class ReportScheduleSerializer(serializers.ModelSerializer):
     saved_report_id = serializers.UUIDField()
     saved_report_name = serializers.CharField(source="saved_report.name")
@@ -80,10 +80,10 @@ class ReportScheduleSerializer(serializers.ModelSerializer):
     last_run_status = serializers.ChoiceField(choices=ScheduleRunStatus.choices, allow_null=True)
     owner_name = serializers.SerializerMethodField()
     is_own = serializers.SerializerMethodField(help_text="Only the owner can change or resume it.")
-    owner_can_send = serializers.SerializerMethodField(
+    owner_can_use = serializers.SerializerMethodField(
         help_text=(
-            "False when the owner's account is not active or may no longer export the report. "
-            "Someone who oversees schedules can then delete it."
+            "False when the owner is not active staff, or may no longer open or stop their "
+            "schedules or export the report. Someone who oversees schedules can then delete it."
         )
     )
 
@@ -107,7 +107,7 @@ class ReportScheduleSerializer(serializers.ModelSerializer):
             "last_run_status",
             "owner_name",
             "is_own",
-            "owner_can_send",
+            "owner_can_use",
             "created_at",
             "updated_at",
         )
@@ -132,8 +132,8 @@ class ReportScheduleSerializer(serializers.ModelSerializer):
     def get_is_own(self, schedule: ReportSchedule) -> bool:
         return schedule.created_by == self.context["user"].pk
 
-    def get_owner_can_send(self, schedule: ReportSchedule) -> bool:
-        return schedule.pk in self.context["sendable"]
+    def get_owner_can_use(self, schedule: ReportSchedule) -> bool:
+        return schedule.pk in self.context["usable"]
 
     def to_representation(self, instance: ReportSchedule) -> dict[str, Any]:
         shown: dict[str, Any] = super().to_representation(instance)

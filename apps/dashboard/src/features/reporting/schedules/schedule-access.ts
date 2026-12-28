@@ -11,7 +11,7 @@ export type ScheduleAction = "edit" | "pause" | "resume" | "delete";
  * server decides again. */
 export function scheduleActions(
   user: AuthenticatedUser | undefined,
-  { is_own, is_active, owner_can_send }: ReportScheduleRecord,
+  { is_own, is_active, owner_can_use }: ReportScheduleRecord,
 ): Record<ScheduleAction, boolean> {
   const canUpdate = is_own && hasPermission(user, REPORT_SCHEDULE_KEYS.update);
   const oversees = hasPermission(user, REPORT_SCHEDULE_KEYS.oversee);
@@ -19,6 +19,6 @@ export function scheduleActions(
     edit: canUpdate,
     pause: is_active && (canUpdate || oversees),
     resume: !is_active && canUpdate,
-    delete: is_own ? hasPermission(user, REPORT_SCHEDULE_KEYS.delete) : oversees && !owner_can_send,
+    delete: is_own ? hasPermission(user, REPORT_SCHEDULE_KEYS.delete) : oversees && !owner_can_use,
   };
 }

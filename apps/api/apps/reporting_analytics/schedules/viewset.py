@@ -27,7 +27,7 @@ from apps.reporting_analytics.permissions import (
 )
 from apps.reporting_analytics.schedules import services
 from apps.reporting_analytics.schedules.filters import ReportScheduleFilterSet
-from apps.reporting_analytics.schedules.recipients import recipient_options, sendable_by_owner
+from apps.reporting_analytics.schedules.recipients import recipient_options, usable_by_owner
 from apps.reporting_analytics.schedules.serializers import (
     RecipientSearchSerializer,
     ReportScheduleCreateSerializer,
@@ -106,7 +106,7 @@ class ReportScheduleViewSet(
             "user": self.request.user,
             "user_names": user_names(people),
             "role_names": role_names(roles),
-            "sendable": sendable_by_owner(schedules, tenant_id=self.request.tenant.pk),
+            "usable": usable_by_owner(schedules, tenant_id=self.request.tenant.pk),
         }
         return list(ReportScheduleSerializer(schedules, many=True, context=context).data)
 
