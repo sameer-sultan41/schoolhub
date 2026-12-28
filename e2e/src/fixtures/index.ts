@@ -1,9 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { test as base, expect, type BrowserContext, type Page } from "@playwright/test";
 import type { ApiClient } from "@schoolhub/api-client";
-import type { AuthenticatedUser, LoginCredentials } from "@schoolhub/types";
+import type { LoginCredentials } from "@schoolhub/types";
 import { SESSION_COOKIE_NAME } from "@/constants";
-import { buildUser } from "@/data/factories";
+import { buildUser, type MockUser } from "@/data/factories";
 import { env } from "@/env";
 import { createLiveSession } from "@/lib/live-api";
 import { deleteSavedReport } from "@/lib/live-reporting";
@@ -144,7 +144,7 @@ export interface E2EOptions {
    * User the `signedIn` fixture authenticates as. Override per file or per describe:
    * `test.use({ authUser: buildUserWithoutPermissions() })`.
    */
-  authUser: AuthenticatedUser;
+  authUser: MockUser;
 }
 
 /**
@@ -172,7 +172,7 @@ export interface E2EFixtures {
    * Puts the browser in a signed-in state: session cookie set, `/auth/*` and `/tenant`
    * stubbed for `authUser`. Destructure it to opt in; it does nothing otherwise.
    */
-  signedIn: AuthenticatedUser;
+  signedIn: MockUser;
   loginPage: LoginPage;
   acceptInvitePage: AcceptInvitePage;
   forgotPasswordPage: ForgotPasswordPage;

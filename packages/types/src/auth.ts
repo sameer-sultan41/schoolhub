@@ -66,7 +66,8 @@ export interface AuthenticatedUser {
   tenant_id: string;
   /** The user's school, beside its id; null for a platform user, who belongs to none. */
   tenant_summary: TenantSummary | null;
-  roles: Role[];
+  /** Role slugs (the generated `User` schema's field), e.g. `class_teacher`; no name or scope. */
+  roles: string[];
   /** Effective permission keys — the union across all roles. */
   permissions: PermissionKey[];
   /** True for a student or guardian (the generated `User` schema's field; optional here only

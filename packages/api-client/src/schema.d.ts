@@ -24921,6 +24921,8 @@ export interface components {
              * @description users(id); must be a thread participant.
              */
             readonly sender_id: string;
+            /** @description First and last name; null for a sender without one, never their email or phone. */
+            readonly sender_name: string | null;
             readonly body: string;
             readonly attachments: string[] | null;
             /** @description Staff-only: hidden from guardians and students. */

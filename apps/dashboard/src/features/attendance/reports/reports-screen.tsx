@@ -10,6 +10,7 @@ import { Toolbar, ToolbarHeading } from "@/app/(app)/shell/toolbar";
 import { LoadErrorCard } from "@/components/load-error-card";
 import { ReportExportButtons } from "@/components/reports/report-export-buttons";
 import { ReportJobPanel } from "@/components/reports/report-job-panel";
+import { SchoolTimeZoneGate } from "@/features/attendance/school-time-zone-gate";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { foldUnknownFieldErrors, NON_FIELD, resolveErrorMessage } from "@/lib/error-message";
 import { hasPermission } from "@/lib/permissions";
@@ -41,6 +42,14 @@ import { useReportForm } from "./use-report-form";
  * last run's until Run report is pressed again.
  */
 export function ReportsScreen() {
+  return (
+    <SchoolTimeZoneGate>
+      {(timeZone) => <AttendanceReports timeZone={timeZone} />}
+    </SchoolTimeZoneGate>
+  );
+}
+
+function AttendanceReports({ timeZone }: { timeZone: string | undefined }) {
   const t = useTranslations("attendance");
   const tCommon = useTranslations("common");
   const tErrors = useTranslations("errors");
@@ -48,7 +57,7 @@ export function ReportsScreen() {
   const { data: currentUser, isError: isUserError } = useCurrentUser();
   // The tenant's mode, as the last report response told it; `null` until one has.
   const [lastMode, setLastMode] = useState<AttendanceMode | null>(null);
-  const form = useReportForm({ periodMode: lastMode !== DAILY_ATTENDANCE_MODE });
+  const form = useReportForm({ periodMode: lastMode !== DAILY_ATTENDANCE_MODE, timeZone });
   const { draft, setPageIndex, writeKind } = form;
 
   // The report on screen: what Run report last ran, or what a shared link names on arrival.

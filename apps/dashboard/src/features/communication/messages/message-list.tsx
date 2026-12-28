@@ -79,7 +79,7 @@ function MessageBubble({
         )}
       >
         <div className="flex flex-wrap items-center gap-2 text-xs font-medium">
-          <span>{t(isOwn ? "you" : "participant")}</span>
+          <span>{isOwn ? t("you") : (message.sender_name ?? t("participant"))}</span>
           {message.is_internal_note && (
             <Badge size="sm" variant="warning" appearance="light">
               {t("internalNote")}
