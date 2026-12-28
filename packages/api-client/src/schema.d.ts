@@ -33707,7 +33707,11 @@ export interface components {
             /** Format: date-time */
             readonly updated_at: string;
         };
-        /** @description `reports.subject_performance`: one exam-subject's theory marks, absent/exempt left out. */
+        /**
+         * @description `reports.subject_performance`: one exam-subject, absent/exempt left out.
+         *
+         *     Marks and `max_marks` are theory and practical together; `pass_marks` is the theory's.
+         */
         SubjectPerformanceReportRow: {
             /**
              * @description discriminator enum property added by openapi-typescript

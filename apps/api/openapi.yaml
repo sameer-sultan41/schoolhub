@@ -69940,8 +69940,10 @@ components:
       - updated_at
     SubjectPerformanceReportRow:
       type: object
-      description: '`reports.subject_performance`: one exam-subject''s theory marks,
-        absent/exempt left out.'
+      description: |-
+        `reports.subject_performance`: one exam-subject, absent/exempt left out.
+
+        Marks and `max_marks` are theory and practical together; `pass_marks` is the theory's.
       properties:
         kind:
           allOf:

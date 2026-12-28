@@ -31,6 +31,9 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 from decimal import Decimal
 
+from django.db.models import F, Q, Value
+from django.db.models.functions import Coalesce
+from django.db.models.lookups import GreaterThanOrEqual
 from django.utils import timezone
 
 from apps.examinations import grading
@@ -213,6 +216,38 @@ def _weighted(value: Decimal, weight: Decimal) -> Decimal:
     return (value * weight / Decimal("100")).quantize(Decimal("0.01"))
 
 
+def passes_subject(subject: ExamSubject, *, theory: Decimal, practical: Decimal) -> bool:
+    """Whether these marks pass the paper: the theory, and a practical that has a pass mark.
+
+    `subject_pass_condition` is the same rule in SQL. Change both together.
+    """
+    if theory < subject.pass_marks:
+        return False
+    return (
+        not subject.has_practical
+        or subject.practical_pass_marks is None
+        or practical >= subject.practical_pass_marks
+    )
+
+
+def marks_or_zero(field: str) -> Coalesce:
+    """A marks column in SQL, a missing mark counted as zero, as `compute` counts it."""
+    return Coalesce(field, Value(ZERO))
+
+
+def subject_pass_condition() -> Q:
+    """`passes_subject` over a `Marks` queryset."""
+    theory_passed = GreaterThanOrEqual(marks_or_zero("theory_marks"), F("exam_subject__pass_marks"))
+    practical_passed = GreaterThanOrEqual(
+        marks_or_zero("practical_marks"), F("exam_subject__practical_pass_marks")
+    )
+    return Q(theory_passed) & (
+        Q(exam_subject__has_practical=False)
+        | Q(exam_subject__practical_pass_marks__isnull=True)
+        | Q(practical_passed)
+    )
+
+
 def compute(scope: Scope) -> list[dict]:
     """Every student's aggregate, grade and rank — no queries, no ordering luck.
 
@@ -249,13 +284,7 @@ def compute(scope: Scope) -> list[dict]:
         practical = row["practical_marks"] or ZERO
         entry.obtained += _weighted(theory + practical, weight)
 
-        if theory < subject.pass_marks:
-            entry.failed_a_subject = True
-        if (
-            subject.has_practical
-            and subject.practical_pass_marks is not None
-            and practical < subject.practical_pass_marks
-        ):
+        if not passes_subject(subject, theory=theory, practical=practical):
             entry.failed_a_subject = True
 
     computed = []

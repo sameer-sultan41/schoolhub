@@ -5269,7 +5269,7 @@
         "subject": "Subject",
         "class": "Class",
         "maxMarks": "Max marks",
-        "passMarks": "Pass marks",
+        "passMarks": "Pass marks (theory)",
         "lockedAt": "Locked",
         "entered": "Entered",
         "draft": "Draft",
@@ -11474,7 +11474,7 @@
       "overdue_follow_ups": "Overdue follow-ups",
       "owner_name": "Owner",
       "ownership": "Ownership",
-      "pass_marks": "Pass marks",
+      "pass_marks": "Pass marks (theory)",
       "pass_rate": "Pass rate",
       "passed": "Passed",
       "pending_days": "Days pending",
@@ -11803,7 +11803,7 @@
         },
         "subject-performance": {
           "title": "Subject performance",
-          "description": "The average, highest and lowest marks in each paper of one exam."
+          "description": "The average, highest and lowest marks per paper of one exam, with practicals."
         }
       },
       "fees": {

@@ -90,7 +90,7 @@ describe("ExamReportTable", () => {
       "Subject",
       "Class",
       "Max marks",
-      "Pass marks",
+      "Pass marks (theory)",
       "Students",
       "Average",
       "Highest",

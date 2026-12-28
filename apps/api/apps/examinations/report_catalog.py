@@ -135,7 +135,7 @@ registry.register(
     ReportDefinition(
         key="exams.subject-performance",
         title="Subject performance",
-        description="The average, highest and lowest marks in each paper of one exam.",
+        description="The average, highest and lowest marks per paper of one exam, with practicals.",
         features=FEATURES,
         view_key=RESULT_VIEW_KEY,
         export_key=RESULT_EXPORT_KEY,

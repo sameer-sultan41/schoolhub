@@ -26,6 +26,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 from django.db.models import Avg, Count, F, Max, Min, Q, QuerySet
+from django.db.models.expressions import Combinable
 from django.db.models.functions import Round
 
 from apps.examinations.models import (
@@ -36,6 +37,7 @@ from apps.examinations.models import (
     Result,
     ResultOutcome,
 )
+from apps.examinations.processing import marks_or_zero, subject_pass_condition
 
 # §13's five rows, plus question-bank usage which §13 pairs with grade
 # distribution. Named here because the endpoint validates against it and the
@@ -60,8 +62,8 @@ SAT_OUTCOMES = frozenset({ResultOutcome.PASS, ResultOutcome.FAIL})
 AVERAGE_DECIMAL_PLACES = 2
 
 
-def _average(field: str) -> Round:
-    return Round(Avg(field), AVERAGE_DECIMAL_PLACES)
+def _average(value: str | Combinable) -> Round:
+    return Round(Avg(value), AVERAGE_DECIMAL_PLACES)
 
 
 def _capped(rows, limit: int | None):
@@ -159,7 +161,11 @@ def subject_performance(
     "which paper was hard" is a question about one paper. `is_absent` and
     `is_exempt` rows are excluded from the average rather than counted as zero,
     for the reason `processing` gives — a zero nobody sat is not a low mark.
+
+    Marks and the maximum are theory and practical together, and a pass is `processing`'s
+    own rule, so the report agrees with the results. `pass_marks` is the theory's alone.
     """
+    obtained = marks_or_zero("theory_marks") + marks_or_zero("practical_marks")
     grouped = (
         queryset.filter(exam_subject__exam_id=exam_id)
         .exclude(Q(is_absent=True) | Q(is_exempt=True))
@@ -167,15 +173,16 @@ def subject_performance(
             "exam_subject_id",
             subject_name=F("exam_subject__subject__name"),
             class_name=F("exam_subject__school_class__name"),
-            max_marks=F("exam_subject__max_marks"),
+            max_marks=F("exam_subject__max_marks")
+            + marks_or_zero("exam_subject__practical_max_marks"),
             pass_marks=F("exam_subject__pass_marks"),
         )
         .annotate(
             students=Count("id"),
-            average_marks=_average("theory_marks"),
-            highest_marks=Max("theory_marks"),
-            lowest_marks=Min("theory_marks"),
-            passed=Count("id", filter=Q(theory_marks__gte=F("exam_subject__pass_marks"))),
+            average_marks=_average(obtained),
+            highest_marks=Max(obtained),
+            lowest_marks=Min(obtained),
+            passed=Count("id", filter=subject_pass_condition()),
         )
         .order_by("exam_subject__subject__name")
     )
