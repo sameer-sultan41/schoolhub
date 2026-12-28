@@ -134,7 +134,7 @@ The AI **never generates raw SQL against tenant data**; it selects from the same
 | Event | Recipients | Channels | Template ref |
 | ----- | ---------- | -------- | ------------ |
 | Scheduled report delivered | The recipient | In-app, email | `reports.schedule-delivered` |
-| Scheduled run failed (once per run, final) | Schedule owner, or everyone with `reports.report-schedule.oversee` when the owner is not active | In-app, email | `reports.schedule-failed` |
+| Scheduled run failed, or reached nobody (once per run, final) | Schedule owner, or everyone with `reports.report-schedule.oversee` when the owner is not active | In-app, email | `reports.schedule-failed` |
 | Schedule paused by the system | Schedule owner, or everyone with `reports.report-schedule.oversee` when the owner is not active | In-app, email | `reports.schedule-paused` |
 | Large export ready (not built) | Requesting user | In-app | `rpt-export-ready` |
 
@@ -325,15 +325,15 @@ The download checks the person's keys, not whether their record scope became nar
 
 - **Sweep.** `sweep_report_schedules` runs every 15 minutes, one transaction per schedule. It starts one run for the latest due time, so an outage does not send every missed report. Nothing is started or sent for schools that are suspended or have `module.reports` off. A schedule whose row is locked at that moment waits for the next sweep. It also works out the next run again when the school changed its timezone or its terms.
 - **Runs that send nothing.** `skipped`: `module_off`, `no_recipients`. `failed`: `report_unavailable`, `filters_invalid`, `no_matching_term`, `too_many_recipients`, and `error` when starting the run broke unexpectedly; the schedule then moves on to its next time. A run whose deliveries ended is `failed` with `delivery_failed` when any of them failed, `skipped` with `nobody_received` when every one was skipped, and otherwise `succeeded`.
-- **Own access.** Each file is built as its recipient, with the dates fixed from the due time. Without the export keys they get the notice and open the report on screen, up to 1,000 rows. `skipped`: `no_access`, `filter_out_of_reach`, `module_off`, `schedule_deleted`, `school_suspended`. A skipped recipient does not fail the run, and the owner gets no notice of it, also when nobody received it.
+- **Own access.** Each file is built as its recipient, with the dates fixed from the due time. Without the export keys they get the notice and open the report on screen, up to 1,000 rows. `skipped`: `no_access`, `filter_out_of_reach`, `module_off`, `schedule_deleted`, `school_suspended`. A skipped recipient does not fail the run, and the owner gets no notice while someone else received it.
 - **Download.** The file holds what its recipient reached when it was made, so `scopes` stores their record scopes under the report's view and export keys. The download checks the keys and the filters again and refuses when the scopes are not the same, wider ones included. The delivery then shows `file` as `access_changed`, and the report still opens on screen with the rows they reach now. An `assigned` scope names no sections, so a change of someone's sections is not noticed.
 - **Once.** A worker claims a delivery for 30 minutes by adding an attempt (`REPORT_DELIVERY_CLAIM_SECONDS`), makes the file without a lock, and attaches it only while it still holds that attempt. A worker that lost its claim deletes its file. The status, the file and the notice are saved in one transaction.
 - **Retries.** After 5 and then 30 minutes (`REPORT_DELIVERY_RETRY_SECONDS`), sent by the next sweep. `failed`: `error`, `timed_out`, `worker_lost`, and at once `pdf_too_large`, `report_unavailable` and `filters_invalid`, which is a rule the report applies while it runs. A queued message expires a minute before the next sweep (`REPORT_SWEEP_MESSAGE_EXPIRES_SECONDS`), so a slow queue does not collect copies.
 - **Giving up.** A delivery still waiting more than 24 hours after its run was due (`REPORT_DELIVERY_MAX_AGE_SECONDS`) is `skipped` with `too_late`. This also happens while the school is suspended or has reporting off, so an old report does not arrive when it is back.
-- **Closing a run.** The last delivery to end closes it, under the run's lock, and the owner gets one notice when it failed.
+- **Closing a run.** The last delivery to end closes it, under the run's lock, and the owner gets one notice when it failed or reached nobody (`nobody_received`). A run that starts with `no_recipients` sends the same notice. No notice of an unreached run goes out for a deleted schedule, for a school that is suspended or has reporting off, or for `module_off`, which the school chose.
 - **Pausing.** `owner_inactive` or `owner_lost_access`, when the owner may no longer export the report.
-- **Storage and audit.** Files have the purpose `reports.delivery` and are deleted with the exports' files. `export_succeeded`, `export_download` and `pause` are recorded.
 - **Date in a PDF.** `core/exports/tabular.py` prints the school's own date, in every module's PDF export. A platform report has no school and prints the server's.
+- **Storage and audit.** Files have the purpose `reports.delivery` and are deleted with the exports' files. `export_succeeded`, `export_download` and `pause` are recorded.
 
 ### Built: home-page figures
 

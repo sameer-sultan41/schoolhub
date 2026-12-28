@@ -2,7 +2,8 @@
 
 `reports.schedule-delivered` goes to each recipient of a scheduled report. `reports.schedule-failed`
 and `reports.schedule-paused` go to the schedule's owner, or to everyone who may oversee the
-school's schedules when the owner's account is not active. They carry a link, never the file: the
+school's schedules when the owner's account is not active. The first is also sent when a run
+reached nobody. They carry a link, never the file: the
 link's page checks the reader's access again.
 
 Each is sent in the transaction that changes the delivery, run or schedule, so once.
@@ -14,14 +15,20 @@ import logging
 import uuid
 from typing import TYPE_CHECKING
 
-from apps.reporting_analytics.models import ReportResultReason, SchedulePausedReason
+from apps.reporting_analytics.features import FEATURE
+from apps.reporting_analytics.models import (
+    ReportResultReason,
+    SchedulePausedReason,
+    ScheduleRunStatus,
+)
 from apps.reporting_analytics.permissions import SCHEDULE_OVERSEE
-from apps.reporting_analytics.schedules.recipients import schedule_owner
+from apps.reporting_analytics.schedules.recipients import is_active_owner, schedule_owner
 from core.notifications.catalog import registry as catalog
 from core.notifications.models import NotificationCategory, NotificationChannel
 from core.notifications.services import Recipient, notify
 from core.notifications.templates import registry as templates
 from core.rbac.permissions import holders_of_permission
+from core.tenancy.features import is_feature_enabled
 from core.tenancy.models import Tenant
 from core.tenancy.urls import tenant_app_url
 
@@ -60,7 +67,7 @@ catalog.register(
     category=NotificationCategory.GENERAL,
     channels={NotificationChannel.EMAIL},
     variables=_FAILED_VARS,
-    description="A scheduled report could not be sent to everyone it was meant for.",
+    description="A scheduled report failed for someone, or was sent to nobody.",
 )
 catalog.register(
     SCHEDULE_PAUSED,
@@ -83,7 +90,7 @@ for _channel in (NotificationChannel.IN_APP, NotificationChannel.EMAIL):
         channel=_channel,
         subject="Report not sent: {{ report_name }}",
         body=(
-            "{{ report_name }} for {{ report_date }} was not sent to everyone. {{ problem }} "
+            "{{ report_name }} for {{ report_date }} was not sent as planned. {{ problem }} "
             "See the schedule: {{ schedule_url }}"
         ),
         variables=_FAILED_VARS,
@@ -106,12 +113,7 @@ def _link(tenant_id: uuid.UUID, path: str, record_id: uuid.UUID) -> str:
 
 def _owner_or_overseers(schedule: ReportSchedule) -> list[Recipient]:
     owner = schedule_owner(schedule)
-    if (
-        owner is not None
-        and owner.tenant_id == schedule.tenant_id
-        and owner.is_active
-        and owner.deleted_at is None
-    ):
+    if is_active_owner(owner, schedule):
         return [Recipient(user_id=owner.pk)]
     overseers = [
         Recipient(user_id=pk)
@@ -140,8 +142,26 @@ def notify_delivered(delivery: ReportDelivery) -> None:
     )
 
 
-def notify_run_failed(run: ReportScheduleRun) -> None:
+_REACHED_NOBODY = (ReportResultReason.NO_RECIPIENTS, ReportResultReason.NOBODY_RECEIVED)
+
+
+def _is_page_closed(schedule: ReportSchedule) -> bool:
+    """Deleted, or its school is suspended or has reporting off: the notice's link opens nothing."""
+    tenant = Tenant.objects.get(pk=schedule.tenant_id)
+    return (
+        schedule.deleted_at is not None
+        or not tenant.is_operational
+        or not is_feature_enabled(FEATURE, tenant_id=tenant.pk)
+    )
+
+
+def notify_if_unsent(run: ReportScheduleRun) -> None:
+    """Tell the owner about a run that failed or reached nobody. Call it once, as the run ends."""
     schedule = run.schedule
+    if run.status != ScheduleRunStatus.FAILED and (
+        run.reason not in _REACHED_NOBODY or _is_page_closed(schedule)
+    ):
+        return
     notify(
         SCHEDULE_FAILED,
         tenant_id=run.tenant_id,

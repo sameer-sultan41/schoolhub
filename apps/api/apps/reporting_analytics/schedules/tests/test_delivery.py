@@ -13,6 +13,7 @@ from apps.fees_finance.tests.factories import disable_feature
 from apps.reporting_analytics.models import ReportDelivery
 from apps.reporting_analytics.schedules import delivery as delivery_module
 from apps.reporting_analytics.schedules import sweep as sweep_module
+from apps.reporting_analytics.schedules.tests.base import OVERSEE
 from apps.reporting_analytics.schedules.tests.sending import (
     DELIVERED,
     EXPORTER_KEYS,
@@ -120,12 +121,45 @@ class RecipientAccessTests(SendingTestCase):
         self.sweep(at(10, 7))
 
         self.assertEqual(self.told(DELIVERED), [])
-        self.assertEqual(self.told(FAILED), [])
         self.assert_run(schedule, "skipped", "nobody_received")
         (run,) = self.client.get(f"{SCHEDULES}/{schedule['id']}/runs").json()["data"]
         (shown,) = run["deliveries"]
         self.assertEqual((shown["status"], shown["reason"]), ("skipped", "no_access"))
         self.assertEqual((run["status"], run["reason"]), ("skipped", "nobody_received"))
+
+    def test_the_owner_is_told_once_when_nobody_received_it(self) -> None:
+        colleagues = [self.staff(RUN)[0] for _ in range(2)]
+        schedule = self.scheduled(*colleagues)
+
+        self.sweep(at(10, 7))
+        self.sweep(at(10, 7, 15))
+
+        self.assert_run(schedule, "skipped", "nobody_received")
+        self.assertEqual(self.told(FAILED), [self.user.pk])
+        with tenant_context(self.tenant.id):
+            notice = Notification.objects.get(event_key=FAILED)
+        self.assertIn("It was sent to none of its recipients.", notice.body)
+        self.assertIn(f"/reports/schedules/{schedule['id']}", notice.body)
+
+    def test_nobody_is_told_when_only_some_were_skipped(self) -> None:
+        colleague, _ = self.staff(RUN)
+        schedule = self.scheduled(self.user, colleague)
+
+        self.sweep(at(10, 7))
+
+        self.assert_run(schedule, "succeeded")
+        self.assertEqual(self.told(FAILED), [])
+
+    def test_a_pdf_carries_the_schools_date_not_the_servers(self) -> None:
+        self.scheduled(format="pdf", run_at={"time": "03:00"})
+
+        # 03:00 in Karachi is 22:00 UTC the day before.
+        with mock.patch("core.exports.tabular.render_pdf", return_value=b"%PDF") as render_pdf:
+            self.sweep(at(10, 3))
+
+        self.assert_delivery("delivered")
+        (html,) = render_pdf.call_args.args
+        self.assertIn("Generated 2026-09-10<", html)
 
     def test_the_file_is_audited_with_its_filters_and_rows(self) -> None:
         self.register(build=named("One", "Two"))
@@ -360,7 +394,21 @@ class RetryTests(SendingTestCase):
         self.sweep(at(10, 7, 15))
 
         self.assert_delivery("skipped", "schedule_deleted")
+        self.assert_run(schedule, "skipped", "nobody_received")
         self.assertEqual(self.told(DELIVERED), [])
+        self.assertEqual(self.told(FAILED), [])
+
+    def test_overseers_are_told_when_nobody_received_it_and_the_owner_left(self) -> None:
+        colleague, _ = self.staff(RUN)
+        overseer, _ = self.staff(OVERSEE)
+        schedule = self._queued(colleague)
+        self.user.is_active = False
+        self.user.save(update_fields=["is_active"])
+
+        self.sweep(at(10, 7, 15))
+
+        self.assert_run(schedule, "skipped", "nobody_received")
+        self.assertEqual(self.told(FAILED), [overseer.pk])
 
     def test_a_failed_recipient_counts_before_a_skipped_one(self) -> None:
         colleague, _ = self.staff(RUN)
@@ -388,11 +436,11 @@ class RetryTests(SendingTestCase):
         """Due on Thursday the 10th, so no newer run starts in the days after."""
         return self._queued(frequency="weekly", run_at={"time": "07:00", "weekday": 3})
 
-    def _assert_given_up(self, schedule: dict[str, Any]) -> None:
+    def _assert_given_up(self, schedule: dict[str, Any], *, told: list[Any]) -> None:
         self.assert_delivery("skipped", "too_late")
         self.assert_run(schedule, "skipped", "nobody_received")
         self.assertEqual(self.told(DELIVERED), [])
-        self.assertEqual(self.told(FAILED), [])
+        self.assertEqual(self.told(FAILED), told)
         self.presigner.put.assert_not_called()
 
     def test_a_delivery_is_sent_for_a_day_and_then_given_up(self) -> None:
@@ -404,7 +452,7 @@ class RetryTests(SendingTestCase):
         self.assert_delivery("pending")
         self.sweep(at(11, 7, 15))
 
-        self._assert_given_up(schedule)
+        self._assert_given_up(schedule, told=[self.user.pk])
 
     def test_a_late_delivery_is_given_up_while_reporting_is_off(self) -> None:
         schedule = self._queued_weekly()
@@ -414,7 +462,7 @@ class RetryTests(SendingTestCase):
         self.assert_delivery("pending")
         self.sweep(at(11, 7, 15))
 
-        self._assert_given_up(schedule)
+        self._assert_given_up(schedule, told=[])
 
     def test_a_late_delivery_is_given_up_while_the_school_is_suspended(self) -> None:
         schedule = self._queued_weekly()
@@ -424,7 +472,7 @@ class RetryTests(SendingTestCase):
         self.assert_delivery("pending")
         self.sweep(at(11, 7, 15))
 
-        self._assert_given_up(schedule)
+        self._assert_given_up(schedule, told=[])
 
     def test_a_late_result_does_not_replace_a_newer_runs(self) -> None:
         schedule = self._queued()

@@ -66,7 +66,7 @@ class DueScheduleTests(SendingTestCase):
         self.sweep(at(10, 7))
 
         self.assert_run(schedule, "skipped", "no_recipients")
-        self.assertEqual(self.told(FAILED), [])
+        self.assertEqual(self.told(FAILED), [self.user.pk])
 
     def test_due_time_on_a_delivered_date_advances_without_a_second_run(self) -> None:
         schedule = self.scheduled()
@@ -143,6 +143,7 @@ class DueScheduleTests(SendingTestCase):
         disable_feature(self.tenant, SOURCE_FEATURE)
         self.sweep(at(10, 7))
         self.assert_run(schedule, "skipped", "module_off")
+        self.assertEqual(self.told(FAILED), [])
 
         enable_feature(self.tenant, SOURCE_FEATURE)
         self.sweep(at(11, 7))
