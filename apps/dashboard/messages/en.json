@@ -8343,7 +8343,7 @@
         "title": "Mark {number} as ordered?",
         "intro": "Do this once the order has gone to the supplier. A delivery cannot be dated before the order.",
         "date": "Order date",
-        "dateHint": "Today, or the day the order was really placed if you are entering it late.",
+        "dateHint": "Today, or the day the order was really placed if you are entering it late. It cannot be changed afterwards.",
         "submit": "Mark as ordered",
         "done": "{number} marked as ordered."
       },

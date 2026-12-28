@@ -172,7 +172,7 @@ export function emptyPurchasingRequests(): PurchasingRequests {
 export interface InventoryPurchasingOptions {
   orders?: PurchaseOrder[];
   invoices?: PurchaseInvoice[];
-  stockItems?: { id: string; name: string; unit: string }[];
+  stockItems?: { id: string; name: string; unit: string; campus_id: string; status: string }[];
   suppliers?: { id: string; name: string }[];
   campuses?: { id: string; name: string }[];
   /** Who writes: `created_by` and `submitted_by` of what the stubs record. */
@@ -309,7 +309,17 @@ export function inventoryPurchasingModule(options: InventoryPurchasingOptions = 
   }
 
   return (api) => {
-    api.get("/stock-items", (request) => pageOf(options.stockItems ?? [], request.searchParams));
+    api.get("/stock-items", (request) => {
+      const params = request.searchParams;
+      const search = (params.get("search") ?? "").toLowerCase();
+      const matching = (options.stockItems ?? []).filter(
+        (item) =>
+          item.campus_id === params.get("campus_id") &&
+          item.status === params.get("status") &&
+          item.name.toLowerCase().includes(search),
+      );
+      return pageOf(ordered(matching, params.get("ordering") ?? "name"), params);
+    });
 
     api.get("/purchase-orders", (request) => {
       const params = request.searchParams;

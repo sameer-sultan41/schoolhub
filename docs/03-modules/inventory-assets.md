@@ -441,8 +441,9 @@ campus and category ids that assets and stock items accept.
 
 ### Amendments to the original specification
 
-These rulings were agreed with the plan. The sections above already reflect them, and all of them
-hold today; R2 and R13 name what is deferred.
+These rulings were agreed with the plan, and the sections above already reflect them. They hold
+today with one exception: the library half of R8, because `book_copies.supplier_id` is not built
+([`deferred-work.md`](../deferred-work.md)). R2 and R13 name what is deferred.
 
 | # | Ruling | Reason |
 | - | ------ | ------ |
@@ -657,7 +658,8 @@ shows the API's refusal.
   sends `lines` only when they changed. Changing the campus asks before it removes the stock lines.
 - **A stock line's item** is found by searching the active stock items of the order's campus. An item
   on another line of the order is not offered.
-- **Marking an order as ordered** asks for the order date, today by default. A later date is refused.
+- **Marking an order as ordered** asks for the order date, today by default. A later date is refused,
+  and the date cannot be changed afterwards.
 - **Order lines are saved as one list.** If the form reads lines or a campus that another user changed
   during an edit, it says so and holds Save until they are loaded. The other edits are kept. A change
   the page has not read yet is still replaced, because the API has no version check on a draft.

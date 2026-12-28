@@ -9,20 +9,18 @@ import { Trash2 } from "lucide-react";
 import { FormSelectField } from "@/components/form-select-field";
 import { FormTextField } from "@/components/form-text-field";
 import type { AssetLookup } from "@/features/inventory/assets/use-asset-lookups";
-import { FieldGroup } from "@/features/inventory/shared/field-group";
 import { LookupGate } from "@/features/inventory/shared/lookup-gate";
-import { StockItemPicker } from "@/features/inventory/shared/stock-item-picker";
 import { withStoredOption } from "@/features/inventory/shared/stored-option";
 import { EMPTY_VALUE } from "@/lib/constants";
 import { formatMoney } from "@/lib/format-decimal";
-import { Services, type PurchaseOrderLineRecord, type StockItemRecord } from "@/services";
+import type { PurchaseOrderLineRecord, StockItemRecord } from "@/services";
 import { PURCHASE_LINE_DESCRIPTION_MAX } from "@/services/modules/inventory/purchase-orders/purchase-orders-constant";
 import { lineTotal } from "@/services/modules/inventory/purchase-orders/purchase-orders-helper";
 import type {
   PurchaseOrderFormValues,
   PurchaseOrderLineFormValues,
 } from "@/services/modules/inventory/purchase-orders/purchase-orders.schema";
-import { ORDERABLE_STOCK_RESOURCE } from "@/services/modules/inventory/stock-items/stock-items-constant";
+import { OrderLineStockItem } from "./order-line-stock-item";
 
 export interface OrderLineRowProps {
   form: UseFormReturn<PurchaseOrderFormValues>;
@@ -126,37 +124,16 @@ export function OrderLineRow({
             name={`lines.${index}.stock_item_id`}
             render={({ field }) => (
               <FormItem>
-                <FieldGroup label={t("purchaseOrders.lines.stockItem")}>
-                  {stockName !== null && <p className="text-sm wrap-anywhere">{stockName}</p>}
-                  {canReadStock === true && (
-                    <StockItemPicker
-                      triggerLabel={t(
-                        stockName === null
-                          ? "purchaseOrders.lines.chooseStockItem"
-                          : "purchaseOrders.lines.changeStockItem",
-                      )}
-                      searchLabel={t("purchaseOrders.lines.searchStock")}
-                      loadError={t("purchaseOrders.lines.stockLoadError")}
-                      resource={ORDERABLE_STOCK_RESOURCE}
-                      params={{ campusId }}
-                      fetchItems={(search) =>
-                        Services.stockItems.fetchOrderableStockItems(campusId, search)
-                      }
-                      hintOf={(item) => [item.sku, item.unit].filter(Boolean).join(" · ")}
-                      excludeIds={otherItemIds}
-                      onPick={(item) => {
-                        onPickStock(item);
-                        field.onChange(item.id);
-                      }}
-                      closeOnPick
-                    />
-                  )}
-                  {canReadStock === false && (
-                    <p className="text-sm text-muted-foreground">
-                      {t("purchaseOrders.lines.stockNoAccess")}
-                    </p>
-                  )}
-                </FieldGroup>
+                <OrderLineStockItem
+                  campusId={campusId}
+                  canReadStock={canReadStock}
+                  stockName={stockName}
+                  otherItemIds={otherItemIds}
+                  onPick={(item) => {
+                    onPickStock(item);
+                    field.onChange(item.id);
+                  }}
+                />
               </FormItem>
             )}
           />

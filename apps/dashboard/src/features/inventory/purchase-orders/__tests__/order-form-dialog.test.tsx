@@ -267,9 +267,10 @@ describe("writing an order", () => {
     const { user } = await renderForm();
     await pickSupplierAndCampus(user);
     const line = await addPaper(user);
-    expect(stockOf(line).getByText("A4 paper (ream)")).toBeInTheDocument();
+    const change = line.getByRole("button", { name: "Choose another stock item" });
+    expect(change).toHaveAccessibleDescription("A4 paper (ream)");
 
-    await user.click(line.getByRole("button", { name: "Choose another stock item" }));
+    await user.click(change);
     await screen.findByRole("button", { name: /^Chalk/ });
     await user.type(screen.getByRole("textbox", { name: "Search stock items" }), "chalk");
     await waitFor(() => {
@@ -298,12 +299,30 @@ describe("writing an order", () => {
     await user.click(button("Add stock item"));
     await user.click(save());
 
+    const choose = lineOf(1, "stock item").getByRole("button", { name: "Choose a stock item" });
     await waitFor(() => {
-      expect(
-        lineOf(1, "stock item").getByRole("group", { name: "Stock item" }),
-      ).toHaveAccessibleDescription("This field is required.");
+      expect(choose).toBeInvalid();
     });
+    expect(choose).toHaveAccessibleDescription("This field is required.");
     expect(orders.createPurchaseOrder).not.toHaveBeenCalled();
+  });
+
+  it("marks a refused stock item invalid, and still says which item it is", async () => {
+    const { user } = await renderForm(orderRecord());
+    const change = await lineOf(1, "stock item").findByRole("button", {
+      name: "Choose another stock item",
+    });
+    expect(change).toBeValid();
+    orders.updatePurchaseOrder.mockRejectedValue(
+      refusal("lines.0.stock_item_id", "This item is inactive."),
+    );
+    await user.type(notes(), "Soon");
+    await user.click(save());
+
+    await waitFor(() => {
+      expect(change).toBeInvalid();
+    });
+    expect(change).toHaveAccessibleDescription("A4 paper (ream) This item is inactive.");
   });
 
   it("asks before a new campus clears the stock lines, and keeps the asset lines", async () => {

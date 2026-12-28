@@ -54,11 +54,23 @@ export class PurchaseOrdersPage extends BasePage {
     await this.page.getByRole("option", { name: option, exact: true }).click();
   }
 
-  /** Picks the stock item of the only line without one. */
-  async chooseStockItem(name: string): Promise<void> {
+  /** The open search of a line that has no stock item yet. */
+  get stockPicker(): Locator {
+    return this.page.getByRole("dialog", { name: "Choose a stock item", exact: true });
+  }
+
+  get offeredStockItems(): Locator {
+    return this.stockPicker.getByRole("listitem").getByRole("button");
+  }
+
+  async openStockPicker(): Promise<void> {
     await this.dialogButton("Choose a stock item").click();
-    await this.page.getByRole("textbox", { name: "Search stock items", exact: true }).fill(name);
-    await this.page.getByRole("listitem").getByRole("button", { name }).click();
+  }
+
+  async searchStockItems(text: string): Promise<void> {
+    await this.stockPicker
+      .getByRole("textbox", { name: "Search stock items", exact: true })
+      .fill(text);
   }
 
   get totals(): Locator {
