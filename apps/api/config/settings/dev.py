@@ -51,7 +51,6 @@ API_PUBLIC_URL = env("API_PUBLIC_URL", default="http://api.localhost:8000")
 # SMTP to Mailpit, which catches everything: no real guardian is emailed by accident.
 EMAIL_HOST = env("EMAIL_HOST", default="localhost")
 EMAIL_PORT = env.int("EMAIL_PORT", default=1025)
-EMAIL_USE_TLS = env.bool("EMAIL_USE_TLS", default=False)
 if EMAIL_BACKEND.endswith("smtp.EmailBackend") and EMAIL_HOST not in {
     "mailpit",
     "localhost",
