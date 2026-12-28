@@ -216,7 +216,10 @@ describe("choosing the parents to invite", () => {
     await user.click(await tick("Omar Raza"));
     reply.finish();
 
-    expect(await screen.findByRole("button", { name: "Invite 1 parent" })).toBeEnabled();
+    // Enabled again only once the late answer has been handled.
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Invite 1 parent" })).toBeEnabled();
+    });
     expect(await tick("Omar Raza")).not.toBeChecked();
   });
 
