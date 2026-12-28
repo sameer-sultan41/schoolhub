@@ -11,7 +11,7 @@ from unittest import mock
 
 from django.utils import timezone
 
-from apps.fees_finance import documents, services, voucher_runs
+from apps.fees_finance import documents, services, voucher_run_views, voucher_runs
 from apps.fees_finance.models import (
     FeeInvoice,
     FeeVoucher,
@@ -41,6 +41,7 @@ from core.audit.models import AuditLog
 from core.jobs.models import BackgroundJob, JobStatus
 from core.jobs.tests.base import assert_sent_on_commit, run_on_commit
 from core.rbac.cache import evict_rbac_caches
+from core.rbac.impersonation import LiveGrant
 from core.rbac.models import RecordScope, UserRole
 from core.tenancy.context import tenant_context
 
@@ -585,6 +586,25 @@ class RequestTests(VoucherRunTestCase):
         self.assertEqual(rows[voucher.pk].after["job_id"], str(job.pk))
         self.assertEqual(rows[job.pk].after["issued"], 1)
         self.assertNotIn("Trip", str(rows[job.pk].after))
+
+    def test_the_workers_audit_rows_name_the_impersonating_operator(self) -> None:
+        self.invoice(0)
+        live = LiveGrant(
+            grant_id=uuid.uuid4(),
+            operator_id=uuid.uuid4(),
+            operator_name="",
+            expires_at=timezone.now() + datetime.timedelta(minutes=5),
+        )
+        with mock.patch.object(voucher_run_views, "get_current_impersonation", return_value=live):
+            job = self.job_of(self.ask())
+
+        self.work(job)
+
+        with tenant_context(self.tenant.id):
+            operators = AuditLog.objects.filter(action="issue").values_list(
+                "impersonated_by", flat=True
+            )
+            self.assertEqual(list(operators), [live.operator_id, live.operator_id])
 
 
 class PrintedPageTests(VoucherRunTestCase):

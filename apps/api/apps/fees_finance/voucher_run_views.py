@@ -29,6 +29,7 @@ from core.idempotency.services import (
 )
 from core.jobs.downloads import JobFileDownloadViewSet
 from core.jobs.services import create_job, enqueue_job
+from core.rbac.impersonation import get_current_impersonation
 
 
 class VoucherRunViewSet(TenantScopedViewSetMixin, viewsets.GenericViewSet):
@@ -86,12 +87,15 @@ class VoucherRunViewSet(TenantScopedViewSetMixin, viewsets.GenericViewSet):
         if run.section_id:
             get_object_or_404(Section.objects.alive(), pk=run.section_id)
 
+        impersonation = get_current_impersonation()
+        operator_id = str(impersonation.operator_id) if impersonation else None
+
         def execute() -> Response:
             voucher_runs.assert_run_fits(request.user, run)
             job = create_job(
                 tenant_id=request.tenant.pk,
                 job_type=voucher_runs.VOUCHER_RUN_JOB,
-                payload=run.to_payload(),
+                payload={**run.to_payload(), voucher_runs.OPERATOR_KEY: operator_id},
                 actor_id=request.user.pk,
             )
             record_audit(request, "create", job, after={"job_type": job.job_type})

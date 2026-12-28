@@ -11,7 +11,7 @@ import datetime
 import logging
 import uuid
 from collections.abc import Collection
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, fields
 from enum import StrEnum
 from typing import TYPE_CHECKING, Any
 
@@ -41,6 +41,8 @@ logger = logging.getLogger(__name__)
 
 VOUCHER_RUN_JOB = "fees.voucher-run"
 COLLECT_KEY = "fees.payment.collect"
+#: The job payload's impersonating operator (ADR-0037).
+OPERATOR_KEY = "impersonated_by"
 
 #: 500 A4 slips render in about 10 seconds and 370 MB (measured, see the plan).
 VOUCHER_RUN_MAX = 500
@@ -107,8 +109,10 @@ class RunRequest:
     def from_payload(cls, payload: dict[str, Any]) -> RunRequest:
         ids = ("academic_session_id", "class_id", "section_id")
         values: dict[str, Any] = {
-            name: uuid.UUID(value) if name in ids and value else value
-            for name, value in payload.items()
+            spec.name: uuid.UUID(payload[spec.name])
+            if spec.name in ids and payload[spec.name]
+            else payload[spec.name]
+            for spec in fields(cls)
         }
         return cls(**values)
 
@@ -387,6 +391,7 @@ def _choose_voucher(
         voucher,
         context={"amount": str(voucher.amount), "job_id": str(job.pk)},
         actor_id=actor_id,
+        impersonated_by=_operator(job),
     )
     return Slip(voucher.pk, voucher.consumer_number, is_new=True)
 
@@ -418,4 +423,17 @@ def _audit_run(job: BackgroundJob, outcome: RunOutcome, *, actor_id: uuid.UUID) 
     }
     context.update({name: result[name] for name in ("issued", "reprinted", "skipped")})
     with tenant_atomic(job.tenant_id):
-        record_system_audit(job.tenant_id, "issue", job, context=context, actor_id=actor_id)
+        record_system_audit(
+            job.tenant_id,
+            "issue",
+            job,
+            context=context,
+            actor_id=actor_id,
+            impersonated_by=_operator(job),
+        )
+
+
+def _operator(job: BackgroundJob) -> uuid.UUID | None:
+    """The operator who was impersonating the requester; no impersonation is bound in a worker."""
+    operator_id = job.payload.get(OPERATOR_KEY)
+    return uuid.UUID(operator_id) if operator_id else None

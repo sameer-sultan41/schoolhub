@@ -502,6 +502,10 @@ either this file or `project-status.md`.
     console's column keeps its name); a `billed_tenants` rename is open if it misleads.
   - **Impersonation, what PR E's API leaves out** (platform-admin §7.3,
     [ADR-0037](decisions/0037-impersonation-grants.md)):
+    - **Two workers' audit rows miss the operator.** A job started under impersonation writes
+      `impersonated_by` on the row its request makes, but not on the rows the worker makes, in bulk
+      certificates and report exports. A voucher run passes it through the job's payload
+      (`record_system_audit(impersonated_by=)`); do the same there.
     - **No tenant-visible impersonation log** (§7.3 and §19, a recommendation). Owners get the
       in-app `platform.impersonation` notice when a grant starts and ends; a screen listing a
       school's grants, readable by its owner, needs a tenant route and key.
