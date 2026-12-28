@@ -73,7 +73,7 @@ class ConcurrentStaffInviteTests(LockWaitMixin, TransactionTestCase):
     def test_an_invite_whose_email_is_refused_is_an_error(self) -> None:
         with tenant_atomic(self.tenant.id):
             enable_feature(self.tenant, "module.staff")
-            grant(self.actor, "staff.staff.update")
+            grant(self.actor, "staff.staff.view", "staff.staff.update")
         client = APIClient(raise_request_exception=False)
         authenticate(client, self.actor)
 

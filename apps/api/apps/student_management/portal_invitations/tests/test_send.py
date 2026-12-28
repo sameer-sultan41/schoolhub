@@ -301,7 +301,7 @@ class BulkSendTests(SendTestCase):
             self.assertEqual(self.send(items)["invited"], 1)
 
     def test_an_unexpected_failure_counts_one_and_goes_on(self) -> None:
-        self.guardian("one@example.test")
+        address = self.guardian("one@example.test").email
         self.guardian("two@example.test")
         items = self.selection()
         invite = send.invite_to_portal
@@ -311,7 +311,7 @@ class BulkSendTests(SendTestCase):
             if next(calls):
                 with connection.cursor() as cursor:
                     # PostgreSQL's error quotes the address.
-                    cursor.execute("SELECT 'one@example.test'::integer")
+                    cursor.execute("SELECT %s::integer", [address])
             return invite(**kwargs)
 
         with (
