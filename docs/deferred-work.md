@@ -14,6 +14,9 @@ either this file or `project-status.md`.
   - **`:approve` and `:reject` take no lock.** Two people deciding at the same moment both read `requested` and both get 200, and the later write wins, so an approval can be replaced by a rejection.
   - **`:complete` reads the audit `before` and checks the caller's scope ahead of the lock in `complete_transfer`**, so a change committed in between is logged as part of the completion, and the scope is not checked again.
 - **Student `:change-section` takes no lock.** It serializes the audit `before` and saves without locking the student or the enrollment, so a change committed in between is logged as part of it.
+- **Late and half day share a colour on the parent's attendance calendar.** Both are `bg-warning`
+  (`portal/attendance/attendance-status.ts`), so only the list below the calendar tells them apart. A half
+  day needs its own theme token.
 - **Staff exit and teaching, what the check leaves out.**
   - **No reassignment from the exit screen.** §11 of the module doc asks for "guided reassignment". The
     refusal names the subjects and sections, and the school changes them on the allocations and timetable

@@ -18,7 +18,7 @@ export const ATTENDANCE_STATUS_DAY_CLASS: Record<AttendanceStatus, string> = {
   absent: "bg-destructive text-destructive-foreground",
   late: "bg-warning text-warning-foreground",
   half_day: "bg-warning text-warning-foreground",
-  excused: "bg-secondary text-secondary-foreground",
+  excused: "bg-info text-info-foreground",
   on_leave: "bg-rose text-rose-foreground",
 };
 

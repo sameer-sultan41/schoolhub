@@ -36,6 +36,7 @@ describe("PortalAttendance", () => {
         attendanceRecord({ id: "r1", attendance_date: "2026-11-02", status: "present" }),
         attendanceRecord({ id: "r2", attendance_date: "2026-11-03", status: "absent" }),
         attendanceRecord({ id: "r3", attendance_date: "2026-11-04", status: "half_day" }),
+        attendanceRecord({ id: "r4", attendance_date: "2026-11-06", status: "excused" }),
       ],
     });
   });
@@ -70,10 +71,11 @@ describe("PortalAttendance", () => {
   it("fills each marked day with its status colour, and the legend with the same one", async () => {
     renderWithProviders(<PortalAttendance />);
 
-    expect(await screen.findByRole("gridcell", { name: /November 2nd/ })).toHaveClass("bg-success");
-    expect(screen.getByRole("gridcell", { name: /November 3rd/ })).toHaveClass("bg-destructive");
-    expect(screen.getByRole("gridcell", { name: /November 4th/ })).toHaveClass("bg-warning");
-    expect(screen.getByRole("gridcell", { name: /November 5th/ }).className).not.toMatch(/\bbg-/);
+    expect(await screen.findByRole("gridcell", { name: /November 2\D/ })).toHaveClass("bg-success");
+    expect(screen.getByRole("gridcell", { name: /November 3\D/ })).toHaveClass("bg-destructive");
+    expect(screen.getByRole("gridcell", { name: /November 4\D/ })).toHaveClass("bg-warning");
+    expect(screen.getByRole("gridcell", { name: /November 6\D/ })).toHaveClass("bg-info");
+    expect(screen.getByRole("gridcell", { name: /November 5\D/ }).className).not.toMatch(/\bbg-/);
 
     const legend = within(screen.getByRole("list", { name: "Attendance statuses" }));
     expect(legend.getByText("Absent").querySelector("span")).toHaveClass("bg-destructive");
