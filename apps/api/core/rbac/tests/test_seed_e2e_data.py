@@ -226,6 +226,20 @@ class SeedE2EDataTests(TestCase):
             staff = Staff.objects.get(employee_number=E2E_MFA_OWNER_EMPLOYEE_NUMBER)
         self.assertEqual(staff.user_id, owner.pk)
 
+    def test_reseeding_ends_a_password_lock(self) -> None:
+        """A live run that burned wrong passwords must not lock the next run out."""
+        call_command("seed_e2e_data")
+        seeded = User.objects.filter(email__in=(E2E_ADMIN_EMAIL, E2E_PLATFORM_OPERATOR_EMAIL))
+        locked = seeded.update(password_failed_attempts=12, password_last_failed_at=timezone.now())
+        self.assertEqual(locked, 2)
+
+        call_command("seed_e2e_data")
+
+        self.assertEqual(
+            list(seeded.values_list("password_failed_attempts", "password_last_failed_at")),
+            [(0, None)] * 2,
+        )
+
     @override_settings(E2E_SEED_ALLOWED=False)
     def test_refuses_to_run_where_e2e_seeding_is_not_allowed(self) -> None:
         with self.assertRaises(CommandError):

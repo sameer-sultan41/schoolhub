@@ -6631,6 +6631,66 @@ export interface paths {
         patch: operations["grading_scales_grade_bands_partial_update"];
         trace?: never;
     };
+    "/api/v1/guardian-invitations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Guardians to review before inviting them to the portal
+         * @description Guardians with the children an invitation opens, its state, and what blocks it.
+         */
+        get: operations["guardian_invitations_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/guardian-invitations/selection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Every guardian matching the filters who can be invited
+         * @description Guardians with the children an invitation opens, its state, and what blocks it.
+         */
+        get: operations["guardian_invitations_selection_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/guardian-invitations/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * How many guardians are in each state, and have each problem
+         * @description Guardians with the children an invitation opens, its state, and what blocks it.
+         */
+        get: operations["guardian_invitations_summary_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/guardians": {
         parameters: {
             query?: never;
@@ -23257,6 +23317,25 @@ export interface components {
             readonly email: string;
             children_count: number;
         };
+        GuardianInvitation: {
+            /** Format: uuid */
+            readonly id: string;
+            /** @description Send it back with the id: it changes with what was reviewed. */
+            readonly version: string;
+            readonly first_name: string;
+            readonly last_name: string;
+            /** Format: email */
+            readonly email: string | null;
+            /** @description Primary contact; indexed for duplicate matching. */
+            readonly phone: string;
+            /** @description The guardian's children you can see. */
+            readonly children: components["schemas"]["InvitationChild"][];
+            /** @description The account also opens a child you cannot see. */
+            readonly has_other_children: boolean;
+            readonly portal_status: components["schemas"]["PortalStatusEnum"];
+            readonly state: components["schemas"]["InviteStateEnum"];
+            readonly problem: components["schemas"]["InviteProblemEnum"] | null;
+        };
         /**
          * @description ``GET/PUT /api/v1/holiday-calendar`` (§16).
          *
@@ -23753,6 +23832,16 @@ export interface components {
             token: string;
             password: string;
         };
+        InvitationChild: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @description Null when not enrolled now. */
+            class_name: string | null;
+            section_name: string | null;
+            /** @description False when the account does not open this child's record. */
+            has_portal_access: boolean;
+        };
         InvitationLink: {
             /** @description Tenant slug, from the link's `school` fragment. */
             school: string;
@@ -23766,6 +23855,36 @@ export interface components {
             /** Format: date-time */
             expires_at: string;
         };
+        InvitationProblemCounts: {
+            no_email: number;
+            not_eligible: number;
+            email_in_use: number;
+            email_shared: number;
+        };
+        InvitationSelection: {
+            items: components["schemas"]["SelectedGuardian"][];
+            total: number;
+        };
+        InvitationStateCounts: {
+            ready: number;
+            resend: number;
+            problem: number;
+            invited: number;
+            active: number;
+            inactive: number;
+        };
+        InvitationSummary: {
+            states: components["schemas"]["InvitationStateCounts"];
+            problems: components["schemas"]["InvitationProblemCounts"];
+        };
+        /**
+         * @description * `no_email` - No email address
+         *     * `not_eligible` - No enrolled child with portal access
+         *     * `email_in_use` - The address belongs to another account
+         *     * `email_shared` - Another guardian has the same address
+         * @enum {string}
+         */
+        InviteProblemEnum: "no_email" | "not_eligible" | "email_in_use" | "email_shared";
         /**
          * @description ``roles`` apply when the account is created or re-invited after an exit;
          *
@@ -23774,6 +23893,16 @@ export interface components {
         InviteRequest: {
             roles?: components["schemas"]["StaffRoleGrant"][];
         };
+        /**
+         * @description * `ready` - Ready to invite
+         *     * `resend` - Expired or not delivered
+         *     * `problem` - Needs correcting first
+         *     * `invited` - Invited
+         *     * `active` - Active
+         *     * `inactive` - Inactive
+         * @enum {string}
+         */
+        InviteStateEnum: "ready" | "resend" | "problem" | "invited" | "active" | "inactive";
         /** @description `POST /students/{id}:invoice-charges`. */
         InvoiceStudentCharges: {
             /** Format: uuid */
@@ -26076,6 +26205,17 @@ export interface components {
         };
         PaginatedGradingScaleList: {
             data?: components["schemas"]["GradingScale"][];
+            meta?: {
+                pagination?: {
+                    page?: number;
+                    page_size?: number;
+                    total_count?: number;
+                    total_pages?: number;
+                };
+            };
+        };
+        PaginatedGuardianInvitationList: {
+            data?: components["schemas"]["GuardianInvitation"][];
             meta?: {
                 pagination?: {
                     page?: number;
@@ -32042,6 +32182,11 @@ export interface components {
          * @enum {string}
          */
         SectionTypeEnum: "hero" | "about_school" | "principal_message" | "departments_grid" | "teachers_grid" | "classes_list" | "admissions_cta" | "application_form" | "events_list" | "news_list" | "notice_board" | "gallery" | "contact_form" | "rich_text" | "faq";
+        SelectedGuardian: {
+            /** Format: uuid */
+            id: string;
+            version: string;
+        };
         /**
          * @description The body of `POST /exams/{id}:send-results-back` (§7.1).
          *
@@ -44224,6 +44369,130 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GradeBand"];
+                };
+            };
+        };
+    };
+    guardian_invitations_list: {
+        parameters: {
+            query?: {
+                campus_id?: string;
+                class_id?: string;
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                /**
+                 * @description * `no_email` - No email address
+                 *     * `not_eligible` - No enrolled child with portal access
+                 *     * `email_in_use` - The address belongs to another account
+                 *     * `email_shared` - Another guardian has the same address
+                 */
+                problem?: "email_in_use" | "email_shared" | "no_email" | "not_eligible";
+                /** @description A search term. */
+                search?: string;
+                section_id?: string;
+                /**
+                 * @description * `ready` - Ready to invite
+                 *     * `resend` - Expired or not delivered
+                 *     * `problem` - Needs correcting first
+                 *     * `invited` - Invited
+                 *     * `active` - Active
+                 *     * `inactive` - Inactive
+                 */
+                state?: "active" | "inactive" | "invited" | "problem" | "ready" | "resend";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedGuardianInvitationList"];
+                };
+            };
+        };
+    };
+    guardian_invitations_selection_retrieve: {
+        parameters: {
+            query?: {
+                campus_id?: string;
+                class_id?: string;
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /**
+                 * @description * `no_email` - No email address
+                 *     * `not_eligible` - No enrolled child with portal access
+                 *     * `email_in_use` - The address belongs to another account
+                 *     * `email_shared` - Another guardian has the same address
+                 */
+                problem?: "email_in_use" | "email_shared" | "no_email" | "not_eligible";
+                /** @description A search term. */
+                search?: string;
+                section_id?: string;
+                /**
+                 * @description * `ready` - Ready to invite
+                 *     * `resend` - Expired or not delivered
+                 *     * `problem` - Needs correcting first
+                 *     * `invited` - Invited
+                 *     * `active` - Active
+                 *     * `inactive` - Inactive
+                 */
+                state?: "active" | "inactive" | "invited" | "problem" | "ready" | "resend";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitationSelection"];
+                };
+            };
+            /** @description Too many match; narrow the filters. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    guardian_invitations_summary_retrieve: {
+        parameters: {
+            query?: {
+                campus_id?: string;
+                class_id?: string;
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description A search term. */
+                search?: string;
+                section_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitationSummary"];
                 };
             };
         };
@@ -56662,7 +56931,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description conflict: another module still has a claim on this staff member, such as an unreturned library book or school asset. */
+            /** @description conflict: they still have duties, loans or assets that must be settled first. last_school_owner: they are the school's only active owner. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -56745,7 +57014,7 @@ export interface operations {
                     "application/json": components["schemas"]["Staff"];
                 };
             };
-            /** @description Already exited */
+            /** @description conflict: already exited. last_school_owner: they are the school's only active owner. */
             409: {
                 headers: {
                     [name: string]: unknown;

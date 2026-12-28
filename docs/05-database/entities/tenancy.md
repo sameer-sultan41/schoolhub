@@ -266,6 +266,8 @@ All user accounts — tenant members **and** platform staff. **Exception:** `ten
 | mfa_last_timecode | bigint | yes | — | TOTP time step of the last accepted code; an equal or older one is a replay |
 | mfa_failed_attempts | smallint | no | `0` (database default) | Consecutive wrong second-factor codes; counted before each check, cleared only by a success, a new enrolment, a reset or an unlock (auth-and-rbac §1). At `MFA_PERMANENT_LOCKOUT_ATTEMPTS` (100) the factor stays locked until it is reset or unlocked |
 | mfa_locked_until | timestamptz | yes | — | Second factor refused until then; set at every `MFA_MAX_FAILED_ATTEMPTS`-th consecutive failure, doubling each time |
+| password_failed_attempts | smallint | no | `0` (database default) | Consecutive wrong passwords at sign-in ([ADR-0084](../../decisions/0084-password-lockout.md)); starts again after a day without one, and set to 0 by a sign-in, a new password or `create_platform_admin --unlock-password` |
+| password_last_failed_at | timestamptz | yes | — | When the last of them was counted; the end of a lock is worked out from this and the count |
 | last_login | timestamptz | yes | — | The last password or second-factor sign-in, not a token refresh or an impersonation; null for an account that has not signed in since it was first recorded |
 | password_changed_at | timestamptz | yes | — | |
 

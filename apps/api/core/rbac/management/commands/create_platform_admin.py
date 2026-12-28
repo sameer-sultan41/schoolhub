@@ -14,6 +14,9 @@ turn MFA off through the API (``/auth/mfa:disable`` refuses), so this needs shel
 one ``MFA_PERMANENT_LOCKOUT_ATTEMPTS`` wrong codes leave, and keeps the enrolled factor and
 recovery codes. Use it once the operator confirms the failures were theirs; if not, the
 factor may be compromised and ``--reset-mfa`` is the right call.
+
+``create_platform_admin --email ... --unlock-password`` ends a lock that wrong passwords started
+(ADR-0084): an operator cannot reset their password by email, which is how everyone else ends one.
 """
 
 from __future__ import annotations
@@ -26,6 +29,8 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.db.models import QuerySet
 
+from core.audit.services import record_task_security_event
+from core.rbac import password_lockout
 from core.rbac.management.mfa_recovery import reset_second_factor, unlock_second_factor
 from core.rbac.models import Role, User, UserRole
 from core.rbac.roles import PLATFORM_ROLES
@@ -41,7 +46,8 @@ def _platform_users(email: str) -> QuerySet[User]:
 class Command(BaseCommand):
     help = (
         "Create a platform console user holding one platform role (prompts for the password), "
-        "or reset one's MFA with --reset-mfa, or lift an MFA lockout with --unlock-mfa."
+        "or reset one's MFA with --reset-mfa, or lift a lockout with --unlock-mfa or "
+        "--unlock-password."
     )
 
     def add_arguments(self, parser) -> None:
@@ -59,11 +65,16 @@ class Command(BaseCommand):
             action="store_true",
             help="Lift a platform user's MFA lockout, keeping their enrolled factor.",
         )
+        parser.add_argument(
+            "--unlock-password",
+            action="store_true",
+            help="End a platform user's lock after wrong passwords, keeping their password.",
+        )
 
     def handle(self, *args, **options) -> None:
         email = User.objects.normalize_email(options["email"].strip())
-        if options["reset_mfa"] and options["unlock_mfa"]:
-            raise CommandError("Pass one of --reset-mfa and --unlock-mfa.")
+        if sum(options[name] for name in ("reset_mfa", "unlock_mfa", "unlock_password")) > 1:
+            raise CommandError("Pass one of --reset-mfa, --unlock-mfa and --unlock-password.")
         if options["reset_mfa"]:
             reset_second_factor(
                 self,
@@ -74,6 +85,9 @@ class Command(BaseCommand):
         if options["unlock_mfa"]:
             unlock_second_factor(self, self._existing(email))
             return
+        if options["unlock_password"]:
+            self._unlock_password(email)
+            return
         if not options["first_name"]:
             raise CommandError("--first-name is required when creating a platform user.")
         self._create(email, options)
@@ -83,6 +97,16 @@ class Command(BaseCommand):
         if user is None:
             raise CommandError(f"No platform user has the email {email}.")
         return user
+
+    def _unlock_password(self, email: str) -> None:
+        user = self._existing(email)
+        password_lockout.clear(user)
+        record_task_security_event("auth.password.unlocked", tenant_id=None, resource_id=user.pk)
+        self.stdout.write(
+            self.style.SUCCESS(
+                f"Ended the password lock for {user.email}. Their password is unchanged."
+            )
+        )
 
     def _create(self, email: str, options: dict) -> None:
         if _platform_users(email).exists():

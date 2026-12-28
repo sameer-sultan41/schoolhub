@@ -105,6 +105,7 @@
       "submitting": "Signing in",
       "forgotPassword": "Forgot your password?",
       "genericError": "We could not sign you in. Check your details and try again.",
+      "pauseHint": "After several wrong tries, sign-in pauses for up to 15 minutes. Wait, or reset your password.",
       "brandTitle": "Secure Dashboard Access",
       "brandDescription": "A robust authentication gateway ensuring secure, efficient access to the SchoolHub dashboard."
     },

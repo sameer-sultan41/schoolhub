@@ -21,7 +21,7 @@ from rest_framework import serializers
 
 from core.api.exceptions import InvalidLink
 from core.audit.services import record_task_security_event
-from core.rbac import mfa
+from core.rbac import mfa, password_lockout
 from core.rbac.account_links import account_link
 from core.rbac.auth_emails import INVITATION, send_auth_email
 from core.rbac.invitations.eligibility import is_eligible
@@ -272,6 +272,7 @@ def accept_invitation(*, tenant: Tenant, raw_token: str, password: str) -> User:
     user.is_active = True
     user.save(update_fields=["password", "is_active", "updated_at"])
     mfa.drop_pending_enrolment(user)
+    password_lockout.clear(user)
     invitation.accepted_at = timezone.now()
     invitation.save(update_fields=["accepted_at", "updated_at"])
     return user

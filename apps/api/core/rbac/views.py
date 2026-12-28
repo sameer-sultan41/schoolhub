@@ -51,7 +51,7 @@ from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from core.api.exceptions import refusal_response
-from core.api.throttling import AuthEndpointThrottle
+from core.api.throttling import AuthEndpointThrottle, PasswordCheckThrottle
 from core.audit.services import record_security_event
 from core.rbac import mfa
 from core.rbac.impersonation import RefuseImpersonation, end_impersonation, is_impersonated
@@ -324,7 +324,7 @@ class MfaEnrollView(APIView):
     """
 
     permission_classes = [IsAuthenticated, RefuseImpersonation, IsStaffOrPlatformUser]
-    throttle_classes = [AuthEndpointThrottle]
+    throttle_classes = [AuthEndpointThrottle, PasswordCheckThrottle]
 
     @extend_schema(request=CurrentPasswordSerializer, responses={200: MfaEnrollResponseSerializer})
     def post(self, request):
@@ -389,7 +389,7 @@ class MfaDisableView(APIView):
     """
 
     permission_classes = [IsAuthenticated, RefuseImpersonation]
-    throttle_classes = [AuthEndpointThrottle]
+    throttle_classes = [AuthEndpointThrottle, PasswordCheckThrottle]
 
     @extend_schema(
         request=MfaDisableSerializer,
@@ -532,7 +532,7 @@ class ChangePasswordView(APIView):
     """
 
     permission_classes = [IsAuthenticated, RefuseImpersonation]
-    throttle_classes = [AuthEndpointThrottle]
+    throttle_classes = [AuthEndpointThrottle, PasswordCheckThrottle]
 
     @extend_schema(
         request=ChangePasswordSerializer, responses={200: RefreshResponseSerializer, 204: None}

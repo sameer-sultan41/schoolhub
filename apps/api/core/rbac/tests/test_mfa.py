@@ -28,7 +28,7 @@ from rest_framework_simplejwt.token_blacklist.models import OutstandingToken
 from rest_framework_simplejwt.tokens import AccessToken, RefreshToken
 
 from apps.school_organization.tests.factories import TEST_PASSWORD, TenantFactory, UserFactory
-from core.api.throttling import AuthEndpointThrottle
+from core.api.throttling import AuthEndpointThrottle, PasswordCheckThrottle
 from core.audit.models import AuditLog
 from core.integrations import crypto
 from core.rbac import mfa
@@ -515,9 +515,15 @@ class EnrolmentTests(MfaTestCase):
 
 class ThrottleTests(MfaTestCase):
     def test_mfa_routes_throttled(self) -> None:
-        for view in (MfaVerifyView, MfaEnrollView, MfaConfirmView, MfaDisableView):
+        for view in (MfaVerifyView, MfaConfirmView):
             with self.subTest(view=view.__name__):
                 self.assertEqual(list(view.throttle_classes), [AuthEndpointThrottle])
+        # These two ask for the current password, so they have the per-user limit too (ADR-0084).
+        for view in (MfaEnrollView, MfaDisableView):
+            with self.subTest(view=view.__name__):
+                self.assertEqual(
+                    list(view.throttle_classes), [AuthEndpointThrottle, PasswordCheckThrottle]
+                )
 
         same_ip = {"REMOTE_ADDR": "203.0.113.9"}
         body = {"mfa_token": "nope", "code": "123456"}

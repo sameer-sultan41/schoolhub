@@ -1008,6 +1008,8 @@ class Command(BaseCommand):
         operator.mfa_failed_attempts = 0
         operator.mfa_locked_until = None
         operator.mfa_enabled = True
+        operator.password_failed_attempts = 0
+        operator.password_last_failed_at = None
         operator.save()
         role = Role.objects.get(tenant=None, slug="platform_super_admin", deleted_at__isnull=True)
         UserRole.objects.get_or_create(user=operator, role=role, scope=RecordScope.ALL)

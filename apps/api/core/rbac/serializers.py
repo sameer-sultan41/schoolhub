@@ -13,7 +13,7 @@ from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 from rest_framework_simplejwt.settings import api_settings
 from rest_framework_simplejwt.tokens import RefreshToken
 
-from core.rbac import mfa
+from core.rbac import mfa, password_lockout
 from core.rbac.backends import AmbiguousPrincipal
 from core.rbac.models import User
 from core.rbac.permissions import (
@@ -334,4 +334,5 @@ class ChangePasswordSerializer(CurrentPasswordSerializer, RefreshTokenInputSeria
         user.set_password(self.validated_data["new_password"])
         user.save(update_fields=["password", "updated_at"])
         mfa.drop_pending_enrolment(user)
+        password_lockout.clear(user)
         return user

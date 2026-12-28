@@ -322,6 +322,8 @@ THROTTLE_RATES: dict[str, str] = {
     "ai": "10/min",
     # Portal certificate requests, each of which can notify the whole school office.
     "certificate_request": "20/hour",
+    # Checks of a signed-in person's current password, per user: a stolen token must not guess it.
+    "password_check": "10/hour",
     # The public certificate check, per address: a person or an office checking a few papers.
     "certificate_verify": "30/min",
     # The public payment callback: per (school, callback token), and failed signatures per IP.
@@ -410,6 +412,9 @@ SPECTACULAR_SETTINGS = {
         # The `{status: "received"}` every anonymous public form answers (the contact form and
         # the admissions enquiry): one name, so a second form does not collide on `status`.
         "PublicFormReceivedStatusEnum": ["received"],
+        # The guardian review list; `state` and `problem` are too generic to own the bare names.
+        "InviteStateEnum": "apps.student_management.portal_invitations.review.InviteState",
+        "InviteProblemEnum": "apps.student_management.portal_invitations.review.InviteProblem",
         # The onboarding checklist's step keys, shared by the step's `key` and the PATCH body's
         # `confirm`/`skip`/`unskip`; named so it never takes a bare `KeyEnum`.
         "OnboardingStepKeyEnum": "apps.platform_admin.onboarding.services.OnboardingStepKey",
@@ -1131,6 +1136,14 @@ MFA_LOCKOUT_SECONDS = env.int("MFA_LOCKOUT_SECONDS", default=900)
 # Consecutive failures from which the factor stays locked until a reset or an unlock
 # (`create_platform_admin`, `reset_school_user_mfa`). NIST SP 800-63B §5.2.2 allows at most 100.
 MFA_PERMANENT_LOCKOUT_ATTEMPTS = env.int("MFA_PERMANENT_LOCKOUT_ATTEMPTS", default=100)
+
+# The password lockout (core/rbac/password_lockout.py, ADR-0084). This many wrong passwords in a row
+# lock the account; each further one doubles the lock, up to the maximum, which the sign-in page
+# names. After the last value without a failure the count starts again.
+PASSWORD_MAX_FAILED_ATTEMPTS = 10
+PASSWORD_LOCKOUT_SECONDS = 60
+PASSWORD_LOCKOUT_MAX_SECONDS = 900
+PASSWORD_FAILURE_RESET_SECONDS = 24 * 3600
 
 # Whether `seed_e2e_data` may run. It creates accounts with public credentials (a console
 # operator whose TOTP key is in the repo), so it is off unless a settings module (`dev.py`,

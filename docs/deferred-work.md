@@ -10,10 +10,7 @@ either this file or `project-status.md`.
 
 ## Deliberately NOT done
 
-- **Student transfer decisions do not lock the row before reading it** (`StudentTransferViewSet` in `student_management/views.py`, found reviewing #292; lessons L203 and L217).
-  - **`:approve` and `:reject` take no lock.** Two people deciding at the same moment both read `requested` and both get 200, and the later write wins, so an approval can be replaced by a rejection.
-  - **`:complete` reads the audit `before` and checks the caller's scope ahead of the lock in `complete_transfer`**, so a change committed in between is logged as part of the completion, and the scope is not checked again.
-- **Student `:change-section` takes no lock.** It serializes the audit `before` and saves without locking the student or the enrollment, so a change committed in between is logged as part of it.
+- **Student `:enroll` does not check the caller's scope again after its lock** (`StudentViewSet.enroll` in `student_management/views.py`; lesson L203). `enroll_student` locks the student, but the view does not read the row through `get_object()` again, and it checks the capacity-override key on the row loaded before the lock. A student moved to another campus during the wait is still enrolled by a user who can no longer reach them.
 - **Staff exit and teaching, what the check leaves out.**
   - **No reassignment from the exit screen.** §11 of the module doc asks for "guided reassignment". The
     refusal names the subjects and sections, and the school changes them on the allocations and timetable
@@ -272,6 +269,13 @@ either this file or `project-status.md`.
     the text and blocks it; implementers wrote those files with the Write tool instead. A
     guardrail false positive, to report to the plugin's owners.
 
+- **Password lockout, what it leaves out** ([ADR-0084](decisions/0084-password-lockout.md)).
+  - **A stranger can keep an account locked** by guessing for as long as they like. OWASP's device
+    cookie gives a browser that has signed in before its own count. It needs a second signed cookie
+    through the dashboard's proxy, and an answer for clients that keep no cookies.
+  - **The holder is not told.** A lock writes the security event `auth.password.locked`, but no email
+    goes to the account's holder. It needs a limit of its own, or a stranger could fill an inbox.
+
 - **Refresh tokens and sessions, what JSON sign-in leaves out**
   ([ADR-0065](decisions/0065-json-refresh-tokens-for-non-browser-clients.md)).
   - **Reusing a refresh token does not end the sign-in's other tokens.** A token that was already
@@ -299,13 +303,9 @@ either this file or `project-status.md`.
     `:enroll` accepts that token, so whoever holds the password first can enrol. Accounts exist
     only through `create_platform_admin`, run by an operator who enrols at once; a one-time
     enrolment link from the command would close the gap.
-  - **Password attempts have no per-account lockout.** The second factor does
-    (an exponential lockout counted on the `users` row, held for an operator at 100 failures),
-    but the password step has only the per-IP `AuthEndpointThrottle`, which a spoofed
-    `X-Forwarded-For` escapes while `NUM_PROXIES` is unset (entry above). auth-and-rbac §1 asks
-    for per-account lockout with exponential backoff on login. The MFA lockout lets anyone who
-    holds the password lock the operator out of the console, up to the operator-only lock at
-    100 failures (NIST SP 800-63B §5.2.2 accepts this trade-off).
+  - **Whoever holds an operator's password can lock them out of the console**, by failing the
+    second factor up to the operator-only lock at 100 failures (NIST SP 800-63B §5.2.2 accepts
+    this trade-off).
   - **The MFA challenge is not bound to the password state.** A challenge minted before a
     password change or reset stays redeemable for its `MFA_CHALLENGE_TTL_SECONDS` (300). Binding
     it means signing a fingerprint of the password hash (as Django's reset tokens do) into the
@@ -668,8 +668,6 @@ either this file or `project-status.md`.
   - **What the staff roles PR (ADR-0061) left out.**
     - **`custom_fields` on a staff record is not masked** for viewers who may not see the personal
       fields.
-    - **An exit does not protect the last owner.** `:exit` and `DELETE` on the staff record of a
-      school's only `school_owner` remove the role without the check role changes make.
     - **Someone may verify their own qualification or document.** `:verify` does not check whose
       record it is. A role at `assigned` now reaches its holder's own rows, so it applies there too.
     - **A staff edit, exit or delete still writes personal values to its audit row.** `PATCH`,
@@ -2330,6 +2328,11 @@ ${guardian.last_name}` `` in `student-guardians-tab.tsx:237` (and the identical
   importers' column names and nothing more, so a clerk builds the heading row by hand.
   `student_imports/template.py` is the example to follow: build the file from the columns the
   importer already declares.
+
+- **A campus user keeps seeing a guardian whose link at that campus was removed.** The campus scope
+  of guardians (`GUARDIAN_SCOPE`) joins every link, removed ones and deleted students included, so
+  the guardian's contact details stay readable while another child is at another campus. It affects
+  `GET /guardians`, `:invite`, the import and `/guardian-invitations`. Fix it once, in the scope.
 
 - **Guardians cannot be invited to the portal in bulk.** The student import sends no invitation
   (ADR-0066), so after importing 500 students staff invite each guardian from their profile. A
