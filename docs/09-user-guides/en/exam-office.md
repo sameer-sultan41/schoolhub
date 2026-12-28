@@ -103,7 +103,8 @@ If you also hold a role that can approve, the **{{exams.results.approve.button}}
 
 - **The class has no subjects to choose.** The owner must add them under **Academics**, then **Curriculum**.
 - **The timetable can't be published.** Read the list of clashes. A sitting on a day the school is closed also stops it.
-- **A mark is wrong after locking.** Click **{{exams.marks.lock.unlock}}** beside the subject, ask the teacher to correct it, then lock it again.
+- **A mark is wrong after locking.** If the results are not processed yet, click **{{exams.marks.lock.unlock}}** beside the subject, then **{{exams.marks.lock.unlockConfirm}}**. Ask the teacher to correct the mark, then lock it again.
+- **A mark is wrong after the results are processed.** The principal clicks **{{exams.results.sendBack.button}}** and types the reason. Then unlock the subject, have the mark corrected, lock it, and do steps 6 and 7 again.
 - **The approve button is grey.** The person who worked out the results can't approve them. Ask the principal.
 
 ## Who to contact

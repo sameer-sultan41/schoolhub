@@ -27,7 +27,7 @@ You see only your own classes and students.
 
 **You should see:** the SchoolHub dashboard.
 
-To use SchoolHub in Urdu, click **{{nav.locale.ur}}** above the form. You can change back in the same way.
+To use SchoolHub in Urdu, click **{{nav.locale.ur}}** above the sign-in form. After you sign in, click your picture at the top of the page, then **{{nav.locale.label}}**.
 
 ### 2. Find your register
 
@@ -51,7 +51,7 @@ Use **{{attendance.register.mine.title}}**, not the **{{attendance.register.fiel
 
 **You should see:** a message that the register is saved, with the number of students marked.
 
-If you see a mistake, change it and click **{{attendance.register.submit}}** again. After some time the register locks, and you must ask for a correction.
+If you see a mistake, change it and click **{{attendance.register.submit}}** again. The register usually locks at the end of the day. After that you must ask for a correction.
 
 ### 4. Open the marks list
 
@@ -79,7 +79,7 @@ If you see a mistake, change it and click **{{attendance.register.submit}}** aga
 - **"{{attendance.register.mine.emptyTitle}}".** Check the date. If it is right, ask the school office to make you the class teacher of your section.
 - **The date can't be marked.** It may be a holiday, or a day your school is closed.
 - **"{{exams.marks.grid.notFoundTitle}}".** You can enter marks only for the subjects and sections you teach.
-- **The marks are read-only.** The exam office has locked them. Ask them to unlock the subject.
+- **The marks are read-only.** Read the message above the marks. Then ask the exam office.
 
 ## Who to contact
 

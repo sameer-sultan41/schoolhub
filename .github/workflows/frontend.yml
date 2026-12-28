@@ -167,7 +167,7 @@ jobs:
       - name: Typecheck
         run: pnpm exec turbo run typecheck ${{ github.event_name == 'pull_request' && '--affected' || '--force' }}
 
-      # Their button names come from the dashboard's message files (ADR-0075).
+      # Their button names come from the dashboard's message files (ADR-0078).
       - name: User guides match the app
         run: pnpm --filter @schoolhub/e2e guides:check
 

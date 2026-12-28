@@ -28,7 +28,7 @@ You see only your own children.
 
 **You should see:** the parent portal, with your child's name.
 
-To use SchoolHub in Urdu, tap **{{nav.locale.ur}}** above the form. You can change back in the same way.
+To use SchoolHub in Urdu, tap **{{nav.locale.ur}}** at the top of the page. You can change back in the same way.
 
 ### 2. See your child at a glance
 
@@ -63,7 +63,7 @@ To use SchoolHub in Urdu, tap **{{nav.locale.ur}}** above the form. You can chan
 2. Under **{{portal.fees.outstanding.title}}**, see what is left to pay and by which date.
 3. Tap the invoice number to open it.
 
-**You should see:** the fee, what you have paid and what is left. You can't pay in the portal. Pay at the school.
+**You should see:** the fee, what you have paid and what is left. You can't pay in the portal. Pay at the school, or with a voucher if the school has given you one.
 
 ### 6. Get a receipt
 
@@ -78,7 +78,7 @@ If you paid only part of a fee, its receipt is here, on the invoice page. The **
 
 ## Common problems
 
-- **The link doesn't work.** It may be too old, or used already. Ask the school to send your invitation again. Only the newest link works.
+- **The link doesn't work.** If you already made your password, sign in instead. If not, ask the school to send your invitation again. Only the newest link works.
 - **You forgot your password.** On the sign-in page, tap **{{auth.login.forgotPassword}}**.
 - **You can't see one of your children.** Ask the school office to link that child to you.
 - **There are no results.** The school has not published them yet.

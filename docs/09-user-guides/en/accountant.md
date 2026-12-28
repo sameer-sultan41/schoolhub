@@ -26,7 +26,7 @@ For the person who bills fees and takes payments.
 
 **You should see:** the SchoolHub dashboard.
 
-To use SchoolHub in Urdu, click **{{nav.locale.ur}}** above the form. You can change back in the same way.
+To use SchoolHub in Urdu, click **{{nav.locale.ur}}** above the sign-in form. After you sign in, click your picture at the top of the page, then **{{nav.locale.label}}**.
 
 ### 2. Bill the month
 
@@ -59,7 +59,7 @@ A student who was already billed for that month is skipped, so nobody is billed 
 2. Search for the student and choose their name.
 3. Beside the invoice, click **{{fees.counter.invoices.record}}**.
 4. Type the amount you received. It can be less than the full amount.
-5. Choose how it was paid, then click **{{fees.counter.dialog.submit}}**.
+5. Choose how it was paid. A cheque or bank transfer also needs its reference number. Then click **{{fees.counter.dialog.submit}}**.
 
 **You should see:** a green message with the amount and the receipt number.
 
@@ -71,7 +71,7 @@ A student who was already billed for that month is skipped, so nobody is billed 
 2. Open the file and print it, or send it to the parent.
 3. Click **{{fees.counter.receipt.done}}**.
 
-**You should see:** the invoice with its new, lower balance. The parent can also download this receipt in the parent portal.
+**You should see:** the invoice with its new, lower balance. An invoice that is paid in full leaves this list. The parent can also download this receipt in the parent portal.
 
 ## Common problems
 

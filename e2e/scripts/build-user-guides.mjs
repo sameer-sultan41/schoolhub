@@ -1,5 +1,5 @@
 /**
- * Turns docs/09-user-guides into one web page and a PDF per guide and language (ADR-0075).
+ * Turns docs/09-user-guides into one web page and a PDF per guide and language (ADR-0078).
  *
  *   guides:check                               the text is complete, and its button names exist
  *   guides:build --shots <dir> --out <dir>     writes index.html, its files and the PDFs
@@ -29,6 +29,8 @@ const LOCALES = ["en", "ur"];
 const SECTIONS = 5;
 const STEPS_SECTION = 2;
 const SHOT = /^\{\{shot:([a-z0-9-]+)\}\}$/gm;
+/** The language buttons: each guide names the ones its reader needs, so these may differ. */
+const LOCALE_KEYS = "nav.locale.";
 const PLACEHOLDER = /\{\{([\w.]+)((?:\s+\w+="[^"]*")*)\}\}/g;
 
 /** The message under `key`, with its `{name}` placeholders filled from `args`. */
@@ -57,6 +59,10 @@ async function loadGuide(role, locale, messages) {
     }
   });
 
+  for (const [broken] of markdown.replace(SHOT, "").matchAll(/^.*(?:\{\{|\}\}).*$/gm)) {
+    problems.push(`${file}: malformed or unknown placeholder in "${broken.trim()}"`);
+  }
+
   const sections = source.split(/^## /m).slice(1);
   if (sections.length !== SECTIONS) {
     problems.push(`${file}: has ${sections.length} "##" sections, not ${SECTIONS}`);
@@ -74,7 +80,14 @@ async function loadGuide(role, locale, messages) {
   if ([...source.matchAll(/\{\{shot:/g)].length !== steps.length) {
     problems.push(`${file}: has a picture outside a step, or one with a malformed name`);
   }
-  return { role, locale, markdown, shots, problems };
+  const keys = steps.map((step) =>
+    [...step.matchAll(PLACEHOLDER)]
+      .map(([, key]) => key)
+      .filter((key) => !key.startsWith(LOCALE_KEYS))
+      .sort()
+      .join(" "),
+  );
+  return { role, locale, markdown, shots, keys, problems };
 }
 
 async function loadGuides() {
@@ -90,6 +103,11 @@ async function loadGuides() {
       if (other.shots.join() !== first.shots.join()) {
         problems.push(`${role}: the ${first.locale} and ${other.locale} steps differ`);
       }
+      other.keys.forEach((keys, index) => {
+        if (keys !== first.keys[index]) {
+          problems.push(`${role}: step ${index + 1} names different buttons in each language`);
+        }
+      });
     }
   }
   if (problems.length > 0)

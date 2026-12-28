@@ -18,7 +18,7 @@ either this file or `project-status.md`.
   - **The Urdu text is a draft.** A fluent speaker has to check it, then `draft` comes out of
     `ur/page.json`.
   - **Only what the pilot journey does is covered.** Leave, corrections, notices, report cards, timetables
-    and refunds need a journey step before they can have a guide (ADR-0075).
+    and refunds need a journey step before they can have a guide (ADR-0078).
 - **Staff exit and teaching, what the check leaves out.**
   - **No reassignment from the exit screen.** §11 of the module doc asks for "guided reassignment". The
     refusal names the subjects and sections, and the school changes them on the allocations and timetable

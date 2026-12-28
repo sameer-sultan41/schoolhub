@@ -29,7 +29,7 @@ For the person who sets up the school in SchoolHub.
 
 **You should see:** your school's dashboard.
 
-To use SchoolHub in Urdu, click **{{nav.locale.ur}}** above the form. You can change back in the same way.
+To use SchoolHub in Urdu, click **{{nav.locale.ur}}** above the sign-in form. After you sign in, click your picture at the top of the page, then **{{nav.locale.label}}**.
 
 ### 2. Open the setup steps
 
@@ -118,7 +118,7 @@ Check the currency carefully. It can't be changed after the school has recorded 
 
 {{shot:owner-10-fee-schedule}}
 
-1. Go back to the setup list, click **{{onboarding.steps.fee_structures.title}}**, then **{{onboarding.actions.openFeeStructures}}**.
+1. Go back to the setup list: click **Dashboard** in the menu, then **{{onboarding.card.continue}}**. Click **{{onboarding.steps.fee_structures.title}}**, then **{{onboarding.actions.openFeeStructures}}**.
 2. Click **{{fees.structures.actions.create}}**. Type a name, choose the school year, and click **{{common.save}}**.
 3. Click **{{fees.structures.schedules.actions.create}}**. Choose the fee, type the amount, choose how often it is charged, and type the day of the month it is due.
 4. Click **{{common.save}}**.
@@ -130,10 +130,10 @@ Check the currency carefully. It can't be changed after the school has recorded 
 
 {{shot:owner-11-working-week}}
 
-This is not in the setup list, but do it now. SchoolHub starts with Monday to Friday.
+This is not in the setup list, but do it now. SchoolHub starts with Monday to Friday. If that is right for your school, skip this step.
 
 1. In the menu on the side, open **School**, then **Calendar**.
-2. Click each day your school is open, such as Saturday.
+2. The highlighted days are the days you are open now. Click only a day you want to change, such as Saturday to open it.
 3. Click **{{school.calendar.workingDays.save}}**.
 
 **You should see:** the message "{{school.calendar.workingDays.saved}}". Attendance can be marked only on these days.
@@ -240,11 +240,13 @@ Add each parent's email address. You can't invite a parent without one.
 
 {{shot:owner-20-go-live}}
 
-1. In the setup list, click **{{onboarding.steps.go_live.title}}**.
+1. Go back to the setup list, as in step 10, and click **{{onboarding.steps.go_live.title}}**.
 2. Click **{{onboarding.goLive.activate name="2026-27"}}**. Your own school year's name is on the button.
 3. In the box that opens, click **{{school.sessions.lifecycle.activateConfirm}}**.
 
 **You should see:** the message that your school is set up. Attendance, exams and fees now work.
+
+If your school has more modules, such as timetables or staff leave, the list still shows their steps. Your school is live all the same. Do them later, or click **{{onboarding.actions.skip}}**.
 
 ### 21. Invite a parent
 
@@ -260,7 +262,7 @@ Invite parents early. SchoolHub tells a parent about absences only after they ha
 
 ## Common problems
 
-- **An invitation did not arrive, or its link has expired.** Ask the person to look in their spam folder. Then open their record and click **{{staff.invite.resend}}**. Only the newest link works.
+- **An invitation did not arrive, or its link has expired.** Ask the person to look in their spam folder. Then send it again with **{{staff.invite.resend}}**: for staff it is on their own record, for a parent it is on the student's **{{students.tabs.guardians}}** tab. Only the newest link works.
 - **A teacher can't enter marks.** Give them the **Teacher** role too (step 15), and allocate them to the subject (step 17).
 - **A teacher sees no register.** Make them the class teacher of the section (step 16).
 - **A day can't be marked.** Check that it is one of your school days (step 11).
