@@ -79,7 +79,8 @@ class PassFailAnalysisReportRowSerializer(serializers.Serializer):
 class SubjectPerformanceReportRowSerializer(serializers.Serializer):
     """`reports.subject_performance`: one exam-subject, absent/exempt left out.
 
-    Marks and `max_marks` are theory and practical together; `pass_marks` is the theory's.
+    Submitted or locked marks only. Marks and `max_marks` are theory and practical together;
+    `pass_marks` is the theory's.
     """
 
     kind = _report_kind("subject-performance")

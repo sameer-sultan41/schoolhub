@@ -206,7 +206,7 @@ The `exams.marks-entry-reminder` template's `class.name` variable carries the cl
 - **Result register** — per exam per section: marks, grades, GPA, rank; export Excel/PDF.
 - **Pass/fail analysis** — per class/subject/section; trend across exams and sessions.
 - **Subject performance report** — averages, distribution histograms, hardest questions (where paper metadata exists).
-  Marks and the maximum are theory and practical together, a missing mark counting as zero. A pass is the rule results use
+  It counts submitted or locked marks only. Marks and the maximum are theory and practical together, a missing mark counting as zero. A pass is the rule results use
   (`processing.passes_subject`): the theory's pass mark, and the practical's where it has one. The pass mark shown is the theory's.
 - **Marks-entry status** — pending/submitted/locked per exam-subject (operational chase list).
 - **Grade distribution & question-bank usage** — band counts per exam per class; questions by topic/difficulty and reuse frequency.

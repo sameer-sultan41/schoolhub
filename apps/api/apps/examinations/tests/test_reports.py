@@ -25,6 +25,7 @@ from apps.examinations import processing, reports, services, tasks
 from apps.examinations.models import (
     ExamSubject,
     Marks,
+    MarksStatus,
     QuestionBank,
     Result,
     ResultOutcome,
@@ -249,6 +250,21 @@ class PracticalPerformanceTests(ProcessingTestCase):
             (Decimal("55.00"), Decimal("73.33"), Decimal("90.00")),
         )
         self.assertEqual((row["students"], row["passed"]), (3, 0))
+
+    def test_a_draft_does_not_count(self) -> None:
+        submitted, blank, half_entered = self.students
+        with tenant_context(self.tenant.id):
+            self.mark(submitted, theory_marks=Decimal("70.00"), practical_marks=Decimal("20.00"))
+            self.mark(blank, theory_marks=None, status=MarksStatus.DRAFT)
+            self.mark(half_entered, theory_marks=Decimal("95.00"), status=MarksStatus.DRAFT)
+
+        row = self.row()
+
+        self.assertEqual((row["students"], row["passed"]), (1, 1))
+        self.assertEqual(
+            (row["lowest_marks"], row["average_marks"], row["highest_marks"]),
+            (Decimal("90.00"), Decimal("90.00"), Decimal("90.00")),
+        )
 
     def test_it_agrees_with_the_results(self) -> None:
         with tenant_context(self.tenant.id):

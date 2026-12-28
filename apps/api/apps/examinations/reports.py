@@ -37,7 +37,11 @@ from apps.examinations.models import (
     Result,
     ResultOutcome,
 )
-from apps.examinations.processing import marks_or_zero, subject_pass_condition
+from apps.examinations.processing import (
+    COUNTABLE_MARK_STATUSES,
+    marks_or_zero,
+    subject_pass_condition,
+)
 
 # §13's five rows, plus question-bank usage which §13 pairs with grade
 # distribution. Named here because the endpoint validates against it and the
@@ -162,12 +166,12 @@ def subject_performance(
     `is_exempt` rows are excluded from the average rather than counted as zero,
     for the reason `processing` gives — a zero nobody sat is not a low mark.
 
-    Marks and the maximum are theory and practical together, and a pass is `processing`'s
+    Submitted or locked marks only, theory and practical together, and a pass is `processing`'s
     own rule, so the report agrees with the results. `pass_marks` is the theory's alone.
     """
     obtained = marks_or_zero("theory_marks") + marks_or_zero("practical_marks")
     grouped = (
-        queryset.filter(exam_subject__exam_id=exam_id)
+        queryset.filter(exam_subject__exam_id=exam_id, status__in=COUNTABLE_MARK_STATUSES)
         .exclude(Q(is_absent=True) | Q(is_exempt=True))
         .values(
             "exam_subject_id",

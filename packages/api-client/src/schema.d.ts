@@ -33677,7 +33677,8 @@ export interface components {
         /**
          * @description `reports.subject_performance`: one exam-subject, absent/exempt left out.
          *
-         *     Marks and `max_marks` are theory and practical together; `pass_marks` is the theory's.
+         *     Submitted or locked marks only. Marks and `max_marks` are theory and practical together;
+         *     `pass_marks` is the theory's.
          */
         SubjectPerformanceReportRow: {
             /**
