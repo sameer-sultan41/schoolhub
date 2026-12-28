@@ -1,9 +1,11 @@
 import type * as ReactModule from "react";
-import { screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 
 import { ApiError } from "@schoolhub/api-client";
+import { DAY_CHECK_MS } from "@/hooks/use-today-in-zone";
 import { todayIsoDate } from "@/lib/helpers";
 import {
+  AGING,
   COLLECTION_DAY,
   LEDGER_INVOICE,
   STUDENT_ID,
@@ -126,6 +128,38 @@ describe("Reports screen", () => {
 
       expect(screen.getByLabelText("From")).toHaveValue("2026-11-22");
       expect(screen.getByLabelText("To")).toHaveValue("2026-12-21");
+    });
+
+    it("moves on at midnight, for the aging on screen and its export", async () => {
+      stubReportsServices("/fees/reports?kind=outstanding-aging");
+      asUser(EXPORT);
+      atSchool("Asia/Karachi", "2026-12-20T18:58:00Z");
+      fetchReport.mockResolvedValue({ kind: "outstanding-aging", rows: [AGING] });
+      exportReport.mockResolvedValue({ jobId: JOB_ID });
+      fetchJob.mockResolvedValue(reportJob("running"));
+      const user = await renderReports();
+      expect(await screen.findByRole("button", { name: "Export CSV" })).toBeInTheDocument();
+      expect(fetchReport).toHaveBeenLastCalledWith(
+        expect.objectContaining({ dateTo: "2026-12-20" }),
+      );
+
+      act(() => {
+        jest.setSystemTime(new Date("2026-12-20T19:00:00Z"));
+        jest.advanceTimersByTime(DAY_CHECK_MS);
+      });
+
+      await waitFor(() => {
+        expect(fetchReport).toHaveBeenLastCalledWith(
+          expect.objectContaining({ kind: "outstanding-aging", dateTo: "2026-12-21" }),
+        );
+      });
+      await user.click(await screen.findByRole("button", { name: "Export CSV" }));
+      await waitFor(() => {
+        expect(exportReport).toHaveBeenCalledWith(
+          expect.objectContaining({ kind: "outstanding-aging", dateTo: "2026-12-21" }),
+          "csv",
+        );
+      });
     });
 
     it("is waited for, so no report runs for another day first", async () => {

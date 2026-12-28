@@ -9,10 +9,10 @@ import { Toolbar, ToolbarHeading } from "@/app/(app)/shell/toolbar";
 import { LoadErrorCard } from "@/components/load-error-card";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { useSchoolTimeZone } from "@/hooks/use-school-time-zone";
+import { useTodayInZone } from "@/hooks/use-today-in-zone";
 import { foldUnknownFieldErrors, NON_FIELD, resolveErrorMessage } from "@/lib/error-message";
 import { hasPermission } from "@/lib/permissions";
 import { queryKeys } from "@/lib/query-client";
-import { todayInZone } from "@/lib/school-day";
 import { Services } from "@/services";
 import {
   FINANCE_REPORT_RESOURCE,
@@ -63,8 +63,8 @@ function ReportLoading() {
 }
 
 function FinanceReport({ timeZone }: { timeZone: string | undefined }) {
-  // Read here, so a change to the form after midnight sends the new day: the aging takes no other.
-  const today = todayInZone(timeZone);
+  // Follows the clock: the aging takes no day but today, and has no date control to correct one.
+  const today = useTodayInZone(timeZone);
   const t = useTranslations("fees");
   const tErrors = useTranslations("errors");
   const { data: user } = useCurrentUser();
