@@ -8,6 +8,7 @@ import uuid
 from django.db import transaction
 from django.db.models import Q
 
+from apps.student_management.models import StudentEnrollment
 from apps.student_management.services import lock_student
 from apps.transport.assignments.services import (
     audit_ride,
@@ -26,15 +27,16 @@ LEFT = "The student left the school."
 def end_on_exit(
     *, student_id: uuid.UUID, actor_id: uuid.UUID, left_on: datetime.date | None = None
 ) -> None:
-    """Make the leaving date, or today if sooner, the last day of every ride that runs past it.
+    """Make the leaving date the last day of every ride that runs past it.
+
+    Today is used instead when that date is in the future or before the current enrollment.
 
     Pending requests are rejected, and rides that start after that day are removed, ended ones
     too. What was already invoiced stays invoiced. The caller holds the student's lock already;
     taking it again keeps the order if one ever does not.
     """
     lock_student(student_id)
-    today = local_date_for(require_current_tenant_id())
-    last_day = min(left_on or today, today)
+    last_day = _last_day(student_id, left_on)
     unfinished = (
         StudentTransportAssignment.objects.alive()
         .filter(student_id=student_id)
@@ -51,10 +53,37 @@ def end_on_exit(
     # Not `lock_route`: whoever withdraws a student needs no reach over the route.
     list(Route.objects.select_for_update(no_key=True).filter(pk__in=route_ids).order_by("pk"))
     for ride in unfinished.select_for_update(of=("self",)).order_by("pk"):
+        previous_end_date = ride.end_date
+        removed = ride.status != AssignmentStatus.PENDING and ride.start_date > last_day
         if ride.status == AssignmentStatus.PENDING:
             reject_request(ride, note=LEFT, actor_id=actor_id)
-        elif ride.start_date > last_day:
+        elif removed:
             remove_ride(ride, actor_id=actor_id)
         else:
             set_end(ride, on=last_day, actor_id=actor_id)
-        audit_ride(ride, "student_exit", actor_id=actor_id)
+        audit_ride(
+            ride,
+            "student_exit",
+            actor_id=actor_id,
+            start_date=ride.start_date,
+            previous_end_date=previous_end_date,
+            last_day=last_day,
+            removed=removed,
+        )
+
+
+def _last_day(student_id: uuid.UUID, left_on: datetime.date | None) -> datetime.date:
+    today = local_date_for(require_current_tenant_id())
+    if left_on is None or left_on >= today:
+        return today
+    enrolled_on = (
+        StudentEnrollment.objects.alive()
+        .filter(student_id=student_id, enrollment_date__lte=today)
+        .order_by("-enrollment_date")
+        .values_list("enrollment_date", flat=True)
+        .first()
+    )
+    # A date before the enrollment is a typing mistake; using it would remove years of rides.
+    if enrolled_on is not None and left_on < enrolled_on:
+        return today
+    return left_on

@@ -285,7 +285,9 @@ def remove_ride(ride: StudentTransportAssignment, *, actor_id: uuid.UUID) -> Non
     ride.save(update_fields=["deleted_at", "updated_by", "updated_at"])
 
 
-def audit_ride(ride: StudentTransportAssignment, action: str, *, actor_id: uuid.UUID) -> None:
+def audit_ride(
+    ride: StudentTransportAssignment, action: str, *, actor_id: uuid.UUID, **details: object
+) -> None:
     """A ride changed by something other than a request about that ride."""
     record_system_audit(
         ride.tenant_id,
@@ -296,6 +298,7 @@ def audit_ride(ride: StudentTransportAssignment, action: str, *, actor_id: uuid.
             "route_id": ride.route_id,
             "status": ride.status,
             "end_date": ride.end_date,
+            **details,
         },
         actor_id=actor_id,
     )

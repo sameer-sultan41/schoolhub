@@ -9,7 +9,7 @@ from apps.academics.promotions.tests.test_promotion import PREPARE_KEYS, Promoti
 from apps.fees_finance.models import StudentChargeStatus
 from apps.fees_finance.tests.charge_base import SEP
 from apps.school_organization.tests.factories import AcademicSessionFactory, SectionFactory
-from apps.student_management.models import TransferType
+from apps.student_management.models import EnrollmentStatus, TransferType
 from apps.student_management.services import approve_transfer, complete_transfer, request_transfer
 from apps.transport.assignments.exit import end_on_exit
 from apps.transport.assignments.riders import route_rider_counts
@@ -103,7 +103,7 @@ class ExitTests(AssignmentTestCase):
             start_date=left - 5 * DAY,
             end_date=self.today - DAY,
         )
-        self.ride(self.leaver, self.route(), start_date=left + DAY)
+        later = self.ride(self.leaver, self.route(), start_date=left + DAY)
 
         self.withdraw(on=left)
 
@@ -111,6 +111,54 @@ class ExitTests(AssignmentTestCase):
         self.assertEqual([row.pk for row in self.rides_of(self.leaver)], [before.pk, ride.pk])
         self.assert_ended(ride, left)
         self.assertEqual(self.reload(before).updated_at, before.updated_at)
+        for changed, removed in ((ride, False), (later, True)):
+            audit = AuditLog.objects.get(resource_id=changed.pk, action="student_exit")
+            expected = {
+                "start_date": changed.start_date.isoformat(),
+                "previous_end_date": changed.end_date and changed.end_date.isoformat(),
+                "last_day": left.isoformat(),
+                "removed": removed,
+            }
+            self.assertEqual({key: audit.after[key] for key in expected}, expected)
+
+    def test_a_leaving_date_before_the_enrollment_counts_as_today(self) -> None:
+        with tenant_context(self.tenant.id):
+            last_session = AcademicSessionFactory(
+                tenant=self.tenant,
+                start_date=self.session.start_date - 365 * DAY,
+                end_date=self.session.start_date - DAY,
+            )
+        for left in (datetime.date(2016, 9, 1), last_session.start_date + 60 * DAY):
+            with self.subTest(left=left):
+                self.leaver = self.student()
+                self.enroll(self.leaver, last_session, status=EnrollmentStatus.PROMOTED)
+                past = self.ride(
+                    self.leaver,
+                    academic_session=last_session,
+                    start_date=last_session.start_date + 90 * DAY,
+                )
+                ride = self.ride(self.leaver)
+
+                self.withdraw(on=left)
+
+                self.assertEqual([row.pk for row in self.rides_of(self.leaver)], [past.pk, ride.pk])
+                self.assertEqual(self.reload(past).updated_at, past.updated_at)
+                self.assert_ended_today(ride)
+
+    def test_an_enrollment_still_to_start_does_not_make_the_date_a_mistake(self) -> None:
+        with tenant_context(self.tenant.id):
+            next_session = AcademicSessionFactory(
+                tenant=self.tenant,
+                start_date=self.session.end_date + DAY,
+                end_date=self.session.end_date + 365 * DAY,
+            )
+        self.enroll(self.leaver, next_session)
+        ride = self.ride(self.leaver)
+        left = self.today - 10 * DAY
+
+        self.withdraw(on=left)
+
+        self.assert_ended(ride, left)
 
     def test_a_running_ride_ends_on_the_leaving_date_and_never_after_today(self) -> None:
         for days, last_day in ((-10, self.today - 10 * DAY), (0, self.today), (10, self.today)):

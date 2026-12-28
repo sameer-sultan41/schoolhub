@@ -25,7 +25,8 @@ def register_clearance_check(fn: Callable[[Student], list[str]]) -> None:
 
 def register_exit_handler(fn: Callable[..., None]) -> None:
     """`fn(student_id=…, actor_id=…, left_on=…)` runs inside the transaction that ends the
-    student's stay. `left_on` is the leaving date as recorded, past or future, or None for today."""
+    student's stay. `left_on` is the leaving date as typed, or None for today. Nothing has checked
+    it: it can be in the future, or years before the student enrolled."""
     if fn not in _exit_handlers:
         _exit_handlers.append(fn)
 
