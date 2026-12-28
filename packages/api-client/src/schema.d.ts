@@ -54918,7 +54918,7 @@ export interface operations {
     routes_manifest_retrieve: {
         parameters: {
             query: {
-                /** @description Today when left out. */
+                /** @description Today when left out. The route's driver and attendant may ask for today only. */
                 date?: string;
                 /**
                  * @description * `json` - json

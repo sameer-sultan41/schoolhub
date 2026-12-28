@@ -75,6 +75,20 @@ type CampusCheck = Callable[[uuid.UUID | None], None]
 SHARED_ROW = "Only a role covering every campus can change a record shared by all campuses."
 
 
+def _managed_routes(user: RbacUser) -> Q:
+    """What a route manager or report reader reaches under that key."""
+    managed = Q()
+    for key in (ROUTE_UPDATE, REPORT_VIEW):
+        reached = scope_queryset(Route.objects.alive(), user, permission=key, **SHARED_CAMPUS_SCOPE)
+        managed |= Q(pk__in=reached.values("pk"))
+    return managed
+
+
+def manages_route(user: RbacUser, route: Route) -> bool:
+    """Whether the caller reaches the route as more than its driver or attendant."""
+    return Route.objects.alive().filter(_managed_routes(user), pk=route.pk).exists()
+
+
 def narrow_routes(queryset: QuerySet[Route], user: RbacUser) -> QuerySet[Route]:
     """What a route manager or report reader reaches under that key, plus the caller's own runs.
 
@@ -82,11 +96,8 @@ def narrow_routes(queryset: QuerySet[Route], user: RbacUser) -> QuerySet[Route]:
     """
     if user is None or user.pk is None:
         return queryset.none()
-    visible = Q(pk__in=Route.filter_assigned_to_user(Route.objects.alive(), user).values("pk"))
-    for key in (ROUTE_UPDATE, REPORT_VIEW):
-        reached = scope_queryset(Route.objects.alive(), user, permission=key, **SHARED_CAMPUS_SCOPE)
-        visible |= Q(pk__in=reached.values("pk"))
-    return queryset.filter(visible)
+    own_runs = Route.filter_assigned_to_user(Route.objects.alive(), user)
+    return queryset.filter(_managed_routes(user) | Q(pk__in=own_runs.values("pk")))
 
 
 def narrow_assignments(
