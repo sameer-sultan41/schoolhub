@@ -1055,6 +1055,7 @@
       "generating": "Generating — {progress}%",
       "checkStatus": "Check ID-card status",
       "success": "ID cards ready ({count})",
+      "successWithoutPhotos": "ID cards ready ({count}). Photos that could not be read: {photos}. Those cards have a placeholder.",
       "startFailed": "ID-card generation could not be started.",
       "downloadFailed": "The ID-card PDF could not be downloaded.",
       "timedOut": "ID cards are taking longer than expected — check again shortly.",

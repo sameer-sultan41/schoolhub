@@ -47680,6 +47680,7 @@ components:
           items:
             type: string
             format: uuid
+          maxItems: 200
           minItems: 1
       required:
       - student_ids
