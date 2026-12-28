@@ -25,6 +25,7 @@ from apps.school_organization.tests.factories import (
     UserFactory,
     authenticate,
     grant,
+    grant_default_role,
 )
 from apps.staff_management.tests.factories import StaffFactory
 from apps.student_management.tests.factories import (
@@ -443,3 +444,22 @@ class PrivilegeKeyScopeTests(APITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
         self.assertEqual(response.json()["data"]["status"], "withdrawn")
+
+
+class DefaultRoleReachTests(APITestCase):
+    """ADR-0074: a driver or store keeper login opens no child's record."""
+
+    def test_only_roles_that_need_students_read_them_and_their_contacts(self) -> None:
+        tenant = TenantFactory()
+        enable_feature(tenant, "module.students")
+        with tenant_context(tenant.id):
+            student = StudentFactory(tenant=tenant, campus=CampusFactory(tenant=tenant))
+            EmergencyContactFactory(tenant=tenant, student=student)
+        for slug, code in (("transport_staff", 403), ("store_keeper", 403), ("librarian", 200)):
+            user = UserFactory(tenant=tenant)
+            grant_default_role(user, slug)
+            authenticate(self.client, user)
+            for path in ("", f"/{student.pk}", f"/{student.pk}/emergency-contacts"):
+                with self.subTest(role=slug, path=path):
+                    response = self.client.get(f"/api/v1/students{path}")
+                    self.assertEqual(response.status_code, code, response.content)

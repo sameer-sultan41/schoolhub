@@ -40,7 +40,7 @@ Permissions follow the RBAC model in [`auth-and-rbac.md`](../02-architecture/aut
 | `exams.grading-scale.create` / `update` | Manage grading scales and bands | `school_admin`, `principal` |
 | `exams.marks.create` / `update` | Enter/edit marks (record scope `assigned` for teachers) | `teacher`, `exam_staff` |
 | `exams.marks.import` / `exams.marks.lock` | Bulk marks import (Excel); lock/unlock after entry window | `exam_staff`; lock also `school_admin` |
-| `exams.result.view` | View processed results (scoped: `own` for student/guardian, `assigned` for teachers) | all tenant roles per scope |
+| `exams.result.view` | View processed results (scoped: `own` for student/guardian, `assigned` for teachers) | `school_owner`, `school_admin`, `principal`, `vice_principal`, `teacher`, `class_teacher`, `exam_staff`; `student`/`guardian` (own, published) ([ADR-0074](../decisions/0074-default-readers-of-students-and-results.md)) |
 | `exams.result.approve` | Approve processed results | `principal` (delegable to `vice_principal`) |
 | `exams.result.publish` | Publish approved results | `principal`, `school_admin` |
 | `exams.report-card.create` / `view` / `publish` | Generate/view/publish report cards | `exam_staff` (create), `class_teacher` (remarks + view), `principal` (publish) |
@@ -806,8 +806,8 @@ to a download, offering to run it again if the poll is refused. **Export CSV / X
 job each) shows only to a holder of `exams.result.export`. A hint says when the form no longer matches the report
 on screen. An export goes on when the user changes page. The job panel, export buttons and grid are the shared `components/reports/` pieces attendance's
 Reports screen uses too. The five per-exam kinds are offered only to a viewer who also holds `exams.exam.view`,
-since the exam picker reads `GET /exams`; without it (the accountant, the school owner and the other staff roles
-that hold only `exams.result.view`) the kind picker offers question-bank usage alone, no `/exams` read is made,
+since the exam picker reads `GET /exams`; without it (a school's
+own role that holds only `exams.result.view`) the kind picker offers question-bank usage alone, no `/exams` read is made,
 and a note says the per-exam reports need exam access (recorded in `deferred-work.md`). A `student` or
 `guardian` also holds `exams.result.view`, so sees the tab, but `ExamReportView` is staff-only and answers them
 403 (recorded there too).
