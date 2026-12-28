@@ -81,7 +81,7 @@ class StaffSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Staff
-        fields = (
+        fields: tuple[str, ...] = (
             "id",
             "employee_number",
             "user_id",
