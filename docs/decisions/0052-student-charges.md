@@ -121,8 +121,10 @@ no rider and saw a success message.
 - **Notes only read.** They take no lock and make a fixed number of queries, so point 2 holds: where
   no source applies, a run locks no student.
 - **Transport returns** `no_fee_head`, the riders who owe for the period while the school has no
-  usable fee head, and `no_price`, those with a ride that has no price, in months from
-  `billing_starts_on`.
+  usable fee head; `no_price`, those with a ride that has no price; and `passed_over`, those with a
+  priced ride that was left off an invoice and that no later run bills. The third keeps the warning
+  alive after the head or the price is set, when running the month again skips everyone. The last two
+  leave out months before `billing_starts_on`. A student counts under one code only.
 
 Refusing the run was the alternative. A school may charge no transport fee on purpose, and its
 tuition must not wait for transport's settings.

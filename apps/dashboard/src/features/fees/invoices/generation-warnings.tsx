@@ -39,6 +39,15 @@ const WARNING_TEXTS = new Map<string, WarningText>([
       permission: ROUTE_KEYS.view,
     },
   ],
+  [
+    "transport.passed_over",
+    {
+      messageKey: "invoices.generate.warnings.transportPassedOver",
+      linkKey: "invoices.generate.warnings.openStudentCharges",
+      href: Paths.FEES_CHARGES,
+      permission: "fees.charge.view",
+    },
+  ],
 ]);
 
 /** What the run left unbilled, and where to fix it. */

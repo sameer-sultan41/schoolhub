@@ -5590,10 +5590,12 @@
         "another": "Generate another",
         "done": "Done",
         "warnings": {
-          "transportNoFeeHead": "{count, plural, one {# student rides} other {# students ride}} school transport in this period, but no transport fee was billed: the transport settings have no fee head that can be used.",
-          "transportNoPrice": "{count, plural, one {# student has} other {# students have}} a ride in this period with no price, so it was not billed. Set a fee on the stop or the route.",
+          "transportNoFeeHead": "{count, plural, one {# student rides} other {# students ride}} school transport in this period, but no transport fee was billed: the transport settings have no fee head that can be used. Choose one there, and check that \"First month to bill\" is not after this period. Running the invoices again does not bill students already invoiced for this period: they need Bill now under Student charges for that month.",
+          "transportNoPrice": "{count, plural, one {# student has} other {# students have}} a ride in this period with no price, so it was not billed. Set a fee on the stop or the route. Running the invoices again does not bill students already invoiced for this period: they need Bill now under Student charges for that month.",
           "openTransportSettings": "Open transport settings",
-          "openTransportRoutes": "Open transport routes"
+          "transportPassedOver": "{count, plural, one {# student was} other {# students were}} already invoiced for this period without a transport fee they owe, and no later invoice run will add it. Running the invoices again does not bill students already invoiced for this period: they need Bill now under Student charges for that month.",
+          "openTransportRoutes": "Open transport routes",
+          "openStudentCharges": "Open student charges"
         }
       },
       "detail": {
@@ -13686,7 +13688,7 @@
         },
         "no_fee_structure": {
           "label": "No fee structure",
-          "meaning": "Some of the month is not billed, and no invoice run can bill it: no active fee structure covers the student's class. Activate a fee structure for the class, or use Bill now under Student charges for this row's month."
+          "meaning": "Some of the month is not billed, and no invoice run can bill it: no active fee structure covers the student's class and campus. Activate a fee structure for that class and campus, or use Bill now under Student charges for this row's month."
         },
         "needs_bill_now": {
           "label": "Needs Bill now",

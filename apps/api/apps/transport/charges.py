@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import datetime
 import uuid
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
@@ -48,6 +48,8 @@ NOT_RIDING = (AssignmentStatus.PENDING, AssignmentStatus.REJECTED)
 # What an invoice run warns about; the dashboard words them.
 NO_FEE_HEAD = "no_fee_head"
 NO_PRICE = "no_price"
+PASSED_OVER = "passed_over"
+NOTE_CODES = (NO_FEE_HEAD, NO_PRICE, PASSED_OVER)
 INVOICED = "This ride has been invoiced. End it instead, or cancel its invoice first."
 
 # One student's charges for one month, by the ride that raised them.
@@ -212,12 +214,35 @@ def _by_student_month(
     return by_month
 
 
+def _needs_bill_now(
+    invoiced: Collection[datetime.date],
+    month: datetime.date,
+    *,
+    session: AcademicSession,
+    starts_on: datetime.date | None,
+    today: datetime.date,
+) -> bool:
+    """Whether no later run would bill what an enrolled student still owes for ``month``.
+
+    A run goes back only to a month already invoiced, and only from `billing_starts_on`.
+    """
+    if session.end_date < today or session.end_date.replace(day=1) in invoiced:
+        return True
+    if month in invoiced:
+        return starts_on is None
+    return max(invoiced, default=month) > month
+
+
 def billing_notes(run: ChargeRun) -> list[tuple[str, int]]:
     """How many of the run's students ride in its period without being billed for it, and why.
 
-    With no usable fee head, everyone who owes for a month of the run counts. With one, those
-    with a ride that has no price, in months from `billing_starts_on`. A free ride counts for
-    neither. Reads only, without locks; no query depends on the number of riders.
+    Read after the run's own invoices are written. Each student counts once, under the first that
+    applies:
+    - `no_fee_head`: they owe for the period, and no fee head can be used;
+    - `no_price`: a ride of theirs has no price;
+    - `passed_over`: a priced ride was left off an invoice, and no later run bills it.
+    With a usable head, months before `billing_starts_on` are left out. A free ride never counts.
+    Reads only, without locks; no query depends on the number of riders.
     """
     if not is_feature_enabled(TRANSPORT_FEATURE, tenant_id=run.tenant_id):
         return []
@@ -225,33 +250,60 @@ def billing_notes(run: ChargeRun) -> list[tuple[str, int]]:
     if not assignments:
         return []
     config = transport_settings()
+    starts_on = config.billing_starts_on
     has_no_head = billing_fee_head_id(config) is None
     months = [
         month
         for month in month_starts(*run.window)
-        if has_no_head or not _is_too_early(month, config.billing_starts_on)
+        if has_no_head or not _is_too_early(month, starts_on)
     ]
+    rides_by_student = _ridden_by_student(assignments)
     charges = _by_student_month(_ride_charges([ride.pk for ride in assignments]))
     session = assignments[0].academic_session
+    invoiced_by_student = invoiced_months(
+        student_ids=rides_by_student.keys(),
+        session_id=run.session_id,
+        before=session.end_date + datetime.timedelta(days=1),
+    )
+    today = local_date_for(run.tenant_id)
 
-    def is_missed(student_id: uuid.UUID, rides: Sequence[StudentTransportAssignment]) -> bool:
-        reviews = (
-            _review(
-                rides,
-                charges.get((student_id, month), {}),
-                start=month,
-                session=session,
-                last_look=None,
-                part_month=config.part_month,
+    def reason(student_id: uuid.UUID, rides: Sequence[StudentTransportAssignment]) -> str | None:
+        invoiced = invoiced_by_student.get(student_id, {})
+        reviews = [
+            (
+                month,
+                _review(
+                    rides,
+                    charges.get((student_id, month), {}),
+                    start=month,
+                    session=session,
+                    # Without a head every ride would count as passed over, and owe nothing.
+                    last_look=None if has_no_head else _last_look(invoiced, month),
+                    part_month=config.part_month,
+                ),
             )
             for month in months
+        ]
+        has_no_price = any(review.no_price for _, review in reviews)
+        if has_no_head:
+            owes = has_no_price or any(review.unbilled > ZERO for _, review in reviews)
+            return NO_FEE_HEAD if owes else None
+        if has_no_price:
+            return NO_PRICE
+        is_left_off = any(
+            review.passed_over
+            or (
+                review.unbilled > ZERO
+                and _needs_bill_now(
+                    invoiced, month, session=session, starts_on=starts_on, today=today
+                )
+            )
+            for month, review in reviews
         )
-        return any(
-            review.no_price or (has_no_head and review.unbilled > ZERO) for review in reviews
-        )
+        return PASSED_OVER if is_left_off else None
 
-    missed = sum(is_missed(*item) for item in _ridden_by_student(assignments).items())
-    return [(NO_FEE_HEAD if has_no_head else NO_PRICE, missed)]
+    found = Counter(reason(*item) for item in rides_by_student.items())
+    return [(code, found[code]) for code in NOTE_CODES if found[code]]
 
 
 def raise_transport_charges(run: ChargeRun) -> list[uuid.UUID]:
@@ -424,11 +476,6 @@ def month_balances(
         session = sessions[session_id]
         invoiced_at = invoiced_by_session[session_id].get(student_id, {})
         is_enrolled = (student_id, session_id) in enrolled
-        runs_over = (
-            not is_enrolled
-            or session.end_date < today
-            or session.end_date.replace(day=1) in invoiced_at
-        )
         for start in months:
             held = charges.get((student_id, session_id, start), {})
             last_day = min(month_end(start), session.end_date)
@@ -444,11 +491,6 @@ def month_balances(
             ]
             if not shown:
                 continue
-            # A run goes back only to a month already invoiced, and only from `billing_starts_on`.
-            if start in invoiced_at:
-                caught_up = starts_on is not None
-            else:
-                caught_up = max(invoiced_at, default=start) <= start
             too_early = _is_too_early(start, starts_on)
             review = _review(
                 [] if too_early else [ride for ride in group if _is_ridden(ride)],
@@ -469,6 +511,9 @@ def month_balances(
                 unbilled=review.unbilled,
                 no_price=review.no_price,
                 passed_over=review.passed_over,
-                needs_bill_now=runs_over or not caught_up,
+                needs_bill_now=not is_enrolled
+                or _needs_bill_now(
+                    invoiced_at, start, session=session, starts_on=starts_on, today=today
+                ),
                 no_fee_structure=is_enrolled and (student_id, session_id) not in reachable,
             )

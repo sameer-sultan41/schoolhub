@@ -827,6 +827,15 @@ class DeleteRideTests(RiderBillingTestCase):
 class RunWarningTests(RiderBillingTestCase):
     """What the run's job result says it could not bill."""
 
+    def setUp(self) -> None:
+        super().setUp()
+        # Inside the session: once it is over, no later run catches anything up.
+        clock = mock.patch(
+            "apps.transport.charges.local_date_for", return_value=datetime.date(2026, 9, 20)
+        )
+        clock.start()
+        self.addCleanup(clock.stop)
+
     def warnings(self, month: datetime.date | None = SEP, *, term=None) -> dict[str, int]:
         found = self.generate(self.structure, month, term=term)["warnings"]
         self.assertEqual({warning["source"] for warning in found} - {"transport"}, set())
@@ -880,6 +889,56 @@ class RunWarningTests(RiderBillingTestCase):
 
         self.assertEqual(self.warnings(SEP), {})
         self.assertEqual(self.warnings(OCT), {"no_fee_head": 1})
+
+    def test_choosing_the_head_and_running_again_is_not_silent(self) -> None:
+        self.configure(fee_head_id=None)
+        self.ride()
+        self.ride(self.students[1])
+        self.assertEqual(self.warnings(), {"no_fee_head": 2})
+        self.configure()
+
+        self.assertEqual(self.warnings(), {"passed_over": 2})
+        # The next month's run does not go back for them either.
+        self.assertEqual(self.warnings(OCT), {})
+        self.assertEqual(self.months_billed(fee_invoice__student=self.student), {OCT: MONTHLY})
+
+        self.bill_now(SEP)
+
+        self.assertEqual(self.warnings(), {"passed_over": 1})
+
+    def test_setting_the_price_and_running_again_is_not_silent(self) -> None:
+        self.reprice(None)
+        self.ride()
+        self.assertEqual(self.warnings(), {"no_price": 1})
+        self.reprice(MONTHLY)
+
+        self.assertEqual(self.warnings(), {"passed_over": 1})
+
+    def test_a_ride_the_next_run_catches_up_is_not_counted(self) -> None:
+        self.generate(self.structure)
+        self.ride()
+
+        self.assertEqual(self.warnings(), {})
+
+        self.generate(self.structure, OCT)
+        self.assertEqual(self.lines_on(OCT), {SEP: MONTHLY, OCT: MONTHLY})
+
+    def test_a_late_ride_no_run_catches_up_is_counted(self) -> None:
+        self.configure(billing_starts_on=None)
+        self.generate(self.structure)
+        self.ride()
+
+        self.assertEqual(self.warnings(), {"passed_over": 1})
+
+    def test_a_student_counts_under_one_reason(self) -> None:
+        """One ride with no price, and one that was passed over, in the same month."""
+        self.reprice(None)
+        self.ride(end=datetime.date(2026, 9, 15))
+        self.ride(route=self.route(None), start=datetime.date(2026, 9, 16))
+        self.generate(self.structure)
+        self.reprice(MONTHLY)
+
+        self.assertEqual(self.warnings(), {"no_price": 1})
 
     def test_a_school_without_transport_is_not_warned(self) -> None:
         self.configure(fee_head_id=None)
