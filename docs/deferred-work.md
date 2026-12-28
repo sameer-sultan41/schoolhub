@@ -2786,7 +2786,9 @@ or subject)."` in English, with no plural form, so a count of one is ungrammatic
 - **Expenses approved without a payment method before ADR-0076 stay credited to the bank.** Those paid
   in cash leave the ledger with too much cash and too little in the bank. No screen lists them; the
   follow-up is a one-off list of approved and paid expenses with no `payment_method`, for finance to
-  reverse and record again ([ADR-0076](decisions/0076-expense-payment-method-at-approval.md)).
+  reverse. Finance then records a hand-entered one again. One that a module sent is sent again from
+  that module with `:post-expense`, and the approver chooses the method; recording it in finance too
+  would count the bill twice ([ADR-0076](decisions/0076-expense-payment-method-at-approval.md)).
 - **Portal money shows `formatDecimal` (no fixed decimals).** The portal fees screens print
   "1,500" for "1500.00"; switch them to `formatMoney` (`src/lib/format-decimal.ts`), which the
   staff Fees screens use.
