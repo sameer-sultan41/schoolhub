@@ -47,13 +47,11 @@ from apps.attendance.models import (
 from apps.school_organization import calendar
 from apps.school_organization.models import AcademicSession
 from apps.school_organization.services import assert_session_writable, lock_settings_row
-from apps.student_management.models import (
-    EnrollmentStatus,
-    Student,
-    StudentEnrollment,
-    StudentGuardian,
+from apps.student_management.models import EnrollmentStatus, Student, StudentEnrollment
+from apps.student_management.services import (
+    enrollment_roll_order,
+    portal_guardian_user_ids_by_student,
 )
-from apps.student_management.services import enrollment_roll_order
 from apps.timetable.slots.services import effective_slots_for
 from core.api.exceptions import Conflict, DomainRuleViolation
 from core.files.models import File, FileStatus
@@ -68,7 +66,7 @@ from core.tenancy.models import TenantSettings
 logger = logging.getLogger(__name__)
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Collection, Iterable, Sequence
+    from collections.abc import Callable, Collection, Sequence
 
     from django.db.models import QuerySet
 
@@ -848,29 +846,11 @@ def _first_alerts_of_the_day(
     return [row for row in candidates if (row.student_id, row.status) not in already]
 
 
-def reachable_guardian_links(student_ids: Iterable[uuid.UUID]) -> QuerySet[StudentGuardian]:
-    """The guardian links an attendance alert is sent to: live, portal-enabled, with an account.
-
-    The same gate `Student.filter_owned_by_user` uses for a guardian's read access, so a guardian
-    whose access was revoked stops hearing of the child's attendance.
-    """
-    return StudentGuardian.objects.alive().filter(
-        student_id__in=student_ids,
-        has_portal_access=True,
-        guardian__deleted_at__isnull=True,
-        guardian__user_id__isnull=False,
-    )
-
-
 def _with_reachable_guardian(rows: list[StudentAttendance]) -> list[StudentAttendance]:
     """The rows whose alert reaches someone, so the teacher is not told of one that cannot."""
     if not rows:
         return []
-    reachable = set(
-        reachable_guardian_links({row.student_id for row in rows}).values_list(
-            "student_id", flat=True
-        )
-    )
+    reachable = portal_guardian_user_ids_by_student({row.student_id for row in rows})
     return [row for row in rows if row.student_id in reachable]
 
 

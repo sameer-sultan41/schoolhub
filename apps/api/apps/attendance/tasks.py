@@ -23,6 +23,7 @@ from django.utils import timezone
 
 from apps.attendance import notifications, services
 from apps.attendance.models import AttendanceStatus, LeaveRequest, LeaveStatus, StudentAttendance
+from apps.student_management.services import portal_guardian_user_ids_by_student
 from core.imports.tabular import ROW_NUMBER_KEY
 from core.jobs.models import BackgroundJob
 from core.jobs.services import mark_failed, mark_running, mark_succeeded, update_progress
@@ -47,7 +48,7 @@ def send_attendance_alerts(*, tenant_id: str, attendance_ids: list[str]) -> dict
     absence alert to a class of forty guardians was eighty round trips before it
     did.
 
-    Recipients are `services.reachable_guardian_links`, which also decides what the
+    Recipients are `portal_guardian_user_ids_by_student`, which also decides what the
     register counts as queued.
     """
     from core.notifications.services import Recipient, notify
@@ -65,14 +66,7 @@ def send_attendance_alerts(*, tenant_id: str, attendance_ids: list[str]) -> dict
             return {"notified": 0}
 
         school_name = Tenant.objects.get(pk=tenant_id).name
-        guardians_by_student: dict[uuid.UUID, list[uuid.UUID]] = {}
-        links = services.reachable_guardian_links([row.student_id for row in rows]).select_related(
-            "guardian"
-        )
-        for link in links:
-            # The query keeps only guardians with an account; this narrows the type.
-            if link.guardian.user_id is not None:
-                guardians_by_student.setdefault(link.student_id, []).append(link.guardian.user_id)
+        guardians_by_student = portal_guardian_user_ids_by_student([row.student_id for row in rows])
 
         for event, status_value in (
             (notifications.ABSENCE_ALERT, AttendanceStatus.ABSENT),
