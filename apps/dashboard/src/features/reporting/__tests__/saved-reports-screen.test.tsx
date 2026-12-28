@@ -3,17 +3,22 @@ import userEvent from "@testing-library/user-event";
 
 import { SavedReportsScreen } from "@/features/reporting/saved/saved-reports-screen";
 import { Services, type SavedReportRecord } from "@/services";
-import { byMethod } from "@/services/modules/reporting/catalog/__tests__/catalog-fixtures";
 import {
+  byMethod,
+  outstandingAging,
+} from "@/services/modules/reporting/catalog/__tests__/catalog-fixtures";
+import {
+  oldAgingReport,
   PRINCIPAL_ROLE_ID,
   savedReport,
   SAVED_REPORT_ID,
 } from "@/services/modules/reporting/saved-reports/__tests__/saved-reports-fixtures";
 import { reportSchedule } from "@/services/modules/reporting/schedules/__tests__/schedules-fixtures";
 import { lastArg, mocked, numberedPage, pick, rowOf, urlParam } from "@/test-fixtures/list-screen";
-import { renderWithProviders } from "@/test-utils";
+import { refetchAll, renderWithClient, renderWithProviders } from "@/test-utils";
 import {
   asUser,
+  fetchReport,
   fetchReports,
   goBack,
   refusal,
@@ -106,6 +111,29 @@ describe("SavedReportsScreen", () => {
         shared_role_id: PRINCIPAL_ROLE_ID,
       });
     });
+  });
+
+  it("says a saved report's dates are fixed only while the report takes dates", async () => {
+    const old = oldAgingReport();
+    const period = { name: "custom", start_date: "2026-11-01", end_date: "2026-11-30" } as const;
+    fetchSavedReportPage.mockResolvedValue(
+      numberedPage([old, savedReport({ config: { filters: {}, period } })]),
+    );
+    fetchReport.mockImplementation((key) =>
+      Promise.resolve(key === old.report_key ? outstandingAging() : byMethod()),
+    );
+    const { queryClient } = renderWithClient(<SavedReportsScreen />);
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole("button", { name: `Edit ${NAME}` }));
+    expect(await screen.findByText(/This report has fixed dates/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+
+    await user.click(screen.getByRole("button", { name: `Edit ${old.name}` }));
+    await refetchAll(queryClient);
+    expect(fetchReport).toHaveBeenLastCalledWith(old.report_key);
+    expect(screen.getByRole("dialog", { name: "Edit saved report" })).toBeInTheDocument();
+    expect(screen.queryByText(/This report has fixed dates/)).not.toBeInTheDocument();
   });
 
   it("keeps the form and shows the reason when a name is taken", async () => {

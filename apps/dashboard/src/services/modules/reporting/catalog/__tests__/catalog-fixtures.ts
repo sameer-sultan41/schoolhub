@@ -81,6 +81,24 @@ export function gradeDistribution(overrides: Partial<ReportDefinition> = {}): Re
   };
 }
 
+/** `fees.outstanding-aging`: today's balances, so no period. */
+export function outstandingAging(): ReportDefinition {
+  return {
+    ...byMethod(),
+    key: "fees.outstanding-aging",
+    title: "Outstanding fees and aging",
+    description: "What each student owes today, by how many days it is past due.",
+    period: "none",
+    filters: [reportFilter("campus")],
+    columns: [
+      { key: "admission_number", kind: "text" },
+      { key: "total_outstanding", kind: "money" },
+    ],
+    chart: null,
+    compare_on: null,
+  };
+}
+
 /** `attendance.defaulters` with a member type beside its threshold, so one form has every kind of
  * input a report can ask for. */
 export function everyFilter(): ReportDefinition {

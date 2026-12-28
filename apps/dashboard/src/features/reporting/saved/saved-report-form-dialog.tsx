@@ -8,6 +8,7 @@ import { toast } from "sonner";
 
 import { FormDialogLayout } from "@/components/form-dialog-layout";
 import { FormTextField } from "@/components/form-text-field";
+import { useHasFixedDates } from "@/features/reporting/shared/use-has-fixed-dates";
 import { useFormDialogSubmit } from "@/hooks/use-form-dialog-submit";
 import { useInvalidateModule } from "@/hooks/use-invalidate-module";
 import { useOpenerFocus } from "@/hooks/use-opener-focus";
@@ -58,6 +59,10 @@ export function SavedReportFormDialog({ report, record, onClose }: SavedReportFo
   const tCommon = useTranslations("common");
   const invalidate = useInvalidateModule(SAVED_REPORTING_QUERY_MODULE);
   const restoreFocus = useOpenerFocus();
+  const hasFixedDates = useHasFixedDates(
+    record ? record.report_key : report.key,
+    record ? record.config : report.config,
+  );
 
   const schema = useMemo(
     () =>
@@ -100,7 +105,6 @@ export function SavedReportFormDialog({ report, record, onClose }: SavedReportFo
     close: onClose,
     fallbackMessage: tCommon("submitFailed"),
   });
-  const config = record ? record.config : report.config;
 
   return (
     <FormDialogLayout
@@ -109,7 +113,7 @@ export function SavedReportFormDialog({ report, record, onClose }: SavedReportFo
         if (!open) onClose();
       }}
       title={t(record ? "form.editTitle" : "form.createTitle")}
-      description={config.period?.name === "custom" ? t("form.fixedDates") : undefined}
+      description={hasFixedDates ? t("form.fixedDates") : undefined}
       form={form}
       onSubmit={handleSubmit}
       formError={formError}
