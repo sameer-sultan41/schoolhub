@@ -67,6 +67,18 @@ describe("PortalAttendance", () => {
     expect(screen.queryByText(/Attendance this month/)).not.toBeInTheDocument();
   });
 
+  it("fills each marked day with its status colour, and the legend with the same one", async () => {
+    renderWithProviders(<PortalAttendance />);
+
+    expect(await screen.findByRole("gridcell", { name: /November 2nd/ })).toHaveClass("bg-success");
+    expect(screen.getByRole("gridcell", { name: /November 3rd/ })).toHaveClass("bg-destructive");
+    expect(screen.getByRole("gridcell", { name: /November 4th/ })).toHaveClass("bg-warning");
+    expect(screen.getByRole("gridcell", { name: /November 5th/ }).className).not.toMatch(/\bbg-/);
+
+    const legend = within(screen.getByRole("list", { name: "Attendance statuses" }));
+    expect(legend.getByText("Absent").querySelector("span")).toHaveClass("bg-destructive");
+  });
+
   it("says so when the month has no attendance", async () => {
     mockFetchPage.mockResolvedValue({ items: [] });
 
