@@ -1416,8 +1416,13 @@ element, an output that is mocked, an empty list. Then assert the exact value.
 
 ### L306. A report that counts passes uses the rule that decides them
 
-- **Mistake.** `reports.subject_performance` had its own SQL for a pass and compared only the theory, while `processing.compute` also fails a student on the practical, so the report's pass rate was higher than the results (late-modules audit, m14).
-- **Check.** Before a query decides an outcome (passed, overdue, unpaid), find the code that decides it for real. Put the SQL form beside that rule and test both on the same rows, a null and each optional field included.
+- **Mistake.** `reports.subject_performance` had its own SQL for a pass and compared only the theory, while `processing.compute` also fails a student on the practical, so the report's pass rate was higher than the results (late-modules audit, m14). The first fix shared the pass rule but not which rows count, so drafts were still in (caught in review).
+- **Check.** Before a query decides an outcome (passed, overdue, unpaid), find the code that decides it for real. Put the SQL form beside that rule and test both on the same rows, a null and each optional field included. Share the filter on which rows count too.
+
+### L307. "Can still use it" and "may be told" both start with opening the page
+
+- **Mistake.** An overseer could delete a schedule only when its owner had lost the export keys, and its notices went to any active owner. Someone who had lost the schedule keys, or was only a guardian now, kept the schedule locked and got notices whose link opens nothing (late-modules audit, m16 and m17, caught in review).
+- **Check.** For a rule about whether a person can still use a record, read the viewset: the key `get_queryset` needs, then the key of each action. Send a notice only to people who hold the key of the page it links to. Grant tests the full set of keys, never the one under test alone.
 
 ## 4. Adding a lesson
 
