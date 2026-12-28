@@ -1,19 +1,34 @@
 import { screen } from "@testing-library/react";
-import { renderWithProviders } from "@/test-utils";
+import { buildUser, renderWithProviders } from "@/test-utils";
 import { Services } from "@/services";
 import { Highlights } from "../highlights";
 
 jest.mock("@/services", () => ({
-  Services: { dashboard: { fetchDashboardOverview: jest.fn() } },
+  Services: {
+    auth: { fetchCurrentUser: jest.fn() },
+    dashboard: { fetchDashboardOverview: jest.fn() },
+  },
 }));
 
 const mockFetchDashboardOverview = Services.dashboard.fetchDashboardOverview as jest.MockedFunction<
   typeof Services.dashboard.fetchDashboardOverview
 >;
 
+const mockFetchCurrentUser = jest.mocked(Services.auth.fetchCurrentUser);
+
+const OVERVIEW = {
+  students: 1280,
+  staff: 97,
+  classes: 12,
+  sections: 34,
+  subjects: 8,
+  campuses: 3,
+};
+
 describe("Highlights", () => {
   beforeEach(() => {
     mockFetchDashboardOverview.mockReset();
+    mockFetchCurrentUser.mockReset().mockResolvedValue(buildUser(["students.student.view"]));
   });
 
   it("shows a skeleton while the overview is in flight", () => {
@@ -24,14 +39,7 @@ describe("Highlights", () => {
   });
 
   it("shows the enrolled-students headline and caps the row list at `limit`", async () => {
-    mockFetchDashboardOverview.mockResolvedValue({
-      students: 1280,
-      staff: 97,
-      classes: 12,
-      sections: 34,
-      subjects: 8,
-      campuses: 3,
-    });
+    mockFetchDashboardOverview.mockResolvedValue(OVERVIEW);
 
     renderWithProviders(<Highlights limit={2} />);
 
@@ -69,6 +77,16 @@ describe("Highlights", () => {
 
     expect(await screen.findByText("overview unreachable")).toBeInTheDocument();
     expect(screen.getByText("Reference Overview")).toBeInTheDocument();
+    expect(screen.queryByText("Enrolled students")).not.toBeInTheDocument();
+  });
+
+  it("leaves the student count out for a viewer who may not read students", async () => {
+    mockFetchCurrentUser.mockResolvedValue(buildUser([]));
+    mockFetchDashboardOverview.mockResolvedValue({ ...OVERVIEW, students: null });
+
+    renderWithProviders(<Highlights limit={3} />);
+
+    expect(await screen.findByText("97")).toBeInTheDocument();
     expect(screen.queryByText("Enrolled students")).not.toBeInTheDocument();
   });
 });

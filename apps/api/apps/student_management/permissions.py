@@ -23,11 +23,10 @@ here — see the code comments at their call sites in later PRs, which reuse
 
 from core.rbac.registry import registry
 
-# "All staff" in the §4 table means every default tenant role except the
-# restricted principals (student, guardian), which can never hold a staff
-# permission key (auth-and-rbac.md §6 rule 4) — mirrors school_organization's
-# ALL_STAFF exactly.
-ALL_STAFF = (
+# Not every staff role: `transport_staff` and `store_keeper` need no student record, and no record
+# scope would narrow them to one that fits their work (ADR-0074). `guardian` and `student` hold the
+# key at scope `own`: their own children, or themselves.
+STUDENT_VIEWERS = (
     "school_owner",
     "school_admin",
     "principal",
@@ -42,16 +41,10 @@ ALL_STAFF = (
     "exam_staff",
     "librarian",
     "transport_manager",
-    "transport_staff",
-    "store_keeper",
     "it_admin",
+    "guardian",
+    "student",
 )
-
-# students.student.view is the one key in this module restricted principals
-# *do* hold — scoped to `own` (guardian -> own children, student -> self). This
-# does not conflict with the "never a staff key" rule: the scope narrowing is
-# what keeps it safe, not the absence of the grant.
-STUDENT_VIEWERS = (*ALL_STAFF, "guardian", "student")
 
 OWNER_ADMIN = ("school_owner", "school_admin")
 RECORD_MANAGERS = ("school_admin", "admission_staff")

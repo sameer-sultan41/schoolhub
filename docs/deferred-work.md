@@ -1042,14 +1042,13 @@ either this file or `project-status.md`.
     and hiding portal users from staff screens is parent-portal's decision. A staff-only view key
     for the reports (or a staff gate on the section) is the fix if it should not wait for it.
 - **The examinations dashboard's PR D (results, report cards, reports) left these out:**
-  - **Most Reports viewers cannot run the per-exam reports.** `exams.result.view`, which opens the
-    Reports section, is granted to every staff role, but picking an exam reads `GET /exams`
-    (`exams.exam.view`, held only by the exam roles: `exam_staff`, `school_admin`, `principal`,
-    `vice_principal`, `teacher`, `class_teacher`). The screen therefore offers a viewer without
+  - **A viewer without `exams.exam.view` cannot run the per-exam reports.** `exams.result.view` opens
+    the Reports section, but picking an exam reads `GET /exams` (`exams.exam.view`). Since ADR-0074
+    no default role holds only the first, so this affects a school's own roles. The screen therefore offers a viewer without
     `exams.exam.view` question-bank usage alone, with a note, though `ExamReportView` would serve
     them the other five (L55). An exam-name source readable with `exams.result.view` (a slim
     `/exams` options read keyed on either key, or exam names in a results-side endpoint) would
-    open those reports to the `school_owner`, `accountant` and the other result-viewing roles.
+    open those reports to such a role.
     The report catalog already does this with its own `exam` choices (reporting-analytics.md §20);
     the exams screen still needs it.
   - **The Reports section's exam picker lists the newest 100 exams.** It reads one page of
