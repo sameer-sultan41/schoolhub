@@ -1409,6 +1409,10 @@ element, an output that is mocked, an empty list. Then assert the exact value.
 - **Mistake.** A plan ran the secret scan before Prettier in one job. gitleaks-action writes `results.sarif` into the workspace, which Prettier would have failed on for every PR (hygiene one-job plan, caught in review).
 - **Check.** Before turning jobs into steps, list what each one writes to the workspace, and run the writers after the steps that scan it, or point them at `$RUNNER_TEMP`.
 
+### L292. Wait for a menu to finish opening before clicking inside it
+
+- **Mistake.** `openInGroup` clicked a sidebar link 60 ms after opening its group. Playwright scrolled the half-open group to reach the link, the group kept growing, and the link moved 36 px between mouse-down and mouse-up, so nothing opened (e2e-live run 52184095228). Four earlier runs passed by luck.
+- **Check.** When a page object opens an animated container and then clicks inside it, wait for the container's `getAnimations()` to finish first. To diagnose a click that did nothing, compare scroll positions in the trace's `input@` and `after@` snapshots.
 
 ## 4. Adding a lesson
 

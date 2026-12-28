@@ -102,7 +102,9 @@ Playwright's `webServer` tries to serve the apps on the ports compose already bo
 Compose sends every email to Mailpit, where `invitationLink(email)`
 (`src/lib/live-mail.ts`) reads the link a person was sent. `E2E_MAILPIT_URL` moves it from
 `http://localhost:8025`. `pilot-school-journey.spec.ts` keeps a trace when it fails, and that
-trace holds the invitation links and the random passwords of that throwaway stack.
+trace holds the invitation links and random passwords of that throwaway stack, and the platform
+operator's password (`E2E_LIVE_ADMIN_PASSWORD`). Never set that variable to a password used
+anywhere else: the repository is public, and so are its artifacts.
 
 #### Guide pictures
 

@@ -1,6 +1,7 @@
 import { uniqueTag } from "@/data/live-factories";
 import { env } from "@/env";
 import { today } from "@/lib/live-attendance-register";
+import { studentsCsv, type ImportRow } from "@/lib/live-student-import";
 
 /**
  * The pilot journey's school and people. All invented: `.example` addresses can never be real,
@@ -69,26 +70,10 @@ export interface PilotSchool {
   today: string;
 }
 
-/** A plainly invented number, different per person. */
+/** A number nobody can own (no network starts with 0000), different per person. */
 export function phone(index: number): string {
-  return `0300 000000${String(index)}`;
+  return `0000 000000${String(index)}`;
 }
-
-const IMPORT_COLUMNS = [
-  "first_name",
-  "last_name",
-  "date_of_birth",
-  "gender",
-  "campus_code",
-  "admission_date",
-  "class",
-  "section",
-  "guardian_relationship",
-  "guardian_first_name",
-  "guardian_last_name",
-  "guardian_phone",
-  "guardian_email",
-] as const;
 
 /** The session holding `date`: from the 1st of its month, so any run date is inside it. */
 function sessionAround(date: string): PilotSchool["session"] {
@@ -144,22 +129,21 @@ export function pilotSchool(): PilotSchool {
     index: number,
     born: string,
     gender: string,
-  ) =>
-    [
-      firstName,
-      lastName,
-      born,
-      gender,
-      campus.code,
-      session.start,
-      schoolClass.name,
-      schoolClass.section,
-      "father",
-      guardian.firstName,
-      guardian.lastName,
-      phone(index),
-      guardian.email,
-    ].join(",");
+  ): ImportRow => ({
+    first_name: firstName,
+    last_name: lastName,
+    date_of_birth: born,
+    gender,
+    campus_code: campus.code,
+    admission_date: session.start,
+    class: schoolClass.name,
+    section: schoolClass.section,
+    guardian_relationship: "father",
+    guardian_first_name: guardian.firstName,
+    guardian_last_name: guardian.lastName,
+    guardian_phone: phone(index),
+    guardian_email: guardian.email,
+  });
   return {
     name: `Greenfield Model School${tag && ` ${tag}`}`,
     slug,
@@ -181,18 +165,11 @@ export function pilotSchool(): PilotSchool {
     monthlyFee: 1500,
     exam: "Midterm exam",
     students,
-    importFile: {
-      name: "students.csv",
-      mimeType: "text/csv",
-      buffer: Buffer.from(
-        [
-          IMPORT_COLUMNS.join(","),
-          row(students.child, 1, "2015-02-14", "female"),
-          row(students.classmate, 2, "2015-07-09", "male"),
-          row(students.elsewhere, 3, "2014-11-21", "female"),
-        ].join("\n"),
-      ),
-    },
+    importFile: studentsCsv([
+      row(students.child, 1, "2015-02-14", "female"),
+      row(students.classmate, 2, "2015-07-09", "male"),
+      row(students.elsewhere, 3, "2014-11-21", "female"),
+    ]),
     today: date,
   };
 }

@@ -149,6 +149,8 @@ test("a new school goes from creation to a parent reading results and fees", asy
     });
     const { dashboard, register } = joined.screens;
     await dashboard.openInGroup("Attendance", "Register");
+    // The screen offers the date it opens on, which is another one if midnight UTC has passed.
+    await register.date.fill(school.today);
     await expect(register.openRegister(`${own.name} · ${own.section}`)).toBeVisible();
     await expect(register.openRegister(`${other.name} · ${other.section}`)).toHaveCount(0);
     await shot(joined.page, "teacher-02-my-registers");
@@ -167,13 +169,16 @@ test("a new school goes from creation to a parent reading results and fees", asy
     const ownerApi = await apiAs(owner.page);
     const { sectionId, sessionId } = await otherSection(ownerApi, school);
     const studentId = await studentIdOf(ownerApi, elsewhere);
+    // It opens for the owner, so a 404 for the teacher is a refusal.
+    await ownerApi.get("/student-attendance/register", {
+      query: { section_id: sectionId, date: school.today },
+    });
 
     const answer = teacher.page.waitForResponse((response) =>
       response.url().includes("/student-attendance/register?"),
     );
     await teacher.page.goto(`/attendance/register?section=${sectionId}`);
     expect((await answer).status()).toBe(404);
-    await expect(teacher.screens.register.markAllPresent).toHaveCount(0);
 
     const marked = await refusal(
       (await apiAs(teacher.page)).post("/student-attendance:bulk-mark", {

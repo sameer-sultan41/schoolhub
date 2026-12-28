@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { Page } from "@playwright/test";
 import { ApiClient } from "@schoolhub/api-client";
 import { env } from "@/env";
@@ -8,6 +9,13 @@ const PHONE = { width: 390, height: 844 } as const;
 
 /** Staff work at a desk; parents read the portal on a phone. */
 export const VIEWPORTS = { desktop: DESKTOP, phone: PHONE } as const;
+
+/** Starts every generated password, so a guide picture showing one can be refused. */
+export const PASSWORD_MARK = "pilot-password-";
+
+export function newPassword(): string {
+  return `${PASSWORD_MARK}${randomUUID()}`;
+}
 
 /** Someone who accepted their invitation and is signed in, in a browser context of their own. */
 export interface SignedInPerson {

@@ -49,7 +49,15 @@ export class DashboardPage extends BasePage {
   async openInGroup(group: string, name: string): Promise<void> {
     await this.navGroup(group).waitFor();
     const link = this.nav.getByRole("link", { name, exact: true });
-    if (!(await link.isVisible())) await this.navGroup(group).click();
+    if (!(await link.isVisible())) {
+      await this.navGroup(group).click();
+      // A click on a group still sliding open can miss: its links move under the pointer.
+      await this.nav
+        .getByRole("region", { name: group, exact: true })
+        .evaluate((region) =>
+          Promise.allSettled(region.getAnimations().map((animation) => animation.finished)),
+        );
+    }
     await link.click();
   }
 

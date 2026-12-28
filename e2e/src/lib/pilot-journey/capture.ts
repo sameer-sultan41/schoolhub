@@ -1,12 +1,38 @@
 import type { Page } from "@playwright/test";
 import { LOCALE_COOKIE_NAME } from "@/constants";
 import { env } from "@/env";
+import { PASSWORD_MARK } from "./people";
 
 /** Under `e2e/`, where Playwright runs; gitignored, and uploaded by a capture run. */
 const SHOTS_DIR = "guide-shots";
 
 /** What may never be in a published picture, wherever it appears on the page. */
-const INVITATION_FRAGMENT = "/accept-invite#";
+const SECRETS = ["/accept-invite#", PASSWORD_MARK];
+
+/** Toasts belong to the step before, and stay in the language they were raised in. */
+const HIDE_TOASTS = "[data-sonner-toaster] { visibility: hidden !important; }";
+
+/** The page's text and what its fields show; a password field shows only dots. */
+async function readableText(page: Page): Promise<string> {
+  const fields = await page
+    .locator("input:not([type=password]), textarea")
+    .evaluateAll((found) =>
+      found.map((field) => (field as HTMLInputElement | HTMLTextAreaElement).value),
+    );
+  return [await page.locator("body").innerText(), ...fields].join("\n");
+}
+
+async function save(page: Page, locale: "en" | "ur", name: string): Promise<void> {
+  const text = await readableText(page);
+  if (SECRETS.some((secret) => text.includes(secret))) {
+    throw new Error(`guide picture ${name} would show an invitation link or a password`);
+  }
+  await page.screenshot({
+    path: `${SHOTS_DIR}/${locale}/${name}.png`,
+    animations: "disabled",
+    style: HIDE_TOASTS,
+  });
+}
 
 /**
  * Re-renders the page in `locale`, as the account menu's switch does (`use-select-locale.ts`:
@@ -30,11 +56,8 @@ async function showIn(page: Page, locale: "en" | "ur"): Promise<void> {
  */
 export async function shot(page: Page, name: string): Promise<void> {
   if (!env.CAPTURE_GUIDE) return;
-  if ((await page.locator("body").innerText()).includes(INVITATION_FRAGMENT)) {
-    throw new Error(`guide picture ${name} would show an invitation link`);
-  }
-  await page.screenshot({ path: `${SHOTS_DIR}/en/${name}.png`, animations: "disabled" });
+  await save(page, "en", name);
   await showIn(page, "ur");
-  await page.screenshot({ path: `${SHOTS_DIR}/ur/${name}.png`, animations: "disabled" });
+  await save(page, "ur", name);
   await showIn(page, "en");
 }

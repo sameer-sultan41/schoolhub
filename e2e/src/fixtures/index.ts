@@ -7,7 +7,12 @@ import { buildUser } from "@/data/factories";
 import { dashboardTenantOrigin, env } from "@/env";
 import { createLiveSession } from "@/lib/live-api";
 import { deleteSavedReport } from "@/lib/live-reporting";
-import { VIEWPORTS, type JoinOptions, type SignedInPerson } from "@/lib/pilot-journey/people";
+import {
+  newPassword,
+  VIEWPORTS,
+  type JoinOptions,
+  type SignedInPerson,
+} from "@/lib/pilot-journey/people";
 import type { PilotPerson, PilotSchool } from "@/lib/pilot-journey/school";
 import { pilotScreens } from "@/lib/pilot-journey/screens";
 import { E2E_OTHER_ADMIN_EMAIL } from "@/lib/seed-constants";
@@ -899,7 +904,7 @@ export const test = base.extend<E2EOptions & E2EFixtures, E2EWorkerFixtures>({
 
       const page = await context.newPage();
       const acceptInvite = new AcceptInvitePage(page);
-      const password = randomUUID();
+      const password = newPassword();
       await page.goto(link);
       await acceptInvite.newPassword.waitFor();
       await onInvitation?.(page);

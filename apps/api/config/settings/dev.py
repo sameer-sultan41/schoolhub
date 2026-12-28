@@ -2,8 +2,10 @@
 
 import re
 
+from django.core.exceptions import ImproperlyConfigured
+
 from config.settings.base import *
-from config.settings.base import PLATFORM_DOMAIN, THROTTLE_RATES, env
+from config.settings.base import EMAIL_BACKEND, PLATFORM_DOMAIN, THROTTLE_RATES, env
 
 DEBUG = True
 
@@ -50,6 +52,12 @@ API_PUBLIC_URL = env("API_PUBLIC_URL", default="http://api.localhost:8000")
 EMAIL_HOST = env("EMAIL_HOST", default="localhost")
 EMAIL_PORT = env.int("EMAIL_PORT", default=1025)
 EMAIL_USE_TLS = env.bool("EMAIL_USE_TLS", default=False)
+if EMAIL_BACKEND.endswith("smtp.EmailBackend") and EMAIL_HOST not in {
+    "mailpit",
+    "localhost",
+    "127.0.0.1",
+}:
+    raise ImproperlyConfigured("Development may only send email to a local Mailpit.")
 
 # Login/refresh use `credentials: "include"` (auth.ts) to carry the refresh cookie, and
 # browsers reject a credentialed request against `Access-Control-Allow-Origin: *` — the
