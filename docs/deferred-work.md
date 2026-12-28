@@ -2339,9 +2339,13 @@ ${guardian.last_name}` `` in `student-guardians-tab.tsx:237` (and the identical
   up to 72 hours, and a bulk send skips it. `sent_at` is empty on such a row, so a sweep could mark
   it not delivered. A single resend works today.
 
-- **Bulk portal invitations have no screen yet.** The API lists guardians for review and invites
-  the chosen ones (`/guardian-invitations`, ADR-0073), but until the dashboard screen ships staff
-  still invite each guardian from their profile.
+- **Bulk portal invitations: what is left out** (ADR-0073).
+  - **Students are still invited one at a time.** A student has no email on file, so a bulk send
+    first needs somewhere to keep and check one.
+  - **A parent with no email can only be counted.** Reaching them needs SMS invitations.
+  - **A link works for 72 hours.** A school that invites before a holiday has to send again.
+  - **No test opens an emailed link.** The live journey stops at "invited"; it can go on to accept
+    one once the live lane can read Mailpit.
 
 - **A person with one name cannot be imported or registered.** `first_name` and `last_name` are both
   required for students and guardians. Allowing one name touches every screen and document that

@@ -46,7 +46,7 @@ Permissions follow the RBAC model in [`auth-and-rbac.md`](../02-architecture/aut
 | `students.withdrawal.approve` | Approve withdrawal after clearance checks | `principal`, `school_owner` |
 | `students.document.view` / `.create` / `.verify` / `.delete` | Manage & verify student documents | `school_admin`, `admission_staff`; view & verify also `principal` (dev/e2e-seeded tenants only — see docs/deferred-work.md) |
 | `students.guardian.view` / `.create` / `.update` | Manage guardians & links | `school_admin`, `admission_staff`; `reception`, `principal` (view) |
-| `students.portal-account.invite` | Invite a guardian or student to the portal by email, or resend the invitation | `school_admin`, `principal` |
+| `students.portal-account.invite` | Invite a guardian or student to the portal by email, or resend the invitation; also review the guardians and invite the chosen ones at once | `school_admin`, `principal` |
 | `students.id-card.generate` | Generate student ID cards (single/batch) | `school_admin`, `it_admin` |
 
 ## 5. Main Features
@@ -132,7 +132,7 @@ Transfers follow the same shape (`requested → approved/rejected → completed`
 - **Students:** a row whose student is already at the school is skipped (same admission number, name and birth date; or, without a number, same name and birth date), so importing a file again adds nobody. A student at a campus the importer cannot reach gets one message whatever number the row has.
 - **Admission numbers:** a typed number is kept, and automatic numbers continue after it. A number typed anywhere in the file is never given to another row. A filler such as `N/A` or `0` is refused.
 - **Class and section:** the student joins the chosen academic year (default: the current one, or the only open one) on the admission date, or on the year's first day if that is later. A full or unknown section refuses the row; the import never creates sections or overrides capacity.
-- **Invitations:** none are sent. Guardians are invited one at a time after review (§7).
+- **Invitations:** none are sent. The finished import links to the screen where parents are checked and invited (§20, bulk portal invitations).
 - **Limits:** 5 MB and 5,000 rows a file. The plan limit leaves out rows with a bad cell, students already at the school and repeats within the file.
 - **Headings:** an unknown heading is a note on row 1, and its column is ignored.
 
@@ -422,6 +422,29 @@ Guardians tab, which needs `students.guardian.view`; `principal` holds that key 
 so principals see the Guardians tab and the guardian invite button. The 409 codes are mapped by string
 (they are not in `API_ERROR_CODES`, the `audience_changed` precedent). Mocked Playwright coverage
 is `e2e/tests/dashboard/account-invitations.spec.ts`; what was left out is in `deferred-work.md`.
+
+**Bulk portal invitations (as shipped).** `/students/invitations`
+([ADR-0073](../decisions/0073-bulk-portal-invitations.md)) lists every guardian in one of six tabs:
+ready to invite, to send again, needs a fix, invited, active, access ended. Holders of
+`students.portal-account.invite` reach it from the **Parent invitations** button on `/students`, or
+from a finished student import.
+
+- **Nothing is sent without a person choosing it.** Only guardians who can be invited have a
+  checkbox. The ticks last across pages, and **Select all** takes everyone the filters match, up to
+  5,000. Changing a filter clears them.
+- **What is sent is what was checked.** Each tick keeps the row's `version`. A guardian who was
+  edited, or whose row changed on a reload, loses the tick. One who changes later than that is
+  skipped by the job and reported.
+- **The confirmation** says that each parent will see their children's records, and how many of them
+  also have a child the sender cannot open (`has_other_children` in `/selection`).
+- **Fixing a row:** **Edit** opens the guardian's own form, for holders of
+  `students.guardian.update`. A principal does not hold it, so the row says to ask a school admin.
+  A guardian whose child has no portal access links to the child instead.
+- **The result** counts the invited and gives a reason for each group left out. It survives a
+  reload in the same tab. A job unfinished after an hour is shown as stopped and can be dismissed.
+
+Mocked Playwright coverage is `e2e/tests/dashboard/guardian-invitations.spec.ts`. The live journey
+is `e2e/tests/live/portal-invitations-journey.spec.ts`.
 
 **Guardian create has one write path.** `guardians/services.py`'s `create_guardian` writes
 every new guardian: the routed `GuardianViewSet.perform_create` (`views.py`) calls it after the
