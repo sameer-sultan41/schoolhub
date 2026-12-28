@@ -27,29 +27,14 @@
       "count": 3
     }
   },
-  "src/app/(app)/shell/header.tsx": {
-    "@next/next/no-img-element": {
-      "count": 1
-    }
-  },
   "src/app/(app)/shell/partials/topbar/user-dropdown-menu.tsx": {
     "@next/next/no-img-element": {
       "count": 2
     }
   },
-  "src/app/(app)/shell/sidebar-header.tsx": {
-    "@next/next/no-img-element": {
-      "count": 4
-    }
-  },
   "src/app/(app)/shell/sidebar-menu.tsx": {
     "react/jsx-no-literals": {
       "count": 2
-    }
-  },
-  "src/app/(auth)/layout.tsx": {
-    "@next/next/no-img-element": {
-      "count": 1
     }
   },
   "src/features/staff/exit-staff-dialog.tsx": {
