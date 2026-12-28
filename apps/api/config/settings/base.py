@@ -1128,8 +1128,8 @@ MFA_CHALLENGE_MAX_ATTEMPTS = env.int("MFA_CHALLENGE_MAX_ATTEMPTS", default=5)
 # success resets the count.
 MFA_MAX_FAILED_ATTEMPTS = env.int("MFA_MAX_FAILED_ATTEMPTS", default=10)
 MFA_LOCKOUT_SECONDS = env.int("MFA_LOCKOUT_SECONDS", default=900)
-# Consecutive failures from which the factor stays locked until an operator runs
-# `create_platform_admin --unlock-mfa`. NIST SP 800-63B §5.2.2 allows at most 100.
+# Consecutive failures from which the factor stays locked until a reset or an unlock
+# (`create_platform_admin`, `reset_school_user_mfa`). NIST SP 800-63B §5.2.2 allows at most 100.
 MFA_PERMANENT_LOCKOUT_ATTEMPTS = env.int("MFA_PERMANENT_LOCKOUT_ATTEMPTS", default=100)
 
 # Whether `seed_e2e_data` may run. It creates accounts with public credentials (a console

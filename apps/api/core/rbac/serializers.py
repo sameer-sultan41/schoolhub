@@ -262,10 +262,9 @@ class MfaChallengeResponseSerializer(serializers.Serializer):
 _TOTP_CODE = r"^\d{6}$"
 
 
-class MfaVerifySerializer(TokenDeliverySerializer):
-    """The challenge and one factor: ``code`` or ``recovery_code``."""
+class SecondFactorSerializer(serializers.Serializer):
+    """One factor: ``code`` or ``recovery_code``."""
 
-    mfa_token = serializers.CharField()
     code = serializers.RegexField(_TOTP_CODE, required=False)
     recovery_code = serializers.CharField(required=False, max_length=64)
 
@@ -275,6 +274,15 @@ class MfaVerifySerializer(TokenDeliverySerializer):
         return attrs
 
 
+class MfaVerifySerializer(SecondFactorSerializer, TokenDeliverySerializer):
+    """The challenge and one factor."""
+
+    mfa_token = serializers.CharField()
+
+
+IDENTITY_CHECK_FAILED = "Current password is incorrect."
+
+
 class CurrentPasswordSerializer(serializers.Serializer):
     """The caller proves they are the account's owner, not only the holder of its token."""
 
@@ -282,8 +290,12 @@ class CurrentPasswordSerializer(serializers.Serializer):
 
     def validate_current_password(self, value: str) -> str:
         if not self.context["request"].user.check_password(value):
-            raise serializers.ValidationError("Current password is incorrect.")
+            raise serializers.ValidationError(IDENTITY_CHECK_FAILED)
         return value
+
+
+class MfaDisableSerializer(SecondFactorSerializer, CurrentPasswordSerializer):
+    """The caller's password and one factor. A wrong password is refused before any code counts."""
 
 
 class MfaEnrollResponseSerializer(serializers.Serializer):

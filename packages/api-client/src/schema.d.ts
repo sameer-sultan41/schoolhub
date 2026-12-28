@@ -2029,6 +2029,7 @@ export interface paths {
          *     Returns ten single-use recovery codes, shown this once, and a fresh token pair whose
          *     ``amr`` carries ``"otp"``, so the console opens without signing in again. Its refresh token
          *     only ever goes in the cookie, so a page script can never read the 30-day token (ADR-0065).
+         *     Every other session ends, so one opened with a stolen password does not outlive this.
          */
         post: operations["auth_mfa:confirm_create"];
         delete?: never;
@@ -2047,12 +2048,13 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * @description ``POST /auth/mfa:disable``: refused for every platform user (SEC-06).
+         * @description ``POST /auth/mfa:disable``: a school user turns their own second factor off.
          *
-         *     The console requires a second factor, so a platform account never turns it off; an operator
-         *     who lost their authenticator and recovery codes is reset out of band with
-         *     ``create_platform_admin --reset-mfa``. Tenant principals get 404 until tenant MFA ships
-         *     (docs/deferred-work.md), which is when this route gains a path that succeeds.
+         *     Asks for the password and a code or recovery code, the password first: a stolen session must
+         *     not be able to use up the attempts and lock the owner out at sign-in. Open to any school user
+         *     whose factor is on, a login that is also a guardian's included, or it could never turn off
+         *     what it turned on. A platform user is refused 403 whatever the body (SEC-06): the console
+         *     requires a second factor, and ``create_platform_admin --reset-mfa`` resets it.
          */
         post: operations["auth_mfa:disable_create"];
         delete?: never;
@@ -2076,11 +2078,11 @@ export interface paths {
          *     Asks for the current password (400 on ``current_password``): ``:confirm`` answers with a
          *     30-day session, which an access token alone must not be enough to get.
          *
-         *     Platform users only in v1 (a tenant principal gets 404). Refused 409
-         *     ``mfa_already_enabled`` once MFA is on, so a password-only token can never replace an
-         *     enrolled factor (ruling A2); an operator who lost theirs is reset with
-         *     ``create_platform_admin --reset-mfa``. Refused 403 ``impersonation_forbidden`` under
-         *     impersonation (ADR-0037).
+         *     For a school's staff and platform users; a guardian or student gets 404 (ADR-0085). Refused
+         *     409 ``mfa_already_enabled`` once MFA is on, so a password-only token can never replace an
+         *     enrolled factor (ruling A2); whoever lost theirs is reset by a colleague
+         *     (``/staff/{id}:reset-mfa``) or, for an operator, with ``create_platform_admin --reset-mfa``.
+         *     Refused 403 ``impersonation_forbidden`` under impersonation (ADR-0037).
          */
         post: operations["auth_mfa:enroll_create"];
         delete?: never;
@@ -2107,7 +2109,7 @@ export interface paths {
          *     ``mfa_challenge_invalid`` and the client signs in again) and against the account
          *     (``MFA_MAX_FAILED_ATTEMPTS`` consecutive failures lock it: 429 ``mfa_locked``, for twice as
          *     long each time; ``MFA_PERMANENT_LOCKOUT_ATTEMPTS`` failures lock it until an operator runs
-         *     ``create_platform_admin --unlock-mfa``).
+         *     ``create_platform_admin --unlock-mfa`` or ``reset_school_user_mfa --unlock``).
          */
         post: operations["auth_mfa:verify_create"];
         delete?: never;
@@ -15368,6 +15370,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/staff/{id}:reset-mfa": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Turn off this staff member's two-factor sign-in and end their sessions
+         * @description Staff master records (module doc §5.1).
+         */
+        post: operations["staff_:reset_mfa_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/staff/{staff_pk}/documents": {
         parameters: {
             query?: never;
@@ -25005,18 +25027,24 @@ export interface components {
             user: components["schemas"]["User"];
             recovery_codes: string[];
         };
+        /** @description The caller's password and one factor. A wrong password is refused before any code counts. */
+        MfaDisable: {
+            code?: string;
+            recovery_code?: string;
+            current_password: string;
+        };
         /** @description Schema only: the new secret, shown once, and the URI an authenticator app scans. */
         MfaEnrollResponse: {
             secret: string;
             otpauth_uri: string;
         };
-        /** @description The challenge and one factor: ``code`` or ``recovery_code``. */
+        /** @description The challenge and one factor. */
         MfaVerify: {
+            code?: string;
+            recovery_code?: string;
             /** @description For clients that are not browsers: return the refresh token in the body as `refresh_token` and set no cookie. A browser omits it. */
             return_refresh_token?: boolean;
             mfa_token: string;
-            code?: string;
-            recovery_code?: string;
         };
         /**
          * @description * `in_person` - In person
@@ -32288,6 +32316,64 @@ export interface components {
          * @enum {string}
          */
         StaffDesignationChangedEventKindEnum: "designation_changed";
+        /** @description `GET /staff/{id}`: the record, plus what only the detail screen asks. */
+        StaffDetail: {
+            /** Format: uuid */
+            readonly id: string;
+            employee_number?: string;
+            /**
+             * Format: uuid
+             * @description users(id) — portal account; set only by :invite (ADR-0033).
+             */
+            readonly user_id: string | null;
+            first_name: string;
+            last_name: string;
+            gender?: components["schemas"]["GenderEnum"];
+            /** Format: date */
+            date_of_birth?: string | null;
+            /** Format: uuid */
+            photo_file_id?: string | null;
+            /** Format: uri */
+            readonly photo_url: string | null;
+            staff_type: components["schemas"]["StaffTypeEnum"];
+            /** Format: uuid */
+            campus_id: string;
+            readonly campus_name: string;
+            /** Format: uuid */
+            department_id?: string | null;
+            readonly department_name: string | null;
+            /** Format: uuid */
+            designation_id?: string | null;
+            readonly designation_name: string | null;
+            /** Format: uuid */
+            reports_to_staff_id?: string | null;
+            employment_type?: components["schemas"]["EmploymentTypeEnum"];
+            readonly employment_status: components["schemas"]["EmploymentStatusEnum"];
+            /** Format: date */
+            joining_date: string;
+            /** Format: date */
+            readonly exit_date: string | null;
+            readonly exit_reason: string | null;
+            email?: (string) | null;
+            /** @description The address the linked account signs in with, which does not follow `email`. Null with no account, or when sensitive_fields_visible is false. */
+            readonly login_email: string | null;
+            phone: string;
+            national_id?: string | null;
+            /** @description Opt-in website-published bio (§10). */
+            public_bio?: string | null;
+            /** @description Opt-in: list this person, with photo and bio, on the website. */
+            show_on_website?: boolean;
+            address?: unknown;
+            custom_fields?: unknown;
+            /** @description Whether national_id, date_of_birth, address and exit_reason are shown. When false they are null whatever is stored. */
+            readonly sensitive_fields_visible: boolean;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+            /** @description Two-factor sign-in is on for this person's login and the caller may reset it with :reset-mfa. False says no more than that. */
+            readonly can_reset_mfa: boolean;
+        };
         StaffDocument: {
             /** Format: uuid */
             readonly id: string;
@@ -37720,10 +37806,44 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MfaDisable"];
+                "application/x-www-form-urlencoded": components["schemas"]["MfaDisable"];
+                "multipart/form-data": components["schemas"]["MfaDisable"];
+            };
+        };
         responses: {
             /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description validation_error (a wrong password names current_password), or invalid_mfa_code */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A platform account, or the caller is impersonating (impersonation_forbidden) */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description mfa_not_enabled */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description mfa_locked, with Retry-After unless only a reset or an unlock lifts it, or too many requests */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -56518,7 +56638,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Staff"];
+                    "application/json": components["schemas"]["StaffDetail"];
                 };
             };
         };
@@ -56681,6 +56801,47 @@ export interface operations {
                 content?: never;
             };
             /** @description No email address, or an unknown role */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "staff_:reset_mfa_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The account holds a role the caller may not give, or the caller is impersonating (impersonation_forbidden) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description own_mfa_reset, mfa_not_enabled, email_in_use (a guardian's or student's login too), or the staff member has exited */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A staff member with no account yet */
             422: {
                 headers: {
                     [name: string]: unknown;

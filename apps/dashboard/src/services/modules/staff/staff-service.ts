@@ -184,13 +184,19 @@ export async function inviteStaff(
   id: string,
   idempotencyKey: string,
   roles: StaffRoleGrantInput[] = [],
-): Promise<StaffDetailRecord> {
-  const { data } = await apiClient.post<StaffDetailRecord>(
+): Promise<Omit<StaffDetailRecord, "can_reset_mfa">> {
+  const { data } = await apiClient.post<Omit<StaffDetailRecord, "can_reset_mfa">>(
     endpoints.dashboard.staffInvite(id),
     { roles },
     { idempotencyKey },
   );
   return data;
+}
+
+/** `POST /staff/{id}:reset-mfa` (ADR-0085): turns this person's second factor off and ends their
+ * sessions (204). */
+export async function resetStaffMfa(id: string): Promise<void> {
+  await apiClient.post(endpoints.dashboard.staffResetMfa(id));
 }
 
 /** `GET /staff/{id}` — the one full staff record, for the edit form's pre-fill. */

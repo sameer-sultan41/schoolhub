@@ -3767,6 +3767,7 @@ paths:
         Returns ten single-use recovery codes, shown this once, and a fresh token pair whose
         ``amr`` carries ``"otp"``, so the console opens without signing in again. Its refresh token
         only ever goes in the cookie, so a page script can never read the 30-day token (ADR-0065).
+        Every other session ends, so one opened with a stolen password does not outlive this.
       tags:
       - auth
       requestBody:
@@ -3794,19 +3795,42 @@ paths:
     post:
       operationId: auth_mfa:disable_create
       description: |-
-        ``POST /auth/mfa:disable``: refused for every platform user (SEC-06).
+        ``POST /auth/mfa:disable``: a school user turns their own second factor off.
 
-        The console requires a second factor, so a platform account never turns it off; an operator
-        who lost their authenticator and recovery codes is reset out of band with
-        ``create_platform_admin --reset-mfa``. Tenant principals get 404 until tenant MFA ships
-        (docs/deferred-work.md), which is when this route gains a path that succeeds.
+        Asks for the password and a code or recovery code, the password first: a stolen session must
+        not be able to use up the attempts and lock the owner out at sign-in. Open to any school user
+        whose factor is on, a login that is also a guardian's included, or it could never turn off
+        what it turned on. A platform user is refused 403 whatever the body (SEC-06): the console
+        requires a second factor, and ``create_platform_admin --reset-mfa`` resets it.
       tags:
       - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MfaDisable'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/MfaDisable'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/MfaDisable'
+        required: true
       security:
       - jwtAuth: []
       responses:
-        '403':
+        '204':
           description: No response body
+        '400':
+          description: validation_error (a wrong password names current_password),
+            or invalid_mfa_code
+        '403':
+          description: A platform account, or the caller is impersonating (impersonation_forbidden)
+        '409':
+          description: mfa_not_enabled
+        '429':
+          description: mfa_locked, with Retry-After unless only a reset or an unlock
+            lifts it, or too many requests
   /api/v1/auth/mfa:enroll:
     post:
       operationId: auth_mfa:enroll_create
@@ -3816,11 +3840,11 @@ paths:
         Asks for the current password (400 on ``current_password``): ``:confirm`` answers with a
         30-day session, which an access token alone must not be enough to get.
 
-        Platform users only in v1 (a tenant principal gets 404). Refused 409
-        ``mfa_already_enabled`` once MFA is on, so a password-only token can never replace an
-        enrolled factor (ruling A2); an operator who lost theirs is reset with
-        ``create_platform_admin --reset-mfa``. Refused 403 ``impersonation_forbidden`` under
-        impersonation (ADR-0037).
+        For a school's staff and platform users; a guardian or student gets 404 (ADR-0085). Refused
+        409 ``mfa_already_enabled`` once MFA is on, so a password-only token can never replace an
+        enrolled factor (ruling A2); whoever lost theirs is reset by a colleague
+        (``/staff/{id}:reset-mfa``) or, for an operator, with ``create_platform_admin --reset-mfa``.
+        Refused 403 ``impersonation_forbidden`` under impersonation (ADR-0037).
       tags:
       - auth
       requestBody:
@@ -3856,7 +3880,7 @@ paths:
         ``mfa_challenge_invalid`` and the client signs in again) and against the account
         (``MFA_MAX_FAILED_ATTEMPTS`` consecutive failures lock it: 429 ``mfa_locked``, for twice as
         long each time; ``MFA_PERMANENT_LOCKOUT_ATTEMPTS`` failures lock it until an operator runs
-        ``create_platform_admin --unlock-mfa``).
+        ``create_platform_admin --unlock-mfa`` or ``reset_school_user_mfa --unlock``).
       tags:
       - auth
       requestBody:
@@ -30587,7 +30611,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Staff'
+                $ref: '#/components/schemas/StaffDetail'
           description: ''
     patch:
       operationId: staff_partial_update
@@ -30781,6 +30805,33 @@ paths:
           description: email_in_use, already_active, or the staff member has exited
         '422':
           description: No email address, or an unknown role
+  /api/v1/staff/{id}:reset-mfa:
+    post:
+      operationId: staff_:reset_mfa_create
+      description: Staff master records (module doc §5.1).
+      summary: Turn off this staff member's two-factor sign-in and end their sessions
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - staff
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+        '403':
+          description: The account holds a role the caller may not give, or the caller
+            is impersonating (impersonation_forbidden)
+        '409':
+          description: own_mfa_reset, mfa_not_enabled, email_in_use (a guardian's
+            or student's login too), or the staff member has exited
+        '422':
+          description: A staff member with no account yet
   /api/v1/staff/{staff_pk}/documents:
     get:
       operationId: staff_documents_list
@@ -51123,6 +51174,22 @@ components:
       - expires_in
       - recovery_codes
       - user
+    MfaDisable:
+      type: object
+      description: The caller's password and one factor. A wrong password is refused
+        before any code counts.
+      properties:
+        code:
+          type: string
+          pattern: ^\d{6}$
+        recovery_code:
+          type: string
+          maxLength: 64
+        current_password:
+          type: string
+          writeOnly: true
+      required:
+      - current_password
     MfaEnrollResponse:
       type: object
       description: 'Schema only: the new secret, shown once, and the URI an authenticator
@@ -51137,8 +51204,14 @@ components:
       - secret
     MfaVerify:
       type: object
-      description: 'The challenge and one factor: ``code`` or ``recovery_code``.'
+      description: The challenge and one factor.
       properties:
+        code:
+          type: string
+          pattern: ^\d{6}$
+        recovery_code:
+          type: string
+          maxLength: 64
         return_refresh_token:
           type: boolean
           writeOnly: true
@@ -51146,12 +51219,6 @@ components:
             in the body as `refresh_token` and set no cookie. A browser omits it.'
         mfa_token:
           type: string
-        code:
-          type: string
-          pattern: ^\d{6}$
-        recovery_code:
-          type: string
-          maxLength: 64
       required:
       - mfa_token
     ModeEnum:
@@ -66885,6 +66952,162 @@ components:
       - designation_changed
       type: string
       description: '* `designation_changed` - designation_changed'
+    StaffDetail:
+      type: object
+      description: '`GET /staff/{id}`: the record, plus what only the detail screen
+        asks.'
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        employee_number:
+          type: string
+          maxLength: 32
+        user_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+          description: users(id) — portal account; set only by :invite (ADR-0033).
+        first_name:
+          type: string
+          maxLength: 100
+        last_name:
+          type: string
+          maxLength: 100
+        gender:
+          $ref: '#/components/schemas/GenderEnum'
+        date_of_birth:
+          type: string
+          format: date
+          nullable: true
+        photo_file_id:
+          type: string
+          format: uuid
+          nullable: true
+        photo_url:
+          type: string
+          format: uri
+          readOnly: true
+          nullable: true
+        staff_type:
+          $ref: '#/components/schemas/StaffTypeEnum'
+        campus_id:
+          type: string
+          format: uuid
+        campus_name:
+          type: string
+          readOnly: true
+        department_id:
+          type: string
+          format: uuid
+          nullable: true
+        department_name:
+          type: string
+          readOnly: true
+          nullable: true
+        designation_id:
+          type: string
+          format: uuid
+          nullable: true
+        designation_name:
+          type: string
+          readOnly: true
+          nullable: true
+        reports_to_staff_id:
+          type: string
+          format: uuid
+          nullable: true
+        employment_type:
+          $ref: '#/components/schemas/EmploymentTypeEnum'
+        employment_status:
+          allOf:
+          - $ref: '#/components/schemas/EmploymentStatusEnum'
+          readOnly: true
+        joining_date:
+          type: string
+          format: date
+        exit_date:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+        exit_reason:
+          type: string
+          readOnly: true
+          nullable: true
+        email:
+          nullable: true
+          oneOf:
+          - type: string
+            format: email
+            maxLength: 254
+          - type: string
+            maxLength: 0
+        login_email:
+          type: string
+          nullable: true
+          readOnly: true
+          description: The address the linked account signs in with, which does not
+            follow `email`. Null with no account, or when sensitive_fields_visible
+            is false.
+        phone:
+          type: string
+          maxLength: 32
+        national_id:
+          type: string
+          nullable: true
+          maxLength: 64
+        public_bio:
+          type: string
+          nullable: true
+          description: Opt-in website-published bio (§10).
+        show_on_website:
+          type: boolean
+          description: 'Opt-in: list this person, with photo and bio, on the website.'
+        address:
+          nullable: true
+        custom_fields: {}
+        sensitive_fields_visible:
+          type: boolean
+          readOnly: true
+          description: Whether national_id, date_of_birth, address and exit_reason
+            are shown. When false they are null whatever is stored.
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        can_reset_mfa:
+          type: boolean
+          readOnly: true
+          description: Two-factor sign-in is on for this person's login and the caller
+            may reset it with :reset-mfa. False says no more than that.
+      required:
+      - campus_id
+      - campus_name
+      - can_reset_mfa
+      - created_at
+      - department_name
+      - designation_name
+      - employment_status
+      - exit_date
+      - exit_reason
+      - first_name
+      - id
+      - joining_date
+      - last_name
+      - login_email
+      - phone
+      - photo_url
+      - sensitive_fields_visible
+      - staff_type
+      - updated_at
+      - user_id
     StaffDocument:
       type: object
       properties:

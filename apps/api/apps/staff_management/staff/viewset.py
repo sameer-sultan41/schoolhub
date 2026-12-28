@@ -5,8 +5,8 @@ endpoints (module doc §16).
 
 Thin by design: every rule that needs to look at more than the request body
 lives in `services/<action>.py` (`services/create.py`, `services/invite.py`,
-`services/exit.py`, `services/access.py`, `services/import_staff.py`,
-`services/export_staff.py`).
+`services/exit.py`, `services/access.py`, `services/reset_mfa.py`,
+`services/import_staff.py`, `services/export_staff.py`).
 See `apps.staff_management.views`' module docstring for why every staff
 endpoint layers `DenyRestrictedPrincipals` on top of the base tenant-scoped
 permission stack (`_StaffModuleViewSetMixin`, defined there and reused here)
@@ -33,6 +33,7 @@ from apps.staff_management.staff.privacy import SENSITIVE_FIELDS, with_sensitive
 from apps.staff_management.staff.serializers import (
     ExitRequestSerializer,
     InviteRequestSerializer,
+    StaffDetailSerializer,
     StaffImportRequestSerializer,
     StaffSerializer,
 )
@@ -44,6 +45,7 @@ from apps.staff_management.staff.services.exit import (
     lock_staff_for_delete,
 )
 from apps.staff_management.staff.services.invite import invite_staff
+from apps.staff_management.staff.services.reset_mfa import RESET_MFA_KEY, reset_staff_mfa
 from apps.staff_management.staff_roles.services import held_role_states
 from apps.staff_management.tasks import export_staff_task, import_staff_task
 from apps.staff_management.views import _StaffModuleViewSetMixin
@@ -54,6 +56,7 @@ from core.audit.services import record_audit, record_security_event
 from core.idempotency.services import replay_or_execute
 from core.imports.tabular import count_rows, read_import_file
 from core.jobs.services import create_job, enqueue_job
+from core.rbac.impersonation import RefuseImpersonation
 from core.rbac.models import User
 from core.rbac.permissions import own_or_wider_scope
 from core.tenancy.quotas import QUOTA_EXCEEDED_RESPONSE, assert_room
@@ -129,9 +132,19 @@ class StaffViewSet(_StaffModuleViewSetMixin, viewsets.ModelViewSet):
         "destroy": "staff.staff.delete",
         "invite": "staff.staff.update",
         "exit": "staff.staff.delete",
+        "reset_mfa": RESET_MFA_KEY,
     }
     # §16 declares no PUT — additive edits are PATCH.
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
+
+    def get_permissions(self):
+        permissions = super().get_permissions()
+        if self.action == "reset_mfa":  # a second-factor change (ADR-0037)
+            permissions.append(RefuseImpersonation())
+        return permissions
+
+    def get_serializer_class(self):
+        return StaffDetailSerializer if self.action == "retrieve" else StaffSerializer
 
     def get_queryset(self):
         if self.action == "retrieve":
@@ -320,6 +333,31 @@ class StaffViewSet(_StaffModuleViewSetMixin, viewsets.ModelViewSet):
             request_data=request.data,
             execute=execute,
         )
+
+    @extend_schema(
+        summary="Turn off this staff member's two-factor sign-in and end their sessions",
+        request=None,
+        responses={
+            204: None,
+            403: OpenApiResponse(
+                description="The account holds a role the caller may not give, or the caller is "
+                "impersonating (impersonation_forbidden)"
+            ),
+            409: OpenApiResponse(
+                description="own_mfa_reset, mfa_not_enabled, email_in_use (a guardian's or "
+                "student's login too), or the staff member has exited"
+            ),
+            422: OpenApiResponse(description="A staff member with no account yet"),
+        },
+    )
+    def reset_mfa(self, request, pk=None) -> Response:
+        lock_staff_row(self.get_object().pk)
+        # Read again under the lock: the row, or the caller's reach to it, may have changed.
+        staff = self.get_object()
+        user = reset_staff_mfa(staff, actor=request.user)
+        record_audit(request, "reset_mfa", staff, after={"user_id": user.pk})
+        record_security_event(request, "auth.mfa.reset", user_id=str(user.pk))
+        return Response(status=204)
 
 
 class StaffImportViewSet(_StaffModuleViewSetMixin, viewsets.GenericViewSet):

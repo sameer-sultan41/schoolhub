@@ -40,10 +40,12 @@ export const endpoints = {
     passwordReset: "/auth/password-reset",
     passwordResetConfirm: "/auth/password-reset:confirm",
     /** The second factor. `:verify` and `:confirm` set the refresh cookie, so they go through
-     * the auth proxy like login (`/api/auth/mfa:verify`); `:enroll` sets none and goes direct. */
+     * the auth proxy like login (`/api/auth/mfa:verify`); `:enroll` and `:disable` set none and
+     * go direct. */
     mfaVerify: "/mfa:verify",
     mfaConfirm: "/mfa:confirm",
     mfaEnroll: "/auth/mfa:enroll",
+    mfaDisable: "/auth/mfa:disable",
     /** The impersonation handoff (ADR-0037), straight to the API: no refresh cookie is involved.
      * `:exchange` is anonymous; `:end` releases the impersonated session's own grant. */
     impersonationExchange: "/auth/impersonation:exchange",
@@ -70,6 +72,7 @@ export const endpoints = {
     staffExit: (id: string) => `/staff/${id}:exit`,
     /** `POST /staff/{id}:invite`: creates the account and emails an invitation, or resends one. */
     staffInvite: (id: string) => `/staff/${id}:invite`,
+    staffResetMfa: (id: string) => `/staff/${id}:reset-mfa`,
     /** `POST /staff-exports`/`POST /staff-imports` -> `202` + job
      * (`apps/api/apps/staff_management/staff/urls.py`) — each queues a `core.jobs`
      * background job; poll it via `jobs.detail` below. */

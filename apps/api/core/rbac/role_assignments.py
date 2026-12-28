@@ -206,19 +206,17 @@ def remove_role(assignment: UserRole, *, actor: RbacUser) -> None:
     UserRole.objects.filter(pk=assignment.pk).delete()
 
 
-def assert_covers_held_roles(user: User, *, actor: RbacUser) -> None:
-    """403 unless ``actor`` could give every role ``user`` holds.
+def assert_covers_held_roles(user: User, *, actor: RbacUser, refusal: str) -> None:
+    """403, saying ``refusal``, unless ``actor`` could give every role ``user`` holds.
 
     For an action that hands the account to whoever the actor chooses, such as sending a pending
-    account's invitation to another address: otherwise it would be a way around `assign_role`.
+    account's invitation to another address, or that weakens its sign-in: otherwise it would be a
+    way around `assign_role`.
     """
     office = office_reach(actor)
     for held in live_assignments(user).prefetch_related("role__permissions"):
         if not may_manage(held, actor=actor, office=office):
-            raise PermissionDenied(
-                "This account holds a role with permissions you don't hold yourself, so you "
-                "can't send its invitation to another address."
-            )
+            raise PermissionDenied(refusal)
 
 
 def _school_roles(tenant_id: uuid.UUID | None) -> QuerySet[Role]:

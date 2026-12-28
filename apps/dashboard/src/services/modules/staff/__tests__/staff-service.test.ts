@@ -570,6 +570,15 @@ describe("StaffService", () => {
     });
   });
 
+  it("resetStaffMfa posts to the colon-action path", async () => {
+    const { resetStaffMfa } = await import("../staff-service");
+    mockPost.mockResolvedValue({ data: undefined });
+
+    await resetStaffMfa("st-1");
+
+    expect(mockPost).toHaveBeenCalledWith("/staff/st-1:reset-mfa");
+  });
+
   it("triggerStaffExport names the export's own download route", async () => {
     const { triggerStaffExport } = await import("../staff-service");
     mockPost.mockResolvedValueOnce({ data: { job_id: "j1", status: "queued" } });

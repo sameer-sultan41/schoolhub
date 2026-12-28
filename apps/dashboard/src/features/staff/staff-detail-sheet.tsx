@@ -42,6 +42,7 @@ import { useStaffRecordTabs } from "./records/use-staff-record-tabs";
 import { StaffRolesSection } from "./roles/staff-roles-section";
 import { StaffDetailTabs } from "./staff-detail-tabs";
 import { StaffInviteButton } from "./staff-invite-button";
+import { StaffMfaReset } from "./staff-mfa-reset";
 
 /** Row-click detail view: row summary fields render at once, the rest after fetchStaffById. */
 export interface StaffDetailSheetProps {
@@ -280,6 +281,7 @@ export function StaffDetailSheet({ row, onOpenChange, onEdit, onDelete }: StaffD
 
                   {detail && <StaffInviteButton staff={detail} name={row.name} />}
                   {detail && <StaffRolesSection staff={detail} name={row.name} />}
+                  {detail && <StaffMfaReset staff={detail} name={row.name} />}
 
                   <FieldSection title={t("detail.employment")}>
                     <FieldRow

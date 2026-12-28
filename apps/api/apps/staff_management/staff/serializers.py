@@ -33,10 +33,12 @@ from apps.staff_management.staff.services.create import (
     assert_national_id_available,
     assert_reports_to_acyclic,
 )
+from apps.staff_management.staff.services.reset_mfa import may_reset_mfa
 from apps.staff_management.staff_roles.serializers import StaffRoleGrantSerializer
 from core.files.models import File
 from core.files.serializers import SignedFileURLField
 from core.files.services import assert_file_usable
+from core.rbac.impersonation import is_impersonated
 
 # More roles than any one person holds; keeps an invite's checks bounded.
 MAX_INVITE_ROLES = 20
@@ -183,6 +185,22 @@ class StaffSerializer(serializers.ModelSerializer):
         if reports_to is not None:
             assert_reports_to_acyclic(staff=self.instance, reports_to=reports_to)
         return attrs
+
+
+class StaffDetailSerializer(StaffSerializer):
+    """`GET /staff/{id}`: the record, plus what only the detail screen asks."""
+
+    can_reset_mfa = serializers.SerializerMethodField(
+        help_text="Two-factor sign-in is on for this person's login and the caller may reset it "
+        "with :reset-mfa. False says no more than that."
+    )
+
+    class Meta(StaffSerializer.Meta):
+        fields = (*StaffSerializer.Meta.fields, "can_reset_mfa")
+
+    def get_can_reset_mfa(self, staff: Staff) -> bool:
+        request = self.context["request"]
+        return not is_impersonated(request) and may_reset_mfa(staff, actor=request.user)
 
 
 class InviteRequestSerializer(serializers.Serializer):

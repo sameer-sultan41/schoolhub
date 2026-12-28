@@ -283,13 +283,18 @@ either this file or `project-status.md`.
     written after the revocation has read the live ones. Closing it needs a lock that refresh,
     change and reset all take, without signing out two tabs that refresh together.
 
-- **TOTP MFA, what platform-admin PR A leaves out** (Task 2, `apps/api/core/rbac/mfa.py`,
-  auth-and-rbac §1). v1 builds the shared TOTP machinery and enforces it for platform users only.
-  - **MFA for tenant owners and admins, and per-tenant enforcement** (SEC-06 asks for both at
-    launch). The login challenge and `:verify` already work for any user with `mfa_enabled`, but
-    `/auth/mfa:enroll`, `:confirm` and `:disable` answer 404 to a tenant principal. Turning it on
-    means: opening enrolment to tenant roles, a `:disable` that re-checks a current code, a
-    per-tenant policy setting and its check at login, and dashboard screens.
+- **TOTP MFA ("two-step sign-in"), what is left out** (`apps/api/core/rbac/mfa.py`, auth-and-rbac
+  §1, [ADR-0085](decisions/0085-two-step-sign-in-for-school-staff.md)). Platform users must have it;
+  school staff may turn it on.
+  - **A school can't require it.** SEC-06 asks for a per-tenant policy for all staff. It needs a
+    setting, a check at login, and a grace period so a school does not lock its staff out.
+  - **New recovery codes need turning it off and on.** The ten codes are shown once; someone who
+    has used most of them has no other way to get more.
+  - **No "remember this device".** Every sign-in asks for a code.
+  - **Nothing suggests it to owners.** A reminder on the dashboard home would reach the accounts
+    that matter most.
+  - **No portal screen turns it off.** A staff login that later becomes a guardian's or student's
+    keeps its factor and lands in the portal, which has no card for it. The API takes the call.
   - **Enrolment trusts the password.** A new operator's first sign-in is password-only, and
     `:enroll` accepts that token, so whoever holds the password first can enrol. Accounts exist
     only through `create_platform_admin`, run by an operator who enrols at once; a one-time
@@ -1817,8 +1822,8 @@ period_id)` — a cell in a weekly grid whose times come from the period it
 - **Communication PR C left these out** (`docs/03-modules/communication.md` §20, "Built (PR C)"):
   - **A per-broadcast live delivery board** (§7). The delivery dashboard can filter by
     `notification_id` and date, not by broadcast; the job's result carries only the counts.
-  - **MFA step-up on `:emergency`** (§4's "MFA-recommended"). TOTP exists for platform users
-    only; tenant MFA is deferred (the TOTP MFA entry near the top of this file). The digest
+  - **MFA step-up on `:emergency`** (§4's "MFA-recommended"). Staff can turn on
+    TOTP (ADR-0085), but no action asks for a fresh code. The digest
     proves the audience, not that a person read the confirmation (ADR-0029).
   - **Quiet hours.** No quiet-hours setting exists, so there is nothing for the emergency
     category to bypass yet.

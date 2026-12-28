@@ -71,6 +71,7 @@ function staffDetail(
     address: null,
     sensitive_fields_visible: true,
     login_email: null,
+    can_reset_mfa: false,
     ...overrides,
   };
 }

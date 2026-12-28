@@ -1,8 +1,8 @@
-"""TOTP MFA for platform users: the `second_factor` sign-in step (auth-and-rbac §1, SEC-06).
+"""TOTP MFA, driven as a platform user: the `second_factor` sign-in step (SEC-06).
 
 Login answers a user with `mfa_enabled` with a signed challenge instead of tokens;
 `/auth/mfa:verify` trades it, with a TOTP or a recovery code, for the normal pair carrying
-`amr=["pwd","otp"]`. Enrolment (`:enroll`, `:confirm`) is platform-only in v1.
+`amr=["pwd","otp"]`. What differs for a school's own users is in `test_school_mfa.py`.
 """
 
 from __future__ import annotations
@@ -432,6 +432,47 @@ class EnrolmentTests(MfaTestCase):
         self.assertEqual(bytes(User.objects.get(pk=self.user.pk).mfa_secret), before)
         self.assertTrue(mfa.verify(self.user, totp.now()))
 
+    def test_enroll_on_a_user_loaded_before_a_password_change_is_refused(self) -> None:
+        stale = User.objects.get(pk=self.user.pk)
+        self.user.set_password("a-new-pass-123456")
+        self.user.save(update_fields=["password"])
+
+        with self.assertRaises(mfa.PasswordChanged):
+            mfa.begin_enrolment(stale)
+
+        self.assertIsNone(User.objects.get(pk=self.user.pk).mfa_secret)
+
+    def test_a_password_changed_during_enroll_is_refused_as_a_wrong_one(self) -> None:
+        """The reset commits between the password check and the write."""
+        check_password = User.check_password
+
+        def check_then_reset(user: User, raw_password: str) -> bool:
+            passed = check_password(user, raw_password)
+            other = User.objects.get(pk=user.pk)
+            other.set_password("a-new-pass-123456")
+            other.save(update_fields=["password"])
+            return passed
+
+        with mock.patch.object(User, "check_password", check_then_reset):
+            response = self.client.post(ENROLL, ENROLL_BODY, format="json")
+
+        self.assert_error(response, status.HTTP_400_BAD_REQUEST, "validation_error")
+        self.assertEqual(response.json()["error"]["details"][0]["field"], "current_password")
+        self.assertIsNone(User.objects.get(pk=self.user.pk).mfa_secret)
+        self.assertEqual(
+            AuditLog.objects.filter(action="auth.password.check_failed", actor=self.user).count(), 1
+        )
+
+    def test_a_new_enrolment_lifts_the_lock_the_last_one_ran_into(self) -> None:
+        User.objects.filter(pk=self.user.pk).update(
+            mfa_failed_attempts=100, mfa_locked_until=timezone.now() + timedelta(hours=1)
+        )
+        secret = self.client.post(ENROLL, ENROLL_BODY, format="json").json()["data"]["secret"]
+
+        response = self.client.post(CONFIRM, {"code": pyotp.TOTP(secret).now()}, format="json")
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.content)
+
     def test_a_second_confirm_keeps_the_first_recovery_codes(self) -> None:
         """Two racing confirms: the loser is refused and the codes already shown stay valid."""
         secret = self.client.post(ENROLL, ENROLL_BODY, format="json").json()["data"]["secret"]
@@ -452,30 +493,24 @@ class EnrolmentTests(MfaTestCase):
         )
         self.assertEqual(kept, shown)
 
-    def test_tenant_user_cannot_enroll(self) -> None:
-        """Tenant MFA is out of scope in v1 (deferred-work.md); the routes are platform-only."""
-        tenant_user = UserFactory(tenant=TenantFactory())
-        self.client.credentials(HTTP_AUTHORIZATION=bearer(tenant_user, amr=["pwd"]))
-
-        self.assertEqual(self.client.post(ENROLL).status_code, status.HTTP_404_NOT_FOUND)
-        tenant_user.refresh_from_db()
-        self.assertIsNone(tenant_user.mfa_secret)
-
     def test_anonymous_cannot_enroll(self) -> None:
         self.client.credentials()
 
         self.assertEqual(self.client.post(ENROLL).status_code, status.HTTP_401_UNAUTHORIZED)
 
     def test_platform_user_cannot_disable_mfa(self) -> None:
-        enable_mfa(self.user)
+        totp = enable_mfa(self.user)
         self.client.credentials(HTTP_AUTHORIZATION=bearer(self.user, amr=["pwd", "otp"]))
 
-        response = self.client.post(DISABLE)
+        # Refused before the body is read: an empty one and a complete one get the same answer.
+        for body in ({}, {"current_password": PASSWORD, "code": totp.now()}):
+            with self.subTest(body=body):
+                response = self.client.post(DISABLE, body, format="json")
 
-        self.assert_error(response, status.HTTP_403_FORBIDDEN, "permission_denied")
-        self.user.refresh_from_db()
-        self.assertTrue(self.user.mfa_enabled)
-        self.assertIsNotNone(self.user.mfa_secret)
+                self.assert_error(response, status.HTTP_403_FORBIDDEN, "permission_denied")
+                self.user.refresh_from_db()
+                self.assertTrue(self.user.mfa_enabled)
+                self.assertIsNotNone(self.user.mfa_secret)
 
 
 class ThrottleTests(MfaTestCase):

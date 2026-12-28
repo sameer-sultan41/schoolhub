@@ -180,12 +180,12 @@
         "useRecovery": "Use a recovery code instead",
         "useCode": "Use your authenticator app instead",
         "lockedFor": "Too many wrong codes. Try again in {minutes, plural, one {# minute} other {# minutes}}.",
-        "lockedByOperator": "Too many wrong codes. Ask a platform administrator to unlock your account."
+        "locked": "Too many wrong codes. Ask a colleague who manages staff, or SchoolHub support, to reset two-step sign-in."
       },
       "enroll": {
         "metaTitle": "Set up two-step sign-in",
         "title": "Set up two-step sign-in",
-        "subtitle": "The platform console needs a second step at every sign-in: a code from an authenticator app on your phone.",
+        "subtitle": "Every sign-in will also need a code from an authenticator app on your phone. Your other devices will be signed out.",
         "password": "Your password",
         "passwordHint": "Enter it again to confirm it's you.",
         "start": "Set up authenticator",
@@ -204,7 +204,7 @@
         "copied": "Recovery codes copied.",
         "copyFailed": "The codes couldn't be copied. Write them down instead.",
         "savedConfirm": "I have saved these codes somewhere safe.",
-        "continue": "Continue to the console"
+        "continue": "Continue"
       }
     },
     "impersonation": {
@@ -1359,6 +1359,14 @@
         "assigned": "Assigned classes and people",
         "own": "Their own records only"
       }
+    },
+    "mfaReset": {
+      "hint": "Signs in with a code from their phone as well as a password.",
+      "action": "Reset two-step sign-in",
+      "title": "Reset two-step sign-in for {name}?",
+      "description": "For someone who lost both their phone and their recovery codes. They are signed out everywhere and sign in with only their password until they turn it on again. If someone else may know that password, have them change it too.",
+      "confirm": "Reset",
+      "done": "Two-step sign-in reset for {name}."
     }
   },
   "admissions": {
@@ -12094,7 +12102,9 @@
     "invalid_mfa_code": "That code isn't right. Check your authenticator app and try again.",
     "mfa_challenge_invalid": "This sign-in has expired. Sign in again.",
     "mfa_already_enabled": "Two-step sign-in is already on for this account.",
-    "mfa_locked": "Too many wrong codes. Ask a platform administrator to unlock your account.",
+    "mfa_locked": "Too many wrong codes. Try again later, or ask a colleague who manages staff, or SchoolHub support, to reset two-step sign-in.",
+    "mfa_not_enabled": "Two-step sign-in is not on for this account.",
+    "own_mfa_reset": "Turn off your own two-step sign-in from your account page.",
     "invalid_transition": "This school can't move to that status from where it is now.",
     "retention_expired": "This school's retention window has closed, so it can't be restored.",
     "no_live_subscription": "This school has no live subscription. Give a trial end date to reinstate it on a trial.",
@@ -12168,6 +12178,21 @@
         "newTooShort": "The new password must be at least {min} characters.",
         "confirmMismatch": "The two passwords don't match.",
         "sameAsCurrent": "Choose a password different from the current one."
+      }
+    },
+    "twoStep": {
+      "title": "Two-step sign-in",
+      "offDescription": "Off. Turn it on to ask for a code from an authenticator app on your phone as well as your password.",
+      "onDescription": "On. Signing in needs a code from your authenticator app as well as your password.",
+      "turnOn": "Turn on",
+      "turnOff": "Turn off",
+      "turnedOn": "Two-step sign-in is on.",
+      "turnedOff": "Two-step sign-in is off.",
+      "disable": {
+        "title": "Turn off two-step sign-in",
+        "description": "Signing in will need only your password.",
+        "submit": "Turn off",
+        "submitting": "Turning off"
       }
     }
   },

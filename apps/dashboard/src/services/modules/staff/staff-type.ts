@@ -127,6 +127,8 @@ export interface StaffDetailRecord {
   sensitive_fields_visible: boolean;
   /** What the linked account signs in with; it does not follow `email`. Withheld like the above. */
   login_email: string | null;
+  /** The viewer may turn this person's two-step sign-in off with `:reset-mfa` (ADR-0085). */
+  can_reset_mfa: boolean;
 }
 
 /** The directory table's view-model row, derived from `StaffDirectoryRecord` by

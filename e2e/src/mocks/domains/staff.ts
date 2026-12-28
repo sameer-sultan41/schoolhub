@@ -191,7 +191,8 @@ export function staffModule(options: StaffOptions = {}): MockModule {
     api.get("/staff/:staffId", (request) => {
       const match = staff.find((member) => member.id === request.params["staffId"]);
       // Cross-tenant and non-existent rows are indistinguishable by design (§11).
-      return match ? ok(match) : fail(404, "Not found.");
+      // Only the detail says whether the viewer may reset the person's two-step sign-in.
+      return match ? ok({ ...match, can_reset_mfa: false }) : fail(404, "Not found.");
     });
 
     api.post("/staff", (request) => {

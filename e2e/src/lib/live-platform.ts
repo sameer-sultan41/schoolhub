@@ -9,15 +9,35 @@ const TOTP_DIGITS = 6;
 /**
  * The RFC 6238 code for the raw HMAC `key` at `at` (HMAC-SHA1, 30-second steps, six digits),
  * the parameters `pyotp.TOTP` defaults to and `core/rbac/mfa.py` uses. The server stores the
- * key's base32 form; the bytes are the same.
+ * key's base32 form (`keyFromBase32` reads one back); the bytes are the same.
  */
-export function totpCode(key: string, at: Date = new Date()): string {
+export function totpCode(key: string | Buffer, at: Date = new Date()): string {
   const counter = Buffer.alloc(8);
   counter.writeBigUInt64BE(BigInt(Math.floor(at.getTime() / 1000 / TOTP_STEP_SECONDS)));
-  const digest = createHmac("sha1", Buffer.from(key, "ascii")).update(counter).digest();
+  const digest = createHmac("sha1", typeof key === "string" ? Buffer.from(key, "ascii") : key)
+    .update(counter)
+    .digest();
   const offset = (digest.at(-1) ?? 0) & 0x0f;
   const binary = digest.readUInt32BE(offset) & 0x7fffffff;
   return String(binary % 10 ** TOTP_DIGITS).padStart(TOTP_DIGITS, "0");
+}
+
+/** The HMAC key behind the base32 text an authenticator app is given (RFC 4648, without padding). */
+export function keyFromBase32(text: string): Buffer {
+  if (!/^[A-Z2-7]+$/.test(text)) throw new Error("the setup key is not base32");
+  const bits = Array.from(text, (character) => {
+    // A to Z are 0 to 25, 2 to 7 are 26 to 31.
+    const value = character >= "A" ? character.charCodeAt(0) - 65 : Number(character) + 24;
+    return value.toString(2).padStart(5, "0");
+  }).join("");
+  const bytes = bits.match(/[01]{8}/g) ?? [];
+  return Buffer.from(bytes.map((byte) => Number.parseInt(byte, 2)));
+}
+
+/** The code the app shows next. `core/rbac/mfa.py` takes one step of clock drift either way, so
+ * it is good at once after this step's code has been used. */
+export function nextTotpCode(key: string | Buffer): string {
+  return totpCode(key, new Date(Date.now() + TOTP_STEP_SECONDS * 1000));
 }
 
 interface MfaChallenge {

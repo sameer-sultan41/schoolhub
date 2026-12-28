@@ -26,11 +26,9 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.db.models import QuerySet
 
-from core.audit.services import record_task_security_event
-from core.rbac import mfa
+from core.rbac.management.mfa_recovery import reset_second_factor, unlock_second_factor
 from core.rbac.models import Role, User, UserRole
 from core.rbac.roles import PLATFORM_ROLES
-from core.rbac.sessions import revoke_refresh_tokens
 from core.rbac.sync import sync_default_roles
 
 
@@ -67,42 +65,24 @@ class Command(BaseCommand):
         if options["reset_mfa"] and options["unlock_mfa"]:
             raise CommandError("Pass one of --reset-mfa and --unlock-mfa.")
         if options["reset_mfa"]:
-            self._reset_mfa(email)
+            reset_second_factor(
+                self,
+                self._existing(email),
+                next_sign_in="They enrol a new authenticator at their next sign-in.",
+            )
             return
         if options["unlock_mfa"]:
-            self._unlock_mfa(email)
+            unlock_second_factor(self, self._existing(email))
             return
         if not options["first_name"]:
             raise CommandError("--first-name is required when creating a platform user.")
         self._create(email, options)
 
-    def _reset_mfa(self, email: str) -> None:
+    def _existing(self, email: str) -> User:
         user = _platform_users(email).first()
         if user is None:
             raise CommandError(f"No platform user has the email {email}.")
-        with transaction.atomic():
-            mfa.reset(user)
-            # A refresh token minted after the old factor still carries "otp" in its amr.
-            revoke_refresh_tokens(user.pk)
-        record_task_security_event("auth.mfa.reset", tenant_id=None, resource_id=user.pk)
-        self.stdout.write(
-            self.style.SUCCESS(
-                f"Reset MFA for {user.email} and ended their sessions. "
-                "They enrol a new authenticator at their next sign-in."
-            )
-        )
-
-    def _unlock_mfa(self, email: str) -> None:
-        user = _platform_users(email).first()
-        if user is None:
-            raise CommandError(f"No platform user has the email {email}.")
-        mfa.unlock(user)
-        record_task_security_event("auth.mfa.unlocked", tenant_id=None, resource_id=user.pk)
-        self.stdout.write(
-            self.style.SUCCESS(
-                f"Lifted the MFA lockout for {user.email}. Their factor is unchanged."
-            )
-        )
+        return user
 
     def _create(self, email: str, options: dict) -> None:
         if _platform_users(email).exists():
