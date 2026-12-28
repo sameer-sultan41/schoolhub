@@ -262,8 +262,8 @@ export function inventoryPurchasingModule(options: InventoryPurchasingOptions = 
     order: {
       from: ["approved"],
       to: "ordered",
-      change: (order) => {
-        order.order_date = ORDER_DATE;
+      change: (order, body: { order_date?: string | null }) => {
+        order.order_date = body.order_date ?? ORDER_DATE;
       },
     },
   };

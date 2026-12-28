@@ -8,6 +8,8 @@ export const STOCK_PURCHASES_RESOURCE = "stock-purchases";
 export const STOCK_TRANSFER_TARGETS_RESOURCE = "stock-transfer-targets";
 /** The active items of a campus, as a purchase order line's picker reads them. */
 export const ORDERABLE_STOCK_RESOURCE = "orderable-stock-items";
+/** The stock items one search of that picker shows. */
+export const ORDERABLE_STOCK_PAGE_SIZE = 20;
 
 /** Every status, keyed so the compiler checks the set against the generated enum. */
 const STOCK_ITEM_STATUS_SET: Record<StockItemStatus, true> = { active: true, inactive: true };

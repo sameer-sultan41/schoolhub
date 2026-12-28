@@ -290,11 +290,7 @@ Relationships: N:1 `vehicles`, `suppliers`; 1:1 finance `expenses` once posted.
 
 ## Inventory & Assets
 
-**Built:** `suppliers`, `asset_categories`, `assets`, `asset_assignments`, `asset_maintenance`,
-`stock_items`, `stock_movements`, `stock_adjustments`, `stock_requests`, `stock_request_items`,
-`stock_audits` and `stock_audit_items`. Every other table in this section is **planned**, and its
-columns may still change in the pull request that creates it
-([module doc §20](../../03-modules/inventory-assets.md)).
+Every table in this section is built ([module doc §20](../../03-modules/inventory-assets.md)).
 
 ### suppliers
 
@@ -472,7 +468,7 @@ Procurement headers with threshold-based approval and receiving lifecycle.
 | approved_by | uuid | YES | — | `users.id` (no FK constraint); CHECK: differs from `created_by` and `submitted_by` |
 | approved_at | timestamptz | YES | — | |
 | decision_note | text | NO | `''` | Required on rejection, cleared by the next submission |
-| order_date | date | YES | — | Set when `ordered`, in the school's time zone |
+| order_date | date | YES | — | Set when `ordered`: the day given, or today in the school's time zone; never a later day |
 | ordered_at | timestamptz | YES | — | |
 | closed_short_reason | text | NO | `''` | Required for `closed_short` |
 | cancel_reason | text | NO | `''` | Required for `canceled`; empty in any other status |

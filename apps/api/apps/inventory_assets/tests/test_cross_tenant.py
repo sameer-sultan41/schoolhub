@@ -24,6 +24,7 @@ from apps.inventory_assets.models import (
 )
 from apps.inventory_assets.purchase_orders.services.receiving import UNKNOWN_LINE
 from apps.inventory_assets.settings.services import PO_APPROVE_KEY
+from apps.inventory_assets.stock_adjustments.services import NOBODY_CAN_APPROVE
 from apps.inventory_assets.tests.base import (
     APPROVER_ROLES_URL,
     ASSET_ASSIGNMENTS_URL,
@@ -479,6 +480,10 @@ class StockCrossTenantTests(StockTestCase):
     def test_an_adjustment_cannot_name_the_other_schools_item(self) -> None:
         refused = self.request_adjustment(self.theirs, -1)
         self.assert_says(refused, stock_item_id="Choose an existing stock item.")
+        self.allow("inventory.stock-adjustment.approve", user=UserFactory(tenant=self.other))
+        of_ours = self.request_adjustment(self.mine, -1)
+        self.assert_says(of_ours, decided_by=NOBODY_CAN_APPROVE)
+        self.adjustment_approver()
         accepted = self.request_adjustment(self.mine, -1)
         self.assertEqual(accepted.status_code, 201, accepted.content)
         with tenant_context(self.other.id):
@@ -549,6 +554,7 @@ class StockCrossTenantTests(StockTestCase):
         self.assertEqual(accepted.status_code, 201, accepted.content)
 
     def test_the_other_schools_audits_are_not_found(self) -> None:
+        self.adjustment_approver()
         theirs = stock_audit(self.other, lines=[(self.theirs, 8)])
         counted = stock_audit(self.tenant, lines=[(self.mine, 8)])
         canceled = stock_audit(self.tenant)

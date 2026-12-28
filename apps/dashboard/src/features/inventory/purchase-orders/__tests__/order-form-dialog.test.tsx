@@ -9,6 +9,7 @@ import { Services, type PurchaseOrderRecord } from "@/services";
 import { categoryRecord } from "@/services/modules/inventory/asset-categories/__tests__/asset-categories-fixtures";
 import {
   CAMPUS_ID,
+  onePage,
   OTHER_CAMPUS_ID,
 } from "@/services/modules/inventory/assets/__tests__/assets-fixtures";
 import {
@@ -17,6 +18,7 @@ import {
   EXPENSE_CATEGORY_ID,
   ORDER_ID,
   orderRecord,
+  OTHER_STOCK_ITEM_ID,
   STOCK_ITEM_ID,
   stockLine,
 } from "@/services/modules/inventory/purchase-orders/__tests__/purchase-orders-fixtures";
@@ -111,6 +113,15 @@ async function expectChosen(line: ReturnType<typeof lineOf>, field: string, valu
   });
 }
 
+/** Picks a line's stock item, by the start of its name. */
+async function pickStock(user: User, line: ReturnType<typeof lineOf>, name: RegExp) {
+  await user.click(await line.findByRole("button", { name: "Choose a stock item" }));
+  await user.click(await screen.findByRole("button", { name }));
+}
+
+const stockOf = (line: ReturnType<typeof lineOf>) =>
+  within(line.getByRole("group", { name: "Stock item" }));
+
 async function pickSupplierAndCampus(user: User) {
   await pick(user, "Supplier", "Paper World");
   await pick(user, "Campus", "Main Campus");
@@ -120,7 +131,7 @@ async function pickSupplierAndCampus(user: User) {
 async function addPaper(user: User) {
   await user.click(button("Add stock item"));
   const line = lineOf(1, "stock item");
-  await pickInLine(user, line, "Stock item", "A4 paper (ream)");
+  await pickStock(user, line, /^A4 paper/);
   await user.type(line.getByRole("textbox", { name: "Quantity" }), "10");
   await user.type(line.getByRole("textbox", { name: "Unit price" }), "450.50");
   return line;
@@ -243,12 +254,56 @@ describe("writing an order", () => {
     expect(screen.getByText("Choose a campus to add its stock items.")).toBeInTheDocument();
     await pickSupplierAndCampus(user);
     await addPaper(user);
-    expect(stockItems.fetchOrderableStockItems).toHaveBeenCalledWith(CAMPUS_ID);
+    expect(stockItems.fetchOrderableStockItems).toHaveBeenCalledWith(CAMPUS_ID, "");
 
     await user.click(button("Add stock item"));
-    await user.click(await lineOf(2, "stock item").findByRole("combobox", { name: "Stock item" }));
-    expect(await screen.findByRole("option", { name: "Chalk (box)" })).toBeInTheDocument();
-    expect(screen.queryByRole("option", { name: "A4 paper (ream)" })).not.toBeInTheDocument();
+    await user.click(lineOf(2, "stock item").getByRole("button", { name: "Choose a stock item" }));
+    expect(await screen.findByRole("button", { name: /^Chalk/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^A4 paper/ })).not.toBeInTheDocument();
+  });
+
+  it("finds a stock item by searching the campus's stock, and can change it", async () => {
+    orders.createPurchaseOrder.mockResolvedValue(orderRecord());
+    const { user } = await renderForm();
+    await pickSupplierAndCampus(user);
+    const line = await addPaper(user);
+    expect(stockOf(line).getByText("A4 paper (ream)")).toBeInTheDocument();
+
+    await user.click(line.getByRole("button", { name: "Choose another stock item" }));
+    await screen.findByRole("button", { name: /^Chalk/ });
+    await user.type(screen.getByRole("textbox", { name: "Search stock items" }), "chalk");
+    await waitFor(() => {
+      expect(stockItems.fetchOrderableStockItems).toHaveBeenLastCalledWith(CAMPUS_ID, "chalk");
+    });
+    await waitFor(() => {
+      expect(screen.queryByRole("button", { name: /^A4 paper/ })).not.toBeInTheDocument();
+    });
+    await user.click(await screen.findByRole("button", { name: /^Chalk/ }));
+
+    expect(stockOf(line).getByText("Chalk (box)")).toBeInTheDocument();
+    expect(stockOf(line).queryByText("A4 paper (ream)")).not.toBeInTheDocument();
+    await user.click(save());
+    await waitFor(() => {
+      expect(orders.createPurchaseOrder).toHaveBeenCalledWith(
+        expect.objectContaining({
+          lines: [expect.objectContaining({ stock_item_id: OTHER_STOCK_ITEM_ID })],
+        }),
+      );
+    });
+  });
+
+  it("asks for the stock item of a line that has none", async () => {
+    const { user } = await renderForm();
+    await pickSupplierAndCampus(user);
+    await user.click(button("Add stock item"));
+    await user.click(save());
+
+    await waitFor(() => {
+      expect(
+        lineOf(1, "stock item").getByRole("group", { name: "Stock item" }),
+      ).toHaveAccessibleDescription("This field is required.");
+    });
+    expect(orders.createPurchaseOrder).not.toHaveBeenCalled();
   });
 
   it("asks before a new campus clears the stock lines, and keeps the asset lines", async () => {
@@ -261,7 +316,7 @@ describe("writing an order", () => {
       expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
     });
     expect(screen.getByRole("combobox", { name: "Campus" })).toHaveTextContent("Main Campus");
-    await expectChosen(lineOf(1, "stock item"), "Stock item", "A4 paper (ream)");
+    expect(stockOf(lineOf(1, "stock item")).getByText("A4 paper (ream)")).toBeInTheDocument();
 
     await pick(user, "Campus", "City Campus");
     await user.click(await screen.findByRole("button", { name: "Change and remove lines" }));
@@ -452,18 +507,15 @@ describe("editing a draft", () => {
         items: [supplierRecord({ id: "other", name: "Closed Co", status: "inactive" })],
         isTruncated: true,
       });
-      stockItems.fetchOrderableStockItems.mockResolvedValue({ items: [], isTruncated: true });
+      stockItems.fetchOrderableStockItems.mockResolvedValue(onePage([]));
       jest
         .mocked(Services.assetCategories.fetchAssetCategories)
         .mockResolvedValue({ items: [], isTruncated: false });
     });
 
     expect(screen.getByRole("combobox", { name: "Supplier" })).toHaveTextContent("Paper World");
-    await expectChosen(lineOf(1, "stock item"), "Stock item", "A4 paper");
+    expect(stockOf(lineOf(1, "stock item")).getByText("A4 paper (ream)")).toBeInTheDocument();
     await expectChosen(lineOf(2, "asset"), "Asset category", "Computers");
-    expect(
-      screen.getByText("Only the first 0 stock items of the campus are listed."),
-    ).toBeInTheDocument();
   });
 
   it("explains a stock list the viewer may not read, and keeps the line", async () => {
@@ -475,6 +527,11 @@ describe("editing a draft", () => {
     expect(
       await lineOf(1, "stock item").findByText("You do not have access to stock items."),
     ).toBeInTheDocument();
+    const line = lineOf(1, "stock item");
+    expect(line.getByText("A4 paper (ream)")).toBeInTheDocument();
+    expect(
+      line.queryByRole("button", { name: "Choose another stock item" }),
+    ).not.toBeInTheDocument();
     expect(button("Add stock item")).toBeDisabled();
     expect(stockItems.fetchOrderableStockItems).not.toHaveBeenCalled();
   });

@@ -309,6 +309,16 @@ class ReceiveRefusalTests(ReceivingTestCase):
 
         self.received(row, 1, key="k" * 64)
 
+    def test_goods_bought_before_they_were_entered_keep_their_day(self) -> None:
+        row = self.place(status=Status.APPROVED)
+        bought_on = str(self.today - datetime.timedelta(days=2))
+        placed = self.change_order(row, "order", order_date=bought_on)
+        self.assertEqual(placed.status_code, 200, placed.content)
+
+        receipt = self.received(row, 10, received_on=bought_on)
+
+        self.assertEqual(receipt["received_on"], bought_on)
+
     def test_the_day_is_from_the_order_to_today(self) -> None:
         row = self.place()
         day = datetime.timedelta(days=1)

@@ -234,6 +234,12 @@ class StockTestCase(InventoryAPITestCase):
             body = {"updated_at": self.order_version(row)} | body
         return self.client.post(f"{PURCHASE_ORDERS_URL}/{row.pk}:{action}", body, format="json")
 
+    def adjustment_approver(self):
+        """Another user who may decide on adjustments, without whom none can be requested."""
+        approver = UserFactory(tenant=self.tenant)
+        self.allow("inventory.stock-adjustment.approve", user=approver)
+        return approver
+
     def request_adjustment(self, item: StockItem, quantity_delta, **body):
         """`POST /stock-adjustments`."""
         body = {

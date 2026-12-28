@@ -3,33 +3,41 @@
 import { useId } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import type { UseFormReturn } from "react-hook-form";
-import { Button } from "@schoolhub/ui";
+import { Button, FormField, FormItem } from "@schoolhub/ui";
 import { Trash2 } from "lucide-react";
 
 import { FormSelectField } from "@/components/form-select-field";
 import { FormTextField } from "@/components/form-text-field";
 import type { AssetLookup } from "@/features/inventory/assets/use-asset-lookups";
+import { FieldGroup } from "@/features/inventory/shared/field-group";
 import { LookupGate } from "@/features/inventory/shared/lookup-gate";
+import { StockItemPicker } from "@/features/inventory/shared/stock-item-picker";
 import { withStoredOption } from "@/features/inventory/shared/stored-option";
 import { EMPTY_VALUE } from "@/lib/constants";
 import { formatMoney } from "@/lib/format-decimal";
-import type { PurchaseOrderLineRecord } from "@/services";
+import { Services, type PurchaseOrderLineRecord, type StockItemRecord } from "@/services";
 import { PURCHASE_LINE_DESCRIPTION_MAX } from "@/services/modules/inventory/purchase-orders/purchase-orders-constant";
 import { lineTotal } from "@/services/modules/inventory/purchase-orders/purchase-orders-helper";
 import type {
   PurchaseOrderFormValues,
   PurchaseOrderLineFormValues,
 } from "@/services/modules/inventory/purchase-orders/purchase-orders.schema";
-
-type LineLookup = Pick<AssetLookup, "canRead" | "query" | "options">;
+import { ORDERABLE_STOCK_RESOURCE } from "@/services/modules/inventory/stock-items/stock-items-constant";
 
 export interface OrderLineRowProps {
   form: UseFormReturn<PurchaseOrderFormValues>;
   index: number;
   row: PurchaseOrderLineFormValues;
-  stock: LineLookup;
-  categories: LineLookup & Pick<AssetLookup, "isTruncated">;
-  /** The saved line naming the same item or category, for its name. */
+  campusId: string;
+  /** Undefined until the user is known. */
+  canReadStock: boolean | undefined;
+  /** The chosen stock item's name, or null while none is. */
+  stockName: string | null;
+  /** The items of the other lines: each is listed once per order. */
+  otherItemIds: readonly string[];
+  onPickStock: (item: StockItemRecord) => void;
+  categories: Pick<AssetLookup, "canRead" | "query" | "options" | "isTruncated">;
+  /** The saved line naming the same category, for its name. */
   stored: PurchaseOrderLineRecord | undefined;
   onRemove: () => void;
 }
@@ -39,7 +47,11 @@ export function OrderLineRow({
   form,
   index,
   row,
-  stock,
+  campusId,
+  canReadStock,
+  stockName,
+  otherItemIds,
+  onPickStock,
   categories,
   stored,
   onRemove,
@@ -51,7 +63,6 @@ export function OrderLineRow({
   const isAsset = row.item_type === "asset";
   const total = lineTotal(row);
   const removeLabel = t("purchaseOrders.lines.remove", { index: number });
-  const unavailable = t("assets.unavailable");
 
   return (
     <li>
@@ -93,7 +104,7 @@ export function OrderLineRow({
                 options={withStoredOption(
                   categories.options,
                   row.asset_category_id,
-                  stored?.asset_category_name ?? unavailable,
+                  stored?.asset_category_name ?? t("assets.unavailable"),
                 )}
                 description={
                   categories.isTruncated
@@ -110,25 +121,45 @@ export function OrderLineRow({
             />
           </>
         ) : (
-          <LookupGate
-            label={t("purchaseOrders.lines.stockItem")}
-            canRead={stock.canRead}
-            noAccess={t("purchaseOrders.lines.stockNoAccess")}
-            loadError={t("purchaseOrders.lines.stockLoadError")}
-            query={stock.query}
-          >
-            <FormSelectField
-              form={form}
-              name={`lines.${index}.stock_item_id`}
-              label={t("purchaseOrders.lines.stockItem")}
-              placeholder={t("purchaseOrders.lines.chooseStockItem")}
-              options={withStoredOption(
-                stock.options,
-                row.stock_item_id,
-                stored?.stock_item_name ?? unavailable,
-              )}
-            />
-          </LookupGate>
+          <FormField
+            control={form.control}
+            name={`lines.${index}.stock_item_id`}
+            render={({ field }) => (
+              <FormItem>
+                <FieldGroup label={t("purchaseOrders.lines.stockItem")}>
+                  {stockName !== null && <p className="text-sm wrap-anywhere">{stockName}</p>}
+                  {canReadStock === true && (
+                    <StockItemPicker
+                      triggerLabel={t(
+                        stockName === null
+                          ? "purchaseOrders.lines.chooseStockItem"
+                          : "purchaseOrders.lines.changeStockItem",
+                      )}
+                      searchLabel={t("purchaseOrders.lines.searchStock")}
+                      loadError={t("purchaseOrders.lines.stockLoadError")}
+                      resource={ORDERABLE_STOCK_RESOURCE}
+                      params={{ campusId }}
+                      fetchItems={(search) =>
+                        Services.stockItems.fetchOrderableStockItems(campusId, search)
+                      }
+                      hintOf={(item) => [item.sku, item.unit].filter(Boolean).join(" · ")}
+                      excludeIds={otherItemIds}
+                      onPick={(item) => {
+                        onPickStock(item);
+                        field.onChange(item.id);
+                      }}
+                      closeOnPick
+                    />
+                  )}
+                  {canReadStock === false && (
+                    <p className="text-sm text-muted-foreground">
+                      {t("purchaseOrders.lines.stockNoAccess")}
+                    </p>
+                  )}
+                </FieldGroup>
+              </FormItem>
+            )}
+          />
         )}
         <div className="grid grid-cols-2 gap-3">
           <FormTextField

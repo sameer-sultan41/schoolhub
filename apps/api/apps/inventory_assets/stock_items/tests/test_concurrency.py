@@ -32,6 +32,8 @@ class UnitEditRaceTests(InventoryConcurrencyTestCase):
     keys = (
         "inventory.stock-item.view",
         "inventory.stock-item.update",
+        # Someone other than the requester has to be able to approve an adjustment.
+        "inventory.stock-adjustment.approve",
         "inventory.stock-request.create",
     )
 

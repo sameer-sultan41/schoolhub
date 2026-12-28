@@ -54,6 +54,13 @@ export class PurchaseOrdersPage extends BasePage {
     await this.page.getByRole("option", { name: option, exact: true }).click();
   }
 
+  /** Picks the stock item of the only line without one. */
+  async chooseStockItem(name: string): Promise<void> {
+    await this.dialogButton("Choose a stock item").click();
+    await this.page.getByRole("textbox", { name: "Search stock items", exact: true }).fill(name);
+    await this.page.getByRole("listitem").getByRole("button", { name }).click();
+  }
+
   get totals(): Locator {
     return this.page.getByRole("group", { name: "Totals", exact: true });
   }
@@ -81,6 +88,12 @@ export class PurchaseOrdersPage extends BasePage {
   async confirmAction(name: string, confirm: string): Promise<void> {
     await this.action(name).click();
     await this.question.getByRole("button", { name: confirm, exact: true }).click();
+  }
+
+  async markAsOrdered(orderDate: string): Promise<void> {
+    await this.action("Mark as ordered").click();
+    await this.dialog.getByLabel("Order date", { exact: true }).fill(orderDate);
+    await this.dialogButton("Mark as ordered").click();
   }
 
   async receive(options: { receivedOn: string; item: string; quantity?: string }): Promise<void> {

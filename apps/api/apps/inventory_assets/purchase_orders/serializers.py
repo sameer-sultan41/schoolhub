@@ -170,6 +170,16 @@ class PurchaseOrderRejectSerializer(PurchaseOrderVersionSerializer):
     decision_note = serializers.CharField(max_length=500)
 
 
+class PurchaseOrderPlaceSerializer(serializers.Serializer):
+    order_date = serializers.DateField(
+        required=False,
+        allow_null=True,
+        default=None,
+        help_text="When the order went to the supplier, never after the school's today; "
+        "today when left out.",
+    )
+
+
 class PurchaseOrderCancelSerializer(serializers.Serializer):
     cancel_reason = serializers.CharField(max_length=500)
 

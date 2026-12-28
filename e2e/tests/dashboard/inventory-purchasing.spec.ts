@@ -90,7 +90,7 @@ test.describe("purchasing", () => {
     await purchaseOrdersPage.choose("Supplier", "Paper World");
     await purchaseOrdersPage.choose("Campus", "Main Campus");
     await purchaseOrdersPage.dialogButton("Add stock item").click();
-    await purchaseOrdersPage.choose("Stock item", "A4 paper (ream)");
+    await purchaseOrdersPage.chooseStockItem("A4 paper");
     await purchaseOrdersPage.field("Quantity").fill("10");
     await purchaseOrdersPage.field("Unit price").fill("450.50");
     await expect(purchaseOrdersPage.totals).toContainText("4,505.00");
@@ -130,7 +130,7 @@ test.describe("purchasing", () => {
     mockApi.use(authModule({ user: KEEPER }));
     await purchaseOrdersPage.goto();
     await purchaseOrdersPage.orderLink(NUMBER).click();
-    await purchaseOrdersPage.confirmAction("Mark as ordered", "Mark as ordered");
+    await purchaseOrdersPage.markAsOrdered("2026-01-12");
 
     await purchaseOrdersPage.receive({ receivedOn: "2026-01-20", item: "A4 paper", quantity: "8" });
     await expect(purchaseOrdersPage.text("Partly received")).toBeVisible();
@@ -309,7 +309,7 @@ test.describe("purchasing", () => {
     await purchaseOrdersPage.choose("Supplier", "Paper World");
     await purchaseOrdersPage.choose("Campus", "Main Campus");
     await purchaseOrdersPage.dialogButton("Add stock item").click();
-    await purchaseOrdersPage.choose("Stock item", `${long.name} (piece)`);
+    await purchaseOrdersPage.chooseStockItem(long.name);
     await purchaseOrdersPage.dialogButton("Add asset").click();
     await expect(purchaseOrdersPage.totals).toBeVisible();
     expect(await dialogOverflow(dialog), "the order form").toBeLessThanOrEqual(0);
