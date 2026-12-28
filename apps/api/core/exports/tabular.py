@@ -26,8 +26,12 @@ import io
 from collections.abc import Iterable, Sequence
 from decimal import Decimal
 
+from django.utils import timezone
+
 from core.documents import html as document_html
 from core.documents.pdf import render_pdf
+from core.tenancy.context import get_current_tenant_id
+from core.tenancy.models import Tenant
 
 # Each caller registers these three MIME types on its own report-export upload
 # purpose; the strings live here because the renderer is what decides them.
@@ -52,13 +56,25 @@ class ReportTooLargeForFormat(Exception):
     """Raised when a format cannot honestly represent this many rows."""
 
 
-def render(rows: list[dict], *, fmt: str, title: str) -> tuple[bytes, str, str]:
-    """Render `rows` as `fmt`. Returns `(bytes, mime_type, extension)`."""
-    return render_columns(rows, columns=_headers(rows), fmt=fmt, title=title)
+def render(
+    rows: list[dict], *, fmt: str, title: str, generated_on: datetime.date | None = None
+) -> tuple[bytes, str, str]:
+    """Render `rows` as `fmt`. Returns `(bytes, mime_type, extension)`.
+
+    `generated_on` is the date a PDF prints: the bound school's today when it is not given.
+    """
+    return render_columns(
+        rows, columns=_headers(rows), fmt=fmt, title=title, generated_on=generated_on
+    )
 
 
 def render_columns(
-    rows: list[dict], *, columns: Sequence[str], fmt: str, title: str
+    rows: list[dict],
+    *,
+    columns: Sequence[str],
+    fmt: str,
+    title: str,
+    generated_on: datetime.date | None = None,
 ) -> tuple[bytes, str, str]:
     """`render` for a caller that knows its columns, so a file without rows still has headers."""
     if fmt not in FORMATS:
@@ -69,7 +85,16 @@ def render_columns(
         return _csv(rows, headers=columns), mime_type, extension
     if fmt == "xlsx":
         return _xlsx(rows, headers=columns, title=title), mime_type, extension
-    return _pdf(rows, headers=columns, title=title), mime_type, extension
+    data = _pdf(rows, headers=columns, title=title, generated_on=generated_on or _today())
+    return data, mime_type, extension
+
+
+def _today() -> datetime.date:
+    """The bound school's date. The server's (UTC) for a platform report, which has no school."""
+    tenant_id = get_current_tenant_id()
+    if tenant_id is None:
+        return timezone.localdate()
+    return Tenant.objects.get(pk=tenant_id).local_date()
 
 
 def _headers(rows: list[dict]) -> list[str]:
@@ -257,7 +282,9 @@ def _sheet_name(title: str) -> str:
     return title[:31].strip("'") or "Report"
 
 
-def _pdf(rows: list[dict], *, headers: Sequence[str], title: str) -> bytes:
+def _pdf(
+    rows: list[dict], *, headers: Sequence[str], title: str, generated_on: datetime.date
+) -> bytes:
     if len(rows) > PDF_ROW_LIMIT:
         raise ReportTooLargeForFormat(
             f"{len(rows)} rows is too many to print; export CSV or XLSX instead "
@@ -300,7 +327,7 @@ def _pdf(rows: list[dict], *, headers: Sequence[str], title: str) -> bytes:
       </head>
       <body>
         <h1>{document_html.text(title)}</h1>
-        <p class="generated">Generated {datetime.date.today().isoformat()}</p>
+        <p class="generated">Generated {generated_on.isoformat()}</p>
         <table>
           <thead><tr>{header_html}</tr></thead>
           <tbody>{body_html}</tbody>

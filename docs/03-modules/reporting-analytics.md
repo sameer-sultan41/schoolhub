@@ -332,6 +332,7 @@ The download checks the person's keys, not whether their record scope became nar
 - **Closing a run.** The last delivery to end closes it, under the run's lock, and the owner gets one notice when it failed.
 - **Pausing.** `owner_inactive` or `owner_lost_access`, when the owner may no longer export the report.
 - **Storage and audit.** Files have the purpose `reports.delivery` and are deleted with the exports' files. `export_succeeded`, `export_download` and `pause` are recorded.
+- **Date in a PDF.** `core/exports/tabular.py` prints the school's own date, in every module's PDF export. A platform report has no school and prints the server's.
 
 ### Built: home-page figures
 
