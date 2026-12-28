@@ -459,6 +459,16 @@ def bulk_assign(
     return [outcomes.get(pk, BulkOutcome(pk, BulkResult.NOT_FOUND)) for pk in wanted]
 
 
+def lock_rides_of(student_id: uuid.UUID, *, starts_ride: bool = False) -> None:
+    """Hold one student's rides still, for a caller that reads one before changing it.
+
+    ``starts_ride``: the change is an approval, which takes the charges lock before any row.
+    """
+    if starts_ride:
+        lock_student_charges(tenant_id=require_current_tenant_id())
+    lock_student(student_id)
+
+
 def _lock_ride(
     assignment: StudentTransportAssignment, assert_reach: CampusCheck
 ) -> StudentTransportAssignment:

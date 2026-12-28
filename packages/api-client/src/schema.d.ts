@@ -34679,11 +34679,11 @@ export interface components {
             readonly activated_at: string | null;
             /** Format: date-time */
             readonly decided_at: string | null;
-            /** @description Blank for a family. */
+            /** @description Blank for a family, and for a driver or attendant. */
             readonly decision_note: string;
             /**
              * Format: uuid
-             * @description Who asked, and so may not decide it. Null for a family.
+             * @description Who asked, and so may not decide it. Null where `decision_note` is blank.
              */
             readonly created_by: string | null;
             /** Format: date-time */

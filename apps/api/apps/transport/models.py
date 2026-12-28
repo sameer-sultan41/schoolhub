@@ -2,11 +2,18 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING, Any
+
 from django.db import models
 from django.db.models.functions import Replace, Upper
 
 from apps.fees_finance.models import PaymentMethod
 from core.tenancy.models import TenantOwnedModel
+
+if TYPE_CHECKING:
+    from django.db.models import QuerySet
+
+    from core.rbac.permissions import RbacUser
 
 
 class VehicleType(models.TextChoices):
@@ -87,6 +94,12 @@ class Vehicle(TenantOwnedModel):
     def __str__(self) -> str:
         return self.registration_no
 
+    @classmethod
+    def filter_assigned_to_user(cls, queryset: QuerySet[Any], user: RbacUser) -> QuerySet[Any]:
+        """Record scope `assigned`: the vehicles of the routes the user runs."""
+        routes = Route.filter_assigned_to_user(Route.objects.alive(), user)
+        return queryset.filter(pk__in=routes.exclude(vehicle=None).values("vehicle_id"))
+
 
 class TransportRole(models.TextChoices):
     DRIVER = "driver", "Driver"
@@ -141,6 +154,23 @@ class Driver(TenantOwnedModel):
 
     def __str__(self) -> str:
         return f"{self.transport_role} {self.staff_id}"
+
+
+def _on_runs_of(queryset: QuerySet[Any], user: RbacUser, *, route: str = "") -> QuerySet[Any]:
+    """The rows whose route the user drives or attends, while their transport record is active.
+
+    ``route`` is the lookup prefix from the row to its route.
+    """
+    if user is None or user.pk is None:
+        # Filtering on a null user id would match crew who have no login.
+        return queryset.none()
+    runs = models.Q()
+    for role in ("driver", "attendant"):
+        crew = f"{route}{role}"
+        runs |= models.Q(
+            **{f"{crew}__status": DriverStatus.ACTIVE, f"{crew}__staff__user_id": user.pk}
+        )
+    return queryset.filter(runs)
 
 
 class RouteShift(models.TextChoices):
@@ -213,6 +243,11 @@ class Route(TenantOwnedModel):
 
     def runs(self, shift: str) -> bool:
         return self.shift in (RouteShift.BOTH, shift)
+
+    @classmethod
+    def filter_assigned_to_user(cls, queryset: QuerySet[Any], user: RbacUser) -> QuerySet[Any]:
+        """Record scope `assigned`: the routes the user runs."""
+        return _on_runs_of(queryset, user)
 
 
 class RouteStop(TenantOwnedModel):
@@ -346,6 +381,11 @@ class StudentTransportAssignment(TenantOwnedModel):
 
         visible = Student.filter_owned_by_user(Student.objects.alive(), user)
         return queryset.filter(student__in=visible)
+
+    @classmethod
+    def filter_assigned_to_user(cls, queryset: QuerySet[Any], user: RbacUser) -> QuerySet[Any]:
+        """Record scope `assigned`: the rides on the routes the user runs."""
+        return _on_runs_of(queryset, user, route="route__")
 
 
 class MaintenanceType(models.TextChoices):

@@ -72145,13 +72145,14 @@ components:
         decision_note:
           type: string
           readOnly: true
-          description: Blank for a family.
+          description: Blank for a family, and for a driver or attendant.
         created_by:
           type: string
           format: uuid
           nullable: true
           readOnly: true
-          description: Who asked, and so may not decide it. Null for a family.
+          description: Who asked, and so may not decide it. Null where `decision_note`
+            is blank.
         created_at:
           type: string
           format: date-time
