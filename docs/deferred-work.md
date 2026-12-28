@@ -13,8 +13,9 @@ either this file or `project-status.md`.
 - **Student `:enroll` does not check the caller's scope again after its lock** (`StudentViewSet.enroll` in `student_management/views.py`; lesson L203). `enroll_student` locks the student, but the view does not read the row through `get_object()` again, and it checks the capacity-override key on the row loaded before the lock. A student moved to another campus during the wait is still enrolled by a user who can no longer reach them.
 - **A withdrawal or transfer accepts any `effective_date`.** `withdraw_student` and `complete_transfer`
   (`student_management/services.py`) store it as the enrollment's `end_date` unchecked, so a mistyped year is
-  saved there and printed as the leaving date on certificates. Transport ignores a date before the enrollment
-  ([`transport.md`](03-modules/transport.md)). The follow-up is to refuse such a date where it is entered.
+  saved there and printed as the leaving date on certificates. Transport uses today instead of a date before
+  the latest enrollment and more than 183 days ago ([`transport.md`](03-modules/transport.md)); a smaller
+  mistake is used as typed. The follow-up is to refuse a wrong date where it is entered.
 - **Staff exit and teaching, what the check leaves out.**
   - **No reassignment from the exit screen.** §11 of the module doc asks for "guided reassignment". The
     refusal names the subjects and sections, and the school changes them on the allocations and timetable

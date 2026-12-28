@@ -21,6 +21,8 @@ from core.tenancy.context import require_current_tenant_id
 from core.tenancy.dates import local_date_for
 
 LEFT = "The student left the school."
+# A mistyped year is about 365 days off; a leaving date recorded late is weeks off.
+MAX_LATE_DAYS = 183
 
 
 @transaction.atomic
@@ -29,7 +31,7 @@ def end_on_exit(
 ) -> None:
     """Make the leaving date the last day of every ride that runs past it.
 
-    Today is used instead when that date is in the future or before the current enrollment.
+    Today is used instead when that date is in the future, or looks mistyped (`_last_day`).
 
     Pending requests are rejected, and rides that start after that day are removed, ended ones
     too. What was already invoiced stays invoiced. The caller holds the student's lock already;
@@ -73,9 +75,14 @@ def end_on_exit(
 
 
 def _last_day(student_id: uuid.UUID, left_on: datetime.date | None) -> datetime.date:
+    """The leaving date. Today when there is none, when it is in the future, or when it is both
+    before the latest enrollment to have started and more than `MAX_LATE_DAYS` ago: using a
+    mistyped year would remove the rides since."""
     today = local_date_for(require_current_tenant_id())
     if left_on is None or left_on >= today:
         return today
+    if (today - left_on).days <= MAX_LATE_DAYS:
+        return left_on
     enrolled_on = (
         StudentEnrollment.objects.alive()
         .filter(student_id=student_id, enrollment_date__lte=today)
@@ -83,7 +90,6 @@ def _last_day(student_id: uuid.UUID, left_on: datetime.date | None) -> datetime.
         .values_list("enrollment_date", flat=True)
         .first()
     )
-    # A date before the enrollment is a typing mistake; using it would remove years of rides.
     if enrolled_on is not None and left_on < enrolled_on:
         return today
     return left_on

@@ -11,7 +11,7 @@ from apps.fees_finance.tests.charge_base import SEP
 from apps.school_organization.tests.factories import AcademicSessionFactory, SectionFactory
 from apps.student_management.models import EnrollmentStatus, TransferType
 from apps.student_management.services import approve_transfer, complete_transfer, request_transfer
-from apps.transport.assignments.exit import end_on_exit
+from apps.transport.assignments.exit import MAX_LATE_DAYS, end_on_exit
 from apps.transport.assignments.riders import route_rider_counts
 from apps.transport.models import AssignmentStatus, StudentTransportAssignment
 from apps.transport.tests.assignment_base import DAY, MANAGER_KEYS, RIDES, AssignmentTestCase
@@ -121,14 +121,14 @@ class ExitTests(AssignmentTestCase):
             }
             self.assertEqual({key: audit.after[key] for key in expected}, expected)
 
-    def test_a_leaving_date_before_the_enrollment_counts_as_today(self) -> None:
+    def test_a_date_long_before_the_enrollment_counts_as_today(self) -> None:
         with tenant_context(self.tenant.id):
             last_session = AcademicSessionFactory(
                 tenant=self.tenant,
                 start_date=self.session.start_date - 365 * DAY,
                 end_date=self.session.start_date - DAY,
             )
-        for left in (datetime.date(2016, 9, 1), last_session.start_date + 60 * DAY):
+        for left in (datetime.date(2016, 9, 1), self.today - 365 * DAY):
             with self.subTest(left=left):
                 self.leaver = self.student()
                 self.enroll(self.leaver, last_session, status=EnrollmentStatus.PROMOTED)
@@ -145,16 +145,53 @@ class ExitTests(AssignmentTestCase):
                 self.assertEqual(self.reload(past).updated_at, past.updated_at)
                 self.assert_ended_today(ride)
 
+    def test_leaving_just_before_a_promotion_recorded_after_it_is_not_a_mistake(self) -> None:
+        promoted_on = self.today - 9 * DAY
+        with tenant_context(self.tenant.id):
+            old, new = (
+                AcademicSessionFactory(tenant=self.tenant, start_date=start, end_date=end)
+                for start, end in (
+                    (promoted_on - 365 * DAY, promoted_on - DAY),
+                    (promoted_on, promoted_on + 364 * DAY),
+                )
+            )
+        leaver = self.leaver = self.student(enrolled=False)
+        self.enroll(leaver, old, status=EnrollmentStatus.PROMOTED)
+        self.enroll(leaver, new)
+        ride = self.ride(leaver, academic_session=old, start_date=promoted_on - 60 * DAY)
+        self.ride(leaver, academic_session=new, start_date=promoted_on)
+        left = promoted_on - 7 * DAY
+
+        self.withdraw(on=left)
+
+        # The new session's ride is gone.
+        self.assertEqual([row.pk for row in self.rides_of(leaver)], [ride.pk])
+        self.assert_ended(ride, left)
+
+    def test_how_late_a_date_before_the_enrollment_may_be_recorded(self) -> None:
+        # Enrolled 100 days ago, so both dates are before that.
+        for days, last_days in ((MAX_LATE_DAYS, []), (MAX_LATE_DAYS + 1, [self.today])):
+            with self.subTest(days=days):
+                self.leaver = self.student()
+                self.ride(self.leaver)
+
+                self.withdraw(on=self.today - days * DAY)
+
+                self.assertEqual([row.end_date for row in self.rides_of(self.leaver)], last_days)
+
     def test_an_enrollment_still_to_start_does_not_make_the_date_a_mistake(self) -> None:
         with tenant_context(self.tenant.id):
-            next_session = AcademicSessionFactory(
-                tenant=self.tenant,
-                start_date=self.session.end_date + DAY,
-                end_date=self.session.end_date + 365 * DAY,
+            current, coming = (
+                AcademicSessionFactory(
+                    tenant=self.tenant, start_date=start, end_date=start + 364 * DAY
+                )
+                for start in (self.today - 300 * DAY, self.today + 65 * DAY)
             )
-        self.enroll(self.leaver, next_session)
-        ride = self.ride(self.leaver)
-        left = self.today - 10 * DAY
+        self.leaver = self.student(enrolled=False)
+        self.enroll(self.leaver, current, status=EnrollmentStatus.PROMOTED)
+        self.enroll(self.leaver, coming)
+        ride = self.ride(self.leaver, academic_session=current, start_date=self.today - 290 * DAY)
+        left = self.today - (MAX_LATE_DAYS + 10) * DAY
 
         self.withdraw(on=left)
 
