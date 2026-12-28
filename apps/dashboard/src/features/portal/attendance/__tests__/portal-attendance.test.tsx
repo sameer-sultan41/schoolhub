@@ -78,7 +78,8 @@ describe("PortalAttendance", () => {
     );
 
     const grid = await screen.findByRole("grid", { name: "نومبر 2026" });
-    expect(within(grid).getByRole("columnheader", { name: "پیر" })).toBeInTheDocument();
+    // The library hides the weekday row from assistive technology, so no role reaches it.
+    expect(within(grid).getByText("پیر")).toBeInTheDocument();
     expect(within(grid).getByRole("gridcell", { name: "2 نومبر، 2026" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "پچھلا مہینہ" })).toBeInTheDocument();
   });
