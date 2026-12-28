@@ -19,7 +19,7 @@ from unittest import mock
 from rest_framework.test import APIClient
 
 from apps.fees_finance import ai, reports, services
-from apps.fees_finance.models import BudgetStatus, LedgerAccountType, Payment
+from apps.fees_finance.models import BudgetStatus, LedgerAccountType, Payment, PaymentStatus
 from apps.fees_finance.tests.factories import (
     BudgetFactory,
     CampusFactory,
@@ -27,6 +27,7 @@ from apps.fees_finance.tests.factories import (
     ExpenseCategoryFactory,
     ExpenseFactory,
     LedgerAccountFactory,
+    PaymentFactory,
     StudentFactory,
     UserFactory,
     authenticate,
@@ -127,6 +128,34 @@ class SummaryEndpointTests(ReportSummaryTestCase):
         self.assertEqual([(row["day"], row["total"]) for row in report], [("2026-09-15", "100.00")])
         self.assertTrue(facts["total_collected"].endswith(" 100.00"), facts)
         self.assertTrue(facts["row_1_total"].endswith(" 100.00"), facts)
+
+    def test_a_large_refund_only_day_survives_the_cut_to_the_largest_rows(self) -> None:
+        noon = datetime.datetime(2026, 3, 1, 12, tzinfo=datetime.UTC)
+        days = [noon + datetime.timedelta(days=n) for n in range(ai.MAX_TABLE_ROWS + 10)]
+        refund_day = days.pop(30)
+        invoice = self._invoice(due=datetime.date(2026, 9, 10), balance=Decimal("9000.00"))
+        refunded = self._pay(invoice, Decimal("9000.00"))
+        self._refund(refunded, "4000.00", at=refund_day)
+        with tenant_context(self.tenant.id):
+            Payment.objects.filter(pk=refunded.pk).update(paid_at=days[0])
+            for day in days[1:]:
+                PaymentFactory(
+                    tenant=self.tenant,
+                    fee_invoice=invoice,
+                    student=self.student,
+                    status=PaymentStatus.CONFIRMED,
+                    paid_at=day,
+                )
+        fake_provider.script(ok_result("Collections totalled {{fact:total_collected}}."))
+
+        response = self.summarize()
+
+        self.assertEqual(response.status_code, 200, response.content)
+        facts = response.json()["data"]["facts"]
+        self.assertEqual(facts["row_count"], str(len(days) + 1))
+        self.assertEqual(facts["rows_shown"], str(ai.MAX_TABLE_ROWS))
+        shown = {value for key, value in facts.items() if re.fullmatch(r"row_\d+_day", key)}
+        self.assertIn(refund_day.date().isoformat(), shown)
 
     def test_placeholders_are_substituted_from_facts(self) -> None:
         self.paid_invoice("750.00")

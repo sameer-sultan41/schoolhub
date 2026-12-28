@@ -4235,10 +4235,12 @@ def report_summary_facts(
         "period_end": date_to.isoformat(),
     }
     table: list[dict[str, str]] = []
-    size_key = "total"
+    size_key: str | tuple[str, ...] = "total"
     empty: bool
 
     if kind == "collection":
+        # A day with only a refund has a total of 0, and may be the one worth reading about.
+        size_key = ("total", "refunded")
         payments = scoped(Payment.objects.alive())
         refunds = scoped(Refund.objects.alive())
         tz = zone_for(require_current_tenant_id())
