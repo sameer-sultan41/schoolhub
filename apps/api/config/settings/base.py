@@ -410,6 +410,9 @@ SPECTACULAR_SETTINGS = {
         # The `{status: "received"}` every anonymous public form answers (the contact form and
         # the admissions enquiry): one name, so a second form does not collide on `status`.
         "PublicFormReceivedStatusEnum": ["received"],
+        # The guardian review list; `state` and `problem` are too generic to own the bare names.
+        "InviteStateEnum": "apps.student_management.portal_invitations.review.InviteState",
+        "InviteProblemEnum": "apps.student_management.portal_invitations.review.InviteProblem",
         # The onboarding checklist's step keys, shared by the step's `key` and the PATCH body's
         # `confirm`/`skip`/`unskip`; named so it never takes a bare `KeyEnum`.
         "OnboardingStepKeyEnum": "apps.platform_admin.onboarding.services.OnboardingStepKey",
