@@ -3708,8 +3708,8 @@ def _method_to_post(*, expense: Expense, given: str | None) -> str:
             raise DomainRuleViolation(
                 {
                     "payment_method": (
-                        "This expense already has a payment method. Reject it and record a "
-                        "new one to change that."
+                        "This expense already has a payment method. To change it, reject the "
+                        "expense and record it again where it came from."
                     )
                 }
             )
