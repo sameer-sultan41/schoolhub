@@ -2323,6 +2323,11 @@ ${guardian.last_name}` `` in `student-guardians-tab.tsx:237` (and the identical
   `student_imports/template.py` is the example to follow: build the file from the columns the
   importer already declares.
 
+- **A campus user keeps seeing a guardian whose link at that campus was removed.** The campus scope
+  of guardians (`GUARDIAN_SCOPE`) joins every link, removed ones and deleted students included, so
+  the guardian's contact details stay readable while another child is at another campus. It affects
+  `GET /guardians`, `:invite`, the import and `/guardian-invitations`. Fix it once, in the scope.
+
 - **Guardians cannot be invited to the portal in bulk.** The student import sends no invitation
   (ADR-0066), so after importing 500 students staff invite each guardian from their profile. A
   bulk action needs a list to review first (who has an email, who is already invited), because a
