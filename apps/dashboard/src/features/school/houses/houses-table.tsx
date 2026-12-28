@@ -109,7 +109,6 @@ export function HousesTable() {
       )}
       {removeTarget && (
         <RemoveRecordDialog
-          open
           onOpenChange={(open) => {
             if (!open) setRemoveTarget(null);
           }}

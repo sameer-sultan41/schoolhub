@@ -13,6 +13,10 @@ either this file or `project-status.md`.
 - **Student transfer decisions do not lock the row before reading it** (`StudentTransferViewSet` in `student_management/views.py`, found reviewing #292; lessons L203 and L217).
   - **`:approve` and `:reject` take no lock.** Two people deciding at the same moment both read `requested` and both get 200, and the later write wins, so an approval can be replaced by a rejection.
   - **`:complete` reads the audit `before` and checks the caller's scope ahead of the lock in `complete_transfer`**, so a change committed in between is logged as part of the completion, and the scope is not checked again.
+- **Deleting a student or staff record leaves three cases open** (found adding Delete to the dashboard).
+  - **The API lets someone delete or exit their own staff record.** The dashboard hides Delete there; Exit is still offered. A refusal belongs in `lock_staff_for_delete` and `exit_staff`, for the caller's own `user_id`.
+  - **An open transfer request outlives its deleted student.** It stays in the transfer list and can be approved, but completing it answers 404. Reject it when the student is deleted.
+  - **Students deleted before this change keep a live enrollment.** It still holds the seat and the roll number. No school was live then, so there is no data migration; add one if such rows turn up.
 - **Student `:change-section` takes no lock.** It serializes the audit `before` and saves without locking the student or the enrollment, so a change committed in between is logged as part of it.
 - **Staff exit and teaching, what the check leaves out.**
   - **No reassignment from the exit screen.** §11 of the module doc asks for "guided reassignment". The
@@ -63,7 +67,6 @@ either this file or `project-status.md`.
   - **Invoice generation locks more fines than it bills.** It locks the pending fines of every student the fee structure covers before it skips the ones already billed for the period. A waiver or edit of a skipped student's fine waits for the run and then succeeds. Working out who is already billed before reading the fines would avoid the wait.
   - **Two blocks of code are written twice.** The QR code as a data URI is in `apps/library/labels.py` (`_qr_data_uri`) and in the ID card code of `student_management/services.py`. The export download (find the file, audit it, answer with a signed link and `no-store`) is in `apps/library/exports/viewset.py` and `apps/admissions/reports/viewset.py`. Move the first next to `core.documents` and the second into `core/exports/`; both change another module, so they are left out of the library pull request.
   - **Five local copies of `DetailFact`.** `leave-detail-sheet.tsx` (attendance), `enquiry-detail-sheet.tsx` (admissions), `result-detail-sheet.tsx` (exams), and `approval-detail-sheet.tsx` and `request-timeline-sheet.tsx` (hr) each declare a local `Fact` with the same markup as `apps/dashboard/src/components/detail-fact.tsx`; only the admissions one also breaks long words. Swap each for the shared component when its screen next changes.
-  - **Two near-identical delete dialogs.** `features/library/shared/delete-library-record-dialog.tsx` and `features/school/shared/remove-record-dialog.tsx` differ in their messages, the module they refresh, and how a 409 is worded. Move one version to `src/components/` that takes those as props.
   - **The cover preview in the edit form is a circle.** `PhotoUploadField` previews every image in an avatar, so a book cover is cropped there; the directory and the detail sheet show it as a rectangle. An optional preview shape on `PhotoUploadField` would fix it.
   - **An open stock audit has no running total.** The API returns a summary only once an audit is closed, and it has no list of scans. The page counts what was recorded since it was opened, and that count starts again after a reload; the lists of differences do not. Return the scanned count with an open audit to show a total.
   - **Choices for missing copies are lost on reload.** Marking a copy lost or withdrawn is kept on the page until the audit is closed. Keeping it longer, or sharing it between two librarians, needs the API to store it.
@@ -2790,6 +2793,10 @@ or subject)."` in English, with no plural form, so a count of one is ungrammatic
   `fees.fee-structure.create|update` but not `fees.ledger.view`, so New and Edit fee head are
   hidden for it (the income-account picker reads the ledger). A narrow income-account read for
   structure authors is the follow-up.
+- **A student who leaves during an invoice run can still be invoiced.** `generate_invoices` locks the
+  students and reads their enrollments again only when a charge source applies (transport today).
+  Without one, a student deleted or withdrawn after the first read still gets that run's invoice.
+  Fix: take the locks and read again in every run. Until then, cancel that invoice.
 - **No currency symbol.** Staff amounts show the number only. Put `currency` on the tenant in
   `/auth/me`, then show it beside the amounts.
 - **No client feature-flag gating.** The dashboard does not read `module.fees_finance`; a tenant
@@ -3016,7 +3023,7 @@ What the module leaves out. The first items were decided in the plan (`docs/supe
 - **A new part-month rule can reopen a covered ride's month.** It needs a waived charge on a ride that was then deleted, a second ride covered by it, and a change from `daily` to `full_month`. Workaround: the same.
 - **Moving `billing_starts_on` back does not catch up every ride.** The next run bills the earlier months only for rides newer than every invoice of those months and later ones. Workaround: `POST /students/{id}:invoice-charges` with `through` in each month bills the rest.
 - **An old export keeps the scope it was made with.** Someone whose role was later narrowed to one campus can still download a wider transport report they exported before, while they hold `transport.report.view`. Admissions exports behave the same way. Checking the scope again at download would fix both.
-- **A deleted student's unbilled ride cannot be billed.** The reconciliation report shows a student who was withdrawn and then deleted as `needs_bill_now`, but `POST /students/{id}:invoice-charges` answers 404, because it finds only students who are not deleted. Bill a leaver before deleting the record.
+- **A deleted student's unbilled ride cannot be billed.** This holds for any deleted student, withdrawn first or not: deletion removes the active enrollment, so no later invoice run covers them, and `POST /students/{id}:invoice-charges` answers 404, because it finds only students who are not deleted. The reconciliation report can still show the month as `needs_bill_now`. Unbilled months do not block the deletion. Bill the student before deleting the record.
 - **Finance staff cannot open Student charges.** They hold `fees.invoice.create` but not `fees.charge.view`, so only accountants and owners bill a student now from the dashboard. Revisit if a school wants its cashiers to.
 - **`:invoice-charges` leaves pending fines out.** It bills charges only, so a leaver's fine is still never billed (see the library entry on invoicing a single fine).
 - **`/transport-settings` checks the key, not its scope.** A manager whose role covers one campus can change the school-wide settings, as `/hr-settings` allows today. Revisit both together.

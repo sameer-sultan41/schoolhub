@@ -978,6 +978,9 @@
       "waiveClearance": "Waive the clearance check",
       "waiveClearanceHint": "{count, plural, one {The student still owes something the school has not cleared, shown above. Withdraw them anyway.} other {These students still owe something the school has not cleared, shown above. Withdraw them anyway.}}"
     },
+    "delete": {
+      "description": "Only delete a record added by mistake. {name} disappears from every list, and their place in class and portal login end. This can't be undone. If they have left the school, use {withdraw} instead: it keeps their record."
+    },
     "transfers": {
       "title": "Transfers",
       "empty": "No transfers on record.",
@@ -1172,6 +1175,9 @@
       "loadError": "Couldn't load full details. Try again.",
       "lastUpdated": "Last updated {when}",
       "exit": "Exit"
+    },
+    "delete": {
+      "description": "Only delete a record added by mistake. {name} disappears from the staff directory, and their login and roles end. This can't be undone. If they have left the school, use {exit} instead: it keeps their record."
     },
     "form": {
       "createTitle": "New staff member",
@@ -8483,11 +8489,6 @@
       "editRow": "Edit {name}",
       "deleteRow": "Delete {name}"
     },
-    "delete": {
-      "title": "Delete {name}?",
-      "confirm": "Delete",
-      "deleted": "{name} deleted."
-    },
     "condition": {
       "new": "New",
       "good": "Good",
@@ -12021,6 +12022,7 @@
     "details": "Details",
     "new": "New",
     "edit": "Edit",
+    "delete": "Delete",
     "import": "Import",
     "clearFilters": "Clear filters",
     "sortAscending": "Sort by {column}, A to Z",
@@ -12070,6 +12072,10 @@
       "failed": "Couldn't copy. Select the text and copy it instead."
     },
     "loadChanges": "Load the changes"
+  },
+  "deleteRecord": {
+    "title": "Delete {name}?",
+    "deleted": "{name} deleted."
   },
   "errors": {
     "validation_error": "Please correct the highlighted fields.",

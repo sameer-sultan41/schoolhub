@@ -450,8 +450,8 @@ def _enrolled_student_ids(*, section: Section, session: AcademicSession) -> set[
     """The student ids a register submission may legitimately name.
 
     `student__deleted_at__isnull=True` is not redundant with `.alive()`: that
-    narrows the *enrollment*, and a soft-deleted student can still hold a live
-    enrollment row — nothing cascades the flag. Without it a deleted student
+    narrows the *enrollment*, and a student deleted before deletion removed the
+    enrollment can still hold a live one. Without it a deleted student
     stayed markable, which `roster_enrollments` already excluded, so the roster a
     teacher was shown and the roster the validator accepted disagreed.
     """

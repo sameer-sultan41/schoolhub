@@ -41,12 +41,14 @@ export interface StudentDetailSheetProps {
   row: StudentRow | null;
   canUpdate: boolean;
   canWithdraw: boolean;
+  canDelete: boolean;
   onOpenChange: (open: boolean) => void;
   /** `initialStepKey` is whichever tab this sheet was showing when Edit was
    * clicked — `StudentCreateStepper` (edit mode) opens landed on that same
    * step instead of always starting at Profile. */
   onEdit: (id: string, initialStepKey: StepKey) => void;
   onWithdraw: (id: string, name: string) => void;
+  onDelete: (id: string, name: string) => void;
 }
 
 function FieldRow({
@@ -115,9 +117,11 @@ export function StudentDetailSheet({
   row,
   canUpdate,
   canWithdraw,
+  canDelete,
   onOpenChange,
   onEdit,
   onWithdraw,
+  onDelete,
 }: StudentDetailSheetProps) {
   const t = useTranslations("students");
   const tCommon = useTranslations("common");
@@ -311,6 +315,7 @@ export function StudentDetailSheet({
               row={row}
               canUpdate={canUpdate}
               canWithdraw={canWithdraw}
+              canDelete={canDelete}
               isDrawer={!isDesktop}
               onEdit={() => {
                 // Every other tab key `StudentDetailTabs` registers is a `StepKey`, so the
@@ -321,6 +326,7 @@ export function StudentDetailSheet({
                 );
               }}
               onWithdraw={onWithdraw}
+              onDelete={onDelete}
             />
           </>
         )}

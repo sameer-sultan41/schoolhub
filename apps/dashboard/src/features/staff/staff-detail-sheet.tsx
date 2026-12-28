@@ -9,6 +9,7 @@ import {
   Mail,
   Pencil,
   Phone,
+  Trash2,
   UserRound,
   type LucideIcon,
 } from "lucide-react";
@@ -46,8 +47,11 @@ import { StaffInviteButton } from "./staff-invite-button";
 /** Row-click detail view: row summary fields render at once, the rest after fetchStaffById. */
 export interface StaffDetailSheetProps {
   row: StaffRow | null;
+  /** False on the viewer's own record, and without `staff.staff.delete`. */
+  canDelete: boolean;
   onOpenChange: (open: boolean) => void;
   onEdit: (id: string) => void;
+  onExit: (id: string, name: string) => void;
   onDelete: (id: string, name: string) => void;
 }
 
@@ -91,11 +95,15 @@ function FieldSection({ title, children }: { title: string; children: ReactNode 
  * spare; the side panel keeps the labels, where there's a full row's width for them. */
 function DetailFooter({
   row,
+  canDelete,
   onEdit,
+  onExit,
   onDelete,
 }: {
   row: StaffRow;
+  canDelete: boolean;
   onEdit: (id: string) => void;
+  onExit: (id: string, name: string) => void;
   onDelete: (id: string, name: string) => void;
 }) {
   const t = useTranslations("staff");
@@ -125,11 +133,24 @@ function DetailFooter({
           shape="circle"
           aria-label={`${t("detail.exit")} ${row.name}`}
           onClick={() => {
-            onDelete(row.id, row.name);
+            onExit(row.id, row.name);
           }}
         >
           <LogOut />
         </Button>
+        {canDelete && (
+          <Button
+            variant="outline-danger"
+            mode="icon"
+            shape="circle"
+            aria-label={`${tCommon("delete")} ${row.name}`}
+            onClick={() => {
+              onDelete(row.id, row.name);
+            }}
+          >
+            <Trash2 />
+          </Button>
+        )}
       </ResponsiveSheetFooter>
     );
   }
@@ -148,16 +169,33 @@ function DetailFooter({
       <Button
         variant="destructive"
         onClick={() => {
-          onDelete(row.id, row.name);
+          onExit(row.id, row.name);
         }}
       >
         <LogOut /> {t("detail.exit")}
       </Button>
+      {canDelete && (
+        <Button
+          variant="outline-danger"
+          onClick={() => {
+            onDelete(row.id, row.name);
+          }}
+        >
+          <Trash2 /> {tCommon("delete")}
+        </Button>
+      )}
     </ResponsiveSheetFooter>
   );
 }
 
-export function StaffDetailSheet({ row, onOpenChange, onEdit, onDelete }: StaffDetailSheetProps) {
+export function StaffDetailSheet({
+  row,
+  canDelete,
+  onOpenChange,
+  onEdit,
+  onExit,
+  onDelete,
+}: StaffDetailSheetProps) {
   const t = useTranslations("staff");
   const locale = useLocale();
   // Same breakpoint hook ResponsiveSheet itself calls, not useIsDrawer() — this
@@ -352,7 +390,13 @@ export function StaffDetailSheet({ row, onOpenChange, onEdit, onDelete }: StaffD
             />
 
             {/* Gated on row so the footer can't stay clickable during Radix's close animation. */}
-            <DetailFooter row={row} onEdit={onEdit} onDelete={onDelete} />
+            <DetailFooter
+              row={row}
+              canDelete={canDelete}
+              onEdit={onEdit}
+              onExit={onExit}
+              onDelete={onDelete}
+            />
           </>
         )}
       </ResponsiveSheetContent>
