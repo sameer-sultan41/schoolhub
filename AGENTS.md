@@ -141,7 +141,8 @@ commit has a `Root cause:` line (the commit-msg hook and CI check it — ADR-001
   Conventional Commits (`type(scope): summary`). The commit-msg hook and CI check both.
 - **Docs change in the same PR as the behaviour.** A changed flow updates its module doc; a new
   module, endpoint or user-facing flow gets its own doc or section in the PR that ships it, not
-  a follow-up; project state updates `docs/project-status.md`; anything deferred goes in
+  a follow-up; a changed screen updates its guide in `docs/09-user-guides/`, if it has one
+  (ADR-0075); project state updates `docs/project-status.md`; anything deferred goes in
   `docs/deferred-work.md`; a choice between real alternatives adds an ADR.
 - **Two test layers, not interchangeable.** Jest covers units and components in jsdom; `e2e/`
   drives a real browser. An assertion that needs a real database (RLS, cross-tenant isolation)

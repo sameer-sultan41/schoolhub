@@ -485,3 +485,4 @@ pathspecs
 sarif
 sheetnames
 ufffd
+wght

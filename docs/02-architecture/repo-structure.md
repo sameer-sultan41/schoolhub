@@ -15,6 +15,7 @@ schoolhub/
 ├── AGENTS.md  CLAUDE.md          # agent instructions
 ├── docs/                         # the specification — the requirement, not commentary
 │   ├── 00-overview … 08-future/  #   see docs/AGENTS.md for the map
+│   ├── 09-user-guides/           #   end-user guides per role, en and ur (ADR-0075)
 │   ├── decisions/                #   architecture decision records (why)
 │   ├── context/context-map.md    #   task type → the 3–6 docs to load
 │   ├── project-status.md         #   what exists / start here next session

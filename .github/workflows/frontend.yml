@@ -8,6 +8,7 @@ on:
       - "apps/website/**"
       - "packages/**"
       - "e2e/**"
+      - "docs/09-user-guides/**"
       - "apps/api/openapi.yaml"
       - "package.json"
       - "pnpm-lock.yaml"
@@ -26,6 +27,7 @@ on:
       - "apps/website/**"
       - "packages/**"
       - "e2e/**"
+      - "docs/09-user-guides/**"
       - "apps/api/openapi.yaml"
       - "package.json"
       - "pnpm-lock.yaml"
@@ -85,6 +87,7 @@ jobs:
               - "apps/website/**"
               - "packages/**"
               - "e2e/**"
+              - "docs/09-user-guides/**"
               - "apps/api/openapi.yaml"
               - "package.json"
               - "pnpm-lock.yaml"
@@ -163,6 +166,10 @@ jobs:
 
       - name: Typecheck
         run: pnpm exec turbo run typecheck ${{ github.event_name == 'pull_request' && '--affected' || '--force' }}
+
+      # Their button names come from the dashboard's message files (ADR-0075).
+      - name: User guides match the app
+        run: pnpm --filter @schoolhub/e2e guides:check
 
   test:
     name: Test (coverage)

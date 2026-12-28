@@ -14,6 +14,11 @@ either this file or `project-status.md`.
   - **`:approve` and `:reject` take no lock.** Two people deciding at the same moment both read `requested` and both get 200, and the later write wins, so an approval can be replaced by a rejection.
   - **`:complete` reads the audit `before` and checks the caller's scope ahead of the lock in `complete_transfer`**, so a change committed in between is logged as part of the completion, and the scope is not checked again.
 - **Student `:change-section` takes no lock.** It serializes the audit `before` and saves without locking the student or the enrollment, so a change committed in between is logged as part of it.
+- **User guides (`docs/09-user-guides/`), what is left.**
+  - **The Urdu text is a draft.** A fluent speaker has to check it, then `draft` comes out of
+    `ur/page.json`.
+  - **Only what the pilot journey does is covered.** Leave, corrections, notices, report cards, timetables
+    and refunds need a journey step before they can have a guide (ADR-0075).
 - **Staff exit and teaching, what the check leaves out.**
   - **No reassignment from the exit screen.** §11 of the module doc asks for "guided reassignment". The
     refusal names the subjects and sections, and the school changes them on the allocations and timetable

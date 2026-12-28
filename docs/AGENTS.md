@@ -24,6 +24,7 @@ SchoolHub is an **AI-powered, multi-tenant School Management SaaS**: one platfor
 | `06-security/` | numbered security requirements (SEC-01…) |
 | `07-quality/` | non-functional requirements, testing strategy, repo tooling (hooks, Prettier, cspell) |
 | `08-future/` | mobile apps, extensibility roadmap |
+| `09-user-guides/` | end-user guides per role, in English and Urdu; a changed screen updates its guide (ADR-0075) |
 | `context/` | the context map (task type → the docs to load) |
 
 ## Locked Vocabulary (do not invent alternatives)
