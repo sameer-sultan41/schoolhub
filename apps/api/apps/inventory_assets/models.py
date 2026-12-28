@@ -499,6 +499,12 @@ class StockMovement(AppendOnlyTenantModel):
     )
     reference = models.CharField(max_length=150, blank=True, default="")
     reason = models.TextField(blank=True, default="")
+    # `db_default`: the release running during the migration does not send it.
+    is_opening = models.BooleanField(
+        default=False,
+        db_default=False,
+        help_text="The opening balance, or a correction of its cost.",
+    )
     # Blank for the postings no client request makes; the unique key skips those.
     request_key = models.CharField(max_length=80, blank=True, default="")
     # Read from the clock under the item's lock, so it follows the order of the balances.
@@ -532,6 +538,11 @@ class StockMovement(AppendOnlyTenantModel):
                 condition=models.Q(purchase_order_item__isnull=True)
                 | models.Q(movement_type=StockMovementType.PURCHASE_IN),
                 name="stock_movements_purchase_line_type",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(is_opening=False)
+                | models.Q(movement_type=StockMovementType.ADJUSTMENT),
+                name="stock_movements_opening_type",
             ),
         ]
         indexes = [

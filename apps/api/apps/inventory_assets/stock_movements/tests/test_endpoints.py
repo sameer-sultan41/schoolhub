@@ -113,6 +113,7 @@ class PostMovementTests(StockTestCase):
             "issued_to_staff_id": str(teacher.pk),
             "issued_to_staff_name": "Sana Khan",
             "reference": "REQ-1",
+            "is_opening": False,
             "created_by": str(self.user.pk),
         }
         self.assertEqual({field: data[field] for field in expected}, expected)

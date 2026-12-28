@@ -1,5 +1,5 @@
-"""Celery tasks of the inventory-assets module: the asset jobs, the report exports and the
-daily notices.
+"""Celery tasks of the inventory-assets module: the imports, the label sheets, the report
+exports and the daily notices.
 """
 
 from __future__ import annotations
@@ -11,11 +11,13 @@ import uuid
 from celery import shared_task
 from django.utils.text import slugify
 
-from apps.inventory_assets.assets.import_assets import REQUIRED_COLUMNS, import_rows
+from apps.inventory_assets.assets.import_assets import AssetImporter
 from apps.inventory_assets.assets.labels import printable_assets, render_labels_pdf
 from apps.inventory_assets.daily_notices import send_daily_notices
 from apps.inventory_assets.reports import services as reports
 from apps.inventory_assets.reports.filters import InventoryReportFilters
+from apps.inventory_assets.spreadsheet_imports import RowImporter
+from apps.inventory_assets.stock_items.import_stock_items import StockItemImporter
 from apps.inventory_assets.uploads import ASSET_LABELS, REPORT_EXPORT
 from core.documents import PdfTooLarge
 from core.exports import tabular
@@ -36,15 +38,14 @@ from core.tenancy.tasks import TenantAwareTask
 logger = logging.getLogger(__name__)
 
 # Shown to the user, so they never carry an exception's own text.
-IMPORT_FAILED = "The import stopped on an unexpected error. Assets already imported are kept."
+IMPORT_FAILED = "The import stopped on an unexpected error. Rows already imported are kept."
 LABELS_FAILED = "The labels could not be printed. Try again."
 NOTHING_TO_PRINT = "None of these assets can be printed. Check that you can edit them."
 TOO_MANY_LABELS = "The label sheet is too large. Choose fewer assets."
 EXPORT_FAILED = "The report could not be exported. Try again."
 
 
-@shared_task(base=TenantAwareTask, bind=True)
-def import_assets_task(self, *, tenant_id: str, job_id: str, actor_id: str) -> None:
+def _run_import(importer: type[RowImporter], *, tenant_id: str, job_id: str, actor_id: str) -> None:
     job = claim_queued_job(tenant_id=uuid.UUID(tenant_id), job_id=job_id)
     if job is None:
         return
@@ -52,7 +53,7 @@ def import_assets_task(self, *, tenant_id: str, job_id: str, actor_id: str) -> N
         rows = parse_rows(
             filename=job.payload["filename"],
             data=base64.b64decode(job.payload["content_base64"]),
-            required_columns=REQUIRED_COLUMNS,
+            required_columns=importer.required_columns,
         )
         last_progress = 0
 
@@ -62,16 +63,25 @@ def import_assets_task(self, *, tenant_id: str, job_id: str, actor_id: str) -> N
                 job=job, done=done, total=len(rows), last_written=last_progress
             )
 
-        result = import_rows(
-            rows, tenant_id=uuid.UUID(tenant_id), actor_id=uuid.UUID(actor_id), on_row=on_row
-        )
+        tenant, actor = uuid.UUID(tenant_id), uuid.UUID(actor_id)
+        result = importer(rows, tenant_id=tenant, actor_id=actor).run(on_row)
         mark_succeeded(job=job, result=result)
     except ImportFileError as exc:
         mark_failed(job=job, error=str(exc))
     except Exception:
         # Not raised again: the rows before it are committed, and the job says so.
-        logger.exception("asset import failed for job %s", job_id)
+        logger.exception("%s failed for job %s", job.job_type, job_id)
         mark_failed(job=job, error=IMPORT_FAILED)
+
+
+@shared_task(base=TenantAwareTask, bind=True)
+def import_assets_task(self, *, tenant_id: str, job_id: str, actor_id: str) -> None:
+    _run_import(AssetImporter, tenant_id=tenant_id, job_id=job_id, actor_id=actor_id)
+
+
+@shared_task(base=TenantAwareTask, bind=True)
+def import_stock_items_task(self, *, tenant_id: str, job_id: str, actor_id: str) -> None:
+    _run_import(StockItemImporter, tenant_id=tenant_id, job_id=job_id, actor_id=actor_id)
 
 
 @shared_task(base=TenantAwareTask, bind=True)

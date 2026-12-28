@@ -442,6 +442,7 @@ Immutable quantity ledger — every stock change is one row; corrections are cou
 | issued_to_staff_id | uuid | YES | — | FK → `staff.id`; who received an `issue_out` or brought a `return_in` back |
 | reference | varchar(150) | NO | `''` | Free-text: requisition no., audit session |
 | reason | text | NO | `''` | Required for `adjustment`/`write_off`; opening stock is an `adjustment` with "Opening balance" |
+| is_opening | boolean | NO | `false` | The opening balance, or a correction of its cost; CHECK: only on an `adjustment` |
 | balance_after | numeric(12,2) | NO | — | Snapshot after applying the movement; CHECK ≥ 0 |
 | moved_at | timestamptz | NO | — | Read from the clock after the item is locked, so its order is the order of the balances |
 

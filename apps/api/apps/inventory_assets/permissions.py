@@ -68,7 +68,14 @@ registry.register(
     (*STORE_ROLES, "school_owner"),
 )
 registry.register("inventory.stock-item.create", "Create stock items.", ("store_keeper",))
-registry.register("inventory.stock-item.update", "Edit stock items.", ("store_keeper",))
+registry.register(
+    "inventory.stock-item.update",
+    "Edit stock items and correct a wrong opening cost.",
+    ("store_keeper",),
+)
+registry.register(
+    "inventory.stock-item.import", "Import stock items from a spreadsheet.", ("store_keeper",)
+)
 registry.register("inventory.stock-movement.view", "View stock movements.", STORE_ROLES)
 registry.register(
     "inventory.stock-movement.create",

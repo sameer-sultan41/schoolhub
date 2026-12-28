@@ -58,6 +58,12 @@ class StockItemSerializer(serializers.ModelSerializer):
         }
 
 
+class OpeningCostSerializer(serializers.Serializer):
+    unit_cost = serializers.DecimalField(
+        max_digits=12, decimal_places=2, min_value=Decimal(0), help_text="The right opening cost."
+    )
+
+
 class PurchaseHistorySerializer(serializers.ModelSerializer):
     received_on = serializers.DateField(source="purchase_receipt.received_on", read_only=True)
     supplier_id = serializers.UUIDField(

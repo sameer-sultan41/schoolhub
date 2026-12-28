@@ -3194,7 +3194,7 @@ paths:
         content:
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/AssetImport'
+              $ref: '#/components/schemas/ImportFile'
         required: true
       security:
       - jwtAuth: []
@@ -31805,6 +31805,66 @@ paths:
               schema:
                 $ref: '#/components/schemas/PaginatedPurchaseHistoryList'
           description: ''
+  /api/v1/stock-items/{id}:correct-opening-cost:
+    post:
+      operationId: stock_items_:correct_opening_cost_create
+      description: '`POST /stock-items/{id}:correct-opening-cost` — only until other
+        stock moves.'
+      summary: Correct a wrong opening cost
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - stock-items
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OpeningCost'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/OpeningCost'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/OpeningCost'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockItem'
+          description: ''
+        '422':
+          description: No opening stock, other stock has moved, or the cost is the
+            same.
+  /api/v1/stock-items:import:
+    post:
+      operationId: stock_items:import_create
+      description: '`POST /stock-items:import` — the job''s result lists the rows
+        that were refused.'
+      summary: Import stock items from a CSV or .xlsx file
+      tags:
+      - stock-items:import
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ImportFile'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '202':
+          description: '{''data'': {''job_id'': str, ''status'': ''queued''}}'
+        '422':
+          description: The file is too large or has too many rows.
   /api/v1/stock-movements:
     get:
       operationId: stock_movements_list
@@ -39852,17 +39912,6 @@ components:
       required:
       - outcome
       - reason
-    AssetImport:
-      type: object
-      description: '`POST /assets:import` (multipart): the file is read once, by the
-        job, and not stored.'
-      properties:
-        file:
-          type: string
-          format: uri
-          description: CSV (UTF-8) or .xlsx, at most 1,000 rows.
-      required:
-      - file
     AssetLabels:
       type: object
       properties:
@@ -47753,6 +47802,17 @@ components:
       required:
       - by_name
       - expires_at
+    ImportFile:
+      type: object
+      description: 'An import''s multipart body: the file is read once, by the job,
+        and not stored.'
+      properties:
+        file:
+          type: string
+          format: uri
+          description: CSV (UTF-8) or .xlsx, at most 1,000 rows.
+      required:
+      - file
     IncomeVsExpenseReportRow:
       type: object
       description: '`reports.income_vs_expense`: an income or expense account''s net
@@ -52051,6 +52111,16 @@ components:
       - amount
       - description
       - fee_head
+    OpeningCost:
+      type: object
+      properties:
+        unit_cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          description: The right opening cost.
+      required:
+      - unit_cost
     OrderMatch:
       type: object
       description: Every value but `billed_tax` is net of tax.
@@ -68631,6 +68701,10 @@ components:
         reason:
           type: string
           readOnly: true
+        is_opening:
+          type: boolean
+          readOnly: true
+          description: The opening balance, or a correction of its cost.
         moved_at:
           type: string
           format: date-time
@@ -68646,6 +68720,7 @@ components:
       - campus_id
       - created_by
       - id
+      - is_opening
       - issued_to_staff_id
       - issued_to_staff_name
       - moved_at
