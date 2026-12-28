@@ -56,6 +56,8 @@ export function CopyRidersDialog({ open, onOpenChange, route }: CopyRidersDialog
   const { sessions, isError: isSessionsError, refetch } = useAcademicSession("");
   /** The riders left out, not those chosen: a new check then starts with everyone it can copy. */
   const [unticked, setUnticked] = useState<readonly string[]>([]);
+  /** The target session the viewer edited the first day for: another session starts afresh. */
+  const [dayTypedFor, setDayTypedFor] = useState<string | null>(null);
   const [results, setResults] = useState<BulkAssignResult[] | null>(null);
 
   const schema = useMemo(
@@ -82,8 +84,8 @@ export function CopyRidersDialog({ open, onOpenChange, route }: CopyRidersDialog
     }
   }, [sessions, form]);
 
-  // Filled in by the preview until the viewer types a day of their own.
-  const isDayTyped = form.formState.dirtyFields.start_date === true;
+  // The preview fills the day in until the viewer edits it, clearing it included.
+  const isDayTyped = dayTypedFor === targetId;
   const query = {
     route_id: route.id,
     source_session_id: sourceId,
@@ -101,6 +103,10 @@ export function CopyRidersDialog({ open, onOpenChange, route }: CopyRidersDialog
       form.setValue("start_date", firstDay);
     }
   }, [firstDay, isDayTyped, startDate, form]);
+
+  const sessionStart = preview.data?.session_start_date;
+  const isStartLate =
+    sessionStart !== undefined && isIsoDate(startDate) && startDate > sessionStart;
 
   const ready = (preview.data?.riders ?? []).filter((rider) => rider.check === "ready");
   const selected = ready
@@ -218,12 +224,21 @@ export function CopyRidersDialog({ open, onOpenChange, route }: CopyRidersDialog
           options={sessionsAfter(sessions ?? [], sourceId)}
           disabled={!sessions}
           onPick={() => {
-            // The day typed was for the other session.
+            setDayTypedFor(null);
             form.resetField("start_date", { defaultValue: "" });
           }}
         />
       </div>
-      <FormTextField form={form} name="start_date" type="date" label={tRide("firstDay")} />
+      <FormTextField
+        form={form}
+        name="start_date"
+        type="date"
+        label={tRide("firstDay")}
+        description={isStartLate ? t("startsLate") : undefined}
+        onEdit={() => {
+          setDayTypedFor(targetId);
+        }}
+      />
       {riders()}
     </FormDialogLayout>
   );

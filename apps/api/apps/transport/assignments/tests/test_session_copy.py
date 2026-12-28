@@ -8,7 +8,12 @@ from django.utils import timezone
 
 from apps.school_organization.models import AcademicSession, SessionStatus
 from apps.school_organization.tests.factories import AcademicSessionFactory
-from apps.student_management.models import Student, StudentStatus
+from apps.student_management.models import (
+    EnrollmentStatus,
+    Student,
+    StudentEnrollment,
+    StudentStatus,
+)
 from apps.student_management.tests.factories import StudentFactory
 from apps.transport.assignments.services import BULK_ASSIGN_MAX
 from apps.transport.models import AssignmentStatus, Route, RouteStop, StudentTransportAssignment
@@ -93,11 +98,13 @@ class CopyRidersTests(CopyTestCase):
         market, closed_stop = self.stop(self.line), self.stop(self.line)
         ready = self.student()
         not_promoted = self.student(enrolled=False)
+        graduated = self.student()
         withdrawn = self.student(status=StudentStatus.WITHDRAWN)
         stranded, stranded_drop = self.student(), self.student()
         elsewhere = self.student()
         self.old_ride(ready, drop_stop=market)
         self.old_ride(not_promoted)
+        self.old_ride(graduated)
         self.old_ride(withdrawn)
         self.old_ride(stranded, pickup_stop=closed_stop)
         self.old_ride(stranded_drop, drop_stop=closed_stop)
@@ -105,14 +112,27 @@ class CopyRidersTests(CopyTestCase):
         self.ride(elsewhere, self.route())
         with tenant_context(self.tenant.id):
             RouteStop.objects.filter(pk=closed_stop.pk).update(deleted_at=timezone.now())
+            # Their record is active still: the closed enrollment alone must refuse them.
+            StudentEnrollment.objects.filter(student=graduated).update(
+                status=EnrollmentStatus.GRADUATED
+            )
         expected = {
             str(not_promoted.pk): ("refused", "not_enrolled"),
+            str(graduated.pk): ("refused", "not_enrolled"),
             str(withdrawn.pk): ("refused", "student_not_active"),
             str(stranded.pk): ("refused", "stop_removed"),
             str(stranded_drop.pk): ("refused", "stop_removed"),
             str(elsewhere.pk): ("already_assigned", None),
         }
-        everyone = (ready, not_promoted, withdrawn, stranded, stranded_drop, elsewhere)
+        everyone = (
+            ready,
+            not_promoted,
+            graduated,
+            withdrawn,
+            stranded,
+            stranded_drop,
+            elsewhere,
+        )
 
         self.assertEqual(self.checks(), {**expected, str(ready.pk): ("ready", None)})
         first = self.outcomes(self.copy(*everyone))
@@ -201,6 +221,8 @@ class CopyRidersTests(CopyTestCase):
         coming = self.previewed(source_session_id=self.session.pk, academic_session_id=following.pk)
 
         self.assertEqual(started["start_date"], self.today.isoformat())
+        # What tells the dashboard that days already ridden are left out.
+        self.assertEqual(started["session_start_date"], self.session.start_date.isoformat())
         self.assertEqual(coming["start_date"], following.start_date.isoformat())
 
     def test_the_start_date_must_fall_in_the_new_session(self) -> None:

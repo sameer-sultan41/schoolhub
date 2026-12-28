@@ -46,6 +46,7 @@ jest.mock("@/services", () =>
 
 const OPEN = "Copy riders to next session";
 const NEXT_SESSION_ID = "12121212-0000-4000-8000-000000000003";
+const LATER_SESSION_ID = "12121212-0000-4000-8000-000000000004";
 const FIRST_DAY = "2027-04-01";
 const fetchPreview = mocked(Services.transportAssignments.fetchCopyRidersPreview);
 const copyRiders = mocked(Services.transportAssignments.copyRiders);
@@ -135,7 +136,9 @@ describe("copying a route's riders to the next session", () => {
 
     const [ready, notPromoted, stranded, done] = within(dialog).getAllByRole("listitem");
     expect(ready).toHaveTextContent("Pickup: Main Market. Drop: Liberty.");
-    expect(notPromoted).toHaveTextContent(/Promote the student first\..*Can't be copied/);
+    expect(notPromoted).toHaveTextContent(
+      /If the student is staying, promote them first\..*Can't be copied/,
+    );
     expect(stranded).toHaveTextContent(/stop is no longer on the route\./);
     expect(done).toHaveTextContent("Already has a ride");
     // "Select all" and the one rider.
@@ -175,6 +178,77 @@ describe("copying a route's riders to the next session", () => {
       expect(lastArg(fetchPreview)).toMatchObject({ start_date: "2027-04-12" });
     });
     expect(within(dialog).getByLabelText("First day")).toHaveValue("2027-04-12");
+  });
+
+  it("leaves the day empty when the viewer clears it", async () => {
+    const { user, dialog } = await openOnRiders();
+    const firstDay = within(dialog).getByLabelText("First day");
+
+    fireEvent.change(firstDay, { target: { value: "2027-05-15" } });
+    await waitFor(() => {
+      expect(lastArg(fetchPreview)).toMatchObject({ start_date: "2027-05-15" });
+    });
+    fireEvent.change(firstDay, { target: { value: "" } });
+    await user.click(submitButton(dialog));
+
+    await waitFor(() => {
+      expect(firstDay).toHaveAccessibleDescription("Enter a valid date.");
+    });
+    expect(firstDay).toHaveValue("");
+    expect(copyRiders).not.toHaveBeenCalled();
+  });
+
+  it("takes the server's day again once another session is chosen", async () => {
+    const sessions = await fetchSessions();
+    fetchSessions.mockResolvedValue([
+      ...sessions,
+      {
+        id: NEXT_SESSION_ID,
+        name: "2027-28",
+        status: "planned",
+        is_current: false,
+        end_date: "2099-03-31",
+      },
+      {
+        id: LATER_SESSION_ID,
+        name: "2028-29",
+        status: "planned",
+        is_current: false,
+        end_date: "2100-03-31",
+      },
+    ]);
+    const { user, dialog } = await openOnRiders();
+    const firstDay = within(dialog).getByLabelText("First day");
+    fireEvent.change(firstDay, { target: { value: "2027-05-15" } });
+
+    await pickIn(user, dialog, "To session", "2028-29");
+
+    await waitFor(() => {
+      expect(lastArg(fetchPreview)).toMatchObject({
+        academic_session_id: LATER_SESSION_ID,
+        start_date: undefined,
+      });
+    });
+    await waitFor(() => {
+      expect(firstDay).toHaveValue(FIRST_DAY);
+    });
+  });
+
+  it("says days already ridden are not charged when the first day is after the session's", async () => {
+    fetchPreview.mockResolvedValue(
+      copyRidersPreview({ start_date: "2027-05-15", session_start_date: FIRST_DAY }),
+    );
+    const { dialog } = await openOnRiders();
+    const firstDay = within(dialog).getByLabelText("First day");
+    expect(firstDay).toHaveAccessibleDescription(
+      "Rides are charged from this day. If the students have been riding already, choose an earlier day.",
+    );
+
+    fireEvent.change(firstDay, { target: { value: FIRST_DAY } });
+
+    await waitFor(() => {
+      expect(firstDay).not.toHaveAccessibleDescription();
+    });
   });
 
   it("copies from the current session once there is a next one, and only forward", async () => {

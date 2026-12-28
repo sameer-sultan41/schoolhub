@@ -165,6 +165,7 @@ export function copyRiderCheck(overrides: Partial<CopyRiderCheck> = {}): CopyRid
 export function copyRidersPreview(overrides: Partial<CopyRidersPreview> = {}): CopyRidersPreview {
   return {
     start_date: "2027-04-01",
+    session_start_date: "2027-04-01",
     seats_left: 28,
     unreachable_riders: 0,
     riders: [copyRiderCheck()],

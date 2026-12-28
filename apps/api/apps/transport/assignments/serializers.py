@@ -194,6 +194,9 @@ class CopyRiderCheckSerializer(serializers.Serializer):
 
 class CopyRidersPreviewSerializer(serializers.Serializer):
     start_date = serializers.DateField()
+    session_start_date = serializers.DateField(
+        help_text="The new session's first day. Days ridden before `start_date` are not charged."
+    )
     seats_left = serializers.IntegerField(
         allow_null=True,
         help_text="Free on the busiest day from the start date. Null: no vehicle, so no limit.",

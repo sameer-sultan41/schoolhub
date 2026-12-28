@@ -261,9 +261,9 @@ Plan: [`2026-12-25-transport.md`](../superpowers/plans/2026-12-25-transport.md).
 - **`:bulk-assign`** takes up to 100 students for one route and stop, in id order, each on its own. Every student gets `assigned`, `refused` with a `code`, or `not_found`. A fault they all share, such as an inactive route, refuses the request.
 - **`:copy-riders`** gives a route's riders the same route and stops in the next session ([ADR-0078](../decisions/0078-copy-riders-to-the-next-session.md), `assignments/session_copy.py`). The request names the route, the session to copy from and the one to copy to.
   - The riders are those still riding on the old session's last day. That session may be over or closed. The new one must start later and be open.
-  - `GET` checks each rider: `ready`, `already_assigned`, or `refused` with a `code`. It also gives the first day, the seats left, and how many riders the caller may not assign.
+  - `GET` checks each rider: `ready`, `already_assigned`, or `refused` with a `code`. It also gives the first day, the session's own first day, the seats left, and how many riders the caller may not assign.
   - `POST` copies the chosen students, up to 100, and answers as `:bulk-assign` does. It checks everything again, so it can refuse a rider the check called ready, for example when the last seat has gone.
-  - A student not yet enrolled in the new session is refused (`not_enrolled`), and so is one whose stop was deleted (`stop_removed`). Run it again after promoting the rest.
+  - A student not yet enrolled in the new session is refused (`not_enrolled`), and so is one whose stop was deleted (`stop_removed`). Run it again after promoting the rest. A graduate is refused too, and stays off the bus.
   - A student with any ride in the new session, even an ended one, is `already_assigned`. A rejected or deleted ride does not count.
 - **Approval** applies while `require_approval` is on: a new ride is `pending` until someone else holding `transport.assignment.approve` decides it. The person who asked gets 403. Switching the setting off leaves pending requests to be decided.
   - **A late approval starts the ride that day**, so a family is never billed for days before it.
@@ -410,7 +410,8 @@ The first state that applies is shown:
   - The last day offered is today, or the session's last day once that has passed. From then on an open ride is marked "Ended".
 - **Bulk assign** lists the active students of a class or section, at most 100 at a time. With no current session it asks for one first. It then shows a result for each student, with the reason in the viewer's language.
 - **Copy riders to next session** is on the route's own page, for a holder of `transport.assignment.assign` while the route is active. It starts from the current session to the next or, before a next one exists, from the last session to the current.
-  - Every rider who can be copied is ticked. The others show the reason; one not yet enrolled says to promote the student first.
+  - Every rider who can be copied is ticked. The others show the reason; for one not enrolled, to promote them first if they are staying.
+  - The first day follows the server until the viewer edits it, and starts afresh when another target session is chosen. When it is after the session's first day, a hint says that days already ridden are not charged.
   - It warns when more riders are ticked than there are free seats, then shows a result for each student, as Bulk assign does.
 - **Requests to approve** sits above the list for a holder of `transport.assignment.approve`, oldest first. It shows while approval is on, and after it is switched off until no request is left.
   - The viewer's own request has no Approve or Reject button.

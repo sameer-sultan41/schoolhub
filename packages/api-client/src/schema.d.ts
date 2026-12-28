@@ -21249,6 +21249,11 @@ export interface components {
         CopyRidersPreview: {
             /** Format: date */
             start_date: string;
+            /**
+             * Format: date
+             * @description The new session's first day. Days ridden before `start_date` are not charged.
+             */
+            session_start_date: string;
             /** @description Free on the busiest day from the start date. Null: no vehicle, so no limit. */
             seats_left: number | null;
             /** @description Riders not listed because the caller may not assign them. */

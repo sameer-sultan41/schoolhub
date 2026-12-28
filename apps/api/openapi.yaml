@@ -42971,6 +42971,11 @@ components:
         start_date:
           type: string
           format: date
+        session_start_date:
+          type: string
+          format: date
+          description: The new session's first day. Days ridden before `start_date`
+            are not charged.
         seats_left:
           type: integer
           nullable: true
@@ -42986,6 +42991,7 @@ components:
       required:
       - riders
       - seats_left
+      - session_start_date
       - start_date
       - unreachable_riders
     CorrectOdometer:

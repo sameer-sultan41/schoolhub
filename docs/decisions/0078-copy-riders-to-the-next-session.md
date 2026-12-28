@@ -37,5 +37,7 @@ day of a new year every driver's list was empty, and every rider had to be enter
 ## Consequences
 
 - Students must be promoted first. The rest are refused, and a later run picks them up.
+- Once the session has started the default first day is today, so days already ridden are not charged.
+  The dialog says so and asks for an earlier day if the students have been riding.
 - A rider moving to another route is unticked and assigned there by hand.
 - Riders for a school's first set-up still have to be entered: see `docs/deferred-work.md`.

@@ -60,6 +60,7 @@ class RiderCheck:
 @dataclass(frozen=True)
 class CopyPreview:
     start_date: datetime.date
+    session_start_date: datetime.date
     seats_left: int | None  # None: no vehicle, so no cap
     unreachable_riders: int
     riders: list[RiderCheck]
@@ -135,6 +136,7 @@ def preview_copy(
     taken = seats_taken(placement.riders.values())
     return CopyPreview(
         start_date=start,
+        session_start_date=academic_session.start_date,
         seats_left=None if placement.seats is None else max(0, placement.seats - taken),
         unreachable_riders=len(student_ids) - len(reachable),
         riders=[check(ride) for ride in rides if ride.student_id in reachable],
