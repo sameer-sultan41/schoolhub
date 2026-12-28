@@ -229,9 +229,11 @@ class RidersToBillTests(BillRidersTestCase):
         self.assertEqual(self.count(), (0, 0, 0))
 
     def test_a_rider_with_no_price_is_counted_apart_and_not_billed(self) -> None:
-        """Once only, even where no structure covers them either."""
-        self.ride(route=self.route(None))
-        self.ride(self.students[1], route=self.route(None))
+        """Once only, though each also has a priced ride: a leaver, and one no structure covers."""
+        moved_on = datetime.date(2026, 9, 15)
+        for student in self.students[:2]:
+            self.ride(student, end=moved_on - datetime.timedelta(days=1))
+            self.ride(student, route=self.route(None), start=moved_on)
         self.leave(1)
         self.change(self.structure, status=FeeStructureStatus.ARCHIVED)
 
