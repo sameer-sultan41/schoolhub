@@ -1,9 +1,4 @@
 {
-  "src/app/(app)/shell/dashboard/channel-stats.tsx": {
-    "no-restricted-syntax": {
-      "count": 1
-    }
-  },
   "src/app/(app)/shell/dashboard/earnings-chart.tsx": {
     "react/jsx-no-literals": {
       "count": 2
@@ -15,9 +10,6 @@
     }
   },
   "src/app/(app)/shell/dashboard/highlights.tsx": {
-    "no-restricted-syntax": {
-      "count": 1
-    },
     "react/jsx-no-literals": {
       "count": 4
     }

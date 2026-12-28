@@ -97,12 +97,10 @@ MARKS_ENTRANTS = ("teacher", "exam_staff")
 # rather than a teaching one — §4 gives it to `exam_staff` and `school_admin`.
 MARKS_LOCKERS = ("exam_staff", "school_admin")
 
-# §4 — "`exams.result.view` … all tenant roles per scope". The *scope* is what
-# narrows each: a student sees their own, a teacher their assigned sections,
-# leadership everything. And the viewset narrows a restricted principal to
-# `published` on top of that, because §5.6 makes releasing a separate act from
-# computing.
-RESULT_VIEWERS = (*ALL_STAFF, *PORTAL)
+# §4: the roles that teach, run exams or lead the school, and the portal. Staff read results before
+# they are published, so no other role gets the key by default (ADR-0074). A restricted principal
+# sees its own `published` rows only (§5.6).
+RESULT_VIEWERS = ("school_owner", *EXAM_VIEWERS, *PORTAL)
 # Processing is `exam_staff`'s (§3 — "runs result processing, not approval").
 RESULT_PROCESSORS = ("exam_staff", "school_admin")
 # §4 puts approval with the principal and makes it delegable to the vice

@@ -1,12 +1,11 @@
 "use client";
 
 import { Building2, GraduationCap, IdCard, Users, type LucideIcon } from "lucide-react";
-import { useQuery } from "@tanstack/react-query";
 
 import { Card, CardContent, Skeleton } from "@schoolhub/ui";
 
-import { Services } from "@/services";
 import { QueryErrorMessage } from "@/app/(app)/shell/dashboard/query-error-message";
+import { useDashboardOverview } from "@/hooks/use-dashboard-overview";
 
 /**
  * Repurposed from the vendor Metronic template's channel-stats.tsx (originally four
@@ -24,10 +23,8 @@ function formatValue(value: number | null): string {
 }
 
 export function ChannelStats() {
-  const { data, isPending, isError, error } = useQuery({
-    queryKey: ["dashboard", "overview"],
-    queryFn: () => Services.dashboard.fetchDashboardOverview(),
-  });
+  const { overview, canViewStudents } = useDashboardOverview();
+  const { data, isPending, isError, error } = overview;
 
   if (isError) {
     return (
@@ -56,7 +53,7 @@ export function ChannelStats() {
   }
 
   const items: SnapshotItem[] = [
-    { icon: Users, value: data.students, desc: "Enrolled students" },
+    ...(canViewStudents ? [{ icon: Users, value: data.students, desc: "Enrolled students" }] : []),
     { icon: IdCard, value: data.staff, desc: "Staff members" },
     { icon: GraduationCap, value: data.classes, desc: "Classes" },
     { icon: Building2, value: data.campuses, desc: "Campuses" },
