@@ -28,7 +28,9 @@ from core.tenancy.context import tenant_atomic
 from core.tenancy.models import TenantSettings
 
 
-class RunRaceTests(RaceTestCase):
+class BillingRaceTestCase(RaceTestCase):
+    """A school that bills transport, with one enrolled student and a fee structure."""
+
     def setUp(self) -> None:
         super().setUp()
         with tenant_atomic(self.tenant.id):
@@ -84,6 +86,8 @@ class RunRaceTests(RaceTestCase):
             self.assertFalse(StudentCharge.objects.exists())
         self.assertGreater(ride.activated_at, invoice.created_at)
 
+
+class RunRaceTests(BillingRaceTestCase):
     def test_delete_waits_for_run_then_refuses(self) -> None:
         ride = self.stored_ride(self.rider)
 

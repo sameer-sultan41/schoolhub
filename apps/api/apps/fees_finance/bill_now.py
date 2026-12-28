@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import datetime
 import uuid
+from functools import partial
 
 from django.db import transaction
 from rest_framework.request import Request
@@ -41,9 +42,9 @@ def bill_charges_now(
         record_system_audit(invoice.tenant_id, "create", invoice, context=data, actor_id=actor_id)
     else:
         record_audit(request, "create", invoice, after=data)
-    transaction.on_commit(
-        lambda: notify_invoice_issued.delay(
-            tenant_id=str(invoice.tenant_id), invoice_id=str(invoice.pk)
-        )
+    notify = partial(
+        notify_invoice_issued.delay, tenant_id=str(invoice.tenant_id), invoice_id=str(invoice.pk)
     )
+    # Robust: the invoice is committed by then, so a queue that is down must not fail the caller.
+    transaction.on_commit(notify, robust=True)
     return data

@@ -65479,8 +65479,12 @@ components:
           type: integer
           description: 'Riders it leaves out: no active fee structure covers their
             class and campus.'
+        no_price:
+          type: integer
+          description: 'Riders it leaves out: a ride of theirs has no price.'
       required:
       - no_fee_structure
+      - no_price
       - riders
     Room:
       type: object

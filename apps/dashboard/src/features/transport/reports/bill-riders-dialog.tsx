@@ -69,7 +69,8 @@ export function BillRidersDialog({ month, campusId, onOpenChange }: BillRidersDi
         : skipToken,
   });
   const riders = count.data?.riders ?? 0;
-  const leftOut = count.data?.no_fee_structure ?? 0;
+  const noFeeStructure = count.data?.no_fee_structure ?? 0;
+  const noPrice = count.data?.no_price ?? 0;
 
   if (run.isStarted) {
     return (
@@ -138,9 +139,14 @@ export function BillRidersDialog({ month, campusId, onOpenChange }: BillRidersDi
             : t("counting")}
         </p>
       )}
-      {leftOut > 0 && (
+      {noFeeStructure > 0 && (
         <Alert variant="warning" appearance="light">
-          <AlertDescription>{t("noFeeStructure", { count: leftOut })}</AlertDescription>
+          <AlertDescription>{t("noFeeStructure", { count: noFeeStructure })}</AlertDescription>
+        </Alert>
+      )}
+      {noPrice > 0 && (
+        <Alert variant="warning" appearance="light">
+          <AlertDescription>{t("noPrice", { count: noPrice })}</AlertDescription>
         </Alert>
       )}
     </FormDialogLayout>

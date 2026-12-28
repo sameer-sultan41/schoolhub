@@ -31,8 +31,10 @@ UNEXPECTED = "This student could not be billed because of an unexpected error. T
 @dataclass(frozen=True)
 class RidersToBill:
     riders: list[MonthBalance]
-    # Left out: a run bills them together with their other fees once a structure covers them.
+    # Left out: an invoice run can still bill them, once a structure covers them.
     no_fee_structure: int
+    # Left out: a ride of theirs has no price yet.
+    no_price: int
 
 
 class RefusedRider(TypedDict):
@@ -79,16 +81,17 @@ def riders_to_bill(
     """The riders with a priced ride in ``month`` that no later invoice run bills."""
     assert_month_can_be_billed(month)
     riders: list[MonthBalance] = []
-    no_fee_structure = 0
+    no_fee_structure = no_price = 0
     for balance in month_balances(students=_students(user, campus_id), months=[month]):
         is_unbilled = balance.unbilled > ZERO
-        if balance.no_price or not (is_unbilled or balance.passed_over):
-            continue
-        if balance.no_fee_structure:
-            no_fee_structure += 1
-        elif balance.needs_bill_now or balance.passed_over:
+        if balance.no_price:
+            no_price += 1
+        # Before the structure: no run goes back for these, whatever covers them.
+        elif balance.passed_over or (is_unbilled and balance.needs_bill_now):
             riders.append(balance)
-    return RidersToBill(riders=riders, no_fee_structure=no_fee_structure)
+        elif is_unbilled and balance.no_fee_structure:
+            no_fee_structure += 1
+    return RidersToBill(riders=riders, no_fee_structure=no_fee_structure, no_price=no_price)
 
 
 def refusal_text(refusal: DomainRuleViolation) -> str:

@@ -246,7 +246,11 @@ class BillRidersView(TenantScopedViewSetMixin, APIView):
         found = riders_to_bill(request.user, month=month, campus_id=campus_id)
         return ActionResponse.ok(
             RidersToBillSerializer(
-                {"riders": len(found.riders), "no_fee_structure": found.no_fee_structure}
+                {
+                    "riders": len(found.riders),
+                    "no_fee_structure": found.no_fee_structure,
+                    "no_price": found.no_price,
+                }
             ).data
         )
 

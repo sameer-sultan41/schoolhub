@@ -89,6 +89,9 @@ class RidersToBillSerializer(serializers.Serializer):
     no_fee_structure = serializers.IntegerField(
         help_text="Riders it leaves out: no active fee structure covers their class and campus."
     )
+    no_price = serializers.IntegerField(
+        help_text="Riders it leaves out: a ride of theirs has no price."
+    )
 
 
 class TransportReportExportSerializer(TransportReportQuerySerializer):

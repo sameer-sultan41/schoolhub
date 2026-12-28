@@ -31648,6 +31648,8 @@ export interface components {
             riders: number;
             /** @description Riders it leaves out: no active fee structure covers their class and campus. */
             no_fee_structure: number;
+            /** @description Riders it leaves out: a ride of theirs has no price. */
+            no_price: number;
         };
         /** @description `rooms` — physical rooms, labs and halls (§5.4). */
         Room: {

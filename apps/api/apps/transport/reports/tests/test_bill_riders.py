@@ -9,20 +9,22 @@ from unittest import mock
 from django.utils import timezone
 
 from apps.fees_finance import services as fees_services
-from apps.fees_finance.models import FeeStructureStatus
+from apps.fees_finance.models import FeeInvoice, FeeStructureStatus
 from apps.fees_finance.tests.charge_base import OCT, SEP
 from apps.school_organization.tests.factories import CampusFactory
-from apps.student_management.models import EnrollmentStatus
+from apps.student_management.models import EnrollmentStatus, StudentEnrollment
+from apps.transport.reports.bill_riders import bill_riders
 from apps.transport.settings.services import update_transport_settings
 from apps.transport.tasks import bill_riders_task
 from apps.transport.tests.factories import TenantFactory, UserFactory, authenticate, grant
+from apps.transport.tests.test_billing_concurrency import BillingRaceTestCase
 from apps.transport.tests.test_charges import MONTHLY, RiderBillingTestCase
 from core.api.exceptions import DomainRuleViolation
 from core.audit.models import AuditLog
 from core.jobs.models import BackgroundJob, JobStatus
 from core.jobs.tests.base import assert_sent_on_commit
 from core.rbac.models import RecordScope
-from core.tenancy.context import tenant_context
+from core.tenancy.context import tenant_atomic, tenant_context
 
 URL = "/api/v1/transport-reports/billing-reconciliation:bill-now"
 REPORT_VIEW = "transport.report.view"
@@ -43,11 +45,12 @@ class BillRidersTestCase(RiderBillingTestCase):
         """A leaver is in no later run, so what they owe needs Bill now."""
         self.change(self.enrollments[index], status=EnrollmentStatus.WITHDRAWN)
 
-    def count(self, month: datetime.date = SEP, **params) -> tuple[int, int]:
+    def count(self, month: datetime.date = SEP, **params) -> tuple[int, int, int]:
+        """The riders to bill, then those left out: no fee structure, no price."""
         response = self.client.get(URL, {"month": month.isoformat(), **params})
         self.assertEqual(response.status_code, 200, response.content)
         data = response.json()["data"]
-        return data["riders"], data["no_fee_structure"]
+        return data["riders"], data["no_fee_structure"], data["no_price"]
 
     def post(self, month: datetime.date = SEP, *, key: str | None = None, **body):
         return self.client.post(
@@ -108,7 +111,7 @@ class BillRidersTests(BillRidersTestCase):
                 actor_id=self.user.pk,
                 may_change_approval=False,
             )
-        self.assertEqual(self.count(), (2, 0))
+        self.assertEqual(self.count(), (2, 0, 0))
 
         self.assert_result(self.bill(), billed=2)
 
@@ -121,7 +124,7 @@ class BillRidersTests(BillRidersTestCase):
         self.leave()
         self.assert_result(self.bill(), billed=1)
 
-        self.assertEqual(self.count(), (0, 0))
+        self.assertEqual(self.count(), (0, 0, 0))
         self.assert_result(self.bill(), billed=0)
 
         self.assertEqual(len(self.charge_lines()), 1)
@@ -223,13 +226,17 @@ class RidersToBillTests(BillRidersTestCase):
     def test_a_rider_a_later_run_bills_is_not_counted(self) -> None:
         self.ride()
 
-        self.assertEqual(self.count(), (0, 0))
+        self.assertEqual(self.count(), (0, 0, 0))
 
-    def test_a_rider_with_no_price_waits_for_one(self) -> None:
+    def test_a_rider_with_no_price_is_counted_apart_and_not_billed(self) -> None:
+        """Once only, even where no structure covers them either."""
         self.ride(route=self.route(None))
-        self.leave()
+        self.ride(self.students[1], route=self.route(None))
+        self.leave(1)
+        self.change(self.structure, status=FeeStructureStatus.ARCHIVED)
 
-        self.assertEqual(self.count(), (0, 0))
+        self.assertEqual(self.count(), (0, 0, 2))
+        self.assert_result(self.bill(), billed=0)
 
     def test_a_rider_no_structure_covers_is_counted_apart_and_not_billed(self) -> None:
         """The leaver is billed all the same: no structure would bring them back into a run."""
@@ -238,17 +245,40 @@ class RidersToBillTests(BillRidersTestCase):
         self.leave(1)
         self.change(self.structure, status=FeeStructureStatus.ARCHIVED)
 
-        self.assertEqual(self.count(), (1, 1))
+        self.assertEqual(self.count(), (1, 1, 0))
         self.assert_result(self.bill(), billed=1)
 
         self.assertEqual(self.months_billed(fee_invoice__student=self.student), {})
+
+    def test_a_passed_over_ride_is_billed_after_its_structure_is_archived(self) -> None:
+        self.reprice(None)
+        self.ride()
+        self.generate(self.structure)
+        self.reprice(MONTHLY)
+        self.change(self.structure, status=FeeStructureStatus.ARCHIVED)
+
+        self.assertEqual(self.count(), (1, 0, 0))
+        self.assert_result(self.bill(), billed=1)
+
+        self.assertEqual(self.months_billed(), {SEP: MONTHLY})
+
+    def test_a_finished_session_is_billed_after_its_structure_is_archived(self) -> None:
+        self.ride()
+        self.change(self.structure, status=FeeStructureStatus.ARCHIVED)
+        after = self.session.end_date + datetime.timedelta(days=1)
+
+        with mock.patch("apps.transport.charges.local_date_for", return_value=after):
+            self.assertEqual(self.count(), (1, 0, 0))
+            self.assert_result(self.bill(), billed=1)
+
+        self.assertEqual(self.months_billed(), {SEP: MONTHLY})
 
     def test_a_deleted_student_is_left_out(self) -> None:
         self.ride()
         self.leave()
         self.change(self.student, deleted_at=timezone.now())
 
-        self.assertEqual(self.count(), (0, 0))
+        self.assertEqual(self.count(), (0, 0, 0))
 
     def test_a_school_with_no_fee_head_is_refused(self) -> None:
         self.ride()
@@ -286,7 +316,7 @@ class BillRidersAccessTests(BillRidersTestCase):
                 grant(clerk, wide)
                 authenticate(self.client, clerk)
 
-                self.assertEqual(self.count(), (1, 0))
+                self.assertEqual(self.count(), (1, 0, 0))
 
         self.assert_result(self.bill(user=clerk), billed=1)
 
@@ -294,9 +324,9 @@ class BillRidersAccessTests(BillRidersTestCase):
         self.assertEqual(self.months_billed(fee_invoice__student=self.students[1]), {SEP: MONTHLY})
 
     def test_a_campus_narrows_it(self) -> None:
-        self.assertEqual(self.count(), (2, 0))
+        self.assertEqual(self.count(), (2, 0, 0))
         campus = str(self.elsewhere.pk)
-        self.assertEqual(self.count(campus=campus), (1, 0))
+        self.assertEqual(self.count(campus=campus), (1, 0, 0))
 
         self.assert_result(self.bill(campus=campus), billed=1)
 
@@ -322,3 +352,33 @@ class BillRidersAccessTests(BillRidersTestCase):
                 response = self.client.get(URL, {"month": SEP.isoformat()})
                 self.assertEqual(response.status_code, 403)
                 self.assertEqual(self.post().status_code, 403)
+
+
+class BillRidersCommitTests(BillingRaceTestCase):
+    """Real commits: under `TestCase` the notice would never be sent."""
+
+    def test_a_notice_that_cannot_be_queued_leaves_the_rider_billed(self) -> None:
+        self.stored_ride(self.rider)
+        with tenant_atomic(self.tenant.id):
+            grant(self.user, REPORT_VIEW, INVOICE_CREATE)
+            StudentEnrollment.objects.filter(student=self.rider).update(
+                status=EnrollmentStatus.WITHDRAWN
+            )
+
+        with mock.patch(
+            "apps.fees_finance.bill_now.notify_invoice_issued.delay",
+            side_effect=ConnectionError("broker down"),
+        ) as notify:
+            result = bill_riders(
+                tenant_id=self.tenant.pk,
+                user=self.user,
+                actor_id=self.user.pk,
+                month=self.today.replace(day=1),
+                campus_id=None,
+                on_rider=lambda done, total: None,
+            )
+
+        notify.assert_called_once()
+        self.assertEqual(result, {"billed": 1, "nothing_owed": 0, "refused": []})
+        with tenant_atomic(self.tenant.id):
+            self.assertEqual(FeeInvoice.objects.count(), 1)

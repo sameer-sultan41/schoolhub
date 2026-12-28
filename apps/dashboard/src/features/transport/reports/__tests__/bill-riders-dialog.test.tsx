@@ -51,7 +51,7 @@ function stubReport(...keys: "fees.invoice.create"[]) {
     ...keys,
   );
   runReport.mockResolvedValue({ kind: "billing-reconciliation", rows: [reconciliationRow()] });
-  fetchRidersToBill.mockResolvedValue({ riders: 2, no_fee_structure: 0 });
+  fetchRidersToBill.mockResolvedValue({ riders: 2, no_fee_structure: 0, no_price: 0 });
   billRiders.mockResolvedValue({ jobId: JOB_ID });
   fetchJob.mockResolvedValue(job({}));
 }
@@ -98,7 +98,7 @@ describe("Bill now for a month's riders", () => {
   it("counts again when the month changes", async () => {
     const { dialog } = await openDialog();
     await within(dialog).findByText("2 students will be billed for September 2026.");
-    fetchRidersToBill.mockResolvedValue({ riders: 0, no_fee_structure: 0 });
+    fetchRidersToBill.mockResolvedValue({ riders: 0, no_fee_structure: 0, no_price: 0 });
 
     fireEvent.change(within(dialog).getByLabelText("Month to bill"), {
       target: { value: "2026-10" },
@@ -111,12 +111,22 @@ describe("Bill now for a month's riders", () => {
   });
 
   it("says whom it leaves out for having no fee structure", async () => {
-    fetchRidersToBill.mockResolvedValue({ riders: 2, no_fee_structure: 3 });
+    fetchRidersToBill.mockResolvedValue({ riders: 2, no_fee_structure: 3, no_price: 0 });
     const { dialog } = await openDialog();
 
     expect(
       await within(dialog).findByText(/^3 other students are not billed here/),
     ).toBeInTheDocument();
+  });
+
+  it("says whom it leaves out for having no price", async () => {
+    fetchRidersToBill.mockResolvedValue({ riders: 0, no_fee_structure: 0, no_price: 1 });
+    const { dialog } = await openDialog();
+
+    expect(
+      await within(dialog).findByText(/^1 other student is not billed here, because a ride/),
+    ).toBeInTheDocument();
+    expect(within(dialog).queryByText(/no active fee structure/)).not.toBeInTheDocument();
   });
 
   it("shows why a month cannot be billed, and holds the button", async () => {

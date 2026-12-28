@@ -180,12 +180,13 @@ describe("the transport reports service", () => {
     const service = await import("../reports/transport-reports-service");
     const path = "/transport-reports/billing-reconciliation:bill-now";
     const input = { month: "2026-09-01", campus: "c1" };
-    mockGet.mockResolvedValue({ data: { riders: 2, no_fee_structure: 1 } });
+    mockGet.mockResolvedValue({ data: { riders: 2, no_fee_structure: 1, no_price: 3 } });
     mockPost.mockResolvedValue({ data: { job_id: "j3" } });
 
     await expect(service.fetchRidersToBill(input)).resolves.toEqual({
       riders: 2,
       no_fee_structure: 1,
+      no_price: 3,
     });
     await expect(service.billRiders(input, "key-1")).resolves.toEqual({ jobId: "j3" });
 

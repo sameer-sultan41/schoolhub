@@ -1419,6 +1419,11 @@ element, an output that is mocked, an empty list. Then assert the exact value.
 - **Mistake.** The invoice run warned about riders with no fee head, but judged each month as if it had never been invoiced. Once the head was chosen, a repeated run skipped every student and warned about nobody, and no later run billed them (`transport/charges.py`, `billing_notes`).
 - **Check.** For every warning or refusal, write the test that does what the message says and then repeats the action. The result must be the problem solved or a message saying what is left, never silence.
 
+### L297. Send a notice after commit with `robust=True`
+
+- **Mistake.** Bill now queued the family's notice with a plain `transaction.on_commit(...)`. The callback runs as the caller's `with tenant_atomic(...)` ends, so with the queue down its error reached the bulk job, which reported an invoice that was already committed as "could not be billed" (`fees_finance/bill_now.py`).
+- **Check.** Pass `robust=True` where a failed notice must not fail the work, as `transport/notifications.py` does. Test it in a `TransactionTestCase` with `.delay` raising: under `TestCase` the callback never runs.
+
 ## 4. Adding a lesson
 
 1. Number it next (`L14`) and give it a short title that states the rule.

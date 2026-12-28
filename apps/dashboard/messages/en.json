@@ -13679,7 +13679,7 @@
       "billRiders": {
         "action": "Bill a month now",
         "title": "Bill a month's riders now",
-        "intro": "Issues one invoice to each student whose rides in the month are not billed and will not be picked up by a later invoice run. It also bills earlier invoiced months that missed a charge. Each family is told. Fines are left for a normal run.",
+        "intro": "Issues one invoice to each student whose rides in the month are not billed and will not be picked up by a later invoice run. It also bills earlier invoiced months that missed a charge. A ride that had no price or was free when its month was invoiced is billed at today's price. Each family is told. Fines are left for a normal run.",
         "month": "Month to bill",
         "monthHint": "Bill any other month separately.",
         "monthInvalid": "Enter a month, such as 2026-10.",
@@ -13687,7 +13687,8 @@
         "counting": "Counting the students to bill…",
         "count": "{count, plural, =0 {No student needs Bill now for {month}.} one {# student will be billed for {month}.} other {# students will be billed for {month}.}}",
         "countError": "The students to bill couldn't be counted.",
-        "noFeeStructure": "{count, plural, one {# other student is} other {# other students are}} not billed here, because no active fee structure covers their class and campus. Activate one so an invoice run bills them, or use Bill now for each of them under Student charges.",
+        "noFeeStructure": "{count, plural, one {# other student is} other {# other students are}} not billed here, because no active fee structure covers their class and campus. Activate one so an invoice run bills them, or use Bill now for each of them under Student charges. Do not generate an invoiced month again under a new structure: its students would be charged their other fees twice.",
+        "noPrice": "{count, plural, one {# other student is} other {# other students are}} not billed here, because a ride of theirs has no price. Set a fee on its stop or route first.",
         "submit": "{count, plural, =0 {Issue invoices} one {Issue # invoice} other {Issue # invoices}}",
         "submitting": "Starting the billing…",
         "running": "Issuing the invoices, {progress}% done",
