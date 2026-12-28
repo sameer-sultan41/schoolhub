@@ -17791,6 +17791,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/transport-reports/billing-reconciliation:bill-now": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Count the riders Bill now would bill for a month
+         * @description Bill now for every rider of one month the reconciliation marks, in the caller's scope.
+         */
+        get: operations["transport_reports_billing_reconciliation:bill_now_retrieve"];
+        put?: never;
+        /**
+         * Bill a month's riders now
+         * @description ⚿ The job's result counts who was billed and who owed nothing, and names the refused.
+         */
+        post: operations["transport_reports_billing_reconciliation:bill_now_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/transport-reports/exports/{job_id}:download": {
         parameters: {
             query?: never;
@@ -20236,6 +20260,18 @@ export interface components {
          * @enum {string}
          */
         BasisEnum: "session" | "fiscal";
+        BillRiders: {
+            /**
+             * Format: date
+             * @description Any day in the month to bill.
+             */
+            month: string;
+            /**
+             * Format: uuid
+             * @description The students' campus.
+             */
+            campus?: string;
+        };
         BillingEventReceived: {
             received: boolean;
             outcome: components["schemas"]["BillingOutcomeEnum"];
@@ -31606,6 +31642,12 @@ export interface components {
             revoked_on: string;
             revoked_by: string | null;
             reason: string;
+        };
+        RidersToBill: {
+            /** @description Students the bulk action would bill. */
+            riders: number;
+            /** @description Riders it leaves out: no active fee structure covers their class and campus. */
+            no_fee_structure: number;
         };
         /** @description `rooms` — physical rooms, labs and halls (§5.4). */
         Room: {
@@ -60613,6 +60655,52 @@ export interface operations {
         requestBody?: {
             content: {
                 "application/json": components["schemas"]["TransportReportExport"];
+            };
+        };
+        responses: {
+            /** @description A job resource; poll GET /jobs/{id}. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "transport_reports_billing_reconciliation:bill_now_retrieve": {
+        parameters: {
+            query: {
+                /** @description The students' campus. */
+                campus?: string;
+                /** @description Any day in the month to bill. */
+                month: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RidersToBill"];
+                };
+            };
+        };
+    };
+    "transport_reports_billing_reconciliation:bill_now_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BillRiders"];
             };
         };
         responses: {

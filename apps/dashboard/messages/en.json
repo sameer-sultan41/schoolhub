@@ -5590,10 +5590,10 @@
         "another": "Generate another",
         "done": "Done",
         "warnings": {
-          "transportNoFeeHead": "{count, plural, one {# student rides} other {# students ride}} school transport in this period, but no transport fee was billed: the transport settings have no fee head that can be used. Choose one there, and check that \"First month to bill\" is not after this period. Running the invoices again does not bill students already invoiced for this period: they need Bill now under Student charges for that month.",
-          "transportNoPrice": "{count, plural, one {# student has} other {# students have}} a ride in this period with no price, so it was not billed. Set a fee on the stop or the route. Running the invoices again does not bill students already invoiced for this period: they need Bill now under Student charges for that month.",
+          "transportNoFeeHead": "{count, plural, one {# student rides} other {# students ride}} school transport in this period, but no transport fee was billed: the transport settings have no fee head that can be used. Choose one there, and check that \"First month to bill\" is not after this period. Running the invoices again does not bill students already invoiced for this period: they need Bill now under Student charges for that month. For many students at once, use \"Bill a month now\" on the transport billing reconciliation report.",
+          "transportNoPrice": "{count, plural, one {# student has} other {# students have}} a ride in this period with no price, so it was not billed. Set a fee on the stop or the route. Running the invoices again does not bill students already invoiced for this period: they need Bill now under Student charges for that month. For many students at once, use \"Bill a month now\" on the transport billing reconciliation report.",
           "openTransportSettings": "Open transport settings",
-          "transportPassedOver": "{count, plural, one {# student was} other {# students were}} already invoiced for this period without a transport fee they owe, and no later invoice run will add it. Running the invoices again does not bill students already invoiced for this period: they need Bill now under Student charges for that month.",
+          "transportPassedOver": "{count, plural, one {# student was} other {# students were}} already invoiced for this period without a transport fee they owe, and no later invoice run will add it. Running the invoices again does not bill students already invoiced for this period: they need Bill now under Student charges for that month. For many students at once, use \"Bill a month now\" on the transport billing reconciliation report.",
           "openTransportRoutes": "Open transport routes",
           "openStudentCharges": "Open student charges"
         }
@@ -13676,6 +13676,33 @@
         "unbilled": "Not billed",
         "overBilled": "Billed too much"
       },
+      "billRiders": {
+        "action": "Bill a month now",
+        "title": "Bill a month's riders now",
+        "intro": "Issues one invoice to each student whose rides in the month are not billed and will not be picked up by a later invoice run. It also bills earlier invoiced months that missed a charge. Each family is told. Fines are left for a normal run.",
+        "month": "Month to bill",
+        "monthHint": "Bill any other month separately.",
+        "monthInvalid": "Enter a month, such as 2026-10.",
+        "campusOnly": "Only students of the campus this report was run for are billed.",
+        "counting": "Counting the students to bill…",
+        "count": "{count, plural, =0 {No student needs Bill now for {month}.} one {# student will be billed for {month}.} other {# students will be billed for {month}.}}",
+        "countError": "The students to bill couldn't be counted.",
+        "noFeeStructure": "{count, plural, one {# other student is} other {# other students are}} not billed here, because no active fee structure covers their class and campus. Activate one so an invoice run bills them, or use Bill now for each of them under Student charges.",
+        "submit": "{count, plural, =0 {Issue invoices} one {Issue # invoice} other {Issue # invoices}}",
+        "submitting": "Starting the billing…",
+        "running": "Issuing the invoices, {progress}% done",
+        "progressLabel": "Billing progress",
+        "canClose": "You can close this. The billing continues on the server.",
+        "billed": "{count, plural, =0 {No invoice was issued.} one {# invoice was issued.} other {# invoices were issued.}}",
+        "nothingOwed": "{count, plural, one {# student owed nothing.} other {# students owed nothing.}}",
+        "refused": "{count, plural, one {# student could not be billed:} other {# students could not be billed:}}",
+        "refusedList": "Students not billed",
+        "failed": "The billing failed. Students billed before it stopped stay billed.",
+        "stalled": "This is taking longer than expected. The billing may still be running on the server.",
+        "pollRefused": "We couldn't check the billing's progress. Run the report again to see who was billed.",
+        "checkAgain": "Check again",
+        "done": "Done"
+      },
       "legendTitle": "What each state means",
       "states": {
         "no_fee_set": {
@@ -13692,7 +13719,7 @@
         },
         "needs_bill_now": {
           "label": "Needs Bill now",
-          "meaning": "Some of the month is not billed, and no later invoice run will pick it up. This happens after the student leaves, after the session's last invoice run, when a later month is already invoiced, or when transport billing has no first month. Finance bills it with Bill now under Student charges, choosing this row's month."
+          "meaning": "Some of the month is not billed, and no later invoice run will pick it up. This happens after the student leaves, after the session's last invoice run, when a later month is already invoiced, or when transport billing has no first month. Finance bills it with \"Bill a month now\" above the table, or one student at a time with Bill now under Student charges, choosing this row's month."
         },
         "not_yet_invoiced": {
           "label": "Not invoiced yet",
@@ -13715,7 +13742,7 @@
       "noFeeMeaning": {
         "noPrice": "Neither its stop nor its route has a fee. The amounts leave that ride out and \"Billed too much\" is blank, so don't bill or refund by them until the fee is set.",
         "noFeeHead": "There is an amount to bill, but the transport settings name no fee head that can be used. Choose one there.",
-        "passedOver": "The ride has a price now, but had none when the month was invoiced, or transport billing had not started. Later months' runs don't go back for it. Run the same month's invoices again, or use Bill now for that month."
+        "passedOver": "The ride has a price now, but had none when the month was invoiced, or transport billing had not started. Later months' runs don't go back for it. Run the same month's invoices again, or use \"Bill a month now\" above the table."
       }
     },
     "myRoute": {

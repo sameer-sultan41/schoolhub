@@ -1414,6 +1414,10 @@ element, an output that is mocked, an empty list. Then assert the exact value.
 - **Mistake.** The non-teaching roles kept `students.student.view` and `exams.result.view` from the day the keys were written, and editing `default_roles` alone would have changed new databases only: `sync_default_roles` adds grants and never removes one (ADR-0036). The first migration test also called the live models, whose signals evict the cache, so it would have passed with no eviction in the migration (caught in plan review).
 - **Check.** When you narrow `default_roles`, delete the grant from the shared roles in a data migration, and evict the holders' caches there, because historical models send no signals. Run its test on `MigrationLoader(connection).project_state(...)`, with a holder whose keys are already cached. Then search the dashboard for reads the role can no longer make.
 
+### L296. Test a warning again after the user follows its advice
+
+- **Mistake.** The invoice run warned about riders with no fee head, but judged each month as if it had never been invoiced. Once the head was chosen, a repeated run skipped every student and warned about nobody, and no later run billed them (`transport/charges.py`, `billing_notes`).
+- **Check.** For every warning or refusal, write the test that does what the message says and then repeats the action. The result must be the problem solved or a message saying what is left, never silence.
 
 ## 4. Adding a lesson
 

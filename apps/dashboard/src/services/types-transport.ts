@@ -33,9 +33,13 @@ export type {
   MaintenanceUpdateInput,
 } from "./modules/transport/maintenance";
 export type {
+  BillRidersInput,
+  BillRidersResult,
   InlineTransportReport,
   NoFeeReason,
   ReconciliationState,
+  RefusedRider,
+  RidersToBill,
   TransportReportFields,
   TransportReportFormValues,
   TransportReportKind,

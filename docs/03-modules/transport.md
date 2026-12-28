@@ -178,7 +178,7 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md).
 - `GET/POST/PATCH /api/v1/vehicle-maintenance` · `POST /api/v1/vehicle-maintenance/{id}:start` · `POST /api/v1/vehicle-maintenance/{id}:complete` (submits the expense; `Idempotency-Key` required) · `POST /api/v1/vehicle-maintenance/{id}:cancel` · `POST /api/v1/vehicle-maintenance/{id}:correct-odometer` · `GET /api/v1/vehicle-maintenance/expense-categories` — filters: `status`, `maintenance_type`, `vehicle_id`, `campus_id`, `due_by`, `performed_on__gte`, `performed_on__lte`
 - `GET/PATCH /api/v1/transport-settings` · `GET /api/v1/transport-settings/fee-heads` and `/expense-categories` (the active transport heads and expense categories the settings form offers)
 - `GET /api/v1/routes/{id}/manifest?shift=&date=&format=json|pdf` (drivers and attendants: own route only)
-- `GET /api/v1/transport-reports/{kind}` · `POST /api/v1/transport-reports/{kind}:export` (CSV, XLSX or PDF; 202 + job) · `POST /api/v1/transport-reports/exports/{job_id}:download` (the requester only) — kinds: `fleet-register`, `route-utilization`, `maintenance-cost`, `billing-reconciliation`; filters: `campus`, `status`, `on`, `start_date`, `end_date`
+- `GET /api/v1/transport-reports/{kind}` · `POST /api/v1/transport-reports/{kind}:export` (CSV, XLSX or PDF; 202 + job) · `POST /api/v1/transport-reports/exports/{job_id}:download` (the requester only) · `GET/POST /api/v1/transport-reports/billing-reconciliation:bill-now` (`month`, `campus`; see §13's Bill now) — kinds: `fleet-register`, `route-utilization`, `maintenance-cost`, `billing-reconciliation`; filters: `campus`, `status`, `on`, `start_date`, `end_date`
 
 ## 17. Integration Requirements
 
@@ -354,6 +354,12 @@ Plan: [`2026-12-25-transport.md`](../superpowers/plans/2026-12-25-transport.md).
   - A `covered` charge adds nothing to the billed, unbilled or over-billed amounts. Its days count in the expected amount, at the price stored on it, so a month whose rides are all invoiced or covered shows `billed`. If the charge that paid for it is released, the amount shows as unbilled again.
   - It also reads the charges of rides that were removed since, so a ride billed ahead and then removed by an exit shows as over-billed.
   - A month before `billing_starts_on` is never owed. If the date is moved later, months already invoiced before it show as over-billed.
+- ⚿ **`/transport-reports/billing-reconciliation:bill-now`** bills one month's riders in bulk (`transport/reports/bill_riders.py`). `GET` counts them; `POST` needs an `Idempotency-Key` and answers 202 with a job.
+  - It needs `fees.invoice.create`, as the per-student `:invoice-charges` does, and `transport.report.view`. A student must be in the scope of both keys. `campus` narrows them; another school's campus is a 404.
+  - It takes each rider who has something to bill in the month that no later run picks up: `needs_bill_now`, or a ride that was passed over. A ride with no price waits for one. A deleted student is left out, because `:invoice-charges` does not find them either.
+  - An enrolled rider whom no active fee structure covers is left out and counted apart (`no_fee_structure`): once a structure is activated, a run bills their transport with their other fees. This is so even where the report says `needs_bill_now`, as in a finished session whose structure was archived. `:invoice-charges` still bills them one at a time.
+  - With no usable fee head, or for a month before `billing_starts_on`, it is refused (422) and names the setting.
+  - The job chooses the riders again and bills each through `:invoice-charges`' own service, in a transaction of its own, with the same audit row and family notice. Its result has `billed`, `nothing_owed` and `refused` (the student and the reason). One refusal leaves the rest billed, and running it again bills nobody twice.
 
 The first state that applies is shown:
 
@@ -365,7 +371,7 @@ The first state that applies is shown:
 | `needs_bill_now` | An amount is unbilled and no later month's run will pick it up: the student left the session, the session is over, its last month is already invoiced for them, the month is invoiced and `billing_starts_on` is empty, or the month is not invoiced and a later one is (a run goes back only to months already invoiced) |
 | `no_fee_structure` | An amount is unbilled and the student is enrolled, but no active fee structure of the session covers their class and campus, so no invoice run reaches them. Activate a structure, or bill the month with `:invoice-charges` |
 | `not_yet_invoiced` | An amount is unbilled, and the month's own run or a later one will pick it up |
-| `no_fee_set` (a ride was passed over) | Shown when nothing above applies. The ride has a price now but was left out when the month was invoiced: it had no price then, or the school was not billing that month yet. A later month's run does not go back for it. Another run of the same month, or `:invoice-charges` with `through` in it, does bill it |
+| `no_fee_set` (a ride was passed over) | Shown when nothing above applies. The ride has a price now but was left out when the month was invoiced: it had no price then, or the school was not billing that month yet. A later month's run does not go back for it. Another run of the same month, or Bill now for the month (in bulk, or `:invoice-charges` with `through` in it), does bill it |
 | `waived` | The month was forgiven, in whole or in part, and nothing is left to bill |
 | `billed` | Invoiced in full |
 
@@ -425,7 +431,7 @@ The first state that applies is shown:
   - Complete asks for the tax, payment method and expense category only when there is a cost and finance is on. It then says whether the cost went to finance.
   - With finance off, the cost is kept on the job and the form says so. With finance on but no active expense category, finance would refuse any cost, so the form asks for a category to be added there first and takes no cost until then. Completing without a cost still works.
   - The workshop field shows to a holder of `inventory.supplier.view` while inventory is on.
-- **`/transport/reports/{kind}`** (`transport.report.view`) has the four reports of §13. The fleet register and route use run at once; the two with dates wait for Run report. Exports need `transport.report.export` and download through their own route.
+- **`/transport/reports/{kind}`** (`transport.report.view`) has the four reports of §13. The fleet register and route use run at once; the two with dates wait for Run report. Exports need `transport.report.export` and download through their own route. On the billing reconciliation, a holder of `fees.invoice.create` also has **Bill a month now**: it opens on the report's first month and its campus, says how many students it will bill and how many it leaves out, then shows the job's progress and whom it could not bill.
   - Billing reconciliation explains each state on the page, including the three causes of "No fee set".
 - **`/transport/settings`** also takes the first month transport is billed and the default expense category for maintenance.
 - **Student charges** are under Fees: [`fees-finance.md`](fees-finance.md) §20 "Built (staff dashboard: student charges)".

@@ -36243,6 +36243,55 @@ paths:
       responses:
         '202':
           description: A job resource; poll GET /jobs/{id}.
+  /api/v1/transport-reports/billing-reconciliation:bill-now:
+    get:
+      operationId: transport_reports_billing_reconciliation:bill_now_retrieve
+      description: Bill now for every rider of one month the reconciliation marks,
+        in the caller's scope.
+      summary: Count the riders Bill now would bill for a month
+      parameters:
+      - in: query
+        name: campus
+        schema:
+          type: string
+          format: uuid
+        description: The students' campus.
+      - in: query
+        name: month
+        schema:
+          type: string
+          format: date
+        description: Any day in the month to bill.
+        required: true
+      tags:
+      - transport-reports
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RidersToBill'
+          description: ''
+    post:
+      operationId: transport_reports_billing_reconciliation:bill_now_create
+      description: ⚿ The job's result counts who was billed and who owed nothing,
+        and names the refused.
+      summary: Bill a month's riders now
+      tags:
+      - transport-reports
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BillRiders'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '202':
+          description: A job resource; poll GET /jobs/{id}.
   /api/v1/transport-reports/exports/{job_id}:download:
     post:
       operationId: transport_reports_exports_:download_create
@@ -40816,6 +40865,19 @@ components:
       description: |-
         * `session` - session
         * `fiscal` - fiscal
+    BillRiders:
+      type: object
+      properties:
+        month:
+          type: string
+          format: date
+          description: Any day in the month to bill.
+        campus:
+          type: string
+          format: uuid
+          description: The students' campus.
+      required:
+      - month
     BillingEventReceived:
       type: object
       properties:
@@ -65407,6 +65469,19 @@ components:
       - revoked_by
       - revoked_on
       - serial_number
+    RidersToBill:
+      type: object
+      properties:
+        riders:
+          type: integer
+          description: Students the bulk action would bill.
+        no_fee_structure:
+          type: integer
+          description: 'Riders it leaves out: no active fee structure covers their
+            class and campus.'
+      required:
+      - no_fee_structure
+      - riders
     Room:
       type: object
       description: '`rooms` — physical rooms, labs and halls (§5.4).'

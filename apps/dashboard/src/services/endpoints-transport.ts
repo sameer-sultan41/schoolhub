@@ -40,6 +40,8 @@ export const transportEndpoints = {
     export: (kind: string) => `/transport-reports/${kind}:export`,
     /** The only link to a report's file: `/files` answers 404 for it. */
     download: (jobId: string) => `/transport-reports/exports/${jobId}:download`,
+    /** Counts, then bills, a month's riders no later run would; needs `fees.invoice.create`. */
+    billNow: "/transport-reports/billing-reconciliation:bill-now",
   },
   transportRoutes: {
     list: "/routes",

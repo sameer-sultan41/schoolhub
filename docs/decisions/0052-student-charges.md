@@ -128,3 +128,8 @@ no rider and saw a success message.
 
 Refusing the run was the alternative. A school may charge no transport fee on purpose, and its
 tuition must not wait for transport's settings.
+
+**Bill now in bulk.** The students a warning counts are already invoiced, so they need Bill now, and
+one at a time does not scale to a whole school's riders. The module that owns the charges chooses
+the students and calls `bill_charges_now` for each, in a transaction per student. Finance offers no
+bulk endpoint, because it cannot tell which students a source would bill.

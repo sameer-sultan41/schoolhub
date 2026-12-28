@@ -14,6 +14,9 @@ import type {
 /** Its own query-key module: a report is a snapshot, re-run by hand, not reloaded by each write. */
 export const TRANSPORT_REPORTS_QUERY_MODULE = "transport-reports";
 export const TRANSPORT_REPORT_RESOURCE = "report";
+export const RIDERS_TO_BILL_RESOURCE = "riders-to-bill";
+/** Apart from the reports' own module, so reloading them does not poll a finished job again. */
+export const BILL_RIDERS_JOB_MODULE = "transport-bill-riders-job";
 
 /** Mirrors `builders.MAX_REPORT_RANGE_DAYS`, both ends counted; the server checks it again. */
 export const TRANSPORT_REPORT_MAX_RANGE_DAYS = 366;

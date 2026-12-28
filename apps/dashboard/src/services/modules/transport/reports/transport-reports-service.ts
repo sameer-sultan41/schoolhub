@@ -6,6 +6,8 @@ import type { JobAccepted } from "@/services/modules/jobs/jobs-service";
 import type { ReportFormat } from "@/services/shared/report-export";
 import { toTransportReportParams } from "./transport-reports-helper";
 import type {
+  BillRidersInput,
+  RidersToBill,
   TransportReportQuery,
   TransportReportRow,
   TransportReportRun,
@@ -42,4 +44,23 @@ export async function fetchTransportReportDownloadUrl(jobId: string): Promise<st
     endpoints.transportReports.download(jobId),
   );
   return data.download_url;
+}
+
+/** How many students Bill now would bill for the month, and how many it leaves out. */
+export async function fetchRidersToBill(input: BillRidersInput): Promise<RidersToBill> {
+  const { data } = await apiClient.get<RidersToBill>(endpoints.transportReports.billNow, {
+    query: { ...input },
+  });
+  return data;
+}
+
+/** Queues Bill now for those students, once per `idempotencyKey`: always `202` + a job. */
+export async function billRiders(
+  input: BillRidersInput,
+  idempotencyKey: string,
+): Promise<{ jobId: string }> {
+  const { data } = await apiClient.post<JobAccepted>(endpoints.transportReports.billNow, input, {
+    idempotencyKey,
+  });
+  return { jobId: data.job_id };
 }

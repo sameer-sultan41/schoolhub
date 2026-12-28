@@ -47,6 +47,8 @@ export function transportServicesMock() {
       "runTransportReport",
       "exportTransportReport",
       "fetchTransportReportDownloadUrl",
+      "fetchRidersToBill",
+      "billRiders",
     ],
     jobs: ["fetchJob", "fetchFileDownloadUrl"],
     suppliers: ["fetchAllSuppliers"],

@@ -47,6 +47,8 @@ ASSIGNMENT_VIEW = "transport.assignment.view"
 ASSIGNMENT_ASSIGN = "transport.assignment.assign"
 ASSIGNMENT_APPROVE = "transport.assignment.approve"
 STUDENT_VIEW = "students.student.view"
+# Finance's key: whoever may bill one student now may bill the riders in reach.
+INVOICE_CREATE = "fees.invoice.create"
 
 # A vehicle or route with no campus is shared, so a campus-scoped reader still sees it.
 SHARED_CAMPUS_SCOPE: ScopeKwargs = {

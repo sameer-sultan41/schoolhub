@@ -47,3 +47,21 @@ export type TransportReportProblem = "rangeOrder" | "rangeTooLong";
 
 /** Which of `no_fee_set`'s three meanings a row has. */
 export type NoFeeReason = "noPrice" | "noFeeHead" | "passedOver";
+
+/** The month to bill, as any of its days, and the students' campus. */
+export type BillRidersInput = ApiSchemas["BillRiders"];
+export type RidersToBill = ApiSchemas["RidersToBill"];
+
+/** A student Bill now could not bill. The job's `result` is untyped in the contract. */
+export interface RefusedRider {
+  student_id: string;
+  student_name: string;
+  admission_number: string;
+  reason: string;
+}
+
+export interface BillRidersResult {
+  billed: number;
+  nothingOwed: number;
+  refused: RefusedRider[];
+}
