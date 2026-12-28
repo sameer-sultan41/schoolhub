@@ -3709,7 +3709,8 @@ def _method_to_post(*, expense: Expense, given: str | None) -> str:
                 {
                     "payment_method": (
                         "This expense already has a payment method. To change it, reject the "
-                        "expense and record it again where it came from."
+                        "expense, then send it again from where it was recorded. If it cannot be "
+                        "sent again, as for vehicle maintenance, enter it here by hand."
                     )
                 }
             )

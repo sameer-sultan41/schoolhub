@@ -497,7 +497,9 @@ would double-count it.
 **Approval needs a payment method.** The method decides whether cash or the bank
 is credited. An expense without one is approved only with `payment_method` in the
 `:approve` request (422 on that field otherwise); one already recorded cannot be
-changed there. Rejecting needs none ([ADR-0076](../decisions/0076-expense-payment-method-at-approval.md)).
+changed there. To correct it, reject the expense and send it again from inventory with
+`:post-expense`; the cost of a completed vehicle job cannot be sent again, so finance enters it
+by hand. Rejecting needs none ([ADR-0076](../decisions/0076-expense-payment-method-at-approval.md)).
 
 **Budget variance reads posted entries, never expense rows.** That is the whole
 reason the ledger is the source of truth: a rejected or reversed expense stops

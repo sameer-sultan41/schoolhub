@@ -97,7 +97,7 @@ const SELF_APPROVAL =
   "The person who created or submitted an expense cannot approve it (§15, and auth-and-rbac §2.4).";
 const METHOD_MISSING = "Choose how this expense is paid before approving it.";
 const METHOD_RECORDED =
-  "This expense already has a payment method. To change it, reject the expense and record it again where it came from.";
+  "This expense already has a payment method. To change it, reject the expense, then send it again from where it was recorded. If it cannot be sent again, as for vehicle maintenance, enter it here by hand.";
 const GATEWAY_METHOD = "An expense is not paid through the fee gateway.";
 const NOT_SUBMITTED = "Only a submitted expense can be approved or rejected.";
 const NOT_APPROVED = "Only an approved expense can be paid.";

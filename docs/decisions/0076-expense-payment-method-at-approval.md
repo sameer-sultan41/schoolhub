@@ -20,9 +20,11 @@ bank, and nobody was told.
    Without it the API answers 422 on that field. The method is saved on the expense, and there is no
    default account.
 2. The approver cannot change a method that is already recorded. A wrong one is corrected as any
-   other wrong figure is: finance rejects the expense, and it is recorded again where it came from,
-   by hand in finance or with `:post-expense` in the module that sent it. The audit entry of an
-   approval holds the method before and after, so it shows whether the approver chose it.
+   other wrong figure is: finance rejects the expense, and it is recorded again where it came from:
+   by hand in finance, or in inventory by correcting the bill or repair and calling `:post-expense`.
+   Transport cannot send a completed vehicle job again, so finance enters that cost by hand after
+   rejecting it. The audit entry of an approval holds the method before and after, so it shows
+   whether the approver chose it.
 3. The rule on who may approve is checked first, so a person who may not approve is told that, and is
    not asked for a method. The fee gateway is refused, as it is everywhere on an expense.
 4. Rejecting needs no method.
