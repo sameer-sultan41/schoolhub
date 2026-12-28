@@ -893,8 +893,8 @@ CELERY_BEAT_SCHEDULE = {
     "transport-daily-notices": {
         "task": "apps.transport.tasks.transport_daily_notices",
         "schedule": crontab(minute="30"),
-        # A tick still queued when the next is due is dropped: two running at once could both
-        # report one uncovered route.
+        # After an outage only the latest tick is worth running; each does the same work. Two can
+        # still overlap: `send_daily_notices` takes a lock for that.
         "options": {"expires": 59 * 60},
     },
     # Daily, UTC (beat has no per-school clock). The entitlement is computed from the policy,

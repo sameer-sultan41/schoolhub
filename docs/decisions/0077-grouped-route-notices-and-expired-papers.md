@@ -29,7 +29,8 @@ leave approved after it, meant no notice that day.
    `uncovered_reasons`, because those say the route cannot run. The vehicle can still be allocated.
 6. Insurance and fitness are told again on the day they expire, then weekly until renewed.
 7. Staff notices go out in every hourly pass from 05:00 to 17:59 school time. The claims that already
-   exist keep a later pass from repeating one.
+   exist keep a later pass from repeating one. Passes that overlap take turns on a lock per school,
+   because the uncovered-route notice has no claim, only a check that it was not sent today.
 
 ## Alternatives considered
 

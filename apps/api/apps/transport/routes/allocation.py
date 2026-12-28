@@ -50,7 +50,7 @@ class UncoveredReason(models.TextChoices):
 
 
 class RouteWarning(models.TextChoices):
-    """What to put right on a route that can still run. Shown, never refused (ADR-0077)."""
+    """Its vehicle's expired papers, which alone do not stop the route (ADR-0077)."""
 
     VEHICLE_INSURANCE_EXPIRED = "vehicle_insurance_expired", "Vehicle insurance expired"
     VEHICLE_FITNESS_EXPIRED = "vehicle_fitness_expired", "Vehicle fitness certificate expired"

@@ -23,9 +23,16 @@ from apps.student_management.tests.factories import StudentEnrollmentFactory, St
 from apps.student_management.tests.portal_helpers import linked_guardian, portal_account
 from apps.transport.assignments.services import Refusal, RideRefused, assign_transport
 from apps.transport.models import Driver, Route, StudentTransportAssignment, Vehicle
-from apps.transport.notifications import ROUTE_CHANGED, announce_route_change, route_changed
+from apps.transport.notifications import (
+    ROUTE_CHANGED,
+    ROUTE_UNCOVERED,
+    announce_route_change,
+    route_changed,
+)
+from apps.transport.reminders import send_daily_notices
 from apps.transport.route_stops.services import lock_route
 from apps.transport.routes.allocation import allocate_route
+from apps.transport.scope import ROUTE_UPDATE, ROUTE_VIEW
 from apps.transport.tests.factories import (
     CampusFactory,
     RouteFactory,
@@ -33,11 +40,13 @@ from apps.transport.tests.factories import (
     TenantFactory,
     UserFactory,
     VehicleFactory,
+    grant,
 )
 from apps.transport.vehicles.services import update_vehicle
 from core.api.exceptions import DomainRuleViolation
 from core.notifications.models import Notification
 from core.tenancy.context import tenant_atomic
+from core.tenancy.models import TenantSettings
 
 
 def any_campus(campus_id) -> None:
@@ -219,3 +228,28 @@ class RouteChangeNoticeRaceTests(RaceTestCase):
         self.assertIs(self.race(change, self.announce), False)
 
         self.assertEqual(self.told(), [])
+
+
+class UncoveredNoticeRaceTests(RaceTestCase):
+    """Two hourly passes that overlap: "told today" is only read, so nothing is claimed."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.store_ride()  # the route has a bus and a rider, and no driver
+        with tenant_atomic(self.tenant.id):
+            grant(self.user, ROUTE_VIEW, ROUTE_UPDATE)
+            # Whatever day the tests run on is a school day.
+            every_day = {"working_days": list(range(7)), "holidays": []}
+            TenantSettings.objects.update_or_create(
+                tenant=self.tenant, defaults={"academic": every_day}
+            )
+
+    def test_the_second_pass_waits_and_does_not_repeat_the_notice(self) -> None:
+        def sweep() -> int:
+            return send_daily_notices(self.tenant.pk, today=self.today)
+
+        self.assertEqual(self.race(sweep, sweep), 0)
+
+        with tenant_atomic(self.tenant.id):
+            notices = Notification.objects.filter(event_key=ROUTE_UNCOVERED)
+            self.assertEqual([notice.user_id for notice in notices], [self.user.pk])

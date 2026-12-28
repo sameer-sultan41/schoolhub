@@ -12,8 +12,8 @@ import { enumLabel } from "@/lib/enum-label";
 import type { RouteRecord } from "@/services";
 import { TRANSPORT_STATUS_ACTIVE } from "@/services/modules/transport/drivers/drivers-constant";
 
-/** Whether a route can run today, with each reason it cannot, then what is out of date on a route
- * that still can. An inactive route is not meant to run, so it has no cover status. */
+/** Whether a route can run today, with each reason it cannot, then its vehicle's expired papers,
+ * which alone do not stop it. An inactive route is not meant to run, so it has no cover status. */
 export function CoverStatus({ route }: { route: RouteRecord }) {
   const t = useTranslations("transport");
   if (route.status !== TRANSPORT_STATUS_ACTIVE) return EMPTY_VALUE;

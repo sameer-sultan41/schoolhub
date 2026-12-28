@@ -449,7 +449,7 @@ class DailySweepTests(ReminderTestCase):
 
         # Every hour, or a school in another time zone would never be told.
         self.assertEqual(entry["schedule"].hour, set(range(24)))
-        # Two late ticks running together could both report one uncovered route.
+        # Ticks that piled up while the workers were down are dropped, not run one after another.
         self.assertLess(entry["options"]["expires"], 60 * 60)
 
 

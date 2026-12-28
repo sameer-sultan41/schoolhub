@@ -54,6 +54,7 @@ from core.notifications.models import Notification
 from core.notifications.services import Recipient
 from core.tenancy.dates import local_date_for, zone_for
 from core.tenancy.features import is_feature_enabled
+from core.tenancy.locks import AdvisoryLockNamespace, advisory_xact_lock
 
 logger = logging.getLogger(__name__)
 
@@ -309,6 +310,8 @@ def _untold_route_changes() -> int:
 
 def send_daily_notices(tenant_id: uuid.UUID, *, today: datetime.date | None = None) -> int:
     """One school's staff notices that are due and untold; returns how many were sent."""
+    # Two passes can overlap, and "already told today" is only read, so the second one waits.
+    advisory_xact_lock(AdvisoryLockNamespace.TRANSPORT_NOTICES, tenant_id)
     today = today or local_date_for(tenant_id)
     return (
         _uncovered_routes(tenant_id, today)
