@@ -6,6 +6,7 @@ import {
   getCoreRowModel,
   useReactTable,
   type ColumnDef,
+  type OnChangeFn,
   type RowSelectionState,
 } from "@tanstack/react-table";
 import { isOffsetPagination, type Page } from "@schoolhub/types";
@@ -53,6 +54,11 @@ export interface PagedListOptions<
   expandableRows?: boolean;
   /** Which rows a select column may tick; leave it out for a list without one. */
   canSelectRow?: (row: TRow) => boolean;
+  /** Keeps the ticks with the caller, across pages. `onChange` gets the page's rows too. */
+  selection?: {
+    state: RowSelectionState;
+    onChange: (next: RowSelectionState, rows: readonly TRow[]) => void;
+  };
   /** The URL's filter values as the page query's own filters. */
   toFilterQuery: (filters: Record<F, string>) => Omit<TQuery, keyof PagedListQuery>;
   fetchPage: (query: PageQueryOf<TQuery>) => Promise<Page<TRow>>;
@@ -80,6 +86,7 @@ export function usePagedList<
   showActions,
   expandableRows = false,
   canSelectRow,
+  selection,
   toFilterQuery,
   fetchPage,
 }: PagedListOptions<TRow, F, TQuery>) {
@@ -117,8 +124,16 @@ export function usePagedList<
     setPageIndex,
   });
 
-  const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
+  const [ownSelection, setOwnSelection] = useState<RowSelectionState>({});
   const rows = useMemo(() => query.data?.items ?? [], [query.data]);
+  const rowSelection = selection?.state ?? ownSelection;
+  const setRowSelection: OnChangeFn<RowSelectionState> = (updater) => {
+    if (selection === undefined) setOwnSelection(updater);
+    else {
+      const next = typeof updater === "function" ? updater(selection.state) : updater;
+      selection.onChange(next, rows);
+    }
+  };
   const visibility = useMemo(
     () => ({ ...columnVisibility, [actionsColumnId]: showActions }),
     [columnVisibility, actionsColumnId, showActions],
@@ -148,6 +163,7 @@ export function usePagedList<
     ...urlState,
     query,
     table,
+    rows,
     totalCount,
     isStalePage,
     selectedRows,

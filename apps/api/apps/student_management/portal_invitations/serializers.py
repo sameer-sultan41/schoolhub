@@ -79,6 +79,12 @@ class SelectedGuardianSerializer(serializers.Serializer):
     version = serializers.CharField(max_length=64)
 
 
+class SelectionItemSerializer(SelectedGuardianSerializer):
+    has_other_children = serializers.BooleanField(
+        help_text="The account also opens a child you cannot see."
+    )
+
+
 class BulkInvitationRequestSerializer(serializers.Serializer):
     guardians = SelectedGuardianSerializer(
         many=True, allow_empty=False, max_length=MAX_GUARDIANS_PER_SEND
@@ -91,5 +97,5 @@ class BulkInvitationRequestSerializer(serializers.Serializer):
 
 
 class InvitationSelectionSerializer(serializers.Serializer):
-    items = SelectedGuardianSerializer(many=True)
+    items = SelectionItemSerializer(many=True)
     total = serializers.IntegerField()
