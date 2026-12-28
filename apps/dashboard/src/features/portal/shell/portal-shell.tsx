@@ -8,6 +8,7 @@ import { useTranslations } from "next-intl";
 
 import { ImpersonationBanner } from "@/components/impersonation-banner";
 import { LoadErrorCard } from "@/components/load-error-card";
+import { LocaleSwitch } from "@/components/locale-switch";
 import { useSignOut } from "@/hooks/use-sign-out";
 import { MODULE_DISABLED_CODE } from "@/lib/constants";
 import { ApiError } from "@/services";
@@ -18,7 +19,7 @@ import { PortalNav } from "./portal-nav";
 import { NO_PORTAL_MODULES, SUMMARY_FREE_PATHS } from "./portal-nav-items";
 import { useSelectedChild } from "./use-selected-child";
 
-/** The portal's chrome: a header with the child switcher and sign-out, the nav, and the page.
+/** The portal's chrome: a header with the child switcher, the language and sign-out, the nav, and the page.
  * Kept apart from the staff `Shell`: no sidebar, and every tab comes from `summary.modules`. */
 export function PortalShell({ children }: { children: ReactNode }) {
   const t = useTranslations("portal.shell");
@@ -47,6 +48,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
               <ChildSwitcher kids={summary.data.children} selectedStudentId={studentId} />
             ) : null}
             {unread > 0 ? <Badge variant="primary">{t("unread", { count: unread })}</Badge> : null}
+            <LocaleSwitch />
             <Button variant="outline" size="sm" onClick={signOut}>
               {t("signOut")}
             </Button>

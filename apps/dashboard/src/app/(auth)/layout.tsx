@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { Card, CardContent, toAbsoluteUrl } from "@schoolhub/ui";
 
 import { Paths } from "@/config/paths";
+import { LocaleSwitch } from "@/components/locale-switch";
 
 /**
  * Ported from the vendor Metronic Next.js template's app/(auth)/layouts/branded.tsx —
@@ -28,7 +29,8 @@ export default async function AuthLayout({ children }: { children: ReactNode }) 
         `}
       </style>
       <div className="grid min-h-dvh lg:grid-cols-2">
-        <div className="order-2 flex items-center justify-center p-8 lg:order-1 lg:p-10">
+        <div className="order-2 flex flex-col items-center justify-center gap-4 p-8 lg:order-1 lg:p-10">
+          <LocaleSwitch />
           <Card className="w-full max-w-[400px]">
             <CardContent className="p-6">{children}</CardContent>
           </Card>

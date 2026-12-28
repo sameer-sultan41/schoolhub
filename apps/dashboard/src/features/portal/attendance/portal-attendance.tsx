@@ -64,6 +64,10 @@ function ChildAttendance({ child }: { child: PortalChild }) {
     () => new Intl.DateTimeFormat(locale, { month: "long", year: "numeric" }),
     [locale],
   );
+  const weekdayFormatter = useMemo(
+    () => new Intl.DateTimeFormat(locale, { weekday: "short" }),
+    [locale],
+  );
   const month = picked ?? currentMonth;
 
   const records = useRangeAttendance(studentId, month && { from: month, to: endOfMonth(month) });
@@ -105,6 +109,10 @@ function ChildAttendance({ child }: { child: PortalChild }) {
             showOutsideDays={false}
             modifiers={modifiers}
             modifiersClassNames={ATTENDANCE_STATUS_DAY_CLASS}
+            formatters={{
+              formatCaption: (shown) => monthFormatter.format(shown),
+              formatWeekdayName: (day) => weekdayFormatter.format(day),
+            }}
           />
           <ul className="flex flex-wrap gap-2" aria-label={t("legend")}>
             {STATUSES.map((status) => (

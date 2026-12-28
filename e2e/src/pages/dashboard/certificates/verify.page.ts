@@ -31,10 +31,6 @@ export class VerifyPage extends BasePage {
     return this.page.getByRole("button", { name: "Try again" });
   }
 
-  language(name: "English" | "اردو"): Locator {
-    return this.page.getByRole("button", { name, exact: true });
-  }
-
   async check(text: string): Promise<void> {
     await this.codeField.fill(text);
     await this.submit.click();

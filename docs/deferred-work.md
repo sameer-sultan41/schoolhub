@@ -1967,7 +1967,8 @@ period_id)` — a cell in a weekly grid whose times come from the period it
     current month only.
   - **The combined calendar** (§6: exams, holidays, fee due dates).
   - **Contact-field edits** (§11: request plus staff approval).
-  - **Locale selection** for a guardian (no `User.locale` field yet).
+  - **A saved language** for a guardian. The portal, sign-in and invitation pages have a language
+    switch, but it is a cookie on that phone or computer (no `User.locale` field yet).
   - **A guardian profile view** (§6).
   - **A class-threshold comparison** on the attendance card (§6).
   - **§13's guardian PDF summaries** (attendance summary, fee statement, result history).
@@ -2306,20 +2307,10 @@ ${guardian.last_name}` `` in `student-guardians-tab.tsx:237` (and the identical
     later: hold the pending guardian in a longer-lived store (e.g. keyed by student id in
     TanStack Query's cache, not component state) so it survives a tab switch or the sheet
     closing, without needing a backend change.
-  - **`formatDate`'s locale parameter has no visible effect today.** The function now
-    accepts and threads through a date-fns `Locale` object correctly (verified against
-    date-fns 4.4.0's real `parseISO`/`format` behavior), but this app currently only
-    supports `en` and `ur`, and both map to date-fns' `enUS` locale — so passing a locale
-    changes nothing observable yet; Urdu-locale screens still render month names in
-    English. This was already true of the pre-existing `formatLastUpdated`-style helpers
-    before this phase touched them, and it holds for `formatLastUpdated` itself
-    (`lib/helpers.ts`): the promotion batch list's "Started" column uses it, so under `ur` its
-    relative times ("3 days ago") read in English, as the students and staff lists' do.
-    Closing this properly means either sourcing a real
-    Urdu date-fns locale (if one exists and this repo wants to adopt it) or switching date
-    formatting to next-intl's own `useFormatter().dateTime(...)`, which formats through
-    `Intl` using the active locale directly (relative times want `Intl.RelativeTimeFormat`,
-    in one pass over every caller) — a larger change than this phase's scope.
+  - **Relative times read in English under `ur`.** `formatDate` writes Urdu dates through `Intl`,
+    but `formatLastUpdated` (`lib/helpers.ts`) uses date-fns, which has no Urdu locale, so "3 days
+    ago" in the promotion batch, students and staff lists stays English. Use
+    `Intl.RelativeTimeFormat`, in one pass over every caller.
 
 - **Only the student import has a template to download.** `BulkImportDialog` lists the other
   importers' column names and nothing more, so a clerk builds the heading row by hand.
