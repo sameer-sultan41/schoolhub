@@ -57,7 +57,7 @@ The person who works out the results can't approve them. A second person must do
 1. Click **{{exams.schedule.publish.button}}**.
 2. In the box that opens, click **{{exams.schedule.publish.confirm}}**.
 
-**You should see:** the message "{{exams.schedule.publish.done}}", and the exam marked as scheduled. The button stays on the page, so you can publish again if you change a sitting.
+**You should see:** the message "{{exams.schedule.publish.done}}" The exam is now marked as scheduled. The button stays on the page, so you can publish again if you change a sitting.
 
 Teachers can now enter marks.
 

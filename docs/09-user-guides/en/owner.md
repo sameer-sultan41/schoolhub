@@ -136,7 +136,7 @@ This is not in the setup list, but do it now. SchoolHub starts with Monday to Fr
 2. The highlighted days are the days you are open now. Click only a day you want to change, such as Saturday to open it.
 3. Click **{{school.calendar.workingDays.save}}**.
 
-**You should see:** the message "{{school.calendar.workingDays.saved}}". Attendance can be marked only on these days.
+**You should see:** the message "{{school.calendar.workingDays.saved}}" Attendance can be marked only on these days.
 
 ### 12. Choose what each class studies
 

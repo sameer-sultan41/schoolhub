@@ -49,7 +49,7 @@ th,td{text-align:start;padding:8px 12px;border-bottom:1px solid var(--line);vert
 dialog{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;border:0;padding:0;background:var(--bg);overflow:auto}
 dialog button{position:fixed;inset-block-start:12px;inset-inline-end:12px;min-height:44px;padding:0 18px;border:0;border-radius:8px;background:#14213d;color:#fff;font:inherit;line-height:1}
 dialog img{display:block;margin:auto}
-@media print{:root{color-scheme:light}body{font-size:11pt}header,.zoom,dialog{display:none}main{padding:0;max-width:none}h2{margin-top:1.4em}h2,h3{break-after:avoid}.step{padding-block:14px;break-inside:avoid}.shot{width:auto;max-width:100%}.shot img{max-height:125mm;width:auto;max-width:100%;margin:auto}.phone .shot{width:auto}}
+@media print{:root{color-scheme:light}body{font-size:11pt}header,.zoom,dialog{display:none}main{padding:0;max-width:none}h2{margin-top:1.4em}h2,h3{break-after:avoid}.step{padding-block:14px;break-inside:avoid}.shot{width:auto;max-width:100%}.shot img{max-height:125mm;width:auto;max-width:100%;margin:auto}.phone .shot{width:auto}[dir=rtl] :is(p,li,h2,h3){padding-top:.7em;margin-block-start:0;break-inside:avoid}}
 `;
 
 const SCRIPT = `{
