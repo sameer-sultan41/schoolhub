@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import { getCoreRowModel, useReactTable } from "@tanstack/react-table";
 import { Button, EmptyState } from "@schoolhub/ui";
-import { FileText, Sparkles } from "lucide-react";
+import { FileText, Plus, Sparkles } from "lucide-react";
 
 import { Toolbar, ToolbarActions, ToolbarHeading } from "@/app/(app)/shell/toolbar";
 import { CursorDataGridCard } from "@/components/cursor-data-grid-card";
@@ -31,25 +31,29 @@ import {
 } from "@/services/modules/fee-invoices/fee-invoices-helper";
 import { NameLookupProvider, type NameLookups } from "@/features/fees/shared/name-lookup";
 import { useInvoiceReferences } from "@/features/fees/shared/use-invoice-references";
+import { CreateInvoiceDialog } from "./create-invoice-dialog";
 import { GenerateInvoicesDialog } from "./generate-invoices-dialog";
 import { useInvoiceColumns } from "./invoice-columns";
 import { InvoiceFilters } from "./invoice-filters";
 
-type OpenDialog = "generate" | null;
+type OpenDialog = "create" | "generate" | null;
 
 /**
  * `/fees/invoices`: the invoices, cursor-paged and filtered in the URL by session, structure,
  * student and status, with the Defaulters switch (`outstanding=true`). Generate invoices follows
  * `fees.invoice.create` and also needs `fees.fee-structure.view`, as the structure it bills is
- * picked from that list (L59). The dialog is mounted only while open.
+ * picked from that list (L59). New invoice bills one student, so it needs the keys that list
+ * students, sessions and fee heads. Each dialog is mounted only while open.
  */
 export function InvoicesHome() {
   const t = useTranslations("fees");
   const [dialog, setDialog] = useState<OpenDialog>(null);
 
   const { data: user } = useCurrentUser();
-  const { names, canReadStructures } = useInvoiceReferences();
-  const canCreate = hasPermission(user, "fees.invoice.create") && canReadStructures;
+  const { names, canReadStructures, canReadSessions } = useInvoiceReferences();
+  // `fees.fee-structure.view` reads the fee heads too.
+  const canGenerate = hasPermission(user, "fees.invoice.create") && canReadStructures;
+  const canCreate = canGenerate && canReadSessions && hasPermission(user, "students.student.view");
   const lookups = useMemo<NameLookups>(
     () => ({ sessions: names.sessions, structures: names.structures }),
     [names],
@@ -136,8 +140,19 @@ export function InvoicesHome() {
     <NameLookupProvider value={lookups}>
       <Toolbar>
         <ToolbarHeading title={t("invoices.title")} description={t("invoices.summary")} />
-        {canCreate && (
+        {canGenerate && (
           <ToolbarActions>
+            {canCreate && (
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setDialog("create");
+                }}
+              >
+                <Plus aria-hidden="true" />
+                {t("invoices.actions.create")}
+              </Button>
+            )}
             <Button
               variant="primary"
               onClick={() => {
@@ -176,6 +191,7 @@ export function InvoicesHome() {
           />
         }
       />
+      {dialog === "create" && <CreateInvoiceDialog onOpenChange={close} />}
       {dialog === "generate" && <GenerateInvoicesDialog open onOpenChange={close} />}
     </NameLookupProvider>
   );

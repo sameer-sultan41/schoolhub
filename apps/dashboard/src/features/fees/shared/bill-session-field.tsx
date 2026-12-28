@@ -2,26 +2,33 @@
 
 import { useEffect } from "react";
 import { useTranslations } from "next-intl";
-import type { UseFormReturn } from "react-hook-form";
+import type { FieldValues, Path, PathValue, UseFormReturn } from "react-hook-form";
 import { Alert } from "@schoolhub/ui";
 
 import { useAcademicSession } from "@/components/academic-session/use-academic-session";
 import { FormSelectField } from "@/components/form-select-field";
-import type { BillChargesFormValues } from "@/services/modules/student-charges/student-charges.schema";
 
 /** The session to bill: the current one unless another is picked. A closed one is offered too, for
  * a student who left owing for it. */
-export function BillSessionField({ form }: { form: UseFormReturn<BillChargesFormValues> }) {
+export function BillSessionField<TFieldValues extends FieldValues>({
+  form,
+  name,
+}: {
+  form: UseFormReturn<TFieldValues>;
+  /** A string field: the picked session's id. */
+  name: Path<TFieldValues>;
+}) {
   const t = useTranslations("fees.charges.bill");
   const { sessions, session, isError } = useAcademicSession("");
   const currentId = session?.id ?? "";
 
   // The sessions can arrive after the form has opened.
   useEffect(() => {
-    if (currentId !== "" && form.getValues("academic_session") === "") {
-      form.setValue("academic_session", currentId);
+    const picked: unknown = form.getValues(name);
+    if (currentId !== "" && picked === "") {
+      form.setValue(name, currentId as PathValue<TFieldValues, Path<TFieldValues>>);
     }
-  }, [currentId, form]);
+  }, [currentId, form, name]);
 
   return (
     <>
@@ -32,7 +39,7 @@ export function BillSessionField({ form }: { form: UseFormReturn<BillChargesForm
       )}
       <FormSelectField
         form={form}
-        name="academic_session"
+        name={name}
         label={t("session")}
         placeholder={t("chooseSession")}
         options={sessions ?? []}

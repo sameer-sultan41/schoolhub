@@ -67,7 +67,7 @@ function invalid(field: string, issue: string): MockResponse {
  *
  * The post mirrors the server's rules in its words: a memo is required (400 under `memo`), at
  * least two lines (400 under `lines`), each line carries exactly one positive side (400 under
- * `lines[i].non_field_errors`), an unknown or archived account is refused, and a set whose
+ * `lines.<i>.non_field_errors`), an unknown or archived account is refused, and a set whose
  * debits differ from its credits is a 422 naming both totals. A repeated `Idempotency-Key`
  * replays the first answer instead of posting again. Whether the server really enforces any of
  * this is the live lane's (`tests/live/api/fees-spend.spec.ts`).
@@ -110,7 +110,7 @@ export function registerJournal(api: MockApi, state: JournalState) {
     for (const [index, line] of lines.entries()) {
       const debit = cents(line.debit);
       const credit = cents(line.credit);
-      const field = `lines[${index}].non_field_errors`;
+      const field = `lines.${index}.non_field_errors`;
       if (debit < 0 || credit < 0) return invalid(field, NEGATIVE);
       if (Boolean(debit) === Boolean(credit)) return invalid(field, ONE_SIDE);
     }

@@ -5579,23 +5579,7 @@ export interface paths {
          */
         get: operations["fee_invoices_list"];
         put?: never;
-        /**
-         * @description `/fee-invoices` — §5.2's invoices, readable by the family they concern.
-         *
-         *     **Portal-readable, and it uses `get_permissions` rather than a class
-         *     attribute.** §3 gives a guardian and student a view of their own invoices,
-         *     so reads drop `DenyRestrictedPrincipals` and let the record scope narrow
-         *     them through `FeeInvoice.filter_owned_by_user`. Every write keeps the guard,
-         *     and it has to be resolved per action because **DRF resolves
-         *     `permission_classes` per view, not per action** — the privilege-escalation
-         *     finding PR #42 produced, where a viewset-wide portal exemption covered a
-         *     bulk write too. Generating a term's invoices for a whole school is not a
-         *     scoped read of one child's row.
-         *
-         *     A restricted principal is additionally held to *issued* invoices. A draft is
-         *     a working document the accountant has not handed over, and showing a parent
-         *     a charge that may still change is worse than showing them nothing.
-         */
+        /** @description ⚿ `POST /fee-invoices` — one student, the caller's own lines, issued at once. */
         post: operations["fee_invoices_create"];
         delete?: never;
         options?: never;
@@ -21298,6 +21282,18 @@ export interface components {
             /** @description True when `ratio` is under the school's coverage_min_ratio. */
             below_threshold: boolean;
         };
+        /** @description `POST /fee-invoices`: bill one student for something outside the fee structures. */
+        CreateFeeInvoice: {
+            /** Format: uuid */
+            student: string;
+            /** Format: uuid */
+            academic_session: string;
+            /** @description What the bill is for. One live invoice per student and title. */
+            title: string;
+            /** Format: date */
+            due_date: string;
+            lines: components["schemas"]["OneOffInvoiceLine"][];
+        };
         CreatePromotionBatch: {
             /** Format: uuid */
             from_academic_session_id: string;
@@ -25511,6 +25507,13 @@ export interface components {
          * @enum {string}
          */
         OnboardingStepKeyEnum: "profile" | "campuses" | "academic_session" | "classes" | "subjects" | "curriculum" | "grading_scale" | "periods" | "fee_heads" | "fee_structures" | "leave_types" | "staff_invites" | "students" | "guardians" | "go_live";
+        OneOffInvoiceLine: {
+            /** Format: uuid */
+            fee_head: string;
+            description: string;
+            /** Format: decimal */
+            amount: string;
+        };
         /** @description Every value but `billed_tax` is net of tax. */
         OrderMatch: {
             lines: components["schemas"]["OrderMatchLine"][];
@@ -42383,9 +42386,9 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["FeeInvoice"];
-                "application/x-www-form-urlencoded": components["schemas"]["FeeInvoice"];
-                "multipart/form-data": components["schemas"]["FeeInvoice"];
+                "application/json": components["schemas"]["CreateFeeInvoice"];
+                "application/x-www-form-urlencoded": components["schemas"]["CreateFeeInvoice"];
+                "multipart/form-data": components["schemas"]["CreateFeeInvoice"];
             };
         };
         responses: {

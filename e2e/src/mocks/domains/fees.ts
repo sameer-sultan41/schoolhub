@@ -548,6 +548,16 @@ const BLANK = "This field may not be blank.";
 const NAME_ONE_PERIOD =
   "Name exactly one of `period_start` (to bill a calendar month) or `term` (to bill a whole term).";
 
+const TITLE_USED = "This student already has an invoice with this title. Use another title.";
+
+interface OneOffInvoiceBody {
+  student: string;
+  academic_session: string;
+  title: string;
+  due_date: string;
+  lines: { fee_head: string; description: string; amount: string }[];
+}
+
 interface GenerateBody {
   fee_structure?: string;
   period_start?: string | null;
@@ -563,6 +573,8 @@ interface GenerateBody {
  *   neither of `period_start` and `term` is a 400; it answers 202 + a job whose result counts the
  *   invoices raised and the students already billed for that period (a re-run skips them, which
  *   is not an error);
+ * - create issues one student's invoice at once, refuses a title the student already has on a live
+ *   one (422 under `title`), and replays an `Idempotency-Key`;
  * - `:cancel` needs a reason (400), refuses an invoice already canceled and one with money paid
  *   against it (422 under `status`), and replays an `Idempotency-Key` on `:generate`;
  * - the list filters by student, session, structure, status and `outstanding` (balance owing and
@@ -614,6 +626,53 @@ export function feesInvoicingModule(options: FeesInvoicingOptions = {}): MockMod
           : direction * compareValues(a[key], b[key]),
       );
       return cursorPageOf(ordered, params);
+    });
+
+    api.post("/fee-invoices", (request) => {
+      const key = request.headers["idempotency-key"];
+      if (!key) return fail(400, "An Idempotency-Key header is required.");
+      const replay = replays.get(key);
+      if (replay) return replay;
+
+      const body = request.json() as OneOffInvoiceBody;
+      const student = students.find((row) => row.id === body.student);
+      if (!student) return ruleViolation("student", "Unknown student.");
+      const used = invoices.some(
+        (invoice) =>
+          invoice.student === student.id &&
+          invoice.fee_structure === null &&
+          invoice.period_label === body.title &&
+          invoice.status !== "canceled",
+      );
+      if (used) return ruleViolation("title", TITLE_USED);
+
+      const subtotal = body.lines.reduce((sum, line) => sum + Number(line.amount), 0).toFixed(2);
+      sequence += 1;
+      const created = buildFeeInvoice({
+        invoice_no: `INV-E2E-${String(sequence).padStart(4, "0")}`,
+        student: student.id,
+        student_name: student.name,
+        academic_session: body.academic_session,
+        period_label: body.title,
+        due_date: body.due_date,
+        subtotal,
+        balance_due: subtotal,
+        lines: body.lines.map((line) => ({
+          id: uuid(),
+          fee_head: line.fee_head,
+          fee_head_code: "TUI",
+          description: line.description,
+          amount: line.amount,
+          discount_amount: "0.00",
+          net_amount: Number(line.amount),
+          source_type: "adjustment" as const,
+          source_id: null,
+        })),
+      });
+      invoices.push(created);
+      const response = ok(created, { status: 201, meta: { message: "Invoice issued." } });
+      replays.set(key, response);
+      return response;
     });
 
     api.get("/fee-invoices/:invoiceId", (request) => {
