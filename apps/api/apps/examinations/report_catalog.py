@@ -145,7 +145,7 @@ registry.register(
             Column("subject_name", "text"),
             Column("class_name", "text"),
             Column("max_marks", "decimal"),
-            Column("pass_marks", "decimal"),
+            Column("theory_pass_marks", "decimal"),
             Column("students", "integer"),
             Column("average_marks", "decimal"),
             Column("highest_marks", "decimal"),

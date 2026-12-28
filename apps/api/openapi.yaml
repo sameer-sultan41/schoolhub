@@ -64093,7 +64093,6 @@ components:
       - overdue_follow_ups
       - owner_name
       - ownership
-      - pass_marks
       - pass_rate
       - passed
       - pending_days
@@ -64155,6 +64154,7 @@ components:
       - tax_amount
       - template_code
       - template_name
+      - theory_pass_marks
       - title
       - total
       - total_credit
@@ -69920,7 +69920,7 @@ components:
         `reports.subject_performance`: one exam-subject, absent/exempt left out.
 
         Submitted or locked marks only. Marks and `max_marks` are theory and practical together;
-        `pass_marks` is the theory's.
+        `theory_pass_marks` leaves the practical's out.
       properties:
         kind:
           allOf:
@@ -69944,7 +69944,7 @@ components:
           exclusiveMaximum: true
           exclusiveMinimum: true
           readOnly: true
-        pass_marks:
+        theory_pass_marks:
           type: number
           format: double
           maximum: 10000000000
@@ -70001,11 +70001,11 @@ components:
       - kind
       - lowest_marks
       - max_marks
-      - pass_marks
       - pass_rate
       - passed
       - students
       - subject_name
+      - theory_pass_marks
     SubjectPerformanceReportRowKindEnum:
       enum:
       - subject-performance

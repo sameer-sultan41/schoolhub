@@ -244,7 +244,8 @@ class PracticalPerformanceTests(ProcessingTestCase):
 
         row = self.row()
 
-        self.assertEqual((row["max_marks"], row["pass_marks"]), (Decimal("125"), Decimal("40")))
+        self.assertEqual(row["max_marks"], Decimal("125"))
+        self.assertEqual(row["theory_pass_marks"], Decimal("40"))
         self.assertEqual(
             (row["lowest_marks"], row["average_marks"], row["highest_marks"]),
             (Decimal("55.00"), Decimal("73.33"), Decimal("90.00")),

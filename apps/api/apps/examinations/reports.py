@@ -167,7 +167,7 @@ def subject_performance(
     for the reason `processing` gives — a zero nobody sat is not a low mark.
 
     Submitted or locked marks only, theory and practical together, and a pass is `processing`'s
-    own rule, so the report agrees with the results. `pass_marks` is the theory's alone.
+    own rule, so the report agrees with the results. `theory_pass_marks` is without the practical.
     """
     obtained = marks_or_zero("theory_marks") + marks_or_zero("practical_marks")
     grouped = (
@@ -179,7 +179,7 @@ def subject_performance(
             class_name=F("exam_subject__school_class__name"),
             max_marks=F("exam_subject__max_marks")
             + marks_or_zero("exam_subject__practical_max_marks"),
-            pass_marks=F("exam_subject__pass_marks"),
+            theory_pass_marks=F("exam_subject__pass_marks"),
         )
         .annotate(
             students=Count("id"),
