@@ -11,11 +11,13 @@ from rest_framework import serializers
 
 from apps.school_organization.models import AcademicSession
 from apps.transport.assignments.services import BULK_ASSIGN_MAX, BulkResult, Refusal
+from apps.transport.assignments.session_copy import CopyCheck
 from apps.transport.fields import AliveRowField, ReachableRowField
 from apps.transport.models import Route, RouteShift, StudentTransportAssignment
 from apps.transport.scope import ASSIGNMENT_ASSIGN, reachable_routes
 
 NOTE_MAX_LENGTH = 300
+LATER_SESSION = "Choose a session that starts after the one the riders are copied from."
 
 
 class TransportAssignmentSerializer(serializers.ModelSerializer):
@@ -140,6 +142,66 @@ class BulkAssignOutcomeSerializer(serializers.Serializer):
 
 class BulkAssignResultSerializer(serializers.Serializer):
     results = BulkAssignOutcomeSerializer(many=True)
+
+
+class CopyRidersQuerySerializer(serializers.Serializer):
+    route_id = AssignableRouteField(source="route")
+    source_session_id = AliveRowField(
+        source="source_session",
+        queryset=AcademicSession.objects,
+        help_text="Whose riders to copy: those still riding on its last day. It may be over.",
+    )
+    academic_session_id = AliveRowField(
+        source="academic_session",
+        queryset=AcademicSession.objects,
+        help_text="The session to copy them to.",
+    )
+    start_date = serializers.DateField(
+        required=False,
+        help_text="The first day of the new rides. Left out: the session's first day, or today "
+        "if that is later.",
+    )
+
+    def validate(self, attrs: dict) -> dict:
+        if attrs["academic_session"].start_date <= attrs["source_session"].start_date:
+            raise serializers.ValidationError({"academic_session_id": LATER_SESSION})
+        return attrs
+
+
+class CopyRidersSerializer(CopyRidersQuerySerializer):
+    start_date = serializers.DateField()
+    student_ids = serializers.ListField(
+        child=serializers.UUIDField(), min_length=1, max_length=BULK_ASSIGN_MAX
+    )
+
+
+class CopyRiderCheckSerializer(serializers.Serializer):
+    student_id = serializers.UUIDField(source="ride.student_id")
+    student_name = serializers.SerializerMethodField()
+    admission_number = serializers.CharField(source="ride.student.admission_number")
+    pickup_stop_name = serializers.CharField(source="ride.pickup_stop.name")
+    drop_stop_name = serializers.SerializerMethodField()
+    check = serializers.ChoiceField(choices=CopyCheck.choices)
+    code = serializers.ChoiceField(choices=Refusal.choices, allow_null=True)
+    message = serializers.CharField(allow_null=True)
+
+    def get_student_name(self, row) -> str:
+        return f"{row.ride.student.first_name} {row.ride.student.last_name}".strip()
+
+    def get_drop_stop_name(self, row) -> str:
+        return (row.ride.drop_stop or row.ride.pickup_stop).name
+
+
+class CopyRidersPreviewSerializer(serializers.Serializer):
+    start_date = serializers.DateField()
+    seats_left = serializers.IntegerField(
+        allow_null=True,
+        help_text="Free on the busiest day from the start date. Null: no vehicle, so no limit.",
+    )
+    unreachable_riders = serializers.IntegerField(
+        help_text="Riders not listed because the caller may not assign them."
+    )
+    riders = CopyRiderCheckSerializer(many=True)
 
 
 class EndAssignmentSerializer(serializers.Serializer):

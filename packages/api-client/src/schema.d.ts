@@ -16906,6 +16906,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/student-transport-assignments:copy-riders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Check a route's riders before copying them to the next session
+         * @description Each rider with `ready`, `already_assigned` or `refused` and a code. Each is checked
+         *     alone, so more can be ready than there are seats: the copy decides.
+         */
+        get: operations["student_transport_assignments:copy_riders_retrieve"];
+        put?: never;
+        /**
+         * Copy chosen riders of a route to the next session
+         * @description Same route and stops. Everything is checked again, for each student on their own, and
+         *     one who already has a ride there is `already_assigned`, so sending it twice is safe.
+         */
+        post: operations["student_transport_assignments:copy_riders_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/students": {
         parameters: {
             query?: never;
@@ -21191,6 +21217,43 @@ export interface components {
         };
         CopyLabels: {
             copy_ids: string[];
+        };
+        CopyRiderCheck: {
+            /** Format: uuid */
+            student_id: string;
+            readonly student_name: string;
+            admission_number: string;
+            pickup_stop_name: string;
+            readonly drop_stop_name: string;
+            check: components["schemas"]["TransportCopyCheckEnum"];
+            code: components["schemas"]["TransportRefusalEnum"] | null;
+            message: string | null;
+        };
+        CopyRiders: {
+            /** Format: uuid */
+            route_id: string;
+            /**
+             * Format: uuid
+             * @description Whose riders to copy: those still riding on its last day. It may be over.
+             */
+            source_session_id: string;
+            /**
+             * Format: uuid
+             * @description The session to copy them to.
+             */
+            academic_session_id: string;
+            /** Format: date */
+            start_date: string;
+            student_ids: string[];
+        };
+        CopyRidersPreview: {
+            /** Format: date */
+            start_date: string;
+            /** @description Free on the busiest day from the start date. Null: no vehicle, so no limit. */
+            seats_left: number | null;
+            /** @description Riders not listed because the caller may not assign them. */
+            unreachable_riders: number;
+            riders: components["schemas"]["CopyRiderCheck"][];
         };
         /** @description `POST /vehicle-maintenance/{id}:correct-odometer`. */
         CorrectOdometer: {
@@ -34556,14 +34619,22 @@ export interface components {
         TransportAssignmentStatusEnum: "pending" | "active" | "rejected" | "ended";
         /**
          * @description * `assigned` - Assigned
+         *     * `already_assigned` - Already assigned
          *     * `refused` - Refused
          *     * `not_found` - Not found
          * @enum {string}
          */
-        TransportBulkOutcomeEnum: "assigned" | "refused" | "not_found";
+        TransportBulkOutcomeEnum: "assigned" | "already_assigned" | "refused" | "not_found";
         TransportCard: {
             rides: components["schemas"]["PortalRide"][];
         };
+        /**
+         * @description * `ready` - Will be copied
+         *     * `already_assigned` - Already assigned
+         *     * `refused` - Refused
+         * @enum {string}
+         */
+        TransportCopyCheckEnum: "ready" | "already_assigned" | "refused";
         TransportExpenseCategory: {
             /** Format: uuid */
             readonly id: string;
@@ -34604,9 +34675,10 @@ export interface components {
          *     * `replaced_too_early` - The new ride must start after the current one did. Delete the current one if it is wrong.
          *     * `overlaps` - The new ride must start after the previous one ends.
          *     * `route_full` - Every seat on this route is taken.
+         *     * `stop_removed` - This student's stop is no longer on the route.
          * @enum {string}
          */
-        TransportRefusalEnum: "student_not_active" | "not_enrolled" | "other_campus" | "already_riding" | "current_ride_out_of_reach" | "replaced_too_early" | "overlaps" | "route_full";
+        TransportRefusalEnum: "student_not_active" | "not_enrolled" | "other_campus" | "already_riding" | "current_ride_out_of_reach" | "replaced_too_early" | "overlaps" | "route_full" | "stop_removed";
         /** @description `POST /transport-reports/{kind}:export`: the same filters, and the file format. */
         TransportReportExport: {
             /**
@@ -58947,6 +59019,58 @@ export interface operations {
                 "application/json": components["schemas"]["BulkAssignTransport"];
                 "application/x-www-form-urlencoded": components["schemas"]["BulkAssignTransport"];
                 "multipart/form-data": components["schemas"]["BulkAssignTransport"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkAssignResult"];
+                };
+            };
+        };
+    };
+    "student_transport_assignments:copy_riders_retrieve": {
+        parameters: {
+            query: {
+                /** @description The session to copy them to. */
+                academic_session_id: string;
+                route_id: string;
+                /** @description Whose riders to copy: those still riding on its last day. It may be over. */
+                source_session_id: string;
+                /** @description The first day of the new rides. Left out: the session's first day, or today if that is later. */
+                start_date?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CopyRidersPreview"];
+                };
+            };
+        };
+    };
+    "student_transport_assignments:copy_riders_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CopyRiders"];
+                "application/x-www-form-urlencoded": components["schemas"]["CopyRiders"];
+                "multipart/form-data": components["schemas"]["CopyRiders"];
             };
         };
         responses: {

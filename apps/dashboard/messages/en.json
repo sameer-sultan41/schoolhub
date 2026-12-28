@@ -13475,8 +13475,32 @@
       "replaceNow": "Current rides end the day before the new ones start.",
       "resultsMayWait": "If your school approves rides, these are requests: each student rides once someone else approves it."
     },
+    "copyRiders": {
+      "open": "Copy riders to next session",
+      "title": "Copy {route}'s riders",
+      "description": "Gives the riders of one session the same route and stops in the next. Check the list and leave out anyone whose ride should change.",
+      "from": "From session",
+      "to": "To session",
+      "chooseSessions": "Choose both sessions to see the riders.",
+      "loading": "Checking the riders",
+      "loadError": "The riders couldn't be checked.",
+      "riders": "Riders on the session's last day",
+      "stops": "Pickup: {pickup}. Drop: {drop}.",
+      "empty": "Nobody rode this route on that session's last day.",
+      "promoteFirst": "Not enrolled in the new session yet. Promote the student first.",
+      "unreachable": "{count, plural, one {# more rider isn't listed, because you can't assign them.} other {# more riders aren't listed, because you can't assign them.}}",
+      "seats": "{count, plural, =0 {No seat is free} one {# seat is free} other {# seats are free}} in the new session. Seats are checked again when you copy.",
+      "overSeats": "You've chosen more riders than there are free seats ({count, number}). Leave some out, or some will be refused.",
+      "submit": "{count, plural, =0 {Copy riders} one {Copy # rider} other {Copy # riders}}"
+    },
+    "copyCheck": {
+      "ready": "Can be copied",
+      "already_assigned": "Already has a ride",
+      "refused": "Can't be copied"
+    },
     "bulkOutcome": {
       "assigned": "Assigned",
+      "already_assigned": "Already assigned",
       "refused": "Not assigned",
       "not_found": "Not found"
     },
@@ -13489,7 +13513,8 @@
       "current_ride_out_of_reach": "The current ride is on a route you can't change. Ask for it to be ended.",
       "replaced_too_early": "The new ride must start after the current one did.",
       "overlaps": "The new ride must start after the previous one ends.",
-      "route_full": "Every seat on the route is taken."
+      "route_full": "Every seat on the route is taken.",
+      "stop_removed": "The student's stop is no longer on the route. Assign them to another stop."
     },
     "settings": {
       "title": "Transport settings",

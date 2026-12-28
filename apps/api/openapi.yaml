@@ -33954,6 +33954,82 @@ paths:
               schema:
                 $ref: '#/components/schemas/BulkAssignResult'
           description: ''
+  /api/v1/student-transport-assignments:copy-riders:
+    get:
+      operationId: student_transport_assignments:copy_riders_retrieve
+      description: |-
+        Each rider with `ready`, `already_assigned` or `refused` and a code. Each is checked
+        alone, so more can be ready than there are seats: the copy decides.
+      summary: Check a route's riders before copying them to the next session
+      parameters:
+      - in: query
+        name: academic_session_id
+        schema:
+          type: string
+          format: uuid
+        description: The session to copy them to.
+        required: true
+      - in: query
+        name: route_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: query
+        name: source_session_id
+        schema:
+          type: string
+          format: uuid
+        description: 'Whose riders to copy: those still riding on its last day. It
+          may be over.'
+        required: true
+      - in: query
+        name: start_date
+        schema:
+          type: string
+          format: date
+        description: 'The first day of the new rides. Left out: the session''s first
+          day, or today if that is later.'
+      tags:
+      - student-transport-assignments:copy-riders
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CopyRidersPreview'
+          description: ''
+    post:
+      operationId: student_transport_assignments:copy_riders_create
+      description: |-
+        Same route and stops. Everything is checked again, for each student on their own, and
+        one who already has a ride there is `already_assigned`, so sending it twice is safe.
+      summary: Copy chosen riders of a route to the next session
+      tags:
+      - student-transport-assignments:copy-riders
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CopyRiders'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CopyRiders'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CopyRiders'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BulkAssignResult'
+          description: ''
   /api/v1/students:
     get:
       operationId: students_list
@@ -42824,6 +42900,94 @@ components:
           minItems: 1
       required:
       - copy_ids
+    CopyRiderCheck:
+      type: object
+      properties:
+        student_id:
+          type: string
+          format: uuid
+        student_name:
+          type: string
+          readOnly: true
+        admission_number:
+          type: string
+        pickup_stop_name:
+          type: string
+        drop_stop_name:
+          type: string
+          readOnly: true
+        check:
+          $ref: '#/components/schemas/TransportCopyCheckEnum'
+        code:
+          allOf:
+          - $ref: '#/components/schemas/TransportRefusalEnum'
+          nullable: true
+        message:
+          type: string
+          nullable: true
+      required:
+      - admission_number
+      - check
+      - code
+      - drop_stop_name
+      - message
+      - pickup_stop_name
+      - student_id
+      - student_name
+    CopyRiders:
+      type: object
+      properties:
+        route_id:
+          type: string
+          format: uuid
+        source_session_id:
+          type: string
+          format: uuid
+          description: 'Whose riders to copy: those still riding on its last day.
+            It may be over.'
+        academic_session_id:
+          type: string
+          format: uuid
+          description: The session to copy them to.
+        start_date:
+          type: string
+          format: date
+        student_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 100
+          minItems: 1
+      required:
+      - academic_session_id
+      - route_id
+      - source_session_id
+      - start_date
+      - student_ids
+    CopyRidersPreview:
+      type: object
+      properties:
+        start_date:
+          type: string
+          format: date
+        seats_left:
+          type: integer
+          nullable: true
+          description: 'Free on the busiest day from the start date. Null: no vehicle,
+            so no limit.'
+        unreachable_riders:
+          type: integer
+          description: Riders not listed because the caller may not assign them.
+        riders:
+          type: array
+          items:
+            $ref: '#/components/schemas/CopyRiderCheck'
+      required:
+      - riders
+      - seats_left
+      - start_date
+      - unreachable_riders
     CorrectOdometer:
       type: object
       description: '`POST /vehicle-maintenance/{id}:correct-odometer`.'
@@ -71782,11 +71946,13 @@ components:
     TransportBulkOutcomeEnum:
       enum:
       - assigned
+      - already_assigned
       - refused
       - not_found
       type: string
       description: |-
         * `assigned` - Assigned
+        * `already_assigned` - Already assigned
         * `refused` - Refused
         * `not_found` - Not found
     TransportCard:
@@ -71798,6 +71964,16 @@ components:
             $ref: '#/components/schemas/PortalRide'
       required:
       - rides
+    TransportCopyCheckEnum:
+      enum:
+      - ready
+      - already_assigned
+      - refused
+      type: string
+      description: |-
+        * `ready` - Will be copied
+        * `already_assigned` - Already assigned
+        * `refused` - Refused
     TransportExpenseCategory:
       type: object
       properties:
@@ -71881,6 +72057,7 @@ components:
       - replaced_too_early
       - overlaps
       - route_full
+      - stop_removed
       type: string
       description: |-
         * `student_not_active` - This student's record is not active.
@@ -71891,6 +72068,7 @@ components:
         * `replaced_too_early` - The new ride must start after the current one did. Delete the current one if it is wrong.
         * `overlaps` - The new ride must start after the previous one ends.
         * `route_full` - Every seat on this route is taken.
+        * `stop_removed` - This student's stop is no longer on the route.
     TransportReportExport:
       type: object
       description: '`POST /transport-reports/{kind}:export`: the same filters, and

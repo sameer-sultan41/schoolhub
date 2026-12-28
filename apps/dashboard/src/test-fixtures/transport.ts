@@ -1,5 +1,7 @@
 import type {
   AssignmentRecord,
+  CopyRiderCheck,
+  CopyRidersPreview,
   DriverRecord,
   MaintenanceRecord,
   RouteManifest,
@@ -140,6 +142,32 @@ export function assignmentRecord(overrides: Partial<AssignmentRecord> = {}): Ass
     decision_note: "",
     created_by: STAFF_ID,
     ...STAMPS,
+    ...overrides,
+  };
+}
+
+/** A rider who can be copied to the next session. */
+export function copyRiderCheck(overrides: Partial<CopyRiderCheck> = {}): CopyRiderCheck {
+  return {
+    student_id: STUDENT_ID,
+    student_name: "Ayesha Khan",
+    admission_number: "ADM-1042",
+    pickup_stop_name: "Main Market",
+    drop_stop_name: "Liberty",
+    check: "ready",
+    code: null,
+    message: null,
+    ...overrides,
+  };
+}
+
+/** One rider to copy to a route with room. */
+export function copyRidersPreview(overrides: Partial<CopyRidersPreview> = {}): CopyRidersPreview {
+  return {
+    start_date: "2027-04-01",
+    seats_left: 28,
+    unreachable_riders: 0,
+    riders: [copyRiderCheck()],
     ...overrides,
   };
 }

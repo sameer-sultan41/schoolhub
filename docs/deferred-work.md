@@ -3002,6 +3002,7 @@ What the module leaves out. The first items were decided in the plan (`docs/supe
 - **Assignment `suspended` status, bulk assign by area, sibling grouping, printable route sheet and km-based service schedules.**
 - **Ending a ride automatically on an inter-campus transfer.** Changing a route's campus does not check its riders either; both leave a rider whose campus the route no longer serves.
 - **Telling approvers about a new ride request.** They find it in the queue on `/transport/assignments`. Families hear only of an approval, not of a request or a rejection.
+- **Importing riders for a school's first set-up.** `:copy-riders` needs last session's rides, so a new school still uses Bulk assign, one stop at a time. Needs a spreadsheet import (student, route, stops), as students have.
 - **Who already rides, in the bulk assign list.** `/students` cannot say, so such a student can be ticked and is refused in the results. Needs a filter on `/students`.
 - **More than 100 requests in the approval queue.** It shows the oldest 100; deciding those brings in the rest.
 - **What became of the ride a request replaces.** "Change route" on such a request says that the current ride continues or ends the day before, even when that ride has since ended or been deleted: the row carries `replaces_id` only. Needs the replaced ride's state on `/student-transport-assignments`.

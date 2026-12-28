@@ -506,6 +506,7 @@ SPECTACULAR_SETTINGS = {
         "RouteStopWarningEnum": "apps.transport.route_stops.services.StopWarning",
         "TransportAssignmentStatusEnum": "apps.transport.models.AssignmentStatus",
         "TransportBulkOutcomeEnum": "apps.transport.assignments.services.BulkResult",
+        "TransportCopyCheckEnum": "apps.transport.assignments.session_copy.CopyCheck",
         "FamilyRideStateEnum": "apps.transport.services.FamilyRideState",
         "TransportRefusalEnum": "apps.transport.assignments.services.Refusal",
         "ExamStatusEnum": "apps.examinations.models.ExamStatus",

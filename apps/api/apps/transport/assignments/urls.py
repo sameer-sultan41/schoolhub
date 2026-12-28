@@ -25,6 +25,11 @@ urlpatterns = [
         name="student-transport-assignments-bulk-assign",
     ),
     path(
+        "student-transport-assignments:copy-riders",
+        TransportAssignmentViewSet.as_view({"get": "preview_copy", "post": "copy_riders"}),
+        name="student-transport-assignments-copy-riders",
+    ),
+    path(
         "student-transport-assignments/<uuid:pk>:end",
         TransportAssignmentViewSet.as_view({"post": "end"}),
         name="student-transport-assignments-end",

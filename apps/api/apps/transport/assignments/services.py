@@ -10,9 +10,9 @@ from __future__ import annotations
 import datetime
 import uuid
 from collections import defaultdict
-from collections.abc import Collection, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, NamedTuple
 
 from django.db import models, transaction
 from django.http import Http404
@@ -83,6 +83,7 @@ class Refusal(models.TextChoices):
     )
     OVERLAPS = "overlaps", "The new ride must start after the previous one ends."
     ROUTE_FULL = "route_full", "Every seat on this route is taken."
+    STOP_REMOVED = "stop_removed", "This student's stop is no longer on the route."
 
 
 class RideRefused(DomainRuleViolation):
@@ -103,6 +104,8 @@ class RideConflict(Conflict):
 
 class BulkResult(models.TextChoices):
     ASSIGNED = "assigned", "Assigned"
+    #: Only when copying riders: a ride for the new session is there already (ADR-0078).
+    ALREADY_ASSIGNED = "already_assigned", "Already assigned"
     REFUSED = "refused", "Refused"
     NOT_FOUND = "not_found", "Not found"
 
@@ -116,13 +119,17 @@ class BulkOutcome:
     assignment: StudentTransportAssignment | None = None
 
 
+class Stops(NamedTuple):
+    pickup_id: uuid.UUID
+    drop_id: uuid.UUID | None  # None: the pickup stop
+
+
 @dataclass(frozen=True)
-class _Placement:
-    """What is the same for every student of one request, read under the locks."""
+class Placement:
+    """What one request needs to check any of its students, read once for all of them."""
 
     route: Route
-    pickup_stop_id: uuid.UUID
-    drop_stop_id: uuid.UUID | None
+    live_stop_ids: frozenset[uuid.UUID]
     session: AcademicSession
     start_date: datetime.date
     replace: bool
@@ -137,7 +144,7 @@ class _Placement:
     actor_id: uuid.UUID
 
 
-def _open_rides(session_id: uuid.UUID) -> QuerySet[StudentTransportAssignment]:
+def open_rides(session_id: uuid.UUID) -> QuerySet[StudentTransportAssignment]:
     return StudentTransportAssignment.objects.alive().filter(
         academic_session_id=session_id, status__in=OPEN_STATUSES
     )
@@ -179,41 +186,22 @@ def _assert_may_ride(student: Student, route: Route, *, enrolled: bool) -> None:
         raise RideRefused(Refusal.OTHER_CAMPUS, field="route_id")
 
 
-def _place(
+def read_placement(
     student_ids: Collection[uuid.UUID],
     *,
-    route_id: uuid.UUID,
-    pickup_stop_id: uuid.UUID,
-    drop_stop_id: uuid.UUID | None,
+    route: Route,
+    seats: int | None,
+    rides: QuerySet[StudentTransportAssignment],
     academic_session_id: uuid.UUID,
     start_date: datetime.date,
     replace: bool,
     actor_id: uuid.UUID,
-    assert_reach: CampusCheck,
-) -> _Placement:
-    """Lock the routes and the vehicle, check what does not depend on the student, then read
-    what does, once for all of them.
-
-    The caller holds every student's lock.
-    """
-    leaving: set[uuid.UUID] = set()
-    if replace:
-        rides = _open_rides(academic_session_id).filter(student_id__in=student_ids)
-        leaving = set(rides.values_list("route_id", flat=True))
-    route, unreachable = _lock_routes(route_id, leaving, assert_reach)
-    # Locked, so a capacity edit waits for this rider or is seen by it.
-    seats = (
-        Vehicle.objects.select_for_update(no_key=True).get(pk=route.vehicle_id).capacity
-        if route.vehicle_id
-        else None
-    )
-
+    unreachable_route_ids: frozenset[uuid.UUID] = frozenset(),
+) -> Placement:
+    """Check what does not depend on the student, then read what does. Takes no lock itself:
+    ``place`` calls it under the locks, with ``rides`` locking too; a preview without."""
     if route.status != RouteStatus.ACTIVE:
         raise DomainRuleViolation({"route_id": ROUTE_INACTIVE})
-    stops = {stop.pk for stop in live_stops(route.pk)}
-    for field, stop_id in (("pickup_stop_id", pickup_stop_id), ("drop_stop_id", drop_stop_id)):
-        if stop_id is not None and stop_id not in stops:
-            raise DomainRuleViolation({field: STOP_ELSEWHERE})
     session = AcademicSession.objects.alive().filter(pk=academic_session_id).first()
     if session is None:
         raise Http404("No such session.")
@@ -221,10 +209,9 @@ def _place(
     if not session.start_date <= start_date <= session.end_date:
         raise DomainRuleViolation({"start_date": OUTSIDE_SESSION})
 
-    open_rides: defaultdict[uuid.UUID, list[StudentTransportAssignment]] = defaultdict(list)
-    locked = _open_rides(session.pk).select_for_update().filter(student_id__in=student_ids)
-    for ride in locked.order_by("pk"):
-        open_rides[ride.student_id].append(ride)
+    current: defaultdict[uuid.UUID, list[StudentTransportAssignment]] = defaultdict(list)
+    for ride in rides.filter(student_id__in=student_ids).order_by("pk"):
+        current[ride.student_id].append(ride)
     overlapping: defaultdict[uuid.UUID, set[uuid.UUID]] = defaultdict(set)
     in_the_way = rides_from(start_date).filter(
         student_id__in=student_ids, start_date__lte=session.end_date
@@ -235,23 +222,70 @@ def _place(
     today = local_date_for(route.tenant_id)
     riders = rider_spans([route.pk], from_date=max(start_date, today), to_date=session.end_date)
     needs_approval = transport_settings().require_approval
-    return _Placement(
+    return Placement(
         route=route,
-        pickup_stop_id=pickup_stop_id,
-        drop_stop_id=drop_stop_id,
+        live_stop_ids=frozenset(stop.pk for stop in live_stops(route.pk)),
         session=session,
         start_date=start_date,
         replace=replace,
         status=AssignmentStatus.PENDING if needs_approval else AssignmentStatus.ACTIVE,
         seats=seats,
         enrolled=_enrolled(student_ids, session.pk),
-        open_rides=dict(open_rides),
+        open_rides=dict(current),
         overlapping=dict(overlapping),
         riders=riders[route.pk],
-        unreachable_route_ids=unreachable,
+        unreachable_route_ids=unreachable_route_ids,
         today=today,
         actor_id=actor_id,
     )
+
+
+def place(
+    student_ids: Collection[uuid.UUID],
+    *,
+    route_id: uuid.UUID,
+    academic_session_id: uuid.UUID,
+    start_date: datetime.date,
+    replace: bool,
+    actor_id: uuid.UUID,
+    assert_reach: CampusCheck,
+) -> Placement:
+    """Lock the routes and the vehicle, then read the placement.
+
+    The caller holds every student's lock.
+    """
+    leaving: set[uuid.UUID] = set()
+    if replace:
+        rides = open_rides(academic_session_id).filter(student_id__in=student_ids)
+        leaving = set(rides.values_list("route_id", flat=True))
+    route, unreachable = _lock_routes(route_id, leaving, assert_reach)
+    # Locked, so a capacity edit waits for this rider or is seen by it.
+    seats = (
+        Vehicle.objects.select_for_update(no_key=True).get(pk=route.vehicle_id).capacity
+        if route.vehicle_id
+        else None
+    )
+    return read_placement(
+        student_ids,
+        route=route,
+        seats=seats,
+        rides=open_rides(academic_session_id).select_for_update(),
+        academic_session_id=academic_session_id,
+        start_date=start_date,
+        replace=replace,
+        actor_id=actor_id,
+        unreachable_route_ids=unreachable,
+    )
+
+
+def _chosen_stops(
+    placement: Placement, *, pickup_stop_id: uuid.UUID, drop_stop_id: uuid.UUID | None
+) -> Stops:
+    """The stops a request names for all its students: a wrong one refuses the request."""
+    for field, stop_id in (("pickup_stop_id", pickup_stop_id), ("drop_stop_id", drop_stop_id)):
+        if stop_id is not None and stop_id not in placement.live_stop_ids:
+            raise DomainRuleViolation({field: STOP_ELSEWHERE})
+    return Stops(pickup_stop_id, drop_stop_id)
 
 
 def reject_request(ride: StudentTransportAssignment, *, note: str, actor_id: uuid.UUID) -> None:
@@ -301,35 +335,20 @@ def audit_ride(ride: StudentTransportAssignment, action: str, *, actor_id: uuid.
     )
 
 
-def _leave_current(
-    ride: StudentTransportAssignment, placement: _Placement
-) -> StudentTransportAssignment | None:
-    """Make way for the new ride. Returns the ride a request will replace once approved."""
-    if ride.route_id in placement.unreachable_route_ids:
-        raise RideConflict(Refusal.CURRENT_RIDE_OUT_OF_REACH)
-    if ride.status == AssignmentStatus.PENDING:
-        reject_request(ride, note="Replaced by a new request.", actor_id=placement.actor_id)
-    elif ride.start_date >= placement.start_date:
-        raise RideRefused(Refusal.REPLACED_TOO_EARLY, field="start_date")
-    elif placement.status == AssignmentStatus.PENDING:
-        return ride
-    else:
-        set_end(ride, on=placement.start_date - DAY, actor_id=placement.actor_id)
-    audit_ride(ride, "replace", actor_id=placement.actor_id)
-    return None
-
-
-def _assign(student: Student, placement: _Placement) -> StudentTransportAssignment:
-    """Check and place one locked student, from what `_place` read."""
-    route, session = placement.route, placement.session
-    _assert_may_ride(student, route, enrolled=student.pk in placement.enrolled)
+def assert_may_start(student: Student, placement: Placement, stops: Stops) -> None:
+    """Every rule for one student's new ride. Changes nothing, so a preview asks it too."""
+    _assert_may_ride(student, placement.route, enrolled=student.pk in placement.enrolled)
+    if not placement.live_stop_ids.issuperset(pk for pk in stops if pk is not None):
+        raise RideRefused(Refusal.STOP_REMOVED, field="pickup_stop_id")
 
     current = placement.open_rides.get(student.pk, [])
     if current and not placement.replace:
         raise RideConflict(Refusal.ALREADY_RIDING)
-    replaces = None
     for ride in current:
-        replaces = _leave_current(ride, placement) or replaces
+        if ride.route_id in placement.unreachable_route_ids:
+            raise RideConflict(Refusal.CURRENT_RIDE_OUT_OF_REACH)
+        if ride.status == AssignmentStatus.ACTIVE and ride.start_date >= placement.start_date:
+            raise RideRefused(Refusal.REPLACED_TOO_EARLY, field="start_date")
     if placement.overlapping.get(student.pk, set()) - {ride.pk for ride in current}:
         raise RideRefused(Refusal.OVERLAPS, field="start_date")
 
@@ -338,13 +357,35 @@ def _assign(student: Student, placement: _Placement) -> StudentTransportAssignme
     if placement.seats is not None and seats_taken(others) >= placement.seats:
         raise RideRefused(Refusal.ROUTE_FULL, field="route_id")
 
+
+def _leave_current(
+    ride: StudentTransportAssignment, placement: Placement
+) -> StudentTransportAssignment | None:
+    """Make way for the new ride. Returns the ride a request will replace once approved."""
+    if ride.status == AssignmentStatus.PENDING:
+        reject_request(ride, note="Replaced by a new request.", actor_id=placement.actor_id)
+    elif placement.status == AssignmentStatus.PENDING:
+        return ride
+    else:
+        set_end(ride, on=placement.start_date - DAY, actor_id=placement.actor_id)
+    audit_ride(ride, "replace", actor_id=placement.actor_id)
+    return None
+
+
+def _assign(student: Student, placement: Placement, stops: Stops) -> StudentTransportAssignment:
+    """Check and place one locked student, from what ``place`` read."""
+    assert_may_start(student, placement, stops)
+    replaces = None
+    for ride in placement.open_rides.get(student.pk, []):
+        replaces = _leave_current(ride, placement) or replaces
+
     return StudentTransportAssignment.objects.create(
-        tenant_id=route.tenant_id,
+        tenant_id=placement.route.tenant_id,
         student=student,
-        route=route,
-        pickup_stop_id=placement.pickup_stop_id,
-        drop_stop_id=placement.drop_stop_id,
-        academic_session=session,
+        route=placement.route,
+        pickup_stop_id=stops.pickup_id,
+        drop_stop_id=stops.drop_id,
+        academic_session=placement.session,
         start_date=placement.start_date,
         status=placement.status,
         activated_at=timezone.now() if placement.status == AssignmentStatus.ACTIVE else None,
@@ -384,20 +425,50 @@ def assign_transport(
     student = lock_student(student_id)
     if student is None:
         raise Http404("No such student.")
-    placement = _place(
+    placement = place(
         [student.pk],
         route_id=route_id,
-        pickup_stop_id=pickup_stop_id,
-        drop_stop_id=drop_stop_id,
         academic_session_id=academic_session_id,
         start_date=start_date,
         replace=replace,
         actor_id=actor_id,
         assert_reach=assert_reach,
     )
-    ride = _assign(student, placement)
+    stops = _chosen_stops(placement, pickup_stop_id=pickup_stop_id, drop_stop_id=drop_stop_id)
+    ride = _assign(student, placement, stops)
     _confirm([ride], tenant_id=ride.tenant_id)
     return ride
+
+
+def lock_students(student_ids: Collection[uuid.UUID], students: QuerySet[Student]) -> list[Student]:
+    """Those of ``student_ids`` the caller reaches, locked by id: always before the route, so
+    two runs cannot deadlock."""
+    reachable = set(students.filter(pk__in=student_ids).values_list("pk", flat=True))
+    locked = Student.objects.alive().select_for_update(no_key=True).filter(pk__in=reachable)
+    return list(locked.order_by("pk"))
+
+
+def assign_each(
+    students: Sequence[Student], placement: Placement, stops: Mapping[uuid.UUID, Stops]
+) -> dict[uuid.UUID, BulkOutcome]:
+    """Assign each locked student, one savepoint each: a refusal stops nobody else."""
+    outcomes: dict[uuid.UUID, BulkOutcome] = {}
+    rides = []
+    for student in students:
+        try:
+            with transaction.atomic():
+                ride = _assign(student, placement, stops[student.pk])
+        except (RideRefused, RideConflict) as refused:
+            outcomes[student.pk] = BulkOutcome(
+                student.pk, BulkResult.REFUSED, refused.refusal, str(refused.refusal.label)
+            )
+        else:
+            rides.append(ride)
+            seat = (max(ride.start_date, placement.today), placement.session.end_date)
+            placement.riders[student.pk] = [seat]
+            outcomes[student.pk] = BulkOutcome(student.pk, BulkResult.ASSIGNED, assignment=ride)
+    _confirm(rides, tenant_id=placement.route.tenant_id)
+    return outcomes
 
 
 @transaction.atomic
@@ -414,48 +485,25 @@ def bulk_assign(
     actor_id: uuid.UUID,
     assert_reach: CampusCheck,
 ) -> list[BulkOutcome]:
-    """Put each student on the same route and stops, one savepoint each, in id order.
+    """Put each student on the same route and stops, in id order.
 
     ``students`` is what the caller reaches; an id outside it is `not_found`. A fault that is
-    the same for everyone, such as an inactive route, refuses the whole request. Every student
-    is locked before the route, so two runs cannot deadlock.
+    the same for everyone, such as an inactive route, refuses the whole request.
     """
     lock_student_charges(tenant_id=require_current_tenant_id())
     wanted = list(dict.fromkeys(student_ids))
-    reachable = set(students.filter(pk__in=wanted).values_list("pk", flat=True))
-    locked = list(
-        Student.objects.alive()
-        .select_for_update(no_key=True)
-        .filter(pk__in=reachable)
-        .order_by("pk")
-    )
-    placement = _place(
+    locked = lock_students(wanted, students)
+    placement = place(
         [student.pk for student in locked],
         route_id=route_id,
-        pickup_stop_id=pickup_stop_id,
-        drop_stop_id=drop_stop_id,
         academic_session_id=academic_session_id,
         start_date=start_date,
         replace=replace,
         actor_id=actor_id,
         assert_reach=assert_reach,
     )
-    outcomes: dict[uuid.UUID, BulkOutcome] = {}
-    rides = []
-    for student in locked:
-        try:
-            with transaction.atomic():
-                ride = _assign(student, placement)
-        except (RideRefused, RideConflict) as refused:
-            outcomes[student.pk] = BulkOutcome(
-                student.pk, BulkResult.REFUSED, refused.refusal, str(refused.refusal.label)
-            )
-        else:
-            rides.append(ride)
-            seat = (max(ride.start_date, placement.today), placement.session.end_date)
-            placement.riders[student.pk] = [seat]
-            outcomes[student.pk] = BulkOutcome(student.pk, BulkResult.ASSIGNED, assignment=ride)
-    _confirm(rides, tenant_id=placement.route.tenant_id)
+    stops = _chosen_stops(placement, pickup_stop_id=pickup_stop_id, drop_stop_id=drop_stop_id)
+    outcomes = assign_each(locked, placement, {student.pk: stops for student in locked})
     return [outcomes.get(pk, BulkOutcome(pk, BulkResult.NOT_FOUND)) for pk in wanted]
 
 
