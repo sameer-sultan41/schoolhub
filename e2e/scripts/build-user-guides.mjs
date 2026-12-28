@@ -22,8 +22,8 @@ const FONT_FILES = [
   "noto-nastaliq-urdu/files/noto-nastaliq-urdu-arabic-wght-normal.woff2",
 ];
 
-export const ROLES = ["owner", "teacher", "exam-office", "accountant", "parent"];
-export const LOCALES = ["en", "ur"];
+const ROLES = ["owner", "teacher", "exam-office", "accountant", "parent"];
+const LOCALES = ["en", "ur"];
 
 /** What you can do, before you start, steps, common problems, who to contact. */
 const SECTIONS = 5;
