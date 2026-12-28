@@ -2019,7 +2019,6 @@ period_id)` — a cell in a weekly grid whose times come from the period it
   - **Inbox mark-all-read scope.** On page 2 and later, Mark all read sends that page's newest
     `created_at` as `before`. Derive `before` from page 1 instead, so it covers everything
     that was on screen.
-  - **Attendance legend.** The legend badges carry the status name but no colour swatch.
 
 - **`eslint-plugin-playwright` for `e2e/`** (planned in the engineering-standards spec, PR 4) was
   deferred: adding a dependency means `pnpm install`, which runs PR 3's `prepare` script and
