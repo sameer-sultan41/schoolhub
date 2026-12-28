@@ -128,7 +128,9 @@ class CorrectOpeningCostTests(OpeningCostTestCase):
 
         for cost in ("", None, "-1", "4.005", "cheap"):
             with self.subTest(cost=cost):
-                self.assert_refused(self.correct(item, cost), "unit_cost")
+                response = self.correct(item, cost)
+                self.assertEqual(response.status_code, 400, response.content)
+                self.assertEqual(self.field_errors(response), {"unit_cost"})
         self.assertEqual(len(self.movements_of(item)), 1)
 
     def test_no_reorder_notice_is_sent(self) -> None:
