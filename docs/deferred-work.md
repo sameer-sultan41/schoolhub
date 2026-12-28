@@ -10,13 +10,7 @@ either this file or `project-status.md`.
 
 ## Deliberately NOT done
 
-- **Student transfer decisions do not lock the row before reading it** (`StudentTransferViewSet` in `student_management/views.py`, found reviewing #292; lessons L203 and L217).
-  - **`:approve` and `:reject` take no lock.** Two people deciding at the same moment both read `requested` and both get 200, and the later write wins, so an approval can be replaced by a rejection.
-  - **`:complete` reads the audit `before` and checks the caller's scope ahead of the lock in `complete_transfer`**, so a change committed in between is logged as part of the completion, and the scope is not checked again.
-- **Student `:change-section` takes no lock.** It serializes the audit `before` and saves without locking the student or the enrollment, so a change committed in between is logged as part of it.
-- **Late and half day share a colour on the parent's attendance calendar.** Both are `bg-warning`
-  (`portal/attendance/attendance-status.ts`), so only the list below the calendar tells them apart. A half
-  day needs its own theme token.
+- **Student `:enroll` does not check the caller's scope again after its lock** (`StudentViewSet.enroll` in `student_management/views.py`; lesson L203). `enroll_student` locks the student, but the view does not read the row through `get_object()` again, and it checks the capacity-override key on the row loaded before the lock. A student moved to another campus during the wait is still enrolled by a user who can no longer reach them.
 - **Staff exit and teaching, what the check leaves out.**
   - **No reassignment from the exit screen.** §11 of the module doc asks for "guided reassignment". The
     refusal names the subjects and sections, and the school changes them on the allocations and timetable
@@ -30,6 +24,9 @@ either this file or `project-status.md`.
   students hold, but `StudentTransfer` does not say what `own` means, so their list is always empty. No
   screen shows it and the module doc promises families nothing here. Add the hook if a family should
   follow a transfer.
+- **Late and half day share a colour on the parent's attendance calendar.** Both are `bg-warning`
+  (`portal/attendance/attendance-status.ts`), so only the list below the calendar tells them apart. A half
+  day needs its own theme token.
 - **Email: what must happen before the first deploy, and later.**
   - **Choose a mail provider and verify the sending domain.** Production refuses to start without
     `EMAIL_HOST`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD` and `DEFAULT_FROM_EMAIL`. The two secrets go in
@@ -2022,6 +2019,7 @@ period_id)` — a cell in a weekly grid whose times come from the period it
   - **Inbox mark-all-read scope.** On page 2 and later, Mark all read sends that page's newest
     `created_at` as `before`. Derive `before` from page 1 instead, so it covers everything
     that was on screen.
+  - **Attendance legend.** The legend badges carry the status name but no colour swatch.
 
 - **`eslint-plugin-playwright` for `e2e/`** (planned in the engineering-standards spec, PR 4) was
   deferred: adding a dependency means `pnpm install`, which runs PR 3's `prepare` script and
@@ -2327,6 +2325,11 @@ ${guardian.last_name}` `` in `student-guardians-tab.tsx:237` (and the identical
   importers' column names and nothing more, so a clerk builds the heading row by hand.
   `student_imports/template.py` is the example to follow: build the file from the columns the
   importer already declares.
+
+- **A campus user keeps seeing a guardian whose link at that campus was removed.** The campus scope
+  of guardians (`GUARDIAN_SCOPE`) joins every link, removed ones and deleted students included, so
+  the guardian's contact details stay readable while another child is at another campus. It affects
+  `GET /guardians`, `:invite`, the import and `/guardian-invitations`. Fix it once, in the scope.
 
 - **Guardians cannot be invited to the portal in bulk.** The student import sends no invitation
   (ADR-0066), so after importing 500 students staff invite each guardian from their profile. A
