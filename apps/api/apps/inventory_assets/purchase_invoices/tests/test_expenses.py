@@ -53,7 +53,7 @@ class InvoiceExpenseTestCase(PurchaseInvoiceTestCase):
                 approve=True,
                 actor_id=approver,
                 payment_method=expense.payment_method or PaymentMethod.CASH,
-            )
+            ).expense
             reverse_expense(expense=approved, reason="Wrong amount", actor_id=approver)
 
 

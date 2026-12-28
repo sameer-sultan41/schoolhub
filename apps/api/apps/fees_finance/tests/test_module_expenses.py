@@ -108,7 +108,9 @@ class ModuleExpenseTestCase(SpendTestCase):
 
     def decide(self, expense: Expense, *, approve: bool, actor_id: uuid.UUID) -> Expense:
         with tenant_context(self.tenant.id):
-            return services.decide_expense(expense=expense, approve=approve, actor_id=actor_id)
+            return services.decide_expense(
+                expense=expense, approve=approve, actor_id=actor_id
+            ).expense
 
     def postings(self, expense: Expense) -> list[LedgerEntry]:
         with tenant_context(self.tenant.id):
@@ -293,6 +295,15 @@ class RecordModuleExpenseTests(ModuleExpenseTestCase):
         self.assertEqual(row.actor_id, self.user.pk)
         self.assertIsNone(row.impersonated_by)
         self.assertEqual(row.after["source_reference"], str(self.source))
+
+    def test_the_audit_row_shows_whether_the_module_sent_a_method(self) -> None:
+        for method in (PaymentMethod.CASH, None):
+            with self.subTest(method=method):
+                expense = self.record(payment_method=method, source_reference=uuid.uuid4())
+
+                with tenant_context(self.tenant.id):
+                    row = AuditLog.objects.get(resource_id=expense.pk, action="create")
+                self.assertEqual(row.after["payment_method"], method)
 
     def test_the_audit_row_names_the_operator_impersonating_the_user(self) -> None:
         live = LiveGrant(

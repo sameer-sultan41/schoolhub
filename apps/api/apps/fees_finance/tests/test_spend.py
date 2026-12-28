@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import datetime
 from decimal import Decimal
+from unittest import mock
 
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
@@ -32,6 +33,7 @@ from apps.fees_finance.tests.factories import (
     UserFactory,
     expense_account,
 )
+from apps.fees_finance.views import ExpenseViewSet
 from core.api.exceptions import DomainRuleViolation
 from core.audit.models import AuditLog
 from core.tenancy.context import tenant_context
@@ -165,8 +167,8 @@ class ExpenseApprovalTests(SpendTestCase):
             with self.assertRaises(DomainRuleViolation):
                 services.decide_expense(expense=expense, approve=True, actor_id=self.approver.pk)
 
-            decided = services.decide_expense(expense=expense, approve=True, actor_id=third.pk)
-        self.assertEqual(decided.approved_by, third.pk)
+            decision = services.decide_expense(expense=expense, approve=True, actor_id=third.pk)
+        self.assertEqual(decision.expense.approved_by, third.pk)
 
     def test_a_submitter_who_is_not_the_creator_gets_422_through_the_api(self) -> None:
         expense = self._expense(created_by=self.approver.pk)
@@ -197,7 +199,7 @@ class ExpenseApprovalTests(SpendTestCase):
             services.submit_expense(expense=expense, actor_id=self.user.pk)
             rejected = services.decide_expense(
                 expense=expense, approve=False, actor_id=self.approver.pk
-            )
+            ).expense
             postings = LedgerEntry.objects.filter(
                 reference_type=LedgerReferenceType.EXPENSE, reference_id=expense.pk
             ).count()
@@ -258,6 +260,12 @@ class ApprovalPaymentMethodTests(SpendTestCase):
             entry = LedgerEntry.objects.get(reference_id=expense.pk, credit__gt=0)
         return entry.ledger_account_id
 
+    def audited_methods(self, expense: Expense) -> tuple[str | None, str | None]:
+        """The method before and after, from the one approval entry."""
+        with tenant_context(self.tenant.id):
+            entry = AuditLog.objects.get(resource_id=expense.pk, action="approve")
+        return entry.before["payment_method"], entry.after["payment_method"]
+
     def assert_refused(self, response, expense: Expense, *, status: int = 422) -> None:
         """Refused on ``payment_method``, with nothing saved or posted."""
         self.assertEqual(response.status_code, status, response.content)
@@ -289,9 +297,7 @@ class ApprovalPaymentMethodTests(SpendTestCase):
                 self.assertEqual(response.status_code, 200, response.content)
                 self.assertEqual(response.json()["data"]["payment_method"], method.value)
                 self.assertEqual(self.credited_account(expense), account.pk)
-                with tenant_context(self.tenant.id):
-                    audit = AuditLog.objects.get(resource_id=expense.pk, action="approve")
-                self.assertEqual(audit.after["payment_method"], method.value)
+                self.assertEqual(self.audited_methods(expense), (None, method.value))
 
     def test_a_recorded_method_cannot_be_changed_at_approval(self) -> None:
         expense = self.submitted(payment_method=PaymentMethod.CASH)
@@ -300,6 +306,23 @@ class ApprovalPaymentMethodTests(SpendTestCase):
 
         self.assertEqual(self.decide(expense, payment_method="cash").status_code, 200)
         self.assertEqual(self.credited_account(expense), self.cash.pk)
+        self.assertEqual(self.audited_methods(expense), ("cash", "cash"))
+
+    def test_the_audit_reads_the_recorded_method_under_the_lock(self) -> None:
+        """Recorded after the view fetched the row, so it was not the approver's choice."""
+        expense = self.submitted(payment_method=None)
+        found = ExpenseViewSet.get_object
+
+        def then_recorded(view):
+            row = found(view)
+            Expense.objects.filter(pk=row.pk).update(payment_method=PaymentMethod.CASH)
+            return row
+
+        with mock.patch.object(ExpenseViewSet, "get_object", then_recorded):
+            response = self.decide(expense)
+
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(self.audited_methods(expense), ("cash", "cash"))
 
     def test_the_fee_gateway_and_an_unknown_method_are_refused(self) -> None:
         expense = self.submitted(payment_method=None)
@@ -359,7 +382,9 @@ class ExpenseReversalTests(SpendTestCase):
         expense = self._expense(**kwargs)
         with tenant_context(self.tenant.id):
             services.submit_expense(expense=expense, actor_id=self.user.pk)
-            return services.decide_expense(expense=expense, approve=True, actor_id=self.approver.pk)
+            return services.decide_expense(
+                expense=expense, approve=True, actor_id=self.approver.pk
+            ).expense
 
     def test_reversing_posts_the_opposite_entries(self) -> None:
         """A reversal, never an edit: the original posting stays exactly as

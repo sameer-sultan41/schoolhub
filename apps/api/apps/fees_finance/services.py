@@ -3637,10 +3637,17 @@ def submit_expense(*, expense: Expense, actor_id: uuid.UUID) -> Expense:
     return locked
 
 
+@dataclass(frozen=True)
+class ExpenseDecision:
+    expense: Expense
+    # Read under the lock, before the approver's choice was saved: the audit's "before".
+    recorded_method: str | None
+
+
 @transaction.atomic
 def decide_expense(
     *, expense: Expense, approve: bool, actor_id: uuid.UUID, payment_method: str | None = None
-) -> Expense:
+) -> ExpenseDecision:
     """Approve or reject a submitted expense, posting the ledger on approval.
 
     **Neither the creator nor the submitter may decide the expense.** §15 says so, and the
@@ -3675,12 +3682,13 @@ def decide_expense(
             }
         )
 
+    recorded_method = locked.payment_method
     locked.approved_by = actor_id
     locked.updated_by = actor_id
     if not approve:
         locked.status = ExpenseStatus.REJECTED
         locked.save(update_fields=["status", "approved_by", "updated_by", "updated_at"])
-        return locked
+        return ExpenseDecision(locked, recorded_method)
 
     method = _method_to_post(expense=locked, given=payment_method)
     locked.status = ExpenseStatus.APPROVED
@@ -3689,7 +3697,7 @@ def decide_expense(
         update_fields=["status", "payment_method", "approved_by", "updated_by", "updated_at"]
     )
     _post_expense_to_ledger(expense=locked, payment_method=method, actor_id=actor_id)
-    return locked
+    return ExpenseDecision(locked, recorded_method)
 
 
 def _method_to_post(*, expense: Expense, given: str | None) -> str:
@@ -4024,6 +4032,7 @@ def record_module_expense(
         actor_id=actor_id,
         context={
             "status": expense.status,
+            "payment_method": expense.payment_method,
             "source_module": source_module,
             "source_reference": source_reference,
         },

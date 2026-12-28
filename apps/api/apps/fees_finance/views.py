@@ -1854,16 +1854,18 @@ class ExpenseViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
         expense = self.get_object()
         serializer = ApproveExpenseSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        approved = services.decide_expense(
+        decision = services.decide_expense(
             expense=expense,
             approve=True,
             actor_id=request.user.pk,
             payment_method=serializer.validated_data.get("payment_method"),
         )
+        approved = decision.expense
         record_audit(
             request,
             "approve",
             approved,
+            before={"payment_method": decision.recorded_method},
             after={"status": approved.status, "payment_method": approved.payment_method},
         )
         return ActionResponse.ok(self.get_serializer(approved).data, message="Expense approved.")
@@ -1872,7 +1874,7 @@ class ExpenseViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
     def reject(self, request: Request, pk: str | None = None) -> Response:
         rejected = services.decide_expense(
             expense=self.get_object(), approve=False, actor_id=request.user.pk
-        )
+        ).expense
         record_audit(request, "approve", rejected, after={"status": rejected.status})
         return ActionResponse.ok(self.get_serializer(rejected).data, message="Expense rejected.")
 
