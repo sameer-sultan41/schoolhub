@@ -114,8 +114,6 @@ with its reasoning. Read the entry for the area you are about to touch before re
 
 ## Start here next session
 
-0. **Confirm `main` requires `repo-hygiene`** (owner; ADR-0071). The switch from the six old check names
-   is made by hand in Settings -> Branches when the one-job change merges.
 1. **CI is the source of truth for coverage** — the 85% `Test (coverage)` floor is a
    ratchet (never decreases), so a new PR without its own tests fails this check —
    expected, not a gate bug. Check the latest `frontend.yml` run for the current
