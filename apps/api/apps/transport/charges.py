@@ -5,7 +5,7 @@ from __future__ import annotations
 import datetime
 import uuid
 from collections import defaultdict
-from collections.abc import Collection, Iterator, Mapping, Sequence
+from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
 
@@ -20,6 +20,7 @@ from apps.fees_finance.services import (
     cancel_pending_charge,
     cancel_pending_charges,
     charges_for_source,
+    enrollments_a_run_can_bill,
     invoiced_months,
     raise_student_charges,
 )
@@ -44,6 +45,9 @@ from core.tenancy.features import is_feature_enabled
 
 SOURCE_MODULE = "transport"
 NOT_RIDING = (AssignmentStatus.PENDING, AssignmentStatus.REJECTED)
+# What an invoice run warns about; the dashboard words them.
+NO_FEE_HEAD = "no_fee_head"
+NO_PRICE = "no_price"
 INVOICED = "This ride has been invoiced. End it instead, or cancel its invoice first."
 
 # One student's charges for one month, by the ride that raised them.
@@ -177,6 +181,79 @@ def _months_to_bill(
     return [month for month in [*earlier, *run_months] if not _is_too_early(month, starts_on)]
 
 
+def _session_rides(run: ChargeRun) -> QuerySet[StudentTransportAssignment]:
+    """Removed rides too: an exit can remove one a term run has already billed."""
+    return (
+        StudentTransportAssignment.objects.filter(
+            student_id__in=run.student_ids, academic_session_id=run.session_id
+        )
+        .select_related("route", "pickup_stop", "academic_session")
+        .order_by("pk")
+    )
+
+
+def _ridden_by_student(
+    rides: Iterable[StudentTransportAssignment],
+) -> dict[uuid.UUID, list[StudentTransportAssignment]]:
+    """Each student's rides by start date, without the removed and unapproved ones."""
+    by_student: dict[uuid.UUID, list[StudentTransportAssignment]] = defaultdict(list)
+    for ride in sorted(rides, key=lambda ride: ride.start_date):
+        if _is_ridden(ride):
+            by_student[ride.student_id].append(ride)
+    return by_student
+
+
+def _by_student_month(
+    charges: Iterable[StudentCharge],
+) -> dict[tuple[uuid.UUID, datetime.date], MonthCharges]:
+    by_month: dict[tuple[uuid.UUID, datetime.date], MonthCharges] = defaultdict(dict)
+    for charge in charges:
+        by_month[charge.student_id, charge.period_start][charge.source_reference] = charge
+    return by_month
+
+
+def billing_notes(run: ChargeRun) -> list[tuple[str, int]]:
+    """How many of the run's students ride in its period without being billed for it, and why.
+
+    With no usable fee head, everyone who owes for a month of the run counts. With one, those
+    with a ride that has no price, in months from `billing_starts_on`. A free ride counts for
+    neither. Reads only, without locks; no query depends on the number of riders.
+    """
+    if not is_feature_enabled(TRANSPORT_FEATURE, tenant_id=run.tenant_id):
+        return []
+    assignments = list(_session_rides(run))
+    if not assignments:
+        return []
+    config = transport_settings()
+    has_no_head = billing_fee_head_id(config) is None
+    months = [
+        month
+        for month in month_starts(*run.window)
+        if has_no_head or not _is_too_early(month, config.billing_starts_on)
+    ]
+    charges = _by_student_month(_ride_charges([ride.pk for ride in assignments]))
+    session = assignments[0].academic_session
+
+    def is_missed(student_id: uuid.UUID, rides: Sequence[StudentTransportAssignment]) -> bool:
+        reviews = (
+            _review(
+                rides,
+                charges.get((student_id, month), {}),
+                start=month,
+                session=session,
+                last_look=None,
+                part_month=config.part_month,
+            )
+            for month in months
+        )
+        return any(
+            review.no_price or (has_no_head and review.unbilled > ZERO) for review in reviews
+        )
+
+    missed = sum(is_missed(*item) for item in _ridden_by_student(assignments).items())
+    return [(NO_FEE_HEAD if has_no_head else NO_PRICE, missed)]
+
+
 def raise_transport_charges(run: ChargeRun) -> list[uuid.UUID]:
     """Raise what the run's riders owe, and return the charges it may bill.
 
@@ -190,27 +267,18 @@ def raise_transport_charges(run: ChargeRun) -> list[uuid.UUID]:
     fee_head_id = billing_fee_head_id(config)
     if fee_head_id is None:
         return []
-    # Removed rides too: an exit can remove one a term run has already billed.
-    assignments = list(
-        StudentTransportAssignment.objects.select_for_update(of=("self",), no_key=True)
-        .filter(student_id__in=run.student_ids, academic_session_id=run.session_id)
-        .select_related("route", "pickup_stop", "academic_session")
-        .order_by("pk")
-    )
+    assignments = list(_session_rides(run).select_for_update(of=("self",), no_key=True))
     if not assignments:
         return []
 
     session = assignments[0].academic_session
-    rides_by_student: dict[uuid.UUID, list[StudentTransportAssignment]] = defaultdict(list)
-    for ride in sorted(assignments, key=lambda ride: ride.start_date):
-        if _is_ridden(ride):
-            rides_by_student[ride.student_id].append(ride)
+    rides_by_student = _ridden_by_student(assignments)
     billable = {ride.pk for rides in rides_by_student.values() for ride in rides}
     starts_on = config.billing_starts_on
-    charges: dict[tuple[uuid.UUID, datetime.date], MonthCharges] = defaultdict(dict)
+    ride_charges = _ride_charges([ride.pk for ride in assignments])
+    charges = _by_student_month(ride_charges)
     no_longer_owed: list[uuid.UUID] = []
-    for charge in _ride_charges([ride.pk for ride in assignments]):
-        charges[charge.student_id, charge.period_start][charge.source_reference] = charge
+    for charge in ride_charges:
         too_early = _is_too_early(charge.period_start, starts_on)
         removed = charge.source_reference not in billable
         is_pending = charge.status == StudentChargeStatus.PENDING
@@ -270,6 +338,8 @@ class MonthBalance:
     passed_over: bool
     # No later invoice run would pick up what is unbilled.
     needs_bill_now: bool
+    # The student is enrolled, but no active fee structure covers them, so no run reaches them.
+    no_fee_structure: bool
 
     @property
     def over_billed(self) -> Decimal:
@@ -346,12 +416,16 @@ def month_balances(
         )
         .values_list("student_id", "academic_session_id")
     )
+    reachable = enrollments_a_run_can_bill(
+        student_ids={student_id for student_id, _ in groups}, session_ids=sessions
+    )
 
     for (student_id, session_id), group in groups.items():
         session = sessions[session_id]
         invoiced_at = invoiced_by_session[session_id].get(student_id, {})
+        is_enrolled = (student_id, session_id) in enrolled
         runs_over = (
-            (student_id, session_id) not in enrolled
+            not is_enrolled
             or session.end_date < today
             or session.end_date.replace(day=1) in invoiced_at
         )
@@ -396,4 +470,5 @@ def month_balances(
                 no_price=review.no_price,
                 passed_over=review.passed_over,
                 needs_bill_now=runs_over or not caught_up,
+                no_fee_structure=is_enrolled and (student_id, session_id) not in reachable,
             )

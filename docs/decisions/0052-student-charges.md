@@ -103,3 +103,26 @@ short sequence of runs, route changes, cancellations and waivers:
   current term stays without a period, and that month is not caught up.
 - Lines cannot be negative, so a ride that ends after its month was invoiced gives no automatic
   credit.
+
+## Amendment (2026-12-28): a run says what a source could not bill
+
+A source that does not apply is not called (point 2), and a source skips what it cannot price. The
+run said nothing in either case: a school that invoiced before it chose a transport fee head billed
+no rider and saw a success message.
+
+- **A source may register notes** next to `applies`: a function that takes the run and returns
+  `(code, number of students)` pairs. Finance puts them in the job's result as
+  `warnings: [{source, code, count}]`, without zero counts, and knows no code. Finance still imports
+  no module; the dashboard has the words, and does not show a code it has no words for.
+- **Notes are read whether or not the source applies**, because not applying can be the problem. A
+  module that is switched off returns nothing.
+- **Notes cover every student the run covers**, those already invoiced too, so a repeated run still
+  warns. `ChargeRun.student_ids` holds only the students being billed when a source is called.
+- **Notes only read.** They take no lock and make a fixed number of queries, so point 2 holds: where
+  no source applies, a run locks no student.
+- **Transport returns** `no_fee_head`, the riders who owe for the period while the school has no
+  usable fee head, and `no_price`, those with a ride that has no price, in months from
+  `billing_starts_on`.
+
+Refusing the run was the alternative. A school may charge no transport fee on purpose, and its
+tuition must not wait for transport's settings.
