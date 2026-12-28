@@ -13688,7 +13688,7 @@
         },
         "no_fee_structure": {
           "label": "No fee structure",
-          "meaning": "Some of the month is not billed, and no invoice run can bill it: no active fee structure covers the student's class and campus. Activate a fee structure for that class and campus, or use Bill now under Student charges for this row's month."
+          "meaning": "Some of the month is not billed, and no invoice run can bill it: no active fee structure covers the student's class and campus. If the month is already invoiced, use Bill now under Student charges for this row's month, or activate a fee structure and let a later month's run catch it up. Do not generate an invoiced month again under a new structure: its students would be charged their other fees twice."
         },
         "needs_bill_now": {
           "label": "Needs Bill now",
@@ -13715,7 +13715,7 @@
       "noFeeMeaning": {
         "noPrice": "Neither its stop nor its route has a fee. The amounts leave that ride out and \"Billed too much\" is blank, so don't bill or refund by them until the fee is set.",
         "noFeeHead": "There is an amount to bill, but the transport settings name no fee head that can be used. Choose one there.",
-        "passedOver": "The ride has a price now, but had none when the month was invoiced, or transport billing had not started. Later months' runs don't go back for it. Run the same month's invoices again, or use Bill now for that month."
+        "passedOver": "The ride has a price now, but had none when the month was invoiced, or transport billing had not started. No invoice run goes back for it. Use Bill now under Student charges for that month."
       }
     },
     "myRoute": {
