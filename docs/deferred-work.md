@@ -45,8 +45,6 @@ either this file or `project-status.md`.
   - **An invoice for a single fine.** A fine posted to finance is billed on the student's next invoice run, and invoice generation reads only active enrolments. A student who leaves first is never billed for it. This needs a finance feature that invoices one fine.
   - **Loan notices by push and SMS.** The module doc planned them, but neither adapter exists. `library.book-issued`, `library.due-reminder`, `library.overdue-fine` and `library.fine-posted` go in-app and by email; add the channels when the adapters ship.
   - **Campus deletion does not look at library copies.** Deleting a campus is a soft delete, so its copies keep pointing at it. School-organization needs a check it can ask other modules to answer.
-  - **The unrouted `student_management/transfers/services.py` runs no exit steps.** Its `complete_transfer` is a copy nothing calls. If it is ever routed, it must lock the student and call `exit_hooks.run_exit_handlers` for an outgoing transfer, as `student_management/services.py` does; otherwise a transferred student keeps an active library membership.
-  - **A graduate can be a borrower again.** Graduation suspends the membership but leaves `Student.status` `active`, so a librarian can set the member back to `active`, or create one, and lend to someone who has left. Closing this needs the students module to record that a student has graduated.
   - **The audit `before` value can be stale.** For a loan action, a fine edit, waiver or posting, or a limits-only member `PATCH`, it is read before the row lock, so two simultaneous changes can record the same old value. The record itself stays correct.
   - **A stored `overdue` can outlast a time-zone change.** If a school's time zone moves back a date just after the nightly job stored `overdue`, a loan due that day keeps the stored value until it is renewed, returned or lost. The API works the status out from the dates and reports it correctly. The family does not get a second overdue notice when the loan is overdue again.
   - **A file download does not re-check campus scope.** `/library-exports/{job_id}:download` gives the requester their own file while they hold the key that queued it (`library.book.export`, `library.report.export` or `library.fine-report.export`). If their campuses were narrowed after the job ran, they can still download what they could read then.
@@ -609,12 +607,6 @@ either this file or `project-status.md`.
 
 - **Account invitations: what Task A2 left out** (PR A, `feat/account-invitations`;
   [ADR-0033](decisions/0033-account-invitations-and-auth-email.md)).
-  - **Unrouted `student_management` package copies.** `guardians/viewset.py`,
-    `guardians/urls.py`, `student_guardians/services.py` and `transfers/services.py` are
-    not routed: `config/api_v1.py` reaches the flat `views.py` and `services.py` through
-    `student_management/urls.py`. They lack `:invite`, `update_guardian_link` and the
-    `sync_portal_account` calls on transfer-out. Delete them, or finish the ADR-0010
-    split onto them, before anything routes to them.
   - **Guardian delete and link delete must call `sync_portal_account`.** Neither endpoint
     exists yet. Removing a guardian's last portal-enabled link to an enrolled child ends their
     eligibility, so whichever PR builds either delete calls
@@ -1407,22 +1399,6 @@ either this file or `project-status.md`.
   original inline copies of the same guard — left alone in this PR since neither file otherwise
   needs a change here, and touching them widens this PR's diff for no behavior change. Migrate
   both onto `useSubmitGuard` next time either file is touched for an unrelated reason.
-- **The unwired, unrouted duplicate `GuardianSerializer`
-  (`apps/api/apps/student_management/guardians/serializers.py`) now falls further behind the
-  real, routed one — and so does `transfers/filters.py` (students Phase 3).** Students Phase 2
-  adds `photo_url`, the unchanged-current-photo validation skip, and
-  `select_related("photo_file")` to the serializer/viewset actually reachable from `urls.py` —
-  the duplicate package (part of a half-finished per-resource split,
-  `docs/03-modules/student-management.md`'s own notes already call it not wired in) gets none of
-  these, on purpose: an earlier round of this phase's own review mirrored a smaller change onto
-  it for consistency, then a later round found that was itself scope creep onto dead code and
-  reversed it. Phase 3 hits the identical situation one package along: the new `student_id`
-  transfer filter and the `StudentFilterSet` same-row correctness fix both went into the real,
-  wired root `filters.py`/`views.py`, confirmed via `urls.py`'s actual import — the unwired
-  `transfers/filters.py` receives neither. Whoever finishes wiring either package in (or deletes
-  them, if the split is abandoned) will need to re-apply all of this at that point — this entry
-  exists so that work isn't a surprise.
-
 - **Inline display links for files** (PR #76): `core.files.serializers.SignedFileURLField`
   turns any `File` foreign key into a read-only signed GET link (`get_display_url()`), valid
   `FILE_DISPLAY_URL_TTL_SECONDS` (default 1 h) and `null` unless the file is `ready` and not
@@ -2653,6 +2629,13 @@ or subject)."` in English, with no plural form, so a count of one is ungrammatic
   `:execute` can enrol everyone, and the review screen's advisory only counts the gap. A bulk
   action needs a row selection on the decision table and a `PATCH` per selected student (the API
   has no bulk decision endpoint), or one new endpoint taking a student list and a section.
+
+- **One student's graduation cannot be undone in the year they left.** `:revert` undoes a whole
+  batch, and refuses once any student in it has a next-session enrolment, which a retained
+  student gets when the batch executes. `:enroll` cannot reopen that year either: a student has one
+  enrolment per session. The student can only be enrolled in another session. Fixing it needs an
+  action that undoes one executed row: reopen its enrolment, with `undo_graduations`'s checks, and
+  a status for a batch that is only partly reverted.
 
 - **The promotion proposal is still level-only.** `create_promotion_batch` proposes `promoted`
   one `level` up, or `graduated` at the top, and records `results_available: false` and

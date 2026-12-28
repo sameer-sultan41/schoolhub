@@ -40,7 +40,7 @@ apps/<module>/     one app per module doc. Layout: models.py + permissions.py at
                    one package per resource (serializers/viewset/urls/filters/services + tests) —
                    ADR-0010 (docs/decisions/0010-backend-module-layout.md). attendance,
                    examinations and fees_finance are still flat; student_management is
-                   half-migrated. Cross-app rules: ADR-0013.
+                   mostly flat. Cross-app rules: ADR-0013.
 tests/             cross-cutting contract suites: RLS coverage, append-only grants, endpoint and
                    inline permission keys, API contract, cross-app import boundaries (ADR-0013),
                    .env.example drift, every Celery task routed to a queue the workers consume

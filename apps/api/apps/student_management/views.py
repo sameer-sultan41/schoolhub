@@ -111,6 +111,11 @@ ID_CARDS_JOB = "id-cards.generate"
 WITHDRAWAL_APPROVE = "students.withdrawal.approve"
 # `:invite` on a guardian or a student (ADR-0033).
 PORTAL_INVITE = "students.portal-account.invite"
+_ENROLL_CONFLICTS = OpenApiResponse(
+    description="conflict: the student already has an enrollment in this session, or the roll "
+    f"number is taken in the section. {QUOTA_EXCEEDED_RESPONSE.description} Only a returning "
+    "graduate is counted."
+)
 _INVITE_CONFLICTS = OpenApiResponse(
     description="portal_disabled, email_in_use, not_eligible or already_active"
 )
@@ -271,7 +276,7 @@ class StudentViewSet(TenantModelViewSet):
     @extend_schema(
         summary="Enroll a student into a session/class/section",
         request=EnrollRequestSerializer,
-        responses={200: StudentEnrollmentSerializer},
+        responses={200: StudentEnrollmentSerializer, 409: _ENROLL_CONFLICTS},
     )
     def enroll(self, request, pk=None) -> Response:
         student = self.get_object()

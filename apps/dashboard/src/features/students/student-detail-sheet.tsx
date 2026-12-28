@@ -156,6 +156,8 @@ export function StudentDetailSheet({
     enabled: row !== null,
   });
   const data = detailQuery.data;
+  // The clicked row does not change when an action in the sheet does, such as enrolling a graduate.
+  const status = data?.status ?? row?.status ?? "";
   // `"medical_notes" in data` — not `data?.medical_notes` / `?? ""` / truthiness — because
   // the backend *omits the key entirely* for a viewer without visibility, but sends it as
   // `null` for a viewer who can see it when the student simply has none on file. Those are
@@ -283,12 +285,12 @@ export function StudentDetailSheet({
                   <span className="text-mono truncate text-lg leading-none font-semibold text-foreground">
                     {row.name}
                   </span>
-                  {!isDesktop && <StatusBadge status={row.status} className="w-fit shrink-0" />}
+                  {!isDesktop && <StatusBadge status={status} className="w-fit shrink-0" />}
                 </div>
                 <span className="truncate text-sm text-muted-foreground">
                   {row.admissionNumber}
                 </span>
-                {isDesktop && <StatusBadge status={row.status} className="mt-1 w-fit" />}
+                {isDesktop && <StatusBadge status={status} className="mt-1 w-fit" />}
               </div>
             </div>
 
@@ -308,7 +310,7 @@ export function StudentDetailSheet({
             />
 
             <StudentDetailFooter
-              row={row}
+              row={{ ...row, status }}
               canUpdate={canUpdate}
               canWithdraw={canWithdraw}
               isDrawer={!isDesktop}

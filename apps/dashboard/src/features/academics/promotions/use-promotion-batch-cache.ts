@@ -11,6 +11,12 @@ import {
   PROMOTION_BATCHES_RESOURCE,
   PROMOTION_QUERY_MODULE,
 } from "@/services/modules/promotions/promotions-constant";
+import { STUDENTS_QUERY_MODULE } from "@/services/modules/students/students-constant";
+import { LIBRARY_QUERY_MODULE } from "@/services/shared/library";
+import { TRANSPORT_QUERY_MODULE } from "@/services/shared/transport";
+
+/** A graduation also suspends the library membership and ends the ride. */
+const CHANGED_BY_A_BATCH = [STUDENTS_QUERY_MODULE, LIBRARY_QUERY_MODULE, TRANSPORT_QUERY_MODULE];
 
 /** One batch's detail query: the review page reads it, every write to the batch refreshes it. */
 export function promotionBatchKey(batchId: string) {
@@ -18,9 +24,9 @@ export function promotionBatchKey(batchId: string) {
 }
 
 /**
- * What a write to one batch refreshes. Always the batch's own detail, and with a status change
- * the list prefix too; never the bare `["promotions"]`, whose prefix also matches the execute
- * job's `jobWatch` key and would refetch a poll that is running.
+ * What a write to one batch refreshes: its own detail, and with a status change the batch list
+ * and the lists executing or reverting changes. Never the bare `["promotions"]`: it also matches
+ * the execute job's `jobWatch` key and would refetch a running poll.
  */
 export function usePromotionBatchCache(batchId: string) {
   const queryClient = useQueryClient();
@@ -34,6 +40,9 @@ export function usePromotionBatchCache(batchId: string) {
     void queryClient.invalidateQueries({
       queryKey: queryKeys.list(PROMOTION_QUERY_MODULE, PROMOTION_BATCHES_RESOURCE),
     });
+    for (const queryModule of CHANGED_BY_A_BATCH) {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.module(queryModule) });
+    }
   }, [queryClient, refreshBatch]);
 
   /**
