@@ -88,13 +88,13 @@ class RunRefused(Exception):
 
 @dataclass(frozen=True)
 class RunRequest:
-    """What to print. The ids are strings once the job's payload has carried them."""
+    """What to print."""
 
-    academic_session_id: uuid.UUID | str
+    academic_session_id: uuid.UUID
     period_label: str
     provider: str
-    class_id: uuid.UUID | str | None = None
-    section_id: uuid.UUID | str | None = None
+    class_id: uuid.UUID | None = None
+    section_id: uuid.UUID | None = None
     validity_days: int | None = None
 
     def to_payload(self) -> dict[str, Any]:
@@ -102,6 +102,15 @@ class RunRequest:
             name: str(value) if isinstance(value, uuid.UUID) else value
             for name, value in asdict(self).items()
         }
+
+    @classmethod
+    def from_payload(cls, payload: dict[str, Any]) -> RunRequest:
+        ids = ("academic_session_id", "class_id", "section_id")
+        values: dict[str, Any] = {
+            name: uuid.UUID(value) if name in ids and value else value
+            for name, value in payload.items()
+        }
+        return cls(**values)
 
 
 @dataclass(frozen=True)
@@ -187,9 +196,7 @@ def collectable_invoices(user: SignedInUser) -> QuerySet[FeeInvoice]:
     )
 
 
-def _owed_in_session(
-    user: SignedInUser, academic_session_id: uuid.UUID | str
-) -> QuerySet[FeeInvoice]:
+def _owed_in_session(user: SignedInUser, academic_session_id: uuid.UUID) -> QuerySet[FeeInvoice]:
     invoices = collectable_invoices(user).filter(academic_session_id=academic_session_id)
     return services.outstanding_invoices(invoices).exclude(status=InvoiceStatus.DRAFT)
 
@@ -206,7 +213,7 @@ def covered_invoices(user: SignedInUser, run: RunRequest) -> QuerySet[FeeInvoice
 
 def run_periods(user: SignedInUser, academic_session_id: uuid.UUID) -> list[dict[str, Any]]:
     """The period labels a run can be asked for, newest first, each with its invoice count."""
-    return list(
+    periods = (
         _owed_in_session(user, academic_session_id)
         .filter(period_label__gt="")
         .values("period_label")
@@ -214,6 +221,7 @@ def run_periods(user: SignedInUser, academic_session_id: uuid.UUID) -> list[dict
         .order_by("-latest", "period_label")
         .values("period_label", "invoice_count")
     )
+    return [dict(row) for row in periods]
 
 
 def assert_run_fits(user: SignedInUser, run: RunRequest) -> None:
@@ -260,7 +268,7 @@ def run_job(job: BackgroundJob, *, actor_id: uuid.UUID) -> None:
 
 def _print_run(job: BackgroundJob, outcome: RunOutcome, *, actor_id: uuid.UUID) -> uuid.UUID | None:
     """The printed file's id, or None when no voucher was left to print."""
-    run = RunRequest(**job.payload)
+    run = RunRequest.from_payload(job.payload)
     today = timezone.localdate()  # the clock `issue_voucher` and the expiry sweep read
     invoices = _run_invoices(job, run, actor_id=actor_id)
     last_progress = 0
