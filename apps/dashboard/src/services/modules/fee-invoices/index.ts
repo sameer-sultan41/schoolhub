@@ -1,5 +1,6 @@
 import {
   cancelFeeInvoice,
+  createFeeInvoice,
   fetchFeeInvoice,
   generateFeeInvoices,
   listFeeInvoices,
@@ -8,10 +9,12 @@ import {
 export const FeeInvoicesService = {
   listFeeInvoices,
   fetchFeeInvoice,
+  createFeeInvoice,
   generateFeeInvoices,
   cancelFeeInvoice,
 };
 export type {
+  CreateFeeInvoiceInput,
   FeeInvoiceLineRecord,
   FeeInvoiceRecord,
   FeeInvoicesQuery,

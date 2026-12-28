@@ -32,6 +32,32 @@ export class FeeInvoicesPage extends BasePage {
     return this.page.getByRole("button", { name: "Generate invoices", exact: true });
   }
 
+  get newInvoiceButton(): Locator {
+    return this.page.getByRole("button", { name: "New invoice", exact: true });
+  }
+
+  get newInvoiceDialog(): Locator {
+    return this.dialog("New invoice for one student");
+  }
+
+  /** Picks a student in the new-invoice dialog. */
+  async pickStudent(search: string, name: string): Promise<void> {
+    await this.newInvoiceDialog
+      .getByRole("button", { name: "Choose a student", exact: true })
+      .click();
+    await this.page.getByRole("textbox", { name: "Search students", exact: true }).fill(search);
+    await this.page.getByRole("button", { name }).click();
+  }
+
+  /** Fills one line of the new-invoice dialog, counted from 1. */
+  async fillLine(number: number, head: string, description: string, amount: string): Promise<void> {
+    const line = this.newInvoiceDialog.getByRole("group", { name: `Line ${number}`, exact: true });
+    await line.getByRole("combobox", { name: "Fee head", exact: true }).click();
+    await this.option(head).click();
+    await line.getByLabel("Description", { exact: true }).fill(description);
+    await line.getByLabel("Amount", { exact: true }).fill(amount);
+  }
+
   get defaultersSwitch(): Locator {
     return this.page.getByRole("switch", { name: "Defaulters only", exact: true });
   }

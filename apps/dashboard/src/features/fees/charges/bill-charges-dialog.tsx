@@ -27,7 +27,7 @@ import {
   createBillChargesSchema,
   type BillChargesFormValues,
 } from "@/services/modules/student-charges/student-charges.schema";
-import { BillSessionField } from "./bill-session-field";
+import { BillSessionField } from "@/features/fees/shared/bill-session-field";
 import { useInvalidateTransport } from "./use-invalidate-transport";
 
 export interface BillChargesDialogProps {
@@ -108,7 +108,7 @@ export function BillChargesDialog({ charge, onOpenChange }: BillChargesDialogPro
       {!charge && (
         <>
           <FormStudentField form={form} name="student" label={tFees("charges.columns.student")} />
-          <BillSessionField form={form} />
+          <BillSessionField form={form} name="academic_session" />
         </>
       )}
       <FormTextField

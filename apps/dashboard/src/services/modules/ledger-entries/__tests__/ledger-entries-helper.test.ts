@@ -91,13 +91,13 @@ describe("mapJournalLineErrors", () => {
       details: [{ field, issue: "issue" }],
     });
 
-  it("re-keys a line's field error as the form's path", () => {
-    const mapped = mapJournalLineErrors(refused("lines[1].ledger_account"));
+  it("keeps a line's field error on that field", () => {
+    const mapped = mapJournalLineErrors(refused("lines.1.ledger_account"));
     expect((mapped as ApiError).fieldErrors()).toEqual({ "lines.1.ledger_account": "issue" });
   });
 
   it("puts a line's own refusal under its Debit", () => {
-    const mapped = mapJournalLineErrors(refused("lines[0].non_field_errors"));
+    const mapped = mapJournalLineErrors(refused("lines.0.non_field_errors"));
     expect((mapped as ApiError).fieldErrors()).toEqual({ "lines.0.debit": "issue" });
   });
 

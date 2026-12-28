@@ -21,6 +21,15 @@ export interface FeeInvoicesQuery {
   pageSize?: number;
 }
 
+/** One student's invoice, with the caller's own lines (`POST /fee-invoices`). */
+export interface CreateFeeInvoiceInput {
+  studentId: string;
+  academicSessionId: string;
+  title: string;
+  dueDate: string;
+  lines: { feeHeadId: string; description: string; amount: string }[];
+}
+
 /** Exactly one of `periodStart` (a calendar month) or `termId` names the period. */
 export interface GenerateInvoicesInput {
   feeStructureId: string;

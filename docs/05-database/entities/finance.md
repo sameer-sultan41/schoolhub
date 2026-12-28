@@ -65,7 +65,7 @@ Student invoice header with lifecycle status and denormalized totals.
 | student_enrollment_id | uuid | yes | null | FK → `student_enrollments.id` (class/section at billing time) |
 | academic_session_id | uuid | no | — | FK → `academic_sessions.id` |
 | fee_structure_id | uuid | yes | null | FK → `fee_structures.id`; null for ad-hoc invoices |
-| period_label | varchar(40) | yes | null | e.g. "2026-09", "Term 1"; part of duplicate guard |
+| period_label | varchar(40) | yes | null | e.g. "2026-09", "Term 1"; the title of an invoice raised for one student ([ADR-0072](../../decisions/0072-one-off-invoice.md)); part of duplicate guard |
 | period_start | date | yes | null | First day billed, set by generation; null on an invoice entered by hand |
 | period_end | date | yes | null | Last day billed; CHECK: both set with end ≥ start, or both null |
 | issue_date | date | no | — | |

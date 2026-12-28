@@ -8,8 +8,13 @@ import {
   FEE_INVOICES_QUERY_FIELDS,
   OUTSTANDING_ON,
 } from "./fee-invoices-constant";
-import type { CancelInvoiceFormValues, GenerateInvoicesFormValues } from "./fee-invoices.schema";
 import type {
+  CancelInvoiceFormValues,
+  GenerateInvoicesFormValues,
+  OneOffInvoiceFormValues,
+} from "./fee-invoices.schema";
+import type {
+  CreateFeeInvoiceInput,
   FeeInvoiceRecord,
   FeeInvoicesQuery,
   FeeInvoiceStatus,
@@ -100,4 +105,46 @@ export function buildGenerateInvoicesInput(
 export function generationCounts(result: Record<string, unknown> | null): GenerateInvoicesResult {
   const count = (key: string) => (typeof result?.[key] === "number" ? result[key] : 0);
   return { issued: count("issued"), skipped: count("skipped") };
+}
+
+export function toCreateFeeInvoiceBody(input: CreateFeeInvoiceInput): Record<string, unknown> {
+  return {
+    student: input.studentId,
+    academic_session: input.academicSessionId,
+    title: input.title,
+    due_date: input.dueDate,
+    lines: input.lines.map(({ feeHeadId, description, amount }) => ({
+      fee_head: feeHeadId,
+      description,
+      amount,
+    })),
+  };
+}
+
+export function blankOneOffInvoiceLine(): OneOffInvoiceFormValues["lines"][number] {
+  return { fee_head: "", description: "", amount: "" };
+}
+
+export function defaultOneOffInvoiceFormValues(): OneOffInvoiceFormValues {
+  return {
+    student: "",
+    academic_session: "",
+    title: "",
+    due_date: "",
+    lines: [blankOneOffInvoiceLine()],
+  };
+}
+
+export function buildCreateFeeInvoiceInput(values: OneOffInvoiceFormValues): CreateFeeInvoiceInput {
+  return {
+    studentId: values.student,
+    academicSessionId: values.academic_session,
+    title: values.title,
+    dueDate: values.due_date,
+    lines: values.lines.map(({ fee_head, description, amount }) => ({
+      feeHeadId: fee_head,
+      description,
+      amount,
+    })),
+  };
 }

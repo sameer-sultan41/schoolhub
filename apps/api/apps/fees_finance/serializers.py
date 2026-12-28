@@ -373,6 +373,32 @@ class FeeInvoiceSerializer(serializers.ModelSerializer):
         return f"{student.first_name} {student.last_name}".strip()
 
 
+ONE_OFF_INVOICE_MAX_LINES = 20
+
+
+class OneOffInvoiceLineSerializer(serializers.Serializer):
+    fee_head = serializers.UUIDField()
+    description = serializers.CharField(
+        max_length=FeeInvoiceLine._meta.get_field("description").max_length
+    )
+    amount = serializers.DecimalField(max_digits=12, decimal_places=2, min_value=Decimal("0.01"))
+
+
+class CreateFeeInvoiceSerializer(serializers.Serializer):
+    """`POST /fee-invoices`: bill one student for something outside the fee structures."""
+
+    student = serializers.UUIDField()
+    academic_session = serializers.UUIDField()
+    title = serializers.CharField(
+        max_length=FeeInvoice._meta.get_field("period_label").max_length,
+        help_text="What the bill is for. One live invoice per student and title.",
+    )
+    due_date = serializers.DateField()
+    lines = OneOffInvoiceLineSerializer(
+        many=True, min_length=1, max_length=ONE_OFF_INVOICE_MAX_LINES
+    )
+
+
 class GenerateInvoicesSerializer(serializers.Serializer):
     """`POST /fee-invoices:generate` — one structure, one period.
 

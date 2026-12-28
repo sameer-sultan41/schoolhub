@@ -3,8 +3,13 @@ import type { Page } from "@schoolhub/types";
 import { apiClient } from "@/lib/auth";
 import { endpoints } from "@/services/endpoints";
 import type { JobAccepted } from "@/services/modules/jobs/jobs-service";
-import { toFeeInvoicesQueryParams, toGenerateInvoicesBody } from "./fee-invoices-helper";
+import {
+  toCreateFeeInvoiceBody,
+  toFeeInvoicesQueryParams,
+  toGenerateInvoicesBody,
+} from "./fee-invoices-helper";
 import type {
+  CreateFeeInvoiceInput,
   FeeInvoiceRecord,
   FeeInvoicesQuery,
   GenerateInvoicesAccepted,
@@ -23,6 +28,19 @@ export async function listFeeInvoices(
 
 export async function fetchFeeInvoice(id: string): Promise<FeeInvoiceRecord> {
   const { data } = await apiClient.get<FeeInvoiceRecord>(endpoints.feeInvoices.detail(id));
+  return data;
+}
+
+/** Issues one student's invoice with the caller's own lines. One `idempotencyKey` bills once. */
+export async function createFeeInvoice(
+  input: CreateFeeInvoiceInput,
+  idempotencyKey: string,
+): Promise<FeeInvoiceRecord> {
+  const { data } = await apiClient.post<FeeInvoiceRecord>(
+    endpoints.feeInvoices.list,
+    toCreateFeeInvoiceBody(input),
+    { idempotencyKey },
+  );
   return data;
 }
 

@@ -69,6 +69,7 @@ from apps.fees_finance.tests.factories import (
     TenantFactory,
     enable_feature,
     fine_head,
+    grant,
     posting,
 )
 from apps.fees_finance.tests.online_base import ONLINE_FEATURE, make_account
@@ -374,6 +375,38 @@ class FinanceCrossTenantTests(FeesFinanceAPITestCase):
         )
 
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+    def test_a_one_off_invoice_names_nothing_foreign(self) -> None:
+        """Each foreign id reads as unknown on its own field."""
+        grant(self.user, "students.student.view")
+        with tenant_context(self.tenant.id):
+            head = FeeHeadFactory(tenant=self.tenant, ledger_account=self.fee_income)
+        line = {"fee_head": str(head.pk), "description": "Trip", "amount": "100.00"}
+        body = {
+            "student": str(self.student.pk),
+            "academic_session": str(self.session.pk),
+            "title": "Trip",
+            "due_date": self.tenant.local_date().isoformat(),
+            "lines": [line],
+        }
+        foreign = {
+            "student": {"student": str(self.other_student.pk)},
+            "academic_session": {"academic_session": str(self.other_session.pk)},
+            "lines.0.fee_head": {"lines": [{**line, "fee_head": str(self.other_head.pk)}]},
+        }
+
+        for field, override in foreign.items():
+            with self.subTest(field):
+                response = self.client.post(
+                    "/api/v1/fee-invoices",
+                    {**body, **override},
+                    format="json",
+                    HTTP_IDEMPOTENCY_KEY=f"cross-tenant-{field}",
+                )
+                self.assertEqual(response.status_code, 422, response.content)
+                (detail,) = response.json()["error"]["details"]
+                self.assertEqual(detail["field"], field)
+                self.assertTrue(detail["issue"].startswith("Unknown "))
 
     def test_a_foreign_student_cannot_be_fined(self) -> None:
         """A student named in a body fails to resolve through the serializer's
