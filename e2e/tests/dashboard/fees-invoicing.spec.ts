@@ -418,6 +418,7 @@ test.describe("the accountant on Grants", () => {
     await reject.getByLabel("Reason", { exact: true }).fill("Not on the staff list");
     await reject.getByRole("button", { name: "Reject", exact: true }).click();
     await expect(second).toContainText("Rejected");
+    await expect(second).toContainText("Reason: Not on the staff list");
     await expect(second.getByRole("button")).toHaveCount(0);
   });
 
@@ -440,7 +441,7 @@ test.describe("the accountant on Grants", () => {
     const dialog = feeGrantsPage.approveDialog("Sibling discount");
     await dialog.getByRole("button", { name: "Approve", exact: true }).click();
 
-    await expect(dialog.getByRole("alert")).toBeVisible();
+    await expect(dialog.getByRole("alert")).toContainText("This changed since you opened it.");
     await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
     await expect(row).toContainText("50%");
     await expect(row).toContainText("Pending");

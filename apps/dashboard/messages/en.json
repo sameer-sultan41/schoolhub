@@ -6424,6 +6424,8 @@
         "rejectIntro": "It will not reduce any invoice. The person who added it can read your reason.",
         "rejectReason": "Reason",
         "rejectDone": "{name} rejected",
+        "changed": "This changed since you opened it. Close this and check the row again.",
+        "note": "Reason: {note}",
         "asked": "Why it was added"
       }
     },
@@ -7903,10 +7905,7 @@
         "title": "Stock movements",
         "loadError": "The stock movements could not be loaded.",
         "empty": "No stock has moved yet.",
-        "source": {
-          "delivery": "Delivery",
-          "request": "Stock request"
-        },
+        "source": { "delivery": "Delivery", "request": "Stock request" },
         "movedAt": "Date",
         "type": "Type",
         "quantity": "Quantity",

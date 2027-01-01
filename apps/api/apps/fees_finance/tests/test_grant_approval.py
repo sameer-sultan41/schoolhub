@@ -33,6 +33,7 @@ from apps.fees_finance.tests.factories import (
     grant,
 )
 from apps.fees_finance.views import DiscountViewSet, ScholarshipViewSet
+from apps.school_organization.tests.factories import grant_default_role
 from core.api.exceptions import DomainRuleViolation
 from core.audit.models import AuditLog
 from core.rbac.registry import registry
@@ -145,6 +146,17 @@ class DecisionTests(GrantApprovalTestCase):
                     self.assert_refused(response, "approved_by")
                     self.assertEqual(self.stored(path, row).status, waiting)
 
+    def test_an_owner_who_added_it_cannot_approve_it(self) -> None:
+        owner = UserFactory(tenant=self.tenant)
+        grant_default_role(owner, "school_owner")
+        grant(owner, "fees.discount.create", "fees.scholarship.create")
+        for path in KINDS:
+            with self.subTest(path=path):
+                self.as_user(owner)
+                response = self.client.post(f"/api/v1/{path}", self.body(path), format="json")
+                self.assertEqual(response.status_code, 201, response.content)
+                self.assert_refused(self.decide(path, response.json()["data"]), "approved_by")
+
     def test_a_decided_grant_cannot_be_decided_again(self) -> None:
         for path, (_, approved) in KINDS.items():
             row = self.add(path)
@@ -241,7 +253,14 @@ class EditTests(GrantApprovalTestCase):
         row = self.add("scholarships")
         self.approve("scholarships", row)
         self.as_user(self.user)
+        with tenant_context(self.tenant.id):
+            next_session = AcademicSessionFactory(
+                tenant=self.tenant,
+                start_date=SESSION_END + datetime.timedelta(days=1),
+                end_date=SESSION_END + datetime.timedelta(days=300),
+            )
         changes = {
+            "academic_session": str(next_session.pk),
             "value": "90.00",
             "coverage_type": "fixed",
             "student": str(self.students[1].pk),

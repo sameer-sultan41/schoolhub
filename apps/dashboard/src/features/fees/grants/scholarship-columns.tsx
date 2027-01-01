@@ -24,6 +24,7 @@ import {
 import { LookedUpName } from "@/features/fees/shared/name-lookup";
 import { StatusBadge } from "@/features/fees/shared/status-badge";
 import { GrantDecisionButtons } from "./grant-decision-buttons";
+import { GrantStatusNote } from "./grant-status-note";
 import { grantValueText } from "./grant-facts";
 
 export interface ScholarshipRowActions extends GrantDecisionActions<ScholarshipRecord> {
@@ -147,9 +148,11 @@ export function useScholarshipColumns({
               labels={SCHOLARSHIP_STATUS_LABEL_KEY}
               variants={SCHOLARSHIP_STATUS_BADGE}
             />
-            {isScholarshipUndecided(row.original) && isOwnGrant(row.original, currentUserId) && (
-              <span className="text-xs text-muted-foreground">{t("grants.decision.waiting")}</span>
-            )}
+            <GrantStatusNote
+              grant={row.original}
+              isUndecided={isScholarshipUndecided(row.original)}
+              currentUserId={currentUserId}
+            />
           </div>
         ),
         meta: {

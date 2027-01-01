@@ -22,6 +22,7 @@ import {
 import { LookedUpName } from "@/features/fees/shared/name-lookup";
 import { StatusBadge } from "@/features/fees/shared/status-badge";
 import { GrantDecisionButtons } from "./grant-decision-buttons";
+import { GrantStatusNote } from "./grant-status-note";
 import { discountValidityText, grantValueText } from "./grant-facts";
 
 export interface DiscountRowActions extends GrantDecisionActions<DiscountRecord> {
@@ -146,9 +147,11 @@ export function useDiscountColumns({
               labels={DISCOUNT_STATUS_LABEL_KEY}
               variants={DISCOUNT_STATUS_BADGE}
             />
-            {isDiscountUndecided(row.original) && isOwnGrant(row.original, currentUserId) && (
-              <span className="text-xs text-muted-foreground">{t("grants.decision.waiting")}</span>
-            )}
+            <GrantStatusNote
+              grant={row.original}
+              isUndecided={isDiscountUndecided(row.original)}
+              currentUserId={currentUserId}
+            />
           </div>
         ),
         meta: {

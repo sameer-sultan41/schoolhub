@@ -646,8 +646,8 @@ class Discount(TenantOwnedModel):
     next year's higher prices — §6's "sibling-aware structures via discounts"
     depends on a grant being re-considered each session.
 
-    `approved_by` is not decoration: §4 puts granting behind
-    `fees.discount.create` and waiving behind `fees.discount.waive`, and a
+    `approved_by` is not decoration: `fees.discount.create` only asks for a
+    reduction and `fees.discount.approve` grants it (ADR-0080), and a
     reduction nobody is recorded as having authorised is the finding an auditor
     writes up. The constraint below makes that attributable at the database.
     """

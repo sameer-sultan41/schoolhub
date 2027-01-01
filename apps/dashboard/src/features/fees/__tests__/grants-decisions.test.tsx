@@ -146,7 +146,7 @@ describe.each(KINDS)("deciding a waiting $kind", (grant) => {
 
   it("keeps the refusal on screen and reads the list again when it changed meanwhile", async () => {
     approve.mockRejectedValue(
-      new ApiError({ status: 409, code: "conflict", message: "Changed.", url: "/grants" }),
+      new ApiError({ status: 409, code: "conflict", message: "Conflict.", url: "/grants" }),
     );
     asUser("fees.discount.view", "fees.discount.approve");
     const user = await renderTab();
@@ -156,7 +156,9 @@ describe.each(KINDS)("deciding a waiting $kind", (grant) => {
     const dialog = await screen.findByRole("alertdialog");
     await user.click(within(dialog).getByRole("button", { name: "Approve" }));
 
-    expect(await within(dialog).findByRole("alert")).toBeInTheDocument();
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+      "This changed since you opened it. Close this and check the row again.",
+    );
     await waitFor(() => {
       expect(list.mock.calls.length).toBeGreaterThan(reads);
     });
@@ -169,6 +171,14 @@ describe.each(KINDS)("deciding a waiting $kind", (grant) => {
 
     expect(screen.getByText(WAITING)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^(Approve|Reject)/ })).not.toBeInTheDocument();
+  });
+
+  it("shows why it was rejected", async () => {
+    stub({ status: "rejected", decision_note: "Not on the staff list" });
+    asUser("fees.discount.view");
+    await renderTab();
+
+    expect(screen.getByText("Reason: Not on the staff list")).toBeInTheDocument();
   });
 
   it("offers no decision without the approve key", async () => {

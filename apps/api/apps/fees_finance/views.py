@@ -82,6 +82,7 @@ from apps.fees_finance.models import (
     NOT_GRANTED_DISCOUNT_STATUSES,
     Budget,
     Discount,
+    DiscountStatus,
     Expense,
     ExpenseCategory,
     FeeHead,
@@ -782,13 +783,19 @@ def _grant_decision(request: Request, *, approve: bool) -> tuple[datetime.dateti
 
 
 def _audit_grant_decision(request: Request, grant: Discount | Scholarship) -> None:
+    if isinstance(grant, Discount):
+        waiting, value_type = DiscountStatus.PENDING, grant.discount_type
+    else:
+        waiting, value_type = ScholarshipStatus.APPLIED, grant.coverage_type
     record_audit(
         request,
         "approve",
         grant,
+        before={"status": waiting},
         after={
             "status": grant.status,
             "value": str(grant.value),
+            "value_type": value_type,
             "decision_note": grant.decision_note,
         },
     )

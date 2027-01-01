@@ -10,9 +10,17 @@ import { ResponsiveAlertDialog } from "@/components/responsive-alert-dialog";
 import type { GrantDecision } from "@/features/fees/shared/grant-decision";
 import { useConfirmAction } from "@/hooks/use-confirm-action";
 import { useInvalidateModule } from "@/hooks/use-invalidate-module";
+import { ApiError } from "@/services";
 import { DISCOUNT_REASON_MAX } from "@/services/modules/discounts/discounts-constant";
 
 const REJECT_ERROR_FIELDS = ["reason"] as const;
+
+/** A 409 means the figures on screen are old: trying again here can never work, so say what will. */
+function useChangedMessage() {
+  const t = useTranslations("fees");
+  return (error: unknown) =>
+    error instanceof ApiError && error.status === 409 ? t("grants.decision.changed") : undefined;
+}
 
 export interface GrantFact {
   label: string;
@@ -60,6 +68,7 @@ function ApproveDialog({ name, studentName, facts, queryModule, approve, onClose
   const t = useTranslations("fees");
   const tCommon = useTranslations("common");
   const invalidate = useInvalidateModule(queryModule);
+  const describeError = useChangedMessage();
   const { error, isPending, confirm } = useConfirmAction({
     mutationFn: approve,
     networkMode: "always",
@@ -69,6 +78,7 @@ function ApproveDialog({ name, studentName, facts, queryModule, approve, onClose
     },
     close: onClose,
     onError: invalidate,
+    describeError,
     fallbackMessage: tCommon("submitFailed"),
   });
 
@@ -92,6 +102,7 @@ function ApproveDialog({ name, studentName, facts, queryModule, approve, onClose
 
 function RejectDialog({ name, facts, queryModule, reject, onClose }: DialogProps) {
   const t = useTranslations("fees");
+  const describeError = useChangedMessage();
   return (
     <ReasonDialog
       open
@@ -107,6 +118,7 @@ function RejectDialog({ name, facts, queryModule, reject, onClose }: DialogProps
       queryModule={queryModule}
       action={reject}
       refreshOnRefusal
+      describeError={describeError}
       knownFields={REJECT_ERROR_FIELDS}
       notice={<Facts facts={facts} />}
     />
