@@ -136,7 +136,7 @@ export function ResponsiveDialogContent({
    * (see `BulkImportDialog`). */
   showCloseButton?: boolean;
   /** Radix's own event, for a dialog opened with no trigger to give the focus back to. */
-  onCloseAutoFocus?: (event: Event) => void;
+  onCloseAutoFocus?: ((event: Event) => void) | undefined;
 }) {
   return useIsDrawer() ? (
     <DrawerContent
@@ -223,17 +223,21 @@ export function ResponsiveSheetContent({
   className,
   children,
   closeLabel,
+  onCloseAutoFocus,
 }: {
   /** Applied to `SheetContent` only — see `ResponsiveDialogContent`'s identical note;
    * a side panel's width overrides don't carry over to a full-bleed bottom `Drawer`. */
   className?: string;
   children: ReactNode;
   closeLabel: string;
+  onCloseAutoFocus?: ((event: Event) => void) | undefined;
 }) {
   return useIsDrawer() ? (
-    <DrawerContent closeLabel={closeLabel}>{children}</DrawerContent>
+    <DrawerContent closeLabel={closeLabel} onCloseAutoFocus={onCloseAutoFocus}>
+      {children}
+    </DrawerContent>
   ) : (
-    <SheetContent className={className} closeLabel={closeLabel}>
+    <SheetContent className={className} closeLabel={closeLabel} onCloseAutoFocus={onCloseAutoFocus}>
       {children}
     </SheetContent>
   );

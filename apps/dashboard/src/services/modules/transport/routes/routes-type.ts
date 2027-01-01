@@ -7,6 +7,8 @@ export type RouteRecord = ApiSchemas["Route"];
 export type RouteShift = ApiSchemas["RouteShiftEnum"];
 /** Why a route cannot run today as allocated. */
 export type RouteUncoveredReason = ApiSchemas["RouteUncoveredReasonEnum"];
+/** An expired paper of the route's vehicle, which does not stop the route. */
+export type RouteWarning = ApiSchemas["RouteWarningEnum"];
 
 /** One page of routes, narrowed by search and filters. */
 export type RoutesQuery = {

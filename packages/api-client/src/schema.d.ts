@@ -6689,6 +6689,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/guardian-invitations:bulk-send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Invite the checked guardians in a background job
+         * @description Each guardian is checked again and committed alone (module doc §16).
+         */
+        post: operations["guardian_invitations:bulk_send_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/guardians": {
         parameters: {
             query?: never;
@@ -15763,6 +15783,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/stock-items/{id}:correct-opening-cost": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Correct a wrong opening cost
+         * @description `POST /stock-items/{id}:correct-opening-cost` — only until other stock moves.
+         */
+        post: operations["stock_items_:correct_opening_cost_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stock-items:import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import stock items from a CSV or .xlsx file
+         * @description `POST /stock-items:import` — the job's result lists the rows that were refused.
+         */
+        post: operations["stock_items:import_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/stock-movements": {
         parameters: {
             query?: never;
@@ -19826,14 +19886,6 @@ export interface components {
             outcome: components["schemas"]["AssetDisposalOutcomeEnum"];
             reason: string;
         };
-        /** @description `POST /assets:import` (multipart): the file is read once, by the job, and not stored. */
-        AssetImport: {
-            /**
-             * Format: uri
-             * @description CSV (UTF-8) or .xlsx, at most 1,000 rows.
-             */
-            file: string;
-        };
         AssetLabels: {
             /** @description At most 500 different assets; a repeated id prints one label. */
             asset_ids: string[];
@@ -20665,6 +20717,9 @@ export interface components {
              */
             replace: boolean;
             student_ids: string[];
+        };
+        BulkInvitationRequest: {
+            guardians: components["schemas"]["SelectedGuardian"][];
         };
         /**
          * @description `POST /student-attendance:bulk-mark` — one section, one date, one period.
@@ -23588,6 +23643,14 @@ export interface components {
             /** Format: date-time */
             expires_at: string;
         };
+        /** @description An import's multipart body: the file is read once, by the job, and not stored. */
+        ImportFile: {
+            /**
+             * Format: uri
+             * @description CSV (UTF-8) or .xlsx, at most 1,000 rows.
+             */
+            file: string;
+        };
         /** @description `reports.income_vs_expense`: an income or expense account's net over the period. */
         IncomeVsExpenseReportRow: {
             /** Format: uuid */
@@ -23840,7 +23903,7 @@ export interface components {
             email_shared: number;
         };
         InvitationSelection: {
-            items: components["schemas"]["SelectedGuardian"][];
+            items: components["schemas"]["SelectionItem"][];
             total: number;
         };
         InvitationStateCounts: {
@@ -25513,6 +25576,13 @@ export interface components {
             description: string;
             /** Format: decimal */
             amount: string;
+        };
+        OpeningCost: {
+            /**
+             * Format: decimal
+             * @description The right opening cost.
+             */
+            unit_cost: string;
         };
         /** @description Every value but `billed_tax` is net of tax. */
         OrderMatch: {
@@ -28894,6 +28964,8 @@ export interface components {
             readonly attendant_name?: string | null;
             /** @description Why the route cannot run today as allocated; empty when it can. A reader who may not see the driver's record gets `driver_unavailable` for any reason about the driver. */
             readonly uncovered_reasons?: components["schemas"]["RouteUncoveredReasonEnum"][];
+            /** @description Expired papers of the route's vehicle. These alone do not stop it running. */
+            readonly warnings?: components["schemas"]["RouteWarningEnum"][];
             /** Format: date-time */
             readonly created_at?: string;
             /** Format: date-time */
@@ -31802,6 +31874,8 @@ export interface components {
             readonly attendant_name: string | null;
             /** @description Why the route cannot run today as allocated; empty when it can. A reader who may not see the driver's record gets `driver_unavailable` for any reason about the driver. */
             readonly uncovered_reasons: components["schemas"]["RouteUncoveredReasonEnum"][];
+            /** @description Expired papers of the route's vehicle. These alone do not stop it running. */
+            readonly warnings: components["schemas"]["RouteWarningEnum"][];
             /** Format: date-time */
             readonly created_at: string;
             /** Format: date-time */
@@ -31896,6 +31970,12 @@ export interface components {
          * @enum {string}
          */
         RouteUtilizationRowKindEnum: "route-utilization";
+        /**
+         * @description * `vehicle_insurance_expired` - Vehicle insurance expired
+         *     * `vehicle_fitness_expired` - Vehicle fitness certificate expired
+         * @enum {string}
+         */
+        RouteWarningEnum: "vehicle_insurance_expired" | "vehicle_fitness_expired";
         /**
          * @description `PUT /payment-gateway-accounts/current`. Credentials are write-only.
          *
@@ -32158,6 +32238,13 @@ export interface components {
             /** Format: uuid */
             id: string;
             version: string;
+        };
+        SelectionItem: {
+            /** Format: uuid */
+            id: string;
+            version: string;
+            /** @description The account also opens a child you cannot see. */
+            has_other_children: boolean;
         };
         /**
          * @description The body of `POST /exams/{id}:send-results-back` (§7.1).
@@ -33241,6 +33328,8 @@ export interface components {
             readonly purchase_order_item_id: string | null;
             readonly reference: string;
             readonly reason: string;
+            /** @description The opening balance, or a correction of its cost. */
+            readonly is_opening: boolean;
             /** Format: date-time */
             readonly moved_at: string;
             /** Format: uuid */
@@ -34679,11 +34768,11 @@ export interface components {
             readonly activated_at: string | null;
             /** Format: date-time */
             readonly decided_at: string | null;
-            /** @description Blank for a family. */
+            /** @description Blank for a family, and for a driver or attendant. */
             readonly decision_note: string;
             /**
              * Format: uuid
-             * @description Who asked, and so may not decide it. Null for a family.
+             * @description Who asked, and so may not decide it. Null where `decision_note` is blank.
              */
             readonly created_by: string | null;
             /** Format: date-time */
@@ -37368,7 +37457,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "multipart/form-data": components["schemas"]["AssetImport"];
+                "multipart/form-data": components["schemas"]["ImportFile"];
             };
         };
         responses: {
@@ -44375,6 +44464,39 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["InvitationSummary"];
                 };
+            };
+        };
+    };
+    "guardian_invitations:bulk_send_create": {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkInvitationRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["BulkInvitationRequest"];
+                "multipart/form-data": components["schemas"]["BulkInvitationRequest"];
+            };
+        };
+        responses: {
+            /** @description {'data': {'job_id': str, 'status': 'queued'}} */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description portal_disabled */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -54919,7 +55041,7 @@ export interface operations {
     routes_manifest_retrieve: {
         parameters: {
             query: {
-                /** @description Today when left out. */
+                /** @description Today when left out. The route's driver and attendant may ask for today only. */
                 date?: string;
                 /**
                  * @description * `json` - json
@@ -57769,6 +57891,69 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PaginatedPurchaseHistoryList"];
                 };
+            };
+        };
+    };
+    "stock_items_:correct_opening_cost_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpeningCost"];
+                "application/x-www-form-urlencoded": components["schemas"]["OpeningCost"];
+                "multipart/form-data": components["schemas"]["OpeningCost"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockItem"];
+                };
+            };
+            /** @description No opening stock, other stock has moved, or the cost is the same. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "stock_items:import_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["ImportFile"];
+            };
+        };
+        responses: {
+            /** @description {'data': {'job_id': str, 'status': 'queued'}} */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The file is too large or has too many rows. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

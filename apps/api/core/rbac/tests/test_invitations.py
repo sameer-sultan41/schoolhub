@@ -8,10 +8,12 @@ import smtplib
 from datetime import timedelta
 from unittest import mock
 
+from celery.app.task import Context
 from django.core import mail
 from django.core.cache import cache
 from django.test import override_settings
 from django.utils import timezone
+from kombu.exceptions import OperationalError
 from rest_framework import status
 from rest_framework.test import APITestCase
 
@@ -23,6 +25,7 @@ from core.notifications.templates import NotificationTemplate
 from core.rbac.auth_emails import MAX_EMAIL_RETRIES
 from core.rbac.invitations import eligibility
 from core.rbac.invitations.services import create_invitation
+from core.rbac.invitations.tasks import send_invitation_email
 from core.rbac.models import Invitation, InvitationStatus
 from core.rbac.tests.link_helpers import (
     LINK_SETTINGS,
@@ -242,6 +245,64 @@ class InvitationTests(APITestCase):
                 action="auth.invitation.send_failed", resource_id=invitation.id
             ).exists()
         )
+
+    def test_the_email_uses_the_usual_lane_unless_one_is_named(self) -> None:
+        for queue, options in ((None, {}), ("bulk", {"queue": "bulk"})):
+            with (
+                self.subTest(queue=queue),
+                mock.patch.object(send_invitation_email, "apply_async") as apply_async,
+                self.captureOnCommitCallbacks(execute=True),
+                tenant_context(self.tenant.id),
+            ):
+                invitation = create_invitation(
+                    user=self.user, kind="staff", actor_id=None, queue=queue
+                )
+            apply_async.assert_called_once_with(
+                kwargs={"tenant_id": str(self.tenant.id), "invitation_id": str(invitation.id)},
+                **options,
+            )
+
+    def test_a_retried_email_stays_on_the_lane_it_came_from(self) -> None:
+        # A worker's request; an eager retry never routes.
+        request = Context(delivery_info={"exchange": "", "routing_key": "bulk"})
+
+        retry = send_invitation_email.signature_from_request(request, args=(), kwargs={})
+
+        self.assertEqual(retry.options["queue"], "bulk")
+
+    def test_an_email_the_queue_refuses_is_marked_not_sent_and_raised(self) -> None:
+        with (
+            mock.patch.object(
+                send_invitation_email, "apply_async", side_effect=OperationalError("down")
+            ),
+            self.assertRaises(OperationalError),
+            self.captureOnCommitCallbacks(execute=True),
+            tenant_context(self.tenant.id),
+        ):
+            create_invitation(user=self.user, kind="staff", actor_id=None)
+
+        with tenant_context(self.tenant.id):
+            invitation = Invitation.objects.get(user=self.user)
+        self.assertEqual(invitation.status, InvitationStatus.SEND_FAILED)
+
+    def test_a_link_already_emailed_survives_a_late_queue_error(self) -> None:
+        publish = send_invitation_email.apply_async
+
+        def accepted_then_lost(**options):
+            publish(**options)
+            raise OperationalError("reply lost")
+
+        with (
+            mock.patch.object(send_invitation_email, "apply_async", side_effect=accepted_then_lost),
+            self.assertRaises(OperationalError),
+            self.captureOnCommitCallbacks(execute=True),
+            tenant_context(self.tenant.id),
+        ):
+            create_invitation(user=self.user, kind="staff", actor_id=None)
+
+        with tenant_context(self.tenant.id):
+            invitation = Invitation.objects.get(user=self.user)
+        self.assertEqual(invitation.status, InvitationStatus.PENDING)
 
     def test_send_failure_audit_keeps_the_smtp_code_but_not_the_address(self) -> None:
         """`SMTPRecipientsRefused` carries the refused address; the audit row must not."""

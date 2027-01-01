@@ -102,6 +102,22 @@ describe("allocate route dialog", () => {
     });
     expect(allocateRoute).toHaveBeenCalledWith(ROUTE_ID, { vehicle_id: OTHER_VEHICLE_ID });
     expect(toast.success).toHaveBeenCalledWith("Route allocated.");
+    expect(toast.warning).not.toHaveBeenCalled();
+  });
+
+  it("saves a vehicle with expired papers, and says so", async () => {
+    allocateRoute.mockResolvedValue(routeRecord({ warnings: ["vehicle_insurance_expired"] }));
+    const { user, save } = await renderDialog();
+    await slotsReady();
+
+    await pick(user, "Vehicle", "LEC-9 (14 seats)");
+    await user.click(save);
+
+    await waitFor(() => {
+      expect(onOpenChange).toHaveBeenCalledWith(false);
+    });
+    expect(toast.success).toHaveBeenCalledWith("Route allocated.");
+    expect(toast.warning).toHaveBeenCalledWith("Vehicle insurance expired");
   });
 
   it("clears a slot with null", async () => {

@@ -145,6 +145,28 @@ describe("PortalInviteButton", () => {
     expect(mockInviteGuardian.mock.calls[0]?.[1]).not.toBe(mockInviteGuardian.mock.calls[1]?.[1]);
   });
 
+  it.each([
+    [503, false],
+    [429, true],
+    [0, true],
+  ])("after a %s, reuses the Idempotency-Key: %s", async (status, reused) => {
+    mockInviteGuardian.mockRejectedValue(
+      new ApiError({ code: "failed", message: "Failed.", status, url: "/guardians/g1:invite" }),
+    );
+    renderButton(GUARDIAN, "none");
+    const user = userEvent.setup();
+
+    for (const attempt of [1, 2]) {
+      await user.click(screen.getByRole("button", { name: /invite to portal/i }));
+      await waitFor(() => {
+        expect(toast.error).toHaveBeenCalledTimes(attempt);
+      });
+    }
+
+    const [first, second] = mockInviteGuardian.mock.calls.map((call) => call[1]);
+    expect(first === second).toBe(reused);
+  });
+
   it("asks for a student's email, then sends it with the invite", async () => {
     mockInviteStudent.mockResolvedValue({ portal_status: "invited" });
     renderButton(STUDENT, "none");

@@ -6,6 +6,7 @@ import { refusal } from "@/lib/live-fees";
 import { enrolledStudentScope, SETUP_MARGIN_MS } from "@/lib/live-fees-scope";
 import { linkSeededGuardian } from "@/lib/live-guardian";
 import { awaitJobResult, LIVE_JOB_TIMEOUT_MS } from "@/lib/live-jobs";
+import { baselineSession } from "@/lib/live-sessions";
 import { assignRide, type LiveRide, type LiveRoute, seededRoute } from "@/lib/live-transport";
 import {
   E2E_DRIVER_EMAIL,
@@ -26,7 +27,7 @@ import {
  * and that a finished export is out of reach of the generic `/files` routes.
  *
  * The fleet is `seed_e2e_transport`'s. Riders are run-unique, in a far-future session of their
- * own, so the manifests are read for a day in that session.
+ * own. The driver's rider is in the baseline session instead: a driver reads today's manifest only.
  *
  * Endpoints covered: `GET /vehicles`, `GET /routes`, `GET /routes/{id}/manifest`,
  * `POST /students/{id}:assign-transport`, `GET /student-transport-assignments`,
@@ -59,9 +60,10 @@ function sessionFor(identifier: string): Promise<ApiClient> {
   return login;
 }
 
-function manifestOf(client: ApiClient, route: LiveRoute, date: string) {
+/** Today's riders, unless a day is given. */
+function manifestOf(client: ApiClient, route: LiveRoute, date?: string) {
   return client.get<Manifest>(`/routes/${route.id}/manifest`, {
-    query: { shift: "morning", date },
+    query: { shift: "morning", ...(date && { date }) },
   });
 }
 
@@ -109,28 +111,31 @@ test.describe("transport (live API)", () => {
     expect(theirs).not.toContain(E2E_TRANSPORT_VEHICLE);
   });
 
-  test("a driver sees the one route they drive and its riders, and no other manifest", async ({
+  test("a driver sees the one route they drive and today's riders, and no other manifest", async ({
     liveApiClient,
   }) => {
     test.setTimeout(SETUP_MARGIN_MS);
     const route = await seededRoute(liveApiClient, E2E_TRANSPORT_ROUTE);
     const second = await seededRoute(liveApiClient, E2E_TRANSPORT_SECOND_ROUTE);
-    const scope = await enrolledStudentScope(liveApiClient);
+    const scope = await enrolledStudentScope(liveApiClient, await baselineSession(liveApiClient));
     await assignRide(liveApiClient, scope, route);
     const driver = await sessionFor(E2E_DRIVER_EMAIL);
 
     const routes = await driver.get<LiveRoute[]>("/routes");
     expect(routes.data.map((row) => row.name)).toEqual([E2E_TRANSPORT_ROUTE]);
 
-    const manifest = await manifestOf(driver, route, scope.sessionStart);
-    // The session is this test's own, so its student is the day's only rider.
-    expect(manifest.data.riders).toEqual([
+    const manifest = await manifestOf(driver, route);
+    // Other specs put riders on this route today too.
+    expect(manifest.data.riders).toContainEqual(
       expect.objectContaining({ student_name: scope.studentName, stop_name: E2E_TRANSPORT_STOP }),
-    ]);
+    );
 
-    expect((await manifestOf(liveApiClient, second, scope.sessionStart)).status).toBe(200);
-    const refused = await refusal(manifestOf(driver, second, scope.sessionStart));
-    expect(refused.status).toBe(404);
+    // The office reads another day of the route; its driver does not.
+    expect((await manifestOf(liveApiClient, route, scope.sessionStart)).status).toBe(200);
+    expect((await refusal(manifestOf(driver, route, scope.sessionStart))).status).toBe(400);
+
+    expect((await manifestOf(liveApiClient, second)).status).toBe(200);
+    expect((await refusal(manifestOf(driver, second))).status).toBe(404);
   });
 
   test("a guardian reads their own child's ride, not another child's or the manifest", async ({

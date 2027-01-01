@@ -125,8 +125,8 @@ Actors: `transport_manager` (assign), fees-finance (billing, proration policy). 
 | ----- | ---------- | -------- | ------------ |
 | Ride confirmed (assigned, or approved when the school approves rides) | Guardian, student | in-app, email | `transport.assignment-confirmed` |
 | Ride ended | Guardian, student | in-app, email | `transport.assignment-ended` |
-| A stop time, the stop list or the shift changed | That route's riders, today's and those starting later: guardian, student | in-app, email | `transport.route-changed` |
-| Insurance or fitness expiring (T-30/T-7) | Holders of `transport.vehicle.view`: `transport_manager`, `school_admin` | in-app, email | `transport.compliance-expiry` |
+| A stop time, the stop list or the shift changed: one notice, 15 minutes after the last change | That route's riders, today's and those starting later: guardian, student | in-app, email | `transport.route-changed` |
+| Insurance or fitness expiring (T-30/T-7/T-0), then weekly while expired | Holders of `transport.vehicle.view`: `transport_manager`, `school_admin` | in-app, email | `transport.compliance-expiry` |
 | Driving licence expiring (T-30/T-7) | Holders of `transport.driver.view`: `transport_manager`, `hr_staff` | in-app, email | `transport.compliance-expiry` |
 | Maintenance due / vehicle down | Holders of `transport.maintenance.view`: `transport_manager` | in-app, email | `transport.vehicle-maintenance-due` |
 | A route with riders cannot run today | Holders of `transport.route.view` and `transport.route.update`: `transport_manager` | in-app, email | `transport.route-uncovered` |
@@ -142,7 +142,7 @@ Channels and delivery behavior follow [`notifications.md`](../02-architecture/no
 - **Route utilization:** capacity vs. assigned per route/shift; under/over-utilized routes.
 - **Maintenance cost report:** cost per vehicle, per km (odometer-based), downtime days; period filters.
 - **Transport billing reconciliation:** what each student's riding comes to per month vs. the transport charges raised for it.
-- **Manifest:** per route, shift and day, printable. Needs `transport.route.view`; drivers and attendants see own-route manifests only.
+- **Manifest:** per route, shift and day, printable. Needs `transport.route.view`; drivers and attendants see own-route manifests only, for today only.
 
 **In the reporting catalog** ([reporting-analytics](reporting-analytics.md) §20) the first four reports hold the same rows, by the same keys and record scope, so an accountant can run them and not export them. The manifest is left out, because it is one route's list for one day. The home page's maintenance figure counts the jobs the maintenance reminders use: due today or earlier, and not on a retired vehicle.
 
@@ -177,7 +177,7 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md).
 - `POST /api/v1/students/{id}:assign-transport` · `POST /api/v1/student-transport-assignments:bulk-assign` · `GET /api/v1/student-transport-assignments` · `GET/DELETE /api/v1/student-transport-assignments/{id}` · `POST /api/v1/student-transport-assignments/{id}:end` · `:approve` · `:reject` — filters: `riding_on` (a date), `route_id`, `stop_id`, `student_id`, `academic_session_id`, `status`
 - `GET/POST/PATCH /api/v1/vehicle-maintenance` · `POST /api/v1/vehicle-maintenance/{id}:start` · `POST /api/v1/vehicle-maintenance/{id}:complete` (submits the expense; `Idempotency-Key` required) · `POST /api/v1/vehicle-maintenance/{id}:cancel` · `POST /api/v1/vehicle-maintenance/{id}:correct-odometer` · `GET /api/v1/vehicle-maintenance/expense-categories` — filters: `status`, `maintenance_type`, `vehicle_id`, `campus_id`, `due_by`, `performed_on__gte`, `performed_on__lte`
 - `GET/PATCH /api/v1/transport-settings` · `GET /api/v1/transport-settings/fee-heads` and `/expense-categories` (the active transport heads and expense categories the settings form offers)
-- `GET /api/v1/routes/{id}/manifest?shift=&date=&format=json|pdf` (drivers and attendants: own route only)
+- `GET /api/v1/routes/{id}/manifest?shift=&date=&format=json|pdf` (drivers and attendants: own route, today only)
 - `GET /api/v1/transport-reports/{kind}` · `POST /api/v1/transport-reports/{kind}:export` (CSV, XLSX or PDF; 202 + job) · `POST /api/v1/transport-reports/exports/{job_id}:download` (the requester only) — kinds: `fleet-register`, `route-utilization`, `maintenance-cost`, `billing-reconciliation`; filters: `campus`, `status`, `on`, `start_date`, `end_date`
 
 ## 17. Integration Requirements
@@ -235,7 +235,7 @@ Plan: [`2026-12-25-transport.md`](../superpowers/plans/2026-12-25-transport.md).
 
 ### Built (PR B: routes)
 
-- **Who sees which route** (`transport/scope.py`). A holder of `transport.route.update` or `transport.report.view` sees every route within that key's scope. Anyone else holding `transport.route.view` sees only the routes they drive or attend, while their driver record is active. This is narrowed in the queryset, because the `own` role scope is never assigned in production. Guardians and students have no route access; their assignment will carry the route and stop.
+- **Who sees which route** (`transport/scope.py`). A holder of `transport.route.update` or `transport.report.view` sees every route within that key's scope. Anyone else holding `transport.route.view` sees only the routes they drive or attend, while their driver record is active. This is narrowed in the queryset, because a driver's role may be given at `all`. At the `assigned` scope ("Assigned classes and people"), transport reaches the routes the holder drives or attends, with the riders and the vehicle on them (`filter_assigned_to_user` in `transport/models.py`). Guardians and students have no route access; their assignment will carry the route and stop.
 - **`school_admin` and `school_owner`** hold `transport.route.view` and see every route through `transport.report.view`.
 - **Writes lock the route first** and check its campus again on the locked row, so a route moved to another campus meanwhile is a 404. `:allocate` then locks the vehicle and the crew.
 - **Shared routes.** A route with no campus is visible to campus-scoped roles, which cannot change it, its stops or its crew (403).
@@ -247,6 +247,7 @@ Plan: [`2026-12-25-transport.md`](../superpowers/plans/2026-12-25-transport.md).
   - One vehicle or driver may serve several routes, for consecutive runs.
   - Vehicle and crew ids resolve within what the caller may read, checked again under the lock. The row a slot already holds may always be sent back.
 - **`uncovered_reasons`** on every route says why it cannot run today, such as `no_vehicle` or `driver_on_leave`. An inactive route has none. A reader who may not open the driver's record, such as the route's own crew, gets `driver_unavailable` for every reason about the driver.
+- **`warnings`** on every route names its vehicle's expired papers: `vehicle_insurance_expired`, `vehicle_fitness_expired`. A paper is good on its expiry day. They do not make the route uncovered, and `:allocate` still accepts the vehicle ([ADR-0077](../decisions/0077-grouped-route-notices-and-expired-papers.md)). Every reader of the route sees them, its crew included.
 
 ### Built (PR C: assignments)
 
@@ -266,11 +267,12 @@ Plan: [`2026-12-25-transport.md`](../superpowers/plans/2026-12-25-transport.md).
   - An approver who may not change the old ride's route cannot approve the replacement (409).
 - **`:end`** sets the last day. An ended ride can only be cut shorter. **`DELETE`** removes a ride entered by mistake and tells nobody.
 - **In use.** A stop or route with a ride or request that is not over cannot be deleted (409), and the route cannot be switched off either. The rides of a deleted route can still be ended earlier or removed.
-- **Who sees which ride** (`narrow_assignments`). Families see their own, by the portal-access rules of student-management, without `decision_note` or `created_by`. A driver or attendant sees their own routes' riders. Holders of `transport.route.update`, `transport.assignment.assign` or `transport.assignment.approve` see every ride within that key's scope.
-- **Leaving the school** (withdrawal, outgoing transfer, graduation or deletion) makes today the last day, even of a ride already ended for a later date. A ride that has not started is removed and a pending request is rejected. Transport never blocks a withdrawal, and an inter-campus transfer keeps the ride.
+- **Who sees which ride** (`narrow_assignments`). Families see their own, by the portal-access rules of student-management, without `decision_note` or `created_by`. A driver or attendant sees who rides their own routes today, by the ride's dates, without those two fields either. Past, future, pending and rejected rides are 404 for them. Holders of `transport.route.update`, `transport.assignment.assign` or `transport.assignment.approve` see every ride within that key's scope.
+- **Leaving the school** (withdrawal, outgoing transfer, graduation or deletion) sets the ride's last day, even of a ride already ended for a later date. It is the date recorded for a withdrawal or a transfer, or today if that is sooner; a graduation or deletion uses today. A date is taken as a typing mistake, and today is used, when it is both before the student's latest enrollment that has started and more than 183 days ago, so a wrong year does not remove earlier rides. A student who left just before a promotion, and is recorded after it, keeps the date typed. A ride that starts after that day is removed, ridden or not, and a pending request is rejected. The `student_exit` audit row records the ride's first day, its previous last day, the day used and whether it was removed. What was already invoiced stays invoiced, and the reconciliation report shows it as over-billed. Transport never blocks a withdrawal, and an inter-campus transfer keeps the ride.
 - **Notices** go out after the change commits, so a failed one never undoes it. Guardians need portal access and `receives_communications`. Renaming a route or stop, or changing a fee, sends nothing.
   - Ride confirmations are sent by a worker (`transport/tasks.py`); a retry skips the rides already announced.
-  - A route change is told to today's riders and to those whose active ride starts later.
+  - A route change is told to today's riders and to those whose active ride starts later. The change sets `families_notice_due_at` 15 minutes ahead, and each further change moves it, so an evening of edits is one notice ([ADR-0077](../decisions/0077-grouped-route-notices-and-expired-papers.md)).
+  - Each person gets one notice per route, with the pickup and drop stop and time of each of their own riding children. A run the route does not make is said to be missing, and a ride that starts later carries its first day.
 - **Lock order** for every write: student, routes by id, vehicle, assignment. "Built (PR D: billing)" below adds the invoice run.
 
 ### Built (PR D: billing)
@@ -326,10 +328,13 @@ Plan: [`2026-12-25-transport.md`](../superpowers/plans/2026-12-25-transport.md).
 
 ### Built (PR E: notices)
 
-- **`transport_daily_notices`** (`transport/reminders.py`) runs every hour and acts on a school once a day, at 05:30 in its own time zone, before the morning run (`NOTICE_HOUR`). It covers every school in use (`operational_tenant_ids`) with `module.transport` on. One failed notice is logged and stays due; the rest still go out.
+- **`transport_daily_notices`** (`transport/reminders.py`) runs at half past every hour and sends a school's staff notices from 05:30 to 17:30 in its own time zone (`NOTICE_HOURS`). The first pass comes before the morning run. The later ones send what a stopped worker missed and what came up since, such as leave approved at 06:00; what was already told is not repeated. It covers every school in use (`operational_tenant_ids`) with `module.transport` on. One failed notice is logged and stays due; the rest still go out.
   - **Papers.** Insurance and fitness of vehicles not retired, and licences of active drivers who have not left, are told at 30 and 7 days. A missed night catches up: the 30-day reminder is sent until 7 days are left. A new date starts again.
+    - Insurance and fitness are told again on the day they expire, then every 7 days until renewed. An expired licence is not, because it makes the route uncovered, which is told every day.
+  - **Route changes left untold.** Every pass, day or night, sends the changes whose own task was lost.
   - **Maintenance** is due from `next_due_on` of the latest completed job of each vehicle and type, and told once (`due_notified_for`). A later job without a next date therefore ends the reminders. Retired vehicles are skipped. The list's `due_by` filter uses the same rule (`maintenance/due.py`).
   - **Uncovered routes** are told once a day, with the same reasons as `uncovered_reasons`, and only when somebody rides the route that day.
+    - The notice also names the vehicle's expired papers. Expired papers alone do not send it, because the route can still run.
     - A route is skipped on a day its campus is closed: a weekly day off, a school holiday or a holiday of that campus (`school_organization/calendar.py`). A route with no campus is skipped only when the whole school is closed, because it may still serve the campuses that are open.
   - A notice nobody can receive is not marked as sent, so it goes out once someone holds the key.
 - **Starting work** that takes a vehicle off the road tells the other holders of `transport.maintenance.view`.
@@ -341,7 +346,7 @@ Plan: [`2026-12-25-transport.md`](../superpowers/plans/2026-12-25-transport.md).
 
 - **`/routes/{id}/manifest`** lists who rides one run on a day: student, class, section, stop, time and the first emergency contact's phone. It has no fees and no medical notes. Guardians and students are refused (403), and a route the caller does not see is a 404.
   - `shift` is required, because the morning uses the pickup stop and the afternoon the drop stop. A shift the route does not run is refused (422).
-  - A past `date` shows the riders of that day, at the stops and times stored now.
+  - A past `date` shows the riders of that day, at the stops and times stored now. Only a reader who reaches the route through `transport.route.update` or `transport.report.view` may ask for a day other than today. Its driver or attendant is refused (400, on `date`), as they cannot read past or future rides either.
   - Riders follow the stop order. An afternoon follows the drop times once every stop used has one, because a bus often drops in reverse.
 - **`/transport-reports/{kind}`** answers inline up to 2,000 rows, and with a CSV job above that. `:export` is always a job, built again under the requester's scope for the key the request was admitted on. A failed job shows a fixed message.
   - The file is module-gated, so `/files` never lists or signs it. Its requester gets a link from `/transport-reports/exports/{job_id}:download` under `transport.report.view`; anyone else gets a 404. Each download is audited.
@@ -381,12 +386,12 @@ The first state that applies is shown:
   - Retire asks for a confirm. A retired vehicle has no Edit or Retire button.
 - **`/transport/drivers`** registers a staff member as a driver, conductor or attendant, and edits the record. The staff member cannot be changed afterwards; a record is made inactive, never deleted.
   - "Licence due or expired" lists active records unless a status is also chosen, as an inactive record's date is not marked.
-- **`/transport/routes`** shows each route's vehicle, seats taken (`rider_count` of its vehicle's capacity, or the count alone with no vehicle), driver and cover: "Covered", or one badge for each of its `uncovered_reasons`. An inactive route shows no cover.
+- **`/transport/routes`** shows each route's vehicle, seats taken (`rider_count` of its vehicle's capacity, or the count alone with no vehicle), driver and cover: "Covered", or one badge for each of its `uncovered_reasons`, then one for each of its `warnings`. An inactive route shows no cover.
 - **`/transport/routes/{id}`** shows one route with its stops.
   - Stops are reordered by dragging (pointer or keyboard) or with the up and down buttons. Each move sends the whole order; a refused move puts the previous order back and says why. A move button that cannot be used is `aria-disabled`, so it keeps the keyboard focus after a move.
   - When reading the stops again fails, the ones already on screen stay.
   - A stop's `warnings` show on its row after a save and never block one.
-  - "Allocate vehicle and crew" sends only the slots that changed, null for a cleared one. A refusal shows under the slot it names.
+  - "Allocate vehicle and crew" sends only the slots that changed, null for a cleared one. A refusal shows under the slot it names. A vehicle with expired papers is saved, and a warning says which paper.
   - Without `transport.route.update` there is no write control, and the list holds only the viewer's own routes.
 - **`/transport/settings`** sends only what changed. When the settings are read again, fields not being edited take the new values. The approval rule is locked without `school.settings.update`.
 - **Refusals.** A 403 on a record shared by every campus, and a 409 for a duplicate, show the server's own sentence. The client cannot tell in advance: `/auth/me` does not say which campuses a role covers.
