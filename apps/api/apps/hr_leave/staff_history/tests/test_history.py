@@ -188,8 +188,10 @@ class TimelineTests(StaffHistoryTestCase):
         self.assertEqual([event["date"] for event in leave], ["2025-01-07"])
 
     def test_attendance_month_counts_each_status_and_stops_at_twelve_months(self) -> None:
-        month = timezone.localdate().replace(day=1)
-        too_old = month - datetime.timedelta(days=366)
+        this_month = timezone.localdate(timezone=self.zone()).replace(day=1)
+        # Last month, because days still to come are not counted.
+        month = (this_month - datetime.timedelta(days=1)).replace(day=1)
+        too_old = this_month - datetime.timedelta(days=366)
         with tenant_context(self.tenant.id):
             for offset, state in enumerate(
                 (StaffAttendanceStatus.PRESENT, StaffAttendanceStatus.PRESENT, "absent")
