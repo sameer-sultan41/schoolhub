@@ -43,8 +43,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from django.db import transaction
-from django.db.models import prefetch_related_objects
-from django.http import Http404
+from django.db.models import Q, prefetch_related_objects
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import OpenApiResponse, PolymorphicProxySerializer, extend_schema
 from rest_framework import mixins, viewsets
@@ -53,10 +52,11 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.attendance import late_registers, services, uploads
 from apps.attendance import register as attendance_register
-from apps.attendance import services, uploads
 from apps.attendance.filters import (
     AttendanceCorrectionFilterSet,
+    LateRegisterFilterSet,
     LeaveRequestFilterSet,
     StaffAttendanceFilterSet,
     StudentAttendanceFilterSet,
@@ -64,6 +64,7 @@ from apps.attendance.filters import (
 from apps.attendance.models import (
     AttendanceCorrection,
     DayPart,
+    LateRegister,
     LeaveRequest,
     RequesterType,
     StaffAttendance,
@@ -79,6 +80,9 @@ from apps.attendance.serializers import (
     AttendanceSettingsUpdateSerializer,
     BulkMarkSerializer,
     CorrectionDecisionSerializer,
+    LateRegisterCreateSerializer,
+    LateRegisterDetailSerializer,
+    LateRegisterSerializer,
     LeaveDecisionSerializer,
     LeaveRequestSerializer,
     MyRegisterSerializer,
@@ -92,23 +96,22 @@ from apps.attendance.serializers import (
     StudentAttendanceSerializer,
 )
 from apps.attendance.services import STUDENT_ATTENDANCE_VIEW_KEY
-from apps.school_organization.models import AcademicSession, Department, Section
+from apps.school_organization.models import AcademicSession, Department
 from apps.timetable.models import Period
 from core.api.exceptions import DomainRuleViolation
 from core.api.permissions import RequiresModuleFeature
 from core.api.viewsets import ActionResponse, TenantScopedViewSetMixin
-from core.audit.services import record_audit
+from core.audit.services import record_audit, record_audits
 from core.files.serializers import AttachmentDownloadSerializer
 from core.idempotency.services import replay_or_execute
 from core.jobs.downloads import JobFileDownloadViewSet
-from core.rbac.models import RecordScope
 from core.rbac.permissions import (
     AnyOf,
     DenyRestrictedPrincipals,
     HasPermissionKey,
+    own_or_wider_scope,
     route_permission,
     scope_queryset,
-    scopes_for,
 )
 
 if TYPE_CHECKING:
@@ -131,7 +134,9 @@ STAFF_PERMISSIONS = [
 PORTAL_READABLE_PERMISSIONS = [IsAuthenticated, RequiresModuleFeature, HasPermissionKey]
 
 # The correction queue's two callers, requesters and approvers (ADR-0027).
-CORRECTION_READ = AnyOf("attendance.correction.create", "attendance.correction.approve")
+CORRECTION_CREATE = "attendance.correction.create"
+CORRECTION_APPROVE = "attendance.correction.approve"
+CORRECTION_READ = AnyOf(CORRECTION_CREATE, CORRECTION_APPROVE)
 
 
 def _resolve_session(
@@ -264,11 +269,12 @@ class StudentAttendanceViewSet(
         on_date = payload["attendance_date"]
         period = _period_or_404(payload.get("period_id"))
         session = _resolve_session(payload.get("academic_session"), on_date=on_date)
-        section, lessons = self._section_for_marking(
+        section, lessons = attendance_register.section_for_marking(
             payload["section"].pk,
             session=session,
             on_date=on_date,
             period=period,
+            user=request.user,
             refuse_assigned_with_422=True,
         )
 
@@ -318,8 +324,11 @@ class StudentAttendanceViewSet(
                     "`daily` or `period`; `meta.markable` is false when no row can be marked "
                     "that date, with `meta.unmarkable_reason` one of `future`, `holiday` "
                     "(named in `meta.holiday_name`), `non_working_day` or `session_closed`; "
-                    "`meta.is_locked` says only that the date is past the lock window, since "
-                    "the lock is per row (`record.is_locked`); `meta.academic_session_id` is "
+                    "`meta.is_locked` says the date is past the lock window: a saved row takes a "
+                    "correction, and unmarked rows go to `POST /late-registers`; "
+                    "`meta.late_register` is the request already waiting for this register "
+                    "(`id`, `requested_by`, `requested_by_name`, `created_at`) or null; "
+                    "`meta.academic_session_id` is "
                     "the session whose dates contain the date. A date no session contains is "
                     "a 422 on `academic_session_id` in either mode. `period_id` is required "
                     "in period mode, "
@@ -343,11 +352,12 @@ class StudentAttendanceViewSet(
         period = _period_or_404(query.validated_data.get("period_id"))
         session = _resolve_session(None, on_date=on_date)
 
-        section, lessons = self._section_for_marking(
+        section, lessons = attendance_register.section_for_marking(
             query.validated_data["section_id"],
             session=session,
             on_date=on_date,
             period=period,
+            user=request.user,
             refuse_assigned_with_422=False,
         )
         # The same gate `:bulk-mark` applies, so the screen never offers a register
@@ -364,7 +374,7 @@ class StudentAttendanceViewSet(
                 "data": RegisterEntrySerializer(entries, many=True).data,
                 "meta": {
                     **attendance_register.register_meta(
-                        section=section, session=session, on_date=on_date
+                        section=section, session=session, on_date=on_date, period=period
                     ),
                     "academic_session_id": str(session.pk),
                 },
@@ -403,56 +413,6 @@ class StudentAttendanceViewSet(
                 },
             }
         )
-
-    def _section_for_marking(
-        self,
-        pk,
-        *,
-        session: AcademicSession,
-        on_date: datetime.date,
-        period: Period | None,
-        refuse_assigned_with_422: bool,
-    ) -> tuple[Section, dict | None]:
-        """Resolve the section a register is read or marked for, if the caller may mark it.
-
-        Returns the section and, for a period register, the section's lessons that
-        date in the request's one resolved `session`: the marker check and the
-        service's gate both read them, so the timetable is read once and both read
-        the same session. A session that does not contain the date is refused
-        first (422 on `academic_session_id`).
-
-        One resolution for `register` and `:bulk-mark`, decided by
-        ``may_mark_register`` (which holds the campus line itself), so neither can
-        disagree with the other or with `my-registers` — a caller with a campus
-        role *and* an `assigned` role reaches every section either one grants.
-
-        Root cause of the assigned-scope 404 this replaces: the section resolved
-        through ``scope_queryset``, which returns `.none()` for `assigned` scope
-        when the model has no `filter_assigned_to_user` hook
-        (core/rbac/permissions.py:268-273), and `Section` has none — so a class
-        teacher holding only `assigned` roles could never mark.
-
-        A refused section is a 404, never a 403 (AGENTS.md invariant 2), with one
-        exception: `:bulk-mark` keeps its 422 on `section_id` for a caller holding
-        `assigned` scope on the marking key, for whom the refusal is "not your
-        register", not "not there".
-        """
-        user = self.request.user
-        section = get_object_or_404(Section.objects.alive(), pk=pk)
-        lessons = None
-        if period is not None:
-            services.assert_session_contains(session=session, on_date=on_date)
-            lessons = services.effective_lessons(
-                session=session, section_ids=[section.pk], on_date=on_date
-            )
-        if attendance_register.may_mark_register(
-            user=user, section=section, on_date=on_date, period=period, lessons=lessons
-        ):
-            return section, lessons
-        marking_scopes = scopes_for(user, STUDENT_ATTENDANCE_MARK)
-        if refuse_assigned_with_422 and RecordScope.ASSIGNED in marking_scopes:
-            raise DomainRuleViolation({"section_id": services.NOT_ASSIGNED_TO_SECTION})
-        raise Http404
 
 
 class AttendanceCorrectionViewSet(
@@ -607,6 +567,164 @@ class AttendanceCorrectionViewSet(
         )
         # Re-read with the target's relations; the service returns its locked bare row.
         decided = self.get_queryset().get(pk=decided.pk)
+        after = self.get_serializer(decided).data
+        record_audit(
+            request, "approve" if approve else "reject", decided, before=before, after=after
+        )
+        return ActionResponse.ok(after, message=message)
+
+
+class LateRegisterViewSet(
+    TenantScopedViewSetMixin,
+    mixins.ListModelMixin,
+    mixins.RetrieveModelMixin,
+    viewsets.GenericViewSet,
+):
+    """`late_registers`: a locked day's register, sent for approval and decided (ADR-0081)."""
+
+    permission_classes = STAFF_PERMISSIONS
+    queryset = LateRegister.objects
+    serializer_class = LateRegisterSerializer
+    filterset_class = LateRegisterFilterSet
+    ordering_fields = ["created_at", "status"]
+    scope_campus_field = "section__campus_id"
+    required_feature = FEATURE
+    required_permission = CORRECTION_CREATE
+    required_permission_map = {
+        "list": CORRECTION_READ,
+        "retrieve": CORRECTION_READ,
+        "create": CORRECTION_CREATE,
+        "cancel": CORRECTION_CREATE,
+        "approve": CORRECTION_APPROVE,
+        "reject": CORRECTION_APPROVE,
+    }
+    http_method_names = ["get", "post", "head", "options"]
+
+    def get_queryset(self):
+        """The caller's own, plus those their approve key reaches.
+
+        Not `CORRECTION_READ`'s scope: HR holds the create key for staff corrections, often
+        over the whole school, and must not read whole class registers through it.
+        """
+        user = self.request.user
+        rows = LateRegister.objects.alive().select_related("section__school_class", "period")
+        own = Q(requested_by=user.pk)
+        if self.action == "cancel":
+            return rows.filter(own)
+        if self.action in ("approve", "reject"):
+            return scope_queryset(rows, user, permission=CORRECTION_APPROVE, **self.scope_kwargs())
+        return own_or_wider_scope(
+            rows, user, own=own, wider=CORRECTION_APPROVE, **self.scope_kwargs()
+        )
+
+    def get_serializer_class(self):
+        return LateRegisterDetailSerializer if self.action == "retrieve" else LateRegisterSerializer
+
+    @extend_schema(
+        summary="Send a locked day's register for approval",
+        request=LateRegisterCreateSerializer,
+        responses={
+            201: LateRegisterSerializer,
+            409: OpenApiResponse(
+                description="Already waiting for approval, or a named student is already marked."
+            ),
+            422: OpenApiResponse(
+                description="The day is still open, or a row cannot be marked (`meta.rows`)."
+            ),
+        },
+    )
+    def create(self, request: Request) -> Response:
+        """`POST /late-registers`: saves no marks. `Idempotency-Key` answers a resend."""
+        serializer = LateRegisterCreateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        payload = serializer.validated_data
+        on_date = payload["attendance_date"]
+        period = _period_or_404(payload.get("period_id"))
+        session_id = payload.get("academic_session_id")
+        session = _resolve_session(
+            get_object_or_404(AcademicSession.objects.alive(), pk=session_id)
+            if session_id
+            else None,
+            on_date=on_date,
+        )
+        section, lessons = attendance_register.section_for_marking(
+            payload["section_id"],
+            user=request.user,
+            session=session,
+            on_date=on_date,
+            period=period,
+            refuse_assigned_with_422=True,
+        )
+
+        def execute() -> Response:
+            sent = late_registers.request_late_register(
+                section=section,
+                session=session,
+                on_date=on_date,
+                period=period,
+                entries=payload["entries"],
+                reason=payload["reason"],
+                actor_id=request.user.pk,
+                lessons=lessons,
+            )
+            body = self.get_serializer(sent).data
+            record_audit(request, "create", sent, after=body)
+            return ActionResponse.ok(body, message="Register sent for approval.", status=201)
+
+        return replay_or_execute(
+            tenant_id=request.tenant.pk,
+            key=request.headers.get("Idempotency-Key"),
+            endpoint="late-registers",
+            request_data=request.data,
+            execute=execute,
+        )
+
+    @extend_schema(
+        summary="Approve a late register and save its marks",
+        request=CorrectionDecisionSerializer,
+        responses={200: LateRegisterSerializer},
+    )
+    def approve(self, request: Request, pk) -> Response:
+        return self._decide(request, pk, approve=True, message="Register saved.")
+
+    @extend_schema(
+        summary="Reject a late register",
+        request=CorrectionDecisionSerializer,
+        responses={200: LateRegisterSerializer},
+    )
+    def reject(self, request: Request, pk) -> Response:
+        return self._decide(request, pk, approve=False, message="Register rejected.")
+
+    @extend_schema(
+        summary="Withdraw a late register you sent",
+        request=None,
+        responses={200: LateRegisterSerializer},
+    )
+    def cancel(self, request: Request, pk) -> Response:
+        late_register = get_object_or_404(self.get_queryset(), pk=pk)
+        before = self.get_serializer(late_register).data
+        cancelled = late_registers.cancel_late_register(
+            late_register=late_register, actor_id=request.user.pk
+        )
+        after = self.get_serializer(cancelled).data
+        record_audit(request, "cancel", cancelled, before=before, after=after)
+        return ActionResponse.ok(after, message="Request withdrawn.")
+
+    def _decide(self, request: Request, pk, *, approve: bool, message: str) -> Response:
+        late_register = get_object_or_404(self.get_queryset(), pk=pk)
+        body = CorrectionDecisionSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        before = self.get_serializer(late_register).data
+        decided, rows = late_registers.decide_late_register(
+            late_register=late_register,
+            approve=approve,
+            reviewer_id=request.user.pk,
+            note=body.validated_data.get("review_note"),
+        )
+        if rows:
+            source = {"late_register": str(decided.pk)}
+            changes = [(row, {**source, "status": row.status}) for row in rows]
+            record_audits(request, "mark", changes)
         after = self.get_serializer(decided).data
         record_audit(
             request, "approve" if approve else "reject", decided, before=before, after=after

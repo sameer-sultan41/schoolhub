@@ -1,8 +1,8 @@
 """The registers: who marks a section on a date, its roster, the caller's own, and the staff's.
 
 **One predicate, ``may_mark_register``**, answers "may this user mark this
-section's register for this date (and period)". The register read, `my-registers`
-and `:bulk-mark` all ask it, so the screen a teacher is shown and the submission
+section's register for this date (and period)". The register read, `my-registers`,
+`:bulk-mark` and a late register all ask it, so the screen a teacher is shown and the submission
 the server accepts cannot disagree about who marks.
 
 Period mode (ADR-0028) widens §11's markers: the teacher who holds the
@@ -20,10 +20,14 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from django.db.models import Count, Exists, OuterRef, Q
+from django.http import Http404
+from django.shortcuts import get_object_or_404
 
 from apps.attendance import services
 from apps.attendance.models import (
     AttendanceStatus,
+    CorrectionStatus,
+    LateRegister,
     LeaveRequest,
     LeaveStatus,
     RequesterType,
@@ -38,7 +42,9 @@ from apps.staff_management.models import EmploymentStatus, Staff
 from apps.staff_management.services import STAFF_SCOPE
 from apps.student_management.models import EnrollmentStatus, StudentEnrollment
 from apps.timetable.slots.services import lesson_keys, teacher_slots_for
+from core.api.exceptions import DomainRuleViolation
 from core.rbac.models import RecordScope
+from core.rbac.names import user_names
 from core.rbac.permissions import AnyOf, scope_queryset, scopes_for
 from core.tenancy.features import is_feature_enabled
 
@@ -109,6 +115,53 @@ def may_mark_register(
     return lesson is not None and lesson.teacher_id in staff_ids
 
 
+def section_for_marking(
+    pk,
+    *,
+    user,
+    session: AcademicSession,
+    on_date: datetime.date,
+    period: Period | None,
+    refuse_assigned_with_422: bool,
+) -> tuple[Section, dict | None]:
+    """Resolve the section a register is read or marked for, if the caller may mark it.
+
+    Returns the section and, for a period register, the section's lessons that
+    date in the request's one resolved `session`: the marker check and the
+    service's gate both read them, so the timetable is read once and both read
+    the same session. A session that does not contain the date is refused
+    first (422 on `academic_session_id`).
+
+    One resolution for `register`, `:bulk-mark` and a late register, decided by
+    ``may_mark_register`` (which holds the campus line itself), so neither can
+    disagree with the other or with `my-registers` — a caller with a campus
+    role *and* an `assigned` role reaches every section either one grants.
+
+    The section is not resolved through ``scope_queryset``: `Section` has no
+    `filter_assigned_to_user`, so an `assigned` class teacher would reach none.
+
+    A refused section is a 404, never a 403 (AGENTS.md invariant 2), with one
+    exception: a submission keeps its 422 on `section_id` for a caller holding
+    `assigned` scope on the marking key, for whom the refusal is "not your
+    register", not "not there".
+    """
+    section = get_object_or_404(Section.objects.alive(), pk=pk)
+    lessons = None
+    if period is not None:
+        services.assert_session_contains(session=session, on_date=on_date)
+        lessons = services.effective_lessons(
+            session=session, section_ids=[section.pk], on_date=on_date
+        )
+    if may_mark_register(
+        user=user, section=section, on_date=on_date, period=period, lessons=lessons
+    ):
+        return section, lessons
+    marking_scopes = scopes_for(user, STUDENT_ATTENDANCE_MARK)
+    if refuse_assigned_with_422 and RecordScope.ASSIGNED in marking_scopes:
+        raise DomainRuleViolation({"section_id": services.NOT_ASSIGNED_TO_SECTION})
+    raise Http404
+
+
 def _scope_grant(scopes: dict, section: Section) -> bool | None:
     """True or False when record scope alone decides; None when the assignment rules do."""
     if RecordScope.ALL in scopes:
@@ -164,13 +217,45 @@ def register_for(
     ]
 
 
-def register_meta(*, section: Section, session: AcademicSession, on_date: datetime.date) -> dict:
+def waiting_late_register(
+    *, section: Section, on_date: datetime.date, period: Period | None
+) -> dict | None:
+    """The register's pending approval request, as the screen shows it, or None."""
+    waiting = (
+        LateRegister.objects.alive()
+        .filter(
+            section=section,
+            attendance_date=on_date,
+            period=period,
+            status=CorrectionStatus.PENDING,
+        )
+        .first()
+    )
+    if waiting is None:
+        return None
+    return {
+        "id": str(waiting.pk),
+        "requested_by": str(waiting.requested_by),
+        "requested_by_name": user_names({waiting.requested_by}).get(waiting.requested_by),
+        "created_at": waiting.created_at.isoformat(),
+    }
+
+
+def register_meta(
+    *,
+    section: Section,
+    session: AcademicSession,
+    on_date: datetime.date,
+    period: Period | None = None,
+) -> dict:
     """`meta` for the register: the mode, the lock, and why it is read-only if it is.
 
     `markable` is about the *date* only: false where `assert_markable_date` or a
     closed session would refuse every row, so the screen renders read-only
-    rather than failing on submit. The lock is per row (`record.is_locked`);
-    `is_locked` here says only that the date is past the window.
+    rather than failing on submit. `is_locked` says the
+    date is past the lock window: a saved row then takes a correction, and the
+    unmarked rows are sent for approval. `late_register` is the request already
+    waiting, if there is one.
     """
     issue = services.unmarkable_date_issue(on_date=on_date, campus_id=section.campus_id)
     closed = services.UNMARKABLE_SESSION_CLOSED if session.status in LOCKED_SESSION_STATES else None
@@ -181,6 +266,7 @@ def register_meta(*, section: Section, session: AcademicSession, on_date: dateti
         "markable": reason is None,
         "unmarkable_reason": reason,
         "holiday_name": issue.holiday_name if issue is not None else None,
+        "late_register": waiting_late_register(section=section, on_date=on_date, period=period),
     }
 
 

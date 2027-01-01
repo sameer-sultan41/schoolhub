@@ -217,7 +217,7 @@ class ConcurrentFirstInsertTests(MarkingTestBase):
         Simulated by failing the first `bulk_create` the way the database would,
         which is the only way to exercise the retry deterministically.
         """
-        real_lookup = services._lock_existing_rows
+        real_lookup = services.lock_existing_rows
         lookups = {"n": 0}
 
         def blind_first(**kwargs):
@@ -239,7 +239,7 @@ class ConcurrentFirstInsertTests(MarkingTestBase):
             # The row the "other" submission already committed.
             self.mark(status_value=AttendanceStatus.PRESENT)
 
-            with mock.patch.object(services, "_lock_existing_rows", side_effect=blind_first):
+            with mock.patch.object(services, "lock_existing_rows", side_effect=blind_first):
                 result = self.mark(status_value=AttendanceStatus.ABSENT)
 
             self.assertEqual(lookups["n"], 2, "the retry must re-read after the collision")

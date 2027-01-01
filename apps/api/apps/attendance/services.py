@@ -102,6 +102,10 @@ UNMARKABLE_HOLIDAY = "holiday"
 UNMARKABLE_NON_WORKING_DAY = "non_working_day"
 UNMARKABLE_SESSION_CLOSED = "session_closed"
 
+# The 409 for a day past the lock window: a second person approves it (ADR-0081).
+REGISTER_NEEDS_APPROVAL = (
+    "This day is locked. Send the register for approval, or request a correction to a saved record."
+)
 # The 422 on `section_id` for a marker who holds `assigned` scope but not this register.
 NOT_ASSIGNED_TO_SECTION = "You are not assigned to mark this section."
 
@@ -503,7 +507,7 @@ def late_minutes_for(
 # The fields a register submission writes. Named once because they were written
 # out three times — constructor kwargs, attribute assignments, and the
 # `bulk_update` field list — with nothing keeping the three in step. `section`
-# and `academic_session` are in the list deliberately: see `_apply_register`.
+# and `academic_session` are in the list deliberately: see `apply_register`.
 REGISTER_WRITE_FIELDS = (
     "section",
     "academic_session",
@@ -517,7 +521,7 @@ REGISTER_WRITE_FIELDS = (
 )
 
 
-def _lock_existing_rows(
+def lock_existing_rows(
     *, student_ids: set[uuid.UUID], on_date: datetime.date, period: Period | None
 ) -> dict[uuid.UUID, StudentAttendance]:
     """The rows this submission will update, locked for the transaction.
@@ -534,7 +538,7 @@ def _lock_existing_rows(
     }
 
 
-def _apply_register(
+def apply_register(
     *,
     entries: list[dict],
     existing: dict[uuid.UUID, StudentAttendance],
@@ -601,43 +605,16 @@ def _apply_register(
     return created, updated, transitioned
 
 
-@transaction.atomic
-def bulk_mark_student_attendance(
+def assert_register_entries(
     *,
     section: Section,
     session: AcademicSession,
     on_date: datetime.date,
     period: Period | None,
     entries: list[dict],
-    actor_id: uuid.UUID,
     lessons: dict[tuple[uuid.UUID, uuid.UUID], LessonCell] | None = None,
-) -> dict:
-    """§16's ``POST /student-attendance:bulk-mark`` — one section, one date.
-
-    **Upsert, not insert.** §6 requires the submission to be idempotent per
-    (student, date, period) because a teacher's phone retries. A ``bulk_create``
-    would hit ``student_attendance_one_per_day`` on the second attempt and fail
-    the whole register.
-
-    **Partial success is real, and reported rather than hidden.** One student
-    transferred out this morning must not cost the teacher the other thirty-nine
-    marks, so unknown or unenrolled students come back in ``error.meta.rows``
-    while nothing commits — the structured-meta path ``core.api.exceptions``
-    already carries, and which ``tests/test_api_contract.py`` reserved naming
-    this exact case. Nothing commits because the whole call is atomic: a teacher
-    who resubmits after fixing one row must not double-apply the other thirty-nine
-    — which the upsert makes safe anyway, but a half-applied register is a state
-    no one asked for.
-
-    ``select_for_update`` on the rows that already exist: two devices submitting
-    the same register within milliseconds both read "no row" otherwise, and the
-    partial unique index turns the loser into a 500 rather than an update.
-
-    **One mode at a time** (ADR-0028): a `period` only in period mode, and there
-    only for a lesson the section had that date. The importer and approved-leave
-    auto-marking stay mode-agnostic and keep writing daily rows. `lessons` passes
-    through to ``assert_register_period``.
-    """
+) -> set[uuid.UUID]:
+    """Every check a submission must pass before its saved rows are read; returns its students."""
     assert_session_writable(session)
     assert_markable_date(on_date=on_date, campus_id=section.campus_id)
     assert_register_period(
@@ -681,38 +658,34 @@ def bulk_mark_student_attendance(
             {"entries": "Some rows could not be marked; the register was not saved."},
             meta={"rows": problems},
         )
+    return seen
 
-    existing = _lock_existing_rows(student_ids=seen, on_date=on_date, period=period)
 
-    # Every existing row is on `on_date`, so one check covers them all.
-    past_window = is_locked(on_date)
-    if any(row.is_locked or past_window for row in existing.values()):
-        raise Conflict(
-            "Some of these records are locked and must be changed through a correction request.",
-        )
+def assert_not_on_leave(
+    *,
+    entries: list[dict],
+    existing: dict[uuid.UUID, StudentAttendance],
+    period: Period | None,
+    on_date: datetime.date,
+) -> None:
+    """Refuse a mark over an approved-leave day, naming each student.
 
-    # The guard in the *other* direction. `apply_approved_leave` already refuses
-    # to overwrite a date a teacher has marked; without this, marking silently
-    # overwrote an approved-leave day — leaving `leave_request` pointing at a
-    # request whose dates the row no longer reflects, so the leave module had a
-    # row it believed it owned and would withdraw on cancellation, showing a
-    # status nobody had asked it to hold.
-    #
-    # Refused rather than reconciled: the two possible reconciliations are
-    # "clear the link" (which loses the fact that leave was approved) and
-    # "cancel the leave" (which is a decision, not a side effect of taking a
-    # register). Naming the request lets the teacher do the second deliberately.
-    #
-    # In a period register the leave is the *daily* row approved leave writes, so
-    # the server, not the screen, keeps an on-leave student out of every period
-    # that day — and out of the absence alert a period mark would send.
+    Overwriting one would leave `leave_request` pointing at a request the row no longer
+    reflects, and the leave module would withdraw it on cancellation. Clearing the link
+    loses the approval, and cancelling the leave is a decision, so neither happens here.
+
+    In a period register the leave is the *daily* row approved leave writes, so the
+    student is kept out of every period that day.
+    """
     on_leave_ids = {
         student_id
         for student_id, row in existing.items()
         if row.status == AttendanceStatus.ON_LEAVE
     }
     if period is not None:
-        on_leave_ids |= _daily_leave_student_ids(student_ids=seen, on_date=on_date)
+        on_leave_ids |= _daily_leave_student_ids(
+            student_ids={entry["student_id"] for entry in entries}, on_date=on_date
+        )
     on_leave = [
         {"student_id": str(entry["student_id"]), "issue": ON_APPROVED_LEAVE}
         for entry in entries
@@ -724,7 +697,68 @@ def bulk_mark_student_attendance(
             meta={"rows": on_leave},
         )
 
-    created, updated, transitioned = _apply_register(
+
+@transaction.atomic
+def bulk_mark_student_attendance(
+    *,
+    section: Section,
+    session: AcademicSession,
+    on_date: datetime.date,
+    period: Period | None,
+    entries: list[dict],
+    actor_id: uuid.UUID,
+    lessons: dict[tuple[uuid.UUID, uuid.UUID], LessonCell] | None = None,
+) -> dict:
+    """§16's ``POST /student-attendance:bulk-mark`` — one section, one date.
+
+    **Upsert, not insert.** §6 requires the submission to be idempotent per
+    (student, date, period) because a teacher's phone retries. A ``bulk_create``
+    would hit ``student_attendance_one_per_day`` on the second attempt and fail
+    the whole register.
+
+    **Partial success is real, and reported rather than hidden.** One student
+    transferred out this morning must not cost the teacher the other thirty-nine
+    marks, so unknown or unenrolled students come back in ``error.meta.rows``
+    while nothing commits — the structured-meta path ``core.api.exceptions``
+    already carries, and which ``tests/test_api_contract.py`` reserved naming
+    this exact case. Nothing commits because the whole call is atomic: a teacher
+    who resubmits after fixing one row must not double-apply the other thirty-nine
+    — which the upsert makes safe anyway, but a half-applied register is a state
+    no one asked for.
+
+    ``select_for_update`` on the rows that already exist: two devices submitting
+    the same register within milliseconds both read "no row" otherwise, and the
+    partial unique index turns the loser into a 500 rather than an update.
+
+    **One mode at a time** (ADR-0028): a `period` only in period mode, and there
+    only for a lesson the section had that date. The importer and approved-leave
+    auto-marking stay mode-agnostic and keep writing daily rows. `lessons` passes
+    through to ``assert_register_period``.
+
+    **Only while the day is open.** Past the lock window it goes through
+    ``late_registers`` instead, whoever asks and whether or not a row exists.
+    """
+    seen = assert_register_entries(
+        section=section,
+        session=session,
+        on_date=on_date,
+        period=period,
+        entries=entries,
+        lessons=lessons,
+    )
+    if is_locked(on_date):
+        raise Conflict(REGISTER_NEEDS_APPROVAL)
+
+    existing = lock_existing_rows(student_ids=seen, on_date=on_date, period=period)
+
+    # An imported row is written locked, even for a day that is still open.
+    if any(row.is_locked for row in existing.values()):
+        raise Conflict(
+            "Some of these records are locked and must be changed through a correction request.",
+        )
+    assert_not_on_leave(entries=entries, existing=existing, period=period, on_date=on_date)
+
+    created, updated, transitioned = apply_register(
         entries=entries,
         existing=existing,
         section=section,
@@ -748,8 +782,8 @@ def bulk_mark_student_attendance(
         # retry — which is the case a teacher's phone on flaky Wi-Fi actually
         # produces. One retry, not a loop: the second pass locks the rows that
         # now exist, so there is no third outcome to wait for.
-        existing = _lock_existing_rows(student_ids=seen, on_date=on_date, period=period)
-        created, updated, transitioned = _apply_register(
+        existing = lock_existing_rows(student_ids=seen, on_date=on_date, period=period)
+        created, updated, transitioned = apply_register(
             entries=entries,
             existing=existing,
             section=section,
@@ -770,18 +804,12 @@ def bulk_mark_student_attendance(
     # requires retries, so the module's own idempotency promise was what made it
     # a repeat-notification bug rather than a rare one. `transitioned` holds the
     # rows whose status actually changed, so a resubmitted register with the same
-    # marks queues nothing. A register backfilled for a date past the lock window
-    # writes its rows but alerts no one: a guardian must not hear of a weeks-old
-    # absence as news.
-    alerts = (
-        []
-        if past_window
-        else _with_reachable_guardian(
-            _first_alerts_of_the_day(
-                [row for row in transitioned if row.status in ALERT_STATUSES],
-                on_date=on_date,
-                written=rows,
-            )
+    # marks queues nothing.
+    alerts = _with_reachable_guardian(
+        _first_alerts_of_the_day(
+            [row for row in transitioned if row.status in ALERT_STATUSES],
+            on_date=on_date,
+            written=rows,
         )
     )
     if alerts:

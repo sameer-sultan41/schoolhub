@@ -403,6 +403,8 @@ E2E_PRINCIPAL_PERMISSIONS = [
 E2E_CLASS_TEACHER_PERMISSIONS = [
     "attendance.student-attendance.view",
     "attendance.student-attendance.mark",
+    # Sends a locked day's register for approval; the school admin above approves.
+    "attendance.correction.create",
     # §7.2's level-1 approver. A different identity from the requester, the seeded
     # guardian below: §11 forbids deciding your own request.
     "attendance.leave-request.view",

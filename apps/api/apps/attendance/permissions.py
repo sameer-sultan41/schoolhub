@@ -44,7 +44,8 @@ ALL_STAFF = (
     "it_admin",
 )
 
-MARKERS = ("teacher", "class_teacher")
+# `school_admin` takes the register when a teacher is away.
+MARKERS = ("teacher", "class_teacher", "school_admin")
 # §9 names this role explicitly — "granted to `it_admin` during migration" —
 # and it is deliberately *not* the marking roles: a teacher marks today, an
 # IT admin migrates a previous system's history once.
@@ -61,7 +62,7 @@ STUDENT_ATTENDANCE_VIEWERS = (
 )
 STAFF_ATTENDANCE_VIEWERS = (*ALL_STAFF,)
 STAFF_ATTENDANCE_MARKERS = ("hr_staff", "school_admin")
-CORRECTION_REQUESTERS = ("teacher", "class_teacher", "hr_staff")
+CORRECTION_REQUESTERS = ("teacher", "class_teacher", "hr_staff", "school_admin")
 LEAVE_REQUESTERS = ("student", "guardian")
 LEAVE_APPROVERS = ("class_teacher", "vice_principal", "principal")
 LEAVE_VIEWERS = ("class_teacher", "principal", "vice_principal", "school_admin")
@@ -103,12 +104,12 @@ registry.register(
 
 registry.register(
     "attendance.correction.create",
-    "Request a correction to a locked attendance record.",
+    "Request a correction to a locked attendance record, or send a late register.",
     CORRECTION_REQUESTERS,
 )
 registry.register(
     "attendance.correction.approve",
-    "Approve or reject correction requests (never one's own — §11).",
+    "Approve or reject corrections and late registers (never one's own — §11).",
     LEADERSHIP,
 )
 

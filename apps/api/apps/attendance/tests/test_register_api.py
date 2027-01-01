@@ -462,8 +462,8 @@ class RegisterMetaTests(RegisterTestCase):
 
         self.assertEqual(self.meta()["unmarkable_reason"], "non_working_day")
 
-    def test_a_date_past_the_lock_window_stays_markable_because_the_lock_is_per_row(self) -> None:
-        """A first mark of a past working day is accepted; only existing rows lock."""
+    def test_a_date_past_the_lock_window_stays_markable_through_approval(self) -> None:
+        """The marks go to `/late-registers`, so the register still offers its unmarked rows."""
         meta = self.meta(MARKING_DATE - datetime.timedelta(days=1))
 
         self.assertTrue(meta["is_locked"])

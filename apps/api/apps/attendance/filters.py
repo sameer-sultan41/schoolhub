@@ -18,6 +18,7 @@ import django_filters
 
 from apps.attendance.models import (
     AttendanceCorrection,
+    LateRegister,
     LeaveRequest,
     StaffAttendance,
     StudentAttendance,
@@ -66,6 +67,20 @@ class AttendanceCorrectionFilterSet(django_filters.FilterSet):
             return queryset.none()
         own = AttendanceCorrection.filter_requested_by(queryset, user)
         return own if value else queryset.exclude(requested_by=user.pk)
+
+
+class LateRegisterFilterSet(django_filters.FilterSet):
+    """A late register's status, and `mine=true` for the ones the caller sent."""
+
+    mine = django_filters.BooleanFilter(method="filter_mine")
+
+    class Meta:
+        model = LateRegister
+        fields = {"status": ["exact"]}
+
+    def filter_mine(self, queryset, name: str, value: bool):
+        own = LateRegister.filter_owned_by_user(queryset, self.request.user)
+        return own if value else queryset.exclude(requested_by=self.request.user.pk)
 
 
 class LeaveRequestFilterSet(django_filters.FilterSet):

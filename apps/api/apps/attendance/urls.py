@@ -19,6 +19,7 @@ from apps.attendance.views import (
     AttendanceReportDownloadViewSet,
     AttendanceReportView,
     AttendanceSettingsView,
+    LateRegisterViewSet,
     LeaveRequestViewSet,
     StaffAttendanceViewSet,
     StudentAttendanceViewSet,
@@ -29,6 +30,7 @@ router.register("student-attendance", StudentAttendanceViewSet, basename="studen
 router.register(
     "attendance-corrections", AttendanceCorrectionViewSet, basename="attendance-corrections"
 )
+router.register("late-registers", LateRegisterViewSet, basename="late-registers")
 router.register("leave-requests", LeaveRequestViewSet, basename="leave-requests")
 router.register("staff-attendance", StaffAttendanceViewSet, basename="staff-attendance")
 
@@ -91,6 +93,21 @@ urlpatterns = [
         "attendance-corrections/<uuid:pk>:reject",
         AttendanceCorrectionViewSet.as_view({"post": "reject"}),
         name="attendance-corrections-reject",
+    ),
+    path(
+        "late-registers/<uuid:pk>:approve",
+        LateRegisterViewSet.as_view({"post": "approve"}),
+        name="late-registers-approve",
+    ),
+    path(
+        "late-registers/<uuid:pk>:reject",
+        LateRegisterViewSet.as_view({"post": "reject"}),
+        name="late-registers-reject",
+    ),
+    path(
+        "late-registers/<uuid:pk>:cancel",
+        LateRegisterViewSet.as_view({"post": "cancel"}),
+        name="late-registers-cancel",
     ),
     path(
         "leave-requests/<uuid:pk>:approve",
