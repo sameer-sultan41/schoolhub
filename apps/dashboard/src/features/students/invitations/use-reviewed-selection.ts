@@ -87,11 +87,13 @@ export function useReviewedSelection() {
           const ticked = current.reviewed[id];
           return ticked === undefined || ticked.version === version;
         });
+        const kept = new Set(unchanged.map(({ id }) => id));
         return {
           ...current,
           reviewed: Object.fromEntries(unchanged.map((item) => [item.id, toReviewed(item)])),
           revision: current.revision + 1,
-          leftOut: items.length - unchanged.length,
+          // One who can no longer be invited is not among the items at all.
+          leftOut: Object.keys(current.reviewed).filter((id) => !kept.has(id)).length,
         };
       });
     },

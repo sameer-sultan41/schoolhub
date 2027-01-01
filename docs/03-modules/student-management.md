@@ -428,7 +428,7 @@ is `e2e/tests/dashboard/account-invitations.spec.ts`; what was left out is in `d
 **Bulk portal invitations (as shipped).** `/students/invitations`
 ([ADR-0073](../decisions/0073-bulk-portal-invitations.md)) lists every guardian in one of six tabs:
 ready to invite, to send again, needs a fix, invited, active, access ended. Holders of
-`students.portal-account.invite` reach it from the **Parent invitations** button on `/students`, or
+`students.portal-account.invite` and `students.guardian.view` reach it from the **Parent invitations** button on `/students`, or
 from a finished student import.
 
 - **Nothing is sent without a person choosing it.** Only guardians who can be invited have a
