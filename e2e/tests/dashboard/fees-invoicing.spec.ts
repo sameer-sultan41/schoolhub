@@ -10,6 +10,7 @@ import {
 import { isApiCall } from "@/lib/request-matchers";
 import {
   buildAcademicSession,
+  buildFeeDiscount,
   buildFeeFine,
   buildFeeHead,
   buildFeeInvoice,
@@ -302,6 +303,7 @@ test.describe("finance staff", () => {
 // --- grants: discounts, scholarships and fines
 
 const REVOKE_BUTTON = /^Revoke /;
+const DISCOUNT_APPROVE_PATH = /\/discounts\/[^/]+:approve$/;
 const REVOKE_PATH = /\/discounts\/[^/]+:revoke$/;
 const WAIVE_PATH = /\/fines\/[^/]+:waive$/;
 const SCHOLARSHIP_PATH = /\/scholarships\/[^/]+$/;
@@ -334,7 +336,13 @@ function stubGrantsApi(
     schoolOrganizationModule({ academicSessions: [session], classes: [grade1] }),
     feesSetupModule({ accounts: [income], heads: [head, fineHead], structures: [structure] }),
     studentsModule({ students: [student] }),
-    feesGrantsModule({ discounts, scholarships, fines, students: [ayesha] }),
+    feesGrantsModule({
+      discounts,
+      scholarships,
+      fines,
+      students: [ayesha],
+      userId: grantsAccountant.id,
+    }),
   );
   return { discounts, scholarships, fines };
 }
@@ -342,8 +350,7 @@ function stubGrantsApi(
 test.describe("the accountant on Grants", () => {
   test.use({ authUser: grantsAccountant });
 
-  test("grants a discount to a student, then revokes it with a reason", async ({
-    page,
+  test("adds a discount that waits for someone else to approve it", async ({
     mockApi,
     feeGrantsPage,
     signedIn: _signedIn,
@@ -352,8 +359,8 @@ test.describe("the accountant on Grants", () => {
     await feeGrantsPage.goto();
     await expect(feeGrantsPage.table("Discounts")).toBeVisible();
 
-    await feeGrantsPage.button("Grant discount").click();
-    const dialog = feeGrantsPage.dialog("Grant a discount");
+    await feeGrantsPage.button("Add discount").click();
+    const dialog = feeGrantsPage.dialog("Add a discount");
     await feeGrantsPage.pickStudent(dialog, "Ayesha", "Ayesha Khan");
     await dialog.getByRole("combobox", { name: "Session", exact: true }).click();
     await feeGrantsPage.option("2026-27").click();
@@ -370,8 +377,84 @@ test.describe("the accountant on Grants", () => {
     const granted = feeGrantsPage.row("Discounts", "Sibling discount");
     await expect(granted).toContainText("10%");
     await expect(granted).toContainText("Ayesha Khan");
-    await expect(granted).toContainText("Active");
+    await expect(granted).toContainText("Pending");
+    await expect(granted).toContainText("Someone else must approve this");
+    await expect(granted.getByRole("button")).toHaveCount(0);
     expect(discounts).toHaveLength(1);
+  });
+
+  test("approves one discount and rejects another that a colleague added", async ({
+    page,
+    mockApi,
+    feeGrantsPage,
+    signedIn: _signedIn,
+  }) => {
+    const waiting = (name: string) =>
+      buildFeeDiscount({
+        student: ayesha.id,
+        academic_session: session.id,
+        name,
+        status: "pending",
+        approved_by: null,
+        reason: "Second child enrolled",
+      });
+    const { discounts } = stubGrantsApi(mockApi, {
+      discounts: [waiting("Sibling discount"), waiting("Staff discount")],
+    });
+    await feeGrantsPage.goto();
+
+    const first = feeGrantsPage.row("Discounts", "Sibling discount");
+    await first.getByRole("button", { name: "Approve Sibling discount" }).click();
+    const approve = feeGrantsPage.approveDialog("Sibling discount");
+    await expect(approve).toContainText("Second child enrolled");
+    const approved = page.waitForRequest((r) => isApiCall(r, "POST", DISCOUNT_APPROVE_PATH));
+    await approve.getByRole("button", { name: "Approve", exact: true }).click();
+    expect((await approved).postDataJSON()).toEqual({ updated_at: discounts[0]?.updated_at });
+    await expect(first).toContainText("Active");
+
+    const second = feeGrantsPage.row("Discounts", "Staff discount");
+    await second.getByRole("button", { name: "Reject Staff discount" }).click();
+    const reject = feeGrantsPage.dialog("Reject Staff discount");
+    await reject.getByLabel("Reason", { exact: true }).fill("Not on the staff list");
+    await reject.getByRole("button", { name: "Reject", exact: true }).click();
+    await expect(second).toContainText("Rejected");
+    await expect(second.getByRole("button")).toHaveCount(0);
+  });
+
+  test("is refused approving a discount that changed after the page loaded", async ({
+    mockApi,
+    feeGrantsPage,
+    signedIn: _signedIn,
+  }) => {
+    const { discounts } = stubGrantsApi(mockApi, {
+      discounts: [buildFeeDiscount({ student: ayesha.id, status: "pending", approved_by: null })],
+    });
+    await feeGrantsPage.goto();
+    const row = feeGrantsPage.row("Discounts", "Sibling discount");
+    await expect(row).toContainText("10%");
+
+    const [discount] = discounts;
+    if (!discount) throw new Error("the seeded discount is missing");
+    Object.assign(discount, { value: "50.00", updated_at: "2026-10-02T00:00:00Z" });
+    await row.getByRole("button", { name: "Approve Sibling discount" }).click();
+    const dialog = feeGrantsPage.approveDialog("Sibling discount");
+    await dialog.getByRole("button", { name: "Approve", exact: true }).click();
+
+    await expect(dialog.getByRole("alert")).toBeVisible();
+    await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+    await expect(row).toContainText("50%");
+    await expect(row).toContainText("Pending");
+  });
+
+  test("revokes an active discount with a reason", async ({
+    page,
+    mockApi,
+    feeGrantsPage,
+    signedIn: _signedIn,
+  }) => {
+    stubGrantsApi(mockApi, { discounts: [buildFeeDiscount({ student: ayesha.id })] });
+    await feeGrantsPage.goto();
+    const granted = feeGrantsPage.row("Discounts", "Sibling discount");
 
     // Revoke needs a reason; the row reloads as revoked and offers no second Revoke.
     await granted.getByRole("button", { name: REVOKE_BUTTON }).click();

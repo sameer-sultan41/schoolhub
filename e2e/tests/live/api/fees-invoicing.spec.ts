@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { ApiClient } from "@schoolhub/api-client";
 import { expect, test } from "@/fixtures";
-import { accountantSession, refusal } from "@/lib/live-fees";
+import { accountantApproverSession, accountantSession, refusal } from "@/lib/live-fees";
 import { activeStructure, enrolledStudentScope, generate } from "@/lib/live-fees-scope";
 import { awaitJobResult, LIVE_JOB_TIMEOUT_MS } from "@/lib/live-jobs";
 
@@ -17,12 +17,13 @@ import { awaitJobResult, LIVE_JOB_TIMEOUT_MS } from "@/lib/live-jobs";
  * billed, the cancel refusals the dashboard shows inline, and RLS.
  *
  * Grants (PR B2) share the lane: the scholarship lifecycle's server-enforced transition table (an
- * illegal move is a 422 under `status`), `:revoke` and `:waive`, and RLS on all three registers.
+ * illegal move is a 422 under `status`), the second person both grants need (ADR-0080, decided by
+ * the seeded second accountant), `:revoke` and `:waive`, and RLS on all three registers.
  *
  * Endpoints covered: `POST /fee-structures`, `POST /fee-schedules`, `POST /fee-structures/{id}:activate`,
  * `POST /fee-invoices:generate`, `GET /jobs/{id}`, `GET /fee-invoices`, `GET /fee-invoices/{id}`,
  * `POST /fee-invoices/{id}:cancel`, `POST /fee-heads`, `POST /discounts`, `GET /discounts/{id}`,
- * `POST /discounts/{id}:revoke`, `POST /scholarships`, `PATCH /scholarships/{id}`, `POST /fines`,
+ * `POST /discounts/{id}:approve|:reject|:revoke`, `POST /scholarships/{id}:approve|:reject`, `POST /scholarships`, `PATCH /scholarships/{id}`, `POST /fines`,
  * `POST /fines/{id}:waive`.
  */
 
@@ -46,6 +47,8 @@ interface GrantRecord {
   id: string;
   status: string;
   student_name: string;
+  updated_at: string;
+  decision_note?: string | null;
   waived_reason?: string | null;
   notes?: string | null;
 }
@@ -237,16 +240,30 @@ test.describe("fee invoicing (live API)", () => {
     }
   });
 
-  test("a discount is revoked, a fine waived, and a scholarship follows only its lifecycle", async ({
+  test("a second person approves a grant, then a discount is revoked, a fine waived and a scholarship moved on", async ({
     liveApiClient,
   }) => {
     test.setTimeout(SETUP_MARGIN_MS);
     const accountant = await accountantSession();
+    const approver = await accountantApproverSession();
     const scope = await enrolledStudentScope(liveApiClient);
     const { discount, scholarship, fine } = await seedGrants(accountant, scope);
-    expect(discount).toMatchObject({ status: "active" });
+    expect(discount).toMatchObject({ status: "pending" });
     // The row names its student, so the register needs no student read to be legible.
     expect(discount.student_name.length).toBeGreaterThan(0);
+
+    // Whoever added a grant cannot decide it; the second accountant can.
+    for (const [path, grant, approvedStatus] of [
+      ["discounts", discount, "active"],
+      ["scholarships", scholarship, "approved"],
+    ] as const) {
+      const seen = { updated_at: grant.updated_at };
+      const own = await refusal(accountant.post(`/${path}/${grant.id}:approve`, seen));
+      expect(own.status).toBe(422);
+      expect(own.details.map((detail) => detail.field)).toContain("approved_by");
+      const decided = await approver.post<GrantRecord>(`/${path}/${grant.id}:approve`, seen);
+      expect(decided.data.status).toBe(approvedStatus);
+    }
 
     // Revoke needs a reason (400 under `reason`) and records the status.
     const noReason = await refusal(accountant.post(`/discounts/${discount.id}:revoke`, {}));
@@ -268,11 +285,7 @@ test.describe("fee invoicing (live API)", () => {
     expect(again.status).toBe(422);
     expect(again.details.map((detail) => detail.field)).toContain("status");
 
-    // applied -> approved is legal; approved -> ended skips a step and is a 422 under `status`.
-    const approved = await accountant.patch<GrantRecord>(`/scholarships/${scholarship.id}`, {
-      status: "approved",
-    });
-    expect(approved.data.status).toBe("approved");
+    // approved -> ended skips a step and is a 422 under `status`.
     const skipped = await refusal(
       accountant.patch(`/scholarships/${scholarship.id}`, {
         status: "ended",
@@ -327,6 +340,17 @@ test.describe("fee invoicing (live API)", () => {
       liveOtherTenantApiClient.post(`/discounts/${discount.id}:revoke`, { reason: "No." }),
     );
     expect(revoke.status).toBe(404);
+    for (const grant of [`discounts/${discount.id}`, `scholarships/${scholarship.id}`]) {
+      for (const action of ["approve", "reject"]) {
+        const decision = await refusal(
+          liveOtherTenantApiClient.post(`/${grant}:${action}`, {
+            updated_at: discount.updated_at,
+            reason: "No.",
+          }),
+        );
+        expect(decision.status).toBe(404);
+      }
+    }
     const waive = await refusal(
       liveOtherTenantApiClient.post(`/fines/${fine.id}:waive`, { reason: "No." }),
     );
