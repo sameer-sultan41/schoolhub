@@ -172,7 +172,7 @@ Fleet register with capacity, compliance dates, and operational status.
 | ownership | varchar(15) | NO | `'owned'` | Enum: `owned`, `leased`, `contracted` |
 | insurance_expiry | date | YES | — | Alert-driving |
 | fitness_expiry | date | YES | — | Alert-driving |
-| insurance_alert_stage | smallint | YES | — | Reminder already sent for the current date (days before expiry) |
+| insurance_alert_stage | smallint | YES | — | Reminder already sent for the current date: days before expiry, 0 on the day, then -7, -14 and so on while expired |
 | fitness_alert_stage | smallint | YES | — | As above, for `fitness_expiry` |
 | registration_file_id | uuid | YES | — | FK → `files.id` (`transport.vehicle-document`) |
 | insurance_file_id | uuid | YES | — | FK → `files.id` (`transport.vehicle-document`) |
@@ -215,6 +215,7 @@ Named routes with current vehicle/driver allocation and shift.
 | shift | varchar(10) | NO | `'both'` | Enum: `morning`, `afternoon`, `both` |
 | default_fee_amount | numeric(12,2) | YES | — | Per month, CHECK ≥ 0. Route-level fee tier; billed via fees-finance `fee_heads` mapping |
 | status | varchar(10) | NO | `'active'` | Enum: `active`, `inactive` |
+| families_notice_due_at | timestamptz | YES | — | When riders' families are told of the latest stop, time or shift change; null when there is nothing to tell (ADR-0077) |
 
 Indexes: UNIQUE `(tenant_id, name)` where `deleted_at` is null; `(tenant_id, vehicle_id)`.
 Relationships: N:1 `campuses`, `vehicles`, `drivers` (driver + attendant); 1:N `route_stops`; 1:N `student_transport_assignments`.
@@ -442,6 +443,7 @@ Immutable quantity ledger — every stock change is one row; corrections are cou
 | issued_to_staff_id | uuid | YES | — | FK → `staff.id`; who received an `issue_out` or brought a `return_in` back |
 | reference | varchar(150) | NO | `''` | Free-text: requisition no., audit session |
 | reason | text | NO | `''` | Required for `adjustment`/`write_off`; opening stock is an `adjustment` with "Opening balance" |
+| is_opening | boolean | NO | `false` | The opening balance, or a correction of its cost; CHECK: only on an `adjustment` |
 | balance_after | numeric(12,2) | NO | — | Snapshot after applying the movement; CHECK ≥ 0 |
 | moved_at | timestamptz | NO | — | Read from the clock after the item is locked, so its order is the order of the balances |
 

@@ -311,6 +311,7 @@ export function StudentGuardiansTab({ studentId, canCreate, canUpdate }: Student
       {editingGuardian && (
         <GuardianFormDialog
           open
+          nested
           guardian={editingGuardian}
           onOpenChange={(open) => {
             if (!open) setEditingGuardian(null);

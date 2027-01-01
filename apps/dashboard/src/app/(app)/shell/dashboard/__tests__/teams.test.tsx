@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "@/test-utils";
 import { Services } from "@/services";
 import { Teams } from "../teams";
+import { SERVER_ERROR_TEXT, serverError } from "./dashboard-test-support";
 
 jest.mock("@/services", () => ({
   Services: { staff: { fetchStaffDirectory: jest.fn() } },
@@ -128,12 +129,12 @@ describe("Teams", () => {
     expect(screen.getByRole("link", { name: "View all" })).toHaveAttribute("href", "/staff");
   });
 
-  it("shows the error's own message rather than an empty table when the fetch fails", async () => {
-    mockFetchStaffDirectory.mockRejectedValue(new Error("directory unreachable"));
+  it("shows the API's error rather than an empty table when the fetch fails", async () => {
+    mockFetchStaffDirectory.mockRejectedValue(serverError());
 
     renderWithProviders(<Teams />);
 
-    expect(await screen.findByText("directory unreachable")).toBeInTheDocument();
+    expect(await screen.findByText(SERVER_ERROR_TEXT)).toBeInTheDocument();
     expect(screen.getByText("Staff")).toBeInTheDocument();
     expect(screen.queryByText("No staff found")).not.toBeInTheDocument();
   });

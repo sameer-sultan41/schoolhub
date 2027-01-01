@@ -54,6 +54,7 @@ import { ExamSubjectsService } from "./modules/exam-subjects";
 import { ExamsService } from "./modules/exams";
 import { FilesService } from "./modules/files";
 import { GradingScalesService } from "./modules/grading-scales";
+import { GuardianInvitationsService } from "./modules/guardian-invitations";
 import { GuardiansService } from "./modules/guardians";
 import { AssetAssignmentsService } from "./modules/inventory/asset-assignments";
 import { AssetCategoriesService } from "./modules/inventory/asset-categories";
@@ -158,6 +159,7 @@ export * from "./types-hr";
 export * from "./types-library";
 export * from "./types-reporting";
 export * from "./types-certificates";
+export * from "./types-students";
 export * from "./types-transport";
 
 /**
@@ -213,6 +215,7 @@ export const Services = {
   questionBanks: QuestionBanksService,
   reportCards: ReportCardsService,
   guardians: GuardiansService,
+  guardianInvitations: GuardianInvitationsService,
   staff: StaffService,
   students: StudentsService,
   studentTransfers: StudentTransfersService,

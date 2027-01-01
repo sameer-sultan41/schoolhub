@@ -13,12 +13,14 @@ from apps.transport.models import AssignmentStatus, Route, RouteStop
 from apps.transport.routes.manifest import MANIFEST_COLUMNS
 from apps.transport.tests.assignment_base import DAY, AssignmentTestCase
 from apps.transport.tests.factories import (
+    CampusFactory,
     UserFactory,
     authenticate,
     grant,
     grant_default_role,
 )
-from apps.transport.tests.route_base import ROUTES, VIEW
+from apps.transport.tests.route_base import ROUTES, UPDATE, VIEW
+from core.rbac.models import RecordScope
 from core.rbac.permissions import effective_permission_keys
 from core.tenancy.context import tenant_context
 
@@ -100,6 +102,45 @@ class ManifestTests(AssignmentTestCase):
 
         self.assertEqual(self.names(date=last_week.isoformat()), ["Gone Then"])
         self.assertEqual(self.names(), ["New Now"])
+
+    def test_the_crew_open_todays_riders_only(self) -> None:
+        for slot in ("driver", "attendant"):
+            user = self.sign_in(VIEW)
+            mine = self.route(**{slot: getattr(self, slot)(user=user)})
+            for days in (-1, 1):
+                day = (self.today + days * DAY).isoformat()
+                for file_format in ("json", "pdf"):
+                    with self.subTest(slot=slot, days=days, format=file_format):
+                        refused = self.manifest(mine, date=day, format=file_format)
+                        self.assert_refused(refused, 400, "date")
+            with self.subTest(slot=slot, day="today"):
+                today = self.manifest(mine, date=self.today.isoformat())
+                self.assertEqual(today.status_code, 200, today.content)
+
+    def test_a_managing_or_report_key_opens_any_day_even_for_the_driver(self) -> None:
+        self.ride()
+        yesterday = (self.today - DAY).isoformat()
+        for key in (UPDATE, REPORT_VIEW):
+            for drives in (False, True):
+                with self.subTest(key=key, drives=drives):
+                    user = self.sign_in(VIEW, key)
+                    driver = self.driver(user=user) if drives else None
+                    with tenant_context(self.tenant.id):
+                        Route.objects.filter(pk=self.line.pk).update(driver=driver)
+
+                    self.assertEqual(len(self.names(date=yesterday)), 1)
+
+    def test_managing_another_campus_does_not_open_other_days_of_ones_own_run(self) -> None:
+        with tenant_context(self.tenant.id):
+            far = CampusFactory(tenant=self.tenant)
+        user = self.sign_in(VIEW)
+        grant(user, UPDATE, scope=RecordScope.CAMPUS, scope_ref=self.campus.pk)
+        driven = self.route(campus=far, driver=self.driver(user=user))
+        managed = self.route(campus=self.campus)
+        yesterday = (self.today - DAY).isoformat()
+
+        self.assert_refused(self.manifest(driven, date=yesterday), 400, "date")
+        self.assertEqual(self.manifest(managed, date=yesterday).status_code, 200)
 
     def test_driver_cannot_open_other_manifest(self) -> None:
         user = UserFactory(tenant=self.tenant)

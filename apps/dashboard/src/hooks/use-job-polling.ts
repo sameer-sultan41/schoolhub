@@ -4,7 +4,7 @@ import { useCallback, useEffect, useEffectEvent, useState } from "react";
 import { skipToken, useQuery } from "@tanstack/react-query";
 
 import { queryKeys } from "@/lib/query-client";
-import { Services } from "@/services";
+import { ApiError, Services } from "@/services";
 import type { BackgroundJobRecord } from "@/services/modules/jobs/jobs-service";
 import type { JobStatus } from "@schoolhub/types";
 
@@ -12,6 +12,25 @@ const POLL_INTERVAL_MS = 2000;
 /** ~2 minutes — long enough for a real CSV export/import, short enough that a stuck
  * worker doesn't leave the UI spinning forever. */
 const MAX_POLL_DURATION_MS = 120_000;
+/** An unfinished job older than this has lost its worker: the longest one takes minutes. */
+export const JOB_STALE_AFTER_MS = 60 * 60 * 1000;
+
+export type JobWithAge = BackgroundJobRecord & { isStale: boolean };
+
+/** Judged by the job's own times when it is read: a killed worker leaves it `running` for good. */
+export async function fetchJobWithAge(id: string): Promise<JobWithAge> {
+  const job = await Services.jobs.fetchJob(id);
+  const since = new Date(job.started_at ?? job.created_at).getTime();
+  return { ...job, isStale: Date.now() - since > JOB_STALE_AFTER_MS };
+}
+
+/** Whether the server refused the poll (403, 404) rather than failing to answer it. */
+export function isPollRefused({
+  isError,
+  error,
+}: Pick<JobWatchResult<unknown>, "isError" | "error">): boolean {
+  return isError && !(error instanceof ApiError && error.isTransient);
+}
 
 export interface JobWatchResult<TJob> {
   job: TJob | undefined;

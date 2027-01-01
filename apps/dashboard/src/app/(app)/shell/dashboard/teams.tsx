@@ -15,6 +15,7 @@ import {
   type RowSelectionState,
   type SortingState,
 } from "@tanstack/react-table";
+import { useLocale, useTranslations } from "next-intl";
 
 import {
   Button,
@@ -40,7 +41,7 @@ import {
 
 import { Services } from "@/services";
 import { Paths } from "@/config/paths";
-import { DASHBOARD_DATA_GRID_LABELS } from "@/app/(app)/shell/data-grid-labels";
+import { useDataGridLabels } from "@/app/(app)/shell/data-grid-labels";
 import { QueryErrorMessage } from "@/app/(app)/shell/dashboard/query-error-message";
 
 /**
@@ -56,13 +57,16 @@ interface StaffRow {
   updatedAt: string;
 }
 
-function formatDate(value: string): string {
+function formatDate(value: string, locale: string): string {
   const parsed = new Date(value);
   if (Number.isNaN(parsed.getTime())) return value;
-  return parsed.toLocaleDateString("en-US", { day: "2-digit", month: "short", year: "numeric" });
+  return parsed.toLocaleDateString(locale, { day: "2-digit", month: "short", year: "numeric" });
 }
 
 export function Teams() {
+  const t = useTranslations("dashboard.staffTable");
+  const locale = useLocale();
+  const gridLabels = useDataGridLabels();
   const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 5 });
   const [sorting, setSorting] = useState<SortingState>([{ id: "updatedAt", desc: true }]);
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
@@ -80,10 +84,10 @@ export function Teams() {
         name: `${staff.first_name} ${staff.last_name}`,
         role:
           staff.designation_name ??
-          (staff.staff_type === "teaching" ? "Teaching staff" : "Non-teaching staff"),
+          (staff.staff_type === "teaching" ? t("teaching") : t("nonTeaching")),
         updatedAt: staff.updated_at,
       })),
-    [data],
+    [data, t],
   );
 
   const filteredData = useMemo(() => {
@@ -98,9 +102,9 @@ export function Teams() {
     () => [
       {
         accessorKey: "id",
-        header: () => <DataGridTableRowSelectAll label="Select all staff" />,
+        header: () => <DataGridTableRowSelectAll label={t("selectAll")} />,
         cell: ({ row }) => (
-          <DataGridTableRowSelect row={row} label={`Select ${row.original.name}`} />
+          <DataGridTableRowSelect row={row} label={t("selectRow", { name: row.original.name })} />
         ),
         enableSorting: false,
         enableHiding: false,
@@ -110,7 +114,7 @@ export function Teams() {
       {
         id: "name",
         accessorFn: (row) => row.name,
-        header: ({ column }) => <DataGridColumnHeader title="Staff" column={column} />,
+        header: ({ column }) => <DataGridColumnHeader title={t("title")} column={column} />,
         cell: ({ row }) => (
           <div className="flex flex-col gap-2">
             <span className="text-mono text-sm leading-none font-medium hover:text-primary">
@@ -135,14 +139,14 @@ export function Teams() {
       {
         id: "updatedAt",
         accessorFn: (row) => row.updatedAt,
-        header: ({ column }) => <DataGridColumnHeader title="Last Modified" column={column} />,
-        cell: ({ row }) => formatDate(row.original.updatedAt),
+        header: ({ column }) => <DataGridColumnHeader title={t("lastModified")} column={column} />,
+        cell: ({ row }) => formatDate(row.original.updatedAt, locale),
         enableSorting: true,
         size: 135,
         meta: { skeleton: <Skeleton className="h-5 w-[70px]" /> },
       },
     ],
-    [],
+    [t, locale],
   );
 
   const table = useReactTable({
@@ -166,7 +170,7 @@ export function Teams() {
     return (
       <Card>
         <CardHeader className="py-3.5">
-          <CardTitle>Staff</CardTitle>
+          <CardTitle>{t("title")}</CardTitle>
         </CardHeader>
         <QueryErrorMessage error={error} />
       </Card>
@@ -184,22 +188,23 @@ export function Teams() {
         columnsVisibility: true,
         cellBorder: true,
       }}
-      labels={DASHBOARD_DATA_GRID_LABELS}
+      labels={gridLabels}
       emptyState={
-        <EmptyState icon={Users} title="No staff found" description="Try a different search." />
+        <EmptyState icon={Users} title={t("emptyTitle")} description={t("emptyDescription")} />
       }
     >
       <Card className={DATA_GRID_CARD_CLASSNAME}>
         <CardHeader className="py-3.5">
-          <CardTitle>Staff</CardTitle>
+          <CardTitle>{t("title")}</CardTitle>
           <CardToolbar className="flex items-center gap-3">
             <Link href={Paths.STAFF} className="text-sm font-medium text-primary hover:underline">
-              View all
+              {t("viewAll")}
             </Link>
             <div className="relative">
               <Search className="absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
-                placeholder="Search Staff..."
+                aria-label={t("search")}
+                placeholder={t("searchPlaceholder")}
                 value={searchQuery}
                 onChange={(e) => {
                   setSearchQuery(e.target.value);
@@ -210,6 +215,7 @@ export function Teams() {
                 <Button
                   mode="icon"
                   variant="ghost"
+                  aria-label={t("clearSearch")}
                   className="absolute end-1.5 top-1/2 h-6 w-6 -translate-y-1/2"
                   onClick={() => {
                     setSearchQuery("");

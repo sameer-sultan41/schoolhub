@@ -772,7 +772,10 @@ def change_section(
     actor_has_capacity_override: bool = False,
     actor_id: uuid.UUID,
 ) -> StudentEnrollment:
-    """Mid-session reallocation to a different section of the same class."""
+    """Mid-session reallocation to a different section of the same class.
+
+    The caller holds the student's lock and read `enrollment` under it.
+    """
     assert_session_writable(enrollment.academic_session)
     assert_section_belongs_to_class(section=section, school_class=enrollment.school_class)
     _assert_capacity(
@@ -864,7 +867,7 @@ def withdraw_student(
     student.status = StudentStatus.WITHDRAWN
     student.updated_by = actor_id
     student.save(update_fields=["status", "updated_by", "updated_at"])
-    exit_hooks.run_exit_handlers(student_id=student.pk, actor_id=actor_id)
+    exit_hooks.run_exit_handlers(student_id=student.pk, actor_id=actor_id, left_on=effective_date)
     sync_student_portal_accounts(student_id=student.pk, actor_id=actor_id)
     return student
 
@@ -947,6 +950,15 @@ def request_transfer(
     )
 
 
+def _lock_transfer(transfer: StudentTransfer) -> None:
+    """Lock the transfer's student and re-read the status, so a second action sees the first.
+
+    Withdrawal and enrollment take the same lock, so the student cannot leave part-way either.
+    """
+    lock_loaded_student(transfer.student)
+    transfer.refresh_from_db(fields=["status"])
+
+
 def assert_transfer_decidable(*, transfer: StudentTransfer, actor_id: uuid.UUID) -> None:
     if transfer.status != TransferStatus.REQUESTED:
         raise Conflict(f"Transfer is already {transfer.status}.")
@@ -958,6 +970,7 @@ def assert_transfer_decidable(*, transfer: StudentTransfer, actor_id: uuid.UUID)
 
 @transaction.atomic
 def approve_transfer(*, transfer: StudentTransfer, actor_id: uuid.UUID) -> StudentTransfer:
+    _lock_transfer(transfer)
     assert_transfer_decidable(transfer=transfer, actor_id=actor_id)
     assert_student_active(transfer.student)
     transfer.status = TransferStatus.APPROVED
@@ -970,6 +983,7 @@ def approve_transfer(*, transfer: StudentTransfer, actor_id: uuid.UUID) -> Stude
 
 @transaction.atomic
 def reject_transfer(*, transfer: StudentTransfer, actor_id: uuid.UUID) -> StudentTransfer:
+    _lock_transfer(transfer)
     assert_transfer_decidable(transfer=transfer, actor_id=actor_id)
     transfer.status = TransferStatus.REJECTED
     transfer.decided_by = actor_id
@@ -995,10 +1009,8 @@ def complete_transfer(
     is a status-only no-op for that type, documented rather than silently
     guessed at.
     """
+    _lock_transfer(transfer)
     student = transfer.student
-    lock_loaded_student(student)
-    # Read under the lock, so the second of two completions sees the first.
-    transfer.refresh_from_db(fields=["status"])
     if transfer.status != TransferStatus.APPROVED:
         raise Conflict(
             f"Transfer must be approved before it can be completed (currently {transfer.status})."
@@ -1057,7 +1069,9 @@ def complete_transfer(
         student.updated_by = actor_id
         student.save(update_fields=["status", "updated_by", "updated_at"])
         # No clearance check: a student may transfer out with books or dues outstanding.
-        exit_hooks.run_exit_handlers(student_id=student.pk, actor_id=actor_id)
+        exit_hooks.run_exit_handlers(
+            student_id=student.pk, actor_id=actor_id, left_on=transfer.effective_date
+        )
         sync_student_portal_accounts(student_id=student.pk, actor_id=actor_id)
     # incoming: no automated side effect — see the docstring.
 
@@ -1226,71 +1240,3 @@ def build_student_export_csv(*, tenant_id: uuid.UUID) -> bytes:
                 )
             )
     return buffer.getvalue().encode("utf-8")
-
-
-def render_id_cards_pdf(*, student_ids: list[uuid.UUID], tenant_id: uuid.UUID) -> tuple[bytes, int]:
-    """Render one merged PDF, one page per student (module doc §6, §17).
-
-    QR only, no barcode: api-architecture.md names "QR/barcode generation" as
-    in-process with no external dependency, but does not mandate both appear
-    on the card — a documented scope trim, not an oversight. The QR payload
-    is a plain "{tenant_id}:{admission_number}" string; there is no
-    verification endpoint yet to resolve it against (a later-tier concern).
-
-    Returns ``(pdf_bytes, rendered_count)`` — a caller-supplied id that does not
-    resolve to a live student (already withdrawn, wrong tenant, typo'd) is
-    silently skipped rather than failing the whole batch, so the caller needs
-    the actual rendered count to report, not just ``len(student_ids)``.
-    """
-    import base64
-    import io
-
-    import qrcode
-
-    from core.documents import html as document_html
-    from core.documents import render_pdf
-
-    with tenant_atomic(tenant_id):
-        students = list(Student.objects.alive().filter(pk__in=student_ids).select_related("campus"))
-
-    cards_html = []
-    for student in students:
-        qr_image = qrcode.make(f"{tenant_id}:{student.admission_number}")
-        buffer = io.BytesIO()
-        qr_image.save(buffer, format="PNG")
-        qr_data_uri = "data:image/png;base64," + base64.b64encode(buffer.getvalue()).decode()
-        # **Every interpolated value escaped.** These are names a registrar
-        # typed, and a pupil recorded as `O'Brien & Sons` or with a surname
-        # containing a tag rewrote the card rather than appearing on it. The QR
-        # data URI goes through `attr` because it sits inside a quoted attribute.
-        full_name = document_html.text(f"{student.first_name} {student.last_name}")
-        cards_html.append(
-            f"""
-            <div class="card">
-              <h2>{full_name}</h2>
-              <p class="admission-number">{document_html.text(student.admission_number)}</p>
-              <p>{document_html.text(student.campus.name)}</p>
-              <img src="{document_html.attr(qr_data_uri)}" width="80" height="80" alt="" />
-            </div>
-            """
-        )
-
-    html = f"""
-    <html>
-      <head>
-        <style>
-          @page {{ size: A4; margin: 12mm; }}
-          .card {{
-            page-break-after: always;
-            padding: 24px;
-            font-family: sans-serif;
-          }}
-          .admission-number {{
-            font-variant-numeric: tabular-nums;
-          }}
-        </style>
-      </head>
-      <body>{"".join(cards_html)}</body>
-    </html>
-    """
-    return render_pdf(html), len(students)
