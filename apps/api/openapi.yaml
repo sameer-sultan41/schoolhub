@@ -33640,6 +33640,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/PromotionTransitionResult'
           description: ''
+        '409':
+          description: 'conflict: the batch is already reverted, it created next-session
+            enrollments, or one of its graduates has been enrolled again or left since.
+            quota_exceeded: the school''s plan limit would be passed (`meta` {metric,
+            limit, usage, adding}).'
   /api/v1/student-promotions/{id}:submit:
     post:
       operationId: student_promotions_:submit_create
@@ -34609,6 +34614,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/StudentEnrollment'
           description: ''
+        '409':
+          description: 'conflict: the student already has an enrollment in this session,
+            or the roll number is taken in the section. quota_exceeded: the school''s
+            plan limit would be passed (`meta` {metric, limit, usage, adding}). Only
+            a returning graduate is counted.'
   /api/v1/students/{id}:invite:
     post:
       operationId: students_:invite_create

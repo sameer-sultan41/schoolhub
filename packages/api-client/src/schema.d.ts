@@ -59037,6 +59037,13 @@ export interface operations {
                     "application/json": components["schemas"]["PromotionTransitionResult"];
                 };
             };
+            /** @description conflict: the batch is already reverted, it created next-session enrollments, or one of its graduates has been enrolled again or left since. quota_exceeded: the school's plan limit would be passed (`meta` {metric, limit, usage, adding}). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     "student_promotions_:submit_create": {
@@ -59689,6 +59696,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["StudentEnrollment"];
                 };
+            };
+            /** @description conflict: the student already has an enrollment in this session, or the roll number is taken in the section. quota_exceeded: the school's plan limit would be passed (`meta` {metric, limit, usage, adding}). Only a returning graduate is counted. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

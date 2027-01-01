@@ -317,6 +317,25 @@ describe("StudentDetailSheet", () => {
     expect(screen.queryByRole("button", { name: /withdraw/i })).not.toBeInTheDocument();
   });
 
+  it("shows the fetched status once an action has changed it from the clicked row's", async () => {
+    mockFetchStudentById.mockResolvedValue(studentDetail({ status: "active" }));
+
+    renderWithProviders(
+      <StudentDetailSheet
+        row={studentRow({ status: "graduated" })}
+        canUpdate
+        canWithdraw
+        onOpenChange={jest.fn()}
+        onEdit={jest.fn()}
+        onWithdraw={jest.fn()}
+      />,
+    );
+
+    expect(await screen.findByText("Active")).toBeInTheDocument();
+    expect(screen.queryByText("Graduated")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /withdraw/i })).toBeInTheDocument();
+  });
+
   it("shows the Withdraw action for an active student when canWithdraw is true (positive control)", async () => {
     mockFetchStudentById.mockResolvedValue(studentDetail({ status: "active" }));
 

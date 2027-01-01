@@ -151,9 +151,12 @@ describe("PromotionTransitionDialog", () => {
       expect(mockTransition).toHaveBeenCalledTimes(1);
       expect(mockTransition).toHaveBeenCalledWith(BATCH_ID, action, expect.any(String));
       expect(mockReadiness).not.toHaveBeenCalled();
-      expect(invalidate).toHaveBeenCalledTimes(2);
+      expect(invalidate).toHaveBeenCalledTimes(5);
       expect(invalidate).toHaveBeenCalledWith({ queryKey: DETAIL_KEY });
       expect(invalidate).toHaveBeenCalledWith({ queryKey: LIST_KEY });
+      expect(invalidate).toHaveBeenCalledWith({ queryKey: ["students"] });
+      expect(invalidate).toHaveBeenCalledWith({ queryKey: ["library"] });
+      expect(invalidate).toHaveBeenCalledWith({ queryKey: ["transport"] });
       // The bare module key would also refetch a running execute poll.
       expect(invalidate).not.toHaveBeenCalledWith({ queryKey: BARE_KEY });
     });

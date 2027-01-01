@@ -2596,7 +2596,7 @@
         },
         "revert": {
           "title": "Revert this batch?",
-          "description": "The batch is closed and its decisions no longer apply. If it has been executed and next-session enrollments exist, it can't be reverted."
+          "description": "The batch is closed and its decisions no longer apply. Students it graduated become active again in the class they left; their portal account, library membership and transport are not restored. If it has been executed and next-session enrollments exist, it can't be reverted."
         }
       },
       "review": {
