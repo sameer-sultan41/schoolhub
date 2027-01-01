@@ -233,6 +233,8 @@
   "dashboard": {
     "title": "ڈیش بورڈ",
     "welcome": "خوش آمدید، {name}",
+    "welcomeUnnamed": "خوش آمدید",
+    "welcomeNote": "آج آپ کے اسکول میں کیا ہو رہا ہے، یہاں دیکھیں۔",
     "summary": "آج کی جھلک",
     "empty": "ابھی دکھانے کو کچھ نہیں۔",
     "nowBand": {
@@ -247,12 +249,13 @@
       "viewTimetable": "میرا ٹائم ٹیبل کھولیں"
     },
     "teacherLoad": {
-      "title": "اس ہفتے تدریسی بوجھ",
+      "title": "اساتذہ کا تدریسی بوجھ",
       "description": "فی استاد ہفتہ وار پیریڈ، سب سے زیادہ پہلے۔",
+      "seriesLabel": "ہفتہ وار پیریڈ",
       "periodsLabel": "{count, plural, one {پیریڈ} other {پیریڈ}}",
       "overNorm": "حد سے زیادہ",
       "remainder": "{count, plural, one {# مزید استاد نہیں دکھایا گیا۔} other {# مزید اساتذہ نہیں دکھائے گئے۔}}",
-      "emptyTitle": "ابھی کوئی تدریسی بوجھ نہیں",
+      "emptyTitle": "موجودہ سیشن کے لیے کوئی تدریسی بوجھ درج نہیں۔",
       "emptyDescription": "اساتذہ کو سیکشن اور مضامین سونپیں، اور ہر استاد کا ہفتہ وار بوجھ یہاں نظر آئے گا۔",
       "noSessionTitle": "کوئی موجودہ تعلیمی سیشن نہیں",
       "noSessionDescription": "تدریسی بوجھ فی سیشن گنا جاتا ہے۔ اسے دیکھنے کے لیے کوئی تعلیمی سیشن فعال کریں۔"
@@ -269,6 +272,9 @@
     },
     "shape": {
       "title": "ایک نظر میں آپ کا اسکول",
+      "referenceOverview": "اسکول کا مجموعی جائزہ",
+      "enrolledStudents": "داخل شدہ طلبہ",
+      "staffMembers": "عملے کے ارکان",
       "classes": "کلاسیں",
       "sections": "سیکشن",
       "subjects": "مضامین",
@@ -300,6 +306,24 @@
       "importStudents": "طلبہ درآمد کریں",
       "buildTimetable": "ٹائم ٹیبل بنائیں",
       "reviewPromotions": "ترقیوں کا جائزہ"
+    },
+    "nextClass": {
+      "noneTitle": "آج مزید کوئی کلاس نہیں",
+      "noneDescription": "آج کے لیے آپ کے ٹائم ٹیبل میں کچھ باقی نہیں۔"
+    },
+    "staffTable": {
+      "title": "عملہ",
+      "lastModified": "آخری تبدیلی",
+      "teaching": "تدریسی عملہ",
+      "nonTeaching": "غیر تدریسی عملہ",
+      "selectAll": "تمام عملہ منتخب کریں",
+      "selectRow": "{name} کو منتخب کریں",
+      "viewAll": "سب دیکھیں",
+      "search": "عملہ تلاش کریں",
+      "searchPlaceholder": "عملہ تلاش کریں...",
+      "clearSearch": "تلاش صاف کریں",
+      "emptyTitle": "کوئی عملہ نہیں ملا",
+      "emptyDescription": "کوئی اور تلاش آزمائیں۔"
     }
   },
   "school": {
@@ -12147,8 +12171,8 @@
     "edit": "ترمیم",
     "import": "درآمد",
     "clearFilters": "فلٹر ہٹائیں",
-    "sortAscending": "{column} کے حساب سے ترتیب دیں، الف سے ی",
-    "sortDescending": "{column} کے حساب سے ترتیب دیں، ی سے الف",
+    "sortAscending": "{column} کے حساب سے صعودی ترتیب دیں",
+    "sortDescending": "{column} کے حساب سے نزولی ترتیب دیں",
     "rowsPerPage": "فی صفحہ قطاریں",
     "pageOf": "صفحہ {page} از {pages}",
     "totalRows": "کل {count}",

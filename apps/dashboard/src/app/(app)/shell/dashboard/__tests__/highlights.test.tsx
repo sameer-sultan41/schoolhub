@@ -2,6 +2,7 @@ import { screen } from "@testing-library/react";
 import { buildUser, renderWithProviders } from "@/test-utils";
 import { Services } from "@/services";
 import { Highlights } from "../highlights";
+import { SERVER_ERROR_TEXT, serverError } from "./dashboard-test-support";
 
 jest.mock("@/services", () => ({
   Services: {
@@ -70,12 +71,12 @@ describe("Highlights", () => {
     expect(container.querySelectorAll('div[style*="width"]')).toHaveLength(0);
   });
 
-  it("shows the error's own message rather than fabricated counts when the fetch fails", async () => {
-    mockFetchDashboardOverview.mockRejectedValue(new Error("overview unreachable"));
+  it("shows the API's error rather than fabricated counts when the fetch fails", async () => {
+    mockFetchDashboardOverview.mockRejectedValue(serverError());
 
     renderWithProviders(<Highlights limit={3} />);
 
-    expect(await screen.findByText("overview unreachable")).toBeInTheDocument();
+    expect(await screen.findByText(SERVER_ERROR_TEXT)).toBeInTheDocument();
     expect(screen.getByText("Reference Overview")).toBeInTheDocument();
     expect(screen.queryByText("Enrolled students")).not.toBeInTheDocument();
   });
