@@ -35,7 +35,7 @@
       "preset": {
         "label": "Colours",
         "tenant": "School colours",
-        "metronic": "Metronic"
+        "metronic": "Standard colours"
       },
       "sidebarVariant": {
         "label": "Sidebar",
@@ -105,8 +105,8 @@
       "submitting": "Signing in",
       "forgotPassword": "Forgot your password?",
       "genericError": "We could not sign you in. Check your details and try again.",
-      "brandTitle": "Secure Dashboard Access",
-      "brandDescription": "A robust authentication gateway ensuring secure, efficient access to the SchoolHub dashboard."
+      "brandTitle": "Welcome to SchoolHub",
+      "brandDescription": "One place for your school: attendance, exams, results and fees."
     },
     "session": {
       "expiredTitle": "Your session expired",
