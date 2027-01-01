@@ -28917,6 +28917,8 @@ export interface components {
             readonly attendant_name?: string | null;
             /** @description Why the route cannot run today as allocated; empty when it can. A reader who may not see the driver's record gets `driver_unavailable` for any reason about the driver. */
             readonly uncovered_reasons?: components["schemas"]["RouteUncoveredReasonEnum"][];
+            /** @description Expired papers of the route's vehicle. These alone do not stop it running. */
+            readonly warnings?: components["schemas"]["RouteWarningEnum"][];
             /** Format: date-time */
             readonly created_at?: string;
             /** Format: date-time */
@@ -31825,6 +31827,8 @@ export interface components {
             readonly attendant_name: string | null;
             /** @description Why the route cannot run today as allocated; empty when it can. A reader who may not see the driver's record gets `driver_unavailable` for any reason about the driver. */
             readonly uncovered_reasons: components["schemas"]["RouteUncoveredReasonEnum"][];
+            /** @description Expired papers of the route's vehicle. These alone do not stop it running. */
+            readonly warnings: components["schemas"]["RouteWarningEnum"][];
             /** Format: date-time */
             readonly created_at: string;
             /** Format: date-time */
@@ -31919,6 +31923,12 @@ export interface components {
          * @enum {string}
          */
         RouteUtilizationRowKindEnum: "route-utilization";
+        /**
+         * @description * `vehicle_insurance_expired` - Vehicle insurance expired
+         *     * `vehicle_fitness_expired` - Vehicle fitness certificate expired
+         * @enum {string}
+         */
+        RouteWarningEnum: "vehicle_insurance_expired" | "vehicle_fitness_expired";
         /**
          * @description `PUT /payment-gateway-accounts/current`. Credentials are write-only.
          *

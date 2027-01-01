@@ -13286,6 +13286,10 @@
       "driver_on_leave": "Driver on leave",
       "driver_unavailable": "Driver unavailable"
     },
+    "routeWarning": {
+      "vehicle_insurance_expired": "Vehicle insurance expired",
+      "vehicle_fitness_expired": "Vehicle fitness certificate expired"
+    },
     "stopWarning": {
       "pickup_out_of_order": "Pickup time is earlier than the stop before",
       "drop_out_of_order": "Drop time is out of order"

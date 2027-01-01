@@ -11,6 +11,7 @@ import { Alert } from "@schoolhub/ui";
 import { FormDialogLayout } from "@/components/form-dialog-layout";
 import { FormSelectField } from "@/components/form-select-field";
 import { transportRefusal } from "@/features/transport/shared/refusal-message";
+import { ROUTE_WARNING_KEYS } from "@/features/transport/shared/transport-labels";
 import {
   type SelectOption,
   withCurrentOption,
@@ -19,6 +20,7 @@ import { DRIVER_KEYS, VEHICLE_KEYS } from "@/features/transport/transport-permis
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { useFormDialogSubmit } from "@/hooks/use-form-dialog-submit";
 import { useInvalidateModule } from "@/hooks/use-invalidate-module";
+import { enumLabel } from "@/lib/enum-label";
 import { resolveErrorMessage } from "@/lib/error-message";
 import { hasPermission } from "@/lib/permissions";
 import { queryKeys } from "@/lib/query-client";
@@ -53,6 +55,7 @@ export interface AllocateRouteDialogProps {
 /**
  * Sets a route's vehicle, driver and attendant. Only the slots that changed are sent, and the
  * server's refusal (on leave, licence expired, same person twice) shows under the slot it names.
+ * A vehicle with expired papers is saved, and the warning says so.
  * Mounted only while open.
  */
 export function AllocateRouteDialog({ open, onOpenChange, route }: AllocateRouteDialogProps) {
@@ -88,9 +91,12 @@ export function AllocateRouteDialog({ open, onOpenChange, route }: AllocateRoute
     mutationFn: (values: AllocateRouteFormValues) =>
       Services.transportRoutes.allocateRoute(baseline.id, buildAllocateInput(values, baseline)),
     knownFields: ALLOCATE_ERROR_FIELDS,
-    onSuccess: () => {
+    onSuccess: (saved) => {
       invalidate();
       toast.success(t("allocate.saved"));
+      for (const warning of saved.warnings) {
+        toast.warning(enumLabel(t, ROUTE_WARNING_KEYS, warning));
+      }
       onOpenChange(false);
     },
     fallbackMessage: tCommon("submitFailed"),
