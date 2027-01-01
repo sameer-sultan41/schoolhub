@@ -783,8 +783,9 @@ def _grant_decision(request: Request, *, approve: bool) -> tuple[datetime.dateti
 
 
 def _audit_grant_decision(request: Request, grant: Discount | Scholarship) -> None:
+    waiting: str = DiscountStatus.PENDING
     if isinstance(grant, Discount):
-        waiting, value_type = DiscountStatus.PENDING, grant.discount_type
+        value_type = grant.discount_type
     else:
         waiting, value_type = ScholarshipStatus.APPLIED, grant.coverage_type
     record_audit(
