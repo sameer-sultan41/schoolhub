@@ -22,6 +22,7 @@ export function movementRecord(overrides: Partial<StockMovementRecord> = {}): St
     purchase_order_item_id: null,
     reference: "Exam week",
     reason: "",
+    is_opening: false,
     moved_at: "2026-12-05T09:00:00Z",
     created_by: null,
     ...overrides,

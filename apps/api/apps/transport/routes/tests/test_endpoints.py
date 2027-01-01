@@ -23,6 +23,7 @@ from apps.transport.tests.route_base import (
     DELETE,
     ROUTES,
     UPDATE,
+    VEHICLE_VIEW,
     RouteTestCase,
     locked_tables,
 )
@@ -138,6 +139,25 @@ class RouteScopeTests(RouteTestCase):
         authenticate(self.client, self.driver_user)
 
         self.assertEqual(self.listed(), [str(own.pk)])
+
+    def test_the_assigned_scope_is_ones_own_routes_and_their_vehicles(self) -> None:
+        keys = ("transport.route.view", VEHICLE_VIEW)
+        grant(self.driver_user, *keys, scope=RecordScope.ASSIGNED)
+        crew = self.driver(user=self.driver_user)
+        bus = self.vehicle()
+        driven = self.route(name="A", driver=crew, vehicle=bus)
+        attended = self.route(name="B", attendant=crew)
+        other = self.route(name="C", driver=self.driver(), vehicle=self.vehicle())
+        authenticate(self.client, self.driver_user)
+
+        self.assertEqual(self.listed(), [str(driven.pk), str(attended.pk)])
+        self.assertEqual(self.client.get(f"{ROUTES}/{other.pk}").status_code, 404)
+        self.assertEqual(self.listed("/api/v1/vehicles"), [str(bus.pk)])
+
+        with tenant_context(self.tenant.id):
+            type(crew).objects.filter(pk=crew.pk).update(status=DriverStatus.INACTIVE)
+        self.assertEqual(self.listed(), [])
+        self.assertEqual(self.listed("/api/v1/vehicles"), [])
 
     def test_a_report_reader_sees_every_route_within_that_keys_scope(self) -> None:
         with tenant_context(self.tenant.id):

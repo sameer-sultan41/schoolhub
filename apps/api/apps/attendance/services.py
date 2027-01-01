@@ -48,7 +48,10 @@ from apps.school_organization import calendar
 from apps.school_organization.models import AcademicSession
 from apps.school_organization.services import assert_session_writable, lock_settings_row
 from apps.student_management.models import EnrollmentStatus, Student, StudentEnrollment
-from apps.student_management.services import enrollment_roll_order
+from apps.student_management.services import (
+    enrollment_roll_order,
+    portal_guardian_user_ids_by_student,
+)
 from apps.timetable.slots.services import effective_slots_for
 from core.api.exceptions import Conflict, DomainRuleViolation
 from core.files.models import File, FileStatus
@@ -773,10 +776,12 @@ def bulk_mark_student_attendance(
     alerts = (
         []
         if past_window
-        else _first_alerts_of_the_day(
-            [row for row in transitioned if row.status in ALERT_STATUSES],
-            on_date=on_date,
-            written=rows,
+        else _with_reachable_guardian(
+            _first_alerts_of_the_day(
+                [row for row in transitioned if row.status in ALERT_STATUSES],
+                on_date=on_date,
+                written=rows,
+            )
         )
     )
     if alerts:
@@ -836,6 +841,14 @@ def _first_alerts_of_the_day(
         .values_list("student_id", "status")
     )
     return [row for row in candidates if (row.student_id, row.status) not in already]
+
+
+def _with_reachable_guardian(rows: list[StudentAttendance]) -> list[StudentAttendance]:
+    """The rows whose alert reaches someone, so the teacher is not told of one that cannot."""
+    if not rows:
+        return []
+    reachable = portal_guardian_user_ids_by_student({row.student_id for row in rows})
+    return [row for row in rows if row.student_id in reachable]
 
 
 def _queue_alerts(*, tenant_id: uuid.UUID, rows: list[StudentAttendance]) -> None:

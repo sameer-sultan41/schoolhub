@@ -109,6 +109,25 @@ describe("StudentIdCardsButton", () => {
     expect(anchor.download).toBe("id-cards.pdf");
   });
 
+  it("says how many photos could not be read", async () => {
+    mockGenerateIdCards.mockResolvedValue({ jobId: "job-4" });
+    mockFetchJob.mockResolvedValue({
+      ...idCardJob("job-4", "succeeded", 100),
+      result: { result_file_id: "f1", count: 2, unreadable_photos: 1 },
+    });
+    mockFetchIdCardsUrl.mockResolvedValue("https://storage.test/id-cards.pdf");
+    jest.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+
+    render(<StudentIdCardsButton studentIds={["s1", "s2"]} />, { wrapper: makeWrapper() });
+    await userEvent.setup().click(screen.getByRole("button", { name: "Generate ID cards (2)" }));
+
+    await waitFor(() => {
+      expect(mockToastSuccess).toHaveBeenCalledWith(
+        "ID cards ready (2). Photos that could not be read: 1. Those cards have a placeholder.",
+      );
+    });
+  });
+
   it("stays visible and disabled while generating after the selection empties", async () => {
     mockGenerateIdCards.mockResolvedValue({ jobId: "job-2" });
     mockFetchJob.mockResolvedValue(idCardJob("job-2", "running", 40));

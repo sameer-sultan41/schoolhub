@@ -111,6 +111,7 @@ import {
   StockAuditsPage,
   StudentCreateStepperPage,
   StudentDetailPage,
+  GuardianInvitationsPage,
   StudentsPage,
   MyTimetablePage,
   TemplatesPage,
@@ -181,6 +182,7 @@ export interface E2EFixtures {
   staffPage: StaffPage;
   staffAccountPage: StaffAccountPage;
   publicSitePage: PublicSitePage;
+  guardianInvitationsPage: GuardianInvitationsPage;
   studentsPage: StudentsPage;
   studentCreateStepperPage: StudentCreateStepperPage;
   studentDetailPage: StudentDetailPage;
@@ -414,6 +416,10 @@ export const test = base.extend<E2EOptions & E2EFixtures, E2EWorkerFixtures>({
 
   publicSitePage: async ({ page }, use) => {
     await use(new PublicSitePage(page));
+  },
+
+  guardianInvitationsPage: async ({ page }, use) => {
+    await use(new GuardianInvitationsPage(page));
   },
 
   studentsPage: async ({ page }, use) => {

@@ -153,7 +153,7 @@ Approval chain is tenant-configurable (multi-tenancy doc §5); each step writes 
 | Correction approved / rejected | Correction requester | In-app | `attendance.correction-decision` |
 | Chronic absence threshold crossed | Class teacher, principal | In-app, email | `attendance.chronic-absence` |
 
-Absence and late alerts go only for a date still inside the lock window (on or after the school's today − `lock_window_days`, read the way the lock reads it): a register backfilled for an older date writes its rows and alerts no one, since a guardian must not get a weeks-old absence as news.
+Absence and late alerts go only for a date still inside the lock window (on or after the school's today − `lock_window_days`, read the way the lock reads it): a register backfilled for an older date writes its rows and alerts no one, since a guardian must not get a weeks-old absence as news. Only a guardian with a live, portal-enabled link and an account can be alerted, and the count the register shows after saving (`meta.alerts_queued`) is the students for whom an alert reaches one. An invited guardian who has not yet set a password has an account, so they count.
 
 Channels and delivery behavior follow [`notifications.md`](../02-architecture/notifications.md).
 
