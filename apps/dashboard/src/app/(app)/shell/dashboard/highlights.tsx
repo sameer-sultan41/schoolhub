@@ -1,10 +1,12 @@
 "use client";
 
 import { Building2, GraduationCap, IdCard, type LucideIcon } from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
 
 import { BadgeDot, Card, CardContent, CardHeader, CardTitle, Skeleton } from "@schoolhub/ui";
 
 import { QueryErrorMessage } from "@/app/(app)/shell/dashboard/query-error-message";
+import { formatCount } from "@/app/(app)/shell/dashboard/format-count";
 import { useDashboardOverview } from "@/hooks/use-dashboard-overview";
 
 /**
@@ -19,11 +21,9 @@ interface HighlightsRow {
   total: number | null;
 }
 
-function formatValue(value: number | null): string {
-  return value === null ? "—" : value.toLocaleString();
-}
-
 export function Highlights({ limit }: { limit?: number }) {
+  const t = useTranslations("dashboard.shape");
+  const locale = useLocale();
   const { overview, canViewStudents } = useDashboardOverview();
   const { data, isPending, isError, error } = overview;
 
@@ -31,7 +31,7 @@ export function Highlights({ limit }: { limit?: number }) {
     return (
       <Card className="h-full">
         <CardHeader>
-          <CardTitle>Reference Overview</CardTitle>
+          <CardTitle>{t("referenceOverview")}</CardTitle>
         </CardHeader>
         <QueryErrorMessage error={error} />
       </Card>
@@ -42,7 +42,7 @@ export function Highlights({ limit }: { limit?: number }) {
     return (
       <Card className="h-full">
         <CardHeader>
-          <CardTitle>Reference Overview</CardTitle>
+          <CardTitle>{t("referenceOverview")}</CardTitle>
         </CardHeader>
         <CardContent className="flex flex-col gap-4 p-5 lg:p-7.5 lg:pt-4">
           <Skeleton className="h-8 w-24" />
@@ -59,30 +59,34 @@ export function Highlights({ limit }: { limit?: number }) {
 
   // Coalesced to 0 here specifically for the proportional bar — an unknown count
   // contributes no width to a proportion. The row list below still shows the raw
-  // nullable value via formatValue, which renders "—" rather than a fabricated 0.
+  // nullable value via formatCount, which renders "—" rather than a fabricated 0.
   const segments = [
-    { label: "Classes", value: data.classes ?? 0, color: "bg-green-500" },
-    { label: "Sections", value: data.sections ?? 0, color: "bg-destructive" },
-    { label: "Subjects", value: data.subjects ?? 0, color: "bg-violet-500" },
+    { label: t("classes"), value: data.classes ?? 0, color: "bg-green-500" },
+    { label: t("sections"), value: data.sections ?? 0, color: "bg-destructive" },
+    { label: t("subjects"), value: data.subjects ?? 0, color: "bg-violet-500" },
   ];
   const segmentTotal = segments.reduce((sum, segment) => sum + segment.value, 0);
 
   const rows: HighlightsRow[] = [
-    { icon: GraduationCap, text: "Classes", total: data.classes },
-    { icon: IdCard, text: "Staff", total: data.staff },
-    { icon: Building2, text: "Campuses", total: data.campuses },
+    { icon: GraduationCap, text: t("classes"), total: data.classes },
+    { icon: IdCard, text: t("staff"), total: data.staff },
+    { icon: Building2, text: t("campuses"), total: data.campuses },
   ];
 
   return (
     <Card className="h-full">
       <CardHeader>
-        <CardTitle>Reference Overview</CardTitle>
+        <CardTitle>{t("referenceOverview")}</CardTitle>
       </CardHeader>
       <CardContent className="flex flex-col gap-4 p-5 lg:p-7.5 lg:pt-4">
         {canViewStudents && (
           <div className="flex flex-col gap-0.5">
-            <span className="text-sm font-normal text-secondary-foreground">Enrolled students</span>
-            <span className="text-mono text-3xl font-semibold">{formatValue(data.students)}</span>
+            <span className="text-sm font-normal text-secondary-foreground">
+              {t("enrolledStudents")}
+            </span>
+            <span className="text-mono text-3xl font-semibold">
+              {formatCount(locale, data.students)}
+            </span>
           </div>
         )}
         {segmentTotal > 0 ? (
@@ -112,7 +116,9 @@ export function Highlights({ limit }: { limit?: number }) {
                 <row.icon className="size-4.5 text-muted-foreground" aria-hidden="true" />
                 <span className="text-mono text-sm font-normal">{row.text}</span>
               </div>
-              <span className="text-sm font-medium text-foreground">{formatValue(row.total)}</span>
+              <span className="text-sm font-medium text-foreground">
+                {formatCount(locale, row.total)}
+              </span>
             </div>
           ))}
         </div>

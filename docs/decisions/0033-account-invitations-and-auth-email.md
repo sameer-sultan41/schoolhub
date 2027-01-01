@@ -65,7 +65,8 @@ from a future mobile app (Invariant 7). Decided in plan
    - `PasswordResetEmailThrottle` (5/hour, keyed on the SHA-256 of the school slug and the
      normalised email) guards the reset request.
    - `PasswordResetIPThrottle` (20/hour per IP) guards the reset request and its confirm.
-   - `InvitationIPThrottle` (60/hour per IP) guards invitation preview and accept. It is
+   - `InvitationIPThrottle` (60/hour per IP; 600/hour since
+     [ADR-0073](0073-bulk-portal-invitations.md)) guards invitation preview and accept. It is
      roomier because a school onboards many people at once, often behind one school or
      mobile-carrier NAT, and onboarding must not starve. It is a separate bucket so a burst
      of reset requests from that address cannot block invite acceptance.

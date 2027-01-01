@@ -161,6 +161,10 @@ export interface GuardianFormDialogProps {
    * Task 6), so there is no `mode` prop and no empty-defaults branch to keep in sync. */
   guardian: GuardianRecord;
   onSaved: (guardian: GuardianRecord) => void;
+  /** True when it opens over another dialog or sheet (the student's). */
+  nested?: boolean;
+  /** Where the focus goes on closing, for a caller whose button is not a Radix trigger. */
+  onCloseFocus?: () => void;
 }
 
 /** The shell: owns `ResponsiveDialog`'s open state and nothing else. `GuardianFormBody`
@@ -172,17 +176,26 @@ export function GuardianFormDialog({
   onOpenChange,
   guardian,
   onSaved,
+  nested = false,
+  onCloseFocus,
 }: GuardianFormDialogProps) {
   const tCommon = useTranslations("common");
   const t = useTranslations("students");
   const isMobile = !useIsDesktopShell();
 
   return (
-    // nested: this dialog's one caller (Task 7's "Edit guardian" row action) always
-    // opens it from inside StudentDetailSheet's own mobile drawer — hardcoded rather
-    // than a prop, since nothing here ever opens standalone (Task 5, Part A).
-    <ResponsiveDialog open={open} onOpenChange={onOpenChange} nested>
-      <ResponsiveDialogContent className="max-w-lg" closeLabel={tCommon("close")}>
+    <ResponsiveDialog open={open} onOpenChange={onOpenChange} nested={nested}>
+      <ResponsiveDialogContent
+        className="max-w-lg"
+        closeLabel={tCommon("close")}
+        onCloseAutoFocus={
+          onCloseFocus &&
+          ((event) => {
+            event.preventDefault();
+            onCloseFocus();
+          })
+        }
+      >
         <ResponsiveDialogHeader>
           <ResponsiveDialogTitle>{t("guardians.editGuardianTitle")}</ResponsiveDialogTitle>
         </ResponsiveDialogHeader>

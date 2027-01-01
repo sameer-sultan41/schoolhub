@@ -3194,7 +3194,7 @@ paths:
         content:
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/AssetImport'
+              $ref: '#/components/schemas/ImportFile'
         required: true
       security:
       - jwtAuth: []
@@ -13094,6 +13094,252 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/guardian-invitations:
+    get:
+      operationId: guardian_invitations_list
+      description: Guardians with the children an invitation opens, its state, and
+        what blocks it.
+      summary: Guardians to review before inviting them to the portal
+      parameters:
+      - in: query
+        name: campus_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: class_id
+        schema:
+          type: string
+          format: uuid
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: problem
+        schema:
+          type: string
+          enum:
+          - email_in_use
+          - email_shared
+          - no_email
+          - not_eligible
+        description: |-
+          * `no_email` - No email address
+          * `not_eligible` - No enrolled child with portal access
+          * `email_in_use` - The address belongs to another account
+          * `email_shared` - Another guardian has the same address
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: section_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: state
+        schema:
+          type: string
+          enum:
+          - active
+          - inactive
+          - invited
+          - problem
+          - ready
+          - resend
+        description: |-
+          * `ready` - Ready to invite
+          * `resend` - Expired or not delivered
+          * `problem` - Needs correcting first
+          * `invited` - Invited
+          * `active` - Active
+          * `inactive` - Inactive
+      tags:
+      - guardian-invitations
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedGuardianInvitationList'
+          description: ''
+  /api/v1/guardian-invitations/selection:
+    get:
+      operationId: guardian_invitations_selection_retrieve
+      description: Guardians with the children an invitation opens, its state, and
+        what blocks it.
+      summary: Every guardian matching the filters who can be invited
+      parameters:
+      - in: query
+        name: campus_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: class_id
+        schema:
+          type: string
+          format: uuid
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - in: query
+        name: problem
+        schema:
+          type: string
+          enum:
+          - email_in_use
+          - email_shared
+          - no_email
+          - not_eligible
+        description: |-
+          * `no_email` - No email address
+          * `not_eligible` - No enrolled child with portal access
+          * `email_in_use` - The address belongs to another account
+          * `email_shared` - Another guardian has the same address
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: section_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: state
+        schema:
+          type: string
+          enum:
+          - active
+          - inactive
+          - invited
+          - problem
+          - ready
+          - resend
+        description: |-
+          * `ready` - Ready to invite
+          * `resend` - Expired or not delivered
+          * `problem` - Needs correcting first
+          * `invited` - Invited
+          * `active` - Active
+          * `inactive` - Inactive
+      tags:
+      - guardian-invitations
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvitationSelection'
+          description: ''
+        '422':
+          description: Too many match; narrow the filters.
+  /api/v1/guardian-invitations/summary:
+    get:
+      operationId: guardian_invitations_summary_retrieve
+      description: Guardians with the children an invitation opens, its state, and
+        what blocks it.
+      summary: How many guardians are in each state, and have each problem
+      parameters:
+      - in: query
+        name: campus_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: class_id
+        schema:
+          type: string
+          format: uuid
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: section_id
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - guardian-invitations
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvitationSummary'
+          description: ''
+  /api/v1/guardian-invitations:bulk-send:
+    post:
+      operationId: guardian_invitations:bulk_send_create
+      description: Each guardian is checked again and committed alone (module doc
+        §16).
+      summary: Invite the checked guardians in a background job
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+        required: true
+      tags:
+      - guardian-invitations:bulk-send
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BulkInvitationRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/BulkInvitationRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/BulkInvitationRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '202':
+          description: '{''data'': {''job_id'': str, ''status'': ''queued''}}'
+        '409':
+          description: portal_disabled
   /api/v1/guardians:
     get:
       operationId: guardians_list
@@ -27786,7 +28032,8 @@ paths:
         schema:
           type: string
           format: date
-        description: Today when left out.
+        description: Today when left out. The route's driver and attendant may ask
+          for today only.
       - in: query
         name: format
         schema:
@@ -31820,6 +32067,66 @@ paths:
               schema:
                 $ref: '#/components/schemas/PaginatedPurchaseHistoryList'
           description: ''
+  /api/v1/stock-items/{id}:correct-opening-cost:
+    post:
+      operationId: stock_items_:correct_opening_cost_create
+      description: '`POST /stock-items/{id}:correct-opening-cost` — only until other
+        stock moves.'
+      summary: Correct a wrong opening cost
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - stock-items
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OpeningCost'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/OpeningCost'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/OpeningCost'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockItem'
+          description: ''
+        '422':
+          description: No opening stock, other stock has moved, or the cost is the
+            same.
+  /api/v1/stock-items:import:
+    post:
+      operationId: stock_items:import_create
+      description: '`POST /stock-items:import` — the job''s result lists the rows
+        that were refused.'
+      summary: Import stock items from a CSV or .xlsx file
+      tags:
+      - stock-items:import
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ImportFile'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '202':
+          description: '{''data'': {''job_id'': str, ''status'': ''queued''}}'
+        '422':
+          description: The file is too large or has too many rows.
   /api/v1/stock-movements:
     get:
       operationId: stock_movements_list
@@ -39867,17 +40174,6 @@ components:
       required:
       - outcome
       - reason
-    AssetImport:
-      type: object
-      description: '`POST /assets:import` (multipart): the file is read once, by the
-        job, and not stored.'
-      properties:
-        file:
-          type: string
-          format: uri
-          description: CSV (UTF-8) or .xlsx, at most 1,000 rows.
-      required:
-      - file
     AssetLabels:
       type: object
       properties:
@@ -41649,6 +41945,15 @@ components:
       - route_id
       - start_date
       - student_ids
+    BulkInvitationRequest:
+      type: object
+      properties:
+        guardians:
+          type: array
+          items:
+            $ref: '#/components/schemas/SelectedGuardian'
+      required:
+      - guardians
     BulkMark:
       type: object
       description: |-
@@ -47298,6 +47603,67 @@ components:
       - id
       - last_name
       - phone
+    GuardianInvitation:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        version:
+          type: string
+          readOnly: true
+          description: 'Send it back with the id: it changes with what was reviewed.'
+        first_name:
+          type: string
+          readOnly: true
+        last_name:
+          type: string
+          readOnly: true
+        email:
+          type: string
+          format: email
+          readOnly: true
+          nullable: true
+        phone:
+          type: string
+          readOnly: true
+          description: Primary contact; indexed for duplicate matching.
+        children:
+          type: array
+          items:
+            $ref: '#/components/schemas/InvitationChild'
+          readOnly: true
+          description: The guardian's children you can see.
+        has_other_children:
+          type: boolean
+          readOnly: true
+          description: The account also opens a child you cannot see.
+        portal_status:
+          allOf:
+          - $ref: '#/components/schemas/PortalStatusEnum'
+          readOnly: true
+        state:
+          allOf:
+          - $ref: '#/components/schemas/InviteStateEnum'
+          readOnly: true
+        problem:
+          allOf:
+          - $ref: '#/components/schemas/InviteProblemEnum'
+          nullable: true
+          readOnly: true
+      required:
+      - children
+      - email
+      - first_name
+      - has_other_children
+      - id
+      - last_name
+      - phone
+      - portal_status
+      - problem
+      - state
+      - version
     HolidayCalendar:
       type: object
       description: |-
@@ -47695,6 +48061,7 @@ components:
           items:
             type: string
             format: uuid
+          maxItems: 200
           minItems: 1
       required:
       - student_ids
@@ -47768,6 +48135,17 @@ components:
       required:
       - by_name
       - expires_at
+    ImportFile:
+      type: object
+      description: 'An import''s multipart body: the file is read once, by the job,
+        and not stored.'
+      properties:
+        file:
+          type: string
+          format: uri
+          description: CSV (UTF-8) or .xlsx, at most 1,000 rows.
+      required:
+      - file
     IncomeVsExpenseReportRow:
       type: object
       description: '`reports.income_vs_expense`: an income or expense account''s net
@@ -48282,6 +48660,30 @@ components:
       - password
       - school
       - token
+    InvitationChild:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        class_name:
+          type: string
+          nullable: true
+          description: Null when not enrolled now.
+        section_name:
+          type: string
+          nullable: true
+        has_portal_access:
+          type: boolean
+          description: False when the account does not open this child's record.
+      required:
+      - class_name
+      - has_portal_access
+      - id
+      - name
+      - section_name
     InvitationLink:
       type: object
       properties:
@@ -48311,6 +48713,78 @@ components:
       - email
       - expires_at
       - school_name
+    InvitationProblemCounts:
+      type: object
+      properties:
+        no_email:
+          type: integer
+        not_eligible:
+          type: integer
+        email_in_use:
+          type: integer
+        email_shared:
+          type: integer
+      required:
+      - email_in_use
+      - email_shared
+      - no_email
+      - not_eligible
+    InvitationSelection:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/SelectionItem'
+        total:
+          type: integer
+      required:
+      - items
+      - total
+    InvitationStateCounts:
+      type: object
+      properties:
+        ready:
+          type: integer
+        resend:
+          type: integer
+        problem:
+          type: integer
+        invited:
+          type: integer
+        active:
+          type: integer
+        inactive:
+          type: integer
+      required:
+      - active
+      - inactive
+      - invited
+      - problem
+      - ready
+      - resend
+    InvitationSummary:
+      type: object
+      properties:
+        states:
+          $ref: '#/components/schemas/InvitationStateCounts'
+        problems:
+          $ref: '#/components/schemas/InvitationProblemCounts'
+      required:
+      - problems
+      - states
+    InviteProblemEnum:
+      enum:
+      - no_email
+      - not_eligible
+      - email_in_use
+      - email_shared
+      type: string
+      description: |-
+        * `no_email` - No email address
+        * `not_eligible` - No enrolled child with portal access
+        * `email_in_use` - The address belongs to another account
+        * `email_shared` - Another guardian has the same address
     InviteRequest:
       type: object
       description: |-
@@ -48322,6 +48796,22 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/StaffRoleGrant'
+    InviteStateEnum:
+      enum:
+      - ready
+      - resend
+      - problem
+      - invited
+      - active
+      - inactive
+      type: string
+      description: |-
+        * `ready` - Ready to invite
+        * `resend` - Expired or not delivered
+        * `problem` - Needs correcting first
+        * `invited` - Invited
+        * `active` - Active
+        * `inactive` - Inactive
     InvoiceStudentCharges:
       type: object
       description: '`POST /students/{id}:invoice-charges`.'
@@ -52066,6 +52556,16 @@ components:
       - amount
       - description
       - fee_head
+    OpeningCost:
+      type: object
+      properties:
+        unit_cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          description: The right opening cost.
+      required:
+      - unit_cost
     OrderMatch:
       type: object
       description: Every value but `billed_tax` is net of tax.
@@ -53422,6 +53922,27 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/GradingScale'
+        meta:
+          type: object
+          properties:
+            pagination:
+              type: object
+              properties:
+                page:
+                  type: integer
+                page_size:
+                  type: integer
+                total_count:
+                  type: integer
+                total_pages:
+                  type: integer
+    PaginatedGuardianInvitationList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/GuardianInvitation'
         meta:
           type: object
           properties:
@@ -58758,6 +59279,13 @@ components:
           description: Why the route cannot run today as allocated; empty when it
             can. A reader who may not see the driver's record gets `driver_unavailable`
             for any reason about the driver.
+        warnings:
+          type: array
+          items:
+            $ref: '#/components/schemas/RouteWarningEnum'
+          readOnly: true
+          description: Expired papers of the route's vehicle. These alone do not stop
+            it running.
         created_at:
           type: string
           format: date-time
@@ -65572,6 +66100,13 @@ components:
           description: Why the route cannot run today as allocated; empty when it
             can. A reader who may not see the driver's record gets `driver_unavailable`
             for any reason about the driver.
+        warnings:
+          type: array
+          items:
+            $ref: '#/components/schemas/RouteWarningEnum'
+          readOnly: true
+          description: Expired papers of the route's vehicle. These alone do not stop
+            it running.
         created_at:
           type: string
           format: date-time
@@ -65594,6 +66129,7 @@ components:
       - vehicle_capacity
       - vehicle_id
       - vehicle_registration_no
+      - warnings
     RouteDelayReasonEnum:
       enum:
       - traffic
@@ -65782,6 +66318,14 @@ components:
       - route-utilization
       type: string
       description: '* `route-utilization` - route-utilization'
+    RouteWarningEnum:
+      enum:
+      - vehicle_insurance_expired
+      - vehicle_fitness_expired
+      type: string
+      description: |-
+        * `vehicle_insurance_expired` - Vehicle insurance expired
+        * `vehicle_fitness_expired` - Vehicle fitness certificate expired
     SavePaymentGatewayAccount:
       type: object
       description: |-
@@ -66372,6 +66916,34 @@ components:
         * `contact_form` - Contact form
         * `rich_text` - Rich text
         * `faq` - FAQ
+    SelectedGuardian:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        version:
+          type: string
+          maxLength: 64
+      required:
+      - id
+      - version
+    SelectionItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        version:
+          type: string
+          maxLength: 64
+        has_other_children:
+          type: boolean
+          description: The account also opens a child you cannot see.
+      required:
+      - has_other_children
+      - id
+      - version
     SendResultsBack:
       type: object
       description: |-
@@ -68655,6 +69227,10 @@ components:
         reason:
           type: string
           readOnly: true
+        is_opening:
+          type: boolean
+          readOnly: true
+          description: The opening balance, or a correction of its cost.
         moved_at:
           type: string
           format: date-time
@@ -68670,6 +69246,7 @@ components:
       - campus_id
       - created_by
       - id
+      - is_opening
       - issued_to_staff_id
       - issued_to_staff_name
       - moved_at
@@ -71751,13 +72328,14 @@ components:
         decision_note:
           type: string
           readOnly: true
-          description: Blank for a family.
+          description: Blank for a family, and for a driver or attendant.
         created_by:
           type: string
           format: uuid
           nullable: true
           readOnly: true
-          description: Who asked, and so may not decide it. Null for a family.
+          description: Who asked, and so may not decide it. Null where `decision_note`
+            is blank.
         created_at:
           type: string
           format: date-time

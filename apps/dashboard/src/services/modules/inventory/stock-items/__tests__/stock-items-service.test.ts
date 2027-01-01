@@ -89,6 +89,23 @@ describe("stock-items-service", () => {
     });
   });
 
+  it("corrects an opening cost, and starts the import as a job", async () => {
+    const service = await import("../stock-items-service");
+    const file = new File(["name"], "stock.csv", { type: "text/csv" });
+
+    await service.correctOpeningCost(ID, "4.00");
+    mockPost.mockResolvedValue({ data: { job_id: "job-1", status: "queued" } });
+    await expect(service.triggerStockItemImport(file)).resolves.toEqual({ jobId: "job-1" });
+
+    expect(mockPost.mock.calls[0]).toEqual([
+      `/stock-items/${ID}:correct-opening-cost`,
+      { unit_cost: "4.00" },
+    ]);
+    const [path, body] = mockPost.mock.calls[1] as [string, FormData];
+    expect(path).toBe("/stock-items:import");
+    expect(body.get("file")).toBeInstanceOf(File);
+  });
+
   it("keeps only the exact SKU and unit of the search as transfer targets", async () => {
     const { fetchTransferTargets } = await import("../stock-items-service");
     const target = targetItemRecord();

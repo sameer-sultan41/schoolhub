@@ -15,10 +15,12 @@ from apps.inventory_assets.stock_audits.services import (
     lock_audit,
 )
 from apps.inventory_assets.stock_items.services import (
+    STOCK_HAS_MOVED,
     UNIT_ADJUSTED,
     UNIT_COUNTED,
     UNIT_REQUESTED,
 )
+from apps.inventory_assets.stock_movements.services import post_movement
 from apps.inventory_assets.stock_requests.services import Line, submit_request
 from apps.inventory_assets.tests.base import STOCK_ITEMS_URL
 from apps.inventory_assets.tests.concurrency import InventoryConcurrencyTestCase
@@ -93,3 +95,26 @@ class UnitEditRaceTests(InventoryConcurrencyTestCase):
             close_audit(lock_audit(StockAudit.objects.all(), row.pk), actor_id=uuid.uuid4())
 
         self.assert_unit_kept(close, UNIT_ADJUSTED)
+
+
+class OpeningCostRaceTests(InventoryConcurrencyTestCase):
+    keys = ("inventory.stock-item.view", "inventory.stock-item.update")
+
+    def test_a_correction_waits_for_an_issue_and_is_then_refused(self) -> None:
+        with tenant_atomic(self.tenant.id):
+            item = stock_item(self.tenant, quantity=10, unit_cost="40")
+
+        def issue() -> None:
+            post_movement(
+                item_id=item.pk,
+                movement_type="issue_out",
+                quantity=Decimal(1),
+                actor_id=uuid.uuid4(),
+            )
+
+        url = f"{STOCK_ITEMS_URL}/{item.pk}:correct-opening-cost"
+        response = self.post_during(issue, url, {"unit_cost": "4.00"})
+
+        self.assert_says(response, "unit_cost", STOCK_HAS_MOVED)
+        with tenant_atomic(self.tenant.id):
+            self.assertEqual(item.movements.count(), 2)

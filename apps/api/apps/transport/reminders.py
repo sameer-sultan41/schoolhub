@@ -1,4 +1,4 @@
-"""The daily transport notices to staff (transport.md §12).
+"""The hourly transport sweep: staff notices, and route changes left untold (transport.md §12).
 
 Each notice is claimed and sent in its own savepoint, so one that fails is logged, stays due and
 never stops the rest. The caller binds the tenant.
@@ -36,12 +36,13 @@ from apps.transport.models import (
 from apps.transport.notifications import (
     ROUTE_SOURCE,
     ROUTE_UNCOVERED,
+    announce_route_change,
     notify_expiry,
     notify_maintenance,
     notify_uncovered,
 )
 from apps.transport.recipients import staff_recipients
-from apps.transport.routes.allocation import uncovered_reasons
+from apps.transport.routes.allocation import route_warnings, uncovered_reasons
 from apps.transport.scope import (
     DRIVER_VIEW,
     MAINTENANCE_VIEW,
@@ -53,14 +54,18 @@ from core.notifications.models import Notification
 from core.notifications.services import Recipient
 from core.tenancy.dates import local_date_for, zone_for
 from core.tenancy.features import is_feature_enabled
+from core.tenancy.locks import AdvisoryLockNamespace, advisory_xact_lock
 
 logger = logging.getLogger(__name__)
 
-# The school's own hour the notices go out in, before a morning run.
-NOTICE_HOUR = 5
+# The school's own hours the staff notices go out in, 05:00 to 17:59. The first pass comes before
+# a morning run; the later ones send what it missed or could not know yet.
+NOTICE_HOURS = range(5, 18)
 
 # Days before expiry a reminder goes out, nearest first.
 EXPIRY_STAGES = (7, 30)
+# Days between the reminders of a vehicle's paper that has run out.
+EXPIRED_EVERY = 7
 
 # Recipients by campus, read once per sweep.
 type ToldOn = Callable[[uuid.UUID | None], list[Recipient]]
@@ -73,17 +78,28 @@ class _Paper:
     label: str
     date_field: str
     stage_field: str
+    # Told again on the day it expires, then every `EXPIRED_EVERY` days. A driver's licence is
+    # not: once expired, it stops the route, and that is told every day.
+    repeats: bool = False
 
 
-INSURANCE = _Paper("Insurance", "insurance_expiry", "insurance_alert_stage")
-FITNESS = _Paper("Fitness certificate", "fitness_expiry", "fitness_alert_stage")
+INSURANCE = _Paper("Insurance", "insurance_expiry", "insurance_alert_stage", repeats=True)
+FITNESS = _Paper("Fitness certificate", "fitness_expiry", "fitness_alert_stage", repeats=True)
 LICENCE = _Paper("Driving licence", "license_expiry", "license_alert_stage")
 
 
-def due_stage(expiry: datetime.date, sent: int | None, *, today: datetime.date) -> int | None:
-    """The reminder due now, or None. A T-30 a missed night skipped is still sent until T-7."""
+def due_stage(
+    expiry: datetime.date, sent: int | None, *, today: datetime.date, repeats: bool
+) -> int | None:
+    """The reminder due now, or None. A T-30 a missed night skipped is still sent until T-7.
+
+    With ``repeats``, the stages go on as 0, -7, -14 and so on, one for each week expired.
+    """
     days_left = (expiry - today).days
-    for stage in EXPIRY_STAGES:
+    stages: tuple[int, ...] = EXPIRY_STAGES
+    if repeats and days_left <= 0:
+        stages = (days_left + (-days_left % EXPIRED_EVERY),)
+    for stage in stages:
         if days_left <= stage:
             return stage if sent is None or sent > stage else None
     return None
@@ -120,7 +136,7 @@ def _remind_paper(
     today: datetime.date,
 ) -> bool:
     expiry, sent = getattr(row, paper.date_field), getattr(row, paper.stage_field)
-    stage = due_stage(expiry, sent, today=today)
+    stage = due_stage(expiry, sent, today=today, repeats=paper.repeats)
     if stage is None or not recipients:
         return False
     # Claims the stage only for the date and stage read, so a renewal made meanwhile keeps its own.
@@ -144,11 +160,14 @@ def _remind_paper(
 
 
 def _expiring(paper: _Paper, *, today: datetime.date) -> Q:
+    """A superset of what is due: `due_stage` decides on each row."""
     horizon = today + datetime.timedelta(days=max(EXPIRY_STAGES))
-    return Q(**{f"{paper.date_field}__lte": horizon}) & (
-        Q(**{f"{paper.stage_field}__isnull": True})
-        | Q(**{f"{paper.stage_field}__gt": min(EXPIRY_STAGES)})
+    open_stage = Q(**{f"{paper.stage_field}__isnull": True}) | Q(
+        **{f"{paper.stage_field}__gt": min(EXPIRY_STAGES)}
     )
+    if paper.repeats:
+        open_stage |= Q(**{f"{paper.date_field}__lte": today})
+    return Q(**{f"{paper.date_field}__lte": horizon}) & open_stage
 
 
 def _vehicle_papers(today: datetime.date) -> int:
@@ -228,11 +247,16 @@ def _maintenance(today: datetime.date) -> int:
 
 
 def _remind_uncovered(
-    route: Route, *, on: datetime.date, reasons: list[str], recipients: list[Recipient]
+    route: Route,
+    *,
+    on: datetime.date,
+    reasons: list[str],
+    warnings: list[str],
+    recipients: list[Recipient],
 ) -> bool:
     if not recipients:
         return False
-    notify_uncovered(route, recipients=recipients, on=on, reasons=reasons)
+    notify_uncovered(route, recipients=recipients, on=on, reasons=reasons, warnings=warnings)
     return True
 
 
@@ -259,6 +283,7 @@ def _uncovered_routes(tenant_id: uuid.UUID, today: datetime.date) -> int:
     )
     routes = _running(routes, today)
     uncovered = uncovered_reasons(routes, on=today)
+    warnings = route_warnings(routes, on=today)
     return sum(
         _attempt(
             partial(
@@ -266,6 +291,7 @@ def _uncovered_routes(tenant_id: uuid.UUID, today: datetime.date) -> int:
                 route,
                 on=today,
                 reasons=[str(reason.label).lower() for reason in uncovered[route.pk]],
+                warnings=[str(warning.label).lower() for warning in warnings[route.pk]],
                 recipients=told(route.campus_id),
             ),
             route,
@@ -275,10 +301,17 @@ def _uncovered_routes(tenant_id: uuid.UUID, today: datetime.date) -> int:
     )
 
 
+def _untold_route_changes() -> int:
+    """Changes whose own task was lost with the broker or a worker (ADR-0077)."""
+    # By id, and before any vehicle: the lock order of every other write.
+    routes = Route.objects.alive().filter(families_notice_due_at__lte=timezone.now()).order_by("pk")
+    return sum(_attempt(partial(announce_route_change, route.pk), route) for route in routes)
+
+
 def send_daily_notices(tenant_id: uuid.UUID, *, today: datetime.date | None = None) -> int:
-    """One school's due notices; returns how many were sent."""
-    if not is_feature_enabled(TRANSPORT_FEATURE, tenant_id=tenant_id):
-        return 0
+    """One school's staff notices that are due and untold; returns how many were sent."""
+    # Two passes can overlap, and "already told today" is only read, so the second one waits.
+    advisory_xact_lock(AdvisoryLockNamespace.TRANSPORT_NOTICES, tenant_id)
     today = today or local_date_for(tenant_id)
     return (
         _uncovered_routes(tenant_id, today)
@@ -288,8 +321,11 @@ def send_daily_notices(tenant_id: uuid.UUID, *, today: datetime.date | None = No
     )
 
 
-def send_notices_at_dawn(tenant_id: uuid.UUID) -> int:
-    """The step of the hourly task: acts on a school once a day, in its `NOTICE_HOUR`."""
-    if timezone.now().astimezone(zone_for(tenant_id)).hour != NOTICE_HOUR:
+def send_due_notices(tenant_id: uuid.UUID) -> int:
+    """The step of the hourly task. What was sent is claimed, so a later pass does not repeat it."""
+    if not is_feature_enabled(TRANSPORT_FEATURE, tenant_id=tenant_id):
         return 0
-    return send_daily_notices(tenant_id)
+    sent = _untold_route_changes()
+    if timezone.now().astimezone(zone_for(tenant_id)).hour in NOTICE_HOURS:
+        sent += send_daily_notices(tenant_id)
+    return sent
