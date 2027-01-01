@@ -39,8 +39,8 @@ import {
  * `POST /staff-attendance/{id}:check-out`, `POST /attendance-corrections` (staff target) and its
  * `:approve`, `GET/POST /reports/attendance-summary`.
  *
- * Logins: the class teacher once (the summary's marker) and the school admin once (the staff
- * correction's approver, a second identity §11 requires); everything else is the worker's
+ * Logins: the class teacher once (the summary's marker) and the school admin once (the approver
+ * of the staff correction and of past days' registers, a second identity §11 requires); everything else is the worker's
  * shared `liveApiClient`.
  */
 
@@ -88,6 +88,17 @@ async function markerSession(): Promise<ApiClient> {
     identifier: E2E_CLASS_TEACHER_EMAIL,
     password: env.LIVE_ADMIN_PASSWORD,
   });
+}
+
+let schoolAdminLogin: Promise<ApiClient> | undefined;
+
+/** The second person an approval needs; one login per worker (e2e/AGENTS.md). */
+async function schoolAdminSession(): Promise<ApiClient> {
+  schoolAdminLogin ??= createLiveSession({
+    identifier: E2E_SCHOOL_ADMIN_EMAIL,
+    password: env.LIVE_ADMIN_PASSWORD,
+  });
+  return schoolAdminLogin;
 }
 
 test.describe("staff attendance (live API)", () => {
@@ -213,10 +224,7 @@ test.describe("staff attendance (live API)", () => {
     });
 
     // The requester may not decide their own request (§11): a second identity approves.
-    const approver = await createLiveSession({
-      identifier: E2E_SCHOOL_ADMIN_EMAIL,
-      password: env.LIVE_ADMIN_PASSWORD,
-    });
+    const approver = await schoolAdminSession();
     const approved = await approver.post<CorrectionRow>(
       `/attendance-corrections/${raised.id}:approve`,
       {},
@@ -308,12 +316,13 @@ test.describe("attendance reports (live API)", () => {
     if (!oneAbsence || !steady || !twoAbsences) throw new Error("expected a roster of three");
     const absences: Record<string, number> = { [oneAbsence]: 1, [twoAbsences]: 2 };
 
-    // Five days, oldest first: 4/5 = 80%, 5/5 = 100% and 3/5 = 60%. A past day is a first
-    // marking of an unmarked register, which `:bulk-mark` accepts past the lock window.
-    // Marked by the shared admin session: the marking is set-up here, not under test.
+    // Five days, oldest first: 4/5 = 80%, 5/5 = 100% and 3/5 = 60%. A past day is locked, so the
+    // shared admin session sends it and the school admin, a second person, approves it. The
+    // marking is set-up here, not under test.
+    const approver = await schoolAdminSession();
     for (let back = ATTENDANCE_DAYS - 1; back >= 0; back -= 1) {
       const dayIndex = ATTENDANCE_DAYS - 1 - back;
-      await liveApiClient.post("/student-attendance:bulk-mark", {
+      const marks = {
         section_id: register.sectionId,
         academic_session_id: register.sessionId,
         attendance_date: daysFromToday(-back),
@@ -321,7 +330,16 @@ test.describe("attendance reports (live API)", () => {
           student_id: id,
           status: dayIndex < (absences[id] ?? 0) ? "absent" : "present",
         })),
+      };
+      if (back === 0) {
+        await liveApiClient.post("/student-attendance:bulk-mark", marks);
+        continue;
+      }
+      const sent = await liveApiClient.post<Identified>("/late-registers", {
+        ...marks,
+        reason: "Report set-up",
       });
+      await approver.post(`/late-registers/${sent.data.id}:approve`, {});
     }
 
     const params = (threshold: string) =>

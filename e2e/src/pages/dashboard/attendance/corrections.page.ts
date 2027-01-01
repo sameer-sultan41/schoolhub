@@ -7,7 +7,8 @@ type Decision = "Approve" | "Reject";
  * `/attendance/corrections` — correction requests the viewer may read, pending by default,
  * under a Status filter and a Mine toggle, paged by Previous and Next. A pending request from
  * someone else carries "Approve/Reject the correction for {student}" for an approver; each opens
- * a dialog with an optional note. See `apps/dashboard/src/features/attendance/corrections/`.
+ * a dialog with an optional note. The Late registers view (`?view=late`) lists whole registers
+ * sent after their day was locked. See `apps/dashboard/src/features/attendance/corrections/`.
  */
 export class AttendanceCorrectionsPage extends BasePage {
   readonly path = "/attendance/corrections";
@@ -54,6 +55,36 @@ export class AttendanceCorrectionsPage extends BasePage {
 
   cancel(decision: Decision): Locator {
     return this.dialog(decision).getByRole("button", { name: "Cancel", exact: true });
+  }
+
+  get lateRegistersTab(): Locator {
+    return this.page.getByRole("tab", { name: "Late registers", exact: true });
+  }
+
+  get lateRegisters(): Locator {
+    return this.page.getByRole("table", { name: "Registers sent for approval" });
+  }
+
+  lateRegisterRow(text: string | RegExp): Locator {
+    return this.lateRegisters.getByRole("row").filter({ hasText: text });
+  }
+
+  /** The class button that opens the sheet, by the register's name ("Grade 5 · A"). */
+  openLateRegister(name: string): Locator {
+    return this.page.getByRole("button", { name: `See the register of ${name}`, exact: true });
+  }
+
+  lateRegisterSheet(name: string): Locator {
+    return this.page.getByRole("dialog", { name, exact: true });
+  }
+
+  /** A row's Approve or Reject button, which also carries the register's date. */
+  decideLateRegister(name: string, decision: Decision): Locator {
+    return this.page.getByRole("button", { name: `${decision} the register of ${name}, ` });
+  }
+
+  lateRegisterDialog(decision: Decision): Locator {
+    return this.page.getByRole("dialog", { name: `${decision} late register` });
   }
 
   /** Narrows the queue to one status ("All" shows every status). */

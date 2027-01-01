@@ -43,6 +43,8 @@ export const ATTENDANCE_MESSAGES = {
   systemOnly: "'on_leave' is written by an approved leave request, not marked at the register.",
   onApprovedLeave:
     "This student has approved leave on this date; cancel the leave request before marking them.",
+  needsApproval:
+    "This day is locked. Send the register for approval, or request a correction to a saved record.",
   locked: "Some of these records are locked and must be changed through a correction request.",
   emptyRegister: "A register with no rows marks nothing.",
   dailyWithPeriod: "This school takes attendance once a day; leave the period out.",
@@ -116,10 +118,14 @@ export function buildAttendanceRecord(overrides: Partial<AttendanceRecord> = {})
   };
 }
 
+/** `LateRegister` with its marks, writable here because this stub plays the server. */
+export type LateRegisterRecord = Mutable<ApiSchemas["LateRegisterDetail"]>;
+
 export interface AttendanceRegisterOptions {
   session: AcademicSession;
   sections: RegisterSection[];
   records?: AttendanceRecord[];
+  lateRegisters?: LateRegisterRecord[];
   mode?: AttendanceMode;
   /** `attendance_lock_window_days`; §19's default is 0 (`DEFAULT_LOCK_WINDOW_DAYS`). */
   lockWindowDays?: number;
@@ -178,6 +184,7 @@ export class AttendanceRegisterStore {
   readonly session: AcademicSession;
   readonly sections: RegisterSection[];
   readonly records: AttendanceRecord[];
+  readonly lateRegisters: LateRegisterRecord[];
   mode: AttendanceMode;
   lockWindowDays: number;
   escalationThresholdDays: number;
@@ -193,6 +200,7 @@ export class AttendanceRegisterStore {
     this.session = options.session;
     this.sections = options.sections;
     this.records = [...(options.records ?? [])];
+    this.lateRegisters = [...(options.lateRegisters ?? [])];
     this.mode = options.mode ?? "daily";
     this.lockWindowDays = options.lockWindowDays ?? 0;
     this.escalationThresholdDays = options.escalationThresholdDays ?? 10;
@@ -268,6 +276,21 @@ export class AttendanceRegisterStore {
       marked_by: this.userId,
       ...overrides,
     });
+  }
+
+  /** The one pending request for this register (`late_registers_one_pending`). */
+  waitingLateRegister(
+    sectionId: string,
+    date: string,
+    periodId: string | null,
+  ): LateRegisterRecord | undefined {
+    return this.lateRegisters.find(
+      (row) =>
+        row.status === "pending" &&
+        row.section_id === sectionId &&
+        row.attendance_date === date &&
+        row.period_id === periodId,
+    );
   }
 
   /** The row for (student, date, period): what the unique indexes key on, not the section. */

@@ -19,6 +19,7 @@ import {
   type AttendanceRegisterStore,
   type AttendanceStatus,
   lateAfter,
+  type RegisterSection,
   STAFF_ATTENDANCE_STATUSES,
   STUDENT_ATTENDANCE_STATUSES,
   todayUtc,
@@ -342,7 +343,7 @@ export function raiseCorrection(
   return ok(structuredClone(correction), { status: 201 });
 }
 
-interface BulkMarkEntry {
+export interface BulkMarkEntry {
   student_id: string;
   status: AttendanceStatus;
   check_in_time?: string;
@@ -357,11 +358,59 @@ export interface CorrectionBody {
   reason?: unknown;
 }
 
-interface BulkMarkBody {
+export interface BulkMarkBody {
   section_id?: string;
   attendance_date?: string;
   period_id?: string | null;
   entries?: BulkMarkEntry[];
+}
+
+/** One submission's date, period and marks, as the two routes that take one read them. */
+export interface RegisterMarks {
+  date: string;
+  periodId: string | null;
+  entries: BulkMarkEntry[];
+}
+
+/** `assert_register_entries`: what `:bulk-mark`, sending and approving all check first. */
+export function registerRefusal(
+  store: AttendanceRegisterStore,
+  section: RegisterSection,
+  { date, periodId, entries }: RegisterMarks,
+): MockResponse | undefined {
+  const closed = lockedSessionResponse([store.session], store.session.id);
+  if (closed) return closed;
+  const issue = dateIssue(store, date, store.today());
+  if (issue) return dateRefusal(date, issue);
+  const wrongShape = modeRefusal(store, periodId);
+  if (wrongShape) return wrongShape;
+  if (entries.length === 0) return refusal("entries", ATTENDANCE_MESSAGES.emptyRegister);
+
+  const problems: RowIssue[] = [];
+  const seen = new Set<string>();
+  for (const entry of entries) {
+    const id = entry.student_id;
+    if (seen.has(id)) problems.push({ student_id: id, issue: ATTENDANCE_MESSAGES.duplicate });
+    seen.add(id);
+    if (!section.students.some((s) => s.id === id)) {
+      problems.push({ student_id: id, issue: ATTENDANCE_MESSAGES.notEnrolled });
+    }
+    if (entry.status === "on_leave") {
+      problems.push({ student_id: id, issue: ATTENDANCE_MESSAGES.systemOnly });
+    }
+  }
+  return problems.length > 0 ? rowsRefusal(ATTENDANCE_MESSAGES.rowsRefused, problems) : undefined;
+}
+
+/** `assert_not_on_leave`, which runs once the existing rows are read. */
+export function onLeaveRefusal(
+  store: AttendanceRegisterStore,
+  { date, periodId, entries }: RegisterMarks,
+): MockResponse | undefined {
+  const onLeave = entries
+    .filter((entry) => store.find(entry.student_id, date, periodId)?.status === "on_leave")
+    .map((entry) => ({ student_id: entry.student_id, issue: ATTENDANCE_MESSAGES.onApprovedLeave }));
+  return onLeave.length > 0 ? rowsRefusal(ATTENDANCE_MESSAGES.onLeaveRefused, onLeave) : undefined;
 }
 
 /**
@@ -370,8 +419,8 @@ interface BulkMarkBody {
  *
  * `:bulk-mark` runs the service's checks in the service's order: session writable, a markable
  * date, the period's shape for the mode (422 on `period_id`), no empty register, then the
- * first refusal (duplicate, not enrolled, `on_leave`) with `error.meta.rows`, then a 409 for an
- * existing locked row, then the on-leave refusal with its own sentence. The lock is per row:
+ * first refusal (duplicate, not enrolled, `on_leave`) with `error.meta.rows`, then a 409 for a
+ * locked day (sent for approval instead, `lateRegistersModule`) or an existing locked row, then the on-leave refusal with its own sentence. The lock is per row:
  * `meta.markable` says only whether the date can be marked. A successful submission is stored
  * against its `Idempotency-Key` and replayed; a refused one stores nothing
  * (`core/idempotency`). Period mode has no lessons here (no timetable), so it lists no
@@ -422,6 +471,7 @@ export function attendanceRegisterModule(store: AttendanceRegisterStore): MockMo
       });
       const issue = dateIssue(store, date, store.today());
       const closed = lockedSessionResponse([store.session], store.session.id) !== undefined;
+      const waiting = store.waitingLateRegister(section.id, date, periodId);
       const reason = issue?.reason ?? (closed ? "session_closed" : null);
       return ok(entries, {
         meta: {
@@ -431,6 +481,14 @@ export function attendanceRegisterModule(store: AttendanceRegisterStore): MockMo
           unmarkable_reason: reason,
           holiday_name: issue?.holidayName ?? null,
           academic_session_id: store.session.id,
+          late_register: waiting
+            ? {
+                id: waiting.id,
+                requested_by: waiting.requested_by,
+                requested_by_name: waiting.requested_by_name,
+                created_at: waiting.created_at,
+              }
+            : null,
         },
       });
     });
@@ -447,45 +505,19 @@ export function attendanceRegisterModule(store: AttendanceRegisterStore): MockMo
       const periodId = body.period_id ?? null;
       const entries = body.entries ?? [];
 
-      const closed = lockedSessionResponse([store.session], store.session.id);
-      if (closed) return closed;
-      const issue = dateIssue(store, date, store.today());
-      if (issue) return dateRefusal(date, issue);
-      const wrongShape = modeRefusal(store, periodId);
-      if (wrongShape) return wrongShape;
-      if (entries.length === 0) return refusal("entries", ATTENDANCE_MESSAGES.emptyRegister);
-
-      const problems: RowIssue[] = [];
-      const seen = new Set<string>();
-      for (const entry of entries) {
-        const id = entry.student_id;
-        if (seen.has(id)) problems.push({ student_id: id, issue: ATTENDANCE_MESSAGES.duplicate });
-        seen.add(id);
-        if (!section.students.some((s) => s.id === id)) {
-          problems.push({ student_id: id, issue: ATTENDANCE_MESSAGES.notEnrolled });
-        }
-        if (entry.status === "on_leave") {
-          problems.push({ student_id: id, issue: ATTENDANCE_MESSAGES.systemOnly });
-        }
-      }
-      if (problems.length > 0) return rowsRefusal(ATTENDANCE_MESSAGES.rowsRefused, problems);
+      const refused = registerRefusal(store, section, { date, periodId, entries });
+      if (refused) return refused;
+      if (date < store.lockCutoff()) return fail(409, ATTENDANCE_MESSAGES.needsApproval);
 
       const existing = entries.map((entry) => store.find(entry.student_id, date, periodId));
       if (existing.some((row) => row && store.isLocked(row))) {
         return fail(409, ATTENDANCE_MESSAGES.locked);
       }
-      const onLeave = entries
-        .filter((_, index) => existing[index]?.status === "on_leave")
-        .map((entry) => ({
-          student_id: entry.student_id,
-          issue: ATTENDANCE_MESSAGES.onApprovedLeave,
-        }));
-      if (onLeave.length > 0) return rowsRefusal(ATTENDANCE_MESSAGES.onLeaveRefused, onLeave);
+      const onLeave = onLeaveRefusal(store, { date, periodId, entries });
+      if (onLeave) return onLeave;
 
       let marked = 0;
       let alerts = 0;
-      // A date past the lock window (a backfill) writes its rows but alerts no one.
-      const sendsAlerts = date >= store.lockCutoff();
       const rows = entries.flatMap((entry, index) => {
         // Every entry is rostered here: the not-enrolled check above refused anyone else.
         const student = section.students.find((s) => s.id === entry.student_id);
@@ -508,7 +540,7 @@ export function attendanceRegisterModule(store: AttendanceRegisterStore): MockMo
           remarks: entry.remarks ?? null,
           marked_by: store.userId,
         });
-        if (sendsAlerts && transitioned && ALERT_STATUSES.includes(entry.status)) alerts += 1;
+        if (transitioned && ALERT_STATUSES.includes(entry.status)) alerts += 1;
         return [store.serialize(row)];
       });
 
