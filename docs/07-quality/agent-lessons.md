@@ -514,7 +514,7 @@
 ### L61. A test's own stub must not run after the helper that overwrites it
 
 - **Mistake.** Three things passed review and failed only in CI: the payments tests set `listPayments.mockResolvedValue(...)` and then called a render helper that ran `stubFeesServices()`, resetting the list to empty; the over-limit refund hint was a `FormDescription`, which hides itself while its field has an error (the only time the hint shows); and the live seed's session starts 30 days ago, so a monthly `due_day` of 10 gave an invoice a due date before its issue date on any day after the 10th. (PR C CI, `payments-list.test.tsx`, `request-refund-dialog.tsx`, `invoicing.build_draft`.)
-- **Check.** Reset shared mocks in `beforeEach`, never in a render helper a test calls after its own stubs. A message shown because a field failed is not a `FormDescription`. Run seeds and date maths against every day of the month, not today's date.
+- **Check.** Reset shared mocks in `beforeEach`, never in a render helper a test calls after its own stubs. A message shown because a field failed is not a `FormDescription`. Run seeds and date maths against every day of the month, not today's date: a staff history test marked the 1st to the 3rd of the current month and failed on the 1st and 2nd of every month.
 
 ### L62. Segregation of duties checks the person who made the record ready, not only its creator
 
