@@ -334,7 +334,7 @@ THROTTLE_RATES: dict[str, str] = {
     # per-IP bucket for invitations so onboarding behind one NAT is not starved.
     "password_reset_email": "5/hour",
     "password_reset_ip": "20/hour",
-    "invitation_ip": "60/hour",
+    "invitation_ip": "600/hour",
     # Machine-client reads (core.rbac.machine.MachineClientThrottle), per (client, host):
     # about 8 reads per page render, ISR misses only (plan decision 2a).
     "machine_client": "1200/min",
@@ -720,6 +720,7 @@ CELERY_TASK_ROUTES = {
     "apps.academics.tasks.*": {"queue": "bulk"},
     "apps.student_management.tasks.*": {"queue": "bulk"},
     "apps.student_management.student_imports.tasks.*": {"queue": "bulk"},
+    "apps.student_management.portal_invitations.tasks.*": {"queue": "bulk"},
     "apps.staff_management.tasks.*": {"queue": "bulk"},
     "apps.inventory_assets.tasks.*": {"queue": "bulk"},
     # Not "bulk": §2 measures this module by whether a guardian hears about an

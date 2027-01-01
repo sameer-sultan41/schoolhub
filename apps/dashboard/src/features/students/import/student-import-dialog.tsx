@@ -15,6 +15,7 @@ import { SessionPicker } from "@/components/academic-session/session-picker";
 import { useAcademicSession } from "@/components/academic-session/use-academic-session";
 import { BulkImportDialog } from "@/components/bulk-import-dialog";
 import { LoadErrorCard } from "@/components/load-error-card";
+import { InvitationsLink } from "@/features/students/invitations/invitations-link";
 import { saveBlob } from "@/lib/helpers";
 import { Services } from "@/services";
 import { LOCKED_SESSION_STATUSES } from "@/services/modules/school-organization/school-organization-constant";
@@ -85,6 +86,7 @@ export function StudentImportDialog({
           STUDENT_IMPORT_TEMPLATE_FILENAME,
         );
       }}
+      nextStep={<InvitationsLink label="openAfterImport" />}
       canUpload={session !== undefined}
       renderFields={(disabled) =>
         isError ? (

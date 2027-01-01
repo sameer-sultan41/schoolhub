@@ -867,7 +867,7 @@ def withdraw_student(
     student.status = StudentStatus.WITHDRAWN
     student.updated_by = actor_id
     student.save(update_fields=["status", "updated_by", "updated_at"])
-    exit_hooks.run_exit_handlers(student_id=student.pk, actor_id=actor_id)
+    exit_hooks.run_exit_handlers(student_id=student.pk, actor_id=actor_id, left_on=effective_date)
     sync_student_portal_accounts(student_id=student.pk, actor_id=actor_id)
     return student
 
@@ -1069,7 +1069,9 @@ def complete_transfer(
         student.updated_by = actor_id
         student.save(update_fields=["status", "updated_by", "updated_at"])
         # No clearance check: a student may transfer out with books or dues outstanding.
-        exit_hooks.run_exit_handlers(student_id=student.pk, actor_id=actor_id)
+        exit_hooks.run_exit_handlers(
+            student_id=student.pk, actor_id=actor_id, left_on=transfer.effective_date
+        )
         sync_student_portal_accounts(student_id=student.pk, actor_id=actor_id)
     # incoming: no automated side effect — see the docstring.
 

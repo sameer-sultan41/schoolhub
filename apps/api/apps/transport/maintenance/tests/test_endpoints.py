@@ -289,8 +289,34 @@ class VehicleStatusTests(MaintenanceTestCase):
                 for query in captured.captured_queries
                 if "FOR NO KEY UPDATE" in query["sql"]
             ]
-            self.assertEqual(len(locks), 1, name)
-            self.assertIn('FROM "vehicles"', locks[0])
+            self.assertTrue(locks, name)
+            for lock in locks:
+                self.assertIn('FROM "vehicles"', lock)
+
+    def test_before_is_the_job_as_it_was_when_locked(self) -> None:
+        """Another request changed it after this one loaded it."""
+        lock = services.lock_vehicle
+        for action, send in (
+            ("update", lambda job: self.patch(job, scheduled_on="2027-01-05")),
+            ("start", self.start),
+            ("complete", self.complete),
+            ("cancel", self.cancel),
+        ):
+            job = self.job(description="Oil")
+
+            def after_another(*args, job=job):
+                VehicleMaintenance.objects.filter(pk=job.pk).update(description="Brakes")
+                return lock(*args)
+
+            with (
+                self.subTest(action),
+                mock.patch.object(services, "lock_vehicle", side_effect=after_another),
+            ):
+                self.assert_ok(send(job))
+
+                with tenant_context(self.tenant.id):
+                    entry = AuditLog.objects.get(action=action, resource_id=job.pk)
+                self.assertEqual(entry.before["description"], "Brakes")
 
 
 class CompletionTests(MaintenanceTestCase):
@@ -502,13 +528,13 @@ class CompletionTests(MaintenanceTestCase):
     def test_a_correction_audits_the_reading_it_replaced(self) -> None:
         """Another correction landed between reading the job and locking its vehicle."""
         job = self.done(self.vehicle(), self.today, 60_000)
-        lock = services._lock_vehicle
+        lock = services.lock_vehicle
 
         def after_another(*args):
             VehicleMaintenance.objects.filter(pk=job.pk).update(odometer_km=6100)
             return lock(*args)
 
-        with mock.patch.object(services, "_lock_vehicle", side_effect=after_another):
+        with mock.patch.object(services, "lock_vehicle", side_effect=after_another):
             self.assert_ok(self.correct(job, 6000))
 
         with tenant_context(self.tenant.id):

@@ -10,6 +10,7 @@ from django.http import HttpResponse
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
 from rest_framework import viewsets
+from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
 from apps.transport.assignments.riders import route_rider_counts
@@ -35,6 +36,7 @@ from apps.transport.routes.serializers import (
 from apps.transport.scope import (
     TRIP_ALERT_CREATE,
     assert_row_in_reach,
+    manages_route,
     narrow_routes,
     reachable_drivers,
     reachable_vehicles,
@@ -54,6 +56,7 @@ if TYPE_CHECKING:
     from rest_framework.request import Request
 
 RELATED = ("vehicle", "driver__staff", "attendant__staff")
+CREW_TODAY_ONLY = "A driver or attendant can only open today's riders."
 
 
 class RouteViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
@@ -237,7 +240,10 @@ class RouteViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
         query = ManifestQuerySerializer(data=request.query_params)
         query.is_valid(raise_exception=True)
         shift = TripShift(query.validated_data["shift"])
-        on = query.validated_data.get("date") or request.tenant.local_date()
+        today = request.tenant.local_date()
+        on = query.validated_data.get("date") or today
+        if on != today and not manages_route(request.user, route):
+            raise ValidationError({"date": CREW_TODAY_ONLY})
         rows = manifest_rows(route=route, shift=shift, on=on)
         if query.validated_data["format"] == "pdf":
             page = render_manifest(

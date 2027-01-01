@@ -165,7 +165,10 @@ class ManifestQuerySerializer(serializers.Serializer):
     """`GET /routes/{id}/manifest`."""
 
     shift = serializers.ChoiceField(choices=TripShift.choices)
-    date = serializers.DateField(required=False, help_text="Today when left out.")
+    date = serializers.DateField(
+        required=False,
+        help_text="Today when left out. The route's driver and attendant may ask for today only.",
+    )
     format = serializers.ChoiceField(choices=["json", "pdf"], default="json")
 
 

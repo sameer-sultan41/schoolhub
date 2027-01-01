@@ -5,6 +5,7 @@ A module registers from its `AppConfig.ready()`. The student's row is locked whi
 
 from __future__ import annotations
 
+import datetime
 import uuid
 from collections.abc import Callable
 from typing import TYPE_CHECKING
@@ -23,7 +24,9 @@ def register_clearance_check(fn: Callable[[Student], list[str]]) -> None:
 
 
 def register_exit_handler(fn: Callable[..., None]) -> None:
-    """`fn(student_id=…, actor_id=…)` runs inside the transaction that ends the student's stay."""
+    """`fn(student_id=…, actor_id=…, left_on=…)` runs inside the transaction that ends the
+    student's stay. `left_on` is the leaving date as typed, or None for today. Nothing has checked
+    it: it can be in the future, or years before the student enrolled."""
     if fn not in _exit_handlers:
         _exit_handlers.append(fn)
 
@@ -32,6 +35,8 @@ def registered_blockers(student: Student) -> list[str]:
     return [blocker for check in _clearance_checks for blocker in check(student)]
 
 
-def run_exit_handlers(*, student_id: uuid.UUID, actor_id: uuid.UUID) -> None:
+def run_exit_handlers(
+    *, student_id: uuid.UUID, actor_id: uuid.UUID, left_on: datetime.date | None = None
+) -> None:
     for handler in _exit_handlers:
-        handler(student_id=student_id, actor_id=actor_id)
+        handler(student_id=student_id, actor_id=actor_id, left_on=left_on)

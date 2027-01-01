@@ -6689,6 +6689,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/guardian-invitations:bulk-send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Invite the checked guardians in a background job
+         * @description Each guardian is checked again and committed alone (module doc §16).
+         */
+        post: operations["guardian_invitations:bulk_send_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/guardians": {
         parameters: {
             query?: never;
@@ -20666,6 +20686,9 @@ export interface components {
             replace: boolean;
             student_ids: string[];
         };
+        BulkInvitationRequest: {
+            guardians: components["schemas"]["SelectedGuardian"][];
+        };
         /**
          * @description `POST /student-attendance:bulk-mark` — one section, one date, one period.
          *
@@ -23840,7 +23863,7 @@ export interface components {
             email_shared: number;
         };
         InvitationSelection: {
-            items: components["schemas"]["SelectedGuardian"][];
+            items: components["schemas"]["SelectionItem"][];
             total: number;
         };
         InvitationStateCounts: {
@@ -32159,6 +32182,13 @@ export interface components {
             id: string;
             version: string;
         };
+        SelectionItem: {
+            /** Format: uuid */
+            id: string;
+            version: string;
+            /** @description The account also opens a child you cannot see. */
+            has_other_children: boolean;
+        };
         /**
          * @description The body of `POST /exams/{id}:send-results-back` (§7.1).
          *
@@ -34679,11 +34709,11 @@ export interface components {
             readonly activated_at: string | null;
             /** Format: date-time */
             readonly decided_at: string | null;
-            /** @description Blank for a family. */
+            /** @description Blank for a family, and for a driver or attendant. */
             readonly decision_note: string;
             /**
              * Format: uuid
-             * @description Who asked, and so may not decide it. Null for a family.
+             * @description Who asked, and so may not decide it. Null where `decision_note` is blank.
              */
             readonly created_by: string | null;
             /** Format: date-time */
@@ -44374,6 +44404,39 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["InvitationSummary"];
                 };
+            };
+        };
+    };
+    "guardian_invitations:bulk_send_create": {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkInvitationRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["BulkInvitationRequest"];
+                "multipart/form-data": components["schemas"]["BulkInvitationRequest"];
+            };
+        };
+        responses: {
+            /** @description {'data': {'job_id': str, 'status': 'queued'}} */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description portal_disabled */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -54918,7 +54981,7 @@ export interface operations {
     routes_manifest_retrieve: {
         parameters: {
             query: {
-                /** @description Today when left out. */
+                /** @description Today when left out. The route's driver and attendant may ask for today only. */
                 date?: string;
                 /**
                  * @description * `json` - json
