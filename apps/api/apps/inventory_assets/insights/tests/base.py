@@ -42,5 +42,6 @@ class InsightTestCase(StockTestCase):
         if tenant is None:
             fields.setdefault("campus", self.campus)
         item = stock_item(tenant or self.tenant, **fields)
-        moved(item, "adjustment", quantity, at=at, increase=True, reason="Opening balance")
+        opening = {"increase": True, "reason": "Opening balance", "is_opening": True}
+        moved(item, "adjustment", quantity, at=at, **opening)
         return item

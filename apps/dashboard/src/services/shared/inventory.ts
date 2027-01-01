@@ -1,6 +1,8 @@
 import { fetchPage, MAX_PAGE_SIZE, type ApiClient, type QueryParams } from "@schoolhub/api-client";
 import { isOffsetPagination } from "@schoolhub/types";
 
+import type { JobAccepted } from "@/services/modules/jobs/jobs-service";
+
 /**
  * What the inventory domains share. Each keeps its own five files (ADR-0019) and builds on
  * these: one query-key module, so any inventory write refreshes every inventory read, one
@@ -8,6 +10,9 @@ import { isOffsetPagination } from "@schoolhub/types";
  */
 
 export const INVENTORY_QUERY_MODULE = "inventory";
+
+/** `spreadsheet_imports.py`'s limit, on every inventory import. */
+export const INVENTORY_IMPORT_MAX_ROWS = 1000;
 
 /** The list parameters every inventory list takes (`PageNumberPagination`, `?search=`). */
 export interface InventoryListQuery {
@@ -75,4 +80,16 @@ export function changedFields<T extends object>(next: T, current: T): Partial<T>
       ([key, value]) => JSON.stringify(value) !== JSON.stringify(before[key]),
     ),
   ) as Partial<T>;
+}
+
+/** Uploads a spreadsheet to one of the `:import` endpoints, which reads it in a job. */
+export async function startSpreadsheetImport(
+  client: ApiClient,
+  path: string,
+  file: File,
+): Promise<{ jobId: string }> {
+  const body = new FormData();
+  body.append("file", file);
+  const { data } = await client.post<JobAccepted>(path, body);
+  return { jobId: data.job_id };
 }

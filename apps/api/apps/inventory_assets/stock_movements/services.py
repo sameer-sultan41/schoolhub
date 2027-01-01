@@ -67,6 +67,8 @@ class Posting:
     transfer_id: uuid.UUID | None = None
     purchase_order_item_id: uuid.UUID | None = None
     request_key: str | None = None
+    # The opening balance, or a correction of its cost.
+    is_opening: bool = False
 
     @property
     def is_incoming(self) -> bool:
@@ -91,6 +93,7 @@ def post_movement(
     transfer_id: uuid.UUID | None = None,
     purchase_order_item_id: uuid.UUID | None = None,
     request_key: str | None = None,
+    is_opening: bool = False,
 ) -> StockMovement:
     """Record one movement and move the item's balance and average cost with it.
 
@@ -112,6 +115,7 @@ def post_movement(
             transfer_id=transfer_id,
             purchase_order_item_id=purchase_order_item_id,
             request_key=request_key,
+            is_opening=is_opening,
         )
     )
     return movement
@@ -220,6 +224,7 @@ def record_posting(
         issued_to_staff=staff,
         reference=posting.reference,
         reason=posting.reason,
+        is_opening=posting.is_opening,
         request_key=posting.request_key or "",
         # Not the transaction's start: a request that waited for the lock comes second.
         moved_at=timezone.now(),
@@ -229,7 +234,8 @@ def record_posting(
     item.unit_cost = average
     item.updated_by = posting.actor_id
     item.save(update_fields=["current_quantity", "unit_cost", "updated_by", "updated_at"])
-    if balance_before > item.reorder_level >= balance:
+    # Correcting an opening cost takes the stock out and puts it back, so nothing ran low.
+    if not posting.is_opening and balance_before > item.reorder_level >= balance:
         _notify_reorder(item)
     return movement, True
 
@@ -326,6 +332,8 @@ def _assert_well_formed(posting: Posting) -> None:
         raise DomainRuleViolation(
             {"increase": "Say whether an adjustment adds or removes stock, and only for one."}
         )
+    if posting.is_opening and not is_adjustment:
+        raise DomainRuleViolation({"movement_type": "Opening stock is an adjustment."})
     if movement_type in REASON_TYPES and not posting.reason.strip():
         raise DomainRuleViolation({"reason": "Give a reason."})
     if posting.issued_to_staff_id is not None and movement_type not in STAFF_TYPES:

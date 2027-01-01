@@ -3258,7 +3258,7 @@ What the module leaves out. The first items were decided in the plan (`docs/supe
   the later of the two is refused.
 - **An `Idempotency-Key` on `POST /stock-items`, `POST /assets` and `POST /asset-maintenance`.** After
   a lost answer, saving again can add a second record: an item with its opening stock (only a SKU stops
-  it), an asset (only a typed tag stops it) or a scheduled maintenance record. Each form warns and the
+  it, in the form and in an import run twice), an asset (only a typed tag stops it) or a scheduled maintenance record. Each form warns and the
   lists are read again.
 - **Dialogs that still close from `onSuccess`.** `useFormDialogSubmit` and `useConfirmAction` take a
   `close` that a late answer cannot reach. The inventory dialogs and the fees `ReasonDialog` use it.
@@ -3291,6 +3291,10 @@ What the module leaves out. The first items were decided in the plan (`docs/supe
   PR, shows the other pending adjustments on the item.
 - **Who entered a count.** It is not recorded, and that person is not barred from approving the
   difference when a custom role holds both keys. No default role holds both.
+- **Updating stock items by import.** The import only creates items; a SKU the campus already has is
+  refused. Reorder levels and shelves of existing items are edited one by one.
+- **Correcting an opening quantity.** `:correct-opening-cost` changes the cost only. A wrong quantity
+  still needs an approved adjustment, and a wrong cost is fixed for good once other stock has moved.
 - **Suppliers in the asset import.** The file has no supplier column; the supplier is chosen on the
   asset afterwards.
 - **A unit edited while a form is open.** A request, adjustment or count typed against `box` is
@@ -3299,7 +3303,7 @@ What the module leaves out. The first items were decided in the plan (`docs/supe
 - **Hidden campus and class relations in other modules.** `student_management` and `examinations`
   have foreign keys with `related_name="+"`, so the delete guard of a campus, class, section or
   subject misses their rows (lesson L212).
-- **NUL characters in the other CSV imports.** Only the asset import refuses them on the cell. The
+- **NUL characters in the other CSV imports.** Only the inventory imports refuse them on the cell. The
   students, staff, admissions, attendance and examinations imports are unchecked.
 - **Typed report totals.** `meta.totals` has no type in the contract, for these reports as for the
   admissions ones. Type it for all report modules together.
