@@ -1,5 +1,6 @@
 import {
   createStaff,
+  deleteStaff,
   exitStaff,
   fetchInterviewerOptions,
   fetchStaffById,
@@ -21,6 +22,7 @@ export const StaffService = {
   fetchTeachingStaffOptions,
   fetchInterviewerOptions,
   createStaff,
+  deleteStaff,
   updateStaff,
   exitStaff,
   fetchStaffById,

@@ -1,6 +1,6 @@
 import type { ApiSchemas } from "@schoolhub/api-client";
-import type { AuthenticatedUser, PermissionKey } from "@schoolhub/types";
-import { uuid } from "@/data/factories";
+import type { PermissionKey } from "@schoolhub/types";
+import { uuid, type MockUser } from "@/data/factories";
 import { fail, harnessError, noContent, ok, type MockResponse } from "../envelope";
 import { cursorPageOf } from "../list";
 import type { MockModule } from "../router";
@@ -58,7 +58,7 @@ export function buildDeliveryLog(overrides: Partial<DeliveryLogMockRow> = {}): D
 }
 
 export interface CommunicationAdminOptions {
-  user: AuthenticatedUser;
+  user: MockUser;
   defaults?: readonly PlatformTemplateRow[];
   overrides?: TemplateOverrideRow[];
   deliveries?: DeliveryLogMockRow[];
@@ -66,7 +66,7 @@ export interface CommunicationAdminOptions {
 
 /** The server's state behind `communicationAdminModule`. */
 export class CommunicationAdminStore {
-  readonly user: AuthenticatedUser;
+  readonly user: MockUser;
   readonly defaults: readonly PlatformTemplateRow[];
   readonly overrides: TemplateOverrideRow[];
   readonly deliveries: DeliveryLogMockRow[];

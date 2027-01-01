@@ -11,7 +11,8 @@ import {
   staffRecord,
   staffRegisterEntry,
 } from "@/services/modules/staff-attendance/__tests__/staff-attendance-fixtures";
-import { todayIsoDate } from "@/lib/helpers";
+import { todayInZone } from "@/lib/school-day";
+import { atTwoInTheMorningInKarachi, SCHOOL_TODAY } from "@/test-fixtures/school-clock";
 import { setUrl } from "@/test-utils";
 
 import {
@@ -287,8 +288,20 @@ describe("StaffRegister", () => {
     expect(screen.queryByRole("button", { name: /^Save attendance/ })).not.toBeInTheDocument();
   });
 
+  it("opens the school's today for marking, though UTC still calls it tomorrow", async () => {
+    atTwoInTheMorningInKarachi();
+    setUrl("/attendance/staff");
+    asUser(MARK, "school.settings.view");
+    await renderStaff();
+
+    expect(
+      await screen.findByRole("radiogroup", { name: "Status for Nadia Hussain" }),
+    ).toBeVisible();
+    expect(fetchRegister.mock.calls).toEqual([[{ date: SCHOOL_TODAY }]]);
+  });
+
   it("keeps a future date read-only, as the server refuses it", async () => {
-    setUrl(`/attendance/staff?date=${shiftIsoDate(todayIsoDate(), 1)}`);
+    setUrl(`/attendance/staff?date=${shiftIsoDate(todayInZone(undefined), 1)}`);
     await renderStaff();
 
     expect(
@@ -304,7 +317,7 @@ describe("StaffRegister", () => {
     setUrl("/attendance/staff");
     await renderStaff();
     await screen.findByRole("list", { name: "Staff" });
-    expect(fetchRegister).toHaveBeenCalledWith({ date: todayIsoDate() });
+    expect(fetchRegister).toHaveBeenCalledWith({ date: todayInZone(undefined) });
 
     fireEvent.change(screen.getByLabelText("Date"), { target: { value: "2026-10-20" } });
 

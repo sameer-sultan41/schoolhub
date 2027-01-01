@@ -4,6 +4,7 @@ import { servicesMock } from "@/test-fixtures/services-mock";
 export function staffServicesMock() {
   return servicesMock({
     auth: ["fetchCurrentUser"],
+    schoolSettings: ["fetchSchoolSettings"],
     staffAttendance: [
       "fetchStaffRegister",
       "fetchStaffAttendancePage",

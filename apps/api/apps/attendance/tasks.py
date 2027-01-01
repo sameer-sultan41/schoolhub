@@ -111,10 +111,9 @@ def lock_tenant_attendance(tenant_id: uuid.UUID) -> int:
     per row. The service never trusts the column alone — it checks both — so a
     skipped sweep degrades a rendering hint, never the rule itself.
     """
-    cutoff = timezone.localdate() - datetime.timedelta(days=services.lock_window_days())
     return (
         StudentAttendance.objects.alive()
-        .filter(attendance_date__lt=cutoff, is_locked=False)
+        .filter(attendance_date__lt=services.unlocked_from(), is_locked=False)
         .update(is_locked=True, updated_at=timezone.now())
     )
 
@@ -375,6 +374,7 @@ def import_attendance_task(self, *, tenant_id: str, job_id: str, actor_id: str) 
     from apps.attendance import services
     from apps.school_organization.models import AcademicSession
     from core.tenancy.context import tenant_atomic
+    from core.tenancy.dates import local_date_for
 
     with tenant_atomic(uuid.UUID(tenant_id)):
         job = BackgroundJob.objects.get(pk=job_id)
@@ -387,6 +387,8 @@ def import_attendance_task(self, *, tenant_id: str, job_id: str, actor_id: str) 
 
         with tenant_atomic(uuid.UUID(tenant_id)):
             session = AcademicSession.objects.alive().get(pk=payload["academic_session_id"])
+            today = local_date_for(uuid.UUID(tenant_id))
+            open_from = services.unlocked_from()
 
         errors: list[dict[str, str]] = []
         succeeded = 0
@@ -400,6 +402,8 @@ def import_attendance_task(self, *, tenant_id: str, job_id: str, actor_id: str) 
                     session=session,
                     tenant_id=uuid.UUID(tenant_id),
                     actor_id=uuid.UUID(actor_id),
+                    today=today,
+                    open_from=open_from,
                 )
             if error:
                 errors.append(error)

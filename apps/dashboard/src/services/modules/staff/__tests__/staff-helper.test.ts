@@ -17,6 +17,11 @@ describe("toStaffRow", () => {
     expect(row.name).toBe("Ayesha Khan");
   });
 
+  it("carries the login account, or null for someone never invited", () => {
+    expect(toStaffRow(staffRecord({ user_id: "user-1" })).userId).toBe("user-1");
+    expect(toStaffRow(staffRecord()).userId).toBeNull();
+  });
+
   it("falls back to a staff-type label when designation_name is absent", () => {
     const row = toStaffRow(staffRecord({ designation_name: null, staff_type: "non_teaching" }));
     expect(row.designation).toBe("Non-teaching staff");

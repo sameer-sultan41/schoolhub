@@ -73,6 +73,7 @@ export const MAINTENANCE_STATUS_BADGE: Record<
 export const RECONCILIATION_STATE_KEYS: Record<ReconciliationState, string> = {
   no_fee_set: "reports.states.no_fee_set.label",
   over_billed: "reports.states.over_billed.label",
+  no_fee_structure: "reports.states.no_fee_structure.label",
   needs_bill_now: "reports.states.needs_bill_now.label",
   not_yet_invoiced: "reports.states.not_yet_invoiced.label",
   waived: "reports.states.waived.label",
@@ -84,6 +85,7 @@ export const RECONCILIATION_STATE_BADGE: Record<
 > = {
   no_fee_set: "destructive",
   over_billed: "destructive",
+  no_fee_structure: "destructive",
   needs_bill_now: "warning",
   not_yet_invoiced: "info",
   waived: "secondary",

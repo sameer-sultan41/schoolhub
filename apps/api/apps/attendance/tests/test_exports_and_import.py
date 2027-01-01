@@ -11,6 +11,8 @@ from __future__ import annotations
 
 import datetime
 
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from rest_framework import status
 
@@ -33,6 +35,7 @@ from apps.attendance.tests.factories import (
 from core.jobs.tests.base import assert_sent_on_commit, run_on_commit
 from core.rbac.models import RecordScope
 from core.tenancy.context import tenant_context
+from core.tenancy.models import Tenant, TenantSettings
 
 REPORTS = "/api/v1/reports/attendance-summary"
 IMPORTS = "/api/v1/student-attendance-imports"
@@ -159,6 +162,8 @@ class HistoricalImportTests(AttendanceAPITestCase):
                 session=self.session,
                 tenant_id=self.tenant.pk,
                 actor_id=self.it_admin.pk,
+                today=self.tenant.local_date(),
+                open_from=services.unlocked_from(),
             )
 
     def test_a_historical_row_is_written_locked_and_sourced_as_import(self) -> None:
@@ -378,6 +383,37 @@ class ImportEndpointTests(AttendanceAPITestCase):
                 ],
             },
         )
+
+    def test_a_longer_file_reads_the_school_no_more_often(self) -> None:
+        """The date and lock window are read once per file, not once per row."""
+        day = timezone.localdate() - datetime.timedelta(days=200)
+        with tenant_context(self.tenant.id):
+            for student in self.students:
+                StudentAttendanceFactory(
+                    tenant=self.tenant,
+                    student=student,
+                    section=self.section,
+                    academic_session=self.session,
+                    attendance_date=day,
+                    marked_by=self.it_admin.pk,
+                )
+
+        def school_reads(students) -> int:
+            lines = ["admission_number,attendance_date,status"]
+            lines += [f"{s.admission_number},{day.isoformat()},absent" for s in students]
+            with CaptureQueriesContext(connection) as captured:
+                run_on_commit(self, lambda: self.upload(content="\n".join(lines).encode()))
+            return sum(
+                f'FROM "{model._meta.db_table}"' in query["sql"]
+                for query in captured
+                for model in (Tenant, TenantSettings)
+            )
+
+        school_reads(self.students[:1])  # fills the caches of the caller's keys
+        one_row = school_reads(self.students[:1])
+
+        self.assertGreater(one_row, 0)
+        self.assertEqual(school_reads(self.students), one_row)
 
 
 class ImportOverwriteGuardTests(HistoricalImportTests):

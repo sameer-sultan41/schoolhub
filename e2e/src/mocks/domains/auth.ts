@@ -1,16 +1,11 @@
-import type {
-  AuthenticatedUser,
-  LoginCredentials,
-  MfaChallengeResponse,
-  RefreshResponse,
-} from "@schoolhub/types";
-import { buildLoginResponse, buildUser } from "@/data/factories";
+import type { LoginCredentials, MfaChallengeResponse, RefreshResponse } from "@schoolhub/types";
+import { buildLoginResponse, buildUser, toApiUser, type MockUser } from "@/data/factories";
 import { fail, noContent, ok } from "../envelope";
 import type { MockModule } from "../router";
 
 export interface AuthModuleOptions {
   /** The signed-in user `/auth/me` and `/auth/login` resolve to. */
-  user?: AuthenticatedUser;
+  user?: MockUser;
   /** Credentials that succeed. Anything else gets the API's real 401 envelope. */
   credentials?: LoginCredentials;
   /** Start signed out: `/auth/me` and `/auth/refresh` 401 until a successful login. */
@@ -53,7 +48,7 @@ export function authModule(options: AuthModuleOptions = {}): MockModule {
         return ok<MfaChallengeResponse>({ mfa_required: true, mfa_token: MFA_TOKEN });
       }
       signedIn = true;
-      return ok(buildLoginResponse({ user }));
+      return ok(buildLoginResponse({ user: toApiUser(user) }));
     });
 
     // `POST /auth/mfa:verify`. The router turns `:action` into `([^/]+)`, which captures the
@@ -73,7 +68,7 @@ export function authModule(options: AuthModuleOptions = {}): MockModule {
         return fail(400, "That code is not valid.", { code: "invalid_mfa_code" });
       }
       signedIn = true;
-      return ok(buildLoginResponse({ user }));
+      return ok(buildLoginResponse({ user: toApiUser(user) }));
     });
 
     api.post("/auth/refresh", () => {
@@ -88,7 +83,7 @@ export function authModule(options: AuthModuleOptions = {}): MockModule {
 
     api.get("/auth/me", () => {
       if (!signedIn) return fail(401, "Authentication credentials were not provided.");
-      return ok(user);
+      return ok(toApiUser(user));
     });
 
     api.post("/auth/logout", () => {

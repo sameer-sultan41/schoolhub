@@ -1,6 +1,5 @@
 import type { ApiSchemas } from "@schoolhub/api-client";
-import type { AuthenticatedUser } from "@schoolhub/types";
-import { uuid } from "@/data/factories";
+import { uuid, type MockUser } from "@/data/factories";
 import { fail, harnessError, ok, type MockResponse } from "../envelope";
 import { ordered, pageOf } from "../list";
 import type { MockModule } from "../router";
@@ -91,7 +90,7 @@ export function buildCertificateDocument(
 
 export interface CertificateDocumentsOptions {
   /** Who is signed in: the queue, and what a refusal may say, depend on them. */
-  user: AuthenticatedUser;
+  user: MockUser;
   documents?: CertificateDocumentRecord[];
   /** What `POST /generated-documents` prepares from, and the students it can name. */
   templates?: CertificateTemplateRecord[];

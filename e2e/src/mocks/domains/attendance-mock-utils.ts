@@ -1,4 +1,5 @@
-import type { ApiErrorDetail, AuthenticatedUser } from "@schoolhub/types";
+import type { ApiErrorDetail } from "@schoolhub/types";
+import type { MockUser } from "@/data/factories";
 import { fail, ok, type MockResponse } from "../envelope";
 import type { MockRequest } from "../router";
 
@@ -81,7 +82,7 @@ export function leaveAttachmentDownload(
  * scope (`scope_queryset`: all > campus > own > assigned), not a union; only leave's level-2
  * escalation check reads every role like a union.
  */
-export function hasWideScope(user: AuthenticatedUser): boolean {
+export function hasWideScope(user: MockUser): boolean {
   return user.roles.some(
     (role) => role.scope === "all" || (role.scope?.startsWith("campus:") ?? false),
   );

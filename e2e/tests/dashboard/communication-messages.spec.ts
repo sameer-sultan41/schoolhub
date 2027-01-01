@@ -49,6 +49,7 @@ function stubInbox(mockApi: MockApi, options: Pick<CommunicationOptions, "user">
       [fees.id]: [
         buildMessage(fees.id, {
           sender_id: guardianId,
+          sender_name: "Sana Khan",
           body: "Is the term fee due on Friday?",
           sent_at: "2026-10-30T09:00:00Z",
         }),
@@ -89,9 +90,7 @@ test.describe("the inbox, as staff who may reply and close", () => {
     const markRead = page.waitForRequest((r) => isApiCall(r, "POST", MARK_READ_PATH));
     await messagesPage.threadRow("Fee reminder").click();
     await expect(messagesPage.thread("Fee reminder")).toBeVisible();
-    await expect(messagesPage.message("Is the term fee due on Friday?")).toContainText(
-      "Participant",
-    );
+    await expect(messagesPage.message("Is the term fee due on Friday?")).toContainText("Sana Khan");
     await markRead;
     expect(store.markedRead).toEqual([fees.id]);
     await expect(unread).toHaveCount(0);

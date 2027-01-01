@@ -370,6 +370,7 @@ describe("Services", () => {
     expect(typeof Services.staff.createStaff).toBe("function");
     expect(typeof Services.staff.updateStaff).toBe("function");
     expect(typeof Services.staff.exitStaff).toBe("function");
+    expect(typeof Services.staff.deleteStaff).toBe("function");
     expect(typeof Services.staff.fetchStaffById).toBe("function");
     expect(typeof Services.staff.triggerStaffExport).toBe("function");
     expect(typeof Services.staff.triggerStaffImport).toBe("function");
@@ -390,6 +391,7 @@ describe("Services", () => {
     expect(typeof Services.students.createStudent).toBe("function");
     expect(typeof Services.students.updateStudent).toBe("function");
     expect(typeof Services.students.withdrawStudent).toBe("function");
+    expect(typeof Services.students.deleteStudent).toBe("function");
     expect(typeof Services.students.enrollStudent).toBe("function");
     expect(typeof Services.students.changeStudentSection).toBe("function");
     expect(typeof Services.students.fetchStudentHistory).toBe("function");
