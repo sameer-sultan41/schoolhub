@@ -13307,6 +13307,39 @@ paths:
               schema:
                 $ref: '#/components/schemas/InvitationSummary'
           description: ''
+  /api/v1/guardian-invitations:bulk-send:
+    post:
+      operationId: guardian_invitations:bulk_send_create
+      description: Each guardian is checked again and committed alone (module doc
+        §16).
+      summary: Invite the checked guardians in a background job
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+        required: true
+      tags:
+      - guardian-invitations:bulk-send
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BulkInvitationRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/BulkInvitationRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/BulkInvitationRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '202':
+          description: '{''data'': {''job_id'': str, ''status'': ''queued''}}'
+        '409':
+          description: portal_disabled
   /api/v1/guardians:
     get:
       operationId: guardians_list
@@ -27985,7 +28018,8 @@ paths:
         schema:
           type: string
           format: date
-        description: Today when left out.
+        description: Today when left out. The route's driver and attendant may ask
+          for today only.
       - in: query
         name: format
         schema:
@@ -41931,6 +41965,15 @@ components:
       - route_id
       - start_date
       - student_ids
+    BulkInvitationRequest:
+      type: object
+      properties:
+        guardians:
+          type: array
+          items:
+            $ref: '#/components/schemas/SelectedGuardian'
+      required:
+      - guardians
     BulkMark:
       type: object
       description: |-
@@ -48700,7 +48743,7 @@ components:
         items:
           type: array
           items:
-            $ref: '#/components/schemas/SelectedGuardian'
+            $ref: '#/components/schemas/SelectionItem'
         total:
           type: integer
       required:
@@ -66874,7 +66917,24 @@ components:
           format: uuid
         version:
           type: string
+          maxLength: 64
       required:
+      - id
+      - version
+    SelectionItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        version:
+          type: string
+          maxLength: 64
+        has_other_children:
+          type: boolean
+          description: The account also opens a child you cannot see.
+      required:
+      - has_other_children
       - id
       - version
     SendResultsBack:
@@ -72256,13 +72316,14 @@ components:
         decision_note:
           type: string
           readOnly: true
-          description: Blank for a family.
+          description: Blank for a family, and for a driver or attendant.
         created_by:
           type: string
           format: uuid
           nullable: true
           readOnly: true
-          description: Who asked, and so may not decide it. Null for a family.
+          description: Who asked, and so may not decide it. Null where `decision_note`
+            is blank.
         created_at:
           type: string
           format: date-time

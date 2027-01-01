@@ -523,6 +523,15 @@ class GuardianViewSet(
         )
         record_audit(self.request, "create", serializer.instance, after=serializer.data)
 
+    def perform_update(self, serializer) -> None:
+        """Save over the row as it is now: the save writes every column, and an invitation
+        made since the row was read has set `user_id`."""
+        guardian = Guardian.objects.select_for_update(no_key=True).filter(pk=serializer.instance.pk)
+        guardian.first()
+        # Read again under the lock: the caller's reach to the row may have changed too.
+        serializer.instance = self.get_object()
+        super().perform_update(serializer)
+
     @extend_schema(
         summary="Invite this guardian to the portal at their email on file, or resend",
         request=None,

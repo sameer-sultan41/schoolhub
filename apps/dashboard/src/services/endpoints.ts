@@ -368,6 +368,13 @@ export const endpoints = {
     /** `POST /guardians/{id}:invite` (ADR-0033): portal invitation to the email on file. */
     invite: (id: string) => `/guardians/${id}:invite`,
   },
+  /** Guardians to review, then invite to the portal in one job (ADR-0073). */
+  guardianInvitations: {
+    list: "/guardian-invitations",
+    summary: "/guardian-invitations/summary",
+    selection: "/guardian-invitations/selection",
+    bulkSend: "/guardian-invitations:bulk-send",
+  },
   /** Top-level access to a single link — `PATCH` only (module doc §16: "link flags
    * updatable via PATCH /api/v1/student-guardians/{id}"). */
   studentGuardians: {

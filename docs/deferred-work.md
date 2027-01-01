@@ -11,6 +11,11 @@ either this file or `project-status.md`.
 ## Deliberately NOT done
 
 - **Student `:enroll` does not check the caller's scope again after its lock** (`StudentViewSet.enroll` in `student_management/views.py`; lesson L203). `enroll_student` locks the student, but the view does not read the row through `get_object()` again, and it checks the capacity-override key on the row loaded before the lock. A student moved to another campus during the wait is still enrolled by a user who can no longer reach them.
+- **A withdrawal or transfer accepts any `effective_date`.** `withdraw_student` and `complete_transfer`
+  (`student_management/services.py`) store it as the enrollment's `end_date` unchecked, so a mistyped year is
+  saved there and printed as the leaving date on certificates. Transport uses today instead of a date before
+  the latest enrollment and more than 183 days ago ([`transport.md`](03-modules/transport.md)); a smaller
+  mistake is used as typed. The follow-up is to refuse a wrong date where it is entered.
 - **Staff exit and teaching, what the check leaves out.**
   - **No reassignment from the exit screen.** §11 of the module doc asks for "guided reassignment". The
     refusal names the subjects and sections, and the school changes them on the allocations and timetable
@@ -2332,10 +2337,21 @@ ${guardian.last_name}` `` in `student-guardians-tab.tsx:237` (and the identical
   the guardian's contact details stay readable while another child is at another campus. It affects
   `GET /guardians`, `:invite`, the import and `/guardian-invitations`. Fix it once, in the scope.
 
-- **Guardians cannot be invited to the portal in bulk.** The student import sends no invitation
-  (ADR-0066), so after importing 500 students staff invite each guardian from their profile. A
-  bulk action needs a list to review first (who has an email, who is already invited), because a
-  wrong address opens a child's record to a stranger.
+- **A student or staff edit can erase an account linked while the form was open.** Their `PATCH`
+  saves every column of a row read before the invitation. Guardians re-read it under a lock
+  (`GuardianViewSet.perform_update`); the other two need the same.
+
+- **An invitation whose worker stops before queueing the email looks sent.** It shows "Invited" for
+  up to 72 hours, and a bulk send skips it. `sent_at` is empty on such a row, so a sweep could mark
+  it not delivered. A single resend works today.
+
+- **Bulk portal invitations: what is left out** (ADR-0073).
+  - **Students are still invited one at a time.** A student has no email on file, so a bulk send
+    first needs somewhere to keep and check one.
+  - **A parent with no email can only be counted.** Reaching them needs SMS invitations.
+  - **A link works for 72 hours.** A school that invites before a holiday has to send again.
+  - **No test opens an emailed link.** The live journey stops at "invited"; it can go on to accept
+    one once the live lane can read Mailpit.
 
 - **A person with one name cannot be imported or registered.** `first_name` and `last_name` are both
   required for students and guardians. Allowing one name touches every screen and document that
