@@ -43,7 +43,15 @@ export function feesServicesMock() {
     studentCharges: ["listStudentCharges", "waiveStudentCharge", "invoiceStudentCharges"],
     payments: ["listPayments", "recordPayment"],
     receipts: ["listReceipts", "downloadReceipt"],
-    vouchers: ["listVouchers", "downloadVoucher", "issueVoucher", "voidVoucher"],
+    vouchers: [
+      "listVouchers",
+      "downloadVoucher",
+      "issueVoucher",
+      "voidVoucher",
+      "issueVoucherRun",
+      "fetchVoucherRunPeriods",
+      "fetchVoucherRunDownloadUrl",
+    ],
     refunds: ["listRefunds", "createRefund", "approveRefund", "rejectRefund", "processRefund"],
     expenseCategories: [
       "listExpenseCategories",
@@ -66,7 +74,7 @@ export function feesServicesMock() {
     settlementImports: ["listSettlementImports", "fetchSettlementImport", "uploadSettlementImport"],
     jobs: ["fetchJob"],
     feeSchedules: ["createFeeSchedule", "updateFeeSchedule", "deleteFeeSchedule"],
-    schoolOrganization: ["fetchAcademicSessions", "fetchClasses", "fetchTerms"],
+    schoolOrganization: ["fetchAcademicSessions", "fetchClasses", "fetchSections", "fetchTerms"],
     dashboard: ["fetchCampuses"],
   });
 }

@@ -1,6 +1,6 @@
 import { ApiError } from "@schoolhub/api-client";
 import type { AuthenticatedUser } from "@schoolhub/types";
-import { act, screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { Services } from "@/services";
@@ -30,6 +30,7 @@ jest.mock("@/services", () => ({
       fetchStudentsPage: jest.fn(),
       fetchStudentById: jest.fn(),
       withdrawStudent: jest.fn(),
+      deleteStudent: jest.fn(),
       generateIdCards: jest.fn(),
       fetchStudentHistory: jest.fn().mockResolvedValue([]),
     },
@@ -356,6 +357,44 @@ describe("StudentDirectoryTable", () => {
       .click(await screen.findByRole("button", { name: /^withdraw ayesha khan/i }));
 
     expect(await screen.findByText("Withdraw Ayesha Khan")).toBeInTheDocument();
+  });
+
+  describe("Delete", () => {
+    beforeEach(() => {
+      mockFetchStudentsPage.mockResolvedValue(
+        studentsPage(1, 1, [
+          studentRecord({ first_name: "Ayesha", last_name: "Khan", status: "graduated" }),
+        ]),
+      );
+    });
+
+    it("is hidden without students.student.delete", async () => {
+      renderWithProviders(<StudentDirectoryTable />);
+
+      // Edit needs the loaded user too, so its button proves the permissions have arrived.
+      await screen.findByRole("button", { name: "Edit Ayesha Khan" });
+      expect(screen.queryByRole("button", { name: /^Delete/ })).not.toBeInTheDocument();
+    });
+
+    it("from the sheet closes the sheet and asks to confirm for that student", async () => {
+      mockFetchCurrentUser.mockResolvedValue({
+        ...PERMITTED_USER,
+        permissions: [...PERMITTED_USER.permissions, "students.student.delete"],
+      });
+      mockFetchStudentById.mockResolvedValue(studentRecord());
+      renderWithProviders(<StudentDirectoryTable />);
+      await screen.findByRole("button", { name: "Delete Ayesha Khan" });
+
+      const user = userEvent.setup();
+      await user.click(screen.getByText("Ayesha Khan"));
+      const sheet = await screen.findByRole("dialog", { name: /student details/ });
+      await user.click(within(sheet).getByRole("button", { name: "Delete" }));
+
+      expect(
+        await screen.findByRole("alertdialog", { name: "Delete Ayesha Khan?" }),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole("dialog", { name: /student details/ })).not.toBeInTheDocument();
+    });
   });
 
   it("opens the withdraw dialog for every selected active student via the bulk-withdraw button", async () => {

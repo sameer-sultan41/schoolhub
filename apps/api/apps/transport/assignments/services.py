@@ -168,7 +168,7 @@ def _lock_routes(
 
 
 def _enrolled(student_ids: Collection[uuid.UUID], session_id: uuid.UUID) -> frozenset[uuid.UUID]:
-    """Those with an active enrollment. A graduate's record stays active; only this closes."""
+    """Those with an active enrollment: an active student may have no class this session."""
     rows = StudentEnrollment.objects.alive().filter(
         student_id__in=student_ids,
         academic_session_id=session_id,

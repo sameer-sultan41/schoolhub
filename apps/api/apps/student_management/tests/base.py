@@ -1,9 +1,8 @@
 """Shared test fixtures for the student-management module's resource packages.
 
 ``StudentManagementAPITestCase`` deliberately does not pre-create a ``Student`` —
-``guardians/``'s own tests exercise the guardian person record in isolation. Packages
-reachable only nested under a student (``emergency_contacts/``, ``student_guardians/``,
-``transfers/``) add their own thin local subclass on top of this one.
+``guardians/``'s own tests exercise the guardian person record in isolation. Tests that
+need a student add their own thin local subclass on top of this one.
 """
 
 from __future__ import annotations

@@ -6,9 +6,11 @@ import { Button, Card, EmptyState, Skeleton } from "@schoolhub/ui";
 import { ArrowLeft, Clock } from "lucide-react";
 
 import { Toolbar, ToolbarActions, ToolbarHeading } from "@/app/(app)/shell/toolbar";
+import { SchoolTimeZoneGate } from "@/features/attendance/school-time-zone-gate";
 import { useUrlParams } from "@/hooks/use-url-params";
-import { isIsoDate, isUuid, todayIsoDate } from "@/lib/helpers";
+import { isIsoDate, isUuid } from "@/lib/helpers";
 import { queryKeys } from "@/lib/query-client";
+import { todayInZone } from "@/lib/school-day";
 import { Services, type MyRegister } from "@/services";
 import {
   DAILY_ATTENDANCE_MODE,
@@ -29,18 +31,24 @@ function urlId(value: string | null): string {
 }
 
 /**
- * `/attendance/register`: the date (today by default), then My registers for it, or the
- * register picked from them or from the pickers. Which register is open lives in the URL, so a
+ * `/attendance/register`: the date (the school's today by default), then My registers for it, or
+ * the register picked from them or from the pickers. Which register is open lives in the URL, so a
  * reload keeps it and a link shares it. The mode comes from `my-registers`' meta, which every
  * marker can read: in period mode a register needs its period, and a period left in the URL
  * after a switch back to daily is ignored.
  */
 export function RegisterScreen() {
+  return (
+    <SchoolTimeZoneGate>{(timeZone) => <DatedRegister timeZone={timeZone} />}</SchoolTimeZoneGate>
+  );
+}
+
+function DatedRegister({ timeZone }: { timeZone: string | undefined }) {
   const t = useTranslations("attendance");
   const labelOf = useMyRegisterLabel();
   const { searchParams, setParams } = useUrlParams();
   const dateParam = searchParams.get(REGISTER_URL_KEYS.date) ?? "";
-  const date = isIsoDate(dateParam) ? dateParam : todayIsoDate();
+  const date = isIsoDate(dateParam) ? dateParam : todayInZone(timeZone);
   const classId = urlId(searchParams.get(REGISTER_URL_KEYS.class));
   const sectionId = urlId(searchParams.get(REGISTER_URL_KEYS.section));
   const periodParam = urlId(searchParams.get(REGISTER_URL_KEYS.period));

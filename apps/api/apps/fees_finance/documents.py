@@ -20,7 +20,14 @@ scale to match.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
+from typing import TYPE_CHECKING
+
 from core.documents import html, render_pdf
+
+if TYPE_CHECKING:
+    from apps.fees_finance.models import FeeVoucher
+    from apps.student_management.models import StudentEnrollment
 
 A4 = "A4"
 THERMAL = "80mm auto"
@@ -51,9 +58,14 @@ _THERMAL_CSS = """
   table { font-size: 9pt; }
 """
 
+_RUN_CSS = """
+  .slip { break-after: page; }
+  .slip:last-child { break-after: auto; }
+"""
 
-def _document(*, title: str, body: str, page_size: str) -> str:
-    layout = _THERMAL_CSS if page_size == THERMAL else _A4_CSS
+
+def _document(*, title: str, body: str, page_size: str, extra_css: str = "") -> str:
+    layout = (_THERMAL_CSS if page_size == THERMAL else _A4_CSS) + extra_css
     return (
         "<!doctype html><html><head><meta charset='utf-8'>"
         f"<title>{html.text(title)}</title>"
@@ -100,23 +112,26 @@ def receipt_html(*, receipt, payment, invoice, student, school_name: str, page_s
     return _document(title=f"Receipt {receipt.receipt_no}", body=body, page_size=page_size)
 
 
-def voucher_html(*, voucher, invoice, student, school_name: str, page_size: str) -> str:
+def _voucher_slip(
+    *, voucher, invoice, student, school_name: str, placement: tuple[tuple[str, object], ...] = ()
+) -> str:
     """One payment voucher, carrying the consumer number a bank keys on.
 
     The consumer number is rendered prominently and on its own line because it
     is the only field a bank teller actually types. Everything else on the slip
-    is for the family.
+    is for the family. ``placement`` is what a run adds for handing the slips out.
     """
     lines = _rows(
         [
             ("Provider", voucher.get_provider_display()),
             ("Student", f"{student.first_name} {student.last_name}".strip()),
             ("Admission no", student.admission_number),
+            *placement,
             ("Invoice", invoice.invoice_no),
             ("Pay by", voucher.due_date),
         ]
     )
-    body = (
+    return (
         f"<h1>{html.text(school_name)}</h1>"
         f"<p class='muted'>Fee payment voucher</p>"
         f"<p><strong>Consumer number</strong><br>"
@@ -129,7 +144,35 @@ def voucher_html(*, voucher, invoice, student, school_name: str, page_size: str)
         f"<p class='muted'>This voucher is void after the date shown. "
         f"A replacement can be issued from the parent portal.</p>"
     )
+
+
+def voucher_html(*, voucher, invoice, student, school_name: str, page_size: str) -> str:
+    body = _voucher_slip(voucher=voucher, invoice=invoice, student=student, school_name=school_name)
     return _document(title=f"Voucher {voucher.consumer_number}", body=body, page_size=page_size)
+
+
+def voucher_run_html(*, vouchers: Iterable[FeeVoucher], school_name: str) -> str:
+    """Every voucher of a run, one A4 page each, in the order given."""
+    body = "".join(
+        "<section class='slip'>"
+        + _voucher_slip(
+            voucher=voucher,
+            invoice=voucher.fee_invoice,
+            student=voucher.student,
+            school_name=school_name,
+            placement=_placement(voucher.fee_invoice.student_enrollment),
+        )
+        + "</section>"
+        for voucher in vouchers
+    )
+    return _document(title="Fee vouchers", body=body, page_size=A4, extra_css=_RUN_CSS)
+
+
+def _placement(enrollment: StudentEnrollment | None) -> tuple[tuple[str, object], ...]:
+    """Class and section rows; none for an invoice raised outside any enrolment."""
+    if enrollment is None:
+        return ()
+    return (("Class", enrollment.school_class.name), ("Section", enrollment.section.name))
 
 
 def render_receipt(*, page_size: str = A4, **kwargs) -> bytes:
@@ -141,3 +184,7 @@ def render_receipt(*, page_size: str = A4, **kwargs) -> bytes:
 
 def render_voucher(*, page_size: str = A4, **kwargs) -> bytes:
     return render_pdf(voucher_html(page_size=page_size, **kwargs))
+
+
+def render_voucher_run(*, vouchers: Iterable[FeeVoucher], school_name: str) -> bytes:
+    return render_pdf(voucher_run_html(vouchers=vouchers, school_name=school_name))

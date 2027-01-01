@@ -1,6 +1,5 @@
 import type { ApiSchemas } from "@schoolhub/api-client";
-import type { AuthenticatedUser } from "@schoolhub/types";
-import { uuid } from "@/data/factories";
+import { uuid, type MockUser } from "@/data/factories";
 import { fail, harnessError, ok, pagedList } from "../envelope";
 import { cursorPageOf, pageOf } from "../list";
 import type { MockModule } from "../router";
@@ -72,7 +71,7 @@ export function buildHrSettings(overrides: Partial<HrSettingsRecord> = {}): HrSe
 }
 
 export interface HrConfigOptions {
-  user: AuthenticatedUser;
+  user: MockUser;
   balances?: LeaveBalanceRecord[];
   settings?: HrSettingsRecord;
   policies?: LeavePolicyRecord[];
@@ -82,7 +81,7 @@ export interface HrConfigOptions {
 
 /** The balances, adjustments, settings and policies one test's server holds. */
 export class HrConfigStore {
-  readonly user: AuthenticatedUser;
+  readonly user: MockUser;
   readonly balances: LeaveBalanceRecord[];
   readonly adjustments = new Map<string, LeaveBalanceAdjustmentRecord[]>();
   settings: HrSettingsRecord;

@@ -51,7 +51,9 @@ moment `tests/live/` grows past a handful of specs, so don't do that either — 
   `dashboard-summary.spec.ts` and `tenant-isolation.spec.ts` all use. That's about 21 real
   browser logins per full run today (the student-admission spec, the two-identity promotion
   journey and the transport billing journey carry more than one; every other browser journey,
-  the student import and the parent invitations included, carries exactly one), plus the API sessions below, one for the
+  the student import and the parent invitations included, carries exactly one), seven more for
+  `pilot-school-journey.spec.ts` (the operator and six people from their own emailed
+  invitations), plus the API sessions below, one for the
   reporting journey's seeded accountant, one per worker each for the driver and the guardian in
   `api/transport.spec.ts`, and a refresh per cold
   navigation, which counts against the same 10/min budget. Re-check that math before

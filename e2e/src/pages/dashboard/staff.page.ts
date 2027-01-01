@@ -2,8 +2,8 @@ import type { Locator } from "@playwright/test";
 import { BasePage } from "../base.page";
 
 /**
- * `/staff` — the directory table plus its two dialogs: Add/Edit (`StaffFormDialog`) and
- * Exit (`ExitStaffDialog`, behind each row's "Delete" action). See
+ * `/staff` — the directory table plus its dialogs: Add/Edit (`StaffFormDialog`), Exit
+ * (`ExitStaffDialog`) and Delete (`DeleteStaffDialog`), behind each row's own buttons. See
  * `apps/dashboard/src/features/staff/`.
  *
  * This route's strings are hardcoded English on this branch (no `staff` messages
@@ -55,8 +55,8 @@ export class StaffPage extends BasePage {
     return this.importDialog.getByRole("button", { name: "Upload" });
   }
 
-  /** Clicks a row's direct Edit or Delete button. */
-  async rowAction(name: string, action: "Edit" | "Delete"): Promise<void> {
+  /** Clicks a row's direct Edit, Exit or Delete button. */
+  async rowAction(name: string, action: "Edit" | "Exit" | "Delete"): Promise<void> {
     await this.page.getByRole("button", { name: `${action} ${name}` }).click();
   }
 
@@ -143,7 +143,12 @@ export class StaffPage extends BasePage {
     await this.page.getByRole("option", { name: option, exact: true }).click();
   }
 
-  // ---- Exit dialog ----
+  // ---- Delete and Exit dialogs ----
+
+  /** The confirm a row's or the sheet's Delete opens. */
+  deleteDialog(name: string): Locator {
+    return this.page.getByRole("alertdialog", { name: `Delete ${name}?` });
+  }
 
   get exitDialog(): Locator {
     return this.page.getByRole("alertdialog");

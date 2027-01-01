@@ -4,8 +4,9 @@ import { BasePage } from "../base.page";
 /**
  * `/students` — the directory table plus its toolbar (stat cards, Export CSV, Import CSV,
  * New student) and its dialogs: create/edit (`StudentCreateStepper`), withdraw confirmation
- * (`WithdrawStudentDialog`, behind each row's "Withdraw" action) and the shared bulk
- * import dialog (`BulkImportDialog`). See `apps/dashboard/src/features/students/`.
+ * and delete confirmation (`WithdrawStudentDialog`, `DeleteStudentDialog`, behind each row's
+ * own buttons) and the shared bulk import dialog (`BulkImportDialog`). See
+ * `apps/dashboard/src/features/students/`.
  *
  * The wizard and the detail sheet a row opens have page objects of their own under
  * `./students/` (`StudentCreateStepperPage`, `StudentDetailPage`); neither has a route.
@@ -46,13 +47,18 @@ export class StudentsPage extends BasePage {
   }
 
   /**
-   * A row's direct Edit or Withdraw action. The accessible name is "{Action} {student
+   * A row's direct Edit, Withdraw or Delete action. The accessible name is "{Action} {student
    * name}" (e.g. "Withdraw Ayesha Khan"), not a bare "Edit"/"Withdraw" — a screen-reader
    * user tabbing through many rows needs to hear which row's button they're on, not just
    * which action it is (see `student-columns.tsx`'s `aria-label`).
    */
-  rowAction(rowName: string, action: "Edit" | "Withdraw"): Locator {
+  rowAction(rowName: string, action: "Edit" | "Withdraw" | "Delete"): Locator {
     return this.row(rowName).getByRole("button", { name: new RegExp(`^${action} `) });
+  }
+
+  /** The confirm a row's or the sheet's Delete opens. */
+  deleteDialog(name: string): Locator {
+    return this.page.getByRole("alertdialog", { name: `Delete ${name}?` });
   }
 
   // ---- Bulk operations: toolbar Export/Import, the import dialog, and ID cards ----

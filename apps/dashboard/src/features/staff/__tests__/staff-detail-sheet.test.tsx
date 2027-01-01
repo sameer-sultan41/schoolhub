@@ -31,6 +31,7 @@ const mockFetchStaffById = Services.staff.fetchStaffById as jest.MockedFunction<
 function staffRow(overrides: Partial<StaffRow> = {}): StaffRow {
   return {
     id: "st-1",
+    userId: null,
     name: "Ayesha Khan",
     designation: "Senior Teacher",
     campus: "Main Campus",
@@ -85,8 +86,10 @@ describe("StaffDetailSheet", () => {
     renderWithProviders(
       <StaffDetailSheet
         row={null}
+        canDelete={false}
         onOpenChange={jest.fn()}
         onEdit={jest.fn()}
+        onExit={jest.fn()}
         onDelete={jest.fn()}
       />,
     );
@@ -101,8 +104,10 @@ describe("StaffDetailSheet", () => {
     renderWithProviders(
       <StaffDetailSheet
         row={staffRow()}
+        canDelete={false}
         onOpenChange={jest.fn()}
         onEdit={jest.fn()}
+        onExit={jest.fn()}
         onDelete={jest.fn()}
       />,
     );
@@ -120,8 +125,10 @@ describe("StaffDetailSheet", () => {
     renderWithProviders(
       <StaffDetailSheet
         row={staffRow()}
+        canDelete={false}
         onOpenChange={jest.fn()}
         onEdit={jest.fn()}
+        onExit={jest.fn()}
         onDelete={jest.fn()}
       />,
     );
@@ -142,8 +149,10 @@ describe("StaffDetailSheet", () => {
     renderWithProviders(
       <StaffDetailSheet
         row={staffRow()}
+        canDelete={false}
         onOpenChange={jest.fn()}
         onEdit={jest.fn()}
+        onExit={jest.fn()}
         onDelete={jest.fn()}
       />,
     );
@@ -160,8 +169,10 @@ describe("StaffDetailSheet", () => {
     renderWithProviders(
       <StaffDetailSheet
         row={staffRow()}
+        canDelete={false}
         onOpenChange={jest.fn()}
         onEdit={jest.fn()}
+        onExit={jest.fn()}
         onDelete={jest.fn()}
       />,
     );
@@ -177,8 +188,10 @@ describe("StaffDetailSheet", () => {
     renderWithProviders(
       <StaffDetailSheet
         row={staffRow()}
+        canDelete={false}
         onOpenChange={jest.fn()}
         onEdit={jest.fn()}
+        onExit={jest.fn()}
         onDelete={jest.fn()}
       />,
     );
@@ -192,8 +205,10 @@ describe("StaffDetailSheet", () => {
     renderWithProviders(
       <StaffDetailSheet
         row={staffRow()}
+        canDelete={false}
         onOpenChange={jest.fn()}
         onEdit={jest.fn()}
+        onExit={jest.fn()}
         onDelete={jest.fn()}
       />,
     );
@@ -207,8 +222,10 @@ describe("StaffDetailSheet", () => {
     renderWithProviders(
       <StaffDetailSheet
         row={staffRow()}
+        canDelete={false}
         onOpenChange={jest.fn()}
         onEdit={jest.fn()}
+        onExit={jest.fn()}
         onDelete={jest.fn()}
       />,
     );
@@ -223,8 +240,10 @@ describe("StaffDetailSheet", () => {
     renderWithProviders(
       <StaffDetailSheet
         row={staffRow()}
+        canDelete={false}
         onOpenChange={jest.fn()}
         onEdit={jest.fn()}
+        onExit={jest.fn()}
         onDelete={jest.fn()}
       />,
     );
@@ -239,8 +258,10 @@ describe("StaffDetailSheet", () => {
     renderWithProviders(
       <StaffDetailSheet
         row={staffRow()}
+        canDelete={false}
         onOpenChange={jest.fn()}
         onEdit={onEdit}
+        onExit={jest.fn()}
         onDelete={jest.fn()}
       />,
     );
@@ -251,21 +272,43 @@ describe("StaffDetailSheet", () => {
     expect(onEdit).toHaveBeenCalledWith("st-1");
   });
 
-  it("Exit calls onDelete with the row's id and name", async () => {
+  it("Exit calls onExit with the row's id and name", async () => {
+    mockFetchStaffById.mockResolvedValue(staffDetail());
+    const onExit = jest.fn();
+
+    renderWithProviders(
+      <StaffDetailSheet
+        row={staffRow()}
+        canDelete={false}
+        onOpenChange={jest.fn()}
+        onEdit={jest.fn()}
+        onExit={onExit}
+        onDelete={jest.fn()}
+      />,
+    );
+
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Exit" }));
+
+    expect(onExit).toHaveBeenCalledWith("st-1", "Ayesha Khan");
+  });
+
+  it("Delete calls onDelete with the row's id and name", async () => {
     mockFetchStaffById.mockResolvedValue(staffDetail());
     const onDelete = jest.fn();
 
     renderWithProviders(
       <StaffDetailSheet
         row={staffRow()}
+        canDelete
         onOpenChange={jest.fn()}
         onEdit={jest.fn()}
+        onExit={jest.fn()}
         onDelete={onDelete}
       />,
     );
 
-    const user = userEvent.setup();
-    await user.click(screen.getByRole("button", { name: "Exit" }));
+    await userEvent.setup().click(screen.getByRole("button", { name: "Delete" }));
 
     expect(onDelete).toHaveBeenCalledWith("st-1", "Ayesha Khan");
   });
@@ -277,8 +320,10 @@ describe("StaffDetailSheet", () => {
     renderWithProviders(
       <StaffDetailSheet
         row={staffRow()}
+        canDelete={false}
         onOpenChange={onOpenChange}
         onEdit={jest.fn()}
+        onExit={jest.fn()}
         onDelete={jest.fn()}
       />,
     );
@@ -303,7 +348,7 @@ describe("StaffDetailSheet — mobile drawer", () => {
   it("renders as a Drawer, icon-only Edit/Exit buttons found by accessible name", async () => {
     mockFetchStaffById.mockResolvedValue(staffDetail());
     const onEdit = jest.fn();
-    const onDelete = jest.fn();
+    const onExit = jest.fn();
 
     // baseElement, not container: the Drawer/Sheet portals its content to
     // document.body, which lands as a sibling of container (the render wrapper div),
@@ -311,9 +356,11 @@ describe("StaffDetailSheet — mobile drawer", () => {
     const { baseElement } = renderWithProviders(
       <StaffDetailSheet
         row={staffRow()}
+        canDelete={false}
         onOpenChange={jest.fn()}
         onEdit={onEdit}
-        onDelete={onDelete}
+        onExit={onExit}
+        onDelete={jest.fn()}
       />,
     );
     await screen.findByText("EMP-0231");
@@ -326,6 +373,26 @@ describe("StaffDetailSheet — mobile drawer", () => {
     expect(onEdit).toHaveBeenCalledWith("st-1");
 
     await user.click(screen.getByRole("button", { name: "Exit Ayesha Khan" }));
+    expect(onExit).toHaveBeenCalledWith("st-1", "Ayesha Khan");
+  });
+
+  it("offers Delete by its full name in the drawer", async () => {
+    mockFetchStaffById.mockResolvedValue(staffDetail());
+    const onDelete = jest.fn();
+
+    renderWithProviders(
+      <StaffDetailSheet
+        row={staffRow()}
+        canDelete
+        onOpenChange={jest.fn()}
+        onEdit={jest.fn()}
+        onExit={jest.fn()}
+        onDelete={onDelete}
+      />,
+    );
+
+    await userEvent.setup().click(screen.getByRole("button", { name: "Delete Ayesha Khan" }));
+
     expect(onDelete).toHaveBeenCalledWith("st-1", "Ayesha Khan");
   });
 
@@ -338,8 +405,10 @@ describe("StaffDetailSheet — mobile drawer", () => {
     renderWithProviders(
       <StaffDetailSheet
         row={staffRow()}
+        canDelete={false}
         onOpenChange={jest.fn()}
         onEdit={jest.fn()}
+        onExit={jest.fn()}
         onDelete={jest.fn()}
       />,
     );
@@ -360,8 +429,10 @@ describe("StaffDetailSheet — mobile drawer", () => {
     renderWithProviders(
       <StaffDetailSheet
         row={staffRow()}
+        canDelete={false}
         onOpenChange={jest.fn()}
         onEdit={jest.fn()}
+        onExit={jest.fn()}
         onDelete={jest.fn()}
       />,
     );
