@@ -148,6 +148,7 @@ class CreateStockItemTests(StockItemTestCase):
         (movement,) = self.movements_of(item)
         self.assertEqual(movement.movement_type, "adjustment")
         self.assertEqual(movement.reason, "Opening balance")
+        self.assertTrue(movement.is_opening)
         self.assertEqual(movement.quantity_delta, Decimal("12.5"))
         self.assertEqual(movement.created_by, self.user.pk)
         self.assertEqual(item.current_quantity, Decimal("12.5"))

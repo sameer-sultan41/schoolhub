@@ -233,6 +233,8 @@
   "dashboard": {
     "title": "Dashboard",
     "welcome": "Welcome back, {name}",
+    "welcomeUnnamed": "Welcome back",
+    "welcomeNote": "Here's what's happening across your school today.",
     "summary": "Today at a glance",
     "empty": "Nothing to show yet.",
     "nowBand": {
@@ -247,12 +249,13 @@
       "viewTimetable": "Open my timetable"
     },
     "teacherLoad": {
-      "title": "Teaching load this week",
+      "title": "Teacher Load",
       "description": "Weekly periods per teacher, heaviest first.",
+      "seriesLabel": "Weekly periods",
       "periodsLabel": "{count, plural, one {period} other {periods}}",
       "overNorm": "Over norm",
       "remainder": "{count, plural, one {# more teacher not shown.} other {# more teachers not shown.}}",
-      "emptyTitle": "No teaching load yet",
+      "emptyTitle": "No teaching load recorded for the current session.",
       "emptyDescription": "Allocate teachers to sections and subjects, and each teacher's weekly load appears here.",
       "noSessionTitle": "No current academic session",
       "noSessionDescription": "Teaching load is counted per session. Activate an academic session to see it here."
@@ -269,6 +272,9 @@
     },
     "shape": {
       "title": "Your school at a glance",
+      "referenceOverview": "Reference Overview",
+      "enrolledStudents": "Enrolled students",
+      "staffMembers": "Staff members",
       "classes": "Classes",
       "sections": "Sections",
       "subjects": "Subjects",
@@ -300,6 +306,24 @@
       "importStudents": "Import students",
       "buildTimetable": "Build timetable",
       "reviewPromotions": "Review promotions"
+    },
+    "nextClass": {
+      "noneTitle": "No more classes today",
+      "noneDescription": "Nothing left on your timetable for today."
+    },
+    "staffTable": {
+      "title": "Staff",
+      "lastModified": "Last Modified",
+      "teaching": "Teaching staff",
+      "nonTeaching": "Non-teaching staff",
+      "selectAll": "Select all staff",
+      "selectRow": "Select {name}",
+      "viewAll": "View all",
+      "search": "Search staff",
+      "searchPlaceholder": "Search Staff...",
+      "clearSearch": "Clear search",
+      "emptyTitle": "No staff found",
+      "emptyDescription": "Try a different search."
     }
   },
   "school": {
@@ -1055,6 +1079,7 @@
       "generating": "Generating — {progress}%",
       "checkStatus": "Check ID-card status",
       "success": "ID cards ready ({count})",
+      "successWithoutPhotos": "ID cards ready ({count}). Photos that could not be read: {photos}. Those cards have a placeholder.",
       "startFailed": "ID-card generation could not be started.",
       "downloadFailed": "The ID-card PDF could not be downloaded.",
       "timedOut": "ID cards are taking longer than expected — check again shortly.",
@@ -7828,6 +7853,29 @@
         "quantityInvalid": "Enter a quantity of 0 or more, with up to 2 decimals.",
         "costWithoutQuantity": "Enter the opening quantity this cost is for."
       },
+      "openingCost": {
+        "action": "Correct opening cost",
+        "title": "Correct the opening cost of {name}",
+        "description": "Use this when the cost entered with the opening stock was wrong. The quantity stays the same, and the ledger shows the correction. It is no longer possible once other stock has moved.",
+        "done": "Opening cost corrected."
+      },
+      "import": {
+        "open": "Import",
+        "title": "Import stock items",
+        "description": "Add stock items from a CSV or Excel file of up to {max} rows. Each row becomes one item on its campus, with its opening stock.",
+        "partialNote": "The imported rows are saved. Correct the rows below and import only those.",
+        "columns": {
+          "name": "The item's name.",
+          "unit": "What it is counted in, like piece, box or ream.",
+          "campus_code": "The campus's code.",
+          "sku": "The item's code. No two items of one campus can have the same.",
+          "category": "An asset category's name, or Parent / Child when two share it.",
+          "storage_location": "Where it is kept.",
+          "reorder_level": "The item is marked as low at or below this quantity. Blank means 0.",
+          "opening_quantity": "What is in store now. Blank means none.",
+          "opening_unit_cost": "What one unit cost, without a currency sign. Only with an opening quantity."
+        }
+      },
       "facts": {
         "balance": "Balance",
         "title": "Details"
@@ -12191,8 +12239,8 @@
     "edit": "Edit",
     "import": "Import",
     "clearFilters": "Clear filters",
-    "sortAscending": "Sort by {column}, A to Z",
-    "sortDescending": "Sort by {column}, Z to A",
+    "sortAscending": "Sort {column} ascending",
+    "sortDescending": "Sort {column} descending",
     "rowsPerPage": "Rows per page",
     "pageOf": "Page {page} of {pages}",
     "totalRows": "{count} in total",
@@ -13329,6 +13377,10 @@
       "driver_license_expired": "Driver's licence expired",
       "driver_on_leave": "Driver on leave",
       "driver_unavailable": "Driver unavailable"
+    },
+    "routeWarning": {
+      "vehicle_insurance_expired": "Vehicle insurance expired",
+      "vehicle_fitness_expired": "Vehicle fitness certificate expired"
     },
     "stopWarning": {
       "pickup_out_of_order": "Pickup time is earlier than the stop before",

@@ -19,6 +19,7 @@ from apps.transport.route_stops.services import lock_route
 from apps.transport.routes import services
 from apps.transport.routes.allocation import (
     allocate_route,
+    route_warnings,
     uncovered_reasons,
     without_driver_reasons,
 )
@@ -106,6 +107,7 @@ class RouteViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
         context = {
             **self.get_serializer_context(),
             "uncovered": self._uncovered(routes, today),
+            "route_warnings": route_warnings(routes, on=today),
             "riders": route_rider_counts([route.pk for route in routes], from_date=today),
         }
         return RouteSerializer(routes, many=True, context=context).data

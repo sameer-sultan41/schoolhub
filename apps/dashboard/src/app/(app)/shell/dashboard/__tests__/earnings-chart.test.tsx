@@ -1,9 +1,9 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import { queryKeys } from "@/lib/query-client";
-import { renderWithProviders } from "@/test-utils";
+import { renderWithClient, renderWithProviders } from "@/test-utils";
 import { Services } from "@/services";
 import { EarningsChart } from "../earnings-chart";
+import { SERVER_ERROR_TEXT, serverError } from "./dashboard-test-support";
 
 jest.mock("@/services", () => ({
   Services: {
@@ -95,13 +95,7 @@ describe("EarningsChart", () => {
     ];
     mockFetchAcademicSessions.mockResolvedValue([CURRENT_SESSION]);
     mockFetchLoadSummary.mockResolvedValue(rows);
-    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-
-    render(
-      <QueryClientProvider client={queryClient}>
-        <EarningsChart />
-      </QueryClientProvider>,
-    );
+    const { queryClient } = renderWithClient(<EarningsChart />);
 
     expect(await screen.findByTestId("apex-chart")).toBeInTheDocument();
     expect(
@@ -123,12 +117,12 @@ describe("EarningsChart", () => {
     expect(screen.queryByTestId("apex-chart")).not.toBeInTheDocument();
   });
 
-  it("shows the error's own message rather than an empty chart when the session fetch fails", async () => {
-    mockFetchAcademicSessions.mockRejectedValue(new Error("sessions unreachable"));
+  it("shows the API's error rather than an empty chart when the session fetch fails", async () => {
+    mockFetchAcademicSessions.mockRejectedValue(serverError());
 
     renderWithProviders(<EarningsChart />);
 
-    expect(await screen.findByText("sessions unreachable")).toBeInTheDocument();
+    expect(await screen.findByText(SERVER_ERROR_TEXT)).toBeInTheDocument();
     expect(screen.queryByTestId("apex-chart")).not.toBeInTheDocument();
   });
 });
