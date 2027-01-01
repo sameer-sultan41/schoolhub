@@ -27,15 +27,18 @@ from apps.attendance.tests.factories import (
     AcademicSessionFactory,
     CampusFactory,
     ClassFactory,
+    GuardianFactory,
     PeriodFactory,
     SectionFactory,
     StaffFactory,
     StudentEnrollmentFactory,
     StudentFactory,
+    StudentGuardianFactory,
     TenantFactory,
     UserFactory,
     configure_academic,
     enable_feature,
+    give_guardian_account,
     grant,
     holiday,
     open_all_week,
@@ -333,6 +336,10 @@ class LockWindowTests(MarkingTestCase):
 class BackfillAlertTests(MarkingTestCase):
     """Guardian alerts go only for dates still inside the lock window (§12)."""
 
+    def setUp(self) -> None:
+        super().setUp()
+        give_guardian_account(self.tenant, *self.students)
+
     def mark_absent(self, on_date: datetime.date) -> tuple[dict, mock.MagicMock]:
         with (
             tenant_context(self.tenant.id),
@@ -363,6 +370,50 @@ class BackfillAlertTests(MarkingTestCase):
 
         self.assertEqual(len(result["alerts"]), 3)
         queued.assert_called_once()
+
+
+class ReachableGuardianTests(MarkingTestCase):
+    """The register counts, and queues, only the alerts that reach a guardian's account."""
+
+    def mark_all_absent(self) -> tuple[list, mock.MagicMock]:
+        with (
+            tenant_context(self.tenant.id),
+            mock.patch.object(services, "_queue_alerts") as queued,
+        ):
+            result = self.mark(entries=self.register(status=AttendanceStatus.ABSENT))
+        return [row.student_id for row in result["alerts"]], queued
+
+    def test_no_guardian_has_an_account_so_nothing_is_queued(self) -> None:
+        with tenant_context(self.tenant.id):
+            StudentGuardianFactory(
+                tenant=self.tenant,
+                student=self.students[0],
+                guardian=GuardianFactory(tenant=self.tenant),
+                has_portal_access=True,
+            )
+
+        alerted, queued = self.mark_all_absent()
+
+        self.assertEqual(alerted, [])
+        queued.assert_not_called()
+
+    def test_only_the_student_whose_guardian_has_an_account_is_counted(self) -> None:
+        give_guardian_account(self.tenant, self.students[1])
+
+        alerted, queued = self.mark_all_absent()
+
+        self.assertEqual(alerted, [self.students[1].pk])
+        queued.assert_called_once()
+
+    def test_a_revoked_guardian_is_not_counted(self) -> None:
+        give_guardian_account(self.tenant, self.students[1])
+        with tenant_context(self.tenant.id):
+            self.students[1].guardian_links.update(has_portal_access=False)
+
+        alerted, queued = self.mark_all_absent()
+
+        self.assertEqual(alerted, [])
+        queued.assert_not_called()
 
 
 class CorrectionTests(MarkingTestCase):
