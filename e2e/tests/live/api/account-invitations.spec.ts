@@ -16,7 +16,7 @@ import { createAnonymousLiveClient } from "@/lib/live-api";
  * `tests/live/pilot-school-journey.spec.ts` walks through Mailpit.
  *
  * Throttles: `password-reset` allows 5/hour per school+email and 20/hour per IP;
- * `invitations:*` 60/hour per IP. This file makes one reset request, two previews and one
+ * `invitations:*` 600/hour per IP. This file makes one reset request, two previews and one
  * confirm, well inside each.
  */
 

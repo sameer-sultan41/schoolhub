@@ -3194,7 +3194,7 @@ paths:
         content:
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/AssetImport'
+              $ref: '#/components/schemas/ImportFile'
         required: true
       security:
       - jwtAuth: []
@@ -13307,6 +13307,39 @@ paths:
               schema:
                 $ref: '#/components/schemas/InvitationSummary'
           description: ''
+  /api/v1/guardian-invitations:bulk-send:
+    post:
+      operationId: guardian_invitations:bulk_send_create
+      description: Each guardian is checked again and committed alone (module doc
+        §16).
+      summary: Invite the checked guardians in a background job
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+        required: true
+      tags:
+      - guardian-invitations:bulk-send
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BulkInvitationRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/BulkInvitationRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/BulkInvitationRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '202':
+          description: '{''data'': {''job_id'': str, ''status'': ''queued''}}'
+        '409':
+          description: portal_disabled
   /api/v1/guardians:
     get:
       operationId: guardians_list
@@ -27985,7 +28018,8 @@ paths:
         schema:
           type: string
           format: date
-        description: Today when left out.
+        description: Today when left out. The route's driver and attendant may ask
+          for today only.
       - in: query
         name: format
         schema:
@@ -32018,6 +32052,66 @@ paths:
               schema:
                 $ref: '#/components/schemas/PaginatedPurchaseHistoryList'
           description: ''
+  /api/v1/stock-items/{id}:correct-opening-cost:
+    post:
+      operationId: stock_items_:correct_opening_cost_create
+      description: '`POST /stock-items/{id}:correct-opening-cost` — only until other
+        stock moves.'
+      summary: Correct a wrong opening cost
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - stock-items
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OpeningCost'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/OpeningCost'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/OpeningCost'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockItem'
+          description: ''
+        '422':
+          description: No opening stock, other stock has moved, or the cost is the
+            same.
+  /api/v1/stock-items:import:
+    post:
+      operationId: stock_items:import_create
+      description: '`POST /stock-items:import` — the job''s result lists the rows
+        that were refused.'
+      summary: Import stock items from a CSV or .xlsx file
+      tags:
+      - stock-items:import
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ImportFile'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '202':
+          description: '{''data'': {''job_id'': str, ''status'': ''queued''}}'
+        '422':
+          description: The file is too large or has too many rows.
   /api/v1/stock-movements:
     get:
       operationId: stock_movements_list
@@ -40065,17 +40159,6 @@ components:
       required:
       - outcome
       - reason
-    AssetImport:
-      type: object
-      description: '`POST /assets:import` (multipart): the file is read once, by the
-        job, and not stored.'
-      properties:
-        file:
-          type: string
-          format: uri
-          description: CSV (UTF-8) or .xlsx, at most 1,000 rows.
-      required:
-      - file
     AssetLabels:
       type: object
       properties:
@@ -41847,6 +41930,15 @@ components:
       - route_id
       - start_date
       - student_ids
+    BulkInvitationRequest:
+      type: object
+      properties:
+        guardians:
+          type: array
+          items:
+            $ref: '#/components/schemas/SelectedGuardian'
+      required:
+      - guardians
     BulkMark:
       type: object
       description: |-
@@ -47954,6 +48046,7 @@ components:
           items:
             type: string
             format: uuid
+          maxItems: 200
           minItems: 1
       required:
       - student_ids
@@ -48027,6 +48120,17 @@ components:
       required:
       - by_name
       - expires_at
+    ImportFile:
+      type: object
+      description: 'An import''s multipart body: the file is read once, by the job,
+        and not stored.'
+      properties:
+        file:
+          type: string
+          format: uri
+          description: CSV (UTF-8) or .xlsx, at most 1,000 rows.
+      required:
+      - file
     IncomeVsExpenseReportRow:
       type: object
       description: '`reports.income_vs_expense`: an income or expense account''s net
@@ -48616,7 +48720,7 @@ components:
         items:
           type: array
           items:
-            $ref: '#/components/schemas/SelectedGuardian'
+            $ref: '#/components/schemas/SelectionItem'
         total:
           type: integer
       required:
@@ -52437,6 +52541,16 @@ components:
       - amount
       - description
       - fee_head
+    OpeningCost:
+      type: object
+      properties:
+        unit_cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          description: The right opening cost.
+      required:
+      - unit_cost
     OrderMatch:
       type: object
       description: Every value but `billed_tax` is net of tax.
@@ -59150,6 +59264,13 @@ components:
           description: Why the route cannot run today as allocated; empty when it
             can. A reader who may not see the driver's record gets `driver_unavailable`
             for any reason about the driver.
+        warnings:
+          type: array
+          items:
+            $ref: '#/components/schemas/RouteWarningEnum'
+          readOnly: true
+          description: Expired papers of the route's vehicle. These alone do not stop
+            it running.
         created_at:
           type: string
           format: date-time
@@ -65955,6 +66076,13 @@ components:
           description: Why the route cannot run today as allocated; empty when it
             can. A reader who may not see the driver's record gets `driver_unavailable`
             for any reason about the driver.
+        warnings:
+          type: array
+          items:
+            $ref: '#/components/schemas/RouteWarningEnum'
+          readOnly: true
+          description: Expired papers of the route's vehicle. These alone do not stop
+            it running.
         created_at:
           type: string
           format: date-time
@@ -65977,6 +66105,7 @@ components:
       - vehicle_capacity
       - vehicle_id
       - vehicle_registration_no
+      - warnings
     RouteDelayReasonEnum:
       enum:
       - traffic
@@ -66165,6 +66294,14 @@ components:
       - route-utilization
       type: string
       description: '* `route-utilization` - route-utilization'
+    RouteWarningEnum:
+      enum:
+      - vehicle_insurance_expired
+      - vehicle_fitness_expired
+      type: string
+      description: |-
+        * `vehicle_insurance_expired` - Vehicle insurance expired
+        * `vehicle_fitness_expired` - Vehicle fitness certificate expired
     SavePaymentGatewayAccount:
       type: object
       description: |-
@@ -66763,7 +66900,24 @@ components:
           format: uuid
         version:
           type: string
+          maxLength: 64
       required:
+      - id
+      - version
+    SelectionItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        version:
+          type: string
+          maxLength: 64
+        has_other_children:
+          type: boolean
+          description: The account also opens a child you cannot see.
+      required:
+      - has_other_children
       - id
       - version
     SendResultsBack:
@@ -69049,6 +69203,10 @@ components:
         reason:
           type: string
           readOnly: true
+        is_opening:
+          type: boolean
+          readOnly: true
+          description: The opening balance, or a correction of its cost.
         moved_at:
           type: string
           format: date-time
@@ -69064,6 +69222,7 @@ components:
       - campus_id
       - created_by
       - id
+      - is_opening
       - issued_to_staff_id
       - issued_to_staff_name
       - moved_at
@@ -72145,13 +72304,14 @@ components:
         decision_note:
           type: string
           readOnly: true
-          description: Blank for a family.
+          description: Blank for a family, and for a driver or attendant.
         created_by:
           type: string
           format: uuid
           nullable: true
           readOnly: true
-          description: Who asked, and so may not decide it. Null for a family.
+          description: Who asked, and so may not decide it. Null where `decision_note`
+            is blank.
         created_at:
           type: string
           format: date-time

@@ -114,7 +114,8 @@ class GuardianInvitationTests(PortalInvitationTestCase):
         # The unseen child is part of what is approved, so it is part of the version.
         both = review_version(guardian, child_ids=[self.student.pk, elsewhere.pk])
         self.assertEqual(row["version"], both)
-        self.assertEqual(self.data("/selection")["items"][0]["version"], both)
+        (selected,) = self.data("/selection")["items"]
+        self.assertEqual((selected["version"], selected["has_other_children"]), (both, True))
 
     def test_a_child_with_access_off_is_shown_as_not_opened(self) -> None:
         self.allow(INVITE_KEY, GUARDIAN_VIEW)
@@ -180,13 +181,16 @@ class GuardianInvitationTests(PortalInvitationTestCase):
         self.pending(self.guardian("live@example.test"))
         self.guardian(None)
 
-        sendable = {
-            row["id"]: row["version"] for row in self.data() if row["state"] in ("ready", "resend")
-        }
+        fields = ("id", "version", "has_other_children")
+        sendable = [
+            {field: row[field] for field in fields}
+            for row in self.data()
+            if row["state"] in ("ready", "resend")
+        ]
         selection = self.data("/selection")
 
         self.assertEqual(len(sendable), 2)
-        self.assertEqual({item["id"]: item["version"] for item in selection["items"]}, sendable)
+        self.assertCountEqual(selection["items"], sendable)
         self.assertEqual(selection["total"], 2)
 
     def test_summary_counts_match_the_list(self) -> None:

@@ -48,10 +48,10 @@ moment `tests/live/` grows past a handful of specs, so don't do that either — 
 - So: **every live browser spec does its own real login**, guest context —
   `test.use({ storageState: { cookies: [], origins: [] } })` at the top of the file, then
   `loginPage.signIn(...)` — the same pattern `login.spec.ts`, `session.spec.ts`,
-  `dashboard-summary.spec.ts` and `tenant-isolation.spec.ts` all use. That's about 20 real
+  `dashboard-summary.spec.ts` and `tenant-isolation.spec.ts` all use. That's about 21 real
   browser logins per full run today (the student-admission spec, the two-identity promotion
   journey and the transport billing journey carry more than one; every other browser journey,
-  the student import included, carries exactly one), seven more for
+  the student import and the parent invitations included, carries exactly one), seven more for
   `pilot-school-journey.spec.ts` (the operator and six people from their own emailed
   invitations), plus the API sessions below, one for the
   reporting journey's seeded accountant, one per worker each for the driver and the guardian in

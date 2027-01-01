@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import date
 from uuid import UUID
 
 from django.db import transaction
@@ -131,8 +132,12 @@ def update_member(
 
 
 @transaction.atomic
-def suspend_member_for_student(*, student_id: UUID, actor_id: UUID) -> None:
+def suspend_member_for_student(
+    *, student_id: UUID, actor_id: UUID, left_on: date | None = None
+) -> None:
     """Stop a departing student borrowing. No membership, or none active: nothing happens.
+
+    ``left_on`` changes nothing: borrowing stops now, whatever leaving date was recorded.
 
     Locks the student before the member, the circulation lock order; safe to repeat in a
     transaction that already holds it.

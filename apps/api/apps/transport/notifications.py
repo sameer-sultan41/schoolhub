@@ -7,10 +7,12 @@ from __future__ import annotations
 
 import datetime
 import uuid
+from collections import defaultdict
 from collections.abc import Sequence
 from functools import partial
 
 from django.db import transaction
+from django.utils import timezone
 
 from apps.transport.assignments.riders import rides_from, riding_on
 from apps.transport.models import (
@@ -18,11 +20,12 @@ from apps.transport.models import (
     MaintenanceType,
     Route,
     StudentTransportAssignment,
+    TripShift,
     VehicleMaintenance,
 )
 from apps.transport.recipients import rider_recipients, staff_recipients
 from apps.transport.scope import MAINTENANCE_VIEW
-from apps.transport.tasks import send_ride_confirmations
+from apps.transport.tasks import send_ride_confirmations, send_route_change_notices
 from core.notifications.catalog import registry as catalog
 from core.notifications.models import Notification, NotificationCategory, NotificationChannel
 from core.notifications.services import Recipient, notify
@@ -44,6 +47,9 @@ DELAY_SOURCE = "route_delay"
 
 NO_TIME = "not set yet"
 
+# A route's changes are told together once nobody has changed it for this long (ADR-0077).
+ROUTE_NOTICE_QUIET = datetime.timedelta(minutes=15)
+
 _CONFIRMED_VARS = {
     "student.first_name",
     "route.name",
@@ -54,10 +60,10 @@ _CONFIRMED_VARS = {
     "drop.time",
 }
 _ENDED_VARS = {"student.first_name", "route.name", "end_date"}
-_ROUTE_VARS = {"route.name"}
+_ROUTE_VARS = {"route.name", "riders"}
 _EXPIRY_VARS = {"document", "subject", "expiry_date"}
 _MAINTENANCE_VARS = {"vehicle", "work", "state"}
-_UNCOVERED_VARS = {"route.name", "date", "reasons"}
+_UNCOVERED_VARS = {"route.name", "date", "reasons", "warnings"}
 _DELAY_VARS = {"route.name", "shift", "minutes", "reason"}
 
 
@@ -96,10 +102,7 @@ _register(
 _register(
     ROUTE_CHANGED,
     subject="Changes to {{ route.name }}",
-    body=(
-        "The stops or times of {{ route.name }} have changed. "
-        "Please check the new pickup and drop times in the portal."
-    ),
+    body="The stops or times of {{ route.name }} have changed. {{ riders }}",
     variables=_ROUTE_VARS,
     why="A route's stops, times or shift changed.",
 )
@@ -108,7 +111,10 @@ _register(
     subject="{{ document }} expiry: {{ subject }}",
     body="{{ document }} of {{ subject }}: the expiry date is {{ expiry_date }}. Please renew it.",
     variables=_EXPIRY_VARS,
-    why="A vehicle's insurance or fitness, or a driver's licence, expires within 30 or 7 days.",
+    why=(
+        "A vehicle's insurance or fitness, or a driver's licence, expires within 30 or 7 days. "
+        "A vehicle's is repeated on the day it expires, then weekly until it is renewed."
+    ),
 )
 _register(
     MAINTENANCE_DUE,
@@ -120,7 +126,7 @@ _register(
 _register(
     ROUTE_UNCOVERED,
     subject="{{ route.name }} is not covered on {{ date }}",
-    body="{{ route.name }} cannot run as allocated on {{ date }}: {{ reasons }}.",
+    body="{{ route.name }} cannot run as allocated on {{ date }}: {{ reasons }}.{{ warnings }}",
     variables=_UNCOVERED_VARS,
     why="A route with riders has no vehicle or driver able to run it today.",
 )
@@ -153,7 +159,18 @@ def assignment_ended(*, tenant_id: uuid.UUID, assignment_id: uuid.UUID) -> None:
 
 
 def route_changed(*, tenant_id: uuid.UUID, route_id: uuid.UUID) -> None:
-    send = partial(_notify_route_changed, tenant_id=tenant_id, route_id=route_id)
+    """Have the route's families told once it has been left alone for `ROUTE_NOTICE_QUIET`.
+
+    Each change moves the mark and queues its own task; only the last one finds the mark due.
+    The mark commits with the change, so the hourly sweep can send what a lost task did not.
+    """
+    due_at = timezone.now() + ROUTE_NOTICE_QUIET
+    Route.objects.filter(pk=route_id).update(families_notice_due_at=due_at)
+    send = partial(
+        send_route_change_notices.apply_async,
+        kwargs={"tenant_id": str(tenant_id), "route_id": str(route_id)},
+        eta=due_at,
+    )
     transaction.on_commit(send, robust=True)
 
 
@@ -220,24 +237,62 @@ def _notify_ended(*, tenant_id: uuid.UUID, assignment_id: uuid.UUID) -> None:
         )
 
 
-def _notify_route_changed(*, tenant_id: uuid.UUID, route_id: uuid.UUID) -> None:
-    """One notice per person, however many of their children ride the route or soon will."""
-    with tenant_atomic(tenant_id):
-        route = Route.objects.get(pk=route_id)
-        rides = rides_from(local_date_for(tenant_id)).exclude(status=AssignmentStatus.PENDING)
-        riders = rides.filter(route=route).values_list("student_id", flat=True)
-        families = rider_recipients(student_ids=set(riders)).values()
-        recipients = list(dict.fromkeys(person for family in families for person in family))
-        if not recipients:
-            return
+def _ride_text(ride: StudentTransportAssignment, *, route: Route, today: datetime.date) -> str:
+    """Where and when one child is picked up and dropped, for the runs the route makes."""
+    name = ride.student.first_name
+    if ride.start_date > today:
+        name = f"{name} (from {ride.start_date.isoformat()})"
+    pickup, drop = ride.pickup_stop, ride.drop_stop or ride.pickup_stop
+    morning = afternoon = ""
+    if route.runs(TripShift.MORNING):
+        morning = f"pickup {pickup.name}, {_time(pickup.pickup_time)}"
+    if route.runs(TripShift.AFTERNOON):
+        afternoon = f"drop {drop.name}, {_time(drop.drop_time)}"
+    return f"{name}: {morning or 'no morning run'}; {afternoon or 'no afternoon run'}."
+
+
+def announce_route_change(route_id: uuid.UUID) -> bool:
+    """Tell the families of a route whose quiet period is over; False when there was nothing to do.
+
+    Call it in a transaction with the tenant bound: the claim and the notices commit together.
+    A second worker waits on the claim, then finds no mark; a change made meanwhile moved it.
+    """
+    due = Route.objects.alive().filter(pk=route_id, families_notice_due_at__lte=timezone.now())
+    if not due.update(families_notice_due_at=None):
+        return False
+    route = Route.objects.get(pk=route_id)
+    today = local_date_for(route.tenant_id)
+    rides = (
+        rides_from(today)
+        .filter(route=route)
+        .exclude(status=AssignmentStatus.PENDING)
+        .select_related("student", "pickup_stop", "drop_stop")
+        .order_by("start_date", "student__first_name", "pk")
+    )
+    # Next session's ride from the same stops says nothing the current one does not.
+    told: dict[tuple, StudentTransportAssignment] = {}
+    for ride in rides:
+        drop_id = ride.drop_stop_id or ride.pickup_stop_id
+        told.setdefault((ride.student_id, ride.pickup_stop_id, drop_id), ride)
+    families = rider_recipients(student_ids={ride.student_id for ride in told.values()})
+    lines: defaultdict[Recipient, list[str]] = defaultdict(list)
+    for ride in told.values():
+        for person in families[ride.student_id]:
+            lines[person].append(_ride_text(ride, route=route, today=today))
+    # `notify` renders one text per call, so people who read the same one share a call.
+    readers: defaultdict[str, list[Recipient]] = defaultdict(list)
+    for person, own in lines.items():
+        readers[" ".join(own)].append(person)
+    for text, recipients in readers.items():
         notify(
             ROUTE_CHANGED,
-            tenant_id=tenant_id,
+            tenant_id=route.tenant_id,
             recipients=recipients,
-            context={"route.name": route.name},
+            context={"route.name": route.name, "riders": text},
             source_type=ROUTE_SOURCE,
             source_id=route.pk,
         )
+    return bool(readers)
 
 
 def notify_expiry(
@@ -288,7 +343,12 @@ def _notify_vehicle_down(*, tenant_id: uuid.UUID, job_id: uuid.UUID, actor_id: u
 
 
 def notify_uncovered(
-    route: Route, *, recipients: list[Recipient], on: datetime.date, reasons: Sequence[str]
+    route: Route,
+    *,
+    recipients: list[Recipient],
+    on: datetime.date,
+    reasons: Sequence[str],
+    warnings: Sequence[str],
 ) -> None:
     notify(
         ROUTE_UNCOVERED,
@@ -298,6 +358,7 @@ def notify_uncovered(
             "route.name": route.name,
             "date": on.isoformat(),
             "reasons": ", ".join(reasons),
+            "warnings": f" Also: {', '.join(warnings)}." if warnings else "",
         },
         source_type=ROUTE_SOURCE,
         source_id=route.pk,

@@ -334,7 +334,7 @@ THROTTLE_RATES: dict[str, str] = {
     # per-IP bucket for invitations so onboarding behind one NAT is not starved.
     "password_reset_email": "5/hour",
     "password_reset_ip": "20/hour",
-    "invitation_ip": "60/hour",
+    "invitation_ip": "600/hour",
     # Machine-client reads (core.rbac.machine.MachineClientThrottle), per (client, host):
     # about 8 reads per page render, ISR misses only (plan decision 2a).
     "machine_client": "1200/min",
@@ -506,6 +506,7 @@ SPECTACULAR_SETTINGS = {
             "apps.transport.reports.reconciliation.ReconciliationState"
         ),
         "RouteUncoveredReasonEnum": "apps.transport.routes.allocation.UncoveredReason",
+        "RouteWarningEnum": "apps.transport.routes.allocation.RouteWarning",
         "RouteStopWarningEnum": "apps.transport.route_stops.services.StopWarning",
         "TransportAssignmentStatusEnum": "apps.transport.models.AssignmentStatus",
         "TransportBulkOutcomeEnum": "apps.transport.assignments.services.BulkResult",
@@ -720,6 +721,7 @@ CELERY_TASK_ROUTES = {
     "apps.academics.tasks.*": {"queue": "bulk"},
     "apps.student_management.tasks.*": {"queue": "bulk"},
     "apps.student_management.student_imports.tasks.*": {"queue": "bulk"},
+    "apps.student_management.portal_invitations.tasks.*": {"queue": "bulk"},
     "apps.staff_management.tasks.*": {"queue": "bulk"},
     "apps.inventory_assets.tasks.*": {"queue": "bulk"},
     # Not "bulk": §2 measures this module by whether a guardian hears about an
@@ -831,6 +833,7 @@ CELERY_TASK_ROUTES = {
     "apps.admissions.tasks.notify_decision_outcome": {"queue": "transactional"},
     "apps.admissions.tasks.send_tracking_link": {"queue": "transactional"},
     "apps.transport.tasks.send_ride_confirmations": {"queue": "transactional"},
+    "apps.transport.tasks.send_route_change_notices": {"queue": "transactional"},
     # Families are at the stop, waiting for this bus.
     "apps.transport.tasks.send_delay_notices": {"queue": "transactional"},
     "apps.transport.tasks.transport_daily_notices": {"queue": "bulk"},
@@ -889,11 +892,14 @@ CELERY_BEAT_SCHEDULE = {
         # so a late or skipped tick degrades what a client shows, never the rule.
         "schedule": crontab(hour="4", minute="10"),
     },
-    # Hourly: each school's notices go out in its own early morning (`NOTICE_HOUR`), before the
-    # morning run. A school's day has one such tick whatever its offset.
+    # Hourly: each school's staff notices start in its own early morning, before the morning run,
+    # and later ticks of its day catch up (`NOTICE_HOURS`). Every tick sends lost route changes.
     "transport-daily-notices": {
         "task": "apps.transport.tasks.transport_daily_notices",
         "schedule": crontab(minute="30"),
+        # After an outage only the latest tick is worth running; each does the same work. Two can
+        # still overlap: `send_daily_notices` takes a lock for that.
+        "options": {"expires": 59 * 60},
     },
     # Daily, UTC (beat has no per-school clock). The entitlement is computed from the policy,
     # the joining date and the adjustment, so a repeated tick changes nothing. A missed tick on

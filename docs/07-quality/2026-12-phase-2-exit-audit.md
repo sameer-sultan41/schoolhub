@@ -105,7 +105,7 @@ Updated 2026-12-28. The findings below keep their original text and line numbers
 | Enter marks | Yes | Yes | API only | No default grading scale (M8) |
 | Publish results | Yes | Yes | Browser (`exams-results-journey`) | **Stops here: needs two people with roles (B7)** |
 | Run a fee cycle | Yes | Yes | Browser (`fees-counter-journey`) | Works at the counter once B2 and B5 are fixed; vouchers are one by one (M11) |
-| Parent views | Yes | Yes | API only (`parent-portal`) | Parents are invited one at a time and need an email; privacy (B1) |
+| Parent views | Yes | Yes | API only (`parent-portal`) | Parents are invited in bulk after review (`/students/invitations`) and need an email; privacy (B1) |
 | Parent is notified | Partly | Yes, portal inbox | None through a real provider | Email (B6); no SMS (M2) |
 
 **No live test runs the whole journey.** Each spec uses seeded users with roles and scopes already set. That is why B1, B2 and B7 pass CI. ✅ PR 25 adds that test.

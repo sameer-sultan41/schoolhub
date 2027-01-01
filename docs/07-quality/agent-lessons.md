@@ -1419,6 +1419,11 @@ element, an output that is mocked, an empty list. Then assert the exact value.
 - **Mistake.** The cross-tenant test of the invitation list (#335) gave both schools a guardian whose child was not enrolled. Neither could be selected, so the "no foreign guardian in the selection" check would have passed with no isolation at all. It failed in CI only because it also expected the school's own guardian.
 - **Check.** In a cross-tenant or scope test, give both sides the same record, one that passes every other filter, and assert that the caller's own one is returned.
 
+### L294. A logged traceback quotes the test's own source lines
+
+- **Mistake.** A test that a log holds no email address (#336) wrote the address in its SQL string. The code hid the error's text, but the logged traceback quotes the test's source line, so the test failed on its own literal.
+- **Check.** When a test asserts that a log lacks a value, pass that value in as a variable.
+
 ### L295. Wait for a menu to finish opening before clicking inside it
 
 - **Mistake.** `openInGroup` clicked a sidebar link 60 ms after opening its group. Playwright scrolled the half-open group to reach the link, the group kept growing, and the link moved 36 px between mouse-down and mouse-up, so nothing opened (e2e-live run 52184095228). Four earlier runs passed by luck.

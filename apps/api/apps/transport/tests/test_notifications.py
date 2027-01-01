@@ -2,13 +2,17 @@
 
 from __future__ import annotations
 
+import datetime
 from unittest import mock
+
+from django.utils import timezone
 
 from apps.student_management.models import Student
 from apps.student_management.tests.portal_helpers import linked_guardian, portal_account
-from apps.transport.models import AssignmentStatus
+from apps.transport.models import AssignmentStatus, Route
+from apps.transport.notifications import ROUTE_NOTICE_QUIET, route_changed
 from apps.transport.recipients import rider_recipients
-from apps.transport.tasks import send_ride_confirmations
+from apps.transport.tasks import send_ride_confirmations, send_route_change_notices
 from apps.transport.tests.assignment_base import (
     APPROVE,
     DAY,
@@ -154,6 +158,25 @@ class RouteNoticeTests(NoticeTestCase):
     def patch(self, url: str, **fields):
         return self.send(lambda: self.client.patch(url, fields, format="json"))
 
+    def queued_task(self, *, after: datetime.timedelta = ROUTE_NOTICE_QUIET) -> None:
+        """Run what a change queued, this long from now."""
+        now = timezone.now() + after
+        with (
+            mock.patch("django.utils.timezone.now", return_value=now),
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            send_route_change_notices.delay(
+                tenant_id=str(self.tenant.id), route_id=str(self.line.pk)
+            )
+
+    def bodies(self, user) -> list[str]:
+        with tenant_context(self.tenant.id):
+            notices = Notification.objects.filter(event_key=ROUTE_CHANGED, user_id=user.pk)
+            return list(notices.values_list("body", flat=True))
+
+    def named(self, name: str, **fields) -> Student:
+        return self.student(first_name=name, **fields)
+
     def test_stop_time_change_notifies_only_that_routes_riders(self) -> None:
         ended = {"status": AssignmentStatus.ENDED, "end_date": self.today - DAY}
         for fields in ({"status": AssignmentStatus.PENDING}, ended):
@@ -165,27 +188,110 @@ class RouteNoticeTests(NoticeTestCase):
         self.ride(starting_later, start_date=self.today + 20 * DAY)
 
         self.patch(self.stop_url, pickup_time="07:45")
+        self.queued_task()
 
         self.assertEqual(self.told(ROUTE_CHANGED), sorted([self.parent.pk, their_parent.pk]))
 
-    def test_a_parent_of_two_riders_is_told_once(self) -> None:
-        sibling = self.student()
-        both = self.guardian_of(self.child, sibling)
-        self.ride(sibling)
+    def test_ten_edits_send_one_notice_with_the_last_time(self) -> None:
+        for minute in range(10):
+            # Each commit also runs its own queued task, which finds the mark not due.
+            self.patch(self.stop_url, pickup_time=f"07:{40 + minute}")
+        self.assertEqual(self.told(ROUTE_CHANGED), [])
 
-        self.patch(self.stop_url, drop_time="14:00")
+        for _ in range(10):
+            self.queued_task()
 
-        self.assertEqual(self.told(ROUTE_CHANGED), sorted([self.parent.pk, both.pk]))
+        (body,) = self.bodies(self.parent)
+        self.assertIn("pickup Gate, 07:49", body)
+
+    def test_an_edit_in_the_quiet_period_starts_it_again(self) -> None:
+        ten = datetime.timedelta(minutes=10)
+        started = timezone.now()
+        for at in (started, started + ten):
+            with (
+                mock.patch("django.utils.timezone.now", return_value=at),
+                tenant_context(self.tenant.id),
+            ):
+                route_changed(tenant_id=self.tenant.pk, route_id=self.line.pk)
+
+        # The first change's task, then the second's.
+        self.queued_task(after=ROUTE_NOTICE_QUIET + datetime.timedelta(minutes=1))
+        self.assertEqual(self.told(ROUTE_CHANGED), [])
+        self.queued_task(after=ROUTE_NOTICE_QUIET + ten)
+        self.assertEqual(self.told(ROUTE_CHANGED), [self.parent.pk])
+
+    def test_a_change_queues_its_task_for_the_end_of_the_quiet_period(self) -> None:
+        with mock.patch.object(send_route_change_notices, "apply_async") as queue:
+            self.patch(self.stop_url, pickup_time="07:45")
+
+        queue.assert_called_once_with(
+            kwargs={"tenant_id": str(self.tenant.pk), "route_id": str(self.line.pk)},
+            eta=self.reload(self.line).families_notice_due_at,
+        )
+
+    def test_a_parent_reads_the_stops_of_their_own_riders_only(self) -> None:
+        market = self.stop(self.line, name="Market", pickup_time=datetime.time(7, 30))
+        ali, sara = self.named("Ali"), self.named("Sara")
+        both, only_sara = self.guardian_of(ali, sara), self.guardian_of(sara)
+        self.ride(ali, pickup_stop=market)
+        self.ride(sara, pickup_stop=self.gate, drop_stop=market)
+
+        self.patch(self.stop_url, pickup_time="07:45", drop_time="14:00")
+        self.queued_task()
+
+        changed = f"The stops or times of {self.line.name} have changed. "
+        about_ali = "Ali: pickup Market, 07:30; drop Market, not set yet."
+        about_sara = "Sara: pickup Gate, 07:45; drop Market, not set yet."
+        self.assertEqual(self.bodies(both), [f"{changed}{about_ali} {about_sara}"])
+        self.assertEqual(self.bodies(only_sara), [f"{changed}{about_sara}"])
+
+    def test_a_ride_from_new_stops_later_is_listed_with_its_first_day(self) -> None:
+        ali = self.named("Ali")
+        parent = self.guardian_of(ali)
+        market = self.stop(self.line, name="Market")
+        first_day = self.today + 20 * DAY
+        ends = {"status": AssignmentStatus.ENDED, "end_date": first_day - DAY}
+        self.ride(ali, **ends)
+        self.ride(ali, pickup_stop=market, start_date=first_day)
+
+        self.patch(self.stop_url, pickup_time="07:45", drop_time="14:00")
+        self.queued_task()
+
+        (body,) = self.bodies(parent)
+        self.assertIn("Ali: pickup Gate, 07:45; drop Gate, 14:00.", body)
+        self.assertIn(f"Ali (from {first_day.isoformat()}): pickup Market, not set yet;", body)
+
+    def test_a_morning_only_route_gives_no_drop_time(self) -> None:
+        self.patch(self.stop_url, pickup_time="07:45", drop_time="14:00")
+        self.patch(self.url, shift="morning")
+        self.queued_task()
+
+        (body,) = self.bodies(self.parent)
+        self.assertIn("pickup Gate, 07:45; no afternoon run.", body)
+        self.assertNotIn("14:00", body)
+
+    def test_a_failed_notice_leaves_the_mark_for_the_next_try(self) -> None:
+        self.patch(self.stop_url, pickup_time="07:45")
+
+        with mock.patch("apps.transport.notifications.notify", side_effect=RuntimeError) as sent:
+            self.queued_task()
+        sent.assert_called_once()
+        self.assertIsNotNone(self.reload(self.line).families_notice_due_at)
+
+        self.queued_task()
+        self.assertEqual(self.told(ROUTE_CHANGED), [self.parent.pk])
+        self.assertIsNone(self.reload(self.line).families_notice_due_at)
 
     def test_rename_only_edit_sends_nothing(self) -> None:
         self.patch(self.stop_url, pickup_time="07:45")
+        self.queued_task()
         self.assertEqual(self.told(ROUTE_CHANGED), [self.parent.pk])
 
         # The form sends every field back; only the name differs.
         self.patch(self.stop_url, name="Main gate", pickup_time="07:45", fee_amount="900.00")
         self.patch(self.url, name="Blue line", shift=self.reload(self.line).shift)
 
-        self.assertEqual(self.told(ROUTE_CHANGED), [self.parent.pk])
+        self.assertIsNone(self.reload(self.line).families_notice_due_at)
 
     def test_a_shift_or_stop_list_change_is_announced(self) -> None:
         spare = self.stop(self.line, name="Spare")
@@ -201,4 +307,16 @@ class RouteNoticeTests(NoticeTestCase):
         for sent, (change, code) in enumerate(changes, start=1):
             with self.subTest(change=sent):
                 self.send(change, code)
+                self.queued_task()
                 self.assertEqual(self.told(ROUTE_CHANGED), [self.parent.pk] * sent)
+
+    def test_a_route_nobody_rides_clears_its_mark_and_tells_nobody(self) -> None:
+        empty = self.route()
+        with tenant_context(self.tenant.id):
+            past = timezone.now() - datetime.timedelta(minutes=1)
+            Route.objects.filter(pk=empty.pk).update(families_notice_due_at=past)
+
+        send_route_change_notices.delay(tenant_id=str(self.tenant.id), route_id=str(empty.pk))
+
+        self.assertIsNone(self.reload(empty).families_notice_due_at)
+        self.assertEqual(self.told(ROUTE_CHANGED), [])
