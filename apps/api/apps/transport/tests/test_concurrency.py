@@ -8,6 +8,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 from django.db import connections
 from django.test import TransactionTestCase
+from django.utils import timezone
 from rest_framework.exceptions import APIException
 
 from apps.admissions.tests.races import LOCK_WAIT_SECONDS, ContenderPid, wait_until_blocked
@@ -19,6 +20,7 @@ from apps.school_organization.tests.factories import (
 from apps.student_management.models import Student
 from apps.student_management.services import withdraw_student
 from apps.student_management.tests.factories import StudentEnrollmentFactory, StudentFactory
+from apps.student_management.tests.portal_helpers import linked_guardian, portal_account
 from apps.transport.assignments.services import (
     BulkResult,
     Refusal,
@@ -26,9 +28,23 @@ from apps.transport.assignments.services import (
     assign_transport,
 )
 from apps.transport.assignments.session_copy import copy_riders
-from apps.transport.models import AssignmentStatus, Driver, StudentTransportAssignment, Vehicle
+from apps.transport.models import (
+    AssignmentStatus,
+    Driver,
+    Route,
+    StudentTransportAssignment,
+    Vehicle,
+)
+from apps.transport.notifications import (
+    ROUTE_CHANGED,
+    ROUTE_UNCOVERED,
+    announce_route_change,
+    route_changed,
+)
+from apps.transport.reminders import send_daily_notices
 from apps.transport.route_stops.services import lock_route
 from apps.transport.routes.allocation import allocate_route
+from apps.transport.scope import ROUTE_UPDATE, ROUTE_VIEW
 from apps.transport.tests.factories import (
     CampusFactory,
     RouteFactory,
@@ -36,10 +52,13 @@ from apps.transport.tests.factories import (
     TenantFactory,
     UserFactory,
     VehicleFactory,
+    grant,
 )
 from apps.transport.vehicles.services import update_vehicle
 from core.api.exceptions import DomainRuleViolation
+from core.notifications.models import Notification
 from core.tenancy.context import tenant_atomic
+from core.tenancy.models import TenantSettings
 
 
 def any_campus(campus_id) -> None:
@@ -223,3 +242,63 @@ class CopyRidersRaceTests(RaceTestCase):
         self.assertEqual(self.race(copy, copy), [BulkResult.ALREADY_ASSIGNED])
 
         self.assertEqual(self.ride_count(), 2)  # the old ride and one new
+
+
+class RouteChangeNoticeRaceTests(RaceTestCase):
+    """Two workers with one route's change (ADR-0077)."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        student = self.student()
+        with tenant_atomic(self.tenant.id):
+            self.parent = portal_account(linked_guardian(self.tenant, student))
+            self.assign(student)()
+            due_at = timezone.now() - datetime.timedelta(minutes=1)
+            Route.objects.filter(pk=self.route.pk).update(families_notice_due_at=due_at)
+
+    def told(self) -> list:
+        with tenant_atomic(self.tenant.id):
+            notices = Notification.objects.filter(event_key=ROUTE_CHANGED)
+            return list(notices.values_list("user_id", flat=True))
+
+    def announce(self) -> bool:
+        return announce_route_change(self.route.pk)
+
+    def test_two_workers_send_one_notice(self) -> None:
+        self.assertIs(self.race(self.announce, self.announce), False)
+
+        self.assertEqual(self.told(), [self.parent.pk])
+
+    def test_a_worker_that_waited_for_a_new_change_leaves_it_its_quiet_period(self) -> None:
+        def change() -> None:
+            lock_route(self.route.pk, any_campus)
+            route_changed(tenant_id=self.tenant.pk, route_id=self.route.pk)
+
+        self.assertIs(self.race(change, self.announce), False)
+
+        self.assertEqual(self.told(), [])
+
+
+class UncoveredNoticeRaceTests(RaceTestCase):
+    """Two hourly passes that overlap: "told today" is only read, so nothing is claimed."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.store_ride()  # the route has a bus and a rider, and no driver
+        with tenant_atomic(self.tenant.id):
+            grant(self.user, ROUTE_VIEW, ROUTE_UPDATE)
+            # Whatever day the tests run on is a school day.
+            every_day = {"working_days": list(range(7)), "holidays": []}
+            TenantSettings.objects.update_or_create(
+                tenant=self.tenant, defaults={"academic": every_day}
+            )
+
+    def test_the_second_pass_waits_and_does_not_repeat_the_notice(self) -> None:
+        def sweep() -> int:
+            return send_daily_notices(self.tenant.pk, today=self.today)
+
+        self.assertEqual(self.race(sweep, sweep), 0)
+
+        with tenant_atomic(self.tenant.id):
+            notices = Notification.objects.filter(event_key=ROUTE_UNCOVERED)
+            self.assertEqual([notice.user_id for notice in notices], [self.user.pk])

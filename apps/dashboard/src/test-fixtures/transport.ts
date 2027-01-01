@@ -89,6 +89,7 @@ export function routeRecord(overrides: Partial<RouteRecord> = {}): RouteRecord {
     attendant_id: null,
     attendant_name: null,
     uncovered_reasons: [],
+    warnings: [],
     ...STAMPS,
     ...overrides,
   };

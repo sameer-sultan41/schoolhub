@@ -67,6 +67,7 @@ export type {
   RouteDelayReason,
   RouteManifest,
   RouteUpdateInput,
+  RouteWarning,
   TripShift,
 } from "./modules/transport/routes";
 export type {

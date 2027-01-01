@@ -13,7 +13,7 @@ from apps.attendance.models import LeaveRequest, LeaveStatus, RequesterType
 from apps.hr_leave.tests.factories import LeaveTypeFactory
 from apps.staff_management.models import Staff
 from apps.transport.models import DriverStatus, Route, RouteStatus, TransportRole, VehicleStatus
-from apps.transport.routes.allocation import allocate_route, uncovered_reasons
+from apps.transport.routes.allocation import allocate_route, route_warnings, uncovered_reasons
 from apps.transport.scope import reachable_drivers, reachable_vehicles
 from apps.transport.tests.factories import (
     CampusFactory,
@@ -91,6 +91,19 @@ class AllocateTests(AllocationTestCase):
                 response = self.allocate(self.route(), vehicle=self.vehicle(status=state))
 
                 self.assert_refused(response, "vehicle_id")
+
+    def test_a_vehicle_with_expired_papers_is_allocated_with_a_warning(self) -> None:
+        vehicle = self.vehicle(insurance_expiry=self.today - DAY, fitness_expiry=self.today)
+
+        response = self.allocate(self.route(), vehicle=vehicle, driver=self.driver())
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
+        data = response.json()["data"]
+        # A paper is still good on its expiry day.
+        self.assertEqual(data["warnings"], ["vehicle_insurance_expired"])
+        self.assertEqual(data["uncovered_reasons"], [])
+        listed = self.client.get(ROUTES).json()["data"]
+        self.assertEqual([row["warnings"] for row in listed], [["vehicle_insurance_expired"]])
 
     def test_driver_on_leave_today_refused(self) -> None:
         away, back = self.driver(), self.driver()
@@ -288,6 +301,21 @@ class UncoveredReasonsTests(AllocationTestCase):
             with self.subTest(expected=expected):
                 route = self.route(**fields)
                 self.assertEqual(self.reasons(route)[route.pk], expected)
+
+    def test_papers_are_not_warned_of_on_a_route_or_vehicle_out_of_use(self) -> None:
+        expired = {"insurance_expiry": self.today - DAY, "fitness_expiry": self.today - DAY}
+        warned = self.route(vehicle=self.vehicle(status=VehicleStatus.IN_MAINTENANCE, **expired))
+        quiet = [
+            self.route(vehicle=self.vehicle(status=VehicleStatus.RETIRED, **expired)),
+            self.route(vehicle=self.vehicle(**expired), status=RouteStatus.INACTIVE),
+            self.route(),
+        ]
+        with tenant_context(self.tenant.id):
+            found = route_warnings(list(Route.objects.select_related("vehicle")), on=self.today)
+
+        both = ["vehicle_insurance_expired", "vehicle_fitness_expired"]
+        self.assertEqual(found.pop(warned.pk), both)
+        self.assertEqual(found, {route.pk: [] for route in quiet})
 
     def test_uncovered_reasons_query_count_is_constant(self) -> None:
         for _ in range(3):

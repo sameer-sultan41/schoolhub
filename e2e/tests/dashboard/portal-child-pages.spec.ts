@@ -115,6 +115,16 @@ test.describe("a guardian's child pages", () => {
     await expect(portalChildPage.heading).toHaveText("Attendance");
     await expect(portalChildPage.calendar).toBeVisible();
     await expect(portalChildPage.statusLegend).toBeVisible();
+    // A marked day is filled in the browser's own computed style; an unmarked one is not.
+    const noFill = "rgba(0, 0, 0, 0)";
+    await expect(portalChildPage.calendarDay("November 3rd, 2026")).not.toHaveCSS(
+      "background-color",
+      noFill,
+    );
+    await expect(portalChildPage.calendarDay("November 9th, 2026")).toHaveCSS(
+      "background-color",
+      noFill,
+    );
 
     // The page is for Ayesha: her three days are in the table and her sibling's is not.
     const november = portalChildPage.dayTable("November 2026");

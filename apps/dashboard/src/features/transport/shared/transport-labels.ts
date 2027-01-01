@@ -11,6 +11,7 @@ import type {
   RouteShift,
   RouteStopWarning,
   RouteUncoveredReason,
+  RouteWarning,
   TransportActiveStatus,
   TransportPartMonth,
   TransportRole,
@@ -136,6 +137,11 @@ export const UNCOVERED_REASON_KEYS: Record<RouteUncoveredReason, string> = {
   driver_license_expired: "uncovered.driver_license_expired",
   driver_on_leave: "uncovered.driver_on_leave",
   driver_unavailable: "uncovered.driver_unavailable",
+};
+
+export const ROUTE_WARNING_KEYS: Record<RouteWarning, string> = {
+  vehicle_insurance_expired: "routeWarning.vehicle_insurance_expired",
+  vehicle_fitness_expired: "routeWarning.vehicle_fitness_expired",
 };
 
 export const STOP_WARNING_KEYS: Record<RouteStopWarning, string> = {

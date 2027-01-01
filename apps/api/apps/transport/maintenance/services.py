@@ -48,7 +48,7 @@ def add_months(day: datetime.date, months: int) -> datetime.date:
     return datetime.date(year, month, min(day.day, monthrange(year, month)[1]))
 
 
-def _lock_vehicle(vehicle_id: uuid.UUID, assert_reach: CampusCheck) -> Vehicle:
+def lock_vehicle(vehicle_id: uuid.UUID, assert_reach: CampusCheck) -> Vehicle:
     """The live vehicle under a lock, checked on the campus it is on now."""
     vehicle = Vehicle.objects.select_for_update(no_key=True).alive().filter(pk=vehicle_id).first()
     if vehicle is None:
@@ -59,7 +59,7 @@ def _lock_vehicle(vehicle_id: uuid.UUID, assert_reach: CampusCheck) -> Vehicle:
 
 def _lock(job: VehicleMaintenance, assert_reach: CampusCheck) -> VehicleMaintenance:
     """The open job as it is now, its vehicle locked."""
-    vehicle = _lock_vehicle(job.vehicle_id, assert_reach)
+    vehicle = lock_vehicle(job.vehicle_id, assert_reach)
     current = VehicleMaintenance.objects.alive().select_related("supplier").get(pk=job.pk)
     if current.status not in OPEN:
         raise DomainRuleViolation({"status": FINISHED_IS_FINAL})
@@ -150,7 +150,7 @@ def _save(job: VehicleMaintenance, *, actor_id: uuid.UUID) -> VehicleMaintenance
 def create_maintenance(
     *, data: dict, tenant_id: uuid.UUID, actor_id: uuid.UUID, assert_reach: CampusCheck
 ) -> VehicleMaintenance:
-    vehicle = _lock_vehicle(data["vehicle"].pk, assert_reach)
+    vehicle = lock_vehicle(data["vehicle"].pk, assert_reach)
     if vehicle.status == VehicleStatus.RETIRED:
         raise DomainRuleViolation({"vehicle_id": VEHICLE_RETIRED})
     _assert_supplier(data, tenant_id=tenant_id, current=None)
@@ -241,23 +241,21 @@ def complete_maintenance(
 @transaction.atomic
 def correct_odometer(
     *, job: VehicleMaintenance, odometer_km: int, actor_id: uuid.UUID, assert_reach: CampusCheck
-) -> tuple[VehicleMaintenance, int | None]:
+) -> VehicleMaintenance:
     """Fix the reading of completed work, the one thing on it that can change.
 
-    A mistyped one would otherwise refuse every true reading after it. Also returns the reading
-    replaced, as it was under the lock.
+    A mistyped one would otherwise refuse every true reading after it.
     """
-    vehicle = _lock_vehicle(job.vehicle_id, assert_reach)
+    vehicle = lock_vehicle(job.vehicle_id, assert_reach)
     current = VehicleMaintenance.objects.alive().select_related("supplier").get(pk=job.pk)
     if current.status != MaintenanceStatus.COMPLETED:
         raise DomainRuleViolation({"status": ONLY_COMPLETED_CORRECTED})
     current.vehicle = vehicle
-    replaced = current.odometer_km
     current.odometer_km = odometer_km
     _assert_odometer(current, is_correction=True)
     current.updated_by = actor_id
     current.save(update_fields=["odometer_km", "updated_by", "updated_at"])
-    return current, replaced
+    return current
 
 
 def _cancel(

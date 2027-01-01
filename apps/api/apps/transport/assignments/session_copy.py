@@ -1,4 +1,4 @@
-"""Giving a route's riders the same ride in the next session (ADR-0078).
+"""Giving a route's riders the same ride in the next session (ADR-0087).
 
 The preview and the copy ask the same questions (`assert_may_start`); the copy asks them again
 under the locks of every other new ride, so it decides.

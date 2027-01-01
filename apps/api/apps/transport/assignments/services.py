@@ -104,7 +104,7 @@ class RideConflict(Conflict):
 
 class BulkResult(models.TextChoices):
     ASSIGNED = "assigned", "Assigned"
-    #: Only when copying riders: a ride for the new session is there already (ADR-0078).
+    #: Only when copying riders: a ride for the new session is there already (ADR-0087).
     ALREADY_ASSIGNED = "already_assigned", "Already assigned"
     REFUSED = "refused", "Refused"
     NOT_FOUND = "not_found", "Not found"
@@ -319,7 +319,9 @@ def remove_ride(ride: StudentTransportAssignment, *, actor_id: uuid.UUID) -> Non
     ride.save(update_fields=["deleted_at", "updated_by", "updated_at"])
 
 
-def audit_ride(ride: StudentTransportAssignment, action: str, *, actor_id: uuid.UUID) -> None:
+def audit_ride(
+    ride: StudentTransportAssignment, action: str, *, actor_id: uuid.UUID, **details: object
+) -> None:
     """A ride changed by something other than a request about that ride."""
     record_system_audit(
         ride.tenant_id,
@@ -330,6 +332,7 @@ def audit_ride(ride: StudentTransportAssignment, action: str, *, actor_id: uuid.
             "route_id": ride.route_id,
             "status": ride.status,
             "end_date": ride.end_date,
+            **details,
         },
         actor_id=actor_id,
     )
@@ -505,6 +508,16 @@ def bulk_assign(
     stops = _chosen_stops(placement, pickup_stop_id=pickup_stop_id, drop_stop_id=drop_stop_id)
     outcomes = assign_each(locked, placement, {student.pk: stops for student in locked})
     return [outcomes.get(pk, BulkOutcome(pk, BulkResult.NOT_FOUND)) for pk in wanted]
+
+
+def lock_rides_of(student_id: uuid.UUID, *, starts_ride: bool = False) -> None:
+    """Hold one student's rides still, for a caller that reads one before changing it.
+
+    ``starts_ride``: the change is an approval, which takes the charges lock before any row.
+    """
+    if starts_ride:
+        lock_student_charges(tenant_id=require_current_tenant_id())
+    lock_student(student_id)
 
 
 def _lock_ride(

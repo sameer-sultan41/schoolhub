@@ -1,4 +1,4 @@
-"""Copying a route's riders to the next session (ADR-0078, transport.md §5.4)."""
+"""Copying a route's riders to the next session (ADR-0087, transport.md §5.4)."""
 
 from __future__ import annotations
 

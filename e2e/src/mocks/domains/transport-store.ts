@@ -90,6 +90,7 @@ export function buildRoute(overrides: Partial<RouteRecord> = {}): RouteRecord {
     attendant_id: null,
     attendant_name: null,
     uncovered_reasons: ["no_vehicle", "no_driver"],
+    warnings: [],
     ...STAMPS,
     ...overrides,
   };
@@ -211,6 +212,21 @@ export class TransportStore {
     if (driver.transport_role !== "driver") reasons.push("driver_wrong_role");
     for (const why of this.unavailable(driver)) reasons.push(`driver_${why}`);
     return reasons;
+  }
+
+  /** The expired papers of the vehicle the route has now. */
+  routeWarnings(route: RouteRecord): RouteRecord["warnings"] {
+    const vehicle = this.vehicles.find((row) => row.id === route.vehicle_id);
+    if (route.status !== "active" || !vehicle || vehicle.status === "retired") return [];
+    const today = new Date().toISOString().slice(0, 10);
+    const warnings: RouteRecord["warnings"][number][] = [];
+    if (vehicle.insurance_expiry && vehicle.insurance_expiry < today) {
+      warnings.push("vehicle_insurance_expired");
+    }
+    if (vehicle.fitness_expiry && vehicle.fitness_expiry < today) {
+      warnings.push("vehicle_fitness_expired");
+    }
+    return warnings;
   }
 
   refusesShared(record: { campus_id?: string | null }) {

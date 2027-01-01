@@ -1,4 +1,4 @@
-# 0078. Riders are copied to the next session by a person, one route at a time
+# 0087. Riders are copied to the next session by a person, one route at a time
 
 - **Status:** Accepted
 - **Date:** 2026-12-28

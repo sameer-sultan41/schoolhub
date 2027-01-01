@@ -10,10 +10,12 @@ either this file or `project-status.md`.
 
 ## Deliberately NOT done
 
-- **Student transfer decisions do not lock the row before reading it** (`StudentTransferViewSet` in `student_management/views.py`, found reviewing #292; lessons L203 and L217).
-  - **`:approve` and `:reject` take no lock.** Two people deciding at the same moment both read `requested` and both get 200, and the later write wins, so an approval can be replaced by a rejection.
-  - **`:complete` reads the audit `before` and checks the caller's scope ahead of the lock in `complete_transfer`**, so a change committed in between is logged as part of the completion, and the scope is not checked again.
-- **Student `:change-section` takes no lock.** It serializes the audit `before` and saves without locking the student or the enrollment, so a change committed in between is logged as part of it.
+- **Student `:enroll` does not check the caller's scope again after its lock** (`StudentViewSet.enroll` in `student_management/views.py`; lesson L203). `enroll_student` locks the student, but the view does not read the row through `get_object()` again, and it checks the capacity-override key on the row loaded before the lock. A student moved to another campus during the wait is still enrolled by a user who can no longer reach them.
+- **A withdrawal or transfer accepts any `effective_date`.** `withdraw_student` and `complete_transfer`
+  (`student_management/services.py`) store it as the enrollment's `end_date` unchecked, so a mistyped year is
+  saved there and printed as the leaving date on certificates. Transport uses today instead of a date before
+  the latest enrollment and more than 183 days ago ([`transport.md`](03-modules/transport.md)); a smaller
+  mistake is used as typed. The follow-up is to refuse a wrong date where it is entered.
 - **Staff exit and teaching, what the check leaves out.**
   - **No reassignment from the exit screen.** §11 of the module doc asks for "guided reassignment". The
     refusal names the subjects and sections, and the school changes them on the allocations and timetable
@@ -27,6 +29,9 @@ either this file or `project-status.md`.
   students hold, but `StudentTransfer` does not say what `own` means, so their list is always empty. No
   screen shows it and the module doc promises families nothing here. Add the hook if a family should
   follow a transfer.
+- **Late and half day share a colour on the parent's attendance calendar.** Both are `bg-warning`
+  (`portal/attendance/attendance-status.ts`), so only the list below the calendar tells them apart. A half
+  day needs its own theme token.
 - **Email: what must happen before the first deploy, and later.**
   - **Choose a mail provider and verify the sending domain.** Production refuses to start without
     `EMAIL_HOST`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD` and `DEFAULT_FROM_EMAIL`. The two secrets go in
@@ -61,7 +66,7 @@ either this file or `project-status.md`.
   - **AI-LIB-01 (reading recommendations) and AI-LIB-03 (cover OCR).** Recommendations are wave 3 in `ai-features.md`. OCR needs the AI gateway to accept images; it accepts text only.
   - **Domain events.** The module doc plans `library.book.issued`, `library.book.overdue` and `library.fine.posted`, but the repository has no event bus or webhook delivery to send them through. Notifications and audit rows cover today's consumers; emit the events when that delivery exists.
   - **Invoice generation locks more fines than it bills.** It locks the pending fines of every student the fee structure covers before it skips the ones already billed for the period. A waiver or edit of a skipped student's fine waits for the run and then succeeds. Working out who is already billed before reading the fines would avoid the wait.
-  - **Two blocks of code are written twice.** The QR code as a data URI is in `apps/library/labels.py` (`_qr_data_uri`) and in the ID card code of `student_management/services.py`. The export download (find the file, audit it, answer with a signed link and `no-store`) is in `apps/library/exports/viewset.py` and `apps/admissions/reports/viewset.py`. Move the first next to `core.documents` and the second into `core/exports/`; both change another module, so they are left out of the library pull request.
+  - **Three blocks of code are written more than once.** The QR code as a data URI is in `apps/library/labels.py` (`_qr_data_uri`), `student_management/id_cards/rendering.py`, `inventory_assets/assets/labels.py` and `certificates_documents/rendering/qr.py`. Reading a stored image for a PDF is in `certificates_documents/rendering/images.py` (looks the file up by id, keeps its full size, can refuse) and `core/documents/images.py` (takes a loaded file, scales it down, never refuses). The export download (find the file, audit it, answer with a signed link and `no-store`) is in `apps/library/exports/viewset.py` and `apps/admissions/reports/viewset.py`. Move the first two next to `core.documents` and the third into `core/exports/`; each changes other modules, so do it on its own.
   - **Five local copies of `DetailFact`.** `leave-detail-sheet.tsx` (attendance), `enquiry-detail-sheet.tsx` (admissions), `result-detail-sheet.tsx` (exams), and `approval-detail-sheet.tsx` and `request-timeline-sheet.tsx` (hr) each declare a local `Fact` with the same markup as `apps/dashboard/src/components/detail-fact.tsx`; only the admissions one also breaks long words. Swap each for the shared component when its screen next changes.
   - **Two near-identical delete dialogs.** `features/library/shared/delete-library-record-dialog.tsx` and `features/school/shared/remove-record-dialog.tsx` differ in their messages, the module they refresh, and how a 409 is worded. Move one version to `src/components/` that takes those as props.
   - **The cover preview in the edit form is a circle.** `PhotoUploadField` previews every image in an avatar, so a book cover is cropped there; the directory and the detail sheet show it as a rectangle. An optional preview shape on `PhotoUploadField` would fix it.
@@ -2326,10 +2331,26 @@ ${guardian.last_name}` `` in `student-guardians-tab.tsx:237` (and the identical
   `student_imports/template.py` is the example to follow: build the file from the columns the
   importer already declares.
 
-- **Guardians cannot be invited to the portal in bulk.** The student import sends no invitation
-  (ADR-0066), so after importing 500 students staff invite each guardian from their profile. A
-  bulk action needs a list to review first (who has an email, who is already invited), because a
-  wrong address opens a child's record to a stranger.
+- **A campus user keeps seeing a guardian whose link at that campus was removed.** The campus scope
+  of guardians (`GUARDIAN_SCOPE`) joins every link, removed ones and deleted students included, so
+  the guardian's contact details stay readable while another child is at another campus. It affects
+  `GET /guardians`, `:invite`, the import and `/guardian-invitations`. Fix it once, in the scope.
+
+- **A student or staff edit can erase an account linked while the form was open.** Their `PATCH`
+  saves every column of a row read before the invitation. Guardians re-read it under a lock
+  (`GuardianViewSet.perform_update`); the other two need the same.
+
+- **An invitation whose worker stops before queueing the email looks sent.** It shows "Invited" for
+  up to 72 hours, and a bulk send skips it. `sent_at` is empty on such a row, so a sweep could mark
+  it not delivered. A single resend works today.
+
+- **Bulk portal invitations: what is left out** (ADR-0073).
+  - **Students are still invited one at a time.** A student has no email on file, so a bulk send
+    first needs somewhere to keep and check one.
+  - **A parent with no email can only be counted.** Reaching them needs SMS invitations.
+  - **A link works for 72 hours.** A school that invites before a holiday has to send again.
+  - **No test opens an emailed link.** The live journey stops at "invited"; it can go on to accept
+    one once the live lane can read Mailpit.
 
 - **A person with one name cannot be imported or registered.** `first_name` and `last_name` are both
   required for students and guardians. Allowing one name touches every screen and document that
@@ -2338,18 +2359,6 @@ ${guardian.last_name}` `` in `student-guardians-tab.tsx:237` (and the identical
 - **Only imports check for a repeated guardian.** The guardian form and the admissions handoff
   create a new guardian even when one with the same national ID exists. The import's matching rules
   (`student_imports/guardian_matching.py`) are the ones to reuse.
-
-- **ID cards print no photo, school name or logo.** `render_id_cards_pdf` renders the student's
-  name, admission number, campus name and a QR code only, although `uploads.py` describes the
-  student photo as "also printed on ID cards". Printing them needs the photo fetched from
-  storage per card and a per-tenant card header (school name, logo) that the renderer does not
-  read today.
-
-- **ID-card generation writes no audit record.** `StudentImportViewSet` and
-  `StudentExportViewSet` call `record_audit`; `IdCardGenerateViewSet` does not, although a batch
-  card run puts a roster's names and admission numbers into one downloadable PDF. Adding it
-  mirrors those two views: a `record_audit` call in `create`, carrying the job id and the
-  number of students requested.
 
 - **The `students.import-result` notification (§12) is not emitted.** The module doc lists
   "Import completed/failed" to the importing user, in-app. Nothing calls `notify()` from
@@ -3007,6 +3016,8 @@ What the module leaves out. The first items were decided in the plan (`docs/supe
 - **More than 100 requests in the approval queue.** It shows the oldest 100; deciding those brings in the rest.
 - **What became of the ride a request replaces.** "Change route" on such a request says that the current ride continues or ends the day before, even when that ride has since ended or been deleted: the row carries `replaces_id` only. Needs the replaced ride's state on `/student-transport-assignments`.
 - **Webhooks for the §10 events.** There is no event bus yet; notices carry them.
+- **A route change tells every family on the route, whether or not their own stop changed.** The notice shows their current stops and times, not what they were. Telling only the affected ones needs the stops as they were at the last notice.
+- **Refusing a vehicle with expired papers.** It is warned about, not refused ([ADR-0077](decisions/0077-grouped-route-notices-and-expired-papers.md)). Revisit as a setting when a school asks for a block.
 - **Assigning a ride waits for an invoice run.** Assign, bulk assign and approve wait until a run in progress commits. So does an edit to a student the run bills, in a school that bills transport, and so does a second invoice run. A run longer than the database's 60-second `statement_timeout` would fail whichever is waiting: the user has to try again, or start the second run again. Revisit when a real run takes that long.
 - **A deleted ride can leave its month under-billed.** After a route change, the first ride's charge may hold part of what the second one owes. If the first invoice is cancelled and that ride is then deleted, only the second ride's invoiced charge is left, and it is not edited. Workaround: cancel the invoice that holds it and run it again. With `full_month` pricing the whole month can be missed, because a later ride owes nothing while the first one stands, so it gets no covered charge. September is invoiced, ride A is caught up on October's invoice, the student changes to ride B, a second structure is run for September or the normal run for November, October's invoice is cancelled, A is deleted and October is run again: 0 is billed for September where B's full 3000.00 is owed. Workaround: `POST /students/{id}:invoice-charges` with `through` in that month.
 - **A run judges an earlier month by its invoices, not by a record of its own.** A run counts as having looked at a month when a newer invoice exists. Two rare cases go wrong (review of PR D):
@@ -3248,7 +3259,7 @@ What the module leaves out. The first items were decided in the plan (`docs/supe
   the later of the two is refused.
 - **An `Idempotency-Key` on `POST /stock-items`, `POST /assets` and `POST /asset-maintenance`.** After
   a lost answer, saving again can add a second record: an item with its opening stock (only a SKU stops
-  it), an asset (only a typed tag stops it) or a scheduled maintenance record. Each form warns and the
+  it, in the form and in an import run twice), an asset (only a typed tag stops it) or a scheduled maintenance record. Each form warns and the
   lists are read again.
 - **Dialogs that still close from `onSuccess`.** `useFormDialogSubmit` and `useConfirmAction` take a
   `close` that a late answer cannot reach. The inventory dialogs and the fees `ReasonDialog` use it.
@@ -3281,6 +3292,10 @@ What the module leaves out. The first items were decided in the plan (`docs/supe
   PR, shows the other pending adjustments on the item.
 - **Who entered a count.** It is not recorded, and that person is not barred from approving the
   difference when a custom role holds both keys. No default role holds both.
+- **Updating stock items by import.** The import only creates items; a SKU the campus already has is
+  refused. Reorder levels and shelves of existing items are edited one by one.
+- **Correcting an opening quantity.** `:correct-opening-cost` changes the cost only. A wrong quantity
+  still needs an approved adjustment, and a wrong cost is fixed for good once other stock has moved.
 - **Suppliers in the asset import.** The file has no supplier column; the supplier is chosen on the
   asset afterwards.
 - **A unit edited while a form is open.** A request, adjustment or count typed against `box` is
@@ -3289,7 +3304,7 @@ What the module leaves out. The first items were decided in the plan (`docs/supe
 - **Hidden campus and class relations in other modules.** `student_management` and `examinations`
   have foreign keys with `related_name="+"`, so the delete guard of a campus, class, section or
   subject misses their rows (lesson L212).
-- **NUL characters in the other CSV imports.** Only the asset import refuses them on the cell. The
+- **NUL characters in the other CSV imports.** Only the inventory imports refuse them on the cell. The
   students, staff, admissions, attendance and examinations imports are unchecked.
 - **Typed report totals.** `meta.totals` has no type in the contract, for these reports as for the
   admissions ones. Type it for all report modules together.
@@ -3396,6 +3411,14 @@ What the module leaves out. The first items were decided in the plan (`docs/supe
 - **Urdu review.** The `reporting` namespace in `apps/dashboard/messages/ur.json` (report titles,
   columns, values, the saved report and schedule screens, the home-page figures, the question panel,
   and the four new entries in `errors`) was written without a native reader and needs their review.
+- **Other tables still say "Rows per page" in English.** The home page's staff table takes its words
+  from `useDataGridLabels`; every other `DataGrid` uses the English `DASHBOARD_DATA_GRID_LABELS`.
+  Moving each to the hook, then deleting the constant, would finish it.
+- **The home page's Urdu.** The widgets' text (`dashboard.*` in `ur.json`) was written without a native
+  reader and needs their review. The "Today" row's dates still name months in English, because
+  `formatDate` does.
+- **Unused home page messages.** `dashboard.nowBand`, `capacity`, `pending`, `actions` and parts of
+  `teacherLoad` and `shape` belong to widgets no page shows. They can be deleted.
 - **The Reports menu entry shows while `module.reports` is off.** The dashboard is not told which
   modules a school has on, so no menu group can hide for it; the page explains the refusal.
   Sending the module flags with the signed-in user would fix it for every module.

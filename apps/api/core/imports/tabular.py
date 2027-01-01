@@ -38,6 +38,10 @@ class ImportFileError(ValueError):
     """The whole file is unreadable. ``str()`` is shown to the importing user."""
 
 
+class TooManyRowsError(ImportFileError):
+    """The file has more rows than ``max_rows``; reading stopped there."""
+
+
 def parse_rows(
     *,
     filename: str,
@@ -63,7 +67,7 @@ def parse_rows(
                 "Header names must match the template exactly."
             )
     if max_rows is not None and len(rows) > max_rows:
-        raise ImportFileError(
+        raise TooManyRowsError(
             f"One file can have at most {max_rows} rows. Split it into smaller files."
         )
     return rows

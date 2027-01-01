@@ -40,7 +40,6 @@ from apps.transport.views import FEATURE, PORTAL_PERMISSIONS, STAFF_PERMISSIONS
 from core.api.pagination import PageNumberPagination
 from core.api.viewsets import ActionResponse, TenantScopedViewSetMixin
 from core.audit.services import record_audit
-from core.rbac.permissions import is_restricted_principal
 
 if TYPE_CHECKING:
     from rest_framework.request import Request
@@ -49,9 +48,9 @@ RELATED = ("student", "route", "pickup_stop", "drop_stop")
 
 
 def _staff_body(ride: StudentTransportAssignment) -> dict:
-    """The row as staff see it, read again with its names. Only staff change rides."""
+    """The row as those who change it see it, read again with its names."""
     fresh = StudentTransportAssignment.objects.select_related(*RELATED).get(pk=ride.pk)
-    return TransportAssignmentSerializer(fresh, context={"for_family": False}).data
+    return TransportAssignmentSerializer(fresh, context={"shows_decision": True}).data
 
 
 class StudentTransportViewSet(TenantScopedViewSetMixin, viewsets.GenericViewSet):
@@ -135,20 +134,30 @@ class TransportAssignmentViewSet(
         rides = narrow_assignments(super().get_queryset(), self.request.user)
         return rides.select_related(*RELATED)
 
-    def get_serializer_context(self) -> dict:
-        staff_only = self.action in self.required_permission_map
-        for_family = not staff_only and is_restricted_principal(self.request.user)
-        return {**super().get_serializer_context(), "for_family": for_family}
-
     def _assert_reach(self, campus_id) -> None:
         assert_row_in_reach(self.request.user, self.required_permission_map[self.action], campus_id)
 
+    def _locked(
+        self, ride: StudentTransportAssignment, *, starts_ride: bool = False
+    ) -> StudentTransportAssignment:
+        """The ride once nobody else can change it, so the audit's `before` is what it replaces.
+
+        Read again, because the row or the caller's reach to it may have changed.
+        """
+        services.lock_rides_of(ride.student_id, starts_ride=starts_ride)
+        return self.get_object()
+
     def _changed(
-        self, change: Callable[..., StudentTransportAssignment], *, message: str, **arguments
+        self,
+        change: Callable[..., StudentTransportAssignment],
+        *,
+        message: str,
+        starts_ride: bool = False,
+        **arguments,
     ) -> Response:
         """Run a service on the ride in the URL, audit it, and answer with the new row."""
-        ride = self.get_object()
-        before = self.get_serializer(ride).data
+        ride = self._locked(self.get_object(), starts_ride=starts_ride)
+        before = _staff_body(ride)
         ride = change(
             assignment=ride,
             actor_id=self.request.user.pk,
@@ -160,11 +169,12 @@ class TransportAssignmentViewSet(
         return ActionResponse.ok(after, message=message)
 
     def perform_destroy(self, instance: StudentTransportAssignment) -> None:
-        before = self.get_serializer(instance).data
+        ride = self._locked(instance)
+        before = _staff_body(ride)
         services.delete_assignment(
-            assignment=instance, actor_id=self.request.user.pk, assert_reach=self._assert_reach
+            assignment=ride, actor_id=self.request.user.pk, assert_reach=self._assert_reach
         )
-        record_audit(self.request, "delete", instance, before=before)
+        record_audit(self.request, "delete", ride, before=before)
 
     @extend_schema(
         summary="Set a ride's last day",
@@ -186,6 +196,7 @@ class TransportAssignmentViewSet(
         body.is_valid(raise_exception=True)
         return self._changed(
             services.decide_assignment,
+            starts_ride=approve,
             approve=approve,
             note=body.validated_data["note"],
             message=message,

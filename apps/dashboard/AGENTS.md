@@ -34,6 +34,7 @@ Read the monorepo root [`../../AGENTS.md`](../../AGENTS.md) first — it holds t
 - UI: Tailwind + the ported primitives in `packages/ui` ([ADR-0009](../../docs/decisions/0009-ported-ui-primitives.md));
   tenant branding comes from tenant settings — no hardcoded colors.
 - i18n via `next-intl`; every user-facing string goes through messages, RTL-safe layout.
+  A new `DataGrid` takes its `labels` from `useDataGridLabels` (`src/app/(app)/shell/data-grid-labels.ts`).
 
 ## Hard Rules
 

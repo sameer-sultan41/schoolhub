@@ -44,7 +44,7 @@ export interface CopyRidersDialogProps {
 }
 
 /** Gives a route's riders of one session the same ride in the next: shows what would happen to
- * each, lets any be left out, then shows what did happen (ADR-0078). Mounted only while open. */
+ * each, lets any be left out, then shows what did happen (ADR-0087). Mounted only while open. */
 export function CopyRidersDialog({ open, onOpenChange, route }: CopyRidersDialogProps) {
   const t = useTranslations("transport.copyRiders");
   const tRide = useTranslations("transport.ride");

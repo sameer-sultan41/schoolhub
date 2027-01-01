@@ -80,6 +80,14 @@ class VehicleMaintenanceViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet)
     def _assert_row_in_reach(self, campus_id) -> None:
         assert_row_in_reach(self.request.user, self.required_permission_map[self.action], campus_id)
 
+    def _locked(self, job: VehicleMaintenance) -> VehicleMaintenance:
+        """The job once nobody else can change it, so the audit's `before` is what it replaces.
+
+        Read again, because the row or the caller's reach to it may have changed.
+        """
+        services.lock_vehicle(job.vehicle_id, self._assert_row_in_reach)
+        return self.get_object()
+
     def perform_create(self, serializer) -> None:
         job = services.create_maintenance(
             data=serializer.validated_data,
@@ -91,9 +99,10 @@ class VehicleMaintenanceViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet)
         record_audit(self.request, "create", job, after=serializer.data)
 
     def perform_update(self, serializer) -> None:
-        before = self.get_serializer(serializer.instance).data
+        current = self._locked(serializer.instance)
+        before = self.get_serializer(current).data
         job = services.update_maintenance(
-            job=serializer.instance,
+            job=current,
             data=serializer.validated_data,
             actor_id=self.request.user.pk,
             assert_reach=self._assert_row_in_reach,
@@ -115,6 +124,7 @@ class VehicleMaintenanceViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet)
         job = self.get_object()
         body = StartMaintenanceSerializer(data=request.data)
         body.is_valid(raise_exception=True)
+        job = self._locked(job)
         before = self.get_serializer(job).data
         started = services.start_maintenance(
             job=job,
@@ -142,9 +152,10 @@ class VehicleMaintenanceViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet)
         body.is_valid(raise_exception=True)
 
         def execute() -> Response:
-            before = self.get_serializer(job).data
+            current = self._locked(job)
+            before = self.get_serializer(current).data
             completed = services.complete_maintenance(
-                job=job,
+                job=current,
                 data=body.validated_data,
                 actor_id=request.user.pk,
                 today=request.tenant.local_date(),
@@ -167,7 +178,7 @@ class VehicleMaintenanceViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet)
         summary="Call maintenance off", request=None, responses={200: VehicleMaintenanceSerializer}
     )
     def cancel(self, request: Request, pk=None) -> Response:
-        job = self.get_object()
+        job = self._locked(self.get_object())
         before = self.get_serializer(job).data
         canceled = services.cancel_maintenance(
             job=job,
@@ -186,14 +197,14 @@ class VehicleMaintenanceViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet)
         job = self.get_object()
         body = CorrectOdometerSerializer(data=request.data)
         body.is_valid(raise_exception=True)
+        job = self._locked(job)
         before = self.get_serializer(job).data
-        corrected, replaced = services.correct_odometer(
+        corrected = services.correct_odometer(
             job=job,
             odometer_km=body.validated_data["odometer_km"],
             actor_id=request.user.pk,
             assert_reach=self._assert_row_in_reach,
         )
-        before["odometer_km"] = replaced
         return self._changed(before, corrected, "Odometer reading corrected.")
 
 
