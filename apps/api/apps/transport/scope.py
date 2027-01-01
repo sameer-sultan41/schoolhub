@@ -1,7 +1,9 @@
 """Which transport rows a caller reaches, beyond the role scope the mixin applies.
 
-The `own` role scope is never assigned in production, so a driver's role arrives as `all`.
-`narrow_routes` therefore narrows by the keys held (transport.md §4).
+A driver's role may be given at `all`, a campus or `assigned` (ADR-0061). `assigned` means the
+routes they run, with the riders and vehicle on them (`filter_assigned_to_user` in `models.py`).
+At the wider scopes `narrow_routes` and `narrow_assignments` narrow by the keys held
+(transport.md §4).
 """
 
 from __future__ import annotations
@@ -10,15 +12,15 @@ import uuid
 from collections.abc import Callable
 from typing import TYPE_CHECKING
 
-from django.db.models import Q
+from django.db.models import Case, Q, Value, When
 from django.http import Http404
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from apps.student_management.models import Student
 from apps.student_management.services import STUDENT_SCOPE
+from apps.transport.assignments.riders import riding_on
 from apps.transport.models import (
     Driver,
-    DriverStatus,
     Route,
     StudentTransportAssignment,
     Vehicle,
@@ -30,6 +32,8 @@ from core.rbac.permissions import (
     is_restricted_principal,
     scope_queryset,
 )
+from core.tenancy.context import require_current_tenant_id
+from core.tenancy.dates import local_date_for
 
 if TYPE_CHECKING:
     from django.db.models import QuerySet
@@ -71,40 +75,55 @@ type CampusCheck = Callable[[uuid.UUID | None], None]
 SHARED_ROW = "Only a role covering every campus can change a record shared by all campuses."
 
 
+def _managed_routes(user: RbacUser) -> Q:
+    """What a route manager or report reader reaches under that key."""
+    managed = Q()
+    for key in (ROUTE_UPDATE, REPORT_VIEW):
+        reached = scope_queryset(Route.objects.alive(), user, permission=key, **SHARED_CAMPUS_SCOPE)
+        managed |= Q(pk__in=reached.values("pk"))
+    return managed
+
+
+def manages_route(user: RbacUser, route: Route) -> bool:
+    """Whether the caller reaches the route as more than its driver or attendant."""
+    return Route.objects.alive().filter(_managed_routes(user), pk=route.pk).exists()
+
+
 def narrow_routes(queryset: QuerySet[Route], user: RbacUser) -> QuerySet[Route]:
     """What a route manager or report reader reaches under that key, plus the caller's own runs.
 
     A deactivated driver or attendant no longer sees the route they are still allocated to.
     """
     if user is None or user.pk is None:
-        # Filtering on a null user id would match crew who have no login.
         return queryset.none()
-    visible = Q(driver__status=DriverStatus.ACTIVE, driver__staff__user_id=user.pk) | Q(
-        attendant__status=DriverStatus.ACTIVE, attendant__staff__user_id=user.pk
-    )
-    for key in (ROUTE_UPDATE, REPORT_VIEW):
-        reached = scope_queryset(Route.objects.alive(), user, permission=key, **SHARED_CAMPUS_SCOPE)
-        visible |= Q(pk__in=reached.values("pk"))
-    return queryset.filter(visible)
+    own_runs = Route.filter_assigned_to_user(Route.objects.alive(), user)
+    return queryset.filter(_managed_routes(user) | Q(pk__in=own_runs.values("pk")))
 
 
 def narrow_assignments(
     queryset: QuerySet[StudentTransportAssignment], user: RbacUser
 ) -> QuerySet[StudentTransportAssignment]:
-    """A family's own rides; for staff, the rides they manage or decide, and their own route's."""
+    """A family's own rides; for staff, the rides they manage or decide, and on the routes they
+    run, those under way today.
+
+    Staff rows carry `is_managed`: whether the caller manages or decides that ride.
+    """
     if user is None or user.pk is None:
         return queryset.none()
     if is_restricted_principal(user):
         return StudentTransportAssignment.filter_owned_by_user(queryset, user)
-    visible = Q(
-        route__driver__status=DriverStatus.ACTIVE, route__driver__staff__user_id=user.pk
-    ) | Q(route__attendant__status=DriverStatus.ACTIVE, route__attendant__staff__user_id=user.pk)
+    rides = StudentTransportAssignment.objects.alive()
+    is_managed = Q()
     for key in (ROUTE_UPDATE, ASSIGNMENT_ASSIGN, ASSIGNMENT_APPROVE):
-        managed = scope_queryset(
-            StudentTransportAssignment.objects.alive(), user, permission=key, **ASSIGNMENT_SCOPE
-        )
-        visible |= Q(pk__in=managed.values("pk"))
-    return queryset.filter(visible)
+        managed = scope_queryset(rides, user, permission=key, **ASSIGNMENT_SCOPE)
+        is_managed |= Q(pk__in=managed.values("pk"))
+    on_board = riding_on(
+        StudentTransportAssignment.filter_assigned_to_user(rides, user),
+        on=local_date_for(require_current_tenant_id()),
+    )
+    return queryset.filter(is_managed | Q(pk__in=on_board.values("pk"))).annotate(
+        is_managed=Case(When(is_managed, then=Value(True)), default=Value(False))
+    )
 
 
 def assignable_students(user: RbacUser) -> QuerySet[Student]:
