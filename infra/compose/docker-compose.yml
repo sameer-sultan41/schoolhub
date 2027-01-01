@@ -38,6 +38,8 @@ x-api-env: &api-env
   THROTTLE_RATE_INVITATION_IP: ${THROTTLE_RATE_INVITATION_IP:-600/hour}
   CELERY_BROKER_URL: redis://redis:6379/1
   CELERY_RESULT_BACKEND: redis://redis:6379/2
+  # Mailpit catches every message; without this, dev.py's default prints them to the console.
+  EMAIL_BACKEND: django.core.mail.backends.smtp.EmailBackend
   EMAIL_HOST: mailpit
   EMAIL_PORT: "1025"
   EMAIL_USE_TLS: "false"

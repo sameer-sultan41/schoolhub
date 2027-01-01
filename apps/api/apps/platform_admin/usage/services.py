@@ -29,19 +29,13 @@ from apps.platform_admin.subscriptions.services import live_subscription
 from apps.platform_admin.uploads import TENANT_EXPORT
 from apps.platform_admin.usage.limits import storage_gb
 from apps.staff_management.models import EXITED_EMPLOYMENT_STATUSES, Staff
-from apps.student_management.models import Student, StudentStatus
+from apps.student_management.models import LEFT_STUDENT_STATUSES, Student
 from core.files.models import File
 from core.tenancy.context import TenantContextRequired, get_current_tenant_id
 from core.tenancy.features import is_feature_enabled
 from core.tenancy.features import registry as feature_registry
 from core.tenancy.models import Tenant
 
-#: Students who have left the school, and so hold no place.
-LEFT_STUDENT_STATUSES = (
-    StudentStatus.WITHDRAWN,
-    StudentStatus.GRADUATED,
-    StudentStatus.TRANSFERRED,
-)
 #: Revenue counts while the school pays, late or not; a trial brings none.
 PAYING_STATUSES = (SubscriptionStatus.ACTIVE, SubscriptionStatus.PAST_DUE)
 _MONTHS: dict[str, int] = {BillingPeriod.MONTHLY: 1, BillingPeriod.ANNUAL: 12}

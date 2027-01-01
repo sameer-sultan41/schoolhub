@@ -198,9 +198,14 @@ describe("MessagesScreen", () => {
     stubInbox([VIEW]);
     listMessages.mockResolvedValue(
       cursorPage([
-        messageRecord({ id: "m3", body: "third", sender_id: ME }),
+        messageRecord({
+          id: "m3",
+          body: "third",
+          sender_id: ME,
+          sender_name: "Imran Siddiqui",
+        }),
         messageRecord({ id: "m2", body: "second", is_internal_note: true }),
-        messageRecord({ id: "m1", body: "first" }),
+        messageRecord({ id: "m1", body: "first", sender_name: null }),
       ]),
     );
     await renderMessages();
@@ -211,8 +216,10 @@ describe("MessagesScreen", () => {
     expect(items[0]).toHaveTextContent("first");
     expect(items[1]).toHaveTextContent("second");
     expect(items[2]).toHaveTextContent("third");
-    // Who said it: "You" for the signed-in user, a neutral label for anyone else.
+    // Who said it: "You" for the signed-in user, else their name, or a neutral label without one.
     expect(items[2]).toHaveTextContent("You");
+    expect(items[2]).not.toHaveTextContent("Imran Siddiqui");
+    expect(items[1]).toHaveTextContent("Hina Raza");
     expect(items[0]).toHaveTextContent("Participant");
     expect(items[1]).toHaveTextContent("Internal note");
     expect(items[0]).not.toHaveTextContent("Internal note");

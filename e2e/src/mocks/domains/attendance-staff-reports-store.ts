@@ -1,6 +1,6 @@
 import type { ApiSchemas } from "@schoolhub/api-client";
-import type { AuthenticatedUser, PermissionKey } from "@schoolhub/types";
-import { uuid } from "@/data/factories";
+import type { PermissionKey } from "@schoolhub/types";
+import { uuid, type MockUser } from "@/data/factories";
 import type { CorrectionRecord } from "./attendance-approvals-store";
 import { hasWideScope } from "./attendance-mock-utils";
 import {
@@ -101,7 +101,7 @@ export interface ExportRequest {
 
 export interface AttendanceStaffReportsOptions {
   /** The signed-in caller: their permission keys and role scopes decide what the server allows. */
-  user: AuthenticatedUser;
+  user: MockUser;
   staff?: StaffMember[];
   records?: StaffAttendanceRecord[];
   /** The student side, for a correction on a student row and for the historical import. */
@@ -119,7 +119,7 @@ export interface AttendanceStaffReportsOptions {
 }
 
 export class AttendanceStaffReportsStore {
-  readonly user: AuthenticatedUser;
+  readonly user: MockUser;
   readonly staff: StaffMember[];
   readonly records: StaffAttendanceRecord[];
   readonly register: AttendanceRegisterStore | undefined;

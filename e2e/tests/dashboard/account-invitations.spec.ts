@@ -21,8 +21,8 @@ import {
  * decides: the link is read from the fragment and cleared, the forms send what the API
  * expects, and an unusable link explains itself. Whether a real token, a cross-tenant link
  * or an unknown email behaves is the live lane's job
- * (`tests/live/api/account-invitations.spec.ts`); the emailed journey itself is
- * backend-tested only (`dev.py` uses the console email backend).
+ * (`tests/live/api/account-invitations.spec.ts`), as is the emailed journey itself
+ * (`tests/live/pilot-school-journey.spec.ts`).
  */
 
 const SCHOOL = "city";

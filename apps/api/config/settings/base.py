@@ -705,8 +705,8 @@ def redis_settings(host: str, port: int, token: str) -> dict:
 
 
 # Outbound email goes through core.notifications' EmailAdapter, a thin wrapper over
-# EMAIL_BACKEND: the console in dev, locmem in tests, and the provider's SMTP relay in
-# prod, whose settings `prod.py` requires.
+# EMAIL_BACKEND: the console in dev, Mailpit in compose, locmem in tests, and the provider's
+# SMTP relay in prod, whose settings `prod.py` requires.
 EMAIL_BACKEND = env("EMAIL_BACKEND", default="django.core.mail.backends.console.EmailBackend")
 DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="no-reply@schoolhub.local")
 # Seconds. Django's default is no limit, so a silent mail server would hold a worker for good.

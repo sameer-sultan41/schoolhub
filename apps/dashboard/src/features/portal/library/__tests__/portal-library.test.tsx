@@ -274,7 +274,7 @@ describe("PortalLibrary", () => {
   it("shows a student their own library under their own login", async () => {
     mockUser.mockResolvedValue({
       ...buildUser(LIBRARY_KEYS),
-      roles: [{ id: "role-1", slug: "student", name: "Student", is_custom: false, scope: "own" }],
+      roles: ["student"],
       is_restricted_principal: true,
     });
     mockDashboard.mockResolvedValue(

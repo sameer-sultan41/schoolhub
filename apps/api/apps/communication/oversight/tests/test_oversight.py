@@ -104,6 +104,15 @@ class ThreadOversightTests(ThreadAPITestCase):
             ).exists()
         )
 
+    def test_an_overseer_reads_the_senders_name(self) -> None:
+        self.alice.first_name, self.alice.last_name = "Sara", "Noor"
+        with tenant_context(self.tenant.id):
+            self.alice.save(update_fields=["first_name", "last_name"])
+
+        response = self.client.get(f"{URL}/{self.first.pk}/messages")
+
+        self.assertEqual([row["sender_name"] for row in response.data["data"]], ["Sara Noor"])
+
     def test_oversight_does_not_change_read_by(self) -> None:
         self.client.get(f"{URL}/{self.first.pk}")
         self.client.get(f"{URL}/{self.first.pk}/messages")

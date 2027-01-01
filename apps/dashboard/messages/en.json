@@ -35,7 +35,7 @@
       "preset": {
         "label": "Colours",
         "tenant": "School colours",
-        "metronic": "Metronic"
+        "metronic": "Standard colours"
       },
       "sidebarVariant": {
         "label": "Sidebar",
@@ -105,8 +105,8 @@
       "submitting": "Signing in",
       "forgotPassword": "Forgot your password?",
       "genericError": "We could not sign you in. Check your details and try again.",
-      "brandTitle": "Secure Dashboard Access",
-      "brandDescription": "A robust authentication gateway ensuring secure, efficient access to the SchoolHub dashboard."
+      "brandTitle": "Welcome to SchoolHub",
+      "brandDescription": "One place for your school: attendance, exams, results and fees."
     },
     "session": {
       "expiredTitle": "Your session expired",
@@ -1002,6 +1002,9 @@
       "waiveClearance": "Waive the clearance check",
       "waiveClearanceHint": "{count, plural, one {The student still owes something the school has not cleared, shown above. Withdraw them anyway.} other {These students still owe something the school has not cleared, shown above. Withdraw them anyway.}}"
     },
+    "delete": {
+      "description": "Only delete a record added by mistake. {name} disappears from every list, and their place in class and portal login end. This can't be undone. If they have left the school, use {withdraw} instead: it keeps their record."
+    },
     "transfers": {
       "title": "Transfers",
       "empty": "No transfers on record.",
@@ -1320,6 +1323,9 @@
       "loadError": "Couldn't load full details. Try again.",
       "lastUpdated": "Last updated {when}",
       "exit": "Exit"
+    },
+    "delete": {
+      "description": "Only delete a record added by mistake. {name} disappears from the staff directory, and their login and roles end. This can't be undone. If they have left the school, use {exit} instead: it keeps their record."
     },
     "form": {
       "createTitle": "New staff member",
@@ -2590,7 +2596,7 @@
         },
         "revert": {
           "title": "Revert this batch?",
-          "description": "The batch is closed and its decisions no longer apply. If it has been executed and next-session enrollments exist, it can't be reverted."
+          "description": "The batch is closed and its decisions no longer apply. Students it graduated become active again in the class they left; their portal account, library membership and transport are not restored. If it has been executed and next-session enrollments exist, it can't be reverted."
         }
       },
       "review": {
@@ -5736,7 +5742,15 @@
         "pollFailed": "We couldn't check the job's progress. Reload the invoices to see what was created.",
         "resume": "Keep watching",
         "another": "Generate another",
-        "done": "Done"
+        "done": "Done",
+        "warnings": {
+          "transportNoFeeHead": "{count, plural, one {# student rides} other {# students ride}} school transport in this period, but no transport fee was billed: the transport settings have no fee head that can be used. Choose one there, and check that \"First month to bill\" is not after this period. Running the invoices again does not bill students already invoiced for this period: they need Bill now under Student charges for that month.",
+          "transportNoPrice": "{count, plural, one {# student has} other {# students have}} a ride in this period with no price, so it was not billed. Set a fee on the stop or the route. Running the invoices again does not bill students already invoiced for this period: they need Bill now under Student charges for that month.",
+          "openTransportSettings": "Open transport settings",
+          "transportPassedOver": "{count, plural, one {# student was} other {# students were}} already invoiced for this period without a transport fee they owe, and no later invoice run will add it. Running the invoices again does not bill students already invoiced for this period: they need Bill now under Student charges for that month.",
+          "openTransportRoutes": "Open transport routes",
+          "openStudentCharges": "Open student charges"
+        }
       },
       "detail": {
         "title": "Invoice {number}",
@@ -8698,11 +8712,6 @@
     "actions": {
       "editRow": "Edit {name}",
       "deleteRow": "Delete {name}"
-    },
-    "delete": {
-      "title": "Delete {name}?",
-      "confirm": "Delete",
-      "deleted": "{name} deleted."
     },
     "condition": {
       "new": "New",
@@ -11911,6 +11920,7 @@
       "both": "Morning and afternoon",
       "billed": "Billed",
       "not_yet_invoiced": "Not invoiced yet",
+      "no_fee_structure": "No fee structure",
       "needs_bill_now": "Needs Bill now",
       "no_fee_set": "No fee set",
       "over_billed": "Billed too much"
@@ -12237,6 +12247,7 @@
     "details": "Details",
     "new": "New",
     "edit": "Edit",
+    "delete": "Delete",
     "import": "Import",
     "clearFilters": "Clear filters",
     "sortAscending": "Sort {column} ascending",
@@ -12285,7 +12296,34 @@
       "done": "Copied.",
       "failed": "Couldn't copy. Select the text and copy it instead."
     },
-    "loadChanges": "Load the changes"
+    "loadChanges": "Load the changes",
+    "roles": {
+      "school_owner": "School owner",
+      "school_admin": "School administrator",
+      "principal": "Principal",
+      "vice_principal": "Vice principal",
+      "teacher": "Teacher",
+      "class_teacher": "Class teacher",
+      "accountant": "Accountant",
+      "finance_staff": "Finance staff",
+      "hr_staff": "HR staff",
+      "reception": "Reception staff",
+      "admission_staff": "Admission staff",
+      "exam_staff": "Examination staff",
+      "librarian": "Librarian",
+      "transport_manager": "Transport manager",
+      "transport_staff": "Transport staff",
+      "store_keeper": "Store keeper",
+      "it_admin": "IT administrator",
+      "student": "Student",
+      "guardian": "Parent or guardian",
+      "platform_super_admin": "Platform administrator",
+      "platform_support": "Platform support"
+    }
+  },
+  "deleteRecord": {
+    "title": "Delete {name}?",
+    "deleted": "{name} deleted."
   },
   "errors": {
     "validation_error": "Please correct the highlighted fields.",
@@ -13897,6 +13935,10 @@
           "label": "Billed too much",
           "meaning": "More was invoiced than the rides come to. \"Billed too much\" has the difference."
         },
+        "no_fee_structure": {
+          "label": "No fee structure",
+          "meaning": "Some of the month is not billed, and no invoice run can bill it: no active fee structure covers the student's class and campus. If the month is already invoiced, use Bill now under Student charges for this row's month, or activate a fee structure and let a later month's run catch it up. Do not generate an invoiced month again under a new structure: its students would be charged their other fees twice."
+        },
         "needs_bill_now": {
           "label": "Needs Bill now",
           "meaning": "Some of the month is not billed, and no later invoice run will pick it up. This happens after the student leaves, after the session's last invoice run, when a later month is already invoiced, or when transport billing has no first month. Finance bills it with Bill now under Student charges, choosing this row's month."
@@ -13922,7 +13964,7 @@
       "noFeeMeaning": {
         "noPrice": "Neither its stop nor its route has a fee. The amounts leave that ride out and \"Billed too much\" is blank, so don't bill or refund by them until the fee is set.",
         "noFeeHead": "There is an amount to bill, but the transport settings name no fee head that can be used. Choose one there.",
-        "passedOver": "The ride has a price now, but had none when the month was invoiced, or transport billing had not started. Later months' runs don't go back for it. Run the same month's invoices again, or use Bill now for that month."
+        "passedOver": "The ride has a price now, but had none when the month was invoiced, or transport billing had not started. No invoice run goes back for it. Use Bill now under Student charges for that month."
       }
     },
     "myRoute": {

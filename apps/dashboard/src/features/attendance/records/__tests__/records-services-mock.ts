@@ -5,6 +5,7 @@ export function recordsServicesMock() {
   return servicesMock({
     auth: ["fetchCurrentUser"],
     schoolOrganization: ["fetchClasses", "fetchSections"],
+    schoolSettings: ["fetchSchoolSettings"],
     studentAttendance: ["fetchAttendancePage"],
     attendanceCorrections: ["requestCorrection"],
   });

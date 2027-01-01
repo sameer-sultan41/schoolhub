@@ -13,9 +13,10 @@ from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from apps.fees_finance.invoicing import month_end
-from apps.fees_finance.models import StudentChargeStatus
+from apps.fees_finance.models import FeeStructureStatus, StudentChargeStatus
 from apps.fees_finance.tests.base import SESSION_END
 from apps.fees_finance.tests.charge_base import OCT, SEP
+from apps.fees_finance.tests.factories import ClassFactory
 from apps.school_organization.tests.factories import CampusFactory
 from apps.student_management.models import EnrollmentStatus
 from apps.transport.assignments.exit import end_on_exit
@@ -124,6 +125,34 @@ class ReconciliationTests(RiderBillingTestCase):
         self.set_today(SESSION_END + datetime.timedelta(days=1))
 
         self.assert_state("needs_bill_now", unbilled_amount=MONTHLY)
+
+    def test_a_rider_no_active_structure_covers_is_reached_by_no_run(self) -> None:
+        self.ride()
+        with tenant_context(self.tenant.id):
+            elsewhere = CampusFactory(tenant=self.tenant)
+            other_class = ClassFactory(tenant=self.tenant, level=9)
+        active = {"status": FeeStructureStatus.ACTIVE, "campus": None, "school_class": None}
+
+        for not_covering in (
+            {"status": FeeStructureStatus.ARCHIVED},
+            {"campus": elsewhere},
+            {"school_class": other_class},
+        ):
+            with self.subTest(not_covering):
+                self.change(self.structure, **{**active, **not_covering})
+                self.assert_state("no_fee_structure", unbilled_amount=MONTHLY)
+
+        self.change(
+            self.structure, **{**active, "campus": self.campus, "school_class": self.school_class}
+        )
+        self.assert_state("not_yet_invoiced", unbilled_amount=MONTHLY)
+
+    def test_a_leaver_needs_bill_now_with_or_without_a_structure(self) -> None:
+        self.ride(end=MID_SEP)
+        self.change(self.enrollments[0], status=EnrollmentStatus.WITHDRAWN)
+        self.change(self.structure, status=FeeStructureStatus.ARCHIVED)
+
+        self.assert_state("needs_bill_now", expected=HALF, unbilled_amount=HALF)
 
     def test_bill_now_settles_it(self) -> None:
         self.ride(end=MID_SEP)
