@@ -29,6 +29,9 @@ either this file or `project-status.md`.
   students hold, but `StudentTransfer` does not say what `own` means, so their list is always empty. No
   screen shows it and the module doc promises families nothing here. Add the hook if a family should
   follow a transfer.
+- **Late and half day share a colour on the parent's attendance calendar.** Both are `bg-warning`
+  (`portal/attendance/attendance-status.ts`), so only the list below the calendar tells them apart. A half
+  day needs its own theme token.
 - **Email: what must happen before the first deploy, and later.**
   - **Choose a mail provider and verify the sending domain.** Production refuses to start without
     `EMAIL_HOST`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD` and `DEFAULT_FROM_EMAIL`. The two secrets go in
