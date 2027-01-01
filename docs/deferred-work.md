@@ -717,6 +717,10 @@ either this file or `project-status.md`.
     (`assert_batch_in_scope`, PR B), so the notification asks for something they cannot do.
     Narrowing it means checking each holder's scope for that key (`scopes_for`) against the
     batch's students' campuses before sending.
+  - **A draft exam's sittings are already visible to families.** `ExamScheduleViewSet` has no
+    draft filter on portal reads, so publishing controls the notification, admit cards and marks
+    entry, not who sees a sitting. A one-campus scheduler can also still edit their campus's
+    sittings after publishing. Needs a ruling on hiding a draft exam's sittings from portal roles.
   - **A sitting's room and invigilator are not checked against its campus.** A one-campus
     scheduler can book another campus's hall, and that campus cannot open the clashing sitting
     to clear it. The fix is refusing a room whose campus differs from the section's.

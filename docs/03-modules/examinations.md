@@ -681,8 +681,8 @@ so the table and panel reload from the server together. **Add** needs `exams.sch
 exam up to `scheduled`; **reschedule** and **cancel** (a `status: cancelled` patch) need
 `exams.schedule.update` (reschedule also an exam up to `scheduled`); **delete** needs `.update` on a
 draft exam. The sitting form's section picker follows the paper's class, and its room picker the
-**section's campus**, since an exam has none. **Publish schedule** needs `.update` and a draft or
-scheduled exam (the server refuses any other status with a 409), is disabled while any hard finding stands
+**section's campus**, since an exam has none. **Publish schedule** needs `.update`, held for the
+whole school (a 403 otherwise, whose reason the dialog shows), and a draft or scheduled exam (the server refuses any other status with a 409), is disabled while any hard finding stands
 (with the count), and a refused publish shows the server's `error.meta.conflicts`.
 
 ### The dashboard's Admit cards tab (examinations dashboard, PR B)
