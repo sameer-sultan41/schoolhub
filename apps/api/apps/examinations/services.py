@@ -1131,6 +1131,23 @@ def assert_marker_may_enter(
     raise DomainRuleViolation({"section_id": message})
 
 
+def assert_may_schedule_section(
+    *, user, exam_subject: ExamSubject, section: Section, permission: str | AnyOf
+) -> None:
+    """422 on `section_id` unless `permission`'s record scope reaches `section`.
+
+    The section decides, not the sitting: a caller reaches any sitting they invigilate,
+    so checking the row would let them name themselves the invigilator and pass.
+    """
+    reach = _section_reach(
+        user=user, exam_subject=exam_subject, permission=permission, homeroom=True
+    )
+    if not reach.covers(section):
+        raise DomainRuleViolation(
+            {"section_id": "This section is outside the sections you can schedule."}
+        )
+
+
 def enterable_section_ids(
     *,
     user,

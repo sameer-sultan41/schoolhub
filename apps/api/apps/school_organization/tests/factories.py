@@ -193,7 +193,9 @@ def grant(
     return role
 
 
-def grant_default_role(user: User, slug: str, *, scope: str = RecordScope.ALL) -> Role:
+def grant_default_role(
+    user: User, slug: str, *, scope: str = RecordScope.ALL, scope_ref=None
+) -> Role:
     """Give ``user`` the default role ``slug`` with exactly the keys the registry gives it.
 
     Built as `seed_all_roles` builds a role login, from every key whose `default_roles`
@@ -202,7 +204,9 @@ def grant_default_role(user: User, slug: str, *, scope: str = RecordScope.ALL) -
     """
     keys = [spec.key for spec in registry.all() if slug in spec.default_roles]
     role = ensure_role_with_permissions(user.tenant, slug, slug.replace("_", " ").title(), keys)
-    UserRole.objects.create(user=user, role=role, tenant=user.tenant, scope=scope)
+    UserRole.objects.create(
+        user=user, role=role, tenant=user.tenant, scope=scope, scope_ref=scope_ref
+    )
     evict_rbac_caches([user.pk])
     return role
 

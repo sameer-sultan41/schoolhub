@@ -717,9 +717,17 @@ either this file or `project-status.md`.
     (`assert_batch_in_scope`, PR B), so the notification asks for something they cannot do.
     Narrowing it means checking each holder's scope for that key (`scopes_for`) against the
     batch's students' campuses before sending.
+  - **Publishing an exam schedule is not record-scoped.** `:publish-schedule` acts on the whole
+    exam, so a one-campus holder of `exams.schedule.update` (`exam_staff`, `school_admin`)
+    releases every campus's sittings and notifies their families. Creating and moving a sitting
+    are scoped (`assert_may_schedule_section`). Needs a ruling: whole-school holders only, or an
+    exam-wide act.
+  - **A sitting's room and invigilator are not checked against its campus.** A one-campus
+    scheduler can book another campus's hall, and that campus cannot open the clashing sitting
+    to clear it. The fix is refusing a room whose campus differs from the section's.
   - **Admit-card issue is not record-scoped.** `issue_admit_cards`
     (`apps/examinations/services.py`) issues a card to every student on the exam's roll, with
-    no actor scope, so a campus-scoped holder of `exams.admit-card.issue` (`exam_staff`) issues
+    no actor scope, so a campus-scoped `exams.admit-card.issue` holder (`exam_staff`, `school_admin`) issues
     cards for every campus. Marks entry and import are now scoped by their keys (plan, rulings
     13 and 14); issuing cards needs the same narrowing of `admit_card_candidates` by
     `scope_queryset(..., permission=<the route's key>, **STUDENT_SCOPE)`, or a ruling that
@@ -1000,7 +1008,7 @@ either this file or `project-status.md`.
   - **`class.name` in the marks-entry reminder carries "Class Section".** The reminder goes per
     section, so the variable is the class and section joined. A tenant override that words
     `class.name` as a whole class reads oddly; a separate `section.name` variable is the fix.
-  - **`exams.marks.update` gates nothing.** It is registered for `teacher` and `exam_staff`, but
+  - **`exams.marks.update` gates nothing.** It is registered for the roles that enter marks, but
     `:bulk-entry` writes a new row and an update alike under `exams.marks.create`, so no role is
     ever refused for want of it (the audit's suggestion in
     `07-quality/2026-09-module-audit-findings.md`, lesson L55). Either the update half of a

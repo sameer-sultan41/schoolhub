@@ -25,7 +25,7 @@ The module feeds parent notifications (absence alerts), the timetable module (su
 | `teacher` | Marks student attendance for assigned sections/periods; views own staff attendance |
 | `class_teacher` | Marks homeroom attendance, requests corrections, first-level approver for student leave |
 | `principal` / `vice_principal` | Approves corrections and student leave escalations; oversight dashboards |
-| `school_admin` | Configures leave types/policies, marks staff attendance, manages defaults |
+| `school_admin` | Configures leave types/policies, marks staff attendance, takes a student register when the teacher is away, manages defaults |
 | `hr_staff` | Records staff attendance, late arrivals, early departures; manages staff leave data (detail in hr-leave) |
 | `student` | Views own attendance; submits own leave requests (where tenant allows) |
 | `guardian` | Views children's attendance; submits leave requests on a child's behalf; receives absence alerts |
@@ -37,7 +37,7 @@ Permissions follow the RBAC model in [`auth-and-rbac.md`](../02-architecture/aut
 | Permission key | Description | Default roles |
 | -------------- | ----------- | ------------- |
 | `attendance.student-attendance.view` | View student attendance (record-scoped: `own`, `assigned`, `all`) | `teacher`, `class_teacher`, `principal`, `vice_principal`, `school_admin`, `student` (own), `guardian` (own children) |
-| `attendance.student-attendance.mark` | Mark/edit same-day student attendance | `teacher`, `class_teacher` |
+| `attendance.student-attendance.mark` | Mark/edit same-day student attendance | `teacher`, `class_teacher`, `school_admin` |
 | `attendance.student-attendance.import` | Import a historical register during tenant onboarding (§9) | `it_admin` |
 | `attendance.staff-attendance.view` | View staff attendance (own for all staff; `all` for admin roles) | `hr_staff`, `school_admin`, `principal`; every staff role (own) |
 | `attendance.staff-attendance.mark` | Record staff check-in/out, late arrival, early departure | `hr_staff`, `school_admin` |
