@@ -1,9 +1,22 @@
-import { createScholarship, listScholarships, updateScholarship } from "./scholarships-service";
+import {
+  approveScholarship,
+  createScholarship,
+  listScholarships,
+  rejectScholarship,
+  updateScholarship,
+} from "./scholarships-service";
 
-export const ScholarshipsService = { listScholarships, createScholarship, updateScholarship };
+export const ScholarshipsService = {
+  listScholarships,
+  createScholarship,
+  updateScholarship,
+  approveScholarship,
+  rejectScholarship,
+};
 export type {
   ScholarshipCoverage,
   ScholarshipInput,
+  ScholarshipMove,
   ScholarshipRecord,
   ScholarshipsQuery,
   ScholarshipStatus,

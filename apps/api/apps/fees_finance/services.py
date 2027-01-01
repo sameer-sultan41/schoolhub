@@ -17,7 +17,7 @@ import logging
 import re
 import secrets
 import uuid
-from collections.abc import Collection, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, replace
 from decimal import Decimal
 from typing import TYPE_CHECKING, Any, Literal
@@ -272,6 +272,55 @@ def assert_structure_is_editable(*, structure: FeeStructure) -> None:
         )
 
 
+AWARD_IS_DECIDED_BY_ACTION = (
+    "An applied award is approved or rejected by someone else, with its own action."
+)
+ONLY_THE_ADDER_EDITS = (
+    "Only the person who added this can change it while it waits for approval. Reject it instead."
+)
+#: What an approver agreed to. Once an award is decided these no longer change.
+AWARD_TERMS = ("student", "academic_session", "coverage_type", "value")
+
+
+def _assert_adder_edits(grant: Discount | Scholarship, actor_id: uuid.UUID) -> None:
+    """Someone else who edited the figure could then approve their own figure (ADR-0080)."""
+    if grant.created_by != actor_id:
+        raise DomainRuleViolation({"requested_by": ONLY_THE_ADDER_EDITS})
+
+
+def lock_discount_for_edit(*, discount: Discount, actor_id: uuid.UUID) -> Discount:
+    """Re-read the discount under a row lock; only a pending one is edited, by who added it.
+
+    The caller saves the locked row. Call inside `transaction.atomic`.
+    """
+    locked = Discount.objects.select_for_update().get(pk=discount.pk)
+    if locked.status != DiscountStatus.PENDING:
+        raise Conflict(
+            f"This discount is {locked.get_status_display().lower()}. "
+            "Only a pending discount can be edited."
+        )
+    _assert_adder_edits(locked, actor_id)
+    return locked
+
+
+def assert_award_editable(
+    *, scholarship: Scholarship, changes: Mapping[str, Any], actor_id: uuid.UUID
+) -> None:
+    """Who added an award edits it while it waits; after that its terms are fixed."""
+    if scholarship.status == ScholarshipStatus.APPLIED:
+        _assert_adder_edits(scholarship, actor_id)
+        return
+    fixed = [
+        term
+        for term in AWARD_TERMS
+        if term in changes and changes[term] != getattr(scholarship, term)
+    ]
+    if fixed:
+        raise DomainRuleViolation(
+            dict.fromkeys(fixed, "This award is already decided, so its terms cannot change.")
+        )
+
+
 def assert_scholarship_transition(*, scholarship: Scholarship, new_status: str) -> None:
     """A scholarship moves only along `SCHOLARSHIP_TRANSITIONS`.
 
@@ -283,6 +332,8 @@ def assert_scholarship_transition(*, scholarship: Scholarship, new_status: str) 
     current = scholarship.status
     if new_status == current:
         return
+    if current == ScholarshipStatus.APPLIED:
+        raise DomainRuleViolation({"status": AWARD_IS_DECIDED_BY_ACTION})
     allowed = SCHOLARSHIP_TRANSITIONS.get(current, frozenset())
     if new_status not in allowed:
         legal = ", ".join(sorted(allowed)) or "none, it is final"
@@ -1689,6 +1740,77 @@ def waive_fine(*, fine: Fine, reason: str, actor_id: uuid.UUID | None) -> Fine:
     return locked
 
 
+def _assert_decidable(
+    grant: Discount | Scholarship,
+    *,
+    undecided: str,
+    seen_at: datetime.datetime,
+    actor_id: uuid.UUID,
+) -> None:
+    """The rules every decision shares, on a row the caller has locked (ADR-0080)."""
+    if grant.status != undecided:
+        raise DomainRuleViolation(
+            {"status": f"This is already {grant.get_status_display().lower()}."}
+        )
+    if grant.created_by == actor_id:
+        raise DomainRuleViolation(
+            {
+                "approved_by": (
+                    "The person who added this cannot approve or reject it. "
+                    "Ask someone else who can approve discounts."
+                )
+            }
+        )
+    if grant.updated_at != seen_at:
+        raise Conflict("This record changed since you opened it. Reload it and check again.")
+
+
+def _save_decision(
+    grant: Discount | Scholarship, *, status: str, approve: bool, note: str | None, actor_id
+) -> None:
+    grant.status = status
+    grant.approved_by = actor_id if approve else None
+    grant.decision_note = None if approve else note
+    grant.updated_by = actor_id
+    grant.save(update_fields=["status", "approved_by", "decision_note", "updated_by", "updated_at"])
+
+
+@transaction.atomic
+def decide_discount(
+    *,
+    discount: Discount,
+    approve: bool,
+    seen_at: datetime.datetime,
+    actor_id: uuid.UUID,
+    note: str | None = None,
+) -> Discount:
+    """Approve or reject a pending discount. Invoices already issued keep their figures."""
+    locked = Discount.objects.select_for_update().get(pk=discount.pk)
+    _assert_decidable(locked, undecided=DiscountStatus.PENDING, seen_at=seen_at, actor_id=actor_id)
+    status = DiscountStatus.ACTIVE if approve else DiscountStatus.REJECTED
+    _save_decision(locked, status=status, approve=approve, note=note, actor_id=actor_id)
+    return locked
+
+
+@transaction.atomic
+def decide_scholarship(
+    *,
+    scholarship: Scholarship,
+    approve: bool,
+    seen_at: datetime.datetime,
+    actor_id: uuid.UUID,
+    note: str | None = None,
+) -> Scholarship:
+    """Approve or reject an applied award, by the same rules as a discount."""
+    locked = Scholarship.objects.select_for_update().get(pk=scholarship.pk)
+    _assert_decidable(
+        locked, undecided=ScholarshipStatus.APPLIED, seen_at=seen_at, actor_id=actor_id
+    )
+    status = ScholarshipStatus.APPROVED if approve else ScholarshipStatus.REJECTED
+    _save_decision(locked, status=status, approve=approve, note=note, actor_id=actor_id)
+    return locked
+
+
 @transaction.atomic
 def revoke_discount(*, discount: Discount, reason: str, actor_id: uuid.UUID | None) -> Discount:
     """End a grant. Invoices already priced with it are untouched.
@@ -1712,6 +1834,14 @@ def revoke_discount(*, discount: Discount, reason: str, actor_id: uuid.UUID | No
     locked = Discount.objects.select_for_update().get(pk=discount.pk)
     if not reason.strip():
         raise DomainRuleViolation({"reason": "Revoking a discount requires a reason."})
+    if locked.status != DiscountStatus.ACTIVE:
+        raise DomainRuleViolation(
+            {
+                "status": (
+                    f"{_with_article(locked.get_status_display())} discount cannot be revoked."
+                )
+            }
+        )
     locked.status = DiscountStatus.REVOKED
     locked.updated_by = actor_id
     locked.save(update_fields=["status", "updated_by", "updated_at"])

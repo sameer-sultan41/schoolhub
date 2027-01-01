@@ -80,6 +80,9 @@ GRANT_VIEWERS = ("accountant", "finance_staff", "school_admin", "school_owner", 
 # `school_owner`". Forgiving money owed is the owner's call or the accountant's;
 # §3 is explicit that `finance_staff` "cannot approve refunds or waivers".
 WAIVERS = ("accountant", "school_owner")
+# A second person approves a discount or an award (ADR-0080). Its own key, so a school can part it
+# from taking one away. `services.decide_discount` also refuses whoever added it.
+GRANT_APPROVERS = ("accountant", "school_owner")
 # Charges another module raised for a student (ADR-0052). Not the raising module's own manager:
 # forgiving money owed is finance's decision.
 CHARGE_MANAGERS = ("accountant", "school_owner")
@@ -145,7 +148,7 @@ registry.register(
 )
 registry.register(
     "fees.discount.create",
-    "Grant a student-level discount.",
+    "Add a student-level discount, which someone else approves.",
     STRUCTURE_AUTHORS,
 )
 registry.register(
@@ -154,13 +157,18 @@ registry.register(
     GRANT_VIEWERS,
 )
 registry.register(
+    "fees.discount.approve",
+    "Approve or reject a discount or scholarship someone else added.",
+    GRANT_APPROVERS,
+)
+registry.register(
     "fees.discount.waive",
     "Revoke a discount or waive an invoice line.",
     WAIVERS,
 )
 registry.register(
     "fees.scholarship.create",
-    "Award or decide a scholarship.",
+    "Add a scholarship, which someone else approves, and move an approved one on.",
     STRUCTURE_AUTHORS,
 )
 registry.register(
@@ -292,6 +300,7 @@ __all__ = [
     "CHARGE_MANAGERS",
     "FINANCE_STAFF",
     "GATEWAY_MANAGERS",
+    "GRANT_APPROVERS",
     "GRANT_VIEWERS",
     "INVOICE_VIEWERS",
     "LEDGER_VIEWERS",

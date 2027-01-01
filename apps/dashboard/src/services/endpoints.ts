@@ -418,17 +418,21 @@ export const endpoints = {
     generate: "/fee-invoices:generate",
     cancel: (id: string) => `/fee-invoices/${id}:cancel`,
   },
-  /** `/discounts`: read with `fees.discount.view`, written with `fees.discount.create`; `:revoke` needs `fees.discount.waive`. No DELETE route exists. */
+  /** `/discounts`: read with `fees.discount.view`, written with `fees.discount.create`; `:approve` and `:reject` need `fees.discount.approve`, `:revoke` needs `fees.discount.waive`. No DELETE route exists. */
   discounts: {
     list: "/discounts",
     detail: (id: string) => `/discounts/${id}`,
-    /** Colon-action, not a nested path: the registered route is `/discounts/{id}:revoke`. */
+    /** Colon-actions, not nested paths: the registered route is `/discounts/{id}:revoke`. */
+    approve: (id: string) => `/discounts/${id}:approve`,
+    reject: (id: string) => `/discounts/${id}:reject`,
     revoke: (id: string) => `/discounts/${id}:revoke`,
   },
-  /** `/scholarships`: read with `fees.discount.view`, written with `fees.scholarship.create`; the lifecycle moves through PATCH `status`. No DELETE route exists. */
+  /** `/scholarships`: read with `fees.discount.view`, written with `fees.scholarship.create`; `:approve` and `:reject` (`fees.discount.approve`) decide an applied award, then PATCH `status` moves it. No DELETE route exists. */
   scholarships: {
     list: "/scholarships",
     detail: (id: string) => `/scholarships/${id}`,
+    approve: (id: string) => `/scholarships/${id}:approve`,
+    reject: (id: string) => `/scholarships/${id}:reject`,
   },
   /** `/fines`: read with `fees.fine.view`, written with `fees.fine.create`; `:waive` needs `fees.fine.waive`. No DELETE route exists. */
   fines: {

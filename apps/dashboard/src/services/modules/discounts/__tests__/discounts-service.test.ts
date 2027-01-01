@@ -109,6 +109,19 @@ describe("discounts-service", () => {
     expect(mockPost).toHaveBeenCalledWith("/discounts/x1:revoke", { reason: "Sibling left" });
   });
 
+  it("approveDiscount and rejectDiscount POST the version seen, and the reason for a rejection", async () => {
+    const { approveDiscount, rejectDiscount } = await import("../discounts-service");
+    mockPost.mockResolvedValue({ data: { id: "x1" } });
+
+    await approveDiscount("x1", "2026-10-01T00:00:00Z");
+    await rejectDiscount("x1", "2026-10-01T00:00:00Z", "Not eligible");
+
+    expect(mockPost.mock.calls).toEqual([
+      ["/discounts/x1:approve", { updated_at: "2026-10-01T00:00:00Z" }],
+      ["/discounts/x1:reject", { updated_at: "2026-10-01T00:00:00Z", reason: "Not eligible" }],
+    ]);
+  });
+
   it("has no delete call: the route does not exist", async () => {
     const service = await import("../discounts-service");
 

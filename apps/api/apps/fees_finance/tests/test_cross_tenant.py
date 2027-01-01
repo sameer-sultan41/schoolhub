@@ -319,6 +319,17 @@ class FinanceCrossTenantTests(FeesFinanceAPITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
 
+    def test_deciding_a_foreign_grant_is_not_found(self) -> None:
+        body = {"updated_at": "2026-09-01T00:00:00Z", "reason": "Not mine to decide"}
+        for path in (
+            f"discounts/{self.other_discount.pk}",
+            f"scholarships/{self.other_scholarship.pk}",
+        ):
+            for action in ("approve", "reject"):
+                with self.subTest(path=path, action=action):
+                    response = self.client.post(f"/api/v1/{path}:{action}", body, format="json")
+                    self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
     def test_waiving_a_foreign_fine_is_not_found(self) -> None:
         response = self.client.post(
             f"/api/v1/fines/{self.other_fine.pk}:waive",

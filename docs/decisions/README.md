@@ -97,6 +97,7 @@ fails when the decision is violated. If nothing does, write `review only` — an
 | [0073](0073-bulk-portal-invitations.md) | Parents are invited in bulk only from a reviewed list, and one changed since is skipped | Accepted | `student_management/portal_invitations/tests/`, `core/rbac/tests/test_invitations.py`, `tests/test_throttle_rates.py` |
 | [0074](0074-default-readers-of-students-and-results.md) | By default, drivers and store keepers do not read student records, and only teaching, exam and leadership roles read exam results | Accepted | `core/rbac/tests/test_student_and_result_viewers.py` |
 | [0077](0077-grouped-route-notices-and-expired-papers.md) | A route's changes reach families as one notice after a quiet period, and a vehicle's expired papers warn without stopping its route | Accepted | `transport/tests/test_notifications.py`, `test_reminders.py`, `test_concurrency.py`, `transport/routes/tests/test_allocation.py` |
+| [0080](0080-second-approver-for-grants.md) | A discount or a scholarship reduces a bill only after someone other than the person who added it approves it | Accepted | `fees_finance/tests/test_grant_approval.py`, `test_cross_tenant.py` |
 
 "Planned" items land in the stacked PRs described in
 [`../superpowers/specs/2026-09-26-engineering-standards-and-agent-workflow-design.md`](../superpowers/specs/2026-09-26-engineering-standards-and-agent-workflow-design.md);

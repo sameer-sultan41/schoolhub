@@ -79,8 +79,10 @@ from apps.fees_finance.filters import (
 )
 from apps.fees_finance.ledger import LedgerLine
 from apps.fees_finance.models import (
+    NOT_GRANTED_DISCOUNT_STATUSES,
     Budget,
     Discount,
+    DiscountStatus,
     Expense,
     ExpenseCategory,
     FeeHead,
@@ -128,6 +130,8 @@ from apps.fees_finance.serializers import (
     FineSerializer,
     GatewayReconciliationIssueSerializer,
     GenerateInvoicesSerializer,
+    GrantApprovalSerializer,
+    GrantRejectionSerializer,
     InitiatePaymentResultSerializer,
     InitiatePaymentSerializer,
     InvoiceStudentChargesSerializer,
@@ -181,6 +185,7 @@ from core.money import ZERO
 from core.rbac.permissions import (
     DenyRestrictedPrincipals,
     HasPermissionKey,
+    is_restricted_principal,
     required_declaration,
     route_permission,
     scope_queryset,
@@ -769,6 +774,34 @@ class FeeInvoiceViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
         )
 
 
+def _grant_decision(request: Request, *, approve: bool) -> tuple[datetime.datetime, str | None]:
+    """The body of `:approve` or `:reject`: the version the approver read, and their reason."""
+    form = GrantApprovalSerializer if approve else GrantRejectionSerializer
+    serializer = form(data=request.data)
+    serializer.is_valid(raise_exception=True)
+    return serializer.validated_data["updated_at"], serializer.validated_data.get("reason")
+
+
+def _audit_grant_decision(request: Request, grant: Discount | Scholarship) -> None:
+    waiting: str = DiscountStatus.PENDING
+    if isinstance(grant, Discount):
+        value_type = grant.discount_type
+    else:
+        waiting, value_type = ScholarshipStatus.APPLIED, grant.coverage_type
+    record_audit(
+        request,
+        "approve",
+        grant,
+        before={"status": waiting},
+        after={
+            "status": grant.status,
+            "value": str(grant.value),
+            "value_type": value_type,
+            "decision_note": grant.decision_note,
+        },
+    )
+
+
 class DiscountViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
     """`/discounts` — §5.3's student-level reductions.
 
@@ -789,6 +822,8 @@ class DiscountViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
         "update": "fees.discount.create",
         "partial_update": "fees.discount.create",
         "destroy": "fees.discount.waive",
+        "approve": "fees.discount.approve",
+        "reject": "fees.discount.approve",
         "revoke": "fees.discount.waive",
     }
     http_method_names = ["get", "post", "patch", "head", "options"]
@@ -801,23 +836,41 @@ class DiscountViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
         return [permission() for permission in STAFF_PERMISSIONS]
 
     def get_queryset(self):
-        return super().get_queryset().select_related("student", "fee_head")
+        queryset = super().get_queryset().select_related("student", "fee_head")
+        # A family must not read an undecided or refused reduction as a promise.
+        if is_restricted_principal(self.request.user):
+            queryset = queryset.exclude(status__in=NOT_GRANTED_DISCOUNT_STATUSES)
+        return queryset
 
-    def perform_create(self, serializer):
-        """Stamp the granter from the request, never from the body.
+    def perform_update(self, serializer):
+        """Edit the locked row, so an approval cannot land between the check and the save."""
+        with transaction.atomic():
+            serializer.instance = services.lock_discount_for_edit(
+                discount=serializer.instance, actor_id=self.request.user.pk
+            )
+            super().perform_update(serializer)
 
-        `discounts_active_is_attributable` refuses an active grant with no
-        approver, and taking the value from the request is what makes that
-        attribution mean something — a client-supplied `approved_by` would let a
-        reduction name someone who never saw it.
-        """
-        instance = serializer.save(
-            tenant=self.request.tenant,
-            created_by=self.request.user.pk,
-            updated_by=self.request.user.pk,
-            approved_by=self.request.user.pk,
+    def _decided(self, request: Request, *, approve: bool, message: str) -> Response:
+        seen_at, note = _grant_decision(request, approve=approve)
+        discount = services.decide_discount(
+            discount=self.get_object(),
+            approve=approve,
+            seen_at=seen_at,
+            note=note,
+            actor_id=request.user.pk,
         )
-        record_audit(self.request, "create", instance)
+        _audit_grant_decision(request, discount)
+        return ActionResponse.ok(self.get_serializer(discount).data, message=message)
+
+    @extend_schema(request=GrantApprovalSerializer, responses={200: DiscountSerializer})
+    def approve(self, request: Request, pk: str | None = None) -> Response:
+        """`POST /discounts/{id}:approve`. Whoever added it cannot be the approver."""
+        return self._decided(request, approve=True, message="Discount approved.")
+
+    @extend_schema(request=GrantRejectionSerializer, responses={200: DiscountSerializer})
+    def reject(self, request: Request, pk: str | None = None) -> Response:
+        """`POST /discounts/{id}:reject`, with a reason."""
+        return self._decided(request, approve=False, message="Discount rejected.")
 
     @extend_schema(request=WaiveSerializer, responses={200: DiscountSerializer})
     def revoke(self, request: Request, pk: str | None = None) -> Response:
@@ -868,6 +921,8 @@ class ScholarshipViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
         "create": "fees.scholarship.create",
         "update": "fees.scholarship.create",
         "partial_update": "fees.scholarship.create",
+        "approve": "fees.discount.approve",
+        "reject": "fees.discount.approve",
     }
     http_method_names = ["get", "post", "patch", "head", "options"]
 
@@ -879,45 +934,52 @@ class ScholarshipViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
         return [permission() for permission in STAFF_PERMISSIONS]
 
     def get_queryset(self):
-        return super().get_queryset().select_related("student")
-
-    def perform_create(self, serializer):
-        """An award past `applied` must name its approver — see the CHECK.
-
-        `applied` is the one status with no approver, because that is what
-        "applied" means: the school has not decided yet. Anything else is a
-        decision, and a decision nobody is recorded as having made is the
-        finding an auditor writes up.
-        """
-        status = serializer.validated_data.get("status", ScholarshipStatus.APPROVED)
-        approver = None if status == ScholarshipStatus.APPLIED else self.request.user.pk
-        instance = serializer.save(
-            tenant=self.request.tenant,
-            created_by=self.request.user.pk,
-            updated_by=self.request.user.pk,
-            approved_by=approver,
-        )
-        record_audit(self.request, "create", instance)
+        queryset = super().get_queryset().select_related("student")
+        # An application stays visible to its family; a refusal and its note are staff's.
+        if is_restricted_principal(self.request.user):
+            queryset = queryset.exclude(status=ScholarshipStatus.REJECTED)
+        return queryset
 
     def perform_update(self, serializer):
-        """Deciding an applied award stamps the approver at that moment.
+        """Move or edit the locked row.
 
-        The row is re-read under a lock and the move re-checked against its stored status,
-        so two racing PATCHes cannot both pass validation on a stale read and re-activate a
-        revoked award.
+        It is re-read under a lock and checked again, so a PATCH that lost a race can neither
+        re-activate a revoked award nor change the terms of one just approved.
         """
         with transaction.atomic():
             locked = services.lock_scholarship_for_transition(
                 scholarship=serializer.instance,
                 new_status=serializer.validated_data.get("status"),
             )
+            services.assert_award_editable(
+                scholarship=locked,
+                changes=serializer.validated_data,
+                actor_id=self.request.user.pk,
+            )
             serializer.instance = locked
-            status = serializer.validated_data.get("status", locked.status)
-            approver = locked.approved_by
-            if status != ScholarshipStatus.APPLIED and approver is None:
-                approver = self.request.user.pk
-            instance = serializer.save(updated_by=self.request.user.pk, approved_by=approver)
-            record_audit(self.request, "update", instance)
+            super().perform_update(serializer)
+
+    def _decided(self, request: Request, *, approve: bool, message: str) -> Response:
+        seen_at, note = _grant_decision(request, approve=approve)
+        award = services.decide_scholarship(
+            scholarship=self.get_object(),
+            approve=approve,
+            seen_at=seen_at,
+            note=note,
+            actor_id=request.user.pk,
+        )
+        _audit_grant_decision(request, award)
+        return ActionResponse.ok(self.get_serializer(award).data, message=message)
+
+    @extend_schema(request=GrantApprovalSerializer, responses={200: ScholarshipSerializer})
+    def approve(self, request: Request, pk: str | None = None) -> Response:
+        """`POST /scholarships/{id}:approve`. Whoever added it cannot be the approver."""
+        return self._decided(request, approve=True, message="Scholarship approved.")
+
+    @extend_schema(request=GrantRejectionSerializer, responses={200: ScholarshipSerializer})
+    def reject(self, request: Request, pk: str | None = None) -> Response:
+        """`POST /scholarships/{id}:reject`, with a reason."""
+        return self._decided(request, approve=False, message="Scholarship rejected.")
 
 
 class FineViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):

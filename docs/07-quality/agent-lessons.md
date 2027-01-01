@@ -1424,6 +1424,11 @@ element, an output that is mocked, an empty list. Then assert the exact value.
 - **Mistake.** A test that a log holds no email address (#336) wrote the address in its SQL string. The code hid the error's text, but the logged traceback quotes the test's source line, so the test failed on its own literal.
 - **Check.** When a test asserts that a log lacks a value, pass that value in as a variable.
 
+### L325. A sentence that promises someone can see something needs the screen that shows it
+
+- **Mistake.** The reject dialog for a discount said "The person who added it can read your reason", and the API returned `decision_note`, but no table showed it. The reason was reachable only through the audit log (found in review of the second-approver change).
+- **Check.** For each text that says another person will see, get or be told something, open the component that shows it to them and test it with their permissions.
+
 ## 4. Adding a lesson
 
 1. Number it next (`L14`) and give it a short title that states the rule.

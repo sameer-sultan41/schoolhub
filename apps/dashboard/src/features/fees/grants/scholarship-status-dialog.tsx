@@ -11,7 +11,7 @@ import { FormDialogLayout } from "@/components/form-dialog-layout";
 import { useFormDialogSubmit } from "@/hooks/use-form-dialog-submit";
 import { useInvalidateModule } from "@/hooks/use-invalidate-module";
 import { enumLabel } from "@/lib/enum-label";
-import { Services, type ScholarshipRecord, type ScholarshipStatus } from "@/services";
+import { Services, type ScholarshipMove, type ScholarshipRecord } from "@/services";
 import {
   SCHOLARSHIP_NOTES_MAX,
   SCHOLARSHIP_STATUS_ERROR_FIELDS,
@@ -32,7 +32,7 @@ export interface ScholarshipStatusDialogProps {
   onOpenChange: (open: boolean) => void;
   scholarship: ScholarshipRecord;
   /** The status being moved to: one the lifecycle allows from the award's current one. */
-  to: ScholarshipStatus;
+  to: ScholarshipMove;
 }
 
 /**

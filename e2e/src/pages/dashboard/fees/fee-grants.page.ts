@@ -35,6 +35,11 @@ export class FeeGrantsPage extends BasePage {
     return this.page.getByRole("dialog", { name: title, exact: true });
   }
 
+  /** The Approve confirm, named by its question ("Approve Sibling discount?"). */
+  approveDialog(name: string): Locator {
+    return this.page.getByRole("alertdialog", { name: `Approve ${name}?`, exact: true });
+  }
+
   option(name: string): Locator {
     return this.page.getByRole("option", { name, exact: true });
   }

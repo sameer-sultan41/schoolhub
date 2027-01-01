@@ -2,6 +2,7 @@ import { SCHOLARSHIP_NEXT_STATES, SCHOLARSHIP_STATUSES } from "../scholarships-c
 import {
   buildScholarshipInput,
   defaultScholarshipFormValues,
+  isScholarshipUndecided,
   nextScholarshipStatuses,
   scholarshipNotesRequired,
   scholarshipStatusFilter,
@@ -13,11 +14,12 @@ import {
 
 describe("the scholarship lifecycle", () => {
   it.each([
-    ["applied", ["approved", "revoked"]],
+    ["applied", []],
     ["approved", ["active", "revoked"]],
     ["active", ["ended", "revoked"]],
     ["ended", []],
     ["revoked", []],
+    ["rejected", []],
   ] as const)("a %s award may move to %j", (status, next) => {
     expect(nextScholarshipStatuses(status)).toEqual(next);
   });
@@ -32,6 +34,12 @@ describe("the scholarship lifecycle", () => {
 
   it("returns no moves for a status the client does not know yet", () => {
     expect(nextScholarshipStatuses("paused" as never)).toEqual([]);
+  });
+
+  it("waits for a decision only while it is applied", () => {
+    expect(SCHOLARSHIP_STATUSES.filter((status) => isScholarshipUndecided({ status }))).toEqual([
+      "applied",
+    ]);
   });
 
   it("requires notes only to end or revoke", () => {
@@ -62,7 +70,6 @@ describe("scholarship helpers", () => {
       coverageType: "percent",
       value: "50",
       sponsor: null,
-      status: "applied",
       notes: null,
     });
   });

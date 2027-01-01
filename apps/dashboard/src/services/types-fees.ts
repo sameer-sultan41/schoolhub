@@ -9,3 +9,4 @@ export type {
   StudentChargesQuery,
   StudentChargeStatus,
 } from "./modules/student-charges";
+export type { ScholarshipMove } from "./modules/scholarships";

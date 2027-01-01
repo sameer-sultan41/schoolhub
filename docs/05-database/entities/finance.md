@@ -114,9 +114,10 @@ Student-level discount grants (sibling, early-payment, staff-ward, custom).
 | fee_head_id | uuid | yes | null | FK → `fee_heads.id`; null = all heads |
 | valid_from | date | yes | null | |
 | valid_to | date | yes | null | |
-| status | varchar(15) | no | `'active'` | Enum: `active`, `expired`, `revoked` |
+| status | varchar(15) | no | `'pending'` | Enum: `pending`, `active`, `rejected`, `expired`, `revoked`; only `active` reduces a bill |
 | reason | text | yes | null | |
-| approved_by | uuid | yes | null | FK → `users.id` (granter with waive/create permission) |
+| approved_by | uuid | yes | null | FK → `users.id` (who approved it; never the person who added it, for grants added since ADR-0080) |
+| decision_note | text | yes | null | Why it was rejected |
 
 Indexes: `(tenant_id, student_id, academic_session_id, status)`.
 Relationships: many→one `students`, `academic_sessions`, `fee_heads`, `users`.
@@ -134,9 +135,10 @@ Scholarship awards with lifecycle and sponsor.
 | coverage_type | varchar(10) | no | — | Enum: `percent`, `fixed` |
 | value | numeric(12,2) | no | — | Percent (0–100) or fixed amount per session |
 | sponsor | varchar(120) | yes | null | External sponsor name where applicable |
-| status | varchar(15) | no | `'approved'` | Enum: `applied`, `approved`, `active`, `ended`, `revoked` |
-| approved_by | uuid | yes | null | FK → `users.id` |
+| status | varchar(15) | no | `'applied'` | Enum: `applied`, `approved`, `active`, `ended`, `revoked`, `rejected` |
+| approved_by | uuid | yes | null | FK → `users.id`; null only while `applied` or when `rejected` (CHECK) |
 | notes | text | yes | null | |
+| decision_note | text | yes | null | Why it was rejected |
 
 Indexes: `(tenant_id, student_id, academic_session_id, status)`.
 Relationships: many→one `students`, `academic_sessions`, `users`.

@@ -809,7 +809,9 @@ export function buildFeeDiscount(overrides: Partial<FeeDiscount> = {}): FeeDisco
     valid_to: null,
     status: "active",
     reason: null,
+    requested_by: uuid(),
     approved_by: uuid(),
+    decision_note: null,
     created_at: STAMP,
     updated_at: STAMP,
     ...overrides,
@@ -828,8 +830,10 @@ export function buildFeeScholarship(overrides: Partial<FeeScholarship> = {}): Fe
     value: "50.00",
     sponsor: null,
     status: "approved",
+    requested_by: uuid(),
     approved_by: uuid(),
     notes: null,
+    decision_note: null,
     created_at: STAMP,
     updated_at: STAMP,
     ...overrides,
@@ -863,16 +867,24 @@ export interface FeesGrantsOptions {
   fines?: FeeFine[];
   /** The students a created record names (`student_name` is the server's, read from the student). */
   students?: BillableStudent[];
+  /** The signed-in user: recorded as `requested_by`, and barred from deciding what they added. */
+  userId?: string;
 }
 
-/** `SCHOLARSHIP_TRANSITIONS` (models.py): status -> the statuses it may move to; the last two are final. */
+/** `SCHOLARSHIP_TRANSITIONS` (models.py): the moves a PATCH may make; an applied award has none. */
 const SCHOLARSHIP_TRANSITIONS: Record<string, string[]> = {
-  applied: ["approved", "revoked"],
+  applied: [],
   approved: ["active", "revoked"],
   active: ["ended", "revoked"],
   ended: [],
   revoked: [],
+  rejected: [],
 };
+const DECIDED_BY_ACTION =
+  "An applied award is approved or rejected by someone else, with its own action.";
+const OWN_GRANT =
+  "The person who added this cannot approve or reject it. Ask someone else who can approve discounts.";
+const CHANGED_SINCE = "This record changed since you opened it. Reload it and check again.";
 const NEEDS_NOTES = (status: string) =>
   `Say why the award is being ${status} — an unexplained termination of a grant is what an audit flags.`;
 /** "An approved", "A revoked": the server's article plus the status's lower-cased label. */
@@ -889,11 +901,14 @@ const POSITIVE = "A grant must have a positive value.";
 const PERCENT_CAP = "A percent grant cannot exceed 100.";
 
 /**
- * `/discounts`, `/scholarships` and `/fines` (list, create, `:revoke`, `:waive`, scholarship
- * PATCH), cursor-paged, in the shapes the server sends. There is no DELETE route, as on the server.
+ * `/discounts`, `/scholarships` and `/fines` (list, create, `:approve`, `:reject`, `:revoke`,
+ * `:waive`, scholarship PATCH), cursor-paged, in the shapes the server sends. There is no DELETE route, as on the server.
  *
  * Mirrors the server's rules the screens surface (lesson L5), in its words:
  * - a discount or scholarship needs a positive value, a percent at most 100 (400 under `value`);
+ * - a new discount is pending and a new award applied; whoever added it cannot decide it (422
+ *   under `approved_by`), a decided one is a 422 under `status`, and one changed since the
+ *   approver read it a 409;
  * - `:revoke` and `:waive` need a reason (400 under `reason`); only a pending fine can be waived
  *   (422 under `status`);
  * - a scholarship PATCH may only follow `SCHOLARSHIP_TRANSITIONS` (422 under `status`, so
@@ -949,6 +964,35 @@ export function feesGrantsModule(options: FeesGrantsOptions = {}): MockModule {
       return problems.length > 0 ? invalid(problems) : null;
     }
 
+    /** `:approve` and `:reject`, with the same rules for both kinds of grant. */
+    function decide(
+      grant: FeeDiscount | FeeScholarship,
+      action: string | undefined,
+      undecided: string,
+      approved: "active" | "approved",
+      body: { updated_at?: string; reason?: string },
+    ): MockResponse | null {
+      if (!body.updated_at) return invalid([{ field: "updated_at", issue: REQUIRED }]);
+      if (action === "reject" && !body.reason?.trim()) {
+        return invalid([{ field: "reason", issue: body.reason === undefined ? REQUIRED : BLANK }]);
+      }
+      if (grant.status !== undecided) {
+        return ruleViolation("status", `This is already ${grant.status ?? ""}.`);
+      }
+      if (grant.requested_by === options.userId) return ruleViolation("approved_by", OWN_GRANT);
+      if (grant.updated_at !== body.updated_at) {
+        return fail(409, CHANGED_SINCE, { code: "conflict" });
+      }
+      const isApproval = action === "approve";
+      Object.assign(grant, {
+        status: isApproval ? approved : "rejected",
+        approved_by: isApproval ? (options.userId ?? null) : null,
+        decision_note: isApproval ? null : body.reason,
+      });
+      return null;
+    }
+    const isDecision = (action: string | undefined) => action === "approve" || action === "reject";
+
     // --- discounts
     api.get(
       "/discounts",
@@ -965,20 +1009,32 @@ export function feesGrantsModule(options: FeesGrantsOptions = {}): MockModule {
         ...body,
         id: uuid(),
         student_name: nameOf(body.student ?? ""),
-        status: "active",
+        status: "pending",
+        requested_by: options.userId ?? null,
+        approved_by: null,
       });
       discounts.push(created);
       return ok(created, { status: 201 });
     });
 
-    // `/discounts/{id}:revoke` lands here whole; no other POST shares this shape.
+    // `/discounts/{id}:approve`, `:reject` and `:revoke` land here whole.
     api.post("/discounts/:discountAction", (request) => {
       const [discountId, action] = (request.params["discountAction"] ?? "").split(":");
       const discount = discounts.find((row) => row.id === discountId);
+      const body = (request.json() as { updated_at?: string; reason?: string } | null) ?? {};
+      if (discount && isDecision(action)) {
+        return decide(discount, action, "pending", "active", body) ?? ok(discount);
+      }
       if (!discount || action !== "revoke") return fail(404, "Not found.");
-      const { reason } = (request.json() as { reason?: string } | null) ?? {};
+      const { reason } = body;
       if (reason === undefined) return invalid([{ field: "reason", issue: REQUIRED }]);
       if (!reason.trim()) return invalid([{ field: "reason", issue: BLANK }]);
+      if (discount.status !== "active") {
+        return ruleViolation(
+          "status",
+          `${withArticle(discount.status)} discount cannot be revoked.`,
+        );
+      }
       discount.status = "revoked";
       return ok(discount, { meta: { message: "Discount revoked." } });
     });
@@ -995,13 +1051,29 @@ export function feesGrantsModule(options: FeesGrantsOptions = {}): MockModule {
         required(body, ["student", "academic_session", "name", "coverage_type", "value"]) ??
         valueError(body.coverage_type, body.value);
       if (refused) return refused;
+      if (body.status && body.status !== "applied") {
+        return invalid([
+          { field: "status", issue: "A new award starts as applied. Someone else approves it." },
+        ]);
+      }
       const created = buildFeeScholarship({
         ...body,
         id: uuid(),
         student_name: nameOf(body.student ?? ""),
+        status: "applied",
+        requested_by: options.userId ?? null,
+        approved_by: null,
       });
       scholarships.push(created);
       return ok(created, { status: 201 });
+    });
+
+    api.post("/scholarships/:scholarshipAction", (request) => {
+      const [scholarshipId, action] = (request.params["scholarshipAction"] ?? "").split(":");
+      const award = scholarships.find((row) => row.id === scholarshipId);
+      if (!award || !isDecision(action)) return fail(404, "Not found.");
+      const body = (request.json() as { updated_at?: string; reason?: string } | null) ?? {};
+      return decide(award, action, "applied", "approved", body) ?? ok(award);
     });
 
     api.patch("/scholarships/:scholarshipId", (request) => {
@@ -1011,6 +1083,7 @@ export function feesGrantsModule(options: FeesGrantsOptions = {}): MockModule {
       const current = scholarship.status ?? "approved";
       const target = body.status;
       if (target && target !== current) {
+        if (current === "applied") return ruleViolation("status", DECIDED_BY_ACTION);
         if (!(SCHOLARSHIP_TRANSITIONS[current] ?? []).includes(target)) {
           return ruleViolation("status", ILLEGAL_MOVE(current, target));
         }

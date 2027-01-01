@@ -122,21 +122,21 @@ describe("discounts tab", () => {
     ).toBeInTheDocument();
   });
 
-  it("hides Revoke and Grant from a viewer holding only the view key", async () => {
+  it("hides Revoke and Add from a viewer holding only the view key", async () => {
     asUser("fees.discount.view");
     await renderTab();
 
     await screen.findByText("Sibling discount");
     expect(screen.queryByRole("button", { name: /^Revoke / })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Grant discount" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Add discount" })).not.toBeInTheDocument();
   });
 
-  it("hides Grant from a creator who cannot read the students or sessions its pickers need", async () => {
+  it("hides Add from a creator who cannot read the students or sessions its pickers need", async () => {
     asUser("fees.discount.view", "fees.discount.create");
     await renderTab();
 
     await screen.findByText("Sibling discount");
-    expect(screen.queryByRole("button", { name: "Grant discount" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Add discount" })).not.toBeInTheDocument();
   });
 
   it("revokes with the reason typed", async () => {
@@ -191,12 +191,12 @@ describe("discounts tab", () => {
   async function openGrantDialog() {
     asUser(...GRANTS_PERMISSIONS);
     const user = await renderTab();
-    await user.click(await screen.findByRole("button", { name: "Grant discount" }));
-    const dialog = await screen.findByRole("dialog", { name: "Grant a discount" });
+    await user.click(await screen.findByRole("button", { name: "Add discount" }));
+    const dialog = await screen.findByRole("dialog", { name: "Add a discount" });
     return { user, dialog };
   }
 
-  it("grants a discount to the picked student and session", async () => {
+  it("adds a discount for the picked student and session", async () => {
     createDiscount.mockResolvedValue(discountRecord());
     const { user, dialog } = await openGrantDialog();
 

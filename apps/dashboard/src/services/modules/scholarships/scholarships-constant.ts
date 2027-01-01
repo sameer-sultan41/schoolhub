@@ -3,6 +3,7 @@ import { isUuid } from "@/lib/helpers";
 import type {
   ScholarshipCoverage,
   ScholarshipInput,
+  ScholarshipMove,
   ScholarshipsQuery,
   ScholarshipStatus,
   ScholarshipType,
@@ -21,6 +22,7 @@ const SCHOLARSHIP_STATUSES_SET: Record<ScholarshipStatus, true> = {
   active: true,
   ended: true,
   revoked: true,
+  rejected: true,
 };
 export const SCHOLARSHIP_STATUSES = Object.keys(SCHOLARSHIP_STATUSES_SET) as ScholarshipStatus[];
 const SCHOLARSHIP_TYPES_SET: Record<ScholarshipType, true> = {
@@ -39,21 +41,22 @@ export const DEFAULT_SCHOLARSHIP_TYPE: ScholarshipType = "merit";
 export const DEFAULT_SCHOLARSHIP_COVERAGE: ScholarshipCoverage = "percent";
 
 /**
- * The lifecycle the server enforces (`SCHOLARSHIP_TRANSITIONS`, 422 on `status`): status -> the
- * statuses it may move to. `ended` and `revoked` are final. The UI offers only these.
+ * The moves a PATCH may make (the server's `SCHOLARSHIP_TRANSITIONS`, 422 on `status`): status ->
+ * the statuses it may move to. An applied award has none: Approve and Reject decide it. `ended`,
+ * `revoked` and `rejected` are final. The UI offers only these.
  */
-export const SCHOLARSHIP_NEXT_STATES: Record<ScholarshipStatus, readonly ScholarshipStatus[]> = {
-  applied: ["approved", "revoked"],
+export const SCHOLARSHIP_NEXT_STATES: Record<ScholarshipStatus, readonly ScholarshipMove[]> = {
+  applied: [],
   approved: ["active", "revoked"],
   active: ["ended", "revoked"],
   ended: [],
   revoked: [],
+  rejected: [],
 };
 /** Ending or revoking an award needs `notes` (the server refuses without them). */
 export const SCHOLARSHIP_NOTES_REQUIRED: readonly ScholarshipStatus[] = ["ended", "revoked"];
-/** What a new award may start as: awaiting a decision, or already approved. */
-export const SCHOLARSHIP_INITIAL_STATUSES: readonly ScholarshipStatus[] = ["applied", "approved"];
-export const DEFAULT_SCHOLARSHIP_INITIAL_STATUS: ScholarshipStatus = "applied";
+/** What a new award starts as, and the one status Approve and Reject apply to. */
+export const SCHOLARSHIP_STATUS_DECIDABLE: ScholarshipStatus = "applied";
 
 /** camelCase `ScholarshipInput` key -> the API's body key. */
 export const SCHOLARSHIPS_BODY_FIELDS: ReadonlyArray<readonly [keyof ScholarshipInput, string]> = [
@@ -116,7 +119,6 @@ export const SCHOLARSHIP_ERROR_FIELDS = [
   "coverage_type",
   "value",
   "sponsor",
-  "status",
   "notes",
 ] as const;
 /** The status dialog's one input; a refusal on `status` (an illegal move) has none, so it shows as the form's message. */

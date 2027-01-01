@@ -87,11 +87,12 @@ describe("scholarships tab", () => {
   });
 
   it.each([
-    ["applied", ["Approve: Merit award", "Revoke: Merit award"]],
+    ["applied", []],
     ["approved", ["Activate: Merit award", "Revoke: Merit award"]],
     ["active", ["End: Merit award", "Revoke: Merit award"]],
     ["ended", []],
     ["revoked", []],
+    ["rejected", []],
   ] as const)("offers an award that is %s only its legal next moves", async (status, expected) => {
     listScholarships.mockResolvedValue(cursorPage([scholarshipRecord({ status })]));
     asUser("fees.discount.view", "fees.scholarship.create");
@@ -187,7 +188,7 @@ describe("scholarships tab", () => {
     expect(screen.getByRole("dialog", { name: "Activate: Merit award" })).toBeInTheDocument();
   });
 
-  it("adds an award for the picked student and session, starting as applied", async () => {
+  it("adds an award for the picked student and session, naming no status", async () => {
     createScholarship.mockResolvedValue(scholarshipRecord({ status: "applied" }));
     asUser(...GRANTS_PERMISSIONS);
     const user = await renderTab();
@@ -209,7 +210,6 @@ describe("scholarships tab", () => {
         coverageType: "percent",
         value: "50",
         sponsor: null,
-        status: "applied",
         notes: null,
       });
     });

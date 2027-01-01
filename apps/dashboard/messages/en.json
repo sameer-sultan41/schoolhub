@@ -6250,12 +6250,14 @@
           "session": "Session",
           "validity": "Valid",
           "status": "Status",
-          "granted": "Granted"
+          "granted": "Added"
         },
         "status": {
+          "pending": "Pending",
           "active": "Active",
           "expired": "Expired",
-          "revoked": "Revoked"
+          "revoked": "Revoked",
+          "rejected": "Rejected"
         },
         "allHeads": "Every head",
         "validity": {
@@ -6264,20 +6266,20 @@
           "always": "No end date"
         },
         "actions": {
-          "create": "Grant discount",
+          "create": "Add discount",
           "revoke": "Revoke",
           "revokeRow": "Revoke {name}"
         },
         "form": {
-          "createTitle": "Grant a discount",
-          "intro": "A discount applies to the student's future invoices. Invoices already issued keep their figures.",
+          "createTitle": "Add a discount",
+          "intro": "Someone else approves it first. Then it applies to the student's future invoices; invoices already issued keep their figures.",
           "name": "Name",
           "type": "Type",
           "validFrom": "Valid from",
           "validTo": "Valid until",
           "reason": "Reason (optional)"
         },
-        "saved": "Discount granted.",
+        "saved": "Discount added. It reduces no invoice until someone else approves it.",
         "revoke": {
           "title": "Revoke {name}",
           "intro": "A revoked discount stops applying to new invoices. Invoices already priced with it are not changed.",
@@ -6306,14 +6308,15 @@
           "sponsor": "Sponsor",
           "session": "Session",
           "status": "Status",
-          "awarded": "Awarded"
+          "awarded": "Added"
         },
         "status": {
           "applied": "Applied",
           "approved": "Approved",
           "active": "Active",
           "ended": "Ended",
-          "revoked": "Revoked"
+          "revoked": "Revoked",
+          "rejected": "Rejected"
         },
         "type": {
           "merit": "Merit",
@@ -6326,8 +6329,6 @@
           "create": "Add scholarship",
           "statusRow": "{action}: {name}",
           "to": {
-            "applied": "Mark applied",
-            "approved": "Approve",
             "active": "Activate",
             "ended": "End",
             "revoked": "Revoke"
@@ -6335,15 +6336,14 @@
         },
         "form": {
           "createTitle": "Add a scholarship",
-          "intro": "An award covers a share of what the student owes for the session, before any discount.",
+          "intro": "An award covers a share of what the student owes for the session, before any discount. Someone else approves it first.",
           "name": "Name",
           "type": "Type",
           "coverage": "Coverage",
           "sponsor": "Sponsor (optional)",
-          "status": "Starts as",
           "notes": "Notes (optional)"
         },
-        "saved": "Scholarship added.",
+        "saved": "Scholarship added. It reduces no invoice until someone else approves it.",
         "statusDialog": {
           "title": "{action}: {name}",
           "intro": "Move this award from {from} to {to}.",
@@ -6410,6 +6410,23 @@
           "submit": "Waive fine",
           "done": "Fine waived"
         }
+      },
+      "decision": {
+        "approve": "Approve",
+        "reject": "Reject",
+        "approveRow": "Approve {name}",
+        "rejectRow": "Reject {name}",
+        "waiting": "Someone else must approve this",
+        "approveTitle": "Approve {name}?",
+        "approveIntro": "It applies to {student}'s next invoices. Invoices already issued keep their figures.",
+        "approveDone": "{name} approved",
+        "rejectTitle": "Reject {name}",
+        "rejectIntro": "It will not reduce any invoice. The person who added it can read your reason.",
+        "rejectReason": "Reason",
+        "rejectDone": "{name} rejected",
+        "changed": "This changed since you opened it. Close this and check the row again.",
+        "note": "Reason: {note}",
+        "asked": "Why it was added"
       }
     },
     "counter": {

@@ -529,6 +529,7 @@ export const FEES_SPEND_VIEWER_PERMISSIONS: PermissionKey[] = ["fees.expense.vie
 export const FEES_GRANTS_PERMISSIONS: PermissionKey[] = [
   "fees.discount.view",
   "fees.discount.create",
+  "fees.discount.approve",
   "fees.discount.waive",
   "fees.scholarship.create",
   "fees.fine.view",

@@ -98,6 +98,26 @@ urlpatterns = [
         name="fee-invoices-cancel",
     ),
     path(
+        "discounts/<uuid:pk>:approve",
+        DiscountViewSet.as_view({"post": "approve"}),
+        name="discounts-approve",
+    ),
+    path(
+        "discounts/<uuid:pk>:reject",
+        DiscountViewSet.as_view({"post": "reject"}),
+        name="discounts-reject",
+    ),
+    path(
+        "scholarships/<uuid:pk>:approve",
+        ScholarshipViewSet.as_view({"post": "approve"}),
+        name="scholarships-approve",
+    ),
+    path(
+        "scholarships/<uuid:pk>:reject",
+        ScholarshipViewSet.as_view({"post": "reject"}),
+        name="scholarships-reject",
+    ),
+    path(
         "discounts/<uuid:pk>:revoke",
         DiscountViewSet.as_view({"post": "revoke"}),
         name="discounts-revoke",
