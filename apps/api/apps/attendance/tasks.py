@@ -23,6 +23,7 @@ from django.utils import timezone
 
 from apps.attendance import notifications, services
 from apps.attendance.models import AttendanceStatus, LeaveRequest, LeaveStatus, StudentAttendance
+from apps.student_management.services import portal_guardian_user_ids_by_student
 from core.imports.tabular import ROW_NUMBER_KEY
 from core.jobs.models import BackgroundJob
 from core.jobs.services import mark_failed, mark_running, mark_succeeded, update_progress
@@ -47,12 +48,9 @@ def send_attendance_alerts(*, tenant_id: str, attendance_ids: list[str]) -> dict
     absence alert to a class of forty guardians was eighty round trips before it
     did.
 
-    Recipients are the students' guardians with a live, portal-enabled link — the
-    same gate `Student.filter_owned_by_user` uses for a guardian's read access.
-    A guardian whose access has been revoked (`access_revoked_reason` on the
-    link) must not keep receiving their child's attendance.
+    Recipients are `portal_guardian_user_ids_by_student`, which also decides what the
+    register counts as queued.
     """
-    from apps.student_management.models import StudentGuardian
     from core.notifications.services import Recipient, notify
     from core.tenancy.context import tenant_atomic
     from core.tenancy.models import Tenant
@@ -68,19 +66,7 @@ def send_attendance_alerts(*, tenant_id: str, attendance_ids: list[str]) -> dict
             return {"notified": 0}
 
         school_name = Tenant.objects.get(pk=tenant_id).name
-        guardians_by_student: dict[uuid.UUID, list[uuid.UUID]] = {}
-        links = (
-            StudentGuardian.objects.alive()
-            .filter(
-                student_id__in=[row.student_id for row in rows],
-                has_portal_access=True,
-                guardian__deleted_at__isnull=True,
-                guardian__user_id__isnull=False,
-            )
-            .select_related("guardian")
-        )
-        for link in links:
-            guardians_by_student.setdefault(link.student_id, []).append(link.guardian.user_id)
+        guardians_by_student = portal_guardian_user_ids_by_student([row.student_id for row in rows])
 
         for event, status_value in (
             (notifications.ABSENCE_ALERT, AttendanceStatus.ABSENT),

@@ -4,12 +4,13 @@ from __future__ import annotations
 
 import uuid
 from collections import defaultdict
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import Any
 
 from django.db.models import QuerySet
 
+from apps.student_management.guardians.services import GUARDIAN_SCOPE
 from apps.student_management.models import (
     EnrollmentStatus,
     Guardian,
@@ -40,6 +41,24 @@ def reachable_students(user: Any) -> QuerySet[Student]:
     for permission in (GUARDIAN_VIEW_KEY, INVITE_KEY):
         students = scope_queryset(students, user, permission=permission, **STUDENT_SCOPE)
     return students
+
+
+def reachable_guardians(user: Any) -> QuerySet[Guardian]:
+    """Guardians the review list shows `user`. The campus scope joins children, so the ids are
+    matched rather than the joined rows, which would repeat and cannot be locked."""
+    scoped = Guardian.objects.alive()
+    for permission in (GUARDIAN_VIEW_KEY, INVITE_KEY):
+        scoped = scope_queryset(scoped, user, permission=permission, **GUARDIAN_SCOPE)
+    return Guardian.objects.filter(pk__in=scoped.order_by().values("pk"))
+
+
+def with_other_children(
+    opened: Mapping[uuid.UUID, Sequence[uuid.UUID]], *, reachable: QuerySet[Student]
+) -> set[uuid.UUID]:
+    """The guardians whose account opens a child outside `reachable`."""
+    student_ids = {student_id for ids in opened.values() for student_id in ids}
+    seen = set(reachable.filter(pk__in=student_ids).values_list("pk", flat=True))
+    return {guardian_id for guardian_id, ids in opened.items() if not seen.issuperset(ids)}
 
 
 def attach_children(guardians: Sequence[Guardian], *, reachable: QuerySet[Student]) -> None:

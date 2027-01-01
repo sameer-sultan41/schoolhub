@@ -82,6 +82,7 @@ describe("Services", () => {
       "fines",
       "galleryAlbums",
       "gradingScales",
+      "guardianInvitations",
       "guardians",
       "homeTiles",
       "hrReports",

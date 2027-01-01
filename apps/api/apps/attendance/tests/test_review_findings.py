@@ -36,6 +36,7 @@ from apps.attendance.tests.factories import (
     UserFactory,
     authenticate,
     configure_academic,
+    give_guardian_account,
     grant,
     open_all_week,
 )
@@ -179,6 +180,10 @@ class SectionOfRecordTests(MarkingTestBase):
 
 
 class AlertTransitionTests(MarkingTestBase):
+    def setUp(self) -> None:
+        super().setUp()
+        give_guardian_account(self.tenant, self.student)
+
     def test_resubmitting_an_unchanged_register_queues_no_new_alerts(self) -> None:
         """§6 requires retries to be safe, so alerting on *current* status meant
         the module's own idempotency promise re-sent every guardian the same

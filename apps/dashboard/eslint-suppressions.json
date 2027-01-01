@@ -1,34 +1,6 @@
 {
-  "src/app/(app)/shell/dashboard/earnings-chart.tsx": {
-    "react/jsx-no-literals": {
-      "count": 2
-    }
-  },
-  "src/app/(app)/shell/dashboard/entry-callout.tsx": {
-    "react/jsx-no-literals": {
-      "count": 2
-    }
-  },
-  "src/app/(app)/shell/dashboard/highlights.tsx": {
-    "react/jsx-no-literals": {
-      "count": 4
-    }
-  },
-  "src/app/(app)/shell/dashboard/team-meeting.tsx": {
-    "react/jsx-no-literals": {
-      "count": 4
-    }
-  },
   "src/app/(app)/shell/dashboard/teams.tsx": {
     "no-restricted-syntax": {
-      "count": 1
-    },
-    "react/jsx-no-literals": {
-      "count": 3
-    }
-  },
-  "src/app/(app)/shell/header.tsx": {
-    "@next/next/no-img-element": {
       "count": 1
     }
   },
@@ -37,19 +9,9 @@
       "count": 2
     }
   },
-  "src/app/(app)/shell/sidebar-header.tsx": {
-    "@next/next/no-img-element": {
-      "count": 4
-    }
-  },
   "src/app/(app)/shell/sidebar-menu.tsx": {
     "react/jsx-no-literals": {
       "count": 2
-    }
-  },
-  "src/app/(auth)/layout.tsx": {
-    "@next/next/no-img-element": {
-      "count": 1
     }
   },
   "src/features/staff/exit-staff-dialog.tsx": {

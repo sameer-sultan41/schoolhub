@@ -525,6 +525,15 @@ class GuardianViewSet(
         )
         record_audit(self.request, "create", serializer.instance, after=serializer.data)
 
+    def perform_update(self, serializer) -> None:
+        """Save over the row as it is now: the save writes every column, and an invitation
+        made since the row was read has set `user_id`."""
+        guardian = Guardian.objects.select_for_update(no_key=True).filter(pk=serializer.instance.pk)
+        guardian.first()
+        # Read again under the lock: the caller's reach to the row may have changed too.
+        serializer.instance = self.get_object()
+        super().perform_update(serializer)
+
     @extend_schema(
         summary="Invite this guardian to the portal at their email on file, or resend",
         request=None,
@@ -1066,6 +1075,8 @@ class IdCardGenerateViewSet(TenantScopedViewSetMixin, viewsets.GenericViewSet):
         },
     )
     def create(self, request, *args, **kwargs) -> Response:
+        from core.audit.services import record_audit
+
         payload = IdCardGenerateRequestSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
         # Only students the generate key's roles reach. One outside them is dropped,
@@ -1084,6 +1095,12 @@ class IdCardGenerateViewSet(TenantScopedViewSetMixin, viewsets.GenericViewSet):
             actor_id=request.user.pk,
         )
         enqueue_job(job=job, task=generate_id_cards_task)
+        record_audit(
+            request,
+            "generate",
+            job,
+            after={"job_id": str(job.pk), "student_count": len(job.payload["student_ids"])},
+        )
         return ActionResponse.accepted(str(job.pk), message="ID cards queued.")
 
 

@@ -24,7 +24,8 @@ import {
   todayUtc,
 } from "./attendance-register-store";
 
-/** `services.ALERT_STATUSES`: a row that becomes one of these queues a guardian alert. */
+/** `services.ALERT_STATUSES`: a row that becomes one of these queues an alert. Every mocked student
+ * has a guardian who can be reached. */
 const ALERT_STATUSES: readonly AttendanceStatus[] = ["absent", "late"];
 /** `services.CORRECTABLE_FIELDS`. */
 const CORRECTABLE_FIELDS = ["status", "check_in_time", "check_out_time", "remarks"] as const;

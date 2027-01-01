@@ -13,6 +13,7 @@ export * from "./domains/jobs";
 export * from "./domains/dashboard-home";
 export * from "./domains/students";
 export * from "./domains/guardians";
+export * from "./domains/guardian-invitations";
 export * from "./domains/student-relations";
 export * from "./domains/files";
 export * from "./domains/enrollment";
