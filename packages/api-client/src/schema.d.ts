@@ -23863,7 +23863,7 @@ export interface components {
             email_shared: number;
         };
         InvitationSelection: {
-            items: components["schemas"]["SelectedGuardian"][];
+            items: components["schemas"]["SelectionItem"][];
             total: number;
         };
         InvitationStateCounts: {
@@ -32181,6 +32181,13 @@ export interface components {
             /** Format: uuid */
             id: string;
             version: string;
+        };
+        SelectionItem: {
+            /** Format: uuid */
+            id: string;
+            version: string;
+            /** @description The account also opens a child you cannot see. */
+            has_other_children: boolean;
         };
         /**
          * @description The body of `POST /exams/{id}:send-results-back` (§7.1).

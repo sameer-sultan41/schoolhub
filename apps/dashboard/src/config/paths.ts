@@ -32,6 +32,8 @@ export const Paths = {
   STUDENTS: "/students",
   /** The directory searched for one student: it has no per-student route. */
   STUDENT_SEARCH: (name: string) => `/students?search=${encodeURIComponent(name)}`,
+  /** Parents to review and invite to the portal. */
+  STUDENT_INVITATIONS: "/students/invitations",
   STAFF: "/staff",
   SCHOOL: "/school",
   /** The onboarding wizard (`?step=` picks the step). */

@@ -19,6 +19,7 @@ from apps.student_management.portal_invitations.children import (
     INVITE_KEY,
     attach_children,
     reachable_students,
+    with_other_children,
 )
 from apps.student_management.portal_invitations.filters import GuardianInvitationFilterSet
 from apps.student_management.portal_invitations.review import (
@@ -129,10 +130,12 @@ class GuardianInvitationViewSet(TenantScopedViewSetMixin, viewsets.GenericViewSe
                 "Choose a campus, class or section and send them in parts."
             )
         opened = opened_child_ids([guardian.pk for guardian in guardians])
+        others = with_other_children(opened, reachable=reachable_students(request.user))
         items = [
             {
                 "id": str(guardian.pk),
                 "version": review_version(guardian, child_ids=opened.get(guardian.pk, [])),
+                "has_other_children": guardian.pk in others,
             }
             for guardian in guardians
         ]

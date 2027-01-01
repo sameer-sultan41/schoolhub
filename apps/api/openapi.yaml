@@ -48659,7 +48659,7 @@ components:
         items:
           type: array
           items:
-            $ref: '#/components/schemas/SelectedGuardian'
+            $ref: '#/components/schemas/SelectionItem'
         total:
           type: integer
       required:
@@ -66808,6 +66808,22 @@ components:
           type: string
           maxLength: 64
       required:
+      - id
+      - version
+    SelectionItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        version:
+          type: string
+          maxLength: 64
+        has_other_children:
+          type: boolean
+          description: The account also opens a child you cannot see.
+      required:
+      - has_other_children
       - id
       - version
     SendResultsBack:
