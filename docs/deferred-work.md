@@ -946,12 +946,14 @@ either this file or `project-status.md`.
     `assigned`-scoped user now also match rows they marked
     (`StudentAttendance.filter_assigned_to_user`), an `OR` on an unindexed column. Add
     the index (its own migration) if that read shows up slow.
-  - **`:bulk-mark` makes one extra `TenantSettings` read.** The lock window is read twice
-    in one submission (once for the lock, once for the alert boundary). Passing the first
-    read through would save the query; it is not worth a signature change on its own.
-  - **The lock-window-0 alert boundary is pinned only through the default.** The tests reach
-    "today only" through the default window; an explicit `attendance_lock_window_days=0`
-    test would keep that boundary pinned if the default ever changes.
+- **Late registers ([ADR-0081](decisions/0081-late-registers-need-approval.md)) left these out:**
+  - **Staff attendance has the same gap.** `mark_staff_attendance` checks the lock only on a saved row, so
+    HR or the school admin can add a first record for any past day alone. It needs its own decision on who
+    approves.
+  - **Nobody is told that a register is waiting, or was decided.** The approver finds it under Corrections
+    and the sender on the register, as with corrections. Both want the same notice, so add them together.
+  - **Two narrow races remain at the register, as before.** Leave approved, or a row imported, between the
+    checks and the write is not seen by the checks; the unique index then refuses the clashing row.
 - **The attendance dashboard's PR B (the corrections and leave queues) left these out:**
   - **A leave request's `section_name` is the current session's section.** It is the
     student's active enrollment in the current session, not the session the leave dates

@@ -11,7 +11,7 @@
 | [`entities/tenancy.md`](entities/tenancy.md) | Tenancy, identity & platform core | tenants, tenant_settings, plans, subscriptions, feature_flags, tenant_feature_overrides, custom_domains, users, roles, permissions, role_permissions, user_roles, audit_logs, files, webhooks, webhook_deliveries, background_jobs, saved_reports, report_schedules, report_schedule_runs, report_deliveries |
 | [`entities/people.md`](entities/people.md) | Students, guardians & staff | students, guardians, student_guardians, emergency_contacts, student_documents, student_transfers, staff, designations, staff_qualifications, staff_documents |
 | [`entities/academics.md`](entities/academics.md) | Academic structure, enrollment & timetable | campuses, departments, academic_sessions, terms, classes, sections, subjects, houses, student_enrollments, class_subjects, teacher_subject_allocations, student_promotions, rooms, periods, timetable_slots, teacher_substitutions |
-| [`entities/attendance.md`](entities/attendance.md) | Attendance & leave | student_attendance, staff_attendance, attendance_corrections, leave_types, leave_policies, leave_balances, leave_requests, leave_approvals |
+| [`entities/attendance.md`](entities/attendance.md) | Attendance & leave | student_attendance, staff_attendance, attendance_corrections, late_registers, leave_types, leave_policies, leave_balances, leave_requests, leave_approvals |
 | [`entities/examinations.md`](entities/examinations.md) | Examinations & assessment | exams, exam_subjects, exam_schedules, grading_scales, grade_bands, marks, results, report_cards, admit_cards, question_banks, questions |
 | [`entities/finance.md`](entities/finance.md) | Finance & payroll | fee_heads, fee_structures, fee_schedules, fee_invoices, fee_invoice_lines, discounts, scholarships, fines, payments, receipts, refunds, fee_vouchers, voucher_collection_imports, ledger_accounts, ledger_entries, expense_categories, expenses, budgets, salary_structures, salary_components, payroll_runs, payslips |
 | [`entities/admissions.md`](entities/admissions.md) | Admissions & lead management | admission_campaigns, enquiries, leads, applications, application_documents, application_document_uploads, interviews, admission_decisions |
@@ -81,6 +81,7 @@ erDiagram
     staff ||--o{ staff_attendance : "marked in"
     student_attendance ||--o{ attendance_corrections : "corrected by"
     staff_attendance ||--o{ attendance_corrections : "corrected by"
+    sections ||--o{ late_registers : "sent late for"
     leave_types ||--o{ leave_policies : "governed by"
     leave_policies ||--o{ leave_balances : "accrues"
     staff ||--o{ leave_balances : "holds"
