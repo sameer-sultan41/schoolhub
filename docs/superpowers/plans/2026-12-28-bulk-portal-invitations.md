@@ -224,9 +224,17 @@ The key is `students.portal-account.invite` with `scope_read_permission = "stude
 
 **Ways in,** for holders of the invite key: a "Parent invitations" button on `/students`, and a link in the import's result, "Review and invite parents".
 
-- [ ] Jest: `only_sendable_rows_can_be_selected`, `select_all_sends_every_row_with_its_version`, `an_edited_guardian_leaves_the_selection`, `changing_a_filter_clears_the_selection`, `the_same_batch_cannot_be_sent_twice`, `the_result_lists_each_reason`, `a_running_job_is_picked_up_after_a_reload`, `an_old_running_job_can_be_dismissed`, `a_failed_job_hides_the_raw_error`, `the_link_is_hidden_without_the_key`, `fixing_an_email_keeps_the_alternate_phone`, `a_principal_is_told_who_can_fix_a_row`.
-- [ ] Mocked Playwright: filter, select, confirm, result; fix a missing email and invite; Urdu right to left; phone width.
-- [ ] Implement. Flag the Urdu text for a native reader. Read CI.
+- [x] Jest: `only_sendable_rows_can_be_selected`, `select_all_sends_every_row_with_its_version`, `an_edited_guardian_leaves_the_selection`, `changing_a_filter_clears_the_selection`, `the_same_batch_cannot_be_sent_twice`, `the_result_lists_each_reason`, `a_running_job_is_picked_up_after_a_reload`, `an_old_running_job_can_be_dismissed`, `a_failed_job_hides_the_raw_error`, `the_link_is_hidden_without_the_key`, `fixing_an_email_keeps_the_alternate_phone`, `a_principal_is_told_who_can_fix_a_row`.
+- [x] Mocked Playwright: filter, select, confirm, result; fix a missing email and invite; Urdu right to left; phone width.
+- [x] Implement. Flag the Urdu text for a native reader. Read CI.
+
+**Built differently from the text above:**
+- The counts are tabs, and the title is "Parent invitations".
+- `/selection` also returns `has_other_children`, so the confirmation can count people the user has not paged to.
+- "Select all" leaves out a parent who changed since they were ticked, and says so.
+- `not_eligible` rows open the child's record in place, by id. A link would put the child's name in a URL, and the student list hides pupils who have left.
+- After an hour the screen says it can't tell whether the job is still going. The browser does not know that it stopped.
+- `use-job-polling.ts` holds the job-age check that three screens now share, and `use-paged-list.ts` can leave the ticks to its caller.
 
 ### Task C2: Live test and documents
 
@@ -240,7 +248,7 @@ The key is `students.portal-account.invite` with `scope_read_permission = "stude
 5. If the pilot journey's Mailpit change (`test/pilot-journey`, `live-mail.ts`) is in `main` by then, open one emailed link and accept it; else record that gap. Do not copy it here.
 
 - [ ] Write it, dispatch `e2e-live` on the branch, record the run.
-- [ ] Docs: module doc §4, §7, §16, §20; the import section's "Invitations" line; close the `deferred-work.md` entry and add student bulk invitations, SMS and longer links; `project-status.md`; the "Parent views" row of the Phase 2 audit.
+- [x] Docs: module doc §4, §7, §16, §20; the import section's "Invitations" line; close the `deferred-work.md` entry and add student bulk invitations, SMS and longer links; `project-status.md`; the "Parent views" row of the Phase 2 audit.
 
 ## Verification
 

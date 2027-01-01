@@ -57,7 +57,7 @@ DEFAULT_RATES = {
     "billing_event_failure": "30/min",
     "password_reset_email": "5/hour",
     "password_reset_ip": "20/hour",
-    "invitation_ip": "60/hour",
+    "invitation_ip": "600/hour",
     "machine_client": "1200/min",
     "public_file": "120/min",
     "public_preview": "60/min",

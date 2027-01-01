@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import base64
 import uuid
 
 from django.db.models import Prefetch
@@ -21,31 +20,24 @@ from apps.inventory_assets.asset_assignments.services import Handover, assign_as
 from apps.inventory_assets.assets import services
 from apps.inventory_assets.assets.disposal import dispose_asset, recover_asset
 from apps.inventory_assets.assets.filters import AssetFilterSet
-from apps.inventory_assets.assets.import_assets import (
-    IMPORT_JOB,
-    IMPORT_KEY,
-    MAX_IMPORT_BYTES,
-    MAX_IMPORT_ROWS,
-)
+from apps.inventory_assets.assets.import_assets import IMPORT_JOB, IMPORT_KEY
 from apps.inventory_assets.assets.labels import LABELS_JOB, UPDATE_KEY
 from apps.inventory_assets.assets.serializers import (
     AssetDisposeSerializer,
-    AssetImportSerializer,
     AssetLabelsSerializer,
     AssetRecoverSerializer,
     AssetSerializer,
 )
 from apps.inventory_assets.job_files import finished_job_file
 from apps.inventory_assets.models import Asset, AssetAssignment, AssignmentStatus
+from apps.inventory_assets.spreadsheet_imports import ImportFileSerializer, queue_import
 from apps.inventory_assets.tasks import import_assets_task, print_labels_task
 from apps.inventory_assets.views import FEATURE, STAFF_PERMISSIONS
-from core.api.exceptions import DomainRuleViolation
 from core.api.pagination import PageNumberPagination
 from core.api.viewsets import ActionResponse, TenantScopedViewSetMixin
 from core.audit.services import record_audit
 from core.files.serializers import AttachmentDownloadSerializer
 from core.files.services import get_download_url, servable_file
-from core.imports.tabular import count_rows
 from core.jobs.services import create_job, enqueue_job
 
 CREATE_KEY = "inventory.asset.create"
@@ -235,7 +227,7 @@ class AssetViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
 
     @extend_schema(
         summary="Import assets from a CSV or .xlsx file",
-        request=AssetImportSerializer,
+        request=ImportFileSerializer,
         responses={
             202: JOB_QUEUED,
             422: OpenApiResponse(description="The file is too large or has too many rows."),
@@ -243,30 +235,7 @@ class AssetViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
     )
     def import_assets(self, request: Request) -> Response:
         """`POST /assets:import` — the job's result lists the rows that were refused."""
-        serializer = AssetImportSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-        upload = serializer.validated_data["file"]
-        if upload.size > MAX_IMPORT_BYTES:
-            raise DomainRuleViolation(
-                {"file": f"Import file exceeds the {MAX_IMPORT_BYTES}-byte limit."}
-            )
-        content = upload.read()
-        if count_rows(filename=upload.name, data=content) > MAX_IMPORT_ROWS:
-            raise DomainRuleViolation(
-                {"file": f"Import at most {MAX_IMPORT_ROWS} assets at a time; split the file."}
-            )
-        job = create_job(
-            tenant_id=request.tenant.pk,
-            job_type=IMPORT_JOB,
-            payload={
-                "filename": upload.name,
-                "content_base64": base64.b64encode(content).decode(),
-            },
-            actor_id=request.user.pk,
-        )
-        enqueue_job(job=job, task=import_assets_task)
-        record_audit(request, "import", job, after={"job_id": str(job.pk), "filename": upload.name})
-        return ActionResponse.accepted(str(job.pk), message="Import queued.")
+        return queue_import(request, job_type=IMPORT_JOB, task=import_assets_task)
 
     @extend_schema(
         summary="Print QR labels for up to 500 assets",

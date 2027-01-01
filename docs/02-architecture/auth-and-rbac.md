@@ -68,8 +68,8 @@ erDiagram
 1. **Module-level:** is the module enabled for the tenant (plan/feature flag) — checked before any permission.
 2. **Feature-level (endpoint):** does the user hold the endpoint's permission key.
 3. **Record-level (scope):** optional constraint attached to a `user_role`, evaluated as queryset filters:
-   - `own` — only records the user owns (student → self, guardian → own children, driver → own route);
-   - `assigned` — teacher → assigned classes/sections/subjects;
+   - `own` — only records the user owns (student → self, guardian → own children);
+   - `assigned` — teacher → assigned classes/sections/subjects; driver or attendant → the routes they run, with their riders and vehicle;
    - `campus:<id>` — staff restricted to one campus;
    - `all` — whole tenant (default for admin-type roles).
 

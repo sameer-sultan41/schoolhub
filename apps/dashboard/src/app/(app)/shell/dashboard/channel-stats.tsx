@@ -1,10 +1,12 @@
 "use client";
 
 import { Building2, GraduationCap, IdCard, Users, type LucideIcon } from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
 
 import { Card, CardContent, Skeleton } from "@schoolhub/ui";
 
 import { QueryErrorMessage } from "@/app/(app)/shell/dashboard/query-error-message";
+import { formatCount } from "@/app/(app)/shell/dashboard/format-count";
 import { useDashboardOverview } from "@/hooks/use-dashboard-overview";
 
 /**
@@ -18,11 +20,9 @@ interface SnapshotItem {
   desc: string;
 }
 
-function formatValue(value: number | null): string {
-  return value === null ? "—" : value.toLocaleString();
-}
-
 export function ChannelStats() {
+  const t = useTranslations("dashboard.shape");
+  const locale = useLocale();
   const { overview, canViewStudents } = useDashboardOverview();
   const { data, isPending, isError, error } = overview;
 
@@ -53,10 +53,12 @@ export function ChannelStats() {
   }
 
   const items: SnapshotItem[] = [
-    ...(canViewStudents ? [{ icon: Users, value: data.students, desc: "Enrolled students" }] : []),
-    { icon: IdCard, value: data.staff, desc: "Staff members" },
-    { icon: GraduationCap, value: data.classes, desc: "Classes" },
-    { icon: Building2, value: data.campuses, desc: "Campuses" },
+    ...(canViewStudents
+      ? [{ icon: Users, value: data.students, desc: t("enrolledStudents") }]
+      : []),
+    { icon: IdCard, value: data.staff, desc: t("staffMembers") },
+    { icon: GraduationCap, value: data.classes, desc: t("classes") },
+    { icon: Building2, value: data.campuses, desc: t("campuses") },
   ];
 
   return (
@@ -66,7 +68,9 @@ export function ChannelStats() {
           <CardContent className="flex h-full flex-col justify-between gap-6 p-5">
             <item.icon className="size-7 text-muted-foreground" aria-hidden="true" />
             <div className="flex flex-col gap-1">
-              <span className="text-mono text-3xl font-semibold">{formatValue(item.value)}</span>
+              <span className="text-mono text-3xl font-semibold">
+                {formatCount(locale, item.value)}
+              </span>
               <span className="text-sm font-normal text-muted-foreground">{item.desc}</span>
             </div>
           </CardContent>

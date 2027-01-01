@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from unittest import mock
 
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
@@ -12,6 +13,7 @@ from apps.school_organization.tests.factories import AcademicSessionFactory
 from apps.student_management.models import EnrollmentStatus, StudentEnrollment, StudentStatus
 from apps.student_management.tests.factories import StudentFactory
 from apps.student_management.tests.portal_helpers import linked_guardian, portal_account
+from apps.transport.assignments import services
 from apps.transport.assignments.exit import end_on_exit
 from apps.transport.assignments.riders import riding_on, route_rider_counts
 from apps.transport.models import AssignmentStatus, RouteStatus, StudentTransportAssignment
@@ -35,7 +37,7 @@ from apps.transport.tests.factories import (
     enable_feature,
     grant,
 )
-from apps.transport.tests.route_base import ROUTES, locked_tables
+from apps.transport.tests.route_base import ROUTES, UPDATE, locked_tables
 from apps.transport.tests.route_base import VIEW as ROUTE_VIEW
 from core.audit.models import AuditLog
 from core.rbac.models import RecordScope
@@ -426,6 +428,61 @@ class ReadTests(AssignmentTestCase):
 
         self.assertEqual(self.listed(RIDES), [str(ride.pk)])
 
+    def test_a_driver_reads_only_who_rides_today_and_no_decision_note(self) -> None:
+        line = self.route(driver=self.driver(user=self.sign_in(VIEW)))
+        yesterday, tomorrow = self.today - DAY, self.today + DAY
+        decided = {"decision_note": "Aid case", "created_by": self.user.pk}
+        riding = self.ride(route=line, **decided)
+        last_day = self.ride(route=line, status=AssignmentStatus.ENDED, end_date=self.today)
+        hidden = [
+            self.ride(route=line, status=AssignmentStatus.ENDED, end_date=yesterday),
+            self.ride(route=line, status=AssignmentStatus.PENDING),
+            self.ride(route=line, status=AssignmentStatus.REJECTED),
+            self.ride(route=line, start_date=tomorrow),
+        ]
+
+        self.assertCountEqual(self.listed(RIDES), [str(riding.pk), str(last_day.pk)])
+        for ride in hidden:
+            self.assertEqual(self.client.get(f"{RIDES}/{ride.pk}").status_code, 404)
+        body = self.client.get(f"{RIDES}/{riding.pk}").json()["data"]
+        self.assertEqual((body["decision_note"], body["created_by"]), ("", None))
+
+    def test_who_manages_or_decides_rides_reads_the_decision_note(self) -> None:
+        self.ride(status=AssignmentStatus.REJECTED, decision_note="Full", created_by=self.user.pk)
+
+        for key in (UPDATE, ASSIGN, APPROVE):
+            with self.subTest(key=key):
+                self.sign_in(VIEW, key)
+                (body,) = self.client.get(RIDES).json()["data"]
+                self.assertEqual(
+                    (body["decision_note"], body["created_by"]), ("Full", str(self.user.pk))
+                )
+
+    def test_managing_one_campus_does_not_show_a_note_on_ones_own_run_elsewhere(self) -> None:
+        with tenant_context(self.tenant.id):
+            far = CampusFactory(tenant=self.tenant)
+        user = self.sign_in(VIEW)
+        grant(user, ASSIGN, scope=RecordScope.CAMPUS, scope_ref=self.campus.pk)
+        managed = self.ride(route=self.route(campus=self.campus), decision_note="Mine")
+        driven = self.route(campus=far, driver=self.driver(user=user))
+        own_run = self.ride(self.student(campus=far), driven, decision_note="Theirs")
+
+        rows = self.client.get(RIDES).json()["data"]
+
+        notes = {row["id"]: row["decision_note"] for row in rows}
+        self.assertEqual(notes, {str(managed.pk): "Mine", str(own_run.pk): ""})
+
+    def test_the_assigned_scope_is_the_riders_of_the_routes_one_runs(self) -> None:
+        user = self.sign_in(ROUTE_VIEW, VIEW, scope=RecordScope.ASSIGNED)
+        ride = self.ride(route=self.route(driver=self.driver(user=user)))
+        other = self.ride()
+
+        self.assertEqual(self.listed(RIDES), [str(ride.pk)])
+        self.assertEqual(self.client.get(f"{RIDES}/{other.pk}").status_code, 404)
+        manifest = self.client.get(f"{ROUTES}/{ride.route_id}/manifest", {"shift": "morning"})
+        self.assertEqual(manifest.status_code, 200, manifest.content)
+        self.assertEqual(len(manifest.json()["data"]["riders"]), 1)
+
     def test_a_family_sees_only_its_own_rides(self) -> None:
         child, other = self.student(), self.student()
         ride = self.ride(child, decision_note="Aid case", created_by=self.user.pk)
@@ -489,7 +546,7 @@ class LockOrderTests(AssignmentTestCase):
 
             self.assertEqual(
                 self.locks(lambda ride=ride: self.act(ride, "approve")),
-                [STUDENTS, ROUTES_TABLE, ROUTES_TABLE, RIDES_TABLE],
+                [STUDENTS, STUDENTS, ROUTES_TABLE, ROUTES_TABLE, RIDES_TABLE],
             )
             self.assert_routes_locked_by_id(self.line, old.route)
 
@@ -540,7 +597,8 @@ class LockOrderTests(AssignmentTestCase):
         )
 
     def test_changing_a_ride(self) -> None:
-        expected = [STUDENTS, ROUTES_TABLE, RIDES_TABLE]
+        # The student twice: the view reads the audit's `before` under that lock.
+        expected = [STUDENTS, STUDENTS, ROUTES_TABLE, RIDES_TABLE]
         ride = self.ride()
         asked = [self.ride(status=AssignmentStatus.PENDING) for _ in range(2)]
 
@@ -571,6 +629,37 @@ class LockOrderTests(AssignmentTestCase):
                 self.assertIn(
                     f"pg_advisory_xact_lock({AdvisoryLockNamespace.STUDENT_CHARGES:d},", locks[0]
                 )
+
+
+class AuditTests(AssignmentTestCase):
+    def test_before_is_the_ride_as_it_was_when_locked(self) -> None:
+        """Another request changed it after this one loaded it."""
+        self.allow(*MANAGER_KEYS, APPROVE)
+        moved = self.today - 7 * DAY
+        lock = services.lock_rides_of
+        pending = {"status": AssignmentStatus.PENDING}
+        for action, fields, send in (
+            ("end", {}, lambda ride: self.end(ride, self.today)),
+            ("approve", pending, lambda ride: self.act(ride, "approve")),
+            ("reject", pending, lambda ride: self.act(ride, "reject")),
+            ("delete", {}, lambda ride: self.client.delete(f"{RIDES}/{ride.pk}")),
+        ):
+            ride = self.ride(**fields)
+
+            def after_another(*args, ride=ride, **kwargs) -> None:
+                StudentTransportAssignment.objects.filter(pk=ride.pk).update(start_date=moved)
+                lock(*args, **kwargs)
+
+            with (
+                self.subTest(action),
+                mock.patch.object(services, "lock_rides_of", side_effect=after_another),
+            ):
+                response = send(ride)
+
+                self.assertIn(response.status_code, (200, 204), response.content)
+                with tenant_context(self.tenant.id):
+                    entry = AuditLog.objects.get(action=action, resource_id=ride.pk)
+                self.assertEqual(entry.before["start_date"], moved.isoformat())
 
 
 class CrossTenantTests(AssignmentTestCase):

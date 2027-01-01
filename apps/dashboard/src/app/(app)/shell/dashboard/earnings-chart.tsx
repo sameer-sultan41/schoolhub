@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import dynamic from "next/dynamic";
 import type { ApexOptions } from "apexcharts";
 import { useQuery } from "@tanstack/react-query";
+import { useTranslations } from "next-intl";
 
 import { Card, CardContent, CardHeader, CardTitle, Skeleton } from "@schoolhub/ui";
 
@@ -28,6 +29,7 @@ const MAX_TEACHERS_SHOWN = 10;
  * charts a real server-side aggregate as a bar per teacher instead of a time series.
  */
 export function EarningsChart() {
+  const t = useTranslations("dashboard.teacherLoad");
   const sessions = useQuery({
     queryKey: queryKeys.list("school-organization", "academic-sessions"),
     queryFn: () => Services.schoolOrganization.fetchAcademicSessions(),
@@ -64,7 +66,7 @@ export function EarningsChart() {
   const queryError = sessions.error ?? load.error;
 
   const options: ApexOptions = {
-    series: [{ name: "Weekly periods", data: rows.map((row) => row.weekly_periods) }],
+    series: [{ name: t("seriesLabel"), data: rows.map((row) => row.weekly_periods) }],
     chart: { height: 250, type: "bar", toolbar: { show: false } },
     dataLabels: { enabled: false },
     legend: { show: false },
@@ -94,7 +96,7 @@ export function EarningsChart() {
   return (
     <Card className="h-full">
       <CardHeader>
-        <CardTitle>Teacher Load</CardTitle>
+        <CardTitle>{t("title")}</CardTitle>
       </CardHeader>
       <CardContent className="flex grow flex-col items-stretch justify-end px-3 py-1">
         {isError ? (
@@ -111,7 +113,7 @@ export function EarningsChart() {
           />
         ) : (
           <div className="flex h-[250px] items-center justify-center text-sm text-muted-foreground">
-            No teaching load recorded for the current session.
+            {t("emptyTitle")}
           </div>
         )}
       </CardContent>

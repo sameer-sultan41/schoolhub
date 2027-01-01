@@ -35,7 +35,7 @@
       "preset": {
         "label": "Colours",
         "tenant": "School colours",
-        "metronic": "Metronic"
+        "metronic": "Standard colours"
       },
       "sidebarVariant": {
         "label": "Sidebar",
@@ -106,8 +106,8 @@
       "forgotPassword": "Forgot your password?",
       "genericError": "We could not sign you in. Check your details and try again.",
       "pauseHint": "After several wrong tries, sign-in pauses for up to 15 minutes. Wait, or reset your password.",
-      "brandTitle": "Secure Dashboard Access",
-      "brandDescription": "A robust authentication gateway ensuring secure, efficient access to the SchoolHub dashboard."
+      "brandTitle": "Welcome to SchoolHub",
+      "brandDescription": "One place for your school: attendance, exams, results and fees."
     },
     "session": {
       "expiredTitle": "Your session expired",
@@ -234,6 +234,8 @@
   "dashboard": {
     "title": "Dashboard",
     "welcome": "Welcome back, {name}",
+    "welcomeUnnamed": "Welcome back",
+    "welcomeNote": "Here's what's happening across your school today.",
     "summary": "Today at a glance",
     "empty": "Nothing to show yet.",
     "nowBand": {
@@ -248,12 +250,13 @@
       "viewTimetable": "Open my timetable"
     },
     "teacherLoad": {
-      "title": "Teaching load this week",
+      "title": "Teacher Load",
       "description": "Weekly periods per teacher, heaviest first.",
+      "seriesLabel": "Weekly periods",
       "periodsLabel": "{count, plural, one {period} other {periods}}",
       "overNorm": "Over norm",
       "remainder": "{count, plural, one {# more teacher not shown.} other {# more teachers not shown.}}",
-      "emptyTitle": "No teaching load yet",
+      "emptyTitle": "No teaching load recorded for the current session.",
       "emptyDescription": "Allocate teachers to sections and subjects, and each teacher's weekly load appears here.",
       "noSessionTitle": "No current academic session",
       "noSessionDescription": "Teaching load is counted per session. Activate an academic session to see it here."
@@ -270,6 +273,9 @@
     },
     "shape": {
       "title": "Your school at a glance",
+      "referenceOverview": "Reference Overview",
+      "enrolledStudents": "Enrolled students",
+      "staffMembers": "Staff members",
       "classes": "Classes",
       "sections": "Sections",
       "subjects": "Subjects",
@@ -301,6 +307,24 @@
       "importStudents": "Import students",
       "buildTimetable": "Build timetable",
       "reviewPromotions": "Review promotions"
+    },
+    "nextClass": {
+      "noneTitle": "No more classes today",
+      "noneDescription": "Nothing left on your timetable for today."
+    },
+    "staffTable": {
+      "title": "Staff",
+      "lastModified": "Last Modified",
+      "teaching": "Teaching staff",
+      "nonTeaching": "Non-teaching staff",
+      "selectAll": "Select all staff",
+      "selectRow": "Select {name}",
+      "viewAll": "View all",
+      "search": "Search staff",
+      "searchPlaceholder": "Search Staff...",
+      "clearSearch": "Clear search",
+      "emptyTitle": "No staff found",
+      "emptyDescription": "Try a different search."
     }
   },
   "school": {
@@ -1056,6 +1080,7 @@
       "generating": "Generating — {progress}%",
       "checkStatus": "Check ID-card status",
       "success": "ID cards ready ({count})",
+      "successWithoutPhotos": "ID cards ready ({count}). Photos that could not be read: {photos}. Those cards have a placeholder.",
       "startFailed": "ID-card generation could not be started.",
       "downloadFailed": "The ID-card PDF could not be downloaded.",
       "timedOut": "ID cards are taking longer than expected — check again shortly.",
@@ -1090,6 +1115,129 @@
         "already_active": "This person already has an active account.",
         "portal_disabled": "The parent portal isn't enabled for your school.",
         "not_eligible": "This person can't be given portal access right now."
+      }
+    },
+    "invitations": {
+      "title": "Parent invitations",
+      "description": "Check each parent's email and children, then invite them to the portal.",
+      "open": "Parent invitations",
+      "openAfterImport": "Review and invite parents",
+      "backToStudents": "Back to students",
+      "withCount": "{label} ({count, number})",
+      "moreStates": "More",
+      "statesLabel": "Parents by status",
+      "states": {
+        "ready": "Ready to invite",
+        "resend": "To send again",
+        "problem": "Needs a fix",
+        "invited": "Invited",
+        "active": "Active",
+        "inactive": "Access ended"
+      },
+      "stateHints": {
+        "ready": "Invite parents before you publish results, so they receive the notice.",
+        "resend": "Their last invitation expired or did not arrive.",
+        "problem": "These parents can't be invited until the problem is fixed.",
+        "invited": "Their invitation has been sent and still works.",
+        "active": "These parents already use the portal.",
+        "inactive": "Their access was ended. Invite them again one at a time, from the student's page."
+      },
+      "problems": {
+        "no_email": "No email",
+        "not_eligible": "No child to show",
+        "email_in_use": "Email in use",
+        "email_shared": "Email shared"
+      },
+      "fixes": {
+        "no_email": "Add an email address.",
+        "not_eligible": "No enrolled child of theirs has portal access. Check the child's status and guardian link.",
+        "email_in_use": "Another account uses this email. Enter a different one.",
+        "email_shared": "Another parent has the same email. Each parent needs their own."
+      },
+      "askAdmin": "Ask a school admin to fix this.",
+      "edit": "Edit",
+      "editGuardian": "Edit {name}",
+      "openStudent": "Open student",
+      "openChild": "Open {name}",
+      "columns": {
+        "guardian": "Parent or guardian",
+        "email": "Email",
+        "phone": "Phone",
+        "children": "Children",
+        "status": "Status"
+      },
+      "children": {
+        "none": "No children linked",
+        "placement": "{class} {section}",
+        "notEnrolled": "Not enrolled",
+        "accessOff": "(portal access off)",
+        "unseen": "And a child you can't see"
+      },
+      "list": {
+        "caption": "Parents and guardians to invite to the portal",
+        "loadError": "Couldn't load the parents.",
+        "selectPage": "Select every parent on this page",
+        "selectRow": "Select {name}",
+        "noEmail": "No email",
+        "emptyTitle": "No parents here",
+        "emptyDescription": "No parent matches this status and these filters."
+      },
+      "filters": {
+        "search": "Search parents",
+        "searchPlaceholder": "Search by name, phone or email",
+        "clearSearch": "Clear search",
+        "problem": "Problem",
+        "allProblems": "All problems",
+        "campus": "Campus",
+        "allCampuses": "All campuses",
+        "class": "Class",
+        "allClasses": "All classes",
+        "section": "Section",
+        "allSections": "All sections"
+      },
+      "selection": {
+        "count": "{count, number} selected",
+        "selectAll": "Select all {count, number}",
+        "clear": "Clear selection",
+        "invite": "{count, plural, one {Invite # parent} other {Invite # parents}}",
+        "tooMany": "At most {max, number} parents can be invited at once. Choose a class or campus to select them all.",
+        "busy": "Wait until the current invitations are sent.",
+        "failed": "Couldn't select everyone.",
+        "changed": "{count, plural, one {# parent changed after you ticked them and was left out. Check them again.} other {# parents changed after you ticked them and were left out. Check them again.}}"
+      },
+      "confirm": {
+        "title": "{count, plural, one {Invite # parent to the portal?} other {Invite # parents to the portal?}}",
+        "description": "Each parent will be able to see their children's records. Check the email addresses first.",
+        "send": "{count, plural, one {Send # invitation} other {Send # invitations}}",
+        "unseenChildren": "{count, plural, one {# of them will also see a child whose record you can't open.} other {# of them will also see a child whose record you can't open.}}",
+        "failed": "Couldn't send the invitations."
+      },
+      "job": {
+        "label": "Sending invitations",
+        "status": {
+          "running": "Sending invitations",
+          "unread": "Couldn't check the progress. The invitations may still be going out.",
+          "failed": "The sending stopped before it finished.",
+          "lost": "We can't tell whether the sending is still going. The lists below show who has been invited."
+        },
+        "running": "{progress, number}% done. You can leave this page. The sending goes on.",
+        "progressLabel": "Invitations sent",
+        "invited": "{count, plural, one {# parent invited} other {# parents invited}}",
+        "notAttempted": "{count, plural, one {# parent was not reached. Select them and send again.} other {# parents were not reached. Select them and send again.}}",
+        "reasonsLabel": "Not invited",
+        "reasons": {
+          "no_email": "{count, number} without an email",
+          "not_eligible": "{count, number} with no child to show",
+          "email_in_use": "{count, number} whose email belongs to another account",
+          "email_shared": "{count, number} who share an email with another parent",
+          "changed": "{count, number} whose details changed after you checked them. Check them again.",
+          "already_invited": "{count, number} already invited",
+          "already_active": "{count, number} already using the portal",
+          "inactive": "{count, number} whose access was ended",
+          "not_found": "{count, number} no longer on your list",
+          "not_delivered": "{count, number} whose email could not be sent. They are under To send again.",
+          "failed": "{count, number} failed unexpectedly. Try them again."
+        }
       }
     }
   },
@@ -7661,6 +7809,29 @@
         "quantityInvalid": "Enter a quantity of 0 or more, with up to 2 decimals.",
         "costWithoutQuantity": "Enter the opening quantity this cost is for."
       },
+      "openingCost": {
+        "action": "Correct opening cost",
+        "title": "Correct the opening cost of {name}",
+        "description": "Use this when the cost entered with the opening stock was wrong. The quantity stays the same, and the ledger shows the correction. It is no longer possible once other stock has moved.",
+        "done": "Opening cost corrected."
+      },
+      "import": {
+        "open": "Import",
+        "title": "Import stock items",
+        "description": "Add stock items from a CSV or Excel file of up to {max} rows. Each row becomes one item on its campus, with its opening stock.",
+        "partialNote": "The imported rows are saved. Correct the rows below and import only those.",
+        "columns": {
+          "name": "The item's name.",
+          "unit": "What it is counted in, like piece, box or ream.",
+          "campus_code": "The campus's code.",
+          "sku": "The item's code. No two items of one campus can have the same.",
+          "category": "An asset category's name, or Parent / Child when two share it.",
+          "storage_location": "Where it is kept.",
+          "reorder_level": "The item is marked as low at or below this quantity. Blank means 0.",
+          "opening_quantity": "What is in store now. Blank means none.",
+          "opening_unit_cost": "What one unit cost, without a currency sign. Only with an opening quantity."
+        }
+      },
       "facts": {
         "balance": "Balance",
         "title": "Details"
@@ -12024,8 +12195,8 @@
     "edit": "Edit",
     "import": "Import",
     "clearFilters": "Clear filters",
-    "sortAscending": "Sort by {column}, A to Z",
-    "sortDescending": "Sort by {column}, Z to A",
+    "sortAscending": "Sort {column} ascending",
+    "sortDescending": "Sort {column} descending",
     "rowsPerPage": "Rows per page",
     "pageOf": "Page {page} of {pages}",
     "totalRows": "{count} in total",
@@ -13162,6 +13333,10 @@
       "driver_license_expired": "Driver's licence expired",
       "driver_on_leave": "Driver on leave",
       "driver_unavailable": "Driver unavailable"
+    },
+    "routeWarning": {
+      "vehicle_insurance_expired": "Vehicle insurance expired",
+      "vehicle_fitness_expired": "Vehicle fitness certificate expired"
     },
     "stopWarning": {
       "pickup_out_of_order": "Pickup time is earlier than the stop before",
