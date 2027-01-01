@@ -1,6 +1,6 @@
 import type { ApiSchemas } from "@schoolhub/api-client";
-import type { AuthenticatedUser, PermissionKey } from "@schoolhub/types";
-import { uuid } from "@/data/factories";
+import type { PermissionKey } from "@schoolhub/types";
+import { uuid, type MockUser } from "@/data/factories";
 import type { FileDownloadStub, JobsOptions, JobStub } from "./jobs";
 
 /**
@@ -58,6 +58,7 @@ export function buildMessage(threadId: string, overrides: Partial<MessageRow> = 
     id: uuid(),
     thread_id: threadId,
     sender_id: uuid(),
+    sender_name: null,
     body: "Hello",
     attachments: null,
     is_internal_note: false,
@@ -75,7 +76,7 @@ export interface BroadcastSend {
 
 export interface CommunicationOptions {
   /** The signed-in caller: their permission keys decide what the server allows. */
-  user: AuthenticatedUser;
+  user: MockUser;
   threads?: ThreadRecord[];
   /** Each thread's messages, oldest first, by thread id. */
   messages?: Record<string, MessageRow[]>;
@@ -90,7 +91,7 @@ export interface CommunicationOptions {
 }
 
 export class CommunicationStore {
-  readonly user: AuthenticatedUser;
+  readonly user: MockUser;
   readonly threads: ThreadRecord[];
   readonly messages: Record<string, MessageRow[]>;
   recipientCount: number;
@@ -166,6 +167,7 @@ export class CommunicationStore {
     const sentAt = new Date().toISOString();
     const message = buildMessage(thread.id, {
       sender_id: this.user.id,
+      sender_name: this.user.full_name,
       body,
       is_internal_note: isInternalNote,
       read_by: { [this.user.id]: sentAt },

@@ -1,16 +1,18 @@
 import { ApiError } from "@schoolhub/api-client";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 
-import { todayIsoDate } from "@/lib/helpers";
+import { todayInZone } from "@/lib/school-day";
 import {
   attendancePage,
   SECTION_ID,
 } from "@/services/modules/student-attendance/__tests__/student-attendance-fixtures";
 import { shiftIsoDate } from "@/services/modules/student-attendance/student-attendance-helper";
 import { amna, CLASS_ID } from "@/test-fixtures/attendance-records";
+import { atTwoInTheMorningInKarachi, SCHOOL_TODAY } from "@/test-fixtures/school-clock";
 import { setUrl } from "@/test-utils";
 
 import {
+  asUser,
   fetchPage,
   lastQuery,
   pick,
@@ -40,6 +42,25 @@ const OTHER_CLASS_SECTION_ID = "11111111-aaaa-4bbb-8ccc-0000000000ff";
 describe("RecordsTable", () => {
   beforeEach(stubRecordsServices);
 
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it("ends its default range on the school's today, not UTC's or the browser's", async () => {
+    atTwoInTheMorningInKarachi();
+    asUser("school.settings.view");
+    await renderRecords();
+
+    await screen.findByText("Amna Raza");
+    expect(fetchPage).toHaveBeenCalledTimes(1);
+    expect(lastQuery()).toEqual(
+      expect.objectContaining({
+        dateFrom: shiftIsoDate(SCHOOL_TODAY, -6),
+        dateTo: SCHOOL_TODAY,
+      }),
+    );
+  });
+
   it("opens on the last 7 days, newest first, one cursor page at a time", async () => {
     await renderRecords();
 
@@ -48,15 +69,17 @@ describe("RecordsTable", () => {
       cursor: undefined,
       pageSize: 25,
       ordering: "-attendance_date",
-      dateFrom: shiftIsoDate(todayIsoDate(), -6),
-      dateTo: todayIsoDate(),
+      dateFrom: shiftIsoDate(todayInZone(undefined), -6),
+      dateTo: todayInZone(undefined),
       classId: undefined,
       sectionId: undefined,
       status: undefined,
       isLocked: undefined,
     });
-    expect(screen.getByLabelText("From date")).toHaveValue(shiftIsoDate(todayIsoDate(), -6));
-    expect(screen.getByLabelText("To date")).toHaveValue(todayIsoDate());
+    expect(screen.getByLabelText("From date")).toHaveValue(
+      shiftIsoDate(todayInZone(undefined), -6),
+    );
+    expect(screen.getByLabelText("To date")).toHaveValue(todayInZone(undefined));
   });
 
   it("shows each record's columns, a daily row and a locked period row", async () => {
@@ -124,8 +147,8 @@ describe("RecordsTable", () => {
     await screen.findByText("Amna Raza");
     expect(lastQuery()).toEqual(
       expect.objectContaining({
-        dateFrom: shiftIsoDate(todayIsoDate(), -6),
-        dateTo: todayIsoDate(),
+        dateFrom: shiftIsoDate(todayInZone(undefined), -6),
+        dateTo: todayInZone(undefined),
       }),
     );
   });

@@ -14,6 +14,30 @@ either this file or `project-status.md`.
   - **The API lets someone delete or exit their own staff record.** The dashboard hides Delete there; Exit is still offered. A refusal belongs in `lock_staff_for_delete` and `exit_staff`, for the caller's own `user_id`.
   - **An open transfer request outlives its deleted student.** It stays in the transfer list and can be approved, but completing it answers 404. Reject it when the student is deleted.
   - **Students deleted before this change keep a live enrollment.** It still holds the seat and the roll number. No school was live then, so there is no data migration; add one if such rows turn up.
+- **"Today" is still the UTC date in several modules** (lesson L158). Attendance and hr-leave use the
+  school's date, `Tenant.local_date()`. In these places the two differ for some hours of every day, up to
+  05:00 in Karachi. In the dashboard, replace `todayIsoDate()` with `todayInZone(timeZone)` from
+  `useSchoolTimeZone()`, and wait for the zone as attendance's `SchoolTimeZoneGate` does.
+  - **The server is ready, switch the screen.** The API uses the school's date here, or takes the date it is
+    given (the enrolment and leave policy forms); these screens still work from the UTC one. Paths are under `apps/dashboard/src/features/`.
+    - Transport: `transport/assignments/` (the riders list, the ride form's first day, End ride's last day,
+      the late-approval message), `transport/shared/expiry-date.tsx`, the due filters in
+      `transport/drivers/drivers-table.tsx`, `transport/vehicles/vehicles-table.tsx` and
+      `transport/maintenance/maintenance-table.tsx`, the start and complete maintenance dialogs, and
+      `transport/reports/use-transport-report-form.ts`.
+    - HR: `hr/my-leave/balance-cards.tsx`, `hr/lop/lop-screen.tsx`, `hr/reports/use-hr-report-form.ts` and
+      `hr/config/leave-policies/leave-policy-form-dialog.tsx`.
+    - Admissions: `admissions/decisions/enroll-form.tsx`.
+    - Communication: `communication/notices/notice-form-schema.ts`.
+  - **Server first.** The API compares with `timezone.localdate()`, so a screen switched before it would
+    send a date the server reads as the future. Paths are under `apps/api/`.
+    - Teacher allocations: `succession.py`, `dates.py` and `services.py` in
+      `apps/academics/teacher_allocations/`; then the screens in `academics/allocations/`.
+    - Fees: `tasks.py`, `services.py` and `reports.py` in `apps/fees_finance/` (posted entries are covered
+      under "Fees dashboard"); then `services/modules/student-charges/student-charges-helper.ts`.
+    - Timetable: `periods/services.py`, `substitutions/services.py` and `rooms/services.py` in
+      `apps/timetable/`; then `timetable/substitutions/substitutions-table.tsx`.
+    - Exports: the "Generated" date in `core/exports/tabular.py`.
 - **Student `:enroll` does not check the caller's scope again after its lock** (`StudentViewSet.enroll` in `student_management/views.py`; lesson L203). `enroll_student` locks the student, but the view does not read the row through `get_object()` again, and it checks the capacity-override key on the row loaded before the lock. A student moved to another campus during the wait is still enrolled by a user who can no longer reach them.
 - **A withdrawal or transfer accepts any `effective_date`.** `withdraw_student` and `complete_transfer`
   (`student_management/services.py`) store it as the enrollment's `end_date` unchecked, so a mistyped year is
@@ -1859,9 +1883,6 @@ period_id)` — a cell in a weekly grid whose times come from the period it
     portal composer and new-conversation form have the upload control since parent-portal PR B
     (`allowAttachments`, the shared `AttachmentUploader`). The staff composer is the same
     component with the prop on: a dashboard follow-up that needs no backend change.
-  - **Messages carry `sender_id` only**, no sender name, so the dashboard's bubbles say "You" or
-    "Participant". A name field on `MessageSerializer` (as `UserNamesModelSerializer` gives
-    attendance) is what would let the thread show who wrote what.
   - **Replies and `:mark-read` are not audited.** A message is itself an immutable, attributed
     record, and a receipt is the caller's own state; thread create, close and reopen, oversight
     reads and broadcasts are audited.
@@ -1994,11 +2015,6 @@ period_id)` — a cell in a weekly grid whose times come from the period it
     notice the reader received, including one whose `valid_until` has passed: it is their received history, and
     the spec is silent. Hiding expired notices (a `valid_until__gte=today` default in
     `notices/services/received.py`) is deferred.
-  - **Attendance's "today" is UTC; the summary's is the tenant's.** Attendance marks and locks
-    with `timezone.localdate()` (`TIME_ZONE = "UTC"`, and nothing activates a tenant zone),
-    while the dashboard summary's "today" and "current month" use `Tenant.local_date()`. Near
-    midnight in a zone away from UTC the two disagree by a day. The fix is attendance itself
-    using `Tenant.local_date()`.
   - **The "all staff" role tuple is duplicated nine times.** An identical `ALL_STAFF` tuple
     (17 staff slugs) is declared in `core/files/permissions.py`, `core/jobs/permissions.py` and
     the `permissions.py` of `attendance`, `academics`, `examinations`, `student_management`,
@@ -3033,6 +3049,7 @@ What the module leaves out. The first items were decided in the plan (`docs/supe
   Fix for both: store when the source last settled each student's month, and say what cancelling that run's invoice does to it. Revisit if a school reports either case.
 - **A new part-month rule can reopen a covered ride's month.** It needs a waived charge on a ride that was then deleted, a second ride covered by it, and a change from `daily` to `full_month`. Workaround: the same.
 - **Moving `billing_starts_on` back does not catch up every ride.** The next run bills the earlier months only for rides newer than every invoice of those months and later ones. Workaround: `POST /students/{id}:invoice-charges` with `through` in each month bills the rest.
+- **A fee head chosen in a later month hides the earlier months.** Choosing the first head sets `billing_starts_on` to the current month, so a month invoiced before that has no warning on a repeated run, and the reconciliation report shows nothing owed for it. The run cannot tell this from a school that started billing transport mid-session on purpose. Workaround: move `billing_starts_on` back to the first month missed, then `POST /students/{id}:invoice-charges` with `through` in each month. The no-fee-head warning tells the user to check the date.
 - **An old export keeps the scope it was made with.** Someone whose role was later narrowed to one campus can still download a wider transport report they exported before, while they hold `transport.report.view`. Admissions exports behave the same way. Checking the scope again at download would fix both.
 - **A deleted student's unbilled ride cannot be billed.** This holds for any deleted student, withdrawn first or not: deletion removes the active enrollment, so no later invoice run covers them, and `POST /students/{id}:invoice-charges` answers 404, because it finds only students who are not deleted. The reconciliation report can still show the month as `needs_bill_now`. Unbilled months do not block the deletion. Bill the student before deleting the record.
 - **Finance staff cannot open Student charges.** They hold `fees.invoice.create` but not `fees.charge.view`, so only accountants and owners bill a student now from the dashboard. Revisit if a school wants its cashiers to.
@@ -3041,7 +3058,6 @@ What the module leaves out. The first items were decided in the plan (`docs/supe
 - **A vehicle document's file name.** `/vehicles` returns the file ids only, so the form shows "Document on file" and not the name. Needs a field on the serializer.
 - **Sorting `/drivers` by name.** The API has no such ordering, so the list opens in the server's order and the name column does not sort.
 - **Retired vehicles in the "due or expired" filters.** `/vehicles` has no "not retired" filter, so the insurance and fitness filters also list retired vehicles, whose dates carry no badge. Needs a filter on `/vehicles`. `/drivers` has no such gap: its filter sends `status=active`.
-- **"Today" in the dashboard is the UTC date.** Expiry badges, due filters, the riders list, the late-approval message and two form defaults (the first day in the assign forms, the last day in "End ride") use `todayIsoDate()`, while transport's API uses the school's local date (L158), so the two can differ by a day for some hours. Put the school's timezone on `TenantSummary` (`/auth/me`) and work the date out in one shared helper. Attendance, teacher allocations, fees and timetable still compare against the UTC date on the server: move each to `Tenant.local_date()` before its screens switch, or they would send a date the server reads as the future.
 - **The website gallery's move buttons lose the keyboard focus.** `gallery-item-tile.tsx` sets `disabled` on the button that made the move, so the browser drops focus. Use `aria-disabled` with a guard, as `transport/routes/route-stop-row.tsx` does.
 - **A disabled Edit on a record shared by every campus.** `/auth/me` does not expose a role's campuses, so a campus-scoped manager learns of the rule from the 403.
 

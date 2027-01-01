@@ -25113,6 +25113,8 @@ export interface components {
              * @description users(id); must be a thread participant.
              */
             readonly sender_id: string;
+            /** @description First and last name; null for a sender without one, never their email or phone. */
+            readonly sender_name: string | null;
             readonly body: string;
             readonly attachments: string[] | null;
             /** @description Staff-only: hidden from guardians and students. */
@@ -34823,12 +34825,13 @@ export interface components {
          * @description * `billed` - Billed
          *     * `not_yet_invoiced` - Not yet invoiced
          *     * `needs_bill_now` - Needs Bill now
+         *     * `no_fee_structure` - No fee structure
          *     * `no_fee_set` - No fee set
          *     * `waived` - Waived
          *     * `over_billed` - Over-billed
          * @enum {string}
          */
-        TransportReconciliationStateEnum: "billed" | "not_yet_invoiced" | "needs_bill_now" | "no_fee_set" | "waived" | "over_billed";
+        TransportReconciliationStateEnum: "billed" | "not_yet_invoiced" | "needs_bill_now" | "no_fee_structure" | "no_fee_set" | "waived" | "over_billed";
         /**
          * @description * `student_not_active` - This student's record is not active.
          *     * `not_enrolled` - This student is not enrolled in the chosen session.

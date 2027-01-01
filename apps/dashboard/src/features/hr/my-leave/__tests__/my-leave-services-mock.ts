@@ -4,6 +4,7 @@ import { servicesMock } from "@/test-fixtures/services-mock";
 export function myLeaveServicesMock() {
   return servicesMock({
     auth: ["fetchCurrentUser"],
+    schoolSettings: ["fetchSchoolSettings"],
     leaveRequests: ["fetchLeaveTypes"],
     leaveBalances: ["fetchLeaveBalances"],
     staffLeaveRequests: [
