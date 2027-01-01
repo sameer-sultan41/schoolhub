@@ -47,6 +47,8 @@ export interface StudentDetailSheetProps {
    * step instead of always starting at Profile. */
   onEdit: (id: string, initialStepKey: StepKey) => void;
   onWithdraw: (id: string, name: string) => void;
+  /** Where the focus goes on closing, for a caller whose button is not a Radix trigger. */
+  onCloseFocus?: () => void;
 }
 
 function FieldRow({
@@ -118,6 +120,7 @@ export function StudentDetailSheet({
   onOpenChange,
   onEdit,
   onWithdraw,
+  onCloseFocus,
 }: StudentDetailSheetProps) {
   const t = useTranslations("students");
   const tCommon = useTranslations("common");
@@ -255,6 +258,13 @@ export function StudentDetailSheet({
       <ResponsiveSheetContent
         closeLabel={tCommon("close")}
         className="gap-0 p-0 sm:w-[440px] sm:max-w-none [&_[data-slot=sheet-close]]:end-5 [&_[data-slot=sheet-close]]:top-5"
+        onCloseAutoFocus={
+          onCloseFocus &&
+          ((event) => {
+            event.preventDefault();
+            onCloseFocus();
+          })
+        }
       >
         <ResponsiveSheetTitle className="sr-only">
           {row ? t("detail.title", { name: row.name }) : t("detail.titleFallback")}

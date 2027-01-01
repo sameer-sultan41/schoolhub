@@ -285,7 +285,9 @@ def remove_ride(ride: StudentTransportAssignment, *, actor_id: uuid.UUID) -> Non
     ride.save(update_fields=["deleted_at", "updated_by", "updated_at"])
 
 
-def audit_ride(ride: StudentTransportAssignment, action: str, *, actor_id: uuid.UUID) -> None:
+def audit_ride(
+    ride: StudentTransportAssignment, action: str, *, actor_id: uuid.UUID, **details: object
+) -> None:
     """A ride changed by something other than a request about that ride."""
     record_system_audit(
         ride.tenant_id,
@@ -296,6 +298,7 @@ def audit_ride(ride: StudentTransportAssignment, action: str, *, actor_id: uuid.
             "route_id": ride.route_id,
             "status": ride.status,
             "end_date": ride.end_date,
+            **details,
         },
         actor_id=actor_id,
     )
@@ -457,6 +460,16 @@ def bulk_assign(
             outcomes[student.pk] = BulkOutcome(student.pk, BulkResult.ASSIGNED, assignment=ride)
     _confirm(rides, tenant_id=placement.route.tenant_id)
     return [outcomes.get(pk, BulkOutcome(pk, BulkResult.NOT_FOUND)) for pk in wanted]
+
+
+def lock_rides_of(student_id: uuid.UUID, *, starts_ride: bool = False) -> None:
+    """Hold one student's rides still, for a caller that reads one before changing it.
+
+    ``starts_ride``: the change is an approval, which takes the charges lock before any row.
+    """
+    if starts_ride:
+        lock_student_charges(tenant_id=require_current_tenant_id())
+    lock_student(student_id)
 
 
 def _lock_ride(

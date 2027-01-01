@@ -16,6 +16,11 @@ export class PortalChildPage extends BasePage {
     return this.page.getByRole("grid");
   }
 
+  /** One day's cell, by its spoken date, e.g. "November 3rd, 2026". */
+  calendarDay(date: string): Locator {
+    return this.calendar.getByRole("gridcell", { name: date });
+  }
+
   get statusLegend(): Locator {
     return this.page.getByRole("list", { name: "Attendance statuses", exact: true });
   }

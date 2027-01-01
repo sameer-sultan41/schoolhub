@@ -26,7 +26,7 @@ core/rbac/         User, Role, Permission, UserRole, permission registry, DRF pe
 core/audit/        append-only audit log + recording services
 core/api/          response envelope, error handler, pagination, throttling, base viewsets
 core/files/        presigned uploads, signed download/display URLs, storage abstraction
-core/documents/    escape-by-default HTML helpers + the WeasyPrint PDF renderer
+core/documents/    escape-by-default HTML helpers, stored images as thumbnails + the WeasyPrint PDF renderer
 core/exports/      exports (CSV, XLSX, PDF) behind the 202 + job lane
 core/imports/      bulk-import file parsing (CSV, XLSX), shared by every importer
 core/jobs/         the job resource for long-running operations (202 + polling)

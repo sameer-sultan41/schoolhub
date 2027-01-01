@@ -69,5 +69,20 @@ export const STOCK_ITEM_CREATE_ERROR_FIELDS = [
   "opening_unit_cost",
 ] as const;
 
+/** What a refused opening cost correction may name. */
+export const OPENING_COST_ERROR_FIELDS = ["unit_cost"] as const;
+
+/** `stock_items/import_stock_items.py`'s columns. */
+export const STOCK_IMPORT_REQUIRED_COLUMNS = ["name", "unit", "campus_code"] as const;
+export const STOCK_IMPORT_OPTIONAL_COLUMNS = [
+  "sku",
+  "category",
+  "storage_location",
+  "reorder_level",
+  "opening_quantity",
+  "opening_unit_cost",
+] as const;
+export const STOCK_IMPORT_JOB_STORAGE_PREFIX = "schoolhub:stock-import-job:";
+
 /** The "none" option of the category picker: a `SelectItem` can't carry `""`. */
 export const NO_STOCK_CATEGORY_OPTION = "none";

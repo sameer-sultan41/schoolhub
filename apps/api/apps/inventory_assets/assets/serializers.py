@@ -98,12 +98,6 @@ class AssetSerializer(serializers.ModelSerializer):
         return holding.holder_name if holding else None
 
 
-class AssetImportSerializer(serializers.Serializer):
-    """`POST /assets:import` (multipart): the file is read once, by the job, and not stored."""
-
-    file = serializers.FileField(help_text="CSV (UTF-8) or .xlsx, at most 1,000 rows.")
-
-
 class AssetLabelsSerializer(serializers.Serializer):
     asset_ids = serializers.ListField(
         child=serializers.UUIDField(),

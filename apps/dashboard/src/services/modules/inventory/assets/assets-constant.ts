@@ -48,7 +48,6 @@ export const ASSET_IMPORT_OPTIONAL_COLUMNS = [
   "purchase_cost",
   "warranty_expiry",
 ] as const;
-export const ASSET_IMPORT_MAX_ROWS = 1000;
 export const ASSET_IMPORT_JOB_STORAGE_PREFIX = "schoolhub:asset-import-job:";
 
 /** Column id -> `AssetViewSet.ordering_fields`. */

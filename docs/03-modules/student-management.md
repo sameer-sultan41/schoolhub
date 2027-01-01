@@ -46,7 +46,7 @@ Permissions follow the RBAC model in [`auth-and-rbac.md`](../02-architecture/aut
 | `students.withdrawal.approve` | Approve withdrawal after clearance checks | `principal`, `school_owner` |
 | `students.document.view` / `.create` / `.verify` / `.delete` | Manage & verify student documents | `school_admin`, `admission_staff`; view & verify also `principal` (dev/e2e-seeded tenants only — see docs/deferred-work.md) |
 | `students.guardian.view` / `.create` / `.update` | Manage guardians & links | `school_admin`, `admission_staff`; `reception`, `principal` (view) |
-| `students.portal-account.invite` | Invite a guardian or student to the portal by email, or resend the invitation | `school_admin`, `principal` |
+| `students.portal-account.invite` | Invite a guardian or student to the portal by email, or resend the invitation; also review the guardians and invite the chosen ones at once | `school_admin`, `principal` |
 | `students.id-card.generate` | Generate student ID cards (single/batch) | `school_admin`, `it_admin` |
 
 ## 5. Main Features
@@ -66,6 +66,8 @@ Permissions follow the RBAC model in [`auth-and-rbac.md`](../02-architecture/aut
 
 - **Registration:** duplicate detection on create/import (name + DOB + guardian phone fuzzy match) with override + reason; photo upload with size/type validation; sensitive-field visibility rules (medical notes limited to admins + class teacher) *(recommendation)*.
 - **Enrollment & ID:** one active enrollment per student per session; roll-number auto-assignment (alphabetical or manual) unique within section; admission-number sequence gaps never reused; batch ID-card generation as a background job producing a merged PDF.
+
+**ID cards (as shipped).** One card per A4 page: the school's logo (left out when there is none) and name, the student's photo, name, admission number, current class and section (left out with no active enrolment), campus and QR code. The photo and logo are read from storage by the server, only when the file is this school's own `student.photo` or `school.logo` upload, and scaled down before they go into the PDF. A missing or unreadable photo prints a neutral placeholder and never fails the batch; an unreadable logo leaves the name alone, and either is logged. The job result carries `count` and `unreadable_photos` (students with a photo on record whose card has the placeholder), and the dashboard names the second when it is not zero. One request takes up to 200 students (`ID_CARDS_MAX`) and is audited (`generate`, with the job and the number of students). Names wrap rather than being cut, and Urdu names print in Noto Naskh Arabic. The code is `student_management/id_cards/rendering.py`, with the image reading in `core/documents/images.py`.
 
 **Implementation note (as shipped):** the ID-card template carries a QR code only (encoding `{tenant_id}:{admission_number}`), no barcode — there is no verification endpoint yet to resolve either against, and api-architecture.md §17 does not mandate both appear on one card. `POST /student-imports` requires the template's exact column headers (§9 and `student_imports/columns.py`) — mapping arbitrary legacy headers is not built; `gender` is matched case-insensitively against `male|female|other|unspecified`; each date and over-length column is reported against its own field. `POST /student-exports` is not record-scope-narrowed (it exports every tenant student); `students.student.export` is admin-only in practice, so this has not needed a per-caller filter yet.
 - **Transfers:** inter-campus keeps the student record, moves campus + section; outbound sets status `transferred` and feeds certificate issuance.
@@ -134,7 +136,7 @@ Transfers follow the same shape (`requested → approved/rejected → completed`
 - **Students:** a row whose student is already at the school is skipped (same admission number, name and birth date; or, without a number, same name and birth date), so importing a file again adds nobody. A student at a campus the importer cannot reach gets one message whatever number the row has.
 - **Admission numbers:** a typed number is kept, and automatic numbers continue after it. A number typed anywhere in the file is never given to another row. A filler such as `N/A` or `0` is refused.
 - **Class and section:** the student joins the chosen academic year (default: the current one, or the only open one) on the admission date, or on the year's first day if that is later. A full or unknown section refuses the row; the import never creates sections or overrides capacity.
-- **Invitations:** none are sent. Guardians are invited one at a time after review (§7).
+- **Invitations:** none are sent. The finished import links to the screen where parents are checked and invited (§20, bulk portal invitations).
 - **Limits:** 5 MB and 5,000 rows a file. The plan limit leaves out rows with a bad cell, students already at the school and repeats within the file.
 - **Headings:** an unknown heading is a note on row 1, and its column is ignored.
 
@@ -218,7 +220,8 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md).
 - `POST /api/v1/student-exports/{job_id}:download` (`students.student.export`) · `POST /api/v1/id-card-batches/{job_id}:download` (`students.id-card.generate`) — a signed link to the finished file, for the person who started the job ([ADR-0060](../decisions/0060-file-purposes-closed-by-default.md)). No student file is served by `/files`, and a document can be attached only by the person who uploaded its file.
 - `POST /api/v1/guardians/{id}:invite` (no body; the guardian's email on file, a 400 on `email` when there is none) · `POST /api/v1/students/{id}:invite` (`{email}` required: a student has no email column) — under `students.portal-account.invite`, `Idempotency-Key` supported, `{data: {portal_status}}` back. 409 `portal_disabled` (`module.parent_portal` off), `email_in_use`, `already_active` or `not_eligible`. Students and guardians carry a read-only `portal_status` (`none`, `invited`, `expired`, `send_failed`, `active`, `inactive`) and a read-only `user_id` ([ADR-0033](../decisions/0033-account-invitations-and-auth-email.md)).
 
-- `GET /api/v1/guardian-invitations` — the review list before a bulk invitation: each guardian's email, the children you can see (each with `has_portal_access`), `state` (`ready`, `resend`, `problem`, `invited`, `active`, `inactive`), `problem` (`no_email`, `not_eligible`, `email_in_use`, `email_shared`) and an opaque `version` of what was reviewed. Filters: `state`, `problem`, `campus_id`, `class_id`, `section_id`, `search`. `GET …/summary` takes the same filters except `state` and `problem`, and counts each of those; `GET …/selection` returns `{items: [{id, version}], total}` for every match that can be invited, at most 5,000 (422 above). All need `students.portal-account.invite`, and show only guardians and children within the scope of that key and of `students.guardian.view`.
+- `GET /api/v1/guardian-invitations` — the review list before a bulk invitation: each guardian's email, the children you can see (each with `has_portal_access`), `state` (`ready`, `resend`, `problem`, `invited`, `active`, `inactive`), `problem` (`no_email`, `not_eligible`, `email_in_use`, `email_shared`) and an opaque `version` of what was reviewed. Filters: `state`, `problem`, `campus_id`, `class_id`, `section_id`, `search`. `GET …/summary` takes the same filters except `state` and `problem`, and counts each of those; `GET …/selection` returns `{items: [{id, version, has_other_children}], total}` for every match that can be invited, at most 5,000 (422 above). All need `students.portal-account.invite`, and show only guardians and children within the scope of that key and of `students.guardian.view`.
+- `POST /api/v1/guardian-invitations:bulk-send` — `{guardians: [{id, version}]}` from the review list, 1 to 5,000, with an `Idempotency-Key`. 202 and a job; 409 `portal_disabled` before one exists. Each guardian is checked again and committed alone ([ADR-0073](../decisions/0073-bulk-portal-invitations.md)). The result has `total`, `invited`, `skipped`, `failed`, `not_attempted`, `reasons` (a count per code) and at most 500 `rows` (`guardian_id`, `code`). Codes: the four problems, `changed`, `already_invited`, `already_active`, `inactive`, `not_found`, `not_delivered`, `failed`. The job stops if the sender loses access, a module is turned off or the email queue is down.
 
 ## 17. Integration Requirements
 
@@ -234,7 +237,7 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md).
 | academics | inbound | Approved promotion batches executed as enrollment transitions |
 | attendance / examinations | outbound | Student + enrollment identity for marking and results |
 | fees-finance | both | Enrollment triggers fee schedules; unpaid invoices block withdrawal and deletion, through `exit_hooks.py` |
-| library / transport / inventory-assets | both | Membership/assignments; clearance checks at withdrawal and deletion, through `exit_hooks.py` (the library blocks, and also suspends the membership; transport ends the ride and never blocks) |
+| library / transport / inventory-assets | both | Membership/assignments; clearance checks at withdrawal and deletion, through `exit_hooks.py` (the library blocks, and also suspends the membership; transport ends the ride on the recorded leaving date and never blocks) |
 | parent-portal / communication | outbound | Profile data, guardian links, consent flags |
 | certificates & documents module | outbound | Transfer/character/bonafide certificate issuance from student data |
 
@@ -421,6 +424,30 @@ Guardians tab, which needs `students.guardian.view`; `principal` holds that key 
 so principals see the Guardians tab and the guardian invite button. The 409 codes are mapped by string
 (they are not in `API_ERROR_CODES`, the `audience_changed` precedent). Mocked Playwright coverage
 is `e2e/tests/dashboard/account-invitations.spec.ts`; what was left out is in `deferred-work.md`.
+
+**Bulk portal invitations (as shipped).** `/students/invitations`
+([ADR-0073](../decisions/0073-bulk-portal-invitations.md)) lists every guardian in one of six tabs:
+ready to invite, to send again, needs a fix, invited, active, access ended. Holders of
+`students.portal-account.invite` reach it from the **Parent invitations** button on `/students`, or
+from a finished student import.
+
+- **Nothing is sent without a person choosing it.** Only guardians who can be invited have a
+  checkbox. The ticks last across pages, and **Select all** takes everyone the filters match, up to
+  5,000. Changing a filter clears them.
+- **What is sent is what was checked.** Each tick keeps the row's `version`. A guardian who was
+  edited, or whose row is seen to have changed, loses the tick, and **Select all** leaves them out
+  and says so. The job checks each version again, and reports the ones it skips.
+- **The confirmation** says that each parent will see their children's records, and how many of them
+  also have a child the sender cannot open (`has_other_children` in `/selection`).
+- **Fixing a row:** **Edit** opens the guardian's own form, for holders of
+  `students.guardian.update`. A principal does not hold it, so the row says to ask a school admin.
+  A guardian whose child has no portal access opens the child's record instead.
+- **The result** counts the invited and gives a reason for each group left out. It survives a
+  reload in the same tab. After an hour without an end, the card says it can't tell whether the job
+  is still going, and can be dismissed.
+
+Mocked Playwright coverage is `e2e/tests/dashboard/guardian-invitations.spec.ts`. The live journey
+is `e2e/tests/live/portal-invitations-journey.spec.ts`.
 
 **Guardian create has one write path.** `guardians/services.py`'s `create_guardian` writes
 every new guardian: the routed `GuardianViewSet.perform_create` (`views.py`) calls it after the
