@@ -4251,6 +4251,40 @@ export interface paths {
         patch: operations["discounts_partial_update"];
         trace?: never;
     };
+    "/api/v1/discounts/{id}:approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description `POST /discounts/{id}:approve`. Whoever added it cannot be the approver. */
+        post: operations["discounts_:approve_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/discounts/{id}:reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description `POST /discounts/{id}:reject`, with a reason. */
+        post: operations["discounts_:reject_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/discounts/{id}:revoke": {
         parameters: {
             query?: never;
@@ -14472,6 +14506,40 @@ export interface paths {
         patch: operations["scholarships_partial_update"];
         trace?: never;
     };
+    "/api/v1/scholarships/{id}:approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description `POST /scholarships/{id}:approve`. Whoever added it cannot be the approver. */
+        post: operations["scholarships_:approve_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/scholarships/{id}:reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description `POST /scholarships/{id}:reject`, with a reason. */
+        post: operations["scholarships_:reject_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/school-events": {
         parameters: {
             query?: never;
@@ -21655,7 +21723,7 @@ export interface components {
             /** Format: date-time */
             readonly updated_at: string;
         };
-        /** @description A student-level reduction; `status` moves only through `:revoke`. */
+        /** @description A student-level reduction; `status` moves through `:approve`, `:reject` and `:revoke`. */
         Discount: {
             /** Format: uuid */
             readonly id: string;
@@ -21683,7 +21751,11 @@ export interface components {
             readonly status: components["schemas"]["FeeDiscountStatusEnum"];
             reason?: string | null;
             /** Format: uuid */
+            readonly requested_by: string | null;
+            /** Format: uuid */
             readonly approved_by: string | null;
+            /** @description Why it was rejected. */
+            readonly decision_note: string | null;
             /** Format: date-time */
             readonly created_at: string;
             /** Format: date-time */
@@ -22468,12 +22540,14 @@ export interface components {
             readonly updated_at: string;
         };
         /**
-         * @description * `active` - Active
+         * @description * `pending` - Pending
+         *     * `active` - Active
          *     * `expired` - Expired
          *     * `revoked` - Revoked
+         *     * `rejected` - Rejected
          * @enum {string}
          */
-        FeeDiscountStatusEnum: "active" | "expired" | "revoked";
+        FeeDiscountStatusEnum: "pending" | "active" | "expired" | "revoked" | "rejected";
         /**
          * @description * `one_time` - One time
          *     * `monthly` - Monthly
@@ -23266,6 +23340,11 @@ export interface components {
          * @enum {string}
          */
         GradingScaleTypeEnum: "percentage" | "letter" | "gpa" | "hybrid";
+        /** @description `:approve` a discount or an award: the version of it the approver read. */
+        GrantApproval: {
+            /** Format: date-time */
+            updated_at: string;
+        };
         /**
          * @description `reports.grant_and_waiver_register`: a reduction granted or a fine waived, and by whom.
          *
@@ -23297,6 +23376,12 @@ export interface components {
          * @enum {string}
          */
         GrantRegisterReportRowKindEnum: "grant-register";
+        /** @description `:reject`: the same, and why. */
+        GrantRejection: {
+            /** Format: date-time */
+            updated_at: string;
+            reason: string;
+        };
         /**
          * @description * `discount` - discount
          *     * `scholarship` - scholarship
@@ -27748,7 +27833,7 @@ export interface components {
             /** Format: date-time */
             readonly updated_at?: string;
         };
-        /** @description A student-level reduction; `status` moves only through `:revoke`. */
+        /** @description A student-level reduction; `status` moves through `:approve`, `:reject` and `:revoke`. */
         PatchedDiscount: {
             /** Format: uuid */
             readonly id?: string;
@@ -27776,7 +27861,11 @@ export interface components {
             readonly status?: components["schemas"]["FeeDiscountStatusEnum"];
             reason?: string | null;
             /** Format: uuid */
+            readonly requested_by?: string | null;
+            /** Format: uuid */
             readonly approved_by?: string | null;
+            /** @description Why it was rejected. */
+            readonly decision_note?: string | null;
             /** Format: date-time */
             readonly created_at?: string;
             /** Format: date-time */
@@ -29005,7 +29094,7 @@ export interface components {
             /** Format: uuid */
             shared_role_id?: string | null;
         };
-        /** @description An award whose `status` follows `SCHOLARSHIP_TRANSITIONS`. */
+        /** @description An award: added as applied, decided by `:approve` or `:reject`, then moved by PATCH. */
         PatchedScholarship: {
             /** Format: uuid */
             readonly id?: string;
@@ -29025,8 +29114,12 @@ export interface components {
             sponsor?: string | null;
             status?: components["schemas"]["ScholarshipStatusEnum"];
             /** Format: uuid */
+            readonly requested_by?: string | null;
+            /** Format: uuid */
             readonly approved_by?: string | null;
             notes?: string | null;
+            /** @description Why it was rejected. */
+            readonly decision_note?: string | null;
             /** Format: date-time */
             readonly created_at?: string;
             /** Format: date-time */
@@ -32061,7 +32154,7 @@ export interface components {
             /** @description A month without this day uses its last day. */
             day?: number | null;
         };
-        /** @description An award whose `status` follows `SCHOLARSHIP_TRANSITIONS`. */
+        /** @description An award: added as applied, decided by `:approve` or `:reject`, then moved by PATCH. */
         Scholarship: {
             /** Format: uuid */
             readonly id: string;
@@ -32081,8 +32174,12 @@ export interface components {
             sponsor?: string | null;
             status?: components["schemas"]["ScholarshipStatusEnum"];
             /** Format: uuid */
+            readonly requested_by: string | null;
+            /** Format: uuid */
             readonly approved_by: string | null;
             notes?: string | null;
+            /** @description Why it was rejected. */
+            readonly decision_note: string | null;
             /** Format: date-time */
             readonly created_at: string;
             /** Format: date-time */
@@ -32094,9 +32191,10 @@ export interface components {
          *     * `active` - Active
          *     * `ended` - Ended
          *     * `revoked` - Revoked
+         *     * `rejected` - Rejected
          * @enum {string}
          */
-        ScholarshipStatusEnum: "applied" | "approved" | "active" | "ended" | "revoked";
+        ScholarshipStatusEnum: "applied" | "approved" | "active" | "ended" | "revoked" | "rejected";
         /**
          * @description * `merit` - Merit
          *     * `need` - Need
@@ -40602,6 +40700,60 @@ export interface operations {
                 "application/json": components["schemas"]["PatchedDiscount"];
                 "application/x-www-form-urlencoded": components["schemas"]["PatchedDiscount"];
                 "multipart/form-data": components["schemas"]["PatchedDiscount"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Discount"];
+                };
+            };
+        };
+    };
+    "discounts_:approve_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GrantApproval"];
+                "application/x-www-form-urlencoded": components["schemas"]["GrantApproval"];
+                "multipart/form-data": components["schemas"]["GrantApproval"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Discount"];
+                };
+            };
+        };
+    };
+    "discounts_:reject_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GrantRejection"];
+                "application/x-www-form-urlencoded": components["schemas"]["GrantRejection"];
+                "multipart/form-data": components["schemas"]["GrantRejection"];
             };
         };
         responses: {
@@ -55611,6 +55763,60 @@ export interface operations {
                 "application/json": components["schemas"]["PatchedScholarship"];
                 "application/x-www-form-urlencoded": components["schemas"]["PatchedScholarship"];
                 "multipart/form-data": components["schemas"]["PatchedScholarship"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Scholarship"];
+                };
+            };
+        };
+    };
+    "scholarships_:approve_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GrantApproval"];
+                "application/x-www-form-urlencoded": components["schemas"]["GrantApproval"];
+                "multipart/form-data": components["schemas"]["GrantApproval"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Scholarship"];
+                };
+            };
+        };
+    };
+    "scholarships_:reject_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GrantRejection"];
+                "application/x-www-form-urlencoded": components["schemas"]["GrantRejection"];
+                "multipart/form-data": components["schemas"]["GrantRejection"];
             };
         };
         responses: {

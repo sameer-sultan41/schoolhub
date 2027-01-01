@@ -48,6 +48,8 @@ from django.db.models.functions import Coalesce, TruncDate
 from django.utils import timezone
 
 from apps.fees_finance.models import (
+    NOT_GRANTED_DISCOUNT_STATUSES,
+    NOT_GRANTED_SCHOLARSHIP_STATUSES,
     Budget,
     BudgetStatus,
     Discount,
@@ -420,6 +422,16 @@ def collection_totals(
     )
 
 
+def _granted(
+    discounts: QuerySet[Discount], scholarships: QuerySet[Scholarship]
+) -> tuple[QuerySet[Discount], QuerySet[Scholarship]]:
+    """Without those still waiting for approval, or rejected: nobody granted them."""
+    return (
+        discounts.exclude(status__in=NOT_GRANTED_DISCOUNT_STATUSES),
+        scholarships.exclude(status__in=NOT_GRANTED_SCHOLARSHIP_STATUSES),
+    )
+
+
 def grant_register_counts(
     *,
     discounts: QuerySet[Discount],
@@ -430,6 +442,7 @@ def grant_register_counts(
 
     Three grouped queries, none per row, and no name, student or approver column.
     """
+    discounts, scholarships = _granted(discounts, scholarships)
     rows: list[dict[str, Any]] = []
     for kind, source in (("discount", discounts), ("scholarship", scholarships)):
         rows.extend(
@@ -570,7 +583,10 @@ def grant_and_waiver_register(
     scholarship has `coverage_type` where a discount has `discount_type`, and a
     waived fine has neither — so one explicit mapping per source is both what
     the types require and what makes the CSV column order obvious.
+
+    A grant still waiting for approval, or rejected, is not listed.
     """
+    discounts, scholarships = _granted(discounts, scholarships)
     rows: list[dict] = []
 
     for discount in discounts.values(

@@ -83,6 +83,7 @@ ALL_KEYS = (
     "fees.invoice.update",
     "fees.discount.view",
     "fees.discount.create",
+    "fees.discount.approve",
     "fees.discount.waive",
     "fees.scholarship.create",
     "fees.fine.view",

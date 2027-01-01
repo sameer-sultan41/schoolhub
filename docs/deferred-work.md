@@ -2792,6 +2792,11 @@ or subject)."` in English, with no plural form, so a count of one is ungrammatic
 
 ## Fees dashboard (staff screens)
 
+- **Nobody is told that a discount or a scholarship is waiting for approval** (ADR-0080). The
+  approver finds it with the Pending or Applied filter on Grants. Refunds and expenses wait the same
+  way, so one notice for all three queues is the piece of work.
+- **A waiting discount or scholarship cannot be withdrawn by the person who added it** (ADR-0080).
+  They ask an approver to reject it. A `:withdraw` action limited to the adder would fix that.
 - **Portal money shows `formatDecimal` (no fixed decimals).** The portal fees screens print
   "1,500" for "1500.00"; switch them to `formatMoney` (`src/lib/format-decimal.ts`), which the
   staff Fees screens use.

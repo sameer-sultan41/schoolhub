@@ -7903,6 +7903,75 @@ paths:
               schema:
                 $ref: '#/components/schemas/Discount'
           description: ''
+  /api/v1/discounts/{id}:approve:
+    post:
+      operationId: discounts_:approve_create
+      description: '`POST /discounts/{id}:approve`. Whoever added it cannot be the
+        approver.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - discounts
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GrantApproval'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/GrantApproval'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/GrantApproval'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Discount'
+          description: ''
+  /api/v1/discounts/{id}:reject:
+    post:
+      operationId: discounts_:reject_create
+      description: '`POST /discounts/{id}:reject`, with a reason.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - discounts
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GrantRejection'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/GrantRejection'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/GrantRejection'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Discount'
+          description: ''
   /api/v1/discounts/{id}:revoke:
     post:
       operationId: discounts_:revoke_create
@@ -29057,6 +29126,75 @@ paths:
               schema:
                 $ref: '#/components/schemas/Scholarship'
           description: ''
+  /api/v1/scholarships/{id}:approve:
+    post:
+      operationId: scholarships_:approve_create
+      description: '`POST /scholarships/{id}:approve`. Whoever added it cannot be
+        the approver.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - scholarships
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GrantApproval'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/GrantApproval'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/GrantApproval'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Scholarship'
+          description: ''
+  /api/v1/scholarships/{id}:reject:
+    post:
+      operationId: scholarships_:reject_create
+      description: '`POST /scholarships/{id}:reject`, with a reason.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - scholarships
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GrantRejection'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/GrantRejection'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/GrantRejection'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Scholarship'
+          description: ''
   /api/v1/school-events:
     get:
       operationId: school_events_list
@@ -43909,7 +44047,8 @@ components:
       - updated_at
     Discount:
       type: object
-      description: A student-level reduction; `status` moves only through `:revoke`.
+      description: A student-level reduction; `status` moves through `:approve`, `:reject`
+        and `:revoke`.
       properties:
         id:
           type: string
@@ -43954,11 +44093,21 @@ components:
         reason:
           type: string
           nullable: true
+        requested_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
         approved_by:
           type: string
           format: uuid
           readOnly: true
           nullable: true
+        decision_note:
+          type: string
+          readOnly: true
+          nullable: true
+          description: Why it was rejected.
         created_at:
           type: string
           format: date-time
@@ -43971,9 +44120,11 @@ components:
       - academic_session
       - approved_by
       - created_at
+      - decision_note
       - discount_type
       - id
       - name
+      - requested_by
       - status
       - student
       - student_name
@@ -45672,14 +45823,18 @@ components:
       - updated_at
     FeeDiscountStatusEnum:
       enum:
+      - pending
       - active
       - expired
       - revoked
+      - rejected
       type: string
       description: |-
+        * `pending` - Pending
         * `active` - Active
         * `expired` - Expired
         * `revoked` - Revoked
+        * `rejected` - Rejected
     FeeFrequencyEnum:
       enum:
       - one_time
@@ -47398,6 +47553,16 @@ components:
         * `letter` - Letter grades
         * `gpa` - GPA
         * `hybrid` - Hybrid (letter and GPA)
+    GrantApproval:
+      type: object
+      description: '`:approve` a discount or an award: the version of it the approver
+        read.'
+      properties:
+        updated_at:
+          type: string
+          format: date-time
+      required:
+      - updated_at
     GrantRegisterReportRow:
       type: object
       description: |-
@@ -47461,6 +47626,19 @@ components:
       - grant-register
       type: string
       description: '* `grant-register` - grant-register'
+    GrantRejection:
+      type: object
+      description: '`:reject`: the same, and why.'
+      properties:
+        updated_at:
+          type: string
+          format: date-time
+        reason:
+          type: string
+          maxLength: 2000
+      required:
+      - reason
+      - updated_at
     GrantTypeEnum:
       enum:
       - discount
@@ -56896,7 +57074,8 @@ components:
           readOnly: true
     PatchedDiscount:
       type: object
-      description: A student-level reduction; `status` moves only through `:revoke`.
+      description: A student-level reduction; `status` moves through `:approve`, `:reject`
+        and `:revoke`.
       properties:
         id:
           type: string
@@ -56941,11 +57120,21 @@ components:
         reason:
           type: string
           nullable: true
+        requested_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
         approved_by:
           type: string
           format: uuid
           readOnly: true
           nullable: true
+        decision_note:
+          type: string
+          readOnly: true
+          nullable: true
+          description: Why it was rejected.
         created_at:
           type: string
           format: date-time
@@ -59353,7 +59542,8 @@ components:
           nullable: true
     PatchedScholarship:
       type: object
-      description: An award whose `status` follows `SCHOLARSHIP_TRANSITIONS`.
+      description: 'An award: added as applied, decided by `:approve` or `:reject`,
+        then moved by PATCH.'
       properties:
         id:
           type: string
@@ -59386,6 +59576,11 @@ components:
           maxLength: 120
         status:
           $ref: '#/components/schemas/ScholarshipStatusEnum'
+        requested_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
         approved_by:
           type: string
           format: uuid
@@ -59394,6 +59589,11 @@ components:
         notes:
           type: string
           nullable: true
+        decision_note:
+          type: string
+          readOnly: true
+          nullable: true
+          description: Why it was rejected.
         created_at:
           type: string
           format: date-time
@@ -66511,7 +66711,8 @@ components:
       - time
     Scholarship:
       type: object
-      description: An award whose `status` follows `SCHOLARSHIP_TRANSITIONS`.
+      description: 'An award: added as applied, decided by `:approve` or `:reject`,
+        then moved by PATCH.'
       properties:
         id:
           type: string
@@ -66544,6 +66745,11 @@ components:
           maxLength: 120
         status:
           $ref: '#/components/schemas/ScholarshipStatusEnum'
+        requested_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
         approved_by:
           type: string
           format: uuid
@@ -66552,6 +66758,11 @@ components:
         notes:
           type: string
           nullable: true
+        decision_note:
+          type: string
+          readOnly: true
+          nullable: true
+          description: Why it was rejected.
         created_at:
           type: string
           format: date-time
@@ -66565,8 +66776,10 @@ components:
       - approved_by
       - coverage_type
       - created_at
+      - decision_note
       - id
       - name
+      - requested_by
       - student
       - student_name
       - updated_at
@@ -66578,6 +66791,7 @@ components:
       - active
       - ended
       - revoked
+      - rejected
       type: string
       description: |-
         * `applied` - Applied
@@ -66585,6 +66799,7 @@ components:
         * `active` - Active
         * `ended` - Ended
         * `revoked` - Revoked
+        * `rejected` - Rejected
     ScholarshipTypeEnum:
       enum:
       - merit

@@ -130,9 +130,15 @@ class GrantValueType(models.TextChoices):
 
 
 class DiscountStatus(models.TextChoices):
+    PENDING = "pending", "Pending"
     ACTIVE = "active", "Active"
     EXPIRED = "expired", "Expired"
     REVOKED = "revoked", "Revoked"
+    REJECTED = "rejected", "Rejected"
+
+
+#: Nobody has granted these (ADR-0080): they bill nothing, and the grants register leaves them out.
+NOT_GRANTED_DISCOUNT_STATUSES = frozenset({DiscountStatus.PENDING, DiscountStatus.REJECTED})
 
 
 class ScholarshipType(models.TextChoices):
@@ -149,18 +155,23 @@ class ScholarshipStatus(models.TextChoices):
     ACTIVE = "active", "Active"
     ENDED = "ended", "Ended"
     REVOKED = "revoked", "Revoked"
+    REJECTED = "rejected", "Rejected"
 
 
-#: The scholarship lifecycle, one table: status -> the statuses it may move to.
-#: `ended` and `revoked` are terminal (an empty set), so a revoked award cannot be
-#: quietly re-activated by a PATCH. Applied -> revoked is allowed because an
-#: application can be turned down before it is ever approved.
+NOT_GRANTED_SCHOLARSHIP_STATUSES = frozenset(
+    {ScholarshipStatus.APPLIED, ScholarshipStatus.REJECTED}
+)
+
+#: The moves a PATCH may make: status -> the statuses it may move to. An applied award has
+#: none, because `:approve` and `:reject` decide it (ADR-0080). `ended`, `revoked` and
+#: `rejected` are final, so no PATCH can quietly re-activate one.
 SCHOLARSHIP_TRANSITIONS: dict[str, frozenset[str]] = {
-    ScholarshipStatus.APPLIED: frozenset({ScholarshipStatus.APPROVED, ScholarshipStatus.REVOKED}),
+    ScholarshipStatus.APPLIED: frozenset(),
     ScholarshipStatus.APPROVED: frozenset({ScholarshipStatus.ACTIVE, ScholarshipStatus.REVOKED}),
     ScholarshipStatus.ACTIVE: frozenset({ScholarshipStatus.ENDED, ScholarshipStatus.REVOKED}),
     ScholarshipStatus.ENDED: frozenset(),
     ScholarshipStatus.REVOKED: frozenset(),
+    ScholarshipStatus.REJECTED: frozenset(),
 }
 
 
@@ -663,9 +674,10 @@ class Discount(TenantOwnedModel):
     valid_from = models.DateField(null=True, blank=True)
     valid_to = models.DateField(null=True, blank=True)
     status = models.CharField(
-        max_length=15, choices=DiscountStatus.choices, default=DiscountStatus.ACTIVE
+        max_length=15, choices=DiscountStatus.choices, default=DiscountStatus.PENDING
     )
     reason = models.TextField(null=True, blank=True)
+    decision_note = models.TextField(null=True, blank=True, help_text="Why it was rejected.")
     approved_by = models.UUIDField(null=True, blank=True)
 
     class Meta:
@@ -764,10 +776,11 @@ class Scholarship(TenantOwnedModel):
     )
     sponsor = models.CharField(max_length=120, null=True, blank=True)
     status = models.CharField(
-        max_length=15, choices=ScholarshipStatus.choices, default=ScholarshipStatus.APPROVED
+        max_length=15, choices=ScholarshipStatus.choices, default=ScholarshipStatus.APPLIED
     )
     approved_by = models.UUIDField(null=True, blank=True)
     notes = models.TextField(null=True, blank=True)
+    decision_note = models.TextField(null=True, blank=True, help_text="Why it was rejected.")
 
     class Meta:
         db_table = "scholarships"
@@ -783,11 +796,11 @@ class Scholarship(TenantOwnedModel):
                 ),
                 name="scholarships_percent_within_range",
             ),
-            # `applied` is the one status with no approver yet — that is what
-            # "applied" means. Every state past it must name one.
+            # Only an award nobody granted may name no approver.
             models.CheckConstraint(
                 condition=(
-                    models.Q(status=ScholarshipStatus.APPLIED) | models.Q(approved_by__isnull=False)
+                    models.Q(status__in=[ScholarshipStatus.APPLIED, ScholarshipStatus.REJECTED])
+                    | models.Q(approved_by__isnull=False)
                 ),
                 name="scholarships_decision_is_attributable",
             ),

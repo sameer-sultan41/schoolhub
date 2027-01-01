@@ -437,9 +437,11 @@ class StudentNameMixin:
 
 
 class DiscountSerializer(StudentNameMixin, serializers.ModelSerializer):
-    """A student-level reduction; `status` moves only through `:revoke`."""
+    """A student-level reduction; `status` moves through `:approve`, `:reject` and `:revoke`."""
 
     student_name = serializers.SerializerMethodField()
+    # Who added it: the one person who may not approve it.
+    requested_by = serializers.UUIDField(source="created_by", read_only=True, allow_null=True)
 
     class Meta:
         model = Discount
@@ -456,14 +458,23 @@ class DiscountSerializer(StudentNameMixin, serializers.ModelSerializer):
             "valid_to",
             "status",
             "reason",
+            "requested_by",
             "approved_by",
+            "decision_note",
             "created_at",
             "updated_at",
         ]
-        # `status` moves through :revoke, which requires a reason and audits.
+        # `status` moves through the colon-actions, which audit.
         # `approved_by` is stamped from the request, never supplied — a grant
         # whose approver a client could name is a grant nobody authorised.
-        read_only_fields = ["id", "status", "approved_by", "created_at", "updated_at"]
+        read_only_fields = [
+            "id",
+            "status",
+            "approved_by",
+            "decision_note",
+            "created_at",
+            "updated_at",
+        ]
 
     def validate(self, attrs: dict) -> dict:
         return _validate_grant_value(
@@ -474,9 +485,10 @@ class DiscountSerializer(StudentNameMixin, serializers.ModelSerializer):
 
 
 class ScholarshipSerializer(StudentNameMixin, serializers.ModelSerializer):
-    """An award whose `status` follows `SCHOLARSHIP_TRANSITIONS`."""
+    """An award: added as applied, decided by `:approve` or `:reject`, then moved by PATCH."""
 
     student_name = serializers.SerializerMethodField()
+    requested_by = serializers.UUIDField(source="created_by", read_only=True, allow_null=True)
 
     class Meta:
         model = Scholarship
@@ -491,12 +503,14 @@ class ScholarshipSerializer(StudentNameMixin, serializers.ModelSerializer):
             "value",
             "sponsor",
             "status",
+            "requested_by",
             "approved_by",
             "notes",
+            "decision_note",
             "created_at",
             "updated_at",
         ]
-        read_only_fields = ["id", "approved_by", "created_at", "updated_at"]
+        read_only_fields = ["id", "approved_by", "decision_note", "created_at", "updated_at"]
 
     def validate(self, attrs: dict) -> dict:
         attrs = _validate_grant_value(
@@ -505,6 +519,10 @@ class ScholarshipSerializer(StudentNameMixin, serializers.ModelSerializer):
             type_field="coverage_type",
         )
         new_status = attrs.get("status")
+        if self.instance is None and new_status not in (None, ScholarshipStatus.APPLIED):
+            raise serializers.ValidationError(
+                {"status": "A new award starts as applied. Someone else approves it."}
+            )
         if self.instance is not None and new_status is not None:
             services.assert_scholarship_transition(scholarship=self.instance, new_status=new_status)
         # Ending or revoking an award is a decision with no colon-action of its
@@ -617,6 +635,18 @@ class WaiveSerializer(serializers.Serializer):
     CHECKs refuse a waived row with no reason — so asking for it here turns a
     409 naming a constraint into a field error naming the field.
     """
+
+    reason = serializers.CharField(max_length=2000)
+
+
+class GrantApprovalSerializer(serializers.Serializer):
+    """`:approve` a discount or an award: the version of it the approver read."""
+
+    updated_at = serializers.DateTimeField()
+
+
+class GrantRejectionSerializer(GrantApprovalSerializer):
+    """`:reject`: the same, and why."""
 
     reason = serializers.CharField(max_length=2000)
 

@@ -402,27 +402,6 @@ class GrantEndpointTests(FeesFinanceAPITestCase):
                 self.assertEqual(response.status_code, 200)
                 self.assertEqual(response.json()["data"][0]["student_name"], expected)
 
-    def test_a_discount_stamps_its_granter_from_the_request(self) -> None:
-        """`discounts_active_is_attributable` refuses an active grant with no
-        approver, and taking the value from the request is what makes that
-        attribution mean something — a client-supplied `approved_by` would let a
-        reduction name someone who never saw it."""
-        response = self.client.post(
-            "/api/v1/discounts",
-            {
-                "student": str(self.student.pk),
-                "academic_session": str(self.session.pk),
-                "name": "Sibling discount",
-                "discount_type": "percent",
-                "value": "10.00",
-                "approved_by": "00000000-0000-0000-0000-000000000000",
-            },
-            format="json",
-        )
-
-        self.assertEqual(response.status_code, 201)
-        self.assertEqual(response.json()["data"]["approved_by"], str(self.user.pk))
-
     def test_a_percent_discount_over_a_hundred_is_refused(self) -> None:
         response = self.client.post(
             "/api/v1/discounts",
@@ -495,25 +474,6 @@ class GrantEndpointTests(FeesFinanceAPITestCase):
 
         self.assertEqual(response.status_code, 201)
         self.assertIsNone(response.json()["data"]["approved_by"])
-
-    def test_deciding_an_applied_scholarship_stamps_the_approver(self) -> None:
-        with tenant_context(self.tenant.id):
-            scholarship = ScholarshipFactory(
-                tenant=self.tenant,
-                student=self.student,
-                academic_session=self.session,
-                status=ScholarshipStatus.APPLIED,
-                approved_by=None,
-            )
-
-        response = self.client.patch(
-            f"/api/v1/scholarships/{scholarship.pk}",
-            {"status": ScholarshipStatus.APPROVED},
-            format="json",
-        )
-
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json()["data"]["approved_by"], str(self.user.pk))
 
     def test_ending_a_scholarship_with_no_notes_is_refused(self) -> None:
         """§5.3's lifecycle moves through a plain PATCH, unlike `Discount`'s
