@@ -441,7 +441,7 @@ class LateRegisterSerializer(UserNamesModelSerializer):
     class Meta:
         model = LateRegister
         list_serializer_class = UserNamesListSerializer
-        fields = (
+        fields: tuple[str, ...] = (
             "id",
             "section_id",
             "section_name",
@@ -462,7 +462,7 @@ class LateRegisterSerializer(UserNamesModelSerializer):
             "created_at",
             "updated_at",
         )
-        read_only_fields = fields
+        read_only_fields: tuple[str, ...] = fields
 
     def user_ids(self, instance: LateRegister) -> tuple[uuid.UUID | None, ...]:
         return (instance.requested_by, instance.reviewed_by)
