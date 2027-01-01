@@ -1424,6 +1424,11 @@ element, an output that is mocked, an empty list. Then assert the exact value.
 - **Mistake.** A test that a log holds no email address (#336) wrote the address in its SQL string. The code hid the error's text, but the logged traceback quotes the test's source line, so the test failed on its own literal.
 - **Check.** When a test asserts that a log lacks a value, pass that value in as a variable.
 
+### L299. A test's dates must work on the 1st of the month
+
+- **Mistake.** A staff history test wrote attendance on the 1st, 2nd and 3rd of the current month, and the timeline stops at today. It passed from the 3rd of each month on, and turned `main` red on 1 January 2027.
+- **Check.** For a test that builds dates from today, ask what it does on the 1st, on the last day and in January. Where the code leaves out the future, use a month that has ended, or freeze the date.
+
 ## 4. Adding a lesson
 
 1. Number it next (`L14`) and give it a short title that states the rule.
