@@ -50,6 +50,18 @@ test.describe("the staff shell", () => {
     await expect(page.getByText(/keenthemes|metronic/i)).toHaveCount(0);
   });
 
+  test("the phone header carries the platform's logo", async ({
+    page,
+    dashboardPage,
+    staffAccountPage,
+    signedIn: _signedIn,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await dashboardPage.goto();
+
+    await expect(staffAccountPage.headerLogo).toBeVisible();
+  });
+
   test("the bell shows the unread count, opens the inbox, and follows what is read", async ({
     page,
     mockApi,

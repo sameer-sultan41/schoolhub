@@ -10,6 +10,11 @@ export class StaffAccountPage extends AccountPage {
     return this.page.getByRole("banner").getByRole("link", { name, exact: true });
   }
 
+  /** The platform's logo in the header, shown only below the desktop width. */
+  get headerLogo(): Locator {
+    return this.page.getByRole("banner").getByRole("link", { name: "SchoolHub", exact: true });
+  }
+
   /** Every button in the header: a panel added back there adds one. */
   get headerButtons(): Locator {
     return this.page.getByRole("banner").getByRole("button");
