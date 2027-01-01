@@ -45,6 +45,7 @@ from core.api.exceptions import Conflict, DomainRuleViolation
 from core.notifications.models import Notification
 from core.rbac.models import RecordScope
 from core.tenancy.context import tenant_context
+from core.tenancy.tests.clock import school_clock
 
 
 def next_monday(offset_weeks: int = 1) -> datetime.date:
@@ -457,6 +458,18 @@ class CancellationTests(LeaveTestCase):
             request.save(update_fields=["start_date", "updated_at"])
 
             with self.assertRaises(DomainRuleViolation):
+                services.cancel_leave_request(request=request, actor_id=self.guardian_user.pk)
+
+    def test_leave_starts_on_the_schools_date_not_the_utc_one(self) -> None:
+        """At 02:00 in Karachi the leave's first day has begun; in UTC it is still tomorrow."""
+        first_day = timezone.localdate() + datetime.timedelta(days=1)
+        with tenant_context(self.tenant.id):
+            request = self.submit(start_date=first_day)
+
+            with (
+                school_clock(self.tenant, datetime.datetime.combine(first_day, datetime.time(2))),
+                self.assertRaises(DomainRuleViolation),
+            ):
                 services.cancel_leave_request(request=request, actor_id=self.guardian_user.pk)
 
     def test_a_rejected_request_cannot_be_cancelled(self) -> None:

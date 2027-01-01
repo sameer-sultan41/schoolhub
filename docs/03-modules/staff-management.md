@@ -98,7 +98,7 @@ flowchart TD
 
 Exit workflow (summary): initiate with reason + last working day → clearance checks (handover of sections/subjects via academics & timetable, assets via inventory, advances via payroll) → approval (`school_owner`/`principal` for senior roles) → access revoked on effective date → record retained read-only.
 
-**Implementation note (as shipped):** `:exit` is one audited action with no separate approval step. It is refused with 422 while the staff member is a class teacher, has direct reports, heads a campus or department, or is a house master, and while they have an unreturned library book, which must be returned or marked lost first. There is no waiver. A school asset they hold blocks the exit too ([inventory-assets](inventory-assets.md) §20). Teaching blocks it as well: an open teaching allocation ([academics](academics.md) §20) and a published lesson in their name ([timetable](timetable.md) §20), each in a session that is not closed. The message names them; the school gives each to another teacher first, or publishes the lesson with none. An allocation that already has an end date counts as handed over. Advances have no check yet. Other modules add a check through `apps/staff_management/exit_hooks.py` (`register_clearance_check`), and a step that runs when a staff member leaves through `register_exit_handler`; this module never imports them ([ADR-0045](../decisions/0045-library-fines-and-clearance.md)). The library's step suspends the membership. `DELETE` is refused with 409 while a registered check finds something, and otherwise runs the same steps; it does not apply the class-teacher, reporting-line, headship and house-master checks. Both are refused with 409 `last_school_owner` for the school's last active, school-wide owner.
+**Implementation note (as shipped):** `:exit` is one audited action with no separate approval step. It is refused with 422 while the staff member is a class teacher, has direct reports, heads a campus or department, or is a house master, and while they have an unreturned library book, which must be returned or marked lost first. There is no waiver. A school asset they hold blocks the exit too ([inventory-assets](inventory-assets.md) §20). Teaching blocks it as well: an open teaching allocation ([academics](academics.md) §20) and a published lesson in their name ([timetable](timetable.md) §20), each in a session that is not closed. The message names them; the school gives each to another teacher first, or publishes the lesson with none. An allocation that already has an end date counts as handed over. Advances have no check yet. Other modules add a check through `apps/staff_management/exit_hooks.py` (`register_clearance_check`), and a step that runs when a staff member leaves through `register_exit_handler`; this module never imports them ([ADR-0045](../decisions/0045-library-fines-and-clearance.md)). The library's step suspends the membership. `DELETE` is for a record added by mistake. It applies the same checks as `:exit`, answers 409 instead of 422, and otherwise runs the same steps. Both are refused with 409 `last_school_owner` for the school's last active, school-wide owner.
 
 ## 8. User Journeys
 
@@ -278,6 +278,13 @@ before it is written and sent, as before. Each change replaces the address in pl
 leaves the screen; a value outside the known set falls back to the default; a link to a page past
 the end gets the API's 404 and lands on page 1. Row selection, the dialogs, column order and
 pinning stay local. Mocked Playwright coverage is `e2e/tests/dashboard/list-url-state.spec.ts`.
+
+**Dashboard, deleting a staff member (as shipped).** A holder of `staff.staff.delete` gets
+**Delete** in the row and in the detail sheet, except on their own record. The row's other red
+button, which opens the exit dialog, is now named **Exit**. The confirm (`DeleteStaffDialog`) says
+it is for a record added by mistake and names **Exit** for someone who has left. A refusal shows
+the server's own sentence in the open dialog. A deletion closes it and refreshes the directory and
+the dashboard home counts.
 
 **Account invitations (as shipped, account-invitations PR A).** `:invite` adopts the shared
 invitation flow ([ADR-0033](../decisions/0033-account-invitations-and-auth-email.md)): the

@@ -1003,6 +1003,9 @@
       "waiveClearance": "Waive the clearance check",
       "waiveClearanceHint": "{count, plural, one {The student still owes something the school has not cleared, shown above. Withdraw them anyway.} other {These students still owe something the school has not cleared, shown above. Withdraw them anyway.}}"
     },
+    "delete": {
+      "description": "Only delete a record added by mistake. {name} disappears from every list, and their place in class and portal login end. This can't be undone. If they have left the school, use {withdraw} instead: it keeps their record."
+    },
     "transfers": {
       "title": "Transfers",
       "empty": "No transfers on record.",
@@ -1321,6 +1324,9 @@
       "loadError": "Couldn't load full details. Try again.",
       "lastUpdated": "Last updated {when}",
       "exit": "Exit"
+    },
+    "delete": {
+      "description": "Only delete a record added by mistake. {name} disappears from the staff directory, and their login and roles end. This can't be undone. If they have left the school, use {exit} instead: it keeps their record."
     },
     "form": {
       "createTitle": "New staff member",
@@ -2599,7 +2605,7 @@
         },
         "revert": {
           "title": "Revert this batch?",
-          "description": "The batch is closed and its decisions no longer apply. If it has been executed and next-session enrollments exist, it can't be reverted."
+          "description": "The batch is closed and its decisions no longer apply. Students it graduated become active again in the class they left; their portal account, library membership and transport are not restored. If it has been executed and next-session enrollments exist, it can't be reverted."
         }
       },
       "review": {
@@ -5745,7 +5751,15 @@
         "pollFailed": "We couldn't check the job's progress. Reload the invoices to see what was created.",
         "resume": "Keep watching",
         "another": "Generate another",
-        "done": "Done"
+        "done": "Done",
+        "warnings": {
+          "transportNoFeeHead": "{count, plural, one {# student rides} other {# students ride}} school transport in this period, but no transport fee was billed: the transport settings have no fee head that can be used. Choose one there, and check that \"First month to bill\" is not after this period. Running the invoices again does not bill students already invoiced for this period: they need Bill now under Student charges for that month.",
+          "transportNoPrice": "{count, plural, one {# student has} other {# students have}} a ride in this period with no price, so it was not billed. Set a fee on the stop or the route. Running the invoices again does not bill students already invoiced for this period: they need Bill now under Student charges for that month.",
+          "openTransportSettings": "Open transport settings",
+          "transportPassedOver": "{count, plural, one {# student was} other {# students were}} already invoiced for this period without a transport fee they owe, and no later invoice run will add it. Running the invoices again does not bill students already invoiced for this period: they need Bill now under Student charges for that month.",
+          "openTransportRoutes": "Open transport routes",
+          "openStudentCharges": "Open student charges"
+        }
       },
       "detail": {
         "title": "Invoice {number}",
@@ -6553,7 +6567,7 @@
           "pagination": "Vouchers pages",
           "loadError": "The vouchers could not be loaded.",
           "emptyTitle": "No vouchers yet",
-          "emptyDescription": "Issue a voucher from an invoice to give a family a bank slip."
+          "emptyDescription": "Print a period's vouchers here, or issue one from an invoice."
         },
         "columns": {
           "consumer": "Consumer number",
@@ -6578,6 +6592,51 @@
           "reason": "Reason",
           "submit": "Void voucher",
           "done": "Voucher {number} voided."
+        },
+        "run": {
+          "action": "Print vouchers",
+          "title": "Print vouchers",
+          "intro": "Issues a bank voucher for every invoice of one period that still has a balance, and prints them in one PDF. A family's open voucher for the same amount is printed again.",
+          "period": "Billing period",
+          "choosePeriod": "Choose a period",
+          "periodOption": "{label} ({count, plural, one {# invoice} other {# invoices}})",
+          "noPeriods": "No invoice in this session has a balance to collect.",
+          "periodsLoadError": "The billing periods could not be loaded. Close this and try again.",
+          "class": "Class",
+          "allClasses": "All classes",
+          "section": "Section",
+          "allSections": "All sections",
+          "validityHint": "Leave it blank for the school's usual number of days. A voucher printed again keeps its own last day.",
+          "submit": "Print vouchers",
+          "starting": "Starting",
+          "tooMany": "This covers {count, plural, one {# invoice} other {# invoices}}, and one run prints at most {limit}. Choose a class or a section.",
+          "running": "Printing vouchers, {progress}% done",
+          "mayClose": "You can close this and use the other tabs. The PDF downloads when it is ready.",
+          "stalled": "This is taking longer than expected. The vouchers may still be printing on the server.",
+          "pollFailed": "We couldn't check this run. Reload the vouchers to see what was issued.",
+          "resume": "Check again",
+          "showProgress": "Printing, {progress}%",
+          "showResult": "Last print result",
+          "ready": "{count, plural, one {# voucher is ready to print.} other {# vouchers are ready to print.}}",
+          "downloadFailed": "The PDF could not be downloaded. Print the period again to get it.",
+          "failed": "The vouchers could not be printed. Try again.",
+          "stopped": "This stopped before the PDF was made. The vouchers already issued are kept: print the period again to get them all.",
+          "nothingPrinted": "There was no voucher to print.",
+          "issued": "{count, plural, one {# new voucher issued} other {# new vouchers issued}}",
+          "reprinted": "{count, plural, one {# open voucher printed again} other {# open vouchers printed again}}",
+          "skipped": "{count, plural, one {# invoice skipped} other {# invoices skipped}}",
+          "skippedTitle": "Skipped invoices",
+          "openVoucher": "Voucher {number}.",
+          "more": "{count, plural, one {and # more} other {and # more}}",
+          "done": "Done",
+          "another": "Print another period",
+          "reasons": {
+            "open_for_another_amount": "The family holds an open voucher for another amount. Void it, then run this again.",
+            "settled": "It was paid in the meantime.",
+            "canceled": "It was canceled in the meantime.",
+            "closed_before_printing": "Its voucher was paid or voided, or its balance changed, before printing.",
+            "could_not_issue": "No voucher could be issued. Issue one from the invoice."
+          }
         }
       },
       "refunds": {
@@ -8662,11 +8721,6 @@
     "actions": {
       "editRow": "Edit {name}",
       "deleteRow": "Delete {name}"
-    },
-    "delete": {
-      "title": "Delete {name}?",
-      "confirm": "Delete",
-      "deleted": "{name} deleted."
     },
     "condition": {
       "new": "New",
@@ -11875,6 +11929,7 @@
       "both": "Morning and afternoon",
       "billed": "Billed",
       "not_yet_invoiced": "Not invoiced yet",
+      "no_fee_structure": "No fee structure",
       "needs_bill_now": "Needs Bill now",
       "no_fee_set": "No fee set",
       "over_billed": "Billed too much"
@@ -12201,6 +12256,7 @@
     "details": "Details",
     "new": "New",
     "edit": "Edit",
+    "delete": "Delete",
     "import": "Import",
     "clearFilters": "Clear filters",
     "sortAscending": "Sort {column} ascending",
@@ -12249,7 +12305,34 @@
       "done": "Copied.",
       "failed": "Couldn't copy. Select the text and copy it instead."
     },
-    "loadChanges": "Load the changes"
+    "loadChanges": "Load the changes",
+    "roles": {
+      "school_owner": "School owner",
+      "school_admin": "School administrator",
+      "principal": "Principal",
+      "vice_principal": "Vice principal",
+      "teacher": "Teacher",
+      "class_teacher": "Class teacher",
+      "accountant": "Accountant",
+      "finance_staff": "Finance staff",
+      "hr_staff": "HR staff",
+      "reception": "Reception staff",
+      "admission_staff": "Admission staff",
+      "exam_staff": "Examination staff",
+      "librarian": "Librarian",
+      "transport_manager": "Transport manager",
+      "transport_staff": "Transport staff",
+      "store_keeper": "Store keeper",
+      "it_admin": "IT administrator",
+      "student": "Student",
+      "guardian": "Parent or guardian",
+      "platform_super_admin": "Platform administrator",
+      "platform_support": "Platform support"
+    }
+  },
+  "deleteRecord": {
+    "title": "Delete {name}?",
+    "deleted": "{name} deleted."
   },
   "errors": {
     "validation_error": "Please correct the highlighted fields.",
@@ -13676,8 +13759,33 @@
       "replaceNow": "Current rides end the day before the new ones start.",
       "resultsMayWait": "If your school approves rides, these are requests: each student rides once someone else approves it."
     },
+    "copyRiders": {
+      "open": "Copy riders to next session",
+      "title": "Copy {route}'s riders",
+      "description": "Gives the riders of one session the same route and stops in the next. Check the list and leave out anyone whose ride should change.",
+      "from": "From session",
+      "to": "To session",
+      "chooseSessions": "Choose both sessions to see the riders.",
+      "loading": "Checking the riders",
+      "loadError": "The riders couldn't be checked.",
+      "riders": "Riders on the session's last day",
+      "stops": "Pickup: {pickup}. Drop: {drop}.",
+      "empty": "Nobody rode this route on that session's last day.",
+      "promoteFirst": "Not enrolled in the new session. If the student is staying, promote them first.",
+      "startsLate": "Rides are charged from this day. If the students have been riding already, choose an earlier day.",
+      "unreachable": "{count, plural, one {# more rider isn't listed, because you can't assign them.} other {# more riders aren't listed, because you can't assign them.}}",
+      "seats": "{count, plural, =0 {No seat is free} one {# seat is free} other {# seats are free}} in the new session. Seats are checked again when you copy.",
+      "overSeats": "You've chosen more riders than there are free seats ({count, number}). Leave some out, or some will be refused.",
+      "submit": "{count, plural, =0 {Copy riders} one {Copy # rider} other {Copy # riders}}"
+    },
+    "copyCheck": {
+      "ready": "Can be copied",
+      "already_assigned": "Already has a ride",
+      "refused": "Can't be copied"
+    },
     "bulkOutcome": {
       "assigned": "Assigned",
+      "already_assigned": "Already assigned",
       "refused": "Not assigned",
       "not_found": "Not found"
     },
@@ -13690,7 +13798,8 @@
       "current_ride_out_of_reach": "The current ride is on a route you can't change. Ask for it to be ended.",
       "replaced_too_early": "The new ride must start after the current one did.",
       "overlaps": "The new ride must start after the previous one ends.",
-      "route_full": "Every seat on the route is taken."
+      "route_full": "Every seat on the route is taken.",
+      "stop_removed": "The student's stop is no longer on the route. Assign them to another stop."
     },
     "settings": {
       "title": "Transport settings",
@@ -13878,6 +13987,10 @@
           "label": "Billed too much",
           "meaning": "More was invoiced than the rides come to. \"Billed too much\" has the difference."
         },
+        "no_fee_structure": {
+          "label": "No fee structure",
+          "meaning": "Some of the month is not billed, and no invoice run can bill it: no active fee structure covers the student's class and campus. If the month is already invoiced, use Bill now under Student charges for this row's month, or activate a fee structure and let a later month's run catch it up. Do not generate an invoiced month again under a new structure: its students would be charged their other fees twice."
+        },
         "needs_bill_now": {
           "label": "Needs Bill now",
           "meaning": "Some of the month is not billed, and no later invoice run will pick it up. This happens after the student leaves, after the session's last invoice run, when a later month is already invoiced, or when transport billing has no first month. Finance bills it with Bill now under Student charges, choosing this row's month."
@@ -13903,7 +14016,7 @@
       "noFeeMeaning": {
         "noPrice": "Neither its stop nor its route has a fee. The amounts leave that ride out and \"Billed too much\" is blank, so don't bill or refund by them until the fee is set.",
         "noFeeHead": "There is an amount to bill, but the transport settings name no fee head that can be used. Choose one there.",
-        "passedOver": "The ride has a price now, but had none when the month was invoiced, or transport billing had not started. Later months' runs don't go back for it. Run the same month's invoices again, or use Bill now for that month."
+        "passedOver": "The ride has a price now, but had none when the month was invoiced, or transport billing had not started. No invoice run goes back for it. Use Bill now under Student charges for that month."
       }
     },
     "myRoute": {

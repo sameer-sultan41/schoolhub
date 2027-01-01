@@ -45,6 +45,9 @@ function stubHrLeave(mockApi: MockApi, options: HrLeaveOptions = {}): HrLeaveSto
   return store;
 }
 
+// The mocked school keeps UTC (`todayUtc`), so the browser does too.
+test.use({ timezoneId: "UTC" });
+
 test.describe("a teacher's own leave", () => {
   test.use({ authUser: teacher });
 

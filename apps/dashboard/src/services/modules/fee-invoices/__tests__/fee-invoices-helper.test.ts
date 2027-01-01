@@ -1,6 +1,7 @@
 import {
   buildGenerateInvoicesInput,
   generationCounts,
+  generationWarnings,
   isInvoiceCancelable,
   isInvoiceCollectible,
   outstandingFilter,
@@ -62,6 +63,20 @@ describe("generationCounts", () => {
       skipped: 2,
     });
     expect(generationCounts(null)).toEqual({ issued: 0, skipped: 0 });
+  });
+});
+
+describe("generationWarnings", () => {
+  const warning = { source: "transport", code: "no_price", count: 4 };
+
+  it("reads the job's warnings and drops a malformed one", () => {
+    expect(generationWarnings({ warnings: [warning, { code: "no_price" }, null] })).toEqual([
+      warning,
+    ]);
+  });
+
+  it.each([null, { issued: 1 }, { warnings: "none" }])("finds none in %j", (result) => {
+    expect(generationWarnings(result)).toEqual([]);
   });
 });
 

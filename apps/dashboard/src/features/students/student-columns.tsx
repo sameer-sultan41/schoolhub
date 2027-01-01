@@ -14,7 +14,7 @@ import {
   DataGridColumnHeader,
   Skeleton,
 } from "@schoolhub/ui";
-import { Pencil, UserMinus } from "lucide-react";
+import { Pencil, Trash2, UserMinus } from "lucide-react";
 import type { StudentStatus } from "@schoolhub/types";
 
 import { getInitials } from "@/lib/helpers";
@@ -62,16 +62,18 @@ export function statusVariant(status: string): StatusVariant {
 }
 
 /**
- * The directory table's column defs. Memoized on its real inputs — `t`, the two
- * permission flags, and the two row-action callbacks — so a parent re-render (e.g. a
+ * The directory table's column defs. Memoized on its real inputs — `t`, the
+ * permission flags, and the row-action callbacks — so a parent re-render (e.g. a
  * page/sort/search keystroke) doesn't rebuild the array and force every cell to remount,
  * matching `staff-directory-table.tsx`'s own memoized `columns`.
  */
 export function useStudentColumns(
   canUpdate: boolean,
   canWithdraw: boolean,
+  canDelete: boolean,
   onEdit: (id: string) => void,
   onWithdraw: (id: string, name: string) => void,
+  onDelete: (id: string, name: string) => void,
 ): ColumnDef<StudentRow>[] {
   const t = useTranslations("students");
   const tCommon = useTranslations("common");
@@ -183,11 +185,26 @@ export function useStudentColumns(
                 <UserMinus className="size-4" aria-hidden="true" />
               </Button>
             )}
+            {canDelete && (
+              <Button
+                variant="destructive"
+                appearance="light"
+                mode="icon"
+                shape="circle"
+                size="sm"
+                aria-label={`${tCommon("delete")} ${row.original.name}`}
+                onClick={() => {
+                  onDelete(row.original.id, row.original.name);
+                }}
+              >
+                <Trash2 className="size-4" aria-hidden="true" />
+              </Button>
+            )}
           </div>
         ),
         meta: { skeleton: <Skeleton className="size-7 rounded-full" /> },
       },
     ],
-    [t, tCommon, canUpdate, canWithdraw, onEdit, onWithdraw],
+    [t, tCommon, canUpdate, canWithdraw, canDelete, onEdit, onWithdraw, onDelete],
   );
 }

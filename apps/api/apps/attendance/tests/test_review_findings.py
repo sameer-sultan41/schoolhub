@@ -140,8 +140,8 @@ class MarkingTestBase(TestCase):
 
 class SoftDeletedStudentTests(MarkingTestBase):
     def test_a_soft_deleted_student_is_not_markable(self) -> None:
-        """`.alive()` narrows the *enrollment*; nothing cascades the student's
-        own flag, so a deleted student kept a live enrollment and stayed
+        """`.alive()` narrows the *enrollment*, and a student deleted before
+        deletion removed the enrollment can hold a live one. They stayed
         markable — while `roster_enrollments` already excluded them. The roster a
         teacher saw and the roster the validator accepted disagreed."""
         with tenant_context(self.tenant.id):

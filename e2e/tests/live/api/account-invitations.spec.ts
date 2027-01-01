@@ -12,9 +12,8 @@ import { createAnonymousLiveClient } from "@/lib/live-api";
  * unknown school, or another school's account under this slug all get the same
  * `400 invalid_link` a junk link does.
  *
- * Not covered here: the full emailed journey (invite → email → accept → sign in). `dev.py`
- * uses the console email backend, so the live stack never reaches Mailpit; the journey is
- * backend-tested (`core/rbac/tests/`), and the Mailpit lane is in `docs/deferred-work.md`.
+ * Not covered here: the full emailed journey (invite → email → accept → sign in), which
+ * `tests/live/pilot-school-journey.spec.ts` walks through Mailpit.
  *
  * Throttles: `password-reset` allows 5/hour per school+email and 20/hour per IP;
  * `invitations:*` 600/hour per IP. This file makes one reset request, two previews and one

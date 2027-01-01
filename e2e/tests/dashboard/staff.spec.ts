@@ -144,11 +144,11 @@ test.describe("staff directory", () => {
     await expect(staffPage.row("Ayesha Khan")).toHaveCount(0);
   });
 
-  test("exits (deletes) a staff member, who then leaves the active directory", async ({
+  test("exits a staff member, who then leaves the active directory", async ({
     page,
     staffPage,
   }) => {
-    await staffPage.rowAction("Bilal Ahmed", "Delete");
+    await staffPage.rowAction("Bilal Ahmed", "Exit");
     await expect(staffPage.exitDialog).toHaveAccessibleName("Exit staff member");
 
     await staffPage.exitField("Exit date").fill("2026-09-10");
@@ -186,6 +186,66 @@ test.describe("staff directory", () => {
 
     await expect(staffPage.rowPhoto("Bilal Ahmed")).toHaveCount(0);
     await expect(staffPage.row("Bilal Ahmed").getByText("BA")).toBeVisible();
+  });
+
+  test.describe("with delete permission", () => {
+    const viewer = buildUser({
+      permissions: [...SCHOOL_ADMIN_PERMISSIONS, "staff.staff.delete"],
+    });
+    test.use({ authUser: viewer });
+
+    test("deletes a staff member added by mistake, from their sheet", async ({
+      page,
+      staffPage,
+    }) => {
+      await staffPage.row("Bilal Ahmed").click();
+      await staffPage
+        .detailSheet("Bilal Ahmed")
+        .getByRole("button", { name: "Delete", exact: true })
+        .click();
+      const dialog = staffPage.deleteDialog("Bilal Ahmed");
+      await expect(dialog).toContainText("use Exit instead");
+
+      const deleted = page.waitForRequest(
+        (request) =>
+          request.method() === "DELETE" &&
+          new URL(request.url()).pathname.endsWith("/staff/staff-bilal"),
+      );
+      await dialog.getByRole("button", { name: "Delete" }).click();
+      await deleted;
+
+      await expect(page.getByText("Bilal Ahmed deleted.")).toBeVisible();
+      await expect(dialog).toBeHidden();
+      await expect(staffPage.row("Bilal Ahmed")).toHaveCount(0);
+      await expect(staffPage.row("Ayesha Khan")).toBeVisible();
+    });
+
+    test("shows why a deletion is refused, and never offers the viewer's own record", async ({
+      page,
+      mockApi,
+      staffPage,
+    }) => {
+      const blocker = "This staff member is set as a house master. Reassign that house first.";
+      mockApi.use(
+        staffModule({
+          staff: directory().map((member) =>
+            member.id === "staff-ayesha" ? { ...member, user_id: viewer.id } : member,
+          ),
+          designations: [designation],
+          deleteBlocker: blocker,
+        }),
+      );
+      await staffPage.goto();
+
+      await staffPage.rowAction("Bilal Ahmed", "Delete");
+      const dialog = staffPage.deleteDialog("Bilal Ahmed");
+      await dialog.getByRole("button", { name: "Delete" }).click();
+
+      await expect(dialog).toContainText(`Cannot delete this staff member. ${blocker}`);
+      await dialog.getByRole("button", { name: "Cancel" }).click();
+      await expect(staffPage.row("Bilal Ahmed")).toBeVisible();
+      await expect(page.getByRole("button", { name: "Delete Ayesha Khan" })).toHaveCount(0);
+    });
   });
 
   test.describe("with export/import permission", () => {

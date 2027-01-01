@@ -21,8 +21,20 @@ from apps.student_management.models import Student
 from apps.student_management.services import withdraw_student
 from apps.student_management.tests.factories import StudentEnrollmentFactory, StudentFactory
 from apps.student_management.tests.portal_helpers import linked_guardian, portal_account
-from apps.transport.assignments.services import Refusal, RideRefused, assign_transport
-from apps.transport.models import Driver, Route, StudentTransportAssignment, Vehicle
+from apps.transport.assignments.services import (
+    BulkResult,
+    Refusal,
+    RideRefused,
+    assign_transport,
+)
+from apps.transport.assignments.session_copy import copy_riders
+from apps.transport.models import (
+    AssignmentStatus,
+    Driver,
+    Route,
+    StudentTransportAssignment,
+    Vehicle,
+)
 from apps.transport.notifications import (
     ROUTE_CHANGED,
     ROUTE_UNCOVERED,
@@ -193,6 +205,43 @@ class SeatRaceTests(RaceTestCase):
         self.assertIsInstance(outcome, RideRefused)
         self.assertEqual(outcome.refusal, Refusal.STUDENT_NOT_ACTIVE)
         self.assertEqual(self.ride_count(), 0)
+
+
+class CopyRidersRaceTests(RaceTestCase):
+    def test_two_managers_copying_one_rider_give_them_one_ride(self) -> None:
+        student = self.student()
+        with tenant_atomic(self.tenant.id):
+            old_session = AcademicSessionFactory(
+                tenant=self.tenant,
+                start_date=self.session.start_date - datetime.timedelta(days=300),
+                end_date=self.session.start_date - datetime.timedelta(days=1),
+            )
+            StudentTransportAssignment.objects.create(
+                tenant=self.tenant,
+                student=student,
+                route=self.route,
+                pickup_stop=self.stop,
+                academic_session=old_session,
+                start_date=old_session.start_date,
+                status=AssignmentStatus.ACTIVE,
+            )
+
+        def copy() -> list[BulkResult]:
+            outcomes = copy_riders(
+                student_ids=[student.pk],
+                students=Student.objects.alive(),
+                route_id=self.route.pk,
+                source_session=old_session,
+                academic_session_id=self.session.pk,
+                start_date=self.today,
+                actor_id=self.user.pk,
+                assert_reach=any_campus,
+            )
+            return [outcome.outcome for outcome in outcomes]
+
+        self.assertEqual(self.race(copy, copy), [BulkResult.ALREADY_ASSIGNED])
+
+        self.assertEqual(self.ride_count(), 2)  # the old ride and one new
 
 
 class RouteChangeNoticeRaceTests(RaceTestCase):

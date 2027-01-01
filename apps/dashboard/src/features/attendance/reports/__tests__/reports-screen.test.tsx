@@ -1,12 +1,13 @@
 import { ApiError } from "@schoolhub/api-client";
 import { screen, waitFor } from "@testing-library/react";
 
-import { todayIsoDate } from "@/lib/helpers";
+import { todayInZone } from "@/lib/school-day";
 import {
   defaulterRow,
   JOB_ID,
 } from "@/services/modules/attendance-reports/__tests__/attendance-reports-fixtures";
 import { defaultReportRange } from "@/services/modules/attendance-reports/attendance-reports-helper";
+import { atTwoInTheMorningInKarachi, SCHOOL_TODAY } from "@/test-fixtures/school-clock";
 
 import {
   asUser,
@@ -68,6 +69,25 @@ describe("Reports", () => {
     runReport.mockResolvedValue(defaultersAnswer);
   });
 
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it("offers a range on the school's calendar, not UTC's or the browser's", async () => {
+    atTwoInTheMorningInKarachi();
+    asUser("school.settings.view");
+    const user = await renderReports();
+
+    await user.click(await screen.findByRole("button", { name: "Run report" }));
+
+    const range = defaultReportRange(SCHOOL_TODAY);
+    await waitFor(() => {
+      expect(lastRun()).toEqual(
+        expect.objectContaining({ startDate: range.from, endDate: range.to }),
+      );
+    });
+  });
+
   it("waits for Run report on a bare visit", async () => {
     await renderReports();
 
@@ -86,7 +106,7 @@ describe("Reports", () => {
 
     expect(urlParam("kind")).toBe("defaulters");
     expect(urlParam("threshold")).toBe("90");
-    const range = defaultReportRange(todayIsoDate());
+    const range = defaultReportRange(todayInZone(undefined));
     await waitFor(() => {
       expect(lastRun()).toEqual({
         ...DEFAULTERS_QUERY,

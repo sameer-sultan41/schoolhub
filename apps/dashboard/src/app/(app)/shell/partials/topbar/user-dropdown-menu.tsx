@@ -30,6 +30,7 @@ import { useCurrentUser } from "@/hooks/use-current-user";
 import { useSelectLocale } from "@/hooks/use-select-locale";
 import { SUPPORTED_LOCALES, type SupportedLocale } from "@/lib/locale";
 import { getInitials, stableSignedUrl } from "@/lib/helpers";
+import { roleLabel } from "@/lib/role-label";
 import { useSignOut } from "@/hooks/use-sign-out";
 
 /**
@@ -57,6 +58,7 @@ const LOCALE_FLAGS: Record<SupportedLocale, string> = {
 
 export function UserDropdownMenu() {
   const t = useTranslations("nav");
+  const tRoles = useTranslations("common.roles");
   const { locale, selectLocale } = useSelectLocale();
   const { theme, setTheme } = useTheme();
   const signOut = useSignOut();
@@ -73,7 +75,8 @@ export function UserDropdownMenu() {
   // `/account` is a staff page: `AudienceGate` would send a platform operator back to the console.
   const isStaff = user !== undefined && audienceOf(user) === "staff";
   const initials = user ? getInitials(user.full_name) : "?";
-  const roleLabel = user?.roles.length ? user.roles.map((role) => role.name).join(", ") : null;
+  // One slug per assignment, so a role held at two campuses comes twice.
+  const roles = [...new Set(user?.roles)].map((slug) => roleLabel(tRoles, slug)).join(", ");
   // Same re-signed-on-every-fetch link as staff photos (see lib/helpers.ts) —
   // without this, every current-user refetch (e.g. after selectLocale's router.refresh())
   // blinks this avatar to initials and re-downloads the same image.
@@ -118,9 +121,9 @@ export function UserDropdownMenu() {
               ) : null}
             </div>
           </div>
-          {roleLabel ? (
+          {roles ? (
             <Badge variant="primary" appearance="light" size="sm">
-              {roleLabel}
+              {roles}
             </Badge>
           ) : null}
         </div>

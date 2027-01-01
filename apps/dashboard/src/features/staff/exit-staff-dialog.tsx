@@ -52,7 +52,7 @@ import { roleRefusal } from "@/services/modules/staff-roles/staff-roles-helper";
 export interface ExitStaffDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** Length 1 = a single row's "Delete" action; length > 1 = bulk "Exit selected". */
+  /** Length 1 = a single row's "Exit" action; length > 1 = bulk "Exit selected". */
   staffIds: string[];
   /** Optional, same order as `staffIds`, for a friendlier confirmation/failure message. */
   staffNames?: string[];

@@ -62,6 +62,7 @@ export const transportEndpoints = {
     approve: (id: string) => `/student-transport-assignments/${id}:approve`,
     reject: (id: string) => `/student-transport-assignments/${id}:reject`,
     bulkAssign: "/student-transport-assignments:bulk-assign",
+    copyRiders: "/student-transport-assignments:copy-riders",
     assign: (studentId: string) => `/students/${studentId}:assign-transport`,
   },
 } as const;

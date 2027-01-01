@@ -461,6 +461,11 @@ export const endpoints = {
     issue: (invoiceId: string) => `/fee-invoices/${invoiceId}/vouchers`,
     /** Colon-action, not a nested path: the registered route is `/vouchers/{id}:void` (`fees.payment.collect`). */
     void: (id: string) => `/vouchers/${id}:void`,
+    /** One billing period's vouchers in one PDF: 202 + a job (`fees.payment.collect`). */
+    issueRun: "/vouchers:issue-run",
+    /** The periods a run can be asked for (`?academic_session_id=`). */
+    runPeriods: "/voucher-run-periods",
+    runDownload: (jobId: string) => `/voucher-runs/${jobId}:download`,
   },
   /** `/refunds`: read with `fees.payment.view`. Every transition is a colon-action: `:create` needs
    * `fees.payment.refund` (a collection action, not a plain POST), `:approve`, `:reject` and

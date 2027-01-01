@@ -9,8 +9,10 @@ import { Ban, Eye } from "lucide-react";
 import { useLeaveDates } from "@/features/attendance/leave/use-leave-dates";
 import { RequestStatusBadge } from "@/features/attendance/request-status-badge";
 import { useStaffStepKindLabel } from "@/features/hr/staff-approval-chain";
+import { useSchoolTimeZone } from "@/hooks/use-school-time-zone";
 import { EMPTY_VALUE } from "@/lib/constants";
-import { formatDate, todayIsoDate } from "@/lib/helpers";
+import { formatDate } from "@/lib/helpers";
+import { todayInZone } from "@/lib/school-day";
 import type { StaffLeaveRequestRecord } from "@/services";
 import { formatLeaveDays } from "@/services/modules/leave-requests/leave-requests-helper";
 import { MY_LEAVE_ACTIONS_COLUMN_ID } from "@/services/modules/staff-leave-requests/staff-leave-requests-constant";
@@ -22,7 +24,7 @@ import {
 /**
  * My leave's columns; the sortable id is `dates` (`MY_LEAVE_SORT_FIELD`). Cancel shows on a
  * pending or approved request that has not started, to a holder of `hr.leave-request.update`
- * (`canCancel`); the server checks the same. Memoized on its inputs, so callers pass
+ * (`canCancel`), once the school's date is known; the server checks the same. Memoized on its inputs, so callers pass
  * `useCallback`-stable handlers.
  */
 export function useMyRequestsColumns(
@@ -34,10 +36,11 @@ export function useMyRequestsColumns(
   const kindLabel = useStaffStepKindLabel();
   const locale = useLocale();
   const leaveDates = useLeaveDates();
+  const { timeZone, isSettled } = useSchoolTimeZone();
 
   return useMemo<ColumnDef<StaffLeaveRequestRecord>[]>(() => {
     // Read once per render of the columns: a row that starts today is no longer cancellable.
-    const today = todayIsoDate();
+    const today = todayInZone(timeZone);
     return [
       {
         id: "type",
@@ -114,7 +117,7 @@ export function useMyRequestsColumns(
               >
                 <Eye className="size-4" aria-hidden="true" />
               </Button>
-              {canCancel && isCancellable(request, today) && (
+              {canCancel && isSettled && isCancellable(request, today) && (
                 <Button
                   variant="destructive"
                   appearance="light"
@@ -137,5 +140,5 @@ export function useMyRequestsColumns(
         },
       },
     ];
-  }, [t, kindLabel, locale, leaveDates, canCancel, onOpen, onCancel]);
+  }, [t, kindLabel, locale, leaveDates, timeZone, isSettled, canCancel, onOpen, onCancel]);
 }

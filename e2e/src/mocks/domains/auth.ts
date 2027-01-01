@@ -1,17 +1,12 @@
-import type {
-  AuthenticatedUser,
-  LoginCredentials,
-  MfaChallengeResponse,
-  RefreshResponse,
-} from "@schoolhub/types";
-import { buildLoginResponse, buildUser } from "@/data/factories";
+import type { LoginCredentials, MfaChallengeResponse, RefreshResponse } from "@schoolhub/types";
+import { buildLoginResponse, buildUser, toApiUser, type MockUser } from "@/data/factories";
 import { fail, noContent, ok } from "../envelope";
 import type { MockModule } from "../router";
 import { fieldError } from "./attendance-mock-utils";
 
 export interface AuthModuleOptions {
   /** The signed-in user `/auth/me` and `/auth/login` resolve to. */
-  user?: AuthenticatedUser;
+  user?: MockUser;
   /** Credentials that succeed. Anything else gets the API's real 401 envelope. */
   credentials?: LoginCredentials;
   /** Start signed out: `/auth/me` and `/auth/refresh` 401 until a successful login. */
@@ -67,7 +62,7 @@ export function authModule(options: AuthModuleOptions = {}): MockModule {
         return ok<MfaChallengeResponse>({ mfa_required: true, mfa_token: MFA_TOKEN });
       }
       signedIn = true;
-      return ok(buildLoginResponse({ user: account }));
+      return ok(buildLoginResponse({ user: toApiUser(account) }));
     });
 
     // `POST /auth/mfa:<action>`. The router turns `:action` into `([^/]+)`, which captures the
@@ -99,7 +94,7 @@ export function authModule(options: AuthModuleOptions = {}): MockModule {
         unusedRecoveryCodes = [...MFA_RECOVERY_CODES];
         account = { ...account, mfa_enabled: true };
         return ok({
-          ...buildLoginResponse({ user: account }),
+          ...buildLoginResponse({ user: toApiUser(account) }),
           recovery_codes: [...MFA_RECOVERY_CODES],
         });
       }
@@ -120,7 +115,7 @@ export function authModule(options: AuthModuleOptions = {}): MockModule {
       }
       if (body.code !== mfaCode) return wrongCode();
       signedIn = true;
-      return ok(buildLoginResponse({ user: account }));
+      return ok(buildLoginResponse({ user: toApiUser(account) }));
     });
 
     api.post("/auth/refresh", () => {
@@ -135,7 +130,7 @@ export function authModule(options: AuthModuleOptions = {}): MockModule {
 
     api.get("/auth/me", () => {
       if (!signedIn) return fail(401, "Authentication credentials were not provided.");
-      return ok(account);
+      return ok(toApiUser(account));
     });
 
     api.post("/auth/logout", () => {

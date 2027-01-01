@@ -70,7 +70,7 @@ def unfinished_promotions(session: AcademicSession) -> list[UnfinishedWork]:
                 names=tuple(name for _, name in batches[:MAX_NAMES]),
             )
         )
-    # A deleted student can keep a live enrollment, which no screen could then clear.
+    # A student deleted before deletion removed the enrollment can hold a live one, on no screen.
     students = (
         StudentEnrollment.objects.alive()
         .filter(

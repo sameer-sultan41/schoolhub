@@ -1,6 +1,6 @@
 import type { ApiSchemas } from "@schoolhub/api-client";
-import type { AuthenticatedUser, PermissionKey } from "@schoolhub/types";
-import { uuid } from "@/data/factories";
+import type { PermissionKey } from "@schoolhub/types";
+import { uuid, type MockUser } from "@/data/factories";
 import { fail, harnessError, noContent, ok, type MockResponse } from "../envelope";
 import { cursorPageOf } from "../list";
 import type { MockModule } from "../router";
@@ -77,7 +77,7 @@ export function buildStaffNotice(overrides: Partial<NoticeRow> = {}): NoticeRow 
 }
 
 export interface PublishingOptions {
-  user: AuthenticatedUser;
+  user: MockUser;
   announcements?: AnnouncementRow[];
   notices?: NoticeRow[];
   /** What `/my-notices` answers: the published notices sent to `user`. */
@@ -89,7 +89,7 @@ export interface PublishingOptions {
 
 /** The server's state behind `communicationPublishingModule`. */
 export class PublishingStore {
-  readonly user: AuthenticatedUser;
+  readonly user: MockUser;
   readonly announcements: AnnouncementRow[];
   readonly notices: NoticeRow[];
   readonly received: PortalNotice[];

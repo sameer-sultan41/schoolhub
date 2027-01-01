@@ -146,8 +146,9 @@ apps/api/apps/<module>/
 1. Trace every function/class in the flat `services.py`/`views.py`/`serializers.py`/`filters.py`
    to exactly one resource. Anything genuinely shared stays at the root and is named in §20.
 2. Move one resource per commit: create `<resource>/`, move code, repoint imports, update the
-   aggregator `urls.py`, delete the moved code from the root file. **Don't leave both copies
-   wired** — `student_management`'s root `views.py` still redefines viewsets its packages have.
+   aggregator `urls.py`, delete the moved code from the root file. **Don't leave two
+   copies** — `student_management` kept unrouted packages beside its root files for months, and
+   changes went into the wrong one (lesson L40).
 3. `models.py`, `permissions.py`, `features.py`, `tasks.py`, `uploads.py` stay at the root
    (Django/Celery autodiscovery needs them there).
 4. No behaviour change: the OpenAPI schema should regenerate identical. If it doesn't, stop and

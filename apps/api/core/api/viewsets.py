@@ -204,11 +204,15 @@ class TenantScopedViewSetMixin:
 
     def perform_destroy(self, instance):
         """Soft delete. Hard deletes are a data-retention operation, not an API action."""
+        self.soft_delete(instance)
+
+    def soft_delete(self, instance, *, audit_after=None):
+        """Soft-delete and audit; ``audit_after`` records what else went with the row."""
         before = self.get_serializer(instance).data
         instance.deleted_at = timezone.now()
         instance.updated_by = self.request.user.pk
         instance.save(update_fields=["deleted_at", "updated_by", "updated_at"])
-        record_audit(self.request, "delete", instance, before=before)
+        record_audit(self.request, "delete", instance, before=before, after=audit_after)
 
 
 class TenantModelViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):

@@ -65,6 +65,8 @@ class TransportAccessTests(TransportAPITestCase):
             self.client.post(f"/api/v1/routes/{row}/route-stops", {}, format="json"),
             self.client.post(f"/api/v1/students/{row}:assign-transport", {}, format="json"),
             self.client.post(f"{RIDES}:bulk-assign", {}, format="json"),
+            self.client.get(f"{RIDES}:copy-riders"),
+            self.client.post(f"{RIDES}:copy-riders", {}, format="json"),
             self.client.post(f"{RIDES}/{row}:end", {}, format="json"),
             self.client.post(f"{RIDES}/{row}:approve", {}, format="json"),
             self.client.post(f"{RIDES}/{row}:reject", {}, format="json"),

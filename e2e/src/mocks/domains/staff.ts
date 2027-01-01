@@ -124,6 +124,8 @@ interface RoleGrant {
 }
 
 export interface StaffOptions {
+  /** What a deleted staff member would leave unsettled: `DELETE` answers 409 with it. */
+  deleteBlocker?: string;
   staff?: Staff[];
   /** What `/staff-assignable-roles` offers; roles given are kept per staff member. */
   assignableRoles?: AssignableRole[];
@@ -222,6 +224,16 @@ export function staffModule(options: StaffOptions = {}): MockModule {
       const body = (request.json() as Partial<Staff> | null) ?? {};
       Object.assign(match, body, { updated_at: "2026-09-02T00:00:00Z" });
       return ok(match);
+    });
+
+    api.delete("/staff/:staffId", (request) => {
+      const index = staff.findIndex((member) => member.id === request.params["staffId"]);
+      if (index === -1) return fail(404, "Not found.");
+      if (options.deleteBlocker) {
+        return fail(409, `Cannot delete this staff member. ${options.deleteBlocker}`);
+      }
+      staff.splice(index, 1);
+      return noContent();
     });
 
     // `POST /staff/{id}:exit` is a colon-action, and `:exit` would read as a second route

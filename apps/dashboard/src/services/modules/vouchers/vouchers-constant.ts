@@ -38,6 +38,22 @@ export const VOUCHER_VALIDITY_DAYS_MAX = 365;
 /** The body fields a refusal can name; each has an input in its dialog. */
 export const VOUCHER_ISSUE_ERROR_FIELDS = ["provider", "validity_days"] as const;
 export const VOUCHER_VOID_ERROR_FIELDS = ["reason"] as const;
+export const VOUCHER_RUN_ERROR_FIELDS = [
+  "academic_session_id",
+  "period_label",
+  ...VOUCHER_ISSUE_ERROR_FIELDS,
+] as const;
+/** Sent only when picked, and shown only to a viewer who can read them. */
+export const VOUCHER_RUN_CLASS_FIELD = "class_id";
+export const VOUCHER_RUN_SECTION_FIELD = "section_id";
+
+/** Apart from `VOUCHERS_QUERY_MODULE`, whose invalidation would read a finished job again. */
+export const VOUCHERS_JOB_MODULE = "voucher-runs";
+/** Under the invoices' query module: billing or paying an invoice changes the periods. */
+export const VOUCHER_RUN_PERIODS_RESOURCE = "voucher-run-periods";
+export const VOUCHER_RUN_FILENAME = "fee-vouchers.pdf";
+/** The worker stops a run after 10 minutes (`VOUCHER_RUN_TIME_LIMIT_SECONDS`); this adds a wait in the queue. */
+export const VOUCHER_RUN_WATCH_MS = 12 * 60_000;
 
 /** camelCase `VouchersQuery` key -> the list's query param. */
 export const VOUCHERS_QUERY_FIELDS: ReadonlyArray<readonly [keyof VouchersQuery, string]> = [

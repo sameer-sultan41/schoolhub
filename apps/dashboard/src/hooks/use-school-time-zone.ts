@@ -16,18 +16,21 @@ import { Services } from "@/services";
 const SCHOOL_SETTINGS_VIEW: PermissionKey = "school.settings.view";
 
 /** The school's time zone, from its settings, which every staff role can read. `timeZone` is
- * undefined while it loads and for a viewer who can't read it. */
+ * undefined while it loads and for a viewer who can't read it. `isSettled` tells the two apart: it
+ * stays false while the read is paused offline, which `isLoading` does not count as loading. */
 export function useSchoolTimeZone() {
   const { data: currentUser, isPending: isUserPending } = useCurrentUser();
-  const { data, isLoading } = useQuery({
+  const canRead = hasPermission(currentUser, SCHOOL_SETTINGS_VIEW);
+  const { data, isLoading, isPending } = useQuery({
     queryKey: queryKeys.schoolSettings(),
     queryFn: () => Services.schoolSettings.fetchSchoolSettings(),
-    enabled: hasPermission(currentUser, SCHOOL_SETTINGS_VIEW),
+    enabled: canRead,
     staleTime: TENANT_QUERY_STALE_TIME_MS,
   });
   return {
     timeZone: data && isTimeZone(data.timezone) ? data.timezone : undefined,
     isLoading: isLoading || isUserPending,
+    isSettled: !isUserPending && !(canRead && isPending),
   };
 }
 

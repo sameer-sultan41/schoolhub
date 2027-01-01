@@ -3,7 +3,8 @@ import userEvent from "@testing-library/user-event";
 
 import { ApiError } from "@schoolhub/api-client";
 import { Services } from "@/services";
-import { renderWithProviders, setUrl, watchForAddedText } from "@/test-utils";
+import { USER_LOADED, UserLoaded } from "@/test-fixtures/user-loaded";
+import { buildUser, renderWithProviders, setUrl, watchForAddedText } from "@/test-utils";
 
 import { StaffDirectoryTable } from "../staff-directory-table";
 
@@ -13,17 +14,18 @@ jest.mock("next/navigation", () => {
   return testUtils.createNavigationMock();
 });
 
-// `StaffFormDialog` (Edit) and `ExitStaffDialog` (Delete / bulk Exit selected) both render
+// `StaffFormDialog` (Edit) and `ExitStaffDialog` (Exit / bulk Exit selected) both render
 // from this table now, and each calls some of `fetchCampuses`/`fetchDepartments`/
 // `fetchDesignations`/`fetchStaffDirectory` from their own gated (`enabled: open`)
 // `useQuery` calls — never invoked until a dialog actually opens, but the mock object
 // itself needs these present (resolved to empty arrays) or a test crashes with "not a
-// function" the moment a dialog opens. `exitStaff` backs the Delete/"Exit selected" flow.
+// function" the moment a dialog opens. `exitStaff` backs the Exit/"Exit selected" flow.
 // `fetchStaffById` backs the edit pre-fill and the row-click detail sheet.
 jest.mock("@/services", () => ({
   // The real class: components `instanceof`-check it, and tests build `new ApiError(...)`.
   ApiError: jest.requireActual<{ ApiError: unknown }>("@schoolhub/api-client").ApiError,
   Services: {
+    auth: { fetchCurrentUser: jest.fn() },
     dashboard: {
       fetchCampuses: jest.fn().mockResolvedValue([]),
       fetchDepartments: jest.fn().mockResolvedValue([]),
@@ -33,6 +35,7 @@ jest.mock("@/services", () => ({
       fetchStaffPage: jest.fn(),
       fetchStaffDirectory: jest.fn().mockResolvedValue([]),
       exitStaff: jest.fn(),
+      deleteStaff: jest.fn(),
       fetchStaffById: jest.fn().mockResolvedValue({
         id: "st-1",
         employee_number: "EMP-0231",
@@ -72,6 +75,12 @@ jest.mock("sonner", () => ({
 
 const mockFetchStaffPage = Services.staff.fetchStaffPage as jest.MockedFunction<
   typeof Services.staff.fetchStaffPage
+>;
+const mockFetchCurrentUser = Services.auth.fetchCurrentUser as jest.MockedFunction<
+  typeof Services.auth.fetchCurrentUser
+>;
+const mockDeleteStaff = Services.staff.deleteStaff as jest.MockedFunction<
+  typeof Services.staff.deleteStaff
 >;
 const mockExitStaff = Services.staff.exitStaff as jest.MockedFunction<
   typeof Services.staff.exitStaff
@@ -175,6 +184,7 @@ describe("StaffDirectoryTable", () => {
     setUrl("/staff");
     mockFetchStaffPage.mockReset();
     mockExitStaff.mockReset();
+    mockFetchCurrentUser.mockReset().mockResolvedValue(buildUser([]));
   });
 
   it("renders a page of staff: name, role, status badge, campus, and initials when there is no photo", async () => {
@@ -532,7 +542,7 @@ describe("StaffDirectoryTable", () => {
     expect(await screen.findByRole("heading", { name: "Edit staff member" })).toBeInTheDocument();
   });
 
-  it("Delete opens the exit staff dialog for that single row", async () => {
+  it("Exit opens the exit staff dialog for that single row", async () => {
     mockFetchStaffPage.mockResolvedValue({
       items: [staffRecord()],
       pagination: { page: 1, page_size: 10, total_count: 1, total_pages: 1 },
@@ -542,9 +552,88 @@ describe("StaffDirectoryTable", () => {
     await screen.findByText("Ayesha Khan");
 
     const user = userEvent.setup();
-    await user.click(screen.getByRole("button", { name: "Delete Ayesha Khan" }));
+    await user.click(screen.getByRole("button", { name: "Exit Ayesha Khan" }));
 
     expect(await screen.findByRole("heading", { name: "Exit staff member" })).toBeInTheDocument();
+  });
+
+  describe("Delete", () => {
+    beforeEach(() => {
+      mockFetchStaffPage.mockResolvedValue({
+        items: [{ ...staffRecord(), user_id: "user-1" }, secondStaffRecord()],
+        pagination: { page: 1, page_size: 10, total_count: 2, total_pages: 1 },
+      });
+    });
+
+    it("is offered on every row but the viewer's own, in the row and in its sheet", async () => {
+      // `buildUser` signs in as "user-1", the account on Ayesha's record.
+      mockFetchCurrentUser.mockResolvedValue(buildUser(["staff.staff.delete"]));
+      renderWithProviders(<StaffDirectoryTable />);
+
+      expect(await screen.findByRole("button", { name: "Delete Bilal Ahmed" })).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Delete Ayesha Khan" })).not.toBeInTheDocument();
+
+      await userEvent.setup().click(screen.getByText("Ayesha Khan"));
+      const sheet = await screen.findByRole("dialog", { name: /Ayesha Khan/ });
+      expect(within(sheet).getByRole("button", { name: "Exit" })).toBeInTheDocument();
+      expect(within(sheet).queryByRole("button", { name: "Delete" })).not.toBeInTheDocument();
+    });
+
+    it("is hidden without staff.staff.delete", async () => {
+      renderWithProviders(
+        <>
+          <StaffDirectoryTable />
+          <UserLoaded />
+        </>,
+      );
+      await screen.findByText("Bilal Ahmed");
+      await screen.findByText(USER_LOADED);
+
+      expect(screen.queryByRole("button", { name: /^Delete/ })).not.toBeInTheDocument();
+    });
+
+    it("drops only the deleted person from the bulk selection, and nobody on cancel", async () => {
+      mockFetchCurrentUser.mockResolvedValue(buildUser(["staff.staff.delete"]));
+      mockDeleteStaff.mockResolvedValue(undefined);
+      renderWithProviders(<StaffDirectoryTable />);
+      const user = userEvent.setup();
+      await screen.findByRole("button", { name: "Delete Bilal Ahmed" });
+      await user.click(screen.getByRole("checkbox", { name: "Select Ayesha Khan" }));
+      await user.click(screen.getByRole("checkbox", { name: "Select Bilal Ahmed" }));
+
+      const answer = async (button: "Cancel" | "Delete") => {
+        await user.click(screen.getByRole("button", { name: "Delete Bilal Ahmed" }));
+        const dialog = await screen.findByRole("alertdialog", { name: "Delete Bilal Ahmed?" });
+        await user.click(within(dialog).getByRole("button", { name: button }));
+        await waitFor(() => {
+          expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+        });
+      };
+
+      await answer("Cancel");
+      expect(screen.getByRole("button", { name: "Exit selected (2)" })).toBeInTheDocument();
+
+      await answer("Delete");
+      expect(mockDeleteStaff).toHaveBeenCalledWith("st-2");
+      expect(screen.getByRole("button", { name: "Exit selected (1)" })).toBeInTheDocument();
+      expect(screen.getByRole("checkbox", { name: "Select Ayesha Khan" })).toBeChecked();
+    });
+
+    it("from the sheet closes the sheet and asks to confirm for that person", async () => {
+      mockFetchCurrentUser.mockResolvedValue(buildUser(["staff.staff.delete"]));
+      renderWithProviders(<StaffDirectoryTable />);
+      await screen.findByRole("button", { name: "Delete Bilal Ahmed" });
+
+      const user = userEvent.setup();
+      await user.click(screen.getByText("Bilal Ahmed"));
+      const sheet = await screen.findByRole("dialog", { name: /Bilal Ahmed/ });
+      await user.click(within(sheet).getByRole("button", { name: "Delete" }));
+
+      expect(
+        await screen.findByRole("alertdialog", { name: "Delete Bilal Ahmed?" }),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole("dialog", { name: /staff details/ })).not.toBeInTheDocument();
+    });
   });
 
   it("clicking a row (not its checkbox or actions) opens the staff detail sheet", async () => {

@@ -33693,6 +33693,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/PromotionTransitionResult'
           description: ''
+        '409':
+          description: 'conflict: the batch is already reverted, it created next-session
+            enrollments, or one of its graduates has been enrolled again or left since.
+            quota_exceeded: the school''s plan limit would be passed (`meta` {metric,
+            limit, usage, adding}).'
   /api/v1/student-promotions/{id}:submit:
     post:
       operationId: student_promotions_:submit_create
@@ -34314,6 +34319,82 @@ paths:
               schema:
                 $ref: '#/components/schemas/BulkAssignResult'
           description: ''
+  /api/v1/student-transport-assignments:copy-riders:
+    get:
+      operationId: student_transport_assignments:copy_riders_retrieve
+      description: |-
+        Each rider with `ready`, `already_assigned` or `refused` and a code. Each is checked
+        alone, so more can be ready than there are seats: the copy decides.
+      summary: Check a route's riders before copying them to the next session
+      parameters:
+      - in: query
+        name: academic_session_id
+        schema:
+          type: string
+          format: uuid
+        description: The session to copy them to.
+        required: true
+      - in: query
+        name: route_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: query
+        name: source_session_id
+        schema:
+          type: string
+          format: uuid
+        description: 'Whose riders to copy: those still riding on its last day. It
+          may be over.'
+        required: true
+      - in: query
+        name: start_date
+        schema:
+          type: string
+          format: date
+        description: 'The first day of the new rides. Left out: the session''s first
+          day, or today if that is later.'
+      tags:
+      - student-transport-assignments:copy-riders
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CopyRidersPreview'
+          description: ''
+    post:
+      operationId: student_transport_assignments:copy_riders_create
+      description: |-
+        Same route and stops. Everything is checked again, for each student on their own, and
+        one who already has a ride there is `already_assigned`, so sending it twice is safe.
+      summary: Copy chosen riders of a route to the next session
+      tags:
+      - student-transport-assignments:copy-riders
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CopyRiders'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CopyRiders'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CopyRiders'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BulkAssignResult'
+          description: ''
   /api/v1/students:
     get:
       operationId: students_list
@@ -34662,6 +34743,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/StudentEnrollment'
           description: ''
+        '409':
+          description: 'conflict: the student already has an enrollment in this session,
+            or the roll number is taken in the section. quota_exceeded: the school''s
+            plan limit would be passed (`meta` {metric, limit, usage, adding}). Only
+            a returning graduate is counted.'
   /api/v1/students/{id}:invite:
     post:
       operationId: students_:invite_create
@@ -37942,6 +38028,58 @@ paths:
               schema:
                 $ref: '#/components/schemas/VoucherCollectionImport'
           description: ''
+  /api/v1/voucher-run-periods:
+    get:
+      operationId: voucher_run_periods_list
+      description: |-
+        `GET /voucher-run-periods`: each label, and how many invoices of it the caller can
+        issue a voucher for.
+      summary: List the billing periods that still have invoices to collect
+      parameters:
+      - in: query
+        name: academic_session_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - voucher-run-periods
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/VoucherRunPeriod'
+          description: ''
+  /api/v1/voucher-runs/{id}:download:
+    post:
+      operationId: voucher_runs_:download_create
+      description: '`POST /voucher-runs/{job_id}:download`.'
+      summary: Get a signed link to the file of your own finished job
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - voucher-runs
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttachmentDownload'
+          description: ''
+        '409':
+          description: 'conflict: the job has not succeeded.'
   /api/v1/vouchers:
     get:
       operationId: vouchers_list
@@ -38103,6 +38241,38 @@ paths:
               schema:
                 $ref: '#/components/schemas/FeeVoucher'
           description: ''
+  /api/v1/vouchers:issue-run:
+    post:
+      operationId: vouchers:issue_run_create
+      description: |-
+        ⚿ `POST /vouchers:issue-run`: 202 + job. The job reads the invoices again with the
+        requester's access at that time.
+      summary: Issue and print the bank vouchers of one billing period
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+        required: true
+      tags:
+      - vouchers:issue-run
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IssueVoucherRun'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/IssueVoucherRun'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/IssueVoucherRun'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '202':
+          description: A job resource; poll GET /jobs/{id}.
   /api/v1/website-pages:
     get:
       operationId: website_pages_list
@@ -43182,6 +43352,100 @@ components:
           minItems: 1
       required:
       - copy_ids
+    CopyRiderCheck:
+      type: object
+      properties:
+        student_id:
+          type: string
+          format: uuid
+        student_name:
+          type: string
+          readOnly: true
+        admission_number:
+          type: string
+        pickup_stop_name:
+          type: string
+        drop_stop_name:
+          type: string
+          readOnly: true
+        check:
+          $ref: '#/components/schemas/TransportCopyCheckEnum'
+        code:
+          allOf:
+          - $ref: '#/components/schemas/TransportRefusalEnum'
+          nullable: true
+        message:
+          type: string
+          nullable: true
+      required:
+      - admission_number
+      - check
+      - code
+      - drop_stop_name
+      - message
+      - pickup_stop_name
+      - student_id
+      - student_name
+    CopyRiders:
+      type: object
+      properties:
+        route_id:
+          type: string
+          format: uuid
+        source_session_id:
+          type: string
+          format: uuid
+          description: 'Whose riders to copy: those still riding on its last day.
+            It may be over.'
+        academic_session_id:
+          type: string
+          format: uuid
+          description: The session to copy them to.
+        start_date:
+          type: string
+          format: date
+        student_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 100
+          minItems: 1
+      required:
+      - academic_session_id
+      - route_id
+      - source_session_id
+      - start_date
+      - student_ids
+    CopyRidersPreview:
+      type: object
+      properties:
+        start_date:
+          type: string
+          format: date
+        session_start_date:
+          type: string
+          format: date
+          description: The new session's first day. Days ridden before `start_date`
+            are not charged.
+        seats_left:
+          type: integer
+          nullable: true
+          description: 'Free on the busiest day from the start date. Null: no vehicle,
+            so no limit.'
+        unreachable_riders:
+          type: integer
+          description: Riders not listed because the caller may not assign them.
+        riders:
+          type: array
+          items:
+            $ref: '#/components/schemas/CopyRiderCheck'
+      required:
+      - riders
+      - seats_left
+      - session_start_date
+      - start_date
+      - unreachable_riders
     CorrectOdometer:
       type: object
       description: '`POST /vehicle-maintenance/{id}:correct-odometer`.'
@@ -48953,6 +49217,33 @@ components:
           minimum: 1
       required:
       - provider
+    IssueVoucherRun:
+      type: object
+      description: '`POST /vouchers:issue-run`. Provider and validity are the single
+        issue''s own fields.'
+      properties:
+        provider:
+          $ref: '#/components/schemas/VoucherProviderEnum'
+        validity_days:
+          type: integer
+          maximum: 365
+          minimum: 1
+        academic_session_id:
+          type: string
+          format: uuid
+        period_label:
+          type: string
+          maxLength: 40
+        class_id:
+          type: string
+          format: uuid
+        section_id:
+          type: string
+          format: uuid
+      required:
+      - academic_session_id
+      - period_label
+      - provider
     IssuedCertificate:
       type: object
       description: |-
@@ -51457,6 +51748,12 @@ components:
           format: uuid
           readOnly: true
           description: users(id); must be a thread participant.
+        sender_name:
+          type: string
+          nullable: true
+          description: First and last name; null for a sender without one, never their
+            email or phone.
+          readOnly: true
         body:
           type: string
           readOnly: true
@@ -51489,6 +51786,7 @@ components:
       - is_internal_note
       - read_by
       - sender_id
+      - sender_name
       - sent_at
       - thread_id
     MessageCreate:
@@ -72585,11 +72883,13 @@ components:
     TransportBulkOutcomeEnum:
       enum:
       - assigned
+      - already_assigned
       - refused
       - not_found
       type: string
       description: |-
         * `assigned` - Assigned
+        * `already_assigned` - Already assigned
         * `refused` - Refused
         * `not_found` - Not found
     TransportCard:
@@ -72601,6 +72901,16 @@ components:
             $ref: '#/components/schemas/PortalRide'
       required:
       - rides
+    TransportCopyCheckEnum:
+      enum:
+      - ready
+      - already_assigned
+      - refused
+      type: string
+      description: |-
+        * `ready` - Will be copied
+        * `already_assigned` - Already assigned
+        * `refused` - Refused
     TransportExpenseCategory:
       type: object
       properties:
@@ -72663,6 +72973,7 @@ components:
       - billed
       - not_yet_invoiced
       - needs_bill_now
+      - no_fee_structure
       - no_fee_set
       - waived
       - over_billed
@@ -72671,6 +72982,7 @@ components:
         * `billed` - Billed
         * `not_yet_invoiced` - Not yet invoiced
         * `needs_bill_now` - Needs Bill now
+        * `no_fee_structure` - No fee structure
         * `no_fee_set` - No fee set
         * `waived` - Waived
         * `over_billed` - Over-billed
@@ -72684,6 +72996,7 @@ components:
       - replaced_too_early
       - overlaps
       - route_full
+      - stop_removed
       type: string
       description: |-
         * `student_not_active` - This student's record is not active.
@@ -72694,6 +73007,7 @@ components:
         * `replaced_too_early` - The new ride must start after the current one did. Delete the current one if it is wrong.
         * `overlaps` - The new ride must start after the previous one ends.
         * `route_full` - Every seat on this route is taken.
+        * `stop_removed` - This student's stop is no longer on the route.
     TransportReportExport:
       type: object
       description: '`POST /transport-reports/{kind}:export`: the same filters, and
@@ -73446,6 +73760,16 @@ components:
         * `bank_branch` - Bank branch
         * `easypaisa` - Easypaisa
         * `jazzcash` - JazzCash
+    VoucherRunPeriod:
+      type: object
+      properties:
+        period_label:
+          type: string
+        invoice_count:
+          type: integer
+      required:
+      - invoice_count
+      - period_label
     VoucherStatusEnum:
       enum:
       - issued

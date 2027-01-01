@@ -4,8 +4,12 @@ import { useTranslations } from "next-intl";
 import { Alert, AlertDescription, Button } from "@schoolhub/ui";
 import { Loader2 } from "lucide-react";
 
-import { generationCounts } from "@/services/modules/fee-invoices/fee-invoices-helper";
+import {
+  generationCounts,
+  generationWarnings,
+} from "@/services/modules/fee-invoices/fee-invoices-helper";
 import type { BackgroundJobRecord } from "@/services/modules/jobs/jobs-service";
+import { GenerationWarnings } from "./generation-warnings";
 
 export interface GenerationResultProps {
   /** The finished job, once it ended; `undefined` while it runs or is stalled. */
@@ -44,15 +48,18 @@ export function GenerationResult({
     const { issued, skipped } = generationCounts(job.result);
     const nothingNew = issued === 0 && skipped > 0;
     return (
-      <div role="status" className="space-y-1 text-sm">
-        <p className="font-medium text-foreground">
-          {nothingNew
-            ? t("invoices.generate.nothingNew")
-            : t("invoices.generate.created", { count: issued })}
-        </p>
-        <p className="text-muted-foreground">
-          {t("invoices.generate.skipped", { count: skipped })}
-        </p>
+      <div className="space-y-4">
+        <div role="status" className="space-y-1 text-sm">
+          <p className="font-medium text-foreground">
+            {nothingNew
+              ? t("invoices.generate.nothingNew")
+              : t("invoices.generate.created", { count: issued })}
+          </p>
+          <p className="text-muted-foreground">
+            {t("invoices.generate.skipped", { count: skipped })}
+          </p>
+        </div>
+        <GenerationWarnings warnings={generationWarnings(job.result)} />
       </div>
     );
   }

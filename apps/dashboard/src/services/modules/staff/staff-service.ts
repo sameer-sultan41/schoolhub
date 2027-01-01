@@ -174,6 +174,11 @@ export async function exitStaff(id: string, input: ExitStaffInput): Promise<Staf
   return data;
 }
 
+/** `DELETE /staff/{id}`: a soft delete. A 409 names what must be handed over first. */
+export async function deleteStaff(id: string): Promise<void> {
+  await apiClient.delete(endpoints.dashboard.staffDetail(id));
+}
+
 /**
  * `POST /staff/{id}:invite` (ADR-0033): creates the staff member's account and emails an
  * invitation, or resends one while the account is pending. `roles` are given to a new account

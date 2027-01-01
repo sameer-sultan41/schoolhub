@@ -15,10 +15,12 @@ import {
   attendanceRegisterModule,
   buildAcademicSession,
   buildSchoolClass,
+  buildSchoolSettings,
   buildSection,
   type MockApi,
   type RosterStudent,
   schoolOrganizationModule,
+  type SchoolSettings,
   shiftIsoDate,
   todayUtc,
 } from "@/mocks";
@@ -63,6 +65,7 @@ const teacher = { ...buildUser({ permissions: ATTENDANCE_MARKER_PERMISSIONS }), 
 function stubAttendance(
   mockApi: MockApi,
   options: Partial<AttendanceRegisterOptions> = {},
+  settings?: SchoolSettings,
 ): AttendanceRegisterStore {
   const store = new AttendanceRegisterStore({
     session,
@@ -85,11 +88,51 @@ function stubAttendance(
       classes: [grade5],
       sections: [sectionA],
       academicSessions: [session],
+      settings,
     }),
     attendanceRegisterModule(store),
   );
   return store;
 }
+
+// The mocked school keeps UTC (`todayUtc`) unless a test says otherwise, so the browser does too.
+test.use({ timezoneId: "UTC" });
+
+test.describe("the register at 02:00 in Karachi, when UTC is still on the day before", () => {
+  const NOW = new Date("2026-12-20T21:00:00Z");
+  const SCHOOL_TODAY = "2026-12-21";
+  test.use({
+    authUser: {
+      ...teacher,
+      permissions: [...ATTENDANCE_MARKER_PERMISSIONS, "school.settings.view"],
+    },
+  });
+
+  test("opens on the school's today and marks it", async ({
+    page,
+    mockApi,
+    attendanceRegisterPage,
+    signedIn: _signedIn,
+  }) => {
+    // The stub answers `/school-settings` too; the zone is spelled out because the test is about it.
+    stubAttendance(
+      mockApi,
+      { today: SCHOOL_TODAY },
+      buildSchoolSettings({ timezone: "Asia/Karachi" }),
+    );
+    await page.clock.setFixedTime(NOW);
+    await attendanceRegisterPage.goto();
+
+    await expect(attendanceRegisterPage.date).toHaveValue(SCHOOL_TODAY);
+    await attendanceRegisterPage.openRegister(REGISTER_NAME).click();
+    await attendanceRegisterPage.markAllPresent.click();
+    const request = page.waitForRequest((r) => isApiCall(r, "POST", BULK_MARK_PATH));
+    await attendanceRegisterPage.submit.click();
+
+    expect((await request).postDataJSON()).toMatchObject({ attendance_date: SCHOOL_TODAY });
+    await expect(page.getByText(/^Register saved: 3 marked/)).toBeVisible();
+  });
+});
 
 test.describe("the register, as a class teacher", () => {
   test.use({ authUser: teacher });

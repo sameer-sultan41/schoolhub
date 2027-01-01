@@ -99,6 +99,8 @@ fails when the decision is violated. If nothing does, write `review only` — an
 | [0077](0077-grouped-route-notices-and-expired-papers.md) | A route's changes reach families as one notice after a quiet period, and a vehicle's expired papers warn without stopping its route | Accepted | `transport/tests/test_notifications.py`, `test_reminders.py`, `test_concurrency.py`, `transport/routes/tests/test_allocation.py` |
 | [0084](0084-password-lockout.md) | Wrong passwords lock an account for up to 15 minutes, never for good, and no answer says so | Proposed | `core/rbac/tests/test_password_lockout.py` |
 | [0085](0085-two-step-sign-in-for-school-staff.md) | Any staff member can turn on two-step sign-in; only someone who covers their roles, or SchoolHub support, can reset it | Proposed | `core/rbac/tests/test_school_mfa.py`, `staff_management/staff/tests/test_reset_mfa.py` |
+| [0086](0086-voucher-run.md) | A voucher run issues a missing voucher, prints an open one again, and skips an invoice whose open voucher is for another amount | Proposed | `fees_finance/tests/test_voucher_runs.py`, `test_voucher_run_commit.py` |
+| [0087](0087-copy-riders-to-the-next-session.md) | A route's riders are copied to the next session by a person, after a check of each one | Accepted | `transport/assignments/tests/test_session_copy.py`, `transport/tests/test_concurrency.py` |
 
 "Planned" items land in the stacked PRs described in
 [`../superpowers/specs/2026-09-26-engineering-standards-and-agent-workflow-design.md`](../superpowers/specs/2026-09-26-engineering-standards-and-agent-workflow-design.md);

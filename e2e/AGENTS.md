@@ -52,7 +52,9 @@ moment `tests/live/` grows past a handful of specs, so don't do that either — 
   browser logins per full run today (the student-admission spec, the two-identity promotion
   journey, the transport billing journey and the two-step sign-in journey carry more than one, the
   last with four `/auth/mfa:*` calls besides; every other browser journey,
-  the student import and the parent invitations included, carries exactly one), plus the API sessions below, one for the
+  the student import and the parent invitations included, carries exactly one), seven more for
+  `pilot-school-journey.spec.ts` (the operator and six people from their own emailed
+  invitations), plus the API sessions below, one for the
   reporting journey's seeded accountant, one per worker each for the driver and the guardian in
   `api/transport.spec.ts`, and a refresh per cold
   navigation, which counts against the same 10/min budget. Re-check that math before

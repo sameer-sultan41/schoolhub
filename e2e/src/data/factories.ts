@@ -43,12 +43,22 @@ export const ORG_IDS = {
 export function buildRole(overrides: Partial<Role> = {}): Role {
   return {
     id: id("role"),
-    slug: "school-admin",
+    slug: "school_admin",
     name: "School Admin",
     is_custom: false,
     scope: "all",
     ...overrides,
   };
+}
+
+/** A signed-in user as the mocks keep them: with each role's scope, which `/auth/me` leaves out. */
+export interface MockUser extends Omit<AuthenticatedUser, "roles"> {
+  roles: Role[];
+}
+
+/** The user as the API serializes them: `roles` is a list of slugs. */
+export function toApiUser(user: MockUser): AuthenticatedUser {
+  return { ...user, roles: user.roles.map((role) => role.slug) };
 }
 
 /** The tenant every built user belongs to. */
@@ -542,7 +552,7 @@ export const FEES_GRANTS_PERMISSIONS: PermissionKey[] = [
 /** A module this user must *not* see, for the negative half of a filtering assertion. */
 export const MODULE_WITHOUT_PERMISSION = "Fees & Finance";
 
-export function buildUser(overrides: Partial<AuthenticatedUser> = {}): AuthenticatedUser {
+export function buildUser(overrides: Partial<MockUser> = {}): MockUser {
   return {
     id: id("user"),
     email: "admin@cityschool.test",
@@ -559,9 +569,7 @@ export function buildUser(overrides: Partial<AuthenticatedUser> = {}): Authentic
 }
 
 /** A user with no permissions at all — for asserting the UI gates itself. */
-export function buildUserWithoutPermissions(
-  overrides: Partial<AuthenticatedUser> = {},
-): AuthenticatedUser {
+export function buildUserWithoutPermissions(overrides: Partial<MockUser> = {}): MockUser {
   return buildUser({
     permissions: [],
     roles: [buildRole({ slug: "guest", name: "Guest" })],
@@ -573,7 +581,7 @@ export function buildLoginResponse(overrides: Partial<LoginResponse> = {}): Logi
   return {
     access_token: "e2e-access-token",
     expires_in: 900,
-    user: buildUser(),
+    user: toApiUser(buildUser()),
     ...overrides,
   };
 }
@@ -582,7 +590,7 @@ export function buildLoginResponse(overrides: Partial<LoginResponse> = {}): Logi
  * A signed-in guardian: scope `own`, and `is_restricted_principal: true`, which is what sends
  * them to `/portal` and keeps them out of the staff dashboard (ADR-0032).
  */
-export function buildGuardianUser(overrides: Partial<AuthenticatedUser> = {}): AuthenticatedUser {
+export function buildGuardianUser(overrides: Partial<MockUser> = {}): MockUser {
   return buildUser({
     email: "guardian@cityschool.test",
     full_name: "Sana Khan",
