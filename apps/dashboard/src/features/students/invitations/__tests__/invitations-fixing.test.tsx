@@ -27,7 +27,7 @@ jest.mock("@/services", () =>
 );
 jest.mock("sonner", () => ({ toast: { success: jest.fn(), error: jest.fn() } }));
 
-const PRINCIPAL: PermissionKey[] = ["students.portal-account.invite"];
+const PRINCIPAL: PermissionKey[] = ["students.portal-account.invite", "students.guardian.view"];
 const NOT_ELIGIBLE = invitationRow({
   id: "g4",
   first_name: "Hina",
@@ -160,8 +160,11 @@ describe("InvitationsLink", () => {
     );
   });
 
-  it("the link is hidden without the key", async () => {
-    stubInvitations([], ["students.guardian.update"]);
+  it.each<{ held: PermissionKey }>([
+    { held: "students.portal-account.invite" },
+    { held: "students.guardian.view" },
+  ])("the link is hidden for $held alone", async ({ held }) => {
+    stubInvitations([], [held]);
     renderWithClient(
       <>
         <InvitationsLink label="open" />
