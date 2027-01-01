@@ -241,6 +241,21 @@ describe("choosing the parents to invite", () => {
     expect(await tick("Omar Raza")).not.toBeChecked();
   });
 
+  it("select all says so when a ticked parent can no longer be invited", async () => {
+    stubThreeMatches();
+    mocked(api.fetchInvitationSelection).mockResolvedValue({
+      total: 2,
+      items: ALL_THREE.items.filter((item) => item.id !== "g2"),
+    });
+    const { user } = renderInvitations();
+    await tick("Ayesha Raza");
+    await user.click(screen.getByRole("checkbox", PAGE_BOX));
+    await user.click(screen.getByRole("button", { name: "Select all 3" }));
+
+    expect(await screen.findByText(/^1 parent changed after you ticked them/)).toBeInTheDocument();
+    expect(await tick("Omar Raza")).not.toBeChecked();
+  });
+
   it("a failed select all keeps the ticks and says so", async () => {
     stubThreeMatches();
     mocked(api.fetchInvitationSelection).mockRejectedValue(new Error("offline"));

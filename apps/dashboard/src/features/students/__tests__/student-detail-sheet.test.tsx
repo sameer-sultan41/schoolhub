@@ -325,9 +325,11 @@ describe("StudentDetailSheet", () => {
         row={studentRow({ status: "graduated" })}
         canUpdate
         canWithdraw
+        canDelete={false}
         onOpenChange={jest.fn()}
         onEdit={jest.fn()}
         onWithdraw={jest.fn()}
+        onDelete={jest.fn()}
       />,
     );
 
