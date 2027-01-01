@@ -3,12 +3,14 @@
 import Link from "next/link";
 import { ChevronFirst } from "lucide-react";
 
-import { Button, cn, toAbsoluteUrl } from "@schoolhub/ui";
+import { Button, cn } from "@schoolhub/ui";
 
+import { PlatformLogo, PlatformMark } from "@/components/platform-logo";
 import { Paths } from "@/config/paths";
 import { useSettings } from "@/providers/settings-provider";
 
-// Ported verbatim from packages/ui's layouts/demo1/components/sidebar-header.tsx.
+// Ported from packages/ui's layouts/demo1/components/sidebar-header.tsx, with our own logo. The
+// `default-logo` and `small-logo` classes are how demo1.css swaps them when collapsed.
 export function SidebarHeader() {
   const { settings, storeOption } = useSettings();
 
@@ -19,30 +21,12 @@ export function SidebarHeader() {
   return (
     <div className="sidebar-header relative hidden shrink-0 items-center justify-between px-3 lg:flex lg:px-6">
       <Link href={Paths.DASHBOARD}>
-        <div className="dark:hidden">
-          <img
-            src={toAbsoluteUrl("/media/app/default-logo.svg")}
-            className="default-logo h-[22px] max-w-none"
-            alt="Default Logo"
-          />
-          <img
-            src={toAbsoluteUrl("/media/app/mini-logo.svg")}
-            className="small-logo h-[22px] max-w-none"
-            alt="Mini Logo"
-          />
-        </div>
-        <div className="hidden dark:block">
-          <img
-            src={toAbsoluteUrl("/media/app/default-logo-dark.svg")}
-            className="default-logo h-[22px] max-w-none"
-            alt="Default Dark Logo"
-          />
-          <img
-            src={toAbsoluteUrl("/media/app/mini-logo.svg")}
-            className="small-logo h-[22px] max-w-none"
-            alt="Mini Logo"
-          />
-        </div>
+        <span className="default-logo">
+          <PlatformLogo />
+        </span>
+        <span className="small-logo">
+          <PlatformMark />
+        </span>
       </Link>
       <Button
         onClick={handleToggleClick}

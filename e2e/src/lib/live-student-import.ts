@@ -92,18 +92,63 @@ export function buildImportFile(placement: ImportPlacement): ImportFile {
       gender: "male",
     },
   ];
-  const columns = ["admission_number", ...Object.keys(rows[0] ?? {})];
-  const lines = [columns, ...rows.map((row) => columns.map((column) => row[column] ?? ""))];
   return {
     familyName,
     admissionNumber,
     siblings: [`Amna ${familyName}`, `Bilal ${familyName}`],
     urduStudent: `${URDU_FIRST_NAME} ${familyName}`,
-    file: {
-      name: "students.csv",
-      mimeType: "text/csv",
-      buffer: Buffer.from(lines.map((line) => line.join(",")).join("\n")),
-    },
+    file: csvFile(["admission_number", ...Object.keys(rows[0] ?? {})], rows),
+  };
+}
+
+export interface ParentsFile {
+  /** Shared by every parent's last name. */
+  familyName: string;
+  /** Two parents were typed with the one address. */
+  sharing: [string, string];
+  /** A free address to give the second of them. */
+  ownEmail: string;
+  file: ImportFile["file"];
+}
+
+/** Three students with a parent each: one with an email of their own, two sharing one. */
+export function buildParentsFile(placement: ImportPlacement): ParentsFile {
+  const tag = uniqueTag();
+  const familyName = `Parent ${tag}`;
+  const address = (name: string) => `${name}.${tag}@example.test`.toLowerCase();
+  const rows = [
+    { child: "Amna", parent: "Hina", phone: "0300 5550201", email: address("hina") },
+    { child: "Bilal", parent: "Rabia", phone: "0300 5550202", email: address("family") },
+    { child: "Danish", parent: "Omar", phone: "0300 5550203", email: address("family") },
+  ].map(({ child, parent, phone, email }) => ({
+    first_name: child,
+    last_name: familyName,
+    date_of_birth: "2015-07-09",
+    gender: "female",
+    admission_date: ADMITTED,
+    campus_code: placement.campusCode,
+    class: placement.className,
+    section: placement.sectionName,
+    guardian_relationship: "legal_guardian",
+    guardian_first_name: parent,
+    guardian_last_name: familyName,
+    guardian_phone: phone,
+    guardian_email: email,
+  }));
+  return {
+    familyName,
+    sharing: [`Rabia ${familyName}`, `Omar ${familyName}`],
+    ownEmail: address("omar"),
+    file: csvFile(Object.keys(rows[0] ?? {}), rows),
+  };
+}
+
+function csvFile(columns: string[], rows: Record<string, string>[]): ImportFile["file"] {
+  const lines = [columns, ...rows.map((row) => columns.map((column) => row[column] ?? ""))];
+  return {
+    name: "students.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from(lines.map((line) => line.join(",")).join("\n")),
   };
 }
 

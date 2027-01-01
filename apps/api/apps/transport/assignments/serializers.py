@@ -34,9 +34,11 @@ class TransportAssignmentSerializer(serializers.ModelSerializer):
     )
     drop_stop_name = serializers.SerializerMethodField()
     drop_time = serializers.SerializerMethodField()
-    decision_note = serializers.SerializerMethodField(help_text="Blank for a family.")
+    decision_note = serializers.SerializerMethodField(
+        help_text="Blank for a family, and for a driver or attendant."
+    )
     created_by = serializers.SerializerMethodField(
-        help_text="Who asked, and so may not decide it. Null for a family."
+        help_text="Who asked, and so may not decide it. Null where `decision_note` is blank."
     )
 
     class Meta:
@@ -69,9 +71,9 @@ class TransportAssignmentSerializer(serializers.ModelSerializer):
         )
         read_only_fields = fields
 
-    def _for_family(self) -> bool:
-        # The view decides once per request; one that forgets to shows the family's version.
-        return bool(self.context.get("for_family", True))
+    def _shows_decision(self, ride: StudentTransportAssignment) -> bool:
+        # `narrow_assignments` marks each row it lists; a row it did not mark stays hidden.
+        return bool(self.context.get("shows_decision") or getattr(ride, "is_managed", False))
 
     def get_student_name(self, ride: StudentTransportAssignment) -> str:
         return f"{ride.student.first_name} {ride.student.last_name}".strip()
@@ -83,10 +85,10 @@ class TransportAssignmentSerializer(serializers.ModelSerializer):
         return (ride.drop_stop or ride.pickup_stop).drop_time
 
     def get_decision_note(self, ride: StudentTransportAssignment) -> str:
-        return "" if self._for_family() else ride.decision_note
+        return ride.decision_note if self._shows_decision(ride) else ""
 
     def get_created_by(self, ride: StudentTransportAssignment) -> uuid.UUID | None:
-        return None if self._for_family() else ride.created_by
+        return ride.created_by if self._shows_decision(ride) else None
 
 
 @extend_schema_field(OpenApiTypes.UUID)

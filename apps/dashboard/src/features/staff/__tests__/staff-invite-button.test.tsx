@@ -148,6 +148,25 @@ describe("StaffInviteButton", () => {
     ]);
   });
 
+  it("starts a new Idempotency-Key after a server error", async () => {
+    mockInviteStaff.mockRejectedValue(
+      new ApiError({ code: "failed", message: "Failed.", status: 500, url: "/staff/st-1:invite" }),
+    );
+    renderButton(staffDetail({ user_id: "u-9" }));
+    const user = userEvent.setup();
+
+    for (const attempt of [1, 2]) {
+      await user.click(screen.getByRole("button", { name: /resend invitation/i }));
+      await waitFor(() => {
+        expect(toast.error).toHaveBeenCalledTimes(attempt);
+      });
+    }
+
+    const [first, second] = mockInviteStaff.mock.calls.map((call) => call[1]);
+    expect(first).toBeTruthy();
+    expect(second).not.toBe(first);
+  });
+
   it("can invite before the role is decided", async () => {
     mockInviteStaff.mockResolvedValue(staffDetail({ user_id: "u-9" }));
     renderButton(staffDetail());

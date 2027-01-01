@@ -9,6 +9,7 @@ import { Button } from "@schoolhub/ui";
 
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { NON_FIELD, resolveErrorMessage } from "@/lib/error-message";
+import { keepsInviteKey } from "@/lib/keeps-invite-key";
 import { hasPermission } from "@/lib/permissions";
 import { queryKeys } from "@/lib/query-client";
 import { ApiError, Services } from "@/services";
@@ -59,7 +60,7 @@ export function StaffInviteButton({ staff, name }: { staff: StaffDetailRecord; n
       handleInvited();
     },
     onError: (error: unknown) => {
-      if (!(error instanceof ApiError && error.isTransient)) keyRef.current = null;
+      if (!keepsInviteKey(error)) keyRef.current = null;
       toast.error(
         describeConflict(error) ?? resolveErrorMessage(error, tErrors, t("failed"), NON_FIELD),
       );

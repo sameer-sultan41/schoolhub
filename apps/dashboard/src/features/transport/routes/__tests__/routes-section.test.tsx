@@ -112,6 +112,34 @@ describe("routes section", () => {
     expect(rowOf("Old route").queryByText(/Covered|No driver/)).not.toBeInTheDocument();
   });
 
+  it("warns of a vehicle's expired papers beside the cover", async () => {
+    fetchPage.mockResolvedValue(
+      numberedPage([
+        routeRecord({ warnings: ["vehicle_insurance_expired", "vehicle_fitness_expired"] }),
+        routeRecord({
+          id: "r2",
+          name: "Johar Town",
+          uncovered_reasons: ["no_driver"],
+          warnings: ["vehicle_fitness_expired"],
+        }),
+        routeRecord({ id: "r3", name: "Canal Road" }),
+      ]),
+    );
+    await renderRoutes();
+    await screen.findByText("Gulberg");
+
+    expect(rowOf("Gulberg").getByText("Covered")).toBeInTheDocument();
+    expect(rowOf("Gulberg").getByText("Vehicle insurance expired")).toBeInTheDocument();
+    expect(rowOf("Gulberg").getByText("Vehicle fitness certificate expired")).toBeInTheDocument();
+    expect(rowOf("Johar Town").getByText("No driver")).toBeInTheDocument();
+    expect(
+      rowOf("Johar Town").getByText("Vehicle fitness certificate expired"),
+    ).toBeInTheDocument();
+    expect(rowOf("Johar Town").queryByText("Covered")).not.toBeInTheDocument();
+    expect(rowOf("Canal Road").getByText("Covered")).toBeInTheDocument();
+    expect(rowOf("Canal Road").queryByText(/expired/)).not.toBeInTheDocument();
+  });
+
   it("gives a crew member no write control", async () => {
     stubTransport("/transport/routes", "transport.route.view");
     fetchPage.mockResolvedValue(numberedPage([routeRecord()]));
