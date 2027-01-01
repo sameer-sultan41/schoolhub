@@ -717,11 +717,6 @@ either this file or `project-status.md`.
     (`assert_batch_in_scope`, PR B), so the notification asks for something they cannot do.
     Narrowing it means checking each holder's scope for that key (`scopes_for`) against the
     batch's students' campuses before sending.
-  - **Publishing an exam schedule is not record-scoped.** `:publish-schedule` acts on the whole
-    exam, so a one-campus holder of `exams.schedule.update` (`exam_staff`, `school_admin`)
-    releases every campus's sittings and notifies their families. Creating and moving a sitting
-    are scoped (`assert_may_schedule_section`). Needs a ruling: whole-school holders only, or an
-    exam-wide act.
   - **A sitting's room and invigilator are not checked against its campus.** A one-campus
     scheduler can book another campus's hall, and that campus cannot open the clashing sitting
     to clear it. The fix is refusing a room whose campus differs from the section's.

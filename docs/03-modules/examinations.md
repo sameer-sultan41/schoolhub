@@ -83,7 +83,9 @@ a submit is a 422 on `section_id`. §11 states the write rule.
 
 Scheduling is narrowed the same way: a sitting created for, or moved to, a section outside the caller's
 scope for `exams.schedule.create` / `.update` is a 422 on `section_id`, so a one-campus `school_admin` or
-`exam_staff` schedules only their campus. `:publish-schedule` and `:issue-admit-cards` act on the whole exam.
+`exam_staff` schedules only their campus. `:publish-schedule` releases every campus's sittings, so it needs
+`exams.schedule.update` held for the whole school (`all`); a narrower scope is a 403. `:issue-admit-cards`
+still acts on the whole exam for any holder.
 
 `exams.marks.view` was added with the marks dashboard. Before it, the marks reads fell back to
 `exams.marks.create`, so `principal` and `vice_principal`, who review marks but do not

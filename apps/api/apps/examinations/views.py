@@ -628,6 +628,9 @@ class ExamScheduleViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
         by sitting, and §6 calls it "schedule publish to portals".
         """
         exam = scoped_exam(request, self, pk)
+        services.assert_may_publish_schedule(
+            user=request.user, permission=route_permission(request, self)
+        )
         outcome = services.publish_exam_schedule(exam=exam, actor_id=request.user.pk)
         record_audit(request, "publish", exam, after={"status": outcome["status"]})
 

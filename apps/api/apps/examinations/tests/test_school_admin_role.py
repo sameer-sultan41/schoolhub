@@ -11,7 +11,7 @@ from rest_framework import status
 from rest_framework.test import APIClient
 
 from apps.examinations import services
-from apps.examinations.models import AdmitCard, ExamSchedule, Marks
+from apps.examinations.models import AdmitCard, ExamSchedule, ExamStatus, Marks
 from apps.examinations.tests.factories import (
     CampusFactory,
     SectionFactory,
@@ -108,6 +108,20 @@ class SchoolAdminSchedulingTests(SchoolAdminMixin, ScheduleTestCase):
         with tenant_context(self.tenant.id):
             self.assertFalse(ExamSchedule.objects.filter(section=far).exists())
             self.assertFalse(AuditLog.objects.filter(action="create").exists())
+
+    def test_a_one_campus_admin_cannot_publish_the_schedule(self) -> None:
+        with tenant_context(self.tenant.id):
+            self.sitting(room=self.room)
+
+        response = self.school_admin(campus=self.campus).post(
+            f"/api/v1/exams/{self.exam.pk}:publish-schedule"
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN, response.json())
+        self.assertIn("whole-school access", str(response.json()))
+        with tenant_context(self.tenant.id):
+            self.exam.refresh_from_db()
+        self.assertEqual(self.exam.status, ExamStatus.DRAFT)
 
     def test_a_one_campus_admin_cannot_move_a_sitting_to_another_campus(self) -> None:
         far, _ = self.far_section()
