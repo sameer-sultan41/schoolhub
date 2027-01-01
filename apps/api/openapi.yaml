@@ -72445,6 +72445,7 @@ components:
       - billed
       - not_yet_invoiced
       - needs_bill_now
+      - no_fee_structure
       - no_fee_set
       - waived
       - over_billed
@@ -72453,6 +72454,7 @@ components:
         * `billed` - Billed
         * `not_yet_invoiced` - Not yet invoiced
         * `needs_bill_now` - Needs Bill now
+        * `no_fee_structure` - No fee structure
         * `no_fee_set` - No fee set
         * `waived` - Waived
         * `over_billed` - Over-billed

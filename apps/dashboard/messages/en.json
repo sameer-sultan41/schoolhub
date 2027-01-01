@@ -5736,7 +5736,15 @@
         "pollFailed": "We couldn't check the job's progress. Reload the invoices to see what was created.",
         "resume": "Keep watching",
         "another": "Generate another",
-        "done": "Done"
+        "done": "Done",
+        "warnings": {
+          "transportNoFeeHead": "{count, plural, one {# student rides} other {# students ride}} school transport in this period, but no transport fee was billed: the transport settings have no fee head that can be used. Choose one there, and check that \"First month to bill\" is not after this period. Running the invoices again does not bill students already invoiced for this period: they need Bill now under Student charges for that month.",
+          "transportNoPrice": "{count, plural, one {# student has} other {# students have}} a ride in this period with no price, so it was not billed. Set a fee on the stop or the route. Running the invoices again does not bill students already invoiced for this period: they need Bill now under Student charges for that month.",
+          "openTransportSettings": "Open transport settings",
+          "transportPassedOver": "{count, plural, one {# student was} other {# students were}} already invoiced for this period without a transport fee they owe, and no later invoice run will add it. Running the invoices again does not bill students already invoiced for this period: they need Bill now under Student charges for that month.",
+          "openTransportRoutes": "Open transport routes",
+          "openStudentCharges": "Open student charges"
+        }
       },
       "detail": {
         "title": "Invoice {number}",
@@ -11866,6 +11874,7 @@
       "both": "Morning and afternoon",
       "billed": "Billed",
       "not_yet_invoiced": "Not invoiced yet",
+      "no_fee_structure": "No fee structure",
       "needs_bill_now": "Needs Bill now",
       "no_fee_set": "No fee set",
       "over_billed": "Billed too much"
@@ -13875,6 +13884,10 @@
           "label": "Billed too much",
           "meaning": "More was invoiced than the rides come to. \"Billed too much\" has the difference."
         },
+        "no_fee_structure": {
+          "label": "No fee structure",
+          "meaning": "Some of the month is not billed, and no invoice run can bill it: no active fee structure covers the student's class and campus. If the month is already invoiced, use Bill now under Student charges for this row's month, or activate a fee structure and let a later month's run catch it up. Do not generate an invoiced month again under a new structure: its students would be charged their other fees twice."
+        },
         "needs_bill_now": {
           "label": "Needs Bill now",
           "meaning": "Some of the month is not billed, and no later invoice run will pick it up. This happens after the student leaves, after the session's last invoice run, when a later month is already invoiced, or when transport billing has no first month. Finance bills it with Bill now under Student charges, choosing this row's month."
@@ -13900,7 +13913,7 @@
       "noFeeMeaning": {
         "noPrice": "Neither its stop nor its route has a fee. The amounts leave that ride out and \"Billed too much\" is blank, so don't bill or refund by them until the fee is set.",
         "noFeeHead": "There is an amount to bill, but the transport settings name no fee head that can be used. Choose one there.",
-        "passedOver": "The ride has a price now, but had none when the month was invoiced, or transport billing had not started. Later months' runs don't go back for it. Run the same month's invoices again, or use Bill now for that month."
+        "passedOver": "The ride has a price now, but had none when the month was invoiced, or transport billing had not started. No invoice run goes back for it. Use Bill now under Student charges for that month."
       }
     },
     "myRoute": {

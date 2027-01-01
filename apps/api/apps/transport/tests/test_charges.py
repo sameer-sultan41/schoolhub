@@ -27,7 +27,7 @@ from apps.fees_finance.tests.factories import DiscountFactory, LedgerAccountFact
 from apps.school_organization.models import AcademicSession, Term
 from apps.student_management.models import EnrollmentStatus, StudentEnrollment
 from apps.transport.assignments.services import decide_assignment, delete_assignment
-from apps.transport.charges import raise_transport_charges
+from apps.transport.charges import billing_notes, raise_transport_charges
 from apps.transport.models import AssignmentStatus, Route, RouteStop, StudentTransportAssignment
 from apps.transport.tests.factories import (
     FeeHeadFactory,
@@ -822,6 +822,156 @@ class DeleteRideTests(RiderBillingTestCase):
         self.delete(ride)
 
         self.assertEqual(self.charges()[0].status, StudentChargeStatus.WAIVED)
+
+
+class RunWarningTests(RiderBillingTestCase):
+    """What the run's job result says it could not bill."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        # Inside the session: once it is over, no later run catches anything up.
+        clock = mock.patch(
+            "apps.transport.charges.local_date_for", return_value=datetime.date(2026, 9, 20)
+        )
+        clock.start()
+        self.addCleanup(clock.stop)
+
+    def warnings(self, month: datetime.date | None = SEP, *, term=None) -> dict[str, int]:
+        found = self.generate(self.structure, month, term=term)["warnings"]
+        self.assertEqual({warning["source"] for warning in found} - {"transport"}, set())
+        return {warning["code"]: warning["count"] for warning in found}
+
+    def test_riders_with_no_fee_head_are_counted_on_every_run(self) -> None:
+        self.configure(fee_head_id=None)
+        self.ride()
+        self.ride(self.students[1], route=self.route(None))
+
+        self.assertEqual(self.warnings(), {"no_fee_head": 2})
+        # Everyone is invoiced now, and the riders are still not billed.
+        self.assertEqual(self.warnings(), {"no_fee_head": 2})
+
+    def test_a_ride_with_no_price_is_counted_on_every_run(self) -> None:
+        self.ride()
+        self.ride(self.students[1], route=self.route(None))
+
+        self.assertEqual(self.warnings(), {"no_price": 1})
+        self.assertEqual(self.warnings(), {"no_price": 1})
+
+    def test_a_rider_is_counted_once_in_a_run_of_many_months(self) -> None:
+        self.reprice(None)
+        self.ride()
+
+        self.assertEqual(self.warnings(None, term=self.term), {"no_price": 1})
+
+    def test_months_before_billing_starts_count_only_without_a_fee_head(self) -> None:
+        self.reprice(None)
+        self.ride()
+        self.configure(billing_starts_on=OCT.isoformat())
+        self.assertEqual(self.warnings(SEP), {})
+        self.assertEqual(self.warnings(OCT), {"no_price": 1})
+
+        self.configure(billing_starts_on=OCT.isoformat(), fee_head_id=None)
+
+        self.assertEqual(self.warnings(SEP), {"no_fee_head": 1})
+
+    def test_nobody_is_counted_who_owes_nothing_for_the_period(self) -> None:
+        self.configure(fee_head_id=None)
+        self.ride(route=self.route(Decimal("0.00")))
+        self.ride(self.students[1], end=datetime.date(2026, 8, 31))
+        self.request_ride(student=self.students[2])
+
+        self.assertEqual(self.warnings(), {})
+
+    def test_a_rider_billed_before_the_head_was_cleared_is_not_counted(self) -> None:
+        self.ride()
+        self.assertEqual(self.warnings(), {})
+        self.configure(fee_head_id=None)
+
+        self.assertEqual(self.warnings(SEP), {})
+        self.assertEqual(self.warnings(OCT), {"no_fee_head": 1})
+
+    def test_choosing_the_head_and_running_again_is_not_silent(self) -> None:
+        self.configure(fee_head_id=None)
+        self.ride()
+        self.ride(self.students[1])
+        self.assertEqual(self.warnings(), {"no_fee_head": 2})
+        self.configure()
+
+        self.assertEqual(self.warnings(), {"passed_over": 2})
+        # The next month's run does not go back for them either.
+        self.assertEqual(self.warnings(OCT), {})
+        self.assertEqual(self.months_billed(fee_invoice__student=self.student), {OCT: MONTHLY})
+
+        self.bill_now(SEP)
+
+        self.assertEqual(self.warnings(), {"passed_over": 1})
+
+    def test_setting_the_price_and_running_again_is_not_silent(self) -> None:
+        self.reprice(None)
+        self.ride()
+        self.assertEqual(self.warnings(), {"no_price": 1})
+        self.reprice(MONTHLY)
+
+        self.assertEqual(self.warnings(), {"passed_over": 1})
+
+    def test_a_ride_the_next_run_catches_up_is_not_counted(self) -> None:
+        self.generate(self.structure)
+        self.ride()
+
+        self.assertEqual(self.warnings(), {})
+
+        self.generate(self.structure, OCT)
+        self.assertEqual(self.lines_on(OCT), {SEP: MONTHLY, OCT: MONTHLY})
+
+    def test_a_late_ride_no_run_catches_up_is_counted(self) -> None:
+        self.configure(billing_starts_on=None)
+        self.generate(self.structure)
+        self.ride()
+
+        self.assertEqual(self.warnings(), {"passed_over": 1})
+
+    def test_a_student_counts_under_one_reason(self) -> None:
+        """One ride with no price, and one that was passed over, in the same month."""
+        self.reprice(None)
+        self.ride(end=datetime.date(2026, 9, 15))
+        self.ride(route=self.route(None), start=datetime.date(2026, 9, 16))
+        self.generate(self.structure)
+        self.reprice(MONTHLY)
+
+        self.assertEqual(self.warnings(), {"no_price": 1})
+
+    def test_a_school_without_transport_is_not_warned(self) -> None:
+        self.configure(fee_head_id=None)
+        self.ride()
+        disable_feature(self.tenant, "module.transport")
+
+        self.assertEqual(self.warnings(), {})
+
+    def test_counting_locks_nothing_and_costs_the_same_for_any_number_of_riders(self) -> None:
+        self.ride()
+        run = charge_sources.ChargeRun(
+            tenant_id=self.tenant.pk,
+            session_id=self.session.pk,
+            student_ids=tuple(student.pk for student in self.students),
+            window=(SEP, SEP_END),
+            actor_id=None,
+        )
+        self.configure(fee_head_id=None)
+        with tenant_context(self.tenant.id):
+            billing_notes(run)  # fills the feature cache
+            with CaptureQueriesContext(connection) as one_rider:
+                self.assertEqual(billing_notes(run), [("no_fee_head", 1)])
+        for student in self.students[1:]:
+            self.ride(student)
+
+        with (
+            tenant_context(self.tenant.id),
+            CaptureQueriesContext(connection) as three_riders,
+        ):
+            self.assertEqual(billing_notes(run), [("no_fee_head", 3)])
+
+        self.assertEqual(len(three_riders), len(one_rider))
+        self.assertEqual(locked_tables(three_riders), [])
 
 
 class RunCostTests(RiderBillingTestCase):

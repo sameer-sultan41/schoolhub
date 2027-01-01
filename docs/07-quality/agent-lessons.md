@@ -1424,6 +1424,11 @@ element, an output that is mocked, an empty list. Then assert the exact value.
 - **Mistake.** A test that a log holds no email address (#336) wrote the address in its SQL string. The code hid the error's text, but the logged traceback quotes the test's source line, so the test failed on its own literal.
 - **Check.** When a test asserts that a log lacks a value, pass that value in as a variable.
 
+### L296. Test a warning again after the user follows its advice
+
+- **Mistake.** The invoice run warned about riders with no fee head, but judged each month as if it had never been invoiced. Once the head was chosen, a repeated run skipped every student and warned about nobody, and no later run billed them (`transport/charges.py`, `billing_notes`).
+- **Check.** For every warning or refusal, write the test that does what the message says and then repeats the action. The result must be the problem solved or a message saying what is left, never silence.
+
 ## 4. Adding a lesson
 
 1. Number it next (`L14`) and give it a short title that states the rule.
