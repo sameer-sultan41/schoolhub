@@ -10,6 +10,7 @@ import { resolveErrorMessage } from "@/lib/error-message";
 import { downloadFile } from "@/lib/helpers";
 import { ApiError, Services } from "@/services";
 import type {
+  BackgroundJobRecord,
   ExportJobResult,
   FinishedFileJob,
   StartedFileJob,
@@ -45,6 +46,11 @@ export interface UseJobFileWatchOptions extends FileJobOptions {
   onStalled: (reason: JobStallReason) => void;
   /** Called once the job needs no more watching: downloaded, failed, or its poll refused. */
   onFinished?: () => void;
+  /** For a job that may succeed with nothing to download: called then, in place of the failure
+   * message. Left out, a success without a file is a failure. */
+  onNoFile?: () => void;
+  /** How long to watch before `onStalled`; `useJobPolling`'s default when left out. */
+  maxDurationMs?: number;
 }
 
 export interface JobFileWatch {
@@ -53,6 +59,8 @@ export interface JobFileWatch {
   /** Watches a stalled job again. */
   resume: () => void;
   progress: number;
+  /** The job once it succeeded or failed, for a caller that shows its `result`. */
+  finishedJob: BackgroundJobRecord | undefined;
 }
 
 export interface UseJobFileDownloadOptions<TArgs> extends FileJobOptions {
@@ -82,13 +90,17 @@ export function useJobFileWatch({
   fetchDownloadUrl,
   onStalled,
   onFinished,
+  onNoFile,
+  maxDurationMs,
 }: UseJobFileWatchOptions): JobFileWatch {
   const tErrors = useTranslations("errors");
   // The job whose terminal outcome (download or failure toast) was already handled, so a
   // re-render — even one that changes `messages` — can never act on it twice.
   const handledJobIdRef = useRef<string | null>(null);
 
-  const { job, isTimedOut, isError, error, resume } = useJobPolling(module, jobId);
+  const { job, isTimedOut, isError, error, resume } = useJobPolling(module, jobId, {
+    maxDurationMs,
+  });
   // The server definitively refused the poll (a 404/403, not a network blip or 5xx that
   // outlasted the retries): there is no job left to resume, so it is dropped — the button
   // re-enables and the next `run` starts a new one. Mirrors `BulkImportDialog`.
@@ -129,6 +141,11 @@ export function useJobFileWatch({
   const finish = useEffectEvent(() => {
     onFinished?.();
   });
+  const endWithoutFile = useEffectEvent(() => {
+    if (onNoFile) onNoFile();
+    else toast.error(messages.failed);
+    onFinished?.();
+  });
   useEffect(() => {
     if (!job || handledJobIdRef.current === job.id) return;
     if (job.status === "succeeded") {
@@ -136,8 +153,7 @@ export function useJobFileWatch({
       if ((job.result as ExportJobResult | null)?.result_file_id) {
         download({ jobId: job.id, result: job.result });
       } else {
-        toast.error(messages.failed);
-        finish();
+        endWithoutFile();
       }
     } else if (job.status === "failed") {
       handledJobIdRef.current = job.id;
@@ -165,6 +181,7 @@ export function useJobFileWatch({
     isStalled,
     resume,
     progress: job?.progress ?? 0,
+    finishedJob: job?.status === "succeeded" || job?.status === "failed" ? job : undefined,
   };
 }
 

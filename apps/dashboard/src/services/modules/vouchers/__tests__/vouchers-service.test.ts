@@ -103,4 +103,47 @@ describe("vouchers-service", () => {
     await expect(voidVoucher("v1", "Wrong family")).resolves.toEqual({ id: "v1", status: "void" });
     expect(mockPost).toHaveBeenCalledWith("/vouchers/v1:void", { reason: "Wrong family" });
   });
+
+  it("issueVoucherRun POSTs the period with its key, and the class and section only when picked", async () => {
+    const { issueVoucherRun } = await import("../vouchers-service");
+    mockPost.mockResolvedValue({ data: { job_id: "j1", status: "queued" } });
+    const period = {
+      academicSessionId: "s1",
+      periodLabel: "2026-10",
+      provider: "jazzcash",
+    } as const;
+
+    await expect(
+      issueVoucherRun({ ...period, classId: null, sectionId: null }, "key-1"),
+    ).resolves.toEqual({ jobId: "j1" });
+    await issueVoucherRun({ ...period, classId: "c1", sectionId: "x1", validityDays: 9 }, "key-2");
+
+    const body = { academic_session_id: "s1", period_label: "2026-10", provider: "jazzcash" };
+    expect(mockPost.mock.calls).toEqual([
+      ["/vouchers:issue-run", body, { idempotencyKey: "key-1" }],
+      [
+        "/vouchers:issue-run",
+        { ...body, class_id: "c1", section_id: "x1", validity_days: 9 },
+        { idempotencyKey: "key-2" },
+      ],
+    ]);
+  });
+
+  it("fetchVoucherRunPeriods GETs the session's periods", async () => {
+    const { fetchVoucherRunPeriods } = await import("../vouchers-service");
+    mockGet.mockResolvedValue({ data: [{ period_label: "2026-10", invoice_count: 3 }] });
+
+    await expect(fetchVoucherRunPeriods("s1")).resolves.toHaveLength(1);
+    expect(mockGet).toHaveBeenCalledWith("/voucher-run-periods", {
+      query: { academic_session_id: "s1" },
+    });
+  });
+
+  it("fetchVoucherRunDownloadUrl asks the run's own route for the link", async () => {
+    const { fetchVoucherRunDownloadUrl } = await import("../vouchers-service");
+    mockPost.mockResolvedValue({ data: { download_url: "https://storage.test/v" } });
+
+    await expect(fetchVoucherRunDownloadUrl("j1")).resolves.toBe("https://storage.test/v");
+    expect(mockPost.mock.calls[0]?.[0]).toBe("/voucher-runs/j1:download");
+  });
 });

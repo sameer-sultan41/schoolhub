@@ -24,6 +24,7 @@ from apps.communication.tests.factories import (
     UserFactory,
     grant,
 )
+from apps.student_management.models import LEFT_STUDENT_STATUSES
 from core.api.exceptions import DomainRuleViolation
 from core.rbac.models import RecordScope
 from core.tenancy.context import tenant_context
@@ -228,6 +229,27 @@ class StudentsAndGuardiansTests(AudienceResolutionTestCase):
             )
 
         self.assertEqual(recipients, [])
+
+    def test_a_leavers_campus_does_not_reach_their_guardian(self) -> None:
+        with tenant_context(self.tenant.id):
+            sibling = StudentFactory(tenant=self.tenant, campus=self.other_campus)
+            StudentGuardianFactory(
+                tenant=self.tenant, student=sibling, guardian=self.guardian, has_portal_access=True
+            )
+
+            def reached() -> list[uuid.UUID]:
+                return audience.resolve_audience(
+                    audience_type=AudienceType.GUARDIANS,
+                    audience_filter={"campus_ids": [str(self.other_campus.pk)]},
+                    tenant_id=self.tenant.pk,
+                )
+
+            self.assertEqual(reached(), [self.guardian_user.pk])
+            for left_as in LEFT_STUDENT_STATUSES:
+                with self.subTest(left_as):
+                    sibling.status = left_as
+                    sibling.save(update_fields=["status"])
+                    self.assertEqual(reached(), [])
 
     def test_campus_narrows_guardians(self) -> None:
         with tenant_context(self.tenant.id):

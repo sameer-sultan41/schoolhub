@@ -17026,6 +17026,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/student-transport-assignments:copy-riders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Check a route's riders before copying them to the next session
+         * @description Each rider with `ready`, `already_assigned` or `refused` and a code. Each is checked
+         *     alone, so more can be ready than there are seats: the copy decides.
+         */
+        get: operations["student_transport_assignments:copy_riders_retrieve"];
+        put?: never;
+        /**
+         * Copy chosen riders of a route to the next session
+         * @description Same route and stops. Everything is checked again, for each student on their own, and
+         *     one who already has a ride there is `already_assigned`, so sending it twice is safe.
+         */
+        post: operations["student_transport_assignments:copy_riders_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/students": {
         parameters: {
             query?: never;
@@ -18857,6 +18883,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/voucher-run-periods": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the billing periods that still have invoices to collect
+         * @description `GET /voucher-run-periods`: each label, and how many invoices of it the caller can
+         *     issue a voucher for.
+         */
+        get: operations["voucher_run_periods_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/voucher-runs/{id}:download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get a signed link to the file of your own finished job
+         * @description `POST /voucher-runs/{job_id}:download`.
+         */
+        post: operations["voucher_runs_:download_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/vouchers": {
         parameters: {
             query?: never;
@@ -18931,6 +18998,27 @@ export interface paths {
         put?: never;
         /** @description `POST /vouchers/{id}:void` — §7.2's correction, which is never an edit. */
         post: operations["vouchers_:void_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/vouchers:issue-run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Issue and print the bank vouchers of one billing period
+         * @description ⚿ `POST /vouchers:issue-run`: 202 + job. The job reads the invoices again with the
+         *     requester's access at that time.
+         */
+        post: operations["vouchers:issue_run_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -21306,6 +21394,48 @@ export interface components {
         };
         CopyLabels: {
             copy_ids: string[];
+        };
+        CopyRiderCheck: {
+            /** Format: uuid */
+            student_id: string;
+            readonly student_name: string;
+            admission_number: string;
+            pickup_stop_name: string;
+            readonly drop_stop_name: string;
+            check: components["schemas"]["TransportCopyCheckEnum"];
+            code: components["schemas"]["TransportRefusalEnum"] | null;
+            message: string | null;
+        };
+        CopyRiders: {
+            /** Format: uuid */
+            route_id: string;
+            /**
+             * Format: uuid
+             * @description Whose riders to copy: those still riding on its last day. It may be over.
+             */
+            source_session_id: string;
+            /**
+             * Format: uuid
+             * @description The session to copy them to.
+             */
+            academic_session_id: string;
+            /** Format: date */
+            start_date: string;
+            student_ids: string[];
+        };
+        CopyRidersPreview: {
+            /** Format: date */
+            start_date: string;
+            /**
+             * Format: date
+             * @description The new session's first day. Days ridden before `start_date` are not charged.
+             */
+            session_start_date: string;
+            /** @description Free on the busiest day from the start date. Null: no vehicle, so no limit. */
+            seats_left: number | null;
+            /** @description Riders not listed because the caller may not assign them. */
+            unreachable_riders: number;
+            riders: components["schemas"]["CopyRiderCheck"][];
         };
         /** @description `POST /vehicle-maintenance/{id}:correct-odometer`. */
         CorrectOdometer: {
@@ -24013,6 +24143,18 @@ export interface components {
             provider: components["schemas"]["VoucherProviderEnum"];
             validity_days?: number;
         };
+        /** @description `POST /vouchers:issue-run`. Provider and validity are the single issue's own fields. */
+        IssueVoucherRun: {
+            provider: components["schemas"]["VoucherProviderEnum"];
+            validity_days?: number;
+            /** Format: uuid */
+            academic_session_id: string;
+            period_label: string;
+            /** Format: uuid */
+            class_id?: string;
+            /** Format: uuid */
+            section_id?: string;
+        };
         /**
          * @description One registry row, for staff. The queryset joins its document and academic session.
          *
@@ -25113,6 +25255,8 @@ export interface components {
              * @description users(id); must be a thread participant.
              */
             readonly sender_id: string;
+            /** @description First and last name; null for a sender without one, never their email or phone. */
+            readonly sender_name: string | null;
             readonly body: string;
             readonly attachments: string[] | null;
             /** @description Staff-only: hidden from guardians and students. */
@@ -34790,14 +34934,22 @@ export interface components {
         TransportAssignmentStatusEnum: "pending" | "active" | "rejected" | "ended";
         /**
          * @description * `assigned` - Assigned
+         *     * `already_assigned` - Already assigned
          *     * `refused` - Refused
          *     * `not_found` - Not found
          * @enum {string}
          */
-        TransportBulkOutcomeEnum: "assigned" | "refused" | "not_found";
+        TransportBulkOutcomeEnum: "assigned" | "already_assigned" | "refused" | "not_found";
         TransportCard: {
             rides: components["schemas"]["PortalRide"][];
         };
+        /**
+         * @description * `ready` - Will be copied
+         *     * `already_assigned` - Already assigned
+         *     * `refused` - Refused
+         * @enum {string}
+         */
+        TransportCopyCheckEnum: "ready" | "already_assigned" | "refused";
         TransportExpenseCategory: {
             /** Format: uuid */
             readonly id: string;
@@ -34823,12 +34975,13 @@ export interface components {
          * @description * `billed` - Billed
          *     * `not_yet_invoiced` - Not yet invoiced
          *     * `needs_bill_now` - Needs Bill now
+         *     * `no_fee_structure` - No fee structure
          *     * `no_fee_set` - No fee set
          *     * `waived` - Waived
          *     * `over_billed` - Over-billed
          * @enum {string}
          */
-        TransportReconciliationStateEnum: "billed" | "not_yet_invoiced" | "needs_bill_now" | "no_fee_set" | "waived" | "over_billed";
+        TransportReconciliationStateEnum: "billed" | "not_yet_invoiced" | "needs_bill_now" | "no_fee_structure" | "no_fee_set" | "waived" | "over_billed";
         /**
          * @description * `student_not_active` - This student's record is not active.
          *     * `not_enrolled` - This student is not enrolled in the chosen session.
@@ -34838,9 +34991,10 @@ export interface components {
          *     * `replaced_too_early` - The new ride must start after the current one did. Delete the current one if it is wrong.
          *     * `overlaps` - The new ride must start after the previous one ends.
          *     * `route_full` - Every seat on this route is taken.
+         *     * `stop_removed` - This student's stop is no longer on the route.
          * @enum {string}
          */
-        TransportRefusalEnum: "student_not_active" | "not_enrolled" | "other_campus" | "already_riding" | "current_ride_out_of_reach" | "replaced_too_early" | "overlaps" | "route_full";
+        TransportRefusalEnum: "student_not_active" | "not_enrolled" | "other_campus" | "already_riding" | "current_ride_out_of_reach" | "replaced_too_early" | "overlaps" | "route_full" | "stop_removed";
         /** @description `POST /transport-reports/{kind}:export`: the same filters, and the file format. */
         TransportReportExport: {
             /**
@@ -35219,6 +35373,10 @@ export interface components {
          * @enum {string}
          */
         VoucherProviderEnum: "bank_branch" | "easypaisa" | "jazzcash";
+        VoucherRunPeriod: {
+            period_label: string;
+            invoice_count: number;
+        };
         /**
          * @description * `issued` - Issued
          *     * `paid` - Paid
@@ -59034,6 +59192,13 @@ export interface operations {
                     "application/json": components["schemas"]["PromotionTransitionResult"];
                 };
             };
+            /** @description conflict: the batch is already reverted, it created next-session enrollments, or one of its graduates has been enrolled again or left since. quota_exceeded: the school's plan limit would be passed (`meta` {metric, limit, usage, adding}). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     "student_promotions_:submit_create": {
@@ -59414,6 +59579,58 @@ export interface operations {
             };
         };
     };
+    "student_transport_assignments:copy_riders_retrieve": {
+        parameters: {
+            query: {
+                /** @description The session to copy them to. */
+                academic_session_id: string;
+                route_id: string;
+                /** @description Whose riders to copy: those still riding on its last day. It may be over. */
+                source_session_id: string;
+                /** @description The first day of the new rides. Left out: the session's first day, or today if that is later. */
+                start_date?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CopyRidersPreview"];
+                };
+            };
+        };
+    };
+    "student_transport_assignments:copy_riders_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CopyRiders"];
+                "application/x-www-form-urlencoded": components["schemas"]["CopyRiders"];
+                "multipart/form-data": components["schemas"]["CopyRiders"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkAssignResult"];
+                };
+            };
+        };
+    };
     students_list: {
         parameters: {
             query?: {
@@ -59686,6 +59903,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["StudentEnrollment"];
                 };
+            };
+            /** @description conflict: the student already has an enrollment in this session, or the roll number is taken in the section. quota_exceeded: the school's plan limit would be passed (`meta` {metric, limit, usage, adding}). Only a returning graduate is counted. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -61690,6 +61914,55 @@ export interface operations {
             };
         };
     };
+    voucher_run_periods_list: {
+        parameters: {
+            query: {
+                academic_session_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoucherRunPeriod"][];
+                };
+            };
+        };
+    };
+    "voucher_runs_:download_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttachmentDownload"];
+                };
+            };
+            /** @description conflict: the job has not succeeded. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     vouchers_list: {
         parameters: {
             query?: {
@@ -61793,6 +62066,32 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["FeeVoucher"];
                 };
+            };
+        };
+    };
+    "vouchers:issue_run_create": {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IssueVoucherRun"];
+                "application/x-www-form-urlencoded": components["schemas"]["IssueVoucherRun"];
+                "multipart/form-data": components["schemas"]["IssueVoucherRun"];
+            };
+        };
+        responses: {
+            /** @description A job resource; poll GET /jobs/{id}. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

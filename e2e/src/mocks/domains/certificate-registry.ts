@@ -1,6 +1,6 @@
 import type { ApiSchemas } from "@schoolhub/api-client";
-import type { AuthenticatedUser, PermissionKey } from "@schoolhub/types";
-import { uuid } from "@/data/factories";
+import type { PermissionKey } from "@schoolhub/types";
+import { uuid, type MockUser } from "@/data/factories";
 import { fail, harnessError, ok, type MockResponse } from "../envelope";
 import { ordered, pageOf } from "../list";
 import type { MockModule, MockRequest } from "../router";
@@ -79,7 +79,7 @@ export class CertificateRegistryStore {
   private readonly answers = new Map<string, MockResponse>();
 
   constructor(
-    readonly user: AuthenticatedUser,
+    readonly user: MockUser,
     certificates: IssuedCertificateRecord[] = [],
   ) {
     this.certificates = certificates;

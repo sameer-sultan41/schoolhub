@@ -306,6 +306,7 @@ describe("transport reports", () => {
       expect(terms).toEqual([
         "No fee set",
         "Billed too much",
+        "No fee structure",
         "Needs Bill now",
         "Not invoiced yet",
         "Waived",

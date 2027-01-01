@@ -8,13 +8,15 @@ import { ClipboardList } from "lucide-react";
 
 import { CursorDataGridCard } from "@/components/cursor-data-grid-card";
 import { RequestCorrectionDialog } from "@/features/attendance/request-correction-dialog";
+import { SchoolTimeZoneGate } from "@/features/attendance/school-time-zone-gate";
 import { useCursorList } from "@/hooks/use-cursor-list";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { hideableColumnIds, useDataGridUrlState } from "@/hooks/use-data-grid-url-state";
 import { FILTER_ALL } from "@/lib/constants";
-import { toOrdering, todayIsoDate } from "@/lib/helpers";
+import { toOrdering } from "@/lib/helpers";
 import { hasPermission } from "@/lib/permissions";
 import { queryKeys } from "@/lib/query-client";
+import { todayInZone } from "@/lib/school-day";
 import { Services, type StaffAttendanceRecord } from "@/services";
 import {
   STAFF_ATTENDANCE_LIST_RESOURCE,
@@ -40,6 +42,14 @@ import { StaffRecordsFilters } from "./staff-records-filters";
  * correction to a holder of `attendance.correction.create`.
  */
 export function StaffRecordsTable() {
+  return (
+    <SchoolTimeZoneGate>
+      {(timeZone) => <DatedStaffRecordsTable timeZone={timeZone} />}
+    </SchoolTimeZoneGate>
+  );
+}
+
+function DatedStaffRecordsTable({ timeZone }: { timeZone: string | undefined }) {
   const t = useTranslations("attendance");
   const { data: currentUser } = useCurrentUser();
   const canCorrect = hasPermission(currentUser, "attendance.correction.create");
@@ -67,7 +77,7 @@ export function StaffRecordsTable() {
     trimSearch: true,
   });
 
-  const defaultRange = defaultStaffHistoryRange(todayIsoDate());
+  const defaultRange = defaultStaffHistoryRange(todayInZone(timeZone));
   const from = filters.from || defaultRange.from;
   const to = filters.to || defaultRange.to;
   const hasActiveFilter = filters.status !== FILTER_ALL || filters.from !== "" || filters.to !== "";

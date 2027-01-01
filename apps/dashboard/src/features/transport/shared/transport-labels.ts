@@ -3,6 +3,7 @@ import type {
   MaintenanceType,
   BulkAssignOutcome,
   BulkAssignRefusal,
+  CopyRiderCheck,
   NoFeeReason,
   ReconciliationState,
   RideState,
@@ -73,6 +74,7 @@ export const MAINTENANCE_STATUS_BADGE: Record<
 export const RECONCILIATION_STATE_KEYS: Record<ReconciliationState, string> = {
   no_fee_set: "reports.states.no_fee_set.label",
   over_billed: "reports.states.over_billed.label",
+  no_fee_structure: "reports.states.no_fee_structure.label",
   needs_bill_now: "reports.states.needs_bill_now.label",
   not_yet_invoiced: "reports.states.not_yet_invoiced.label",
   waived: "reports.states.waived.label",
@@ -84,6 +86,7 @@ export const RECONCILIATION_STATE_BADGE: Record<
 > = {
   no_fee_set: "destructive",
   over_billed: "destructive",
+  no_fee_structure: "destructive",
   needs_bill_now: "warning",
   not_yet_invoiced: "info",
   waived: "secondary",
@@ -170,11 +173,30 @@ export const RIDE_STATE_BADGE: Record<
 
 export const BULK_OUTCOME_KEYS: Record<BulkAssignOutcome, string> = {
   assigned: "bulkOutcome.assigned",
+  already_assigned: "bulkOutcome.already_assigned",
   refused: "bulkOutcome.refused",
   not_found: "bulkOutcome.not_found",
 };
-export const BULK_OUTCOME_BADGE: Record<BulkAssignOutcome, "success" | "destructive" | "warning"> =
-  { assigned: "success", refused: "destructive", not_found: "warning" };
+export const BULK_OUTCOME_BADGE: Record<
+  BulkAssignOutcome,
+  "success" | "secondary" | "destructive" | "warning"
+> = {
+  assigned: "success",
+  already_assigned: "secondary",
+  refused: "destructive",
+  not_found: "warning",
+};
+
+/** What copying a rider to the next session would do. A `ready` one gets a checkbox, not a badge. */
+export const COPY_CHECK_KEYS: Record<CopyRiderCheck["check"], string> = {
+  ready: "copyCheck.ready",
+  already_assigned: "copyCheck.already_assigned",
+  refused: "copyCheck.refused",
+};
+export const COPY_CHECK_BADGE: Record<
+  CopyRiderCheck["check"],
+  "success" | "secondary" | "destructive"
+> = { ready: "success", already_assigned: "secondary", refused: "destructive" };
 
 export const REFUSAL_KEYS: Record<BulkAssignRefusal, string> = {
   student_not_active: "refusal.student_not_active",
@@ -185,6 +207,7 @@ export const REFUSAL_KEYS: Record<BulkAssignRefusal, string> = {
   replaced_too_early: "refusal.replaced_too_early",
   overlaps: "refusal.overlaps",
   route_full: "refusal.route_full",
+  stop_removed: "refusal.stop_removed",
 };
 
 export const PART_MONTH_KEYS: Record<TransportPartMonth, string> = {

@@ -512,6 +512,7 @@ SPECTACULAR_SETTINGS = {
         "RouteStopWarningEnum": "apps.transport.route_stops.services.StopWarning",
         "TransportAssignmentStatusEnum": "apps.transport.models.AssignmentStatus",
         "TransportBulkOutcomeEnum": "apps.transport.assignments.services.BulkResult",
+        "TransportCopyCheckEnum": "apps.transport.assignments.session_copy.CopyCheck",
         "FamilyRideStateEnum": "apps.transport.services.FamilyRideState",
         "TransportRefusalEnum": "apps.transport.assignments.services.Refusal",
         "ExamStatusEnum": "apps.examinations.models.ExamStatus",
@@ -707,8 +708,8 @@ def redis_settings(host: str, port: int, token: str) -> dict:
 
 
 # Outbound email goes through core.notifications' EmailAdapter, a thin wrapper over
-# EMAIL_BACKEND: the console in dev, locmem in tests, and the provider's SMTP relay in
-# prod, whose settings `prod.py` requires.
+# EMAIL_BACKEND: the console in dev, Mailpit in compose, locmem in tests, and the provider's
+# SMTP relay in prod, whose settings `prod.py` requires.
 EMAIL_BACKEND = env("EMAIL_BACKEND", default="django.core.mail.backends.console.EmailBackend")
 DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="no-reply@schoolhub.local")
 # Seconds. Django's default is no limit, so a silent mail server would hold a worker for good.
@@ -758,6 +759,7 @@ CELERY_TASK_ROUTES = {
     "apps.fees_finance.tasks.send_fee_reminders": {"queue": "bulk"},
     "apps.fees_finance.tasks.import_settlement_file_task": {"queue": "bulk"},
     "apps.fees_finance.tasks.render_receipt_task": {"queue": "bulk"},
+    "apps.fees_finance.tasks.print_voucher_run_task": {"queue": "bulk"},
     "apps.fees_finance.tasks.expire_fee_vouchers": {"queue": "bulk"},
     "apps.fees_finance.tasks.export_finance_report_task": {"queue": "bulk"},
     "apps.fees_finance.tasks.expire_pending_online_payments": {"queue": "bulk"},

@@ -6,7 +6,7 @@ import { Plus } from "lucide-react";
 
 export interface FeesTabHeaderProps {
   /** The create action's label; the button shows only when `onCreate` is given. */
-  createLabel: string;
+  createLabel?: string;
   onCreate?: () => void;
   children?: ReactNode;
 }

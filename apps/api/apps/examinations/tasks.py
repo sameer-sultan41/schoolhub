@@ -464,16 +464,21 @@ def remind_tenant_marks_entry(tenant_id: uuid.UUID) -> int:
 
     from apps.academics.models import TeacherSubjectAllocation
     from apps.examinations import notifications
+    from apps.examinations.features import FEATURE
     from apps.examinations.models import Exam, ExamStatus
     from apps.examinations.services import all_marks_entry_progress
     from core.notifications.services import Recipient, notify
     from core.tenancy.context import tenant_atomic
+    from core.tenancy.features import is_feature_enabled
     from core.tenancy.models import Tenant
 
     horizon = timezone.now() + datetime.timedelta(days=REMINDER_LEAD_DAYS)
     sent = 0
 
     with tenant_atomic(tenant_id):
+        # A school that turned the module off has nowhere to enter the marks.
+        if not is_feature_enabled(FEATURE, tenant_id=tenant_id):
+            return 0
         school_name = Tenant.objects.get(pk=tenant_id).name
         exams = list(
             Exam.objects.alive().filter(

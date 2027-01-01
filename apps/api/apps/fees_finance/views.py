@@ -56,7 +56,7 @@ from rest_framework.response import Response
 from rest_framework.settings import api_settings
 from rest_framework.views import APIView
 
-from apps.fees_finance import documents, services, uploads
+from apps.fees_finance import documents, services, uploads, voucher_runs
 from apps.fees_finance.filters import (
     BudgetFilterSet,
     DiscountFilterSet,
@@ -1118,7 +1118,9 @@ class PaymentViewSet(
         serializer.is_valid(raise_exception=True)
         payload = serializer.validated_data
 
-        invoice: FeeInvoice = get_object_or_404(FeeInvoice.objects, pk=payload["fee_invoice"])
+        invoice: FeeInvoice = get_object_or_404(
+            voucher_runs.collectable_invoices(request.user), pk=payload["fee_invoice"]
+        )
         key = request.headers.get("Idempotency-Key")
 
         def execute() -> Response:
@@ -1463,7 +1465,13 @@ class RefundViewSet(
         serializer = RequestRefundSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         payload = serializer.validated_data
-        payment: Payment = get_object_or_404(Payment.objects, pk=payload["payment"])
+        payments = scope_queryset(
+            Payment.objects.all(),
+            request.user,
+            permission="fees.payment.refund",
+            campus_field=self.scope_campus_field,
+        )
+        payment: Payment = get_object_or_404(payments, pk=payload["payment"])
         key = request.headers.get("Idempotency-Key")
 
         def execute() -> Response:
@@ -1590,7 +1598,9 @@ class FeeVoucherViewSet(
         """`POST /fee-invoices/{id}/vouchers` — print a slip for this invoice."""
         serializer = IssueVoucherSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        invoice: FeeInvoice = get_object_or_404(FeeInvoice.objects, pk=pk)
+        invoice: FeeInvoice = get_object_or_404(
+            voucher_runs.collectable_invoices(request.user), pk=pk
+        )
 
         voucher = services.issue_voucher(
             invoice=invoice,

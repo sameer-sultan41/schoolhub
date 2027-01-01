@@ -53,6 +53,11 @@ export class StudentDetailPage extends BasePage {
     await this.page.getByRole("menuitem", { name, exact: true }).click();
   }
 
+  /** A guardian's portal invitation, on the Guardians tab. */
+  inviteGuardian(name: string): Locator {
+    return this.sheet.getByRole("button", { name: `Invite to portal — ${name}`, exact: true });
+  }
+
   /** Escape closes the topmost dialog, which is the sheet once its nested ones are shut. */
   async close(): Promise<void> {
     await this.page.keyboard.press("Escape");

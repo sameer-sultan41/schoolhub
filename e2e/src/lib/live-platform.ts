@@ -52,7 +52,7 @@ async function isInvalidCode(response: Response): Promise<boolean> {
 }
 
 /** Milliseconds until the next 30-second TOTP step starts, plus a small margin. */
-function untilNextStep(): number {
+export function untilNextStep(): number {
   const stepMs = TOTP_STEP_SECONDS * 1000;
   return stepMs - (Date.now() % stepMs) + 250;
 }

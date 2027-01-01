@@ -2,6 +2,11 @@ name: e2e-live
 
 on:
   workflow_dispatch:
+    inputs:
+      capture_guide:
+        description: "Save the pilot journey's screenshots for the user guides"
+        type: boolean
+        default: false
   schedule:
     - cron: "0 3 * * *" # nightly, 03:00 UTC
 
@@ -124,6 +129,8 @@ jobs:
           E2E_API_BASE_URL: "http://localhost:8000/api/v1"
           E2E_DASHBOARD_URL: "http://localhost:3000"
           E2E_WEBSITE_URL: "http://localhost:3001"
+          # Empty on the schedule and on an ordinary manual run, which reads as off.
+          E2E_CAPTURE_GUIDE: ${{ inputs.capture_guide && '1' || '' }}
         run: pnpm --filter @schoolhub/e2e exec playwright test --project=live-setup --project=live
 
       - name: Upload report
@@ -132,6 +139,14 @@ jobs:
         with:
           name: playwright-report-live
           path: e2e/playwright-report/
+          retention-days: 14
+
+      - name: Upload guide pictures
+        if: ${{ !cancelled() && inputs.capture_guide }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: guide-shots
+          path: e2e/guide-shots/
           retention-days: 14
 
       - name: Compose logs on failure
