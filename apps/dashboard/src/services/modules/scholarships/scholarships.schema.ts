@@ -2,13 +2,12 @@ import { z } from "zod";
 
 import {
   SCHOLARSHIP_COVERAGES,
-  SCHOLARSHIP_INITIAL_STATUSES,
   SCHOLARSHIP_NAME_MAX,
   SCHOLARSHIP_NOTES_MAX,
   SCHOLARSHIP_SPONSOR_MAX,
   SCHOLARSHIP_TYPES,
 } from "./scholarships-constant";
-import type { ScholarshipCoverage, ScholarshipStatus, ScholarshipType } from "./scholarships-type";
+import type { ScholarshipCoverage, ScholarshipType } from "./scholarships-type";
 
 /** The scholarship forms' schemas, with the API's own field names. */
 
@@ -23,9 +22,6 @@ const typeEnum = z.enum(SCHOLARSHIP_TYPES as [ScholarshipType, ...ScholarshipTyp
 const coverageEnum = z.enum(
   SCHOLARSHIP_COVERAGES as [ScholarshipCoverage, ...ScholarshipCoverage[]],
 );
-const initialStatusEnum = z.enum(
-  SCHOLARSHIP_INITIAL_STATUSES as [ScholarshipStatus, ...ScholarshipStatus[]],
-);
 
 /** The value is kept as the typed text and sent as is: the server owns the decimal. It must be positive, and a percent at most 100. */
 export function createScholarshipFormSchema(messages: ScholarshipFormMessages) {
@@ -38,7 +34,6 @@ export function createScholarshipFormSchema(messages: ScholarshipFormMessages) {
       coverage_type: coverageEnum,
       value: z.string().trim().min(1, messages.required),
       sponsor: z.string().trim().max(SCHOLARSHIP_SPONSOR_MAX),
-      status: initialStatusEnum,
       notes: z.string().trim().max(SCHOLARSHIP_NOTES_MAX),
     })
     .superRefine((values, context) => {

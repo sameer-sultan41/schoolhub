@@ -10,14 +10,18 @@ export const DISCOUNTS_LIST_RESOURCE = "list";
 
 /** Every status and type, keyed so the compiler checks the set against the generated enum (L32). */
 const DISCOUNT_STATUSES_SET: Record<DiscountStatus, true> = {
+  pending: true,
   active: true,
   expired: true,
   revoked: true,
+  rejected: true,
 };
 export const DISCOUNT_STATUSES = Object.keys(DISCOUNT_STATUSES_SET) as DiscountStatus[];
 const DISCOUNT_TYPES_SET: Record<DiscountType, true> = { percent: true, fixed: true };
 export const DISCOUNT_TYPES = Object.keys(DISCOUNT_TYPES_SET) as DiscountType[];
 export const DEFAULT_DISCOUNT_TYPE: DiscountType = "percent";
+/** The one status Approve and Reject apply to. */
+export const DISCOUNT_STATUS_DECIDABLE: DiscountStatus = "pending";
 /** Only an active grant can be revoked: an expired or revoked one has nothing left to end. */
 export const DISCOUNT_STATUS_REVOKABLE: DiscountStatus = "active";
 

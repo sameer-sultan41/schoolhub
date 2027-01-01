@@ -7,10 +7,13 @@ import { Button, DataGridColumnHeader, Skeleton } from "@schoolhub/ui";
 
 import { EMPTY_VALUE } from "@/lib/constants";
 import { enumLabel } from "@/lib/enum-label";
-import { formatDecimal, formatMoney } from "@/lib/format-decimal";
 import { formatDate } from "@/lib/helpers";
-import type { ScholarshipRecord, ScholarshipStatus } from "@/services";
-import { nextScholarshipStatuses } from "@/services/modules/scholarships/scholarships-helper";
+import type { ScholarshipMove, ScholarshipRecord } from "@/services";
+import {
+  isScholarshipUndecided,
+  nextScholarshipStatuses,
+} from "@/services/modules/scholarships/scholarships-helper";
+import { isOwnGrant, type GrantDecisionActions } from "@/features/fees/shared/grant-decision";
 import {
   GRANT_VALUE_TYPE_LABEL_KEY,
   SCHOLARSHIP_ACTION_LABEL_KEY,
@@ -20,21 +23,27 @@ import {
 } from "@/features/fees/shared/grant-labels";
 import { LookedUpName } from "@/features/fees/shared/name-lookup";
 import { StatusBadge } from "@/features/fees/shared/status-badge";
+import { GrantDecisionButtons } from "./grant-decision-buttons";
+import { grantValueText } from "./grant-facts";
 
-export interface ScholarshipRowActions {
-  /** Whether the viewer holds `fees.scholarship.create`, the key every status move needs. */
+export interface ScholarshipRowActions extends GrantDecisionActions<ScholarshipRecord> {
+  /** Whether the viewer holds `fees.scholarship.create`, the key a move after the decision needs. */
   canChangeStatus: boolean;
-  onMove: (record: ScholarshipRecord, to: ScholarshipStatus) => void;
+  onMove: (record: ScholarshipRecord, to: ScholarshipMove) => void;
 }
 
 /**
  * The scholarships table's columns; `created_at` and `value` are the sortable ids. The actions
  * column offers only the moves the server's lifecycle table allows from the row's status (none
- * for an ended or revoked award, so its cell is empty). Names arrive through `LookedUpName`.
+ * once it is final, so its cell is empty). An applied award someone else added offers Approve and
+ * Reject to a holder of `fees.discount.approve`. Names arrive through `LookedUpName`.
  */
 export function useScholarshipColumns({
   canChangeStatus,
   onMove,
+  canApprove,
+  currentUserId,
+  onDecide,
 }: ScholarshipRowActions): ColumnDef<ScholarshipRecord>[] {
   const t = useTranslations("fees");
   const locale = useLocale();
@@ -82,9 +91,7 @@ export function useScholarshipColumns({
         ),
         cell: ({ row }) => (
           <span className="tabular-nums">
-            {row.original.coverage_type === "percent"
-              ? `${formatDecimal(locale, row.original.value)}%`
-              : formatMoney(locale, row.original.value)}
+            {grantValueText(locale, row.original.coverage_type, row.original.value)}
             <span className="ms-1.5 text-xs text-muted-foreground">
               {enumLabel(t, GRANT_VALUE_TYPE_LABEL_KEY, row.original.coverage_type)}
             </span>
@@ -134,50 +141,69 @@ export function useScholarshipColumns({
         enableSorting: false,
         header: () => t("grants.scholarships.columns.status"),
         cell: ({ row }) => (
-          <StatusBadge
-            status={row.original.status ?? "applied"}
-            labels={SCHOLARSHIP_STATUS_LABEL_KEY}
-            variants={SCHOLARSHIP_STATUS_BADGE}
-          />
+          <div className="flex flex-col items-start gap-1">
+            <StatusBadge
+              status={row.original.status ?? "applied"}
+              labels={SCHOLARSHIP_STATUS_LABEL_KEY}
+              variants={SCHOLARSHIP_STATUS_BADGE}
+            />
+            {isScholarshipUndecided(row.original) && isOwnGrant(row.original, currentUserId) && (
+              <span className="text-xs text-muted-foreground">{t("grants.decision.waiting")}</span>
+            )}
+          </div>
         ),
         meta: {
           headerTitle: t("grants.scholarships.columns.status"),
           skeleton: <Skeleton className="h-5 w-16 rounded-full" />,
         },
       },
-      ...(canChangeStatus
+      ...(canChangeStatus || canApprove
         ? [
             {
               id: "actions",
               enableSorting: false,
               enableHiding: false,
               header: () => null,
-              cell: ({ row }) => (
-                <div className="flex items-center gap-1">
-                  {nextScholarshipStatuses(row.original.status ?? "applied").map((to) => (
-                    <Button
-                      key={to}
-                      variant={to === "revoked" ? "destructive" : "primary"}
-                      appearance="light"
-                      size="sm"
-                      aria-label={t("grants.scholarships.actions.statusRow", {
-                        action: enumLabel(t, SCHOLARSHIP_ACTION_LABEL_KEY, to),
-                        name: row.original.name,
-                      })}
-                      onClick={() => {
-                        onMove(row.original, to);
+              cell: ({ row }) => {
+                const award = row.original;
+                if (isScholarshipUndecided(award)) {
+                  return canApprove && !isOwnGrant(award, currentUserId) ? (
+                    <GrantDecisionButtons
+                      name={award.name}
+                      onDecide={(decision) => {
+                        onDecide(award, decision);
                       }}
-                    >
-                      {enumLabel(t, SCHOLARSHIP_ACTION_LABEL_KEY, to)}
-                    </Button>
-                  ))}
-                </div>
-              ),
+                    />
+                  ) : null;
+                }
+                if (!canChangeStatus) return null;
+                return (
+                  <div className="flex items-center gap-1">
+                    {nextScholarshipStatuses(award.status ?? "applied").map((to) => (
+                      <Button
+                        key={to}
+                        variant={to === "revoked" ? "destructive" : "primary"}
+                        appearance="light"
+                        size="sm"
+                        aria-label={t("grants.scholarships.actions.statusRow", {
+                          action: enumLabel(t, SCHOLARSHIP_ACTION_LABEL_KEY, to),
+                          name: award.name,
+                        })}
+                        onClick={() => {
+                          onMove(award, to);
+                        }}
+                      >
+                        {enumLabel(t, SCHOLARSHIP_ACTION_LABEL_KEY, to)}
+                      </Button>
+                    ))}
+                  </div>
+                );
+              },
               meta: { skeleton: <Skeleton className="h-7 w-24" /> },
             } satisfies ColumnDef<ScholarshipRecord>,
           ]
         : []),
     ],
-    [t, locale, canChangeStatus, onMove],
+    [t, locale, canChangeStatus, onMove, canApprove, currentUserId, onDecide],
   );
 }

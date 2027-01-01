@@ -3,6 +3,7 @@ import type {
   DiscountType,
   FineStatus,
   FineType,
+  ScholarshipMove,
   ScholarshipStatus,
   ScholarshipType,
 } from "@/services";
@@ -21,14 +22,18 @@ export const GRANT_VALUE_TYPE_LABEL_KEY: Record<DiscountType, string> = {
 };
 
 export const DISCOUNT_STATUS_LABEL_KEY: Record<DiscountStatus, string> = {
+  pending: "grants.discounts.status.pending",
   active: "grants.discounts.status.active",
   expired: "grants.discounts.status.expired",
   revoked: "grants.discounts.status.revoked",
+  rejected: "grants.discounts.status.rejected",
 };
 export const DISCOUNT_STATUS_BADGE: Record<DiscountStatus, BadgeVariant> = {
+  pending: "warning",
   active: "success",
   expired: "secondary",
   revoked: "destructive",
+  rejected: "secondary",
 };
 
 export const SCHOLARSHIP_STATUS_LABEL_KEY: Record<ScholarshipStatus, string> = {
@@ -37,6 +42,7 @@ export const SCHOLARSHIP_STATUS_LABEL_KEY: Record<ScholarshipStatus, string> = {
   active: "grants.scholarships.status.active",
   ended: "grants.scholarships.status.ended",
   revoked: "grants.scholarships.status.revoked",
+  rejected: "grants.scholarships.status.rejected",
 };
 export const SCHOLARSHIP_STATUS_BADGE: Record<ScholarshipStatus, BadgeVariant> = {
   applied: "warning",
@@ -44,6 +50,7 @@ export const SCHOLARSHIP_STATUS_BADGE: Record<ScholarshipStatus, BadgeVariant> =
   active: "success",
   ended: "secondary",
   revoked: "destructive",
+  rejected: "secondary",
 };
 export const SCHOLARSHIP_TYPE_LABEL_KEY: Record<ScholarshipType, string> = {
   merit: "grants.scholarships.type.merit",
@@ -52,10 +59,8 @@ export const SCHOLARSHIP_TYPE_LABEL_KEY: Record<ScholarshipType, string> = {
   staff_ward: "grants.scholarships.type.staff_ward",
   other: "grants.scholarships.type.other",
 };
-/** The button that moves an award to each status (the move's verb, not the status's name). */
-export const SCHOLARSHIP_ACTION_LABEL_KEY: Record<ScholarshipStatus, string> = {
-  applied: "grants.scholarships.actions.to.applied",
-  approved: "grants.scholarships.actions.to.approved",
+/** The button that moves an award to each status (the move's verb); a decision is not a move. */
+export const SCHOLARSHIP_ACTION_LABEL_KEY: Record<ScholarshipMove, string> = {
   active: "grants.scholarships.actions.to.active",
   ended: "grants.scholarships.actions.to.ended",
   revoked: "grants.scholarships.actions.to.revoked",

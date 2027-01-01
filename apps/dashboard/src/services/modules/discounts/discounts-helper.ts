@@ -3,6 +3,7 @@ import { FILTER_ALL } from "@/lib/constants";
 import { copyMappedFields } from "@/lib/helpers";
 import {
   DEFAULT_DISCOUNT_TYPE,
+  DISCOUNT_STATUS_DECIDABLE,
   DISCOUNT_STATUS_REVOKABLE,
   DISCOUNTS_BODY_FIELDS,
   DISCOUNTS_QUERY_FIELDS,
@@ -44,6 +45,11 @@ export function discountStatusFilter(value: string): DiscountStatus | undefined 
 /** Whether a discount can still be revoked: only while it is active. */
 export function canRevokeDiscount(discount: DiscountRecord): boolean {
   return discount.status === DISCOUNT_STATUS_REVOKABLE;
+}
+
+/** Whether a discount still waits for someone to approve or reject it. */
+export function isDiscountUndecided(discount: Pick<DiscountRecord, "status">): boolean {
+  return discount.status === DISCOUNT_STATUS_DECIDABLE;
 }
 
 export function defaultDiscountFormValues(): DiscountFormValues {

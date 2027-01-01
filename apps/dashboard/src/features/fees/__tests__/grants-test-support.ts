@@ -7,6 +7,7 @@ import {
   cursorPage,
   HEAD_ID,
   mocked,
+  OTHER_USER_ID,
   SESSION_ID,
   STUDENT_ID,
   stubFeesServices,
@@ -17,9 +18,13 @@ import {
 export const listDiscounts = mocked(Services.discounts.listDiscounts);
 export const createDiscount = mocked(Services.discounts.createDiscount);
 export const revokeDiscount = mocked(Services.discounts.revokeDiscount);
+export const approveDiscount = mocked(Services.discounts.approveDiscount);
+export const rejectDiscount = mocked(Services.discounts.rejectDiscount);
 export const listScholarships = mocked(Services.scholarships.listScholarships);
 export const createScholarship = mocked(Services.scholarships.createScholarship);
 export const updateScholarship = mocked(Services.scholarships.updateScholarship);
+export const approveScholarship = mocked(Services.scholarships.approveScholarship);
+export const rejectScholarship = mocked(Services.scholarships.rejectScholarship);
 export const listFines = mocked(Services.fines.listFines);
 export const createFine = mocked(Services.fines.createFine);
 export const waiveFine = mocked(Services.fines.waiveFine);
@@ -28,12 +33,13 @@ export const DISCOUNT_ID = "d0000000-0000-4000-8000-000000000001";
 export const SCHOLARSHIP_ID = "d0000000-0000-4000-8000-000000000002";
 export const FINE_ID = "d0000000-0000-4000-8000-000000000003";
 const APPROVER_ID = "d0000000-0000-4000-8000-0000000000aa";
-const STAMP = "2026-10-01T00:00:00Z";
+export const STAMP = "2026-10-01T00:00:00Z";
 
 /** What the seeded `accountant` holds for grants, plus the reads the create forms' pickers make. */
 export const GRANTS_PERMISSIONS: PermissionKey[] = [
   "fees.discount.view",
   "fees.discount.create",
+  "fees.discount.approve",
   "fees.discount.waive",
   "fees.scholarship.create",
   "fees.fine.view",
@@ -59,7 +65,9 @@ export function discountRecord(overrides: Partial<DiscountRecord> = {}): Discoun
     valid_to: null,
     status: "active",
     reason: null,
+    requested_by: OTHER_USER_ID,
     approved_by: APPROVER_ID,
+    decision_note: null,
     created_at: STAMP,
     updated_at: STAMP,
     ...overrides,
@@ -79,8 +87,10 @@ export function scholarshipRecord(overrides: Partial<ScholarshipRecord> = {}): S
     value: "50.00",
     sponsor: "Alumni trust",
     status: "approved",
+    requested_by: OTHER_USER_ID,
     approved_by: APPROVER_ID,
     notes: null,
+    decision_note: null,
     created_at: STAMP,
     updated_at: STAMP,
     ...overrides,

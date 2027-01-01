@@ -7,10 +7,13 @@ import { Button, DataGridColumnHeader, Skeleton } from "@schoolhub/ui";
 
 import { EMPTY_VALUE } from "@/lib/constants";
 import { enumLabel } from "@/lib/enum-label";
-import { formatDecimal, formatMoney } from "@/lib/format-decimal";
 import { formatDate } from "@/lib/helpers";
 import type { DiscountRecord } from "@/services";
-import { canRevokeDiscount } from "@/services/modules/discounts/discounts-helper";
+import {
+  canRevokeDiscount,
+  isDiscountUndecided,
+} from "@/services/modules/discounts/discounts-helper";
+import { isOwnGrant, type GrantDecisionActions } from "@/features/fees/shared/grant-decision";
 import {
   DISCOUNT_STATUS_BADGE,
   DISCOUNT_STATUS_LABEL_KEY,
@@ -18,8 +21,10 @@ import {
 } from "@/features/fees/shared/grant-labels";
 import { LookedUpName } from "@/features/fees/shared/name-lookup";
 import { StatusBadge } from "@/features/fees/shared/status-badge";
+import { GrantDecisionButtons } from "./grant-decision-buttons";
+import { discountValidityText, grantValueText } from "./grant-facts";
 
-export interface DiscountRowActions {
+export interface DiscountRowActions extends GrantDecisionActions<DiscountRecord> {
   canRevoke: boolean;
   onRevoke: (record: DiscountRecord) => void;
 }
@@ -27,11 +32,15 @@ export interface DiscountRowActions {
 /**
  * The discounts table's columns; `created_at` and `value` are the sortable ids. Names (fee head,
  * session) arrive through `LookedUpName`, never a dependency of this memo. Revoke shows only to
- * a holder of `fees.discount.waive`, and only on an active discount.
+ * a holder of `fees.discount.waive`, and only on an active discount; Approve and Reject to a
+ * holder of `fees.discount.approve`, on a pending discount someone else added.
  */
 export function useDiscountColumns({
   canRevoke,
   onRevoke,
+  canApprove,
+  currentUserId,
+  onDecide,
 }: DiscountRowActions): ColumnDef<DiscountRecord>[] {
   const t = useTranslations("fees");
   const locale = useLocale();
@@ -66,9 +75,7 @@ export function useDiscountColumns({
         ),
         cell: ({ row }) => (
           <span className="tabular-nums">
-            {row.original.discount_type === "percent"
-              ? `${formatDecimal(locale, row.original.value)}%`
-              : formatMoney(locale, row.original.value)}
+            {grantValueText(locale, row.original.discount_type, row.original.value)}
             <span className="ms-1.5 text-xs text-muted-foreground">
               {enumLabel(t, GRANT_VALUE_TYPE_LABEL_KEY, row.original.discount_type)}
             </span>
@@ -110,16 +117,7 @@ export function useDiscountColumns({
         id: "validity",
         enableSorting: false,
         header: () => t("grants.discounts.columns.validity"),
-        cell: ({ row }) => {
-          const { valid_from: from, valid_to: to } = row.original;
-          if (!from && !to) return t("grants.discounts.validity.always");
-          return [
-            from && t("grants.discounts.validity.from", { date: formatDate(from, locale) }),
-            to && t("grants.discounts.validity.to", { date: formatDate(to, locale) }),
-          ]
-            .filter(Boolean)
-            .join(" ");
-        },
+        cell: ({ row }) => discountValidityText(t, locale, row.original),
         meta: {
           headerTitle: t("grants.discounts.columns.validity"),
           skeleton: <Skeleton className="h-4 w-28" />,
@@ -142,45 +140,62 @@ export function useDiscountColumns({
         enableSorting: false,
         header: () => t("grants.discounts.columns.status"),
         cell: ({ row }) => (
-          <StatusBadge
-            status={row.original.status}
-            labels={DISCOUNT_STATUS_LABEL_KEY}
-            variants={DISCOUNT_STATUS_BADGE}
-          />
+          <div className="flex flex-col items-start gap-1">
+            <StatusBadge
+              status={row.original.status}
+              labels={DISCOUNT_STATUS_LABEL_KEY}
+              variants={DISCOUNT_STATUS_BADGE}
+            />
+            {isDiscountUndecided(row.original) && isOwnGrant(row.original, currentUserId) && (
+              <span className="text-xs text-muted-foreground">{t("grants.decision.waiting")}</span>
+            )}
+          </div>
         ),
         meta: {
           headerTitle: t("grants.discounts.columns.status"),
           skeleton: <Skeleton className="h-5 w-16 rounded-full" />,
         },
       },
-      ...(canRevoke
+      ...(canRevoke || canApprove
         ? [
             {
               id: "actions",
               enableSorting: false,
               enableHiding: false,
               header: () => null,
-              cell: ({ row }) =>
-                canRevokeDiscount(row.original) ? (
+              cell: ({ row }) => {
+                const discount = row.original;
+                if (isDiscountUndecided(discount)) {
+                  return canApprove && !isOwnGrant(discount, currentUserId) ? (
+                    <GrantDecisionButtons
+                      name={discount.name}
+                      onDecide={(decision) => {
+                        onDecide(discount, decision);
+                      }}
+                    />
+                  ) : null;
+                }
+                return canRevoke && canRevokeDiscount(discount) ? (
                   <Button
                     variant="destructive"
                     appearance="light"
                     size="sm"
                     aria-label={t("grants.discounts.actions.revokeRow", {
-                      name: row.original.name,
+                      name: discount.name,
                     })}
                     onClick={() => {
-                      onRevoke(row.original);
+                      onRevoke(discount);
                     }}
                   >
                     {t("grants.discounts.actions.revoke")}
                   </Button>
-                ) : null,
+                ) : null;
+              },
               meta: { skeleton: <Skeleton className="h-7 w-16" /> },
             } satisfies ColumnDef<DiscountRecord>,
           ]
         : []),
     ],
-    [t, locale, canRevoke, onRevoke],
+    [t, locale, canRevoke, onRevoke, canApprove, currentUserId, onDecide],
   );
 }

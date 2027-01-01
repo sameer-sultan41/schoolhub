@@ -3,15 +3,21 @@ import { FILTER_ALL } from "@/lib/constants";
 import { copyMappedFields } from "@/lib/helpers";
 import {
   DEFAULT_SCHOLARSHIP_COVERAGE,
-  DEFAULT_SCHOLARSHIP_INITIAL_STATUS,
   DEFAULT_SCHOLARSHIP_TYPE,
   SCHOLARSHIP_NEXT_STATES,
   SCHOLARSHIP_NOTES_REQUIRED,
+  SCHOLARSHIP_STATUS_DECIDABLE,
   SCHOLARSHIPS_BODY_FIELDS,
   SCHOLARSHIPS_QUERY_FIELDS,
 } from "./scholarships-constant";
 import type { ScholarshipFormValues } from "./scholarships.schema";
-import type { ScholarshipInput, ScholarshipsQuery, ScholarshipStatus } from "./scholarships-type";
+import type {
+  ScholarshipInput,
+  ScholarshipMove,
+  ScholarshipRecord,
+  ScholarshipsQuery,
+  ScholarshipStatus,
+} from "./scholarships-type";
 
 /** The scholarships module's pure helpers: plain data in, plain data out. */
 
@@ -40,8 +46,13 @@ export function scholarshipStatusFilter(value: string): ScholarshipStatus | unde
 }
 
 /** The statuses an award may move to from `status`: the server's table, so the UI never offers a refused move. */
-export function nextScholarshipStatuses(status: ScholarshipStatus): readonly ScholarshipStatus[] {
+export function nextScholarshipStatuses(status: ScholarshipStatus): readonly ScholarshipMove[] {
   return status in SCHOLARSHIP_NEXT_STATES ? SCHOLARSHIP_NEXT_STATES[status] : [];
+}
+
+/** Whether an award still waits for someone to approve or reject it. */
+export function isScholarshipUndecided(award: Pick<ScholarshipRecord, "status">): boolean {
+  return award.status === SCHOLARSHIP_STATUS_DECIDABLE;
 }
 
 /** Whether moving to `status` must carry `notes`. */
@@ -58,7 +69,6 @@ export function defaultScholarshipFormValues(): ScholarshipFormValues {
     coverage_type: DEFAULT_SCHOLARSHIP_COVERAGE,
     value: "",
     sponsor: "",
-    status: DEFAULT_SCHOLARSHIP_INITIAL_STATUS,
     notes: "",
   };
 }
@@ -73,7 +83,6 @@ export function buildScholarshipInput(values: ScholarshipFormValues): Scholarshi
     coverageType: values.coverage_type,
     value: values.value.trim(),
     sponsor: values.sponsor.trim() || null,
-    status: values.status,
     notes: values.notes.trim() || null,
   };
 }

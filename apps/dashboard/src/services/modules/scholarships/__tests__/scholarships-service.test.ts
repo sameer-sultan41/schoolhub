@@ -100,6 +100,19 @@ describe("scholarships-service", () => {
     });
   });
 
+  it("approveScholarship and rejectScholarship POST the version seen, and the reason for a rejection", async () => {
+    const { approveScholarship, rejectScholarship } = await import("../scholarships-service");
+    mockPost.mockResolvedValue({ data: { id: "x1" } });
+
+    await approveScholarship("x1", "2026-10-01T00:00:00Z");
+    await rejectScholarship("x1", "2026-10-01T00:00:00Z", "Not eligible");
+
+    expect(mockPost.mock.calls).toEqual([
+      ["/scholarships/x1:approve", { updated_at: "2026-10-01T00:00:00Z" }],
+      ["/scholarships/x1:reject", { updated_at: "2026-10-01T00:00:00Z", reason: "Not eligible" }],
+    ]);
+  });
+
   it("has no delete call: the route does not exist", async () => {
     const service = await import("../scholarships-service");
 

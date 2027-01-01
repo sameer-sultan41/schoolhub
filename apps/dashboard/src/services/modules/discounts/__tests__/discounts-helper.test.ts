@@ -1,8 +1,10 @@
+import { DISCOUNT_STATUSES } from "../discounts-constant";
 import {
   buildDiscountInput,
   canRevokeDiscount,
   defaultDiscountFormValues,
   discountStatusFilter,
+  isDiscountUndecided,
   toDiscountsQueryParams,
 } from "../discounts-helper";
 import { createDiscountFormSchema } from "../discounts.schema";
@@ -11,11 +13,21 @@ const MESSAGES = { required: "req", invalidValue: "bad", endBeforeStart: "order"
 
 describe("canRevokeDiscount", () => {
   it.each([
+    ["pending", false],
+    ["rejected", false],
     ["active", true],
     ["expired", false],
     ["revoked", false],
   ] as const)("a %s discount: %s", (status, expected) => {
     expect(canRevokeDiscount({ status } as Parameters<typeof canRevokeDiscount>[0])).toBe(expected);
+  });
+});
+
+describe("isDiscountUndecided", () => {
+  it("is true only for a pending discount", () => {
+    expect(DISCOUNT_STATUSES.filter((status) => isDiscountUndecided({ status }))).toEqual([
+      "pending",
+    ]);
   });
 });
 

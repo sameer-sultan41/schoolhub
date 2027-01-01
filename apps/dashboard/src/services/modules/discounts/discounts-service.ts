@@ -32,6 +32,26 @@ export async function updateDiscount(
   return data;
 }
 
+/** Approves a pending discount. `seenAt` is the `updated_at` shown to the approver: the server answers 409 if it changed since. */
+export async function approveDiscount(id: string, seenAt: string): Promise<DiscountRecord> {
+  const { data } = await apiClient.post<DiscountRecord>(endpoints.discounts.approve(id), {
+    updated_at: seenAt,
+  });
+  return data;
+}
+
+export async function rejectDiscount(
+  id: string,
+  seenAt: string,
+  reason: string,
+): Promise<DiscountRecord> {
+  const { data } = await apiClient.post<DiscountRecord>(endpoints.discounts.reject(id), {
+    updated_at: seenAt,
+    reason,
+  });
+  return data;
+}
+
 /** A colon-action (`/discounts/{id}:revoke`) with a required reason. Forward-looking: invoices already priced keep their figures. */
 export async function revokeDiscount(id: string, reason: string): Promise<DiscountRecord> {
   const { data } = await apiClient.post<DiscountRecord>(endpoints.discounts.revoke(id), {

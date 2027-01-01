@@ -25,7 +25,6 @@ import { Services } from "@/services";
 import {
   SCHOLARSHIP_COVERAGES,
   SCHOLARSHIP_ERROR_FIELDS,
-  SCHOLARSHIP_INITIAL_STATUSES,
   SCHOLARSHIP_NAME_MAX,
   SCHOLARSHIP_NOTES_MAX,
   SCHOLARSHIP_SPONSOR_MAX,
@@ -42,7 +41,6 @@ import {
 } from "@/services/modules/scholarships/scholarships.schema";
 import {
   GRANT_VALUE_TYPE_LABEL_KEY,
-  SCHOLARSHIP_STATUS_LABEL_KEY,
   SCHOLARSHIP_TYPE_LABEL_KEY,
 } from "@/features/fees/shared/grant-labels";
 import { useGrantReferences } from "./use-grant-references";
@@ -53,7 +51,7 @@ export interface ScholarshipFormDialogProps {
 }
 
 /**
- * Adds an award for one student and session, starting as applied or already approved. A server
+ * Adds an award for one student and session, which someone else then approves. A server
  * refusal (a percent over 100) shows under its field; any other is the form's message.
  *
  * Mounting contract: the caller mounts this only while it is open, so every open is a fresh form.
@@ -174,16 +172,6 @@ export function ScholarshipFormDialog({ open, onOpenChange }: ScholarshipFormDia
             <FormMessage />
           </FormItem>
         )}
-      />
-      <FormSelectField
-        form={form}
-        name="status"
-        label={t("grants.scholarships.form.status")}
-        placeholder={t("grants.scholarships.form.status")}
-        options={SCHOLARSHIP_INITIAL_STATUSES.map((status) => ({
-          id: status,
-          name: enumLabel(t, SCHOLARSHIP_STATUS_LABEL_KEY, status),
-        }))}
       />
       <FormField
         control={form.control}
