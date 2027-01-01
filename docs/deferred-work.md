@@ -2333,10 +2333,17 @@ ${guardian.last_name}` `` in `student-guardians-tab.tsx:237` (and the identical
   the guardian's contact details stay readable while another child is at another campus. It affects
   `GET /guardians`, `:invite`, the import and `/guardian-invitations`. Fix it once, in the scope.
 
-- **Guardians cannot be invited to the portal in bulk.** The student import sends no invitation
-  (ADR-0066), so after importing 500 students staff invite each guardian from their profile. A
-  bulk action needs a list to review first (who has an email, who is already invited), because a
-  wrong address opens a child's record to a stranger.
+- **A student or staff edit can erase an account linked while the form was open.** Their `PATCH`
+  saves every column of a row read before the invitation. Guardians re-read it under a lock
+  (`GuardianViewSet.perform_update`); the other two need the same.
+
+- **An invitation whose worker stops before queueing the email looks sent.** It shows "Invited" for
+  up to 72 hours, and a bulk send skips it. `sent_at` is empty on such a row, so a sweep could mark
+  it not delivered. A single resend works today.
+
+- **Bulk portal invitations have no screen yet.** The API lists guardians for review and invites
+  the chosen ones (`/guardian-invitations`, ADR-0073), but until the dashboard screen ships staff
+  still invite each guardian from their profile.
 
 - **A person with one name cannot be imported or registered.** `first_name` and `last_name` are both
   required for students and guardians. Allowing one name touches every screen and document that

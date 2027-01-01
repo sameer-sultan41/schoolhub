@@ -13307,6 +13307,39 @@ paths:
               schema:
                 $ref: '#/components/schemas/InvitationSummary'
           description: ''
+  /api/v1/guardian-invitations:bulk-send:
+    post:
+      operationId: guardian_invitations:bulk_send_create
+      description: Each guardian is checked again and committed alone (module doc
+        §16).
+      summary: Invite the checked guardians in a background job
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+        required: true
+      tags:
+      - guardian-invitations:bulk-send
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BulkInvitationRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/BulkInvitationRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/BulkInvitationRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '202':
+          description: '{''data'': {''job_id'': str, ''status'': ''queued''}}'
+        '409':
+          description: portal_disabled
   /api/v1/guardians:
     get:
       operationId: guardians_list
@@ -41848,6 +41881,15 @@ components:
       - route_id
       - start_date
       - student_ids
+    BulkInvitationRequest:
+      type: object
+      properties:
+        guardians:
+          type: array
+          items:
+            $ref: '#/components/schemas/SelectedGuardian'
+      required:
+      - guardians
     BulkMark:
       type: object
       description: |-
@@ -66764,6 +66806,7 @@ components:
           format: uuid
         version:
           type: string
+          maxLength: 64
       required:
       - id
       - version

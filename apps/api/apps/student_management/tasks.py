@@ -15,6 +15,9 @@ from celery import shared_task
 from apps.student_management import uploads
 
 # Celery discovers tasks only in this module.
+from apps.student_management.portal_invitations.tasks import (
+    send_portal_invitations_task as send_portal_invitations_task,
+)
 from apps.student_management.student_imports.tasks import (
     check_student_import_task as check_student_import_task,
 )

@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 
 import { resolveErrorMessage } from "@/lib/error-message";
+import { keepsInviteKey } from "@/lib/keeps-invite-key";
 import { queryKeys } from "@/lib/query-client";
 import { ApiError, Services } from "@/services";
 import { portalInviteConflict } from "@/services/modules/students/students-helper";
@@ -21,7 +22,7 @@ export interface PortalInviteTarget {
  * Sends (or resends) a portal invitation, then reloads the person so their badge shows the
  * new `portal_status`. One `Idempotency-Key` per intent: a retry after a dropped or
  * rate-limited request reuses it, so a double-click or a retry never sends two emails; any
- * definite answer starts the next attempt with a new key.
+ * other answer starts the next attempt with a new key.
  */
 export function usePortalInvite(target: PortalInviteTarget) {
   const t = useTranslations("students.portal");
@@ -47,7 +48,7 @@ export function usePortalInvite(target: PortalInviteTarget) {
       });
     },
     onError: (error: unknown) => {
-      if (!(error instanceof ApiError && error.isTransient)) keyRef.current = null;
+      if (!keepsInviteKey(error)) keyRef.current = null;
     },
   });
 
