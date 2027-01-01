@@ -143,7 +143,14 @@ describe("StudentImportDialog", () => {
   });
 
   it.each([
-    { permissions: ["students.student.import", "students.portal-account.invite"], links: 1 },
+    {
+      permissions: [
+        "students.student.import",
+        "students.portal-account.invite",
+        "students.guardian.view",
+      ],
+      links: 1,
+    },
     { permissions: ["students.student.import"], links: 0 },
   ])("leads to the invitations after an import: $links link", async ({ permissions, links }) => {
     jest
