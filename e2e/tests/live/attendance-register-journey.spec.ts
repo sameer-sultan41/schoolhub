@@ -74,9 +74,9 @@ test.describe("attendance register (real API, class teacher)", () => {
     await attendanceRegisterPage.status(absentee.name, "Absent").click();
     await attendanceRegisterPage.submit.click();
 
-    // One absence, so one guardian alert queued; nobody was marked before.
+    // Nobody was marked before, and no guardian here has an account to alert.
     await expect(
-      page.getByText("Register saved: 3 marked, 0 updated, 1 guardian alert queued."),
+      page.getByText("Register saved: 3 marked, 0 updated, no guardian alerts queued."),
     ).toBeVisible();
 
     // --- 4. The rows read back in Records, a fresh list read from the database. ---

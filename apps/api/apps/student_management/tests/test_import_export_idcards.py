@@ -28,17 +28,22 @@ from apps.school_organization.tests.factories import (
     grant,
 )
 from apps.student_management import services
+from apps.student_management.id_cards.rendering import render_id_cards_pdf
 from apps.student_management.models import Gender, Student, StudentStatus
+from apps.student_management.serializers import ID_CARDS_MAX
 from apps.student_management.tasks import (
     export_students_task,
     generate_id_cards_task,
 )
-from apps.student_management.tests.factories import StudentFactory, enable_feature
+from apps.student_management.tests.factories import FileFactory, StudentFactory, enable_feature
+from core.audit.models import AuditLog
 from core.files.models import File
 from core.jobs.models import BackgroundJob, JobStatus
 from core.jobs.tests.base import assert_sent_on_commit, run_on_commit
 from core.rbac.models import RecordScope
 from core.tenancy.context import tenant_atomic, tenant_context
+
+RENDERING = "apps.student_management.id_cards.rendering"
 
 
 class StudentManagementJobsAPITestCase(APITestCase):
@@ -303,6 +308,54 @@ class IdCardGenerateTests(StudentManagementJobsAPITestCase):
         self.assertEqual(job.status, JobStatus.SUCCEEDED, job.error)
         self.assertEqual(job.result["count"], 1)
 
+    def test_the_job_reports_photos_that_could_not_be_read(self) -> None:
+        self.allow("students.id-card.generate")
+        with tenant_context(self.tenant.id):
+            # Test storage holds no bytes for it.
+            photo = FileFactory(tenant=self.tenant, purpose="student.photo")
+            student = StudentFactory(tenant=self.tenant, campus=self.campus, photo_file=photo)
+
+        response = self.post(
+            "/api/v1/id-cards:generate", {"student_ids": [str(student.pk)]}, format="json"
+        )
+
+        with tenant_context(self.tenant.id):
+            job = BackgroundJob.objects.get(pk=response.json()["data"]["job_id"])
+        self.assertEqual(job.status, JobStatus.SUCCEEDED, job.error)
+        self.assertEqual((job.result["count"], job.result["unreadable_photos"]), (1, 1))
+
+    def test_a_generation_is_audited_with_the_number_of_students(self) -> None:
+        self.allow("students.id-card.generate")
+        with tenant_context(self.tenant.id):
+            student = StudentFactory(tenant=self.tenant, campus=self.campus)
+        unknown_id = "00000000-0000-0000-0000-000000000000"
+
+        response = self.post(
+            "/api/v1/id-cards:generate",
+            {"student_ids": [str(student.pk), unknown_id]},
+            format="json",
+        )
+
+        job_id = response.json()["data"]["job_id"]
+        entry = AuditLog.objects.get(resource_id=job_id, action="generate")
+        self.assertEqual(entry.tenant_id, self.tenant.pk)
+        self.assertEqual(entry.actor_id, self.user.pk)
+        self.assertEqual(entry.after, {"job_id": job_id, "student_count": 1})
+
+    def test_the_list_is_capped(self) -> None:
+        self.allow("students.id-card.generate")
+        with tenant_context(self.tenant.id):
+            student = StudentFactory(tenant=self.tenant, campus=self.campus)
+
+        for size, expected in ((ID_CARDS_MAX, 202), (ID_CARDS_MAX + 1, 400)):
+            with self.subTest(size=size):
+                response = self.post(
+                    "/api/v1/id-cards:generate",
+                    {"student_ids": [str(student.pk)] * size},
+                    format="json",
+                )
+                self.assertEqual(response.status_code, expected)
+
     def test_requires_at_least_one_student_id(self) -> None:
         self.allow("students.id-card.generate")
 
@@ -335,12 +388,10 @@ class IdCardGenerateTests(StudentManagementJobsAPITestCase):
         # The HTML is captured rather than the PDF inspected: WeasyPrint renders
         # broken markup happily, so a PDF that came back is not evidence the
         # name was escaped. What the renderer was *handed* is.
-        with patch("core.documents.render_pdf", return_value=b"%PDF-stub") as render:
-            _, count = services.render_id_cards_pdf(
-                student_ids=[student.pk], tenant_id=self.tenant.pk
-            )
+        with patch(f"{RENDERING}.render_pdf", return_value=b"%PDF-stub") as render:
+            batch = render_id_cards_pdf(student_ids=[student.pk], tenant_id=self.tenant.pk)
 
-        self.assertEqual(count, 1)
+        self.assertEqual(batch.count, 1)
         document = render.call_args.args[0]
         self.assertNotIn("<b>O", document)
         self.assertIn("&lt;b&gt;O&#x27;Brien&lt;/b&gt; &amp; Sons", document)
