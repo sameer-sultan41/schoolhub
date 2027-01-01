@@ -54,9 +54,9 @@ export class PurchaseOrdersPage extends BasePage {
     await this.page.getByRole("option", { name: option, exact: true }).click();
   }
 
-  /** The open search of a line that has no stock item yet. */
+  /** A line's open search. Its name changes once an item is chosen, while it is still closing. */
   get stockPicker(): Locator {
-    return this.page.getByRole("dialog", { name: "Choose a stock item", exact: true });
+    return this.page.getByRole("dialog", { name: /^Choose (a|another) stock item$/ });
   }
 
   get offeredStockItems(): Locator {
