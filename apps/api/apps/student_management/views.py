@@ -1073,6 +1073,8 @@ class IdCardGenerateViewSet(TenantScopedViewSetMixin, viewsets.GenericViewSet):
         },
     )
     def create(self, request, *args, **kwargs) -> Response:
+        from core.audit.services import record_audit
+
         payload = IdCardGenerateRequestSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
         # Only students the generate key's roles reach. One outside them is dropped,
@@ -1091,6 +1093,12 @@ class IdCardGenerateViewSet(TenantScopedViewSetMixin, viewsets.GenericViewSet):
             actor_id=request.user.pk,
         )
         enqueue_job(job=job, task=generate_id_cards_task)
+        record_audit(
+            request,
+            "generate",
+            job,
+            after={"job_id": str(job.pk), "student_count": len(job.payload["student_ids"])},
+        )
         return ActionResponse.accepted(str(job.pk), message="ID cards queued.")
 
 

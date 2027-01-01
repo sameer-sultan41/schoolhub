@@ -485,3 +485,6 @@ pathspecs
 sarif
 sheetnames
 ufffd
+عائشہ
+قریشی
+getpixel

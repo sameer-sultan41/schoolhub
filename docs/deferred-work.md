@@ -63,7 +63,7 @@ either this file or `project-status.md`.
   - **AI-LIB-01 (reading recommendations) and AI-LIB-03 (cover OCR).** Recommendations are wave 3 in `ai-features.md`. OCR needs the AI gateway to accept images; it accepts text only.
   - **Domain events.** The module doc plans `library.book.issued`, `library.book.overdue` and `library.fine.posted`, but the repository has no event bus or webhook delivery to send them through. Notifications and audit rows cover today's consumers; emit the events when that delivery exists.
   - **Invoice generation locks more fines than it bills.** It locks the pending fines of every student the fee structure covers before it skips the ones already billed for the period. A waiver or edit of a skipped student's fine waits for the run and then succeeds. Working out who is already billed before reading the fines would avoid the wait.
-  - **Two blocks of code are written twice.** The QR code as a data URI is in `apps/library/labels.py` (`_qr_data_uri`) and in the ID card code of `student_management/services.py`. The export download (find the file, audit it, answer with a signed link and `no-store`) is in `apps/library/exports/viewset.py` and `apps/admissions/reports/viewset.py`. Move the first next to `core.documents` and the second into `core/exports/`; both change another module, so they are left out of the library pull request.
+  - **Three blocks of code are written more than once.** The QR code as a data URI is in `apps/library/labels.py` (`_qr_data_uri`), `student_management/id_cards/rendering.py`, `inventory_assets/assets/labels.py` and `certificates_documents/rendering/qr.py`. Reading a stored image for a PDF is in `certificates_documents/rendering/images.py` (looks the file up by id, keeps its full size, can refuse) and `core/documents/images.py` (takes a loaded file, scales it down, never refuses). The export download (find the file, audit it, answer with a signed link and `no-store`) is in `apps/library/exports/viewset.py` and `apps/admissions/reports/viewset.py`. Move the first two next to `core.documents` and the third into `core/exports/`; each changes other modules, so do it on its own.
   - **Five local copies of `DetailFact`.** `leave-detail-sheet.tsx` (attendance), `enquiry-detail-sheet.tsx` (admissions), `result-detail-sheet.tsx` (exams), and `approval-detail-sheet.tsx` and `request-timeline-sheet.tsx` (hr) each declare a local `Fact` with the same markup as `apps/dashboard/src/components/detail-fact.tsx`; only the admissions one also breaks long words. Swap each for the shared component when its screen next changes.
   - **Two near-identical delete dialogs.** `features/library/shared/delete-library-record-dialog.tsx` and `features/school/shared/remove-record-dialog.tsx` differ in their messages, the module they refresh, and how a 409 is worded. Move one version to `src/components/` that takes those as props.
   - **The cover preview in the edit form is a circle.** `PhotoUploadField` previews every image in an avatar, so a book cover is cropped there; the directory and the detail sheet show it as a rectangle. An optional preview shape on `PhotoUploadField` would fix it.
@@ -2356,18 +2356,6 @@ ${guardian.last_name}` `` in `student-guardians-tab.tsx:237` (and the identical
 - **Only imports check for a repeated guardian.** The guardian form and the admissions handoff
   create a new guardian even when one with the same national ID exists. The import's matching rules
   (`student_imports/guardian_matching.py`) are the ones to reuse.
-
-- **ID cards print no photo, school name or logo.** `render_id_cards_pdf` renders the student's
-  name, admission number, campus name and a QR code only, although `uploads.py` describes the
-  student photo as "also printed on ID cards". Printing them needs the photo fetched from
-  storage per card and a per-tenant card header (school name, logo) that the renderer does not
-  read today.
-
-- **ID-card generation writes no audit record.** `StudentImportViewSet` and
-  `StudentExportViewSet` call `record_audit`; `IdCardGenerateViewSet` does not, although a batch
-  card run puts a roster's names and admission numbers into one downloadable PDF. Adding it
-  mirrors those two views: a `record_audit` call in `create`, carrying the job id and the
-  number of students requested.
 
 - **The `students.import-result` notification (§12) is not emitted.** The module doc lists
   "Import completed/failed" to the importing user, in-app. Nothing calls `notify()` from
