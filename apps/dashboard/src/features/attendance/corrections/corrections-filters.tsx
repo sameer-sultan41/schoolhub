@@ -15,8 +15,8 @@ import {
 export interface CorrectionsFilterValues {
   status: string;
   mine: string;
-  /** `student`, `staff`, or blank for both. */
-  subject: string;
+  /** `student`, `staff`, or blank for both. Left out, the list has no such filter. */
+  subject?: string;
 }
 
 export interface CorrectionsFiltersProps {
@@ -50,15 +50,17 @@ export function CorrectionsFilters({ values, onChange }: CorrectionsFiltersProps
           onChange({ status: status || FILTER_ALL });
         }}
       />
-      <FilterSelect
-        label={t("corrections.filters.subject")}
-        allLabel={t("corrections.filters.all")}
-        value={values.subject}
-        options={subjectOptions}
-        onChange={(subject) => {
-          onChange({ subject });
-        }}
-      />
+      {values.subject !== undefined && (
+        <FilterSelect
+          label={t("corrections.filters.subject")}
+          allLabel={t("corrections.filters.all")}
+          value={values.subject}
+          options={subjectOptions}
+          onChange={(subject) => {
+            onChange({ subject });
+          }}
+        />
+      )}
       <div className="flex items-center gap-2">
         <Checkbox
           id={MINE_ID}

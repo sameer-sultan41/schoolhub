@@ -19,6 +19,8 @@ export interface RegisterSummaryProps {
   unmarkedEditable: number;
   canSubmit: boolean;
   isSubmitting: boolean;
+  /** A locked day is sent for approval, not submitted. */
+  needsApproval: boolean;
   onMarkAllPresent: () => void;
   onSubmit: () => void;
 }
@@ -34,6 +36,7 @@ export function RegisterSummary({
   unmarkedEditable,
   canSubmit,
   isSubmitting,
+  needsApproval,
   onMarkAllPresent,
   onSubmit,
 }: RegisterSummaryProps) {
@@ -79,7 +82,7 @@ export function RegisterSummary({
             loadingLabel={t("register.submitting")}
             onClick={onSubmit}
           >
-            {t("register.submit")}
+            {t(needsApproval ? "register.late.send" : "register.submit")}
           </Button>
         </div>
       )}

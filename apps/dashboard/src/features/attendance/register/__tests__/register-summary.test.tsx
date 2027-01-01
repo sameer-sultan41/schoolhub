@@ -23,6 +23,7 @@ function renderSummary(counts: Partial<RegisterCounts>) {
       unmarkedEditable={0}
       canSubmit={false}
       isSubmitting={false}
+      needsApproval={false}
       onMarkAllPresent={jest.fn()}
       onSubmit={jest.fn()}
     />,

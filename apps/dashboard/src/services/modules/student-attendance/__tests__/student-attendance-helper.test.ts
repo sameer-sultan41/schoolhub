@@ -120,6 +120,23 @@ describe("toRegisterMeta", () => {
       unmarkableReason: "holiday",
       holidayName: "Eid",
       academicSessionId: SESSION_ID,
+      lateRegister: null,
+    });
+  });
+
+  it("reads who is waiting for approval, and since when", () => {
+    const late = {
+      id: "late-1",
+      requested_by: "user-1",
+      requested_by_name: "Imran Siddiqui",
+      created_at: "2026-10-24T09:00:00Z",
+    };
+
+    expect(toRegisterMeta(registerMetaWire({ late_register: late })).lateRegister).toEqual({
+      id: "late-1",
+      requestedBy: "user-1",
+      requestedByName: "Imran Siddiqui",
+      createdAt: "2026-10-24T09:00:00Z",
     });
   });
 
@@ -137,6 +154,7 @@ describe("toRegisterMeta", () => {
       unmarkableReason: null,
       holidayName: null,
       academicSessionId: null,
+      lateRegister: null,
     };
     expect(toRegisterMeta(undefined)).toEqual(fallback);
     expect(

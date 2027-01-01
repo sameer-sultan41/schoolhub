@@ -93,6 +93,7 @@ describe("Services", () => {
       "inventorySettings",
       "inventoryStockAudits",
       "jobs",
+      "lateRegisters",
       "leads",
       "leaveBalances",
       "leavePolicies",
@@ -520,6 +521,12 @@ describe("Services", () => {
     expect(typeof Services.attendanceCorrections.requestCorrection).toBe("function");
     expect(typeof Services.attendanceCorrections.fetchCorrectionPage).toBe("function");
     expect(typeof Services.attendanceCorrections.decideCorrection).toBe("function");
+
+    expect(typeof Services.lateRegisters.sendLateRegister).toBe("function");
+    expect(typeof Services.lateRegisters.fetchLateRegisterPage).toBe("function");
+    expect(typeof Services.lateRegisters.fetchLateRegister).toBe("function");
+    expect(typeof Services.lateRegisters.decideLateRegister).toBe("function");
+    expect(typeof Services.lateRegisters.cancelLateRegister).toBe("function");
 
     expect(typeof Services.leaveRequests.fetchLeavePage).toBe("function");
     expect(typeof Services.leaveRequests.fetchLeaveTypes).toBe("function");

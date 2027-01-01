@@ -77,6 +77,7 @@ import { HrReportsService } from "./modules/hr-reports";
 import { HrSettingsService } from "./modules/hr-settings";
 import { LeaveBalancesService } from "./modules/leave-balances";
 import { LeavePoliciesService } from "./modules/leave-policies";
+import { LateRegistersService } from "./modules/late-registers";
 import { LeaveTypesService } from "./modules/leave-types";
 import { LeaveRequestsService } from "./modules/leave-requests";
 import { BookCategoriesService } from "./modules/library/categories";
@@ -153,6 +154,7 @@ export { FileUploadError } from "./modules/files/files-errors";
 
 /** Every module's public types live in `./types` and the `./types-*` files (each file stays under the 400-line cap). */
 export * from "./types";
+export * from "./types-attendance";
 export * from "./types-communication";
 export * from "./types-fees";
 export * from "./types-hr";
@@ -192,6 +194,7 @@ export const Services = {
   studentAttendance: StudentAttendanceService,
   staffAttendance: StaffAttendanceService,
   attendanceCorrections: AttendanceCorrectionsService,
+  lateRegisters: LateRegistersService,
   leaveRequests: LeaveRequestsService,
   attendanceReports: AttendanceReportsService,
   staffLeaveRequests: StaffLeaveRequestsService,

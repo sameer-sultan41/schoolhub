@@ -103,6 +103,7 @@ export function registerMetaWire(overrides: Record<string, unknown> = {}): Recor
     unmarkable_reason: null,
     holiday_name: null,
     academic_session_id: SESSION_ID,
+    late_register: null,
     ...overrides,
   };
 }

@@ -3642,7 +3642,27 @@
         "session_closed": "This date's academic session is closed, so its registers are read-only.",
         "unknown": "This register can't be marked."
       },
-      "leavesBeforeArriving": "A student cannot leave before they arrived."
+      "leavesBeforeArriving": "A student cannot leave before they arrived.",
+      "late": {
+        "send": "Send for approval",
+        "needsApproval": "This day is locked. Mark the students below and send the register for approval: their marks are saved once someone approves it.",
+        "cannotSend": "This day is locked and some students have no attendance. Someone who may ask for corrections has to send this register for approval.",
+        "waiting": "{name} sent this register for approval on {date}. Nothing is saved until it is approved.",
+        "waitingMine": "You sent this register for approval on {date}. Nothing is saved until someone else approves it.",
+        "someone": "Someone",
+        "withdraw": "Withdraw request",
+        "withdrawTitle": "Withdraw this request?",
+        "withdrawDescription": "The marks you sent are dropped, and the register can be filled in and sent again.",
+        "withdrawn": "Request withdrawn.",
+        "title": "Send register for approval",
+        "description": "{count, plural, one {# student} other {# students}}, {date}. The marks are saved once someone else approves them.",
+        "reasonHint": "Why the register was not taken on the day. The approver reads this.",
+        "reasonRequired": "Give a reason for the late register.",
+        "submit": "Send register",
+        "submitting": "Sending the register…",
+        "sent": "Register sent for approval.",
+        "reloaded": "{message} The register has been reloaded."
+      }
     },
     "correction": {
       "title": "Request a correction",
@@ -3722,7 +3742,7 @@
     },
     "corrections": {
       "title": "Corrections",
-      "summary": "Requests to change attendance records past the lock window. An approver reviews each one before the record changes.",
+      "summary": "Requests to change a saved record, or to fill in a register, after its day is locked. An approver reviews each one before anything is saved.",
       "caption": "Attendance correction requests",
       "emptyTitle": "No correction requests",
       "emptyDescription": "Nothing is waiting for review.",
@@ -3777,6 +3797,54 @@
         "note": "Note (optional)",
         "noteHint": "The requester can read this.",
         "noteTooLong": "Keep the note to 500 characters or fewer."
+      },
+      "views": {
+        "label": "Correction views",
+        "records": "Saved records",
+        "late": "Late registers"
+      }
+    },
+    "lateRegisters": {
+      "caption": "Registers sent for approval",
+      "pagination": "Late register pages",
+      "loadError": "The late registers couldn't be loaded.",
+      "emptyTitle": "No late registers",
+      "emptyDescription": "Nothing is waiting for approval.",
+      "noMatches": "No late registers match these filters",
+      "openRow": "See the register of {name}",
+      "approveRow": "Approve the register of {name}, {date}",
+      "rejectRow": "Reject the register of {name}, {date}",
+      "columns": {
+        "class": "Class",
+        "date": "Date",
+        "period": "Period",
+        "marks": "Marks",
+        "reason": "Reason",
+        "sentBy": "Sent by",
+        "status": "Status"
+      },
+      "sheet": {
+        "loading": "Loading the register…",
+        "loadError": "The register couldn't be loaded.",
+        "sentBy": "Sent by {name} on {date}",
+        "in": "In {time}",
+        "out": "Out {time}",
+        "deletedStudent": "Deleted student"
+      },
+      "decision": {
+        "rejectInstead": "{message} Reject this register so it can be sent again.",
+        "approve": {
+          "title": "Approve late register",
+          "description": "{name}, {date}. The marks are saved as soon as you approve. Parents are not alerted.",
+          "submitting": "Approving the register…",
+          "done": "Register approved and saved."
+        },
+        "reject": {
+          "title": "Reject late register",
+          "description": "{name}, {date}. No marks are saved, and the register can be sent again.",
+          "submitting": "Rejecting the register…",
+          "done": "Register rejected."
+        }
       }
     },
     "leave": {
@@ -7896,7 +7964,10 @@
         "title": "Stock movements",
         "loadError": "The stock movements could not be loaded.",
         "empty": "No stock has moved yet.",
-        "source": { "delivery": "Delivery", "request": "Stock request" },
+        "source": {
+          "delivery": "Delivery",
+          "request": "Stock request"
+        },
         "movedAt": "Date",
         "type": "Type",
         "quantity": "Quantity",

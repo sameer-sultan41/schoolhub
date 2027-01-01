@@ -22,6 +22,16 @@ export interface RegisterMeta {
   unmarkableReason: UnmarkableReason | null;
   holidayName: string | null;
   academicSessionId: string | null;
+  /** The request already waiting for approval for this register, once its day is locked. */
+  lateRegister: WaitingLateRegister | null;
+}
+
+/** `meta.late_register`: who sent the register for approval, and when. */
+export interface WaitingLateRegister {
+  id: string;
+  requestedBy: string;
+  requestedByName: string | null;
+  createdAt: string;
 }
 
 export interface RegisterQuery {
