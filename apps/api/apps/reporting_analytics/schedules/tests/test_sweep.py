@@ -13,7 +13,7 @@ from apps.fees_finance.tests.factories import disable_feature, enable_feature
 from apps.reporting_analytics.models import ReportDelivery, ReportSchedule
 from apps.reporting_analytics.schedules import sweep as sweep_module
 from apps.reporting_analytics.schedules.recipients import resolve_recipients
-from apps.reporting_analytics.schedules.tests.base import OVERSEE, OWNER_KEYS
+from apps.reporting_analytics.schedules.tests.base import OVERSEER_KEYS, OWNER_KEYS
 from apps.reporting_analytics.schedules.tests.sending import (
     DELIVERED,
     EXPORTER_KEYS,
@@ -66,7 +66,7 @@ class DueScheduleTests(SendingTestCase):
         self.sweep(at(10, 7))
 
         self.assert_run(schedule, "skipped", "no_recipients")
-        self.assertEqual(self.told(FAILED), [])
+        self.assertEqual(self.told(FAILED), [self.user.pk])
 
     def test_due_time_on_a_delivered_date_advances_without_a_second_run(self) -> None:
         schedule = self.scheduled()
@@ -143,6 +143,7 @@ class DueScheduleTests(SendingTestCase):
         disable_feature(self.tenant, SOURCE_FEATURE)
         self.sweep(at(10, 7))
         self.assert_run(schedule, "skipped", "module_off")
+        self.assertEqual(self.told(FAILED), [])
 
         enable_feature(self.tenant, SOURCE_FEATURE)
         self.sweep(at(11, 7))
@@ -211,7 +212,7 @@ class PausingTests(SendingTestCase):
         admin = UserFactory(tenant=self.tenant)
         grant_default_role(admin, "school_admin")
         # A school's own role that holds the key counts as much as the default one.
-        overseer, _ = self.staff(OVERSEE)
+        overseer, _ = self.staff(*OVERSEER_KEYS)
         self.user.is_active = False
         self.user.save(update_fields=["is_active"])
 

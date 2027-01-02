@@ -77,14 +77,18 @@ class PassFailAnalysisReportRowSerializer(serializers.Serializer):
 
 
 class SubjectPerformanceReportRowSerializer(serializers.Serializer):
-    """`reports.subject_performance`: one exam-subject's theory marks, absent/exempt left out."""
+    """`reports.subject_performance`: one exam-subject, absent/exempt left out.
+
+    Submitted or locked marks only. Marks and `max_marks` are theory and practical together;
+    `theory_pass_marks` leaves the practical's out.
+    """
 
     kind = _report_kind("subject-performance")
     exam_subject_id = serializers.UUIDField(read_only=True)
     subject_name = serializers.CharField(read_only=True)
     class_name = serializers.CharField(read_only=True)
     max_marks = _number()
-    pass_marks = _number()
+    theory_pass_marks = _number()
     students = serializers.IntegerField(read_only=True)
     average_marks = _number(allow_null=True)
     highest_marks = _number(allow_null=True)

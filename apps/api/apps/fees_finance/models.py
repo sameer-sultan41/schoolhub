@@ -1428,6 +1428,9 @@ class Refund(TenantOwnedModel):
     method = models.CharField(max_length=20, choices=PaymentMethod.choices, null=True, blank=True)
     reference_no = models.CharField(max_length=80, null=True, blank=True)
     processed_at = models.DateTimeField(null=True, blank=True)
+    processed_by = models.UUIDField(
+        null=True, blank=True, help_text="users(id) of who paid it out; it counts under them."
+    )
     idempotency_key = models.CharField(max_length=80, null=True, blank=True)
 
     class Meta:

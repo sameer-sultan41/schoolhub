@@ -15,7 +15,11 @@ from django.utils import timezone
 from rest_framework.exceptions import NotFound, ValidationError
 
 from apps.reporting_analytics.audit import Change
-from apps.reporting_analytics.catalog.engine import config_as_json, parse_config
+from apps.reporting_analytics.catalog.engine import (
+    config_as_json,
+    parse_config,
+    without_unused_period,
+)
 from apps.reporting_analytics.models import (
     NAME_MAX_LENGTH,
     SAVED_REPORT_NAME_UNIQUE,
@@ -184,10 +188,11 @@ def copy_report(
     report: SavedReport, *, name: str | None, user: User, tenant: Tenant
 ) -> SavedReport:
     """A private copy of the user's own, which they can change and schedule."""
+    definition = usable_definition(report.report_key, user=user, tenant=tenant, mode="view")
     return create_report(
         user=user,
         tenant=tenant,
         name=name or _free_name(report.name, user=user),
         report_key=report.report_key,
-        config=report.config,
+        config=without_unused_period(definition, report.config),
     )

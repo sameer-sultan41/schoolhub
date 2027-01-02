@@ -23,7 +23,7 @@ export function buildCatalogReport(overrides: Partial<CatalogReport> = {}): Cata
   return {
     key: "fees.collection-by-method",
     title: "Fee collection by payment method",
-    description: "Confirmed payments in the period, by payment method.",
+    description: "Payments received and refunds paid out in the period, by payment method.",
     period: "range",
     max_days: 366,
     filters: [],

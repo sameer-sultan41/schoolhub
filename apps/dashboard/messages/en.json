@@ -5432,7 +5432,7 @@
         "subject": "Subject",
         "class": "Class",
         "maxMarks": "Max marks",
-        "passMarks": "Pass marks",
+        "theoryPassMarks": "Pass marks (theory)",
         "lockedAt": "Locked",
         "entered": "Entered",
         "draft": "Draft",
@@ -6855,7 +6855,11 @@
         "approve": {
           "title": "Approve expense {number}?",
           "description": "It is posted to the ledger. The person who submitted it cannot approve it.",
-          "done": "Expense {number} approved."
+          "done": "Expense {number} approved.",
+          "paidBy": "Paid by: {method}",
+          "method": "Paid by",
+          "chooseMethod": "Choose how it is paid",
+          "methodHint": "This expense has no payment method yet. It decides whether the money comes out of cash or the bank."
         },
         "reject": {
           "title": "Reject expense {number}?",
@@ -7054,6 +7058,7 @@
         "noCashier": "Online or system",
         "total": "Total",
         "payments": "Payments",
+        "refunded": "Refunded",
         "student": "Student",
         "totalOutstanding": "Outstanding",
         "invoices": "Invoices",
@@ -8505,10 +8510,11 @@
         "quantityUnit": "{quantity} {unit}",
         "stockItem": "Stock item",
         "chooseStockItem": "Choose a stock item",
+        "changeStockItem": "Choose another stock item",
+        "searchStock": "Search stock items",
         "stockOption": "{name} ({unit})",
         "stockNoAccess": "You do not have access to stock items.",
         "stockLoadError": "The stock items could not be loaded.",
-        "stockTruncated": "Only the first {count} stock items of the campus are listed.",
         "assetCategory": "Asset category",
         "chooseCategory": "Choose a category",
         "description": "Description",
@@ -8580,7 +8586,9 @@
       },
       "order": {
         "title": "Mark {number} as ordered?",
-        "intro": "Do this once the order has gone to the supplier. Today becomes its order date.",
+        "intro": "Do this once the order has gone to the supplier. A delivery cannot be dated before the order.",
+        "date": "Order date",
+        "dateHint": "Today, or the day the order was really placed if you are entering it late. It cannot be changed afterwards.",
         "submit": "Mark as ordered",
         "done": "{number} marked as ordered."
       },
@@ -11089,11 +11097,11 @@
         "absence_rate": "Absent, of those marked today",
         "low_stock_items": "Active items at or below their reorder level",
         "maintenance_jobs_due": "Jobs due today or earlier",
+        "net": "Confirmed payments, less refunds",
         "open_applications": "Submitted, with no final outcome yet",
         "overdue_loans": "Books past their due date",
         "pending_documents": "Documents waiting for approval",
         "staff_on_leave": "People on approved leave",
-        "total": "Confirmed payments",
         "total_outstanding": "Open balance of unpaid invoices",
         "unmarked_registers": "Registers not complete"
       }
@@ -11325,7 +11333,8 @@
         "title": "Delete the schedule for {name}?",
         "description": "It is no longer sent, and its history can no longer be seen. The saved report and what was already sent stay.",
         "confirm": "Delete",
-        "done": "Schedule deleted"
+        "done": "Schedule deleted",
+        "conflict": "Its owner can still use this schedule. Pause it instead."
       },
       "form": {
         "createTitle": "Schedule {name}",
@@ -11709,7 +11718,6 @@
       "overdue_follow_ups": "Overdue follow-ups",
       "owner_name": "Owner",
       "ownership": "Ownership",
-      "pass_marks": "Pass marks",
       "pass_rate": "Pass rate",
       "passed": "Passed",
       "pending_days": "Days pending",
@@ -11731,6 +11739,7 @@
       "received_not_billed": "Received, not billed",
       "received_value": "Received",
       "recommended": "Recommended",
+      "refunded": "Refunded",
       "registration_no": "Registration no.",
       "remarks": "Remarks",
       "renewals_of_issued_loans": "Renewals",
@@ -11771,6 +11780,7 @@
       "tax_amount": "Tax",
       "template_code": "Template code",
       "template_name": "Template",
+      "theory_pass_marks": "Pass marks (theory)",
       "title": "Title",
       "total": "Total",
       "total_credit": "Total credit",
@@ -12039,7 +12049,7 @@
         },
         "subject-performance": {
           "title": "Subject performance",
-          "description": "The average, highest and lowest marks in each paper of one exam."
+          "description": "The average, highest and lowest marks per paper of one exam, with practicals."
         }
       },
       "fees": {
@@ -12049,15 +12059,15 @@
         },
         "collection-by-cashier": {
           "title": "Fee collection by cashier",
-          "description": "Confirmed payments in the period, by the person who received them."
+          "description": "Payments and refunds in the period, by who received or paid them out."
         },
         "collection-by-day": {
           "title": "Fee collection by day",
-          "description": "Confirmed payments received on each day of the period."
+          "description": "Payments received and refunds paid out on each day of the period."
         },
         "collection-by-method": {
           "title": "Fee collection by payment method",
-          "description": "Confirmed payments in the period, by payment method."
+          "description": "Payments received and refunds paid out in the period, by payment method."
         },
         "expense-register": {
           "title": "Expense register",
@@ -12073,7 +12083,7 @@
         },
         "outstanding-aging": {
           "title": "Outstanding fees and aging",
-          "description": "What each student still owes, by how many days it is past due."
+          "description": "What each student owes today, by how many days it is past due."
         },
         "trial-balance": {
           "title": "Trial balance",

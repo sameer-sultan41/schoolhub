@@ -1104,6 +1104,14 @@ class ExpenseSerializer(serializers.ModelSerializer):
         return attrs
 
 
+class ApproveExpenseSerializer(serializers.Serializer):
+    """`:approve` — how it is paid, for an expense recorded without a method."""
+
+    payment_method = serializers.ChoiceField(
+        choices=PaymentMethod.choices, required=False, allow_null=True
+    )
+
+
 class BudgetSerializer(serializers.ModelSerializer):
     class Meta:
         model = Budget
@@ -1162,7 +1170,9 @@ class FinanceReportQuerySerializer(serializers.Serializer):
 
     kind = serializers.ChoiceField(choices=[(key, key) for key in reports.REPORT_KINDS])
     date_from = serializers.DateField()
-    date_to = serializers.DateField()
+    date_to = serializers.DateField(
+        help_text="For `outstanding-aging`, today at the school: any other date is a 400."
+    )
     student = serializers.UUIDField(required=False, allow_null=True)
     campus_id = serializers.UUIDField(
         required=False,
@@ -1192,8 +1202,18 @@ class FinanceReportQuerySerializer(serializers.Serializer):
                 {"date_to": "The end of the period cannot precede its start."}
             )
 
+    def check_today_only(self, attrs: dict) -> None:
+        """Shared with the summary request too. Needs the view's `request` in the context."""
+        if attrs["kind"] not in reports.TODAY_ONLY_KINDS:
+            return
+        if attrs["date_to"] != self.context["request"].tenant.local_date():
+            raise serializers.ValidationError(
+                {"date_to": "This report shows balances as they are today. Send today's date."}
+            )
+
     def validate(self, attrs: dict) -> dict:
         self.check_period_order(attrs)
+        self.check_today_only(attrs)
         if attrs["kind"] == "student-ledger" and not attrs.get("student"):
             raise serializers.ValidationError(
                 {"student": "A student ledger needs the student it is for."}
@@ -1236,6 +1256,7 @@ class FinanceReportSummaryRequestSerializer(FinanceReportQuerySerializer):
 
     def validate(self, attrs: dict) -> dict:
         self.check_period_order(attrs)
+        self.check_today_only(attrs)
         return attrs
 
 

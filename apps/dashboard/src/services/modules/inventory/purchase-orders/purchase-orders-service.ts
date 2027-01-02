@@ -10,6 +10,7 @@ import type {
   PurchaseOrderInput,
   PurchaseOrderListRecord,
   PurchaseOrderMatch,
+  PurchaseOrderPlaceInput,
   PurchaseOrderQuery,
   PurchaseOrderRecord,
   PurchaseOrderUpdateInput,
@@ -89,9 +90,12 @@ export async function rejectPurchaseOrder(
   return data;
 }
 
-/** Records that the approved order went to the supplier, today. */
-export async function placePurchaseOrder(id: string): Promise<PurchaseOrderRecord> {
-  const { data } = await apiClient.post<PurchaseOrderRecord>(paths.order(id), {});
+/** Records that the approved order went to the supplier; without a date, today. */
+export async function placePurchaseOrder(
+  id: string,
+  input: PurchaseOrderPlaceInput,
+): Promise<PurchaseOrderRecord> {
+  const { data } = await apiClient.post<PurchaseOrderRecord>(paths.order(id), input);
   return data;
 }
 

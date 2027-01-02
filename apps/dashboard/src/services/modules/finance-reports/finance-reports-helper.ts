@@ -37,7 +37,7 @@ export function toFinanceReportGrouping(value: string): FinanceReportGroupBy {
  * The dates the form shows and sends: the URL's, else the defaults. The collection (§8's
  * dashboard) and every one-date kind open on today; the other range reports on the last
  * `FINANCE_REPORT_DEFAULT_RANGE_DAYS` days. A one-date kind's date is `to`, the one the server
- * reads (`date_to` is the aging's as-of date); a kind with no dates sends today.
+ * reads; a kind with no dates sends today, whatever dates the URL still names.
  */
 export function effectiveFinanceReportDates(
   values: Pick<FinanceReportFormValues, "kind" | "from" | "to">,

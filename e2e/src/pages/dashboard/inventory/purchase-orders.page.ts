@@ -54,6 +54,25 @@ export class PurchaseOrdersPage extends BasePage {
     await this.page.getByRole("option", { name: option, exact: true }).click();
   }
 
+  /** A line's open search. Its name changes once an item is chosen, while it is still closing. */
+  get stockPicker(): Locator {
+    return this.page.getByRole("dialog", { name: /^Choose (a|another) stock item$/ });
+  }
+
+  get offeredStockItems(): Locator {
+    return this.stockPicker.getByRole("listitem").getByRole("button");
+  }
+
+  async openStockPicker(): Promise<void> {
+    await this.dialogButton("Choose a stock item").click();
+  }
+
+  async searchStockItems(text: string): Promise<void> {
+    await this.stockPicker
+      .getByRole("textbox", { name: "Search stock items", exact: true })
+      .fill(text);
+  }
+
   get totals(): Locator {
     return this.page.getByRole("group", { name: "Totals", exact: true });
   }
@@ -81,6 +100,12 @@ export class PurchaseOrdersPage extends BasePage {
   async confirmAction(name: string, confirm: string): Promise<void> {
     await this.action(name).click();
     await this.question.getByRole("button", { name: confirm, exact: true }).click();
+  }
+
+  async markAsOrdered(orderDate: string): Promise<void> {
+    await this.action("Mark as ordered").click();
+    await this.dialog.getByLabel("Order date", { exact: true }).fill(orderDate);
+    await this.dialogButton("Mark as ordered").click();
   }
 
   async receive(options: { receivedOn: string; item: string; quantity?: string }): Promise<void> {

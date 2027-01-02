@@ -48,7 +48,19 @@ _COMMON = frozenset({"period_start", "period_end", "row_count", "rows_shown"})
 #: Every fact key and table column each kind may put in a prompt (ai-governance.md §1.1).
 CONTEXT_ALLOWLIST: dict[str, frozenset[str]] = {
     "collection": _COMMON
-    | {"total_collected", "payment_count", "day", "method", "cashier", "total", "count"},
+    | {
+        "total_collected",
+        "payment_count",
+        "total_refunded",
+        "net_collected",
+        "day",
+        "method",
+        "cashier",
+        "total",
+        "count",
+        "refunded",
+        "net",
+    },
     "outstanding-aging": _COMMON
     | {
         "total_outstanding",

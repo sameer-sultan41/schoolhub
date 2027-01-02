@@ -2235,6 +2235,7 @@ def process_refund(
     locked.method = method
     locked.reference_no = reference_no
     locked.processed_at = timezone.now()
+    locked.processed_by = actor_id
     locked.updated_by = actor_id
     locked.save(
         update_fields=[
@@ -2242,6 +2243,7 @@ def process_refund(
             "method",
             "reference_no",
             "processed_at",
+            "processed_by",
             "updated_by",
             "updated_at",
         ]
@@ -3691,8 +3693,17 @@ def submit_expense(*, expense: Expense, actor_id: uuid.UUID) -> Expense:
     return locked
 
 
+@dataclass(frozen=True)
+class ExpenseDecision:
+    expense: Expense
+    # Read under the lock, before the approver's choice was saved: the audit's "before".
+    recorded_method: str | None
+
+
 @transaction.atomic
-def decide_expense(*, expense: Expense, approve: bool, actor_id: uuid.UUID) -> Expense:
+def decide_expense(
+    *, expense: Expense, approve: bool, actor_id: uuid.UUID, payment_method: str | None = None
+) -> ExpenseDecision:
     """Approve or reject a submitted expense, posting the ledger on approval.
 
     **Neither the creator nor the submitter may decide the expense.** §15 says so, and the
@@ -3704,6 +3715,9 @@ def decide_expense(*, expense: Expense, approve: bool, actor_id: uuid.UUID) -> E
     credit cash or bank. Recognising the cost at approval rather than at payment
     is what makes §13's income-vs-expense report describe the period a school
     committed the money in.
+
+    ``payment_method`` is needed to approve an expense that has none, because it decides
+    which account is credited (ADR-0076). It cannot change one already recorded.
     """
     locked = (
         Expense.objects.select_for_update()
@@ -3724,17 +3738,51 @@ def decide_expense(*, expense: Expense, approve: bool, actor_id: uuid.UUID) -> E
             }
         )
 
-    locked.status = ExpenseStatus.APPROVED if approve else ExpenseStatus.REJECTED
+    recorded_method = locked.payment_method
     locked.approved_by = actor_id
     locked.updated_by = actor_id
-    locked.save(update_fields=["status", "approved_by", "updated_by", "updated_at"])
+    if not approve:
+        locked.status = ExpenseStatus.REJECTED
+        locked.save(update_fields=["status", "approved_by", "updated_by", "updated_at"])
+        return ExpenseDecision(locked, recorded_method)
 
-    if approve:
-        _post_expense_to_ledger(expense=locked, actor_id=actor_id)
-    return locked
+    method = _method_to_post(expense=locked, given=payment_method)
+    locked.status = ExpenseStatus.APPROVED
+    locked.payment_method = method
+    locked.save(
+        update_fields=["status", "payment_method", "approved_by", "updated_by", "updated_at"]
+    )
+    _post_expense_to_ledger(expense=locked, payment_method=method, actor_id=actor_id)
+    return ExpenseDecision(locked, recorded_method)
 
 
-def _post_expense_to_ledger(*, expense: Expense, actor_id: uuid.UUID) -> uuid.UUID:
+def _method_to_post(*, expense: Expense, given: str | None) -> str:
+    """The recorded payment method, or the approver's when none is recorded."""
+    recorded = expense.payment_method
+    if recorded:
+        if given not in (None, recorded):
+            raise DomainRuleViolation(
+                {
+                    "payment_method": (
+                        "This expense already has a payment method. To change it, reject the "
+                        "expense, then send it again from where it was recorded. If it cannot be "
+                        "sent again, as for vehicle maintenance, enter it here by hand."
+                    )
+                }
+            )
+        return recorded
+    if given is None:
+        raise DomainRuleViolation(
+            {"payment_method": "Choose how this expense is paid before approving it."}
+        )
+    if problems := expense_problems(payment_method=given):
+        raise DomainRuleViolation(problems)
+    return given
+
+
+def _post_expense_to_ledger(
+    *, expense: Expense, payment_method: str, actor_id: uuid.UUID
+) -> uuid.UUID:
     """Debit the category's expense account, credit the asset it was paid from.
 
     Tax is posted on the same expense account rather than a separate liability:
@@ -3742,7 +3790,7 @@ def _post_expense_to_ledger(*, expense: Expense, actor_id: uuid.UUID) -> uuid.UU
     account for a school whose jurisdiction may not have one would be a
     guess an auditor has to unpick. Recorded in §20.
     """
-    asset_code = _cash_account_for(expense.payment_method or PaymentMethod.BANK_TRANSFER)
+    asset_code = _cash_account_for(payment_method)
     asset = LedgerAccount.objects.alive().get(code=asset_code)
     gross = quantize_money(expense.amount + expense.tax_amount)
 
@@ -3937,11 +3985,12 @@ def record_module_expense(
     """Record and submit an expense another module incurred (ADR-0046).
 
     Nothing is posted: finance approves it through `decide_expense` like any other, and
-    `actor_id`, as creator and submitter, cannot be the approver. Pass `payment_method`
-    whenever it is known, because approval credits the bank account when it is missing.
+    `actor_id`, as creator and submitter, cannot be the approver. Without a `payment_method`
+    the approver has to choose one (ADR-0076).
 
     A repeat call for the same source returns the live expense, and is refused when the
-    category, an amount or the payment method differs. The ids are checked against the
+    category, an amount or the payment method differs. A call without a method matches
+    any, because the approver may have chosen it since. The ids are checked against the
     tenant; whether the actor may use that campus or file is the calling module's rule.
     """
     if not is_feature_enabled(FEATURE, tenant_id=tenant_id):
@@ -3957,13 +4006,9 @@ def record_module_expense(
         )
         if existing is None:
             return None
-        recorded = (
-            str(existing.expense_category_id),
-            existing.amount,
-            existing.tax_amount,
-            existing.payment_method or None,
-        )
-        if recorded != (str(expense_category_id), amount, tax_amount, payment_method):
+        recorded = (str(existing.expense_category_id), existing.amount, existing.tax_amount)
+        same_method = payment_method in (None, existing.payment_method)
+        if not same_method or recorded != (str(expense_category_id), amount, tax_amount):
             raise DomainRuleViolation(
                 {
                     "source_reference": (
@@ -4044,6 +4089,7 @@ def record_module_expense(
         actor_id=actor_id,
         context={
             "status": expense.status,
+            "payment_method": expense.payment_method,
             "source_module": source_module,
             "source_reference": source_reference,
         },
@@ -4135,6 +4181,7 @@ def build_report_rows(
     if kind == "collection":
         return reports.collection_report(
             reports.filter_payments(scoped(Payment.objects.alive()), filters),
+            refunds=reports.filter_refunds(scoped(Refund.objects.alive()), filters),
             date_from=date_from,
             date_to=date_to,
             tz=zone_for(require_current_tenant_id()),
@@ -4286,18 +4333,30 @@ def report_summary_facts(
         "period_end": date_to.isoformat(),
     }
     table: list[dict[str, str]] = []
-    size_key = "total"
+    size_key: str | tuple[str, ...] = "total"
     empty: bool
 
     if kind == "collection":
+        # A day with only a refund has a total of 0, and may be the one worth reading about.
+        size_key = ("total", "refunded")
         payments = scoped(Payment.objects.alive())
+        refunds = scoped(Refund.objects.alive())
         tz = zone_for(require_current_tenant_id())
-        totals = reports.collection_totals(payments, date_from=date_from, date_to=date_to, tz=tz)
+        totals = reports.collection_totals(
+            payments, refunds=refunds, date_from=date_from, date_to=date_to, tz=tz
+        )
         facts["total_collected"] = _money(totals["total"], currency)
         facts["payment_count"] = str(totals["count"])
-        empty = not totals["count"]
+        facts["total_refunded"] = _money(totals["refunded"], currency)
+        facts["net_collected"] = _money(totals["net"], currency)
+        empty = not totals["count"] and not totals["refunded"]
         rows = reports.collection_report(
-            payments, date_from=date_from, date_to=date_to, tz=tz, group_by=group_by
+            payments,
+            refunds=refunds,
+            date_from=date_from,
+            date_to=date_to,
+            tz=tz,
+            group_by=group_by,
         )
         cashiers = (
             _cashier_names({row["received_by"] for row in rows if row["received_by"]})
@@ -4305,7 +4364,12 @@ def report_summary_facts(
             else {}
         )
         for row in rows:
-            entry = {"total": _money(row["total"], currency), "count": str(row["count"])}
+            entry = {
+                "total": _money(row["total"], currency),
+                "count": str(row["count"]),
+                "refunded": _money(row["refunded"], currency),
+                "net": _money(row["net"], currency),
+            }
             if group_by == "method":
                 entry["method"] = _label(row["method"])
             elif group_by == "cashier":

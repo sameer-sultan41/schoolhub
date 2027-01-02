@@ -22,7 +22,7 @@ from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied
 
 from apps.reporting_analytics import notifications
-from apps.reporting_analytics.catalog.engine import freeze_config, parse_config
+from apps.reporting_analytics.catalog.engine import freeze_config, parse_stored_config
 from apps.reporting_analytics.catalog.periods import NoMatchingTerm
 from apps.reporting_analytics.features import FEATURE
 from apps.reporting_analytics.models import (
@@ -83,7 +83,7 @@ def _plan(
         return _Plan(ScheduleRunStatus.FAILED, ReportResultReason.REPORT_UNAVAILABLE)
     try:
         assert_can_run(user=owner, tenant_id=tenant.pk, definition=definition, mode="export")
-        config = parse_config(definition, report.config, user=owner, mode="export")
+        config = parse_stored_config(definition, report.config, user=owner, mode="export")
         frozen = freeze_config(definition, config, on=on, tenant=tenant)
     except ModuleDisabled:
         return _Plan(ScheduleRunStatus.SKIPPED, ReportResultReason.MODULE_OFF)
@@ -146,8 +146,7 @@ def _start_run(
         return
     schedule.last_run_at = due
     schedule.last_run_status = run.status
-    if run.status == ScheduleRunStatus.FAILED:
-        notifications.notify_run_failed(run)
+    notifications.notify_if_unsent(run)
     now = timezone.now()
     deliveries = ReportDelivery.objects.bulk_create(
         [

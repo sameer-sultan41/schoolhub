@@ -11,7 +11,7 @@ from typing import Any
 from django.db.models import QuerySet
 
 from apps.fees_finance import reports
-from apps.fees_finance.models import FeeInvoice, Payment
+from apps.fees_finance.models import FeeInvoice, Payment, Refund
 from apps.fees_finance.report_serializers import serialize_report_rows
 from apps.fees_finance.reports import ReportFilters
 from apps.fees_finance.services import FEATURE, REPORT_VIEW_KEY, build_report_rows
@@ -31,6 +31,12 @@ FEATURES = (FEATURE,)
 REPORT_EXPORT_KEY = "fees.report.export"
 
 CAMPUS = FilterSpec("campus", "reference", options="campus")
+COLLECTION_FIGURES = (
+    Column("count", "integer"),
+    Column("total", "money"),
+    Column("refunded", "money"),
+    Column("net", "money"),
+)
 STUDENT_FILTERS = (
     CAMPUS,
     FilterSpec("session", "reference", options="session"),
@@ -41,7 +47,7 @@ STUDENT_FILTERS = (
 def _builder(kind: str, *, group_by: str = "day") -> Callable[[ReportContext], ReportRows]:
     def build(context: ReportContext) -> ReportRows:
         chosen = context.filters
-        # An as-of report reads only `date_to`, and the grant register neither date.
+        # An as-of report and the aging read only `date_to`, and the grant register neither date.
         as_of = chosen.get("as_of") or context.tenant.local_date()
         rows = build_report_rows(
             kind=kind,
@@ -66,13 +72,13 @@ registry.register(
     ReportDefinition(
         key="fees.collection-by-day",
         title="Fee collection by day",
-        description="Confirmed payments received on each day of the period.",
+        description="Payments received and refunds paid out on each day of the period.",
         features=FEATURES,
         view_key=REPORT_VIEW_KEY,
         export_key=REPORT_EXPORT_KEY,
         filters=STUDENT_FILTERS,
         period="range",
-        columns=(Column("day", "date"), Column("count", "integer"), Column("total", "money")),
+        columns=(Column("day", "date"), *COLLECTION_FIGURES),
         chart=ChartSpec("line", "day", ("total",)),
         build=_builder("collection"),
     )
@@ -82,13 +88,13 @@ registry.register(
     ReportDefinition(
         key="fees.collection-by-method",
         title="Fee collection by payment method",
-        description="Confirmed payments in the period, by payment method.",
+        description="Payments received and refunds paid out in the period, by payment method.",
         features=FEATURES,
         view_key=REPORT_VIEW_KEY,
         export_key=REPORT_EXPORT_KEY,
         filters=STUDENT_FILTERS,
         period="range",
-        columns=(Column("method", "enum"), Column("count", "integer"), Column("total", "money")),
+        columns=(Column("method", "enum"), *COLLECTION_FIGURES),
         chart=ChartSpec("bar", "method", ("total",)),
         compare_on="method",
         build=_builder("collection", group_by="method"),
@@ -99,17 +105,13 @@ registry.register(
     ReportDefinition(
         key="fees.collection-by-cashier",
         title="Fee collection by cashier",
-        description="Confirmed payments in the period, by the person who received them.",
+        description="Payments and refunds in the period, by who received or paid them out.",
         features=FEATURES,
         view_key=REPORT_VIEW_KEY,
         export_key=REPORT_EXPORT_KEY,
         filters=STUDENT_FILTERS,
         period="range",
-        columns=(
-            Column("received_by", "user"),
-            Column("count", "integer"),
-            Column("total", "money"),
-        ),
+        columns=(Column("received_by", "user"), *COLLECTION_FIGURES),
         chart=ChartSpec("bar", "received_by", ("total",)),
         build=_builder("collection", group_by="cashier"),
     )
@@ -119,12 +121,13 @@ registry.register(
     ReportDefinition(
         key="fees.outstanding-aging",
         title="Outstanding fees and aging",
-        description="What each student still owes, by how many days it is past due.",
+        description="What each student owes today, by how many days it is past due.",
         features=FEATURES,
         view_key=REPORT_VIEW_KEY,
         export_key=REPORT_EXPORT_KEY,
         filters=STUDENT_FILTERS,
-        period="as_of",
+        # No past date: a balance is stored only as it is now.
+        period="none",
         columns=(
             Column("admission_number", "text"),
             Column("first_name", "text"),
@@ -264,7 +267,7 @@ registry.register(
 
 
 def _reached(rows: QuerySet[Any], context: TileContext) -> QuerySet[Any]:
-    """As `build_report_rows` scopes payments and invoices."""
+    """As `build_report_rows` scopes payments, refunds and invoices."""
     return scope_queryset(
         rows, context.user, permission=context.view_key, campus_field="student__campus_id"
     )
@@ -272,11 +275,14 @@ def _reached(rows: QuerySet[Any], context: TileContext) -> QuerySet[Any]:
 
 def _collected_this_month(context: TileContext) -> TileValue:
     first, last = context.this_month
-    payments = _reached(Payment.objects.alive(), context)
     totals = reports.collection_totals(
-        payments, date_from=first, date_to=last, tz=context.tenant.zone
+        _reached(Payment.objects.alive(), context),
+        refunds=_reached(Refund.objects.alive(), context),
+        date_from=first,
+        date_to=last,
+        tz=context.tenant.zone,
     )
-    return {"total": totals["total"]}
+    return {"net": totals["net"]}
 
 
 def _outstanding(context: TileContext) -> TileValue:
@@ -294,7 +300,7 @@ tiles.register(
         view_key=REPORT_VIEW_KEY,
         report_key="fees.collection-by-day",
         report_period="this_month",
-        figures=(Column("total", "money"),),
+        figures=(Column("net", "money"),),
         value=_collected_this_month,
     )
 )
@@ -306,7 +312,6 @@ tiles.register(
         features=FEATURES,
         view_key=REPORT_VIEW_KEY,
         report_key="fees.outstanding-aging",
-        report_period="today",
         figures=(Column("total_outstanding", "money"),),
         value=_outstanding,
     )

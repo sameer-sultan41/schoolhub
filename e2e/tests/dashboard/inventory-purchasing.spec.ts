@@ -25,7 +25,15 @@ import {
 
 const CAMPUS = buildCampus({ id: ORG_IDS.mainCampus, name: "Main Campus" });
 const SUPPLIER = buildSupplier();
-const PAPER = { id: uuid(), name: "A4 paper", unit: "ream" };
+const stockItem = (name: string, unit: string, overrides = {}) => ({
+  id: uuid(),
+  name,
+  unit,
+  campus_id: CAMPUS.id,
+  status: "active",
+  ...overrides,
+});
+const PAPER = stockItem("A4 paper", "ream");
 const NUMBER = "PO-2026-00001";
 
 const VIEW: PermissionKey[] = [
@@ -77,7 +85,12 @@ test.describe("purchasing", () => {
     mockApi.use(...lookups());
     mockApi.use(
       inventoryPurchasingModule({
-        stockItems: [PAPER],
+        stockItems: [
+          PAPER,
+          stockItem("Chalk", "box"),
+          stockItem("Old paper", "ream", { status: "inactive" }),
+          stockItem("Paper elsewhere", "ream", { campus_id: uuid() }),
+        ],
         suppliers: [SUPPLIER],
         campuses: [CAMPUS],
         writerId: KEEPER.id,
@@ -90,7 +103,11 @@ test.describe("purchasing", () => {
     await purchaseOrdersPage.choose("Supplier", "Paper World");
     await purchaseOrdersPage.choose("Campus", "Main Campus");
     await purchaseOrdersPage.dialogButton("Add stock item").click();
-    await purchaseOrdersPage.choose("Stock item", "A4 paper (ream)");
+    await purchaseOrdersPage.openStockPicker();
+    await expect(purchaseOrdersPage.offeredStockItems).toHaveText([/^A4 paper/, /^Chalk/]);
+    await purchaseOrdersPage.searchStockItems("paper");
+    await expect(purchaseOrdersPage.offeredStockItems).toHaveText([/^A4 paper/]);
+    await purchaseOrdersPage.offeredStockItems.click();
     await purchaseOrdersPage.field("Quantity").fill("10");
     await purchaseOrdersPage.field("Unit price").fill("450.50");
     await expect(purchaseOrdersPage.totals).toContainText("4,505.00");
@@ -130,7 +147,7 @@ test.describe("purchasing", () => {
     mockApi.use(authModule({ user: KEEPER }));
     await purchaseOrdersPage.goto();
     await purchaseOrdersPage.orderLink(NUMBER).click();
-    await purchaseOrdersPage.confirmAction("Mark as ordered", "Mark as ordered");
+    await purchaseOrdersPage.markAsOrdered("2026-01-12");
 
     await purchaseOrdersPage.receive({ receivedOn: "2026-01-20", item: "A4 paper", quantity: "8" });
     await expect(purchaseOrdersPage.text("Partly received")).toBeVisible();
@@ -287,7 +304,7 @@ test.describe("purchasing", () => {
     signedIn: _signedIn,
     purchaseOrdersPage,
   }) => {
-    const long = { id: uuid(), name: "Unbroken".repeat(15), unit: "piece" };
+    const long = stockItem("Unbroken".repeat(15), "piece");
     const order = buildPurchaseOrder({
       campus_id: CAMPUS.id,
       supplier_id: SUPPLIER.id,
@@ -309,7 +326,10 @@ test.describe("purchasing", () => {
     await purchaseOrdersPage.choose("Supplier", "Paper World");
     await purchaseOrdersPage.choose("Campus", "Main Campus");
     await purchaseOrdersPage.dialogButton("Add stock item").click();
-    await purchaseOrdersPage.choose("Stock item", `${long.name} (piece)`);
+    await purchaseOrdersPage.openStockPicker();
+    await purchaseOrdersPage.searchStockItems(long.name);
+    await purchaseOrdersPage.offeredStockItems.filter({ hasText: long.name }).click();
+    await expect(purchaseOrdersPage.stockPicker).toHaveCount(0);
     await purchaseOrdersPage.dialogButton("Add asset").click();
     await expect(purchaseOrdersPage.totals).toBeVisible();
     expect(await dialogOverflow(dialog), "the order form").toBeLessThanOrEqual(0);

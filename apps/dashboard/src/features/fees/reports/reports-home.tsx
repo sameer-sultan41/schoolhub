@@ -9,10 +9,10 @@ import { Toolbar, ToolbarHeading } from "@/app/(app)/shell/toolbar";
 import { LoadErrorCard } from "@/components/load-error-card";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { useSchoolTimeZone } from "@/hooks/use-school-time-zone";
+import { useTodayInZone } from "@/hooks/use-today-in-zone";
 import { foldUnknownFieldErrors, NON_FIELD, resolveErrorMessage } from "@/lib/error-message";
 import { hasPermission } from "@/lib/permissions";
 import { queryKeys } from "@/lib/query-client";
-import { todayInZone } from "@/lib/school-day";
 import { Services } from "@/services";
 import {
   FINANCE_REPORT_RESOURCE,
@@ -47,7 +47,7 @@ export function ReportsHome() {
       <Toolbar>
         <ToolbarHeading title={t("reports.title")} description={t("reports.summary")} />
       </Toolbar>
-      {isLoading ? <ReportLoading /> : <FinanceReport today={todayInZone(timeZone)} />}
+      {isLoading ? <ReportLoading /> : <FinanceReport timeZone={timeZone} />}
     </>
   );
 }
@@ -62,7 +62,9 @@ function ReportLoading() {
   );
 }
 
-function FinanceReport({ today }: { today: string }) {
+function FinanceReport({ timeZone }: { timeZone: string | undefined }) {
+  // Follows the clock: the aging takes no day but today, and has no date control to correct one.
+  const today = useTodayInZone(timeZone);
   const t = useTranslations("fees");
   const tErrors = useTranslations("errors");
   const { data: user } = useCurrentUser();

@@ -2802,6 +2802,20 @@ or subject)."` in English, with no plural form, so a count of one is ungrammatic
 
 ## Fees dashboard (staff screens)
 
+- **A refund's ledger entry ignores the method it was paid out by (known defect).** `process_refund`
+  posts to the original payment's account, so a bank payment refunded in cash is taken off the bank
+  account and the cash account stays too high. The collection report shows it under cash
+  ([ADR-0075](decisions/0075-fee-reports-today-and-refunds.md)). The fix posts the credit to the
+  method's own account, and needs a decision on refunds already posted.
+- **No aging report for a past date.** Balances are kept only as they are now. Working out a past one
+  needs a dated history of cancelled invoices and waived fines. The trial balance reads dated ledger
+  entries and serves the year end.
+- **Expenses approved without a payment method before ADR-0076 stay credited to the bank.** Those paid
+  in cash leave the ledger with too much cash and too little in the bank. No screen lists them; the
+  follow-up is a one-off list of approved and paid expenses with no `payment_method`, for finance to
+  reverse. Finance then records a hand-entered one again. One that a module sent is sent again from
+  that module with `:post-expense`, and the approver chooses the method; recording it in finance too
+  would count the bill twice ([ADR-0076](decisions/0076-expense-payment-method-at-approval.md)).
 - **Portal money shows `formatDecimal` (no fixed decimals).** The portal fees screens print
   "1,500" for "1500.00"; switch them to `formatMoney` (`src/lib/format-decimal.ts`), which the
   staff Fees screens use.
@@ -2929,8 +2943,8 @@ or subject)."` in English, with no plural form, so a count of one is ungrammatic
 - **Fee postings and statement lines are dated in UTC.** A payment, refund or reversal posts to the
   ledger with `entry_date=timezone.localdate()` (`services.py`), and `reports.student_ledger` dates
   payment and refund lines with `.date()`. Before 05:00 in Karachi both fall on the day before, so
-  income and expense and the trial balance can put a payment in another day, or month, than the
-  collection report does. Posted entries are never edited, so the follow-up can only correct new ones.
+  income and expense and the trial balance can put a payment or a refund in another day, or month,
+  than the collection report does ([ADR-0075](decisions/0075-fee-reports-today-and-refunds.md)). Posted entries are never edited, so the follow-up can only correct new ones.
   A voucher's last day, the nightly expiry and a voucher run read the same UTC date; move all three together.
 - **The generate dialog has its own job hook.** `use-generate-invoices.ts` exists because
   `features/exams/use-exam-job.ts` keeps one idempotency key across form edits; a generic `hooks/`
@@ -3254,6 +3268,9 @@ What the module leaves out. The first items were decided in the plan (`docs/supe
   has left is stuck the same way: nothing can be issued to them, and only they could cancel it.
 - **Correcting a purchase receipt.** A receipt cannot be changed or reversed. A wrong quantity is put
   right with a stock adjustment or an asset disposal, and the order keeps the quantity as received.
+- **Correcting an order's date.** Once an order is marked as ordered, no route changes `order_date`. A
+  wrong date stays on the order and the PDF, counts in the procurement report's lead time, and no
+  delivery can be dated before it. An order without a delivery can be canceled and written again.
 - **Removing a supplier invoice.** No route deletes one entered by mistake. It can be corrected while
   finance has no live expense for it, but its order stays as it is and its amount still counts as billed.
 - **A rename behind an open order page.** Renaming a supplier or a stock item does not change the
@@ -3450,6 +3467,9 @@ What the module leaves out. The first items were decided in the plan (`docs/supe
   other filters mean saving a new report, making a new schedule with its recipients chosen again,
   and deleting the old schedule and then the old report. The API already takes a new `config`; an
   "Update the saved report" action on the report page would use it.
+- **A leaver's schedule cannot be taken over, only deleted.** It runs a person's own saved report with
+  their access, so a take-over would have to copy the report to the new owner first. Until then a
+  colleague saves the report and schedules it again.
 - **A schedule's recipients are counted only by the API.** The form states the limit of 50 people but
   cannot say how many a role holds, so a list that is too long is refused on saving. A people count
   in `/report-schedules/recipient-options` would let the form show the total.

@@ -10309,6 +10309,8 @@ paths:
       description: |-
         `POST /expenses/{id}:approve` — and post it to the ledger.
 
+        `payment_method` is required when the expense has none, and cannot change one it has.
+
         The submitter cannot approve their own, checked in `services` for the
         reason refunds' equivalent is: the rule is the module's and has to hold
         through any door.
@@ -10321,6 +10323,17 @@ paths:
         required: true
       tags:
       - expenses
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApproveExpense'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ApproveExpense'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ApproveExpense'
       security:
       - jwtAuth: []
       responses:
@@ -14781,7 +14794,8 @@ paths:
                 $ref: '#/components/schemas/InventoryStockAudit'
           description: ''
         '422':
-          description: The audit is not open, or nothing was counted.
+          description: The audit is not open, nothing was counted, or there are differences
+            and nobody else who can approve them.
   /api/v1/inventory/approver-roles:
     get:
       operationId: inventory_approver_roles_list
@@ -24159,7 +24173,8 @@ paths:
   /api/v1/purchase-orders/{id}:order:
     post:
       operationId: purchase_orders_:order_create
-      description: '`POST /purchase-orders/{id}:order` — sent to the supplier today.'
+      description: '`POST /purchase-orders/{id}:order` — sent to the supplier, today
+        unless dated.'
       summary: Place an approved purchase order
       parameters:
       - in: path
@@ -24170,6 +24185,17 @@ paths:
         required: true
       tags:
       - purchase-orders
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PurchaseOrderPlace'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PurchaseOrderPlace'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PurchaseOrderPlace'
       security:
       - jwtAuth: []
       responses:
@@ -24180,7 +24206,8 @@ paths:
                 $ref: '#/components/schemas/PurchaseOrder'
           description: ''
         '422':
-          description: Not approved, or the supplier is no longer active.
+          description: Not approved, a date in the future, or the supplier is no longer
+            active.
   /api/v1/purchase-orders/{id}:receive:
     post:
       operationId: purchase_orders_:receive_create
@@ -25643,41 +25670,8 @@ paths:
           description: ''
     delete:
       operationId: report_schedules_destroy
-      description: |-
-        Applies tenant + record-scope narrowing and writes audit entries.
-
-        Subclasses declare::
-
-            required_feature = "module.students"   # optional; None means "core, ungated"
-            required_permission = "students.student.view"
-            required_permission_map = {"create": "students.student.create", ...}
-            scope_own_field = "user_id"      # optional, the simple `own` record scope
-            scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
-
-        ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
-        docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
-        ahead of the feature-level (permission-key) check, and DRF evaluates
-        ``permission_classes`` in list order.
-
-        ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
-        means more than one column — a guardian's own children, say — the model
-        declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
-        it, the same way ``filter_assigned_to_user`` already works for
-        ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
-
-        ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
-        resource in a module tends to have — a child table (a student's guardians,
-        documents, …) has no such column of its own. Getting this wrong is not a
-        narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
-        whatever this names, so a table without that column raises ``FieldError``
-        for every campus-scoped user the moment they hit the endpoint — override it
-        per child viewset rather than leaving the default.
-
-        A route whose declaration is not the read key (an update, a delete, a colon
-        action) is scoped by the read key and then by its own, so its target must be
-        one the caller may read as well as act on. The read key is
-        ``required_permission`` unless ``scope_read_permission`` names another, and
-        ``scope_read_exempt_actions`` lists any action with no read requirement.
+      description: Your own, or with `reports.report-schedule.oversee` one its owner
+        cannot use any more.
       parameters:
       - in: path
         name: id
@@ -25693,6 +25687,8 @@ paths:
       responses:
         '204':
           description: No response body
+        '409':
+          description: 'conflict: its owner can still use the schedule.'
   /api/v1/report-schedules/{id}/runs:
     get:
       operationId: report_schedules_runs_list
@@ -27143,6 +27139,8 @@ paths:
         schema:
           type: string
           format: date
+        description: 'For `outstanding-aging`, today at the school: any other date
+          is a 400.'
         required: true
       - in: query
         name: format
@@ -31510,7 +31508,8 @@ paths:
                 $ref: '#/components/schemas/StockAdjustment'
           description: ''
         '422':
-          description: No such item, a change of zero, or a write-off that adds stock.
+          description: No such item, a change of zero, a write-off that adds stock,
+            or nobody else who can approve it.
   /api/v1/stock-adjustments/{id}:
     get:
       operationId: stock_adjustments_retrieve
@@ -40051,6 +40050,15 @@ components:
         seat_override_reason:
           type: string
           default: ''
+    ApproveExpense:
+      type: object
+      description: '`:approve` — how it is paid, for an expense recorded without a
+        method.'
+      properties:
+        payment_method:
+          allOf:
+          - $ref: '#/components/schemas/PaymentMethodEnum'
+          nullable: true
     ApproverRole:
       type: object
       description: A role a chain's `role` step may name (`GET /leave-policies/approver-roles`).
@@ -43140,7 +43148,7 @@ components:
     CollectionReportRow:
       type: object
       description: |-
-        `reports.collection_report`: confirmed money by day, method or cashier.
+        `reports.collection_report`: money taken and refunded by day, method or cashier.
 
         The row carries only the key it was grouped by; the other two are null.
         They are not `read_only` so the schema does not list them as always present.
@@ -43169,9 +43177,21 @@ components:
         count:
           type: integer
           readOnly: true
+        refunded:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          readOnly: true
+        net:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          readOnly: true
       required:
       - count
       - kind
+      - net
+      - refunded
       - total
     CollectionReportRowKindEnum:
       enum:
@@ -46641,6 +46661,8 @@ components:
         date_to:
           type: string
           format: date
+          description: 'For `outstanding-aging`, today at the school: any other date
+            is a 400.'
         student:
           type: string
           format: uuid
@@ -46769,6 +46791,8 @@ components:
         date_to:
           type: string
           format: date
+          description: 'For `outstanding-aging`, today at the school: any other date
+            is a 400.'
         group_by:
           allOf:
           - $ref: '#/components/schemas/GroupByEnum'
@@ -63810,6 +63834,15 @@ components:
       - supplier_name
       - total_amount
       - updated_at
+    PurchaseOrderPlace:
+      type: object
+      properties:
+        order_date:
+          type: string
+          format: date
+          nullable: true
+          description: When the order went to the supplier, never after the school's
+            today; today when left out.
     PurchaseOrderReject:
       type: object
       properties:
@@ -65086,7 +65119,6 @@ components:
       - overdue_follow_ups
       - owner_name
       - ownership
-      - pass_marks
       - pass_rate
       - passed
       - pending_days
@@ -65108,6 +65140,7 @@ components:
       - received_not_billed
       - received_value
       - recommended
+      - refunded
       - registration_no
       - remarks
       - renewals_of_issued_loans
@@ -65148,6 +65181,7 @@ components:
       - tax_amount
       - template_code
       - template_name
+      - theory_pass_marks
       - title
       - total
       - total_credit
@@ -65726,7 +65760,13 @@ components:
         is_own:
           type: boolean
           readOnly: true
-          description: Only the owner can change, resume or delete it.
+          description: Only the owner can change or resume it.
+        owner_can_use:
+          type: boolean
+          readOnly: true
+          description: False when the owner is not active staff, or may no longer
+            open or stop their schedules or export the report. Someone who oversees
+            schedules can then delete it.
         created_at:
           type: string
           format: date-time
@@ -65745,6 +65785,7 @@ components:
       - last_run_at
       - last_run_status
       - next_run_at
+      - owner_can_use
       - owner_name
       - paused_reason
       - recipient_roles
@@ -71124,8 +71165,11 @@ components:
       - updated_at
     SubjectPerformanceReportRow:
       type: object
-      description: '`reports.subject_performance`: one exam-subject''s theory marks,
-        absent/exempt left out.'
+      description: |-
+        `reports.subject_performance`: one exam-subject, absent/exempt left out.
+
+        Submitted or locked marks only. Marks and `max_marks` are theory and practical together;
+        `theory_pass_marks` leaves the practical's out.
       properties:
         kind:
           allOf:
@@ -71149,7 +71193,7 @@ components:
           exclusiveMaximum: true
           exclusiveMinimum: true
           readOnly: true
-        pass_marks:
+        theory_pass_marks:
           type: number
           format: double
           maximum: 10000000000
@@ -71206,11 +71250,11 @@ components:
       - kind
       - lowest_marks
       - max_marks
-      - pass_marks
       - pass_rate
       - passed
       - students
       - subject_name
+      - theory_pass_marks
     SubjectPerformanceReportRowKindEnum:
       enum:
       - subject-performance
@@ -72476,11 +72520,11 @@ components:
       - absence_rate
       - low_stock_items
       - maintenance_jobs_due
+      - net
       - open_applications
       - overdue_loans
       - pending_documents
       - staff_on_leave
-      - total
       - total_outstanding
       - unmarked_registers
     TileFigureKindEnum:

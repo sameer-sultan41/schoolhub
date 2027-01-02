@@ -17,7 +17,8 @@ export const SAVED_REPORT_KEYS = {
   delete: "reports.saved-report.delete",
 } as const satisfies Record<string, PermissionKey>;
 
-/** They reach the holder's own schedules; `oversee` also reads and pauses everyone's. */
+/** They reach the holder's own schedules; `oversee` also reads and pauses everyone's, and
+ * deletes one its owner cannot use any more. */
 export const REPORT_SCHEDULE_KEYS = {
   view: "reports.report-schedule.view",
   create: "reports.report-schedule.create",

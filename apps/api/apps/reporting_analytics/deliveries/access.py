@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING
 from rest_framework import status
 from rest_framework.exceptions import PermissionDenied
 
-from apps.reporting_analytics.catalog.engine import parse_config
+from apps.reporting_analytics.catalog.engine import parse_stored_config
 from core.api.exceptions import CodedAPIException, DomainRuleViolation, ModuleDisabled
 from core.rbac.permissions import scopes_for
 from core.reports.access import assert_can_run, source_keys
@@ -56,7 +56,7 @@ def assert_reach_unchanged(
     Call `assert_can_run` first: this resolves references.
     """
     try:
-        parse_config(definition, delivery.config, user=user, mode="export")
+        parse_stored_config(definition, delivery.config, user=user, mode="export")
     except DomainRuleViolation:
         raise ReportAccessChanged() from None
     if export_scopes(user, definition) != delivery.scopes:

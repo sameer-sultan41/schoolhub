@@ -112,6 +112,7 @@ from apps.fees_finance.report_serializers import (
     serialize_report_rows,
 )
 from apps.fees_finance.serializers import (
+    ApproveExpenseSerializer,
     BudgetSerializer,
     CancelInvoiceSerializer,
     CreateFeeInvoiceSerializer,
@@ -1845,25 +1846,40 @@ class ExpenseViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
         record_audit(request, "update", submitted, after={"status": submitted.status})
         return ActionResponse.ok(self.get_serializer(submitted).data, message="Expense submitted.")
 
-    @extend_schema(request=None, responses={200: ExpenseSerializer})
+    @extend_schema(request=ApproveExpenseSerializer, responses={200: ExpenseSerializer})
     def approve(self, request: Request, pk: str | None = None) -> Response:
         """`POST /expenses/{id}:approve` — and post it to the ledger.
+
+        `payment_method` is required when the expense has none, and cannot change one it has.
 
         The submitter cannot approve their own, checked in `services` for the
         reason refunds' equivalent is: the rule is the module's and has to hold
         through any door.
         """
-        approved = services.decide_expense(
-            expense=self.get_object(), approve=True, actor_id=request.user.pk
+        expense = self.get_object()
+        serializer = ApproveExpenseSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        decision = services.decide_expense(
+            expense=expense,
+            approve=True,
+            actor_id=request.user.pk,
+            payment_method=serializer.validated_data.get("payment_method"),
         )
-        record_audit(request, "approve", approved, after={"status": approved.status})
+        approved = decision.expense
+        record_audit(
+            request,
+            "approve",
+            approved,
+            before={"payment_method": decision.recorded_method},
+            after={"status": approved.status, "payment_method": approved.payment_method},
+        )
         return ActionResponse.ok(self.get_serializer(approved).data, message="Expense approved.")
 
     @extend_schema(request=None, responses={200: ExpenseSerializer})
     def reject(self, request: Request, pk: str | None = None) -> Response:
         rejected = services.decide_expense(
             expense=self.get_object(), approve=False, actor_id=request.user.pk
-        )
+        ).expense
         record_audit(request, "approve", rejected, after={"status": rejected.status})
         return ActionResponse.ok(self.get_serializer(rejected).data, message="Expense rejected.")
 
@@ -1993,7 +2009,9 @@ class FinanceReportView(TenantScopedViewSetMixin, APIView):
         },
     )
     def get(self, request: Request) -> Response:
-        serializer = FinanceReportQuerySerializer(data=request.query_params)
+        serializer = FinanceReportQuerySerializer(
+            data=request.query_params, context={"request": request}
+        )
         serializer.is_valid(raise_exception=True)
         payload = serializer.validated_data
 
@@ -2036,7 +2054,7 @@ class FinanceReportView(TenantScopedViewSetMixin, APIView):
         responses={202: OpenApiResponse(description="A job resource; poll GET /jobs/{id}.")},
     )
     def post(self, request: Request) -> Response:
-        serializer = FinanceReportQuerySerializer(data=request.data)
+        serializer = FinanceReportQuerySerializer(data=request.data, context={"request": request})
         serializer.is_valid(raise_exception=True)
         payload = serializer.validated_data
 
@@ -2108,7 +2126,9 @@ class FinanceReportSummaryView(TenantScopedViewSetMixin, APIView):
         responses={200: FinanceReportSummaryResponseSerializer},
     )
     def post(self, request: Request) -> Response:
-        serializer = FinanceReportSummaryRequestSerializer(data=request.data)
+        serializer = FinanceReportSummaryRequestSerializer(
+            data=request.data, context={"request": request}
+        )
         serializer.is_valid(raise_exception=True)
         payload = serializer.validated_data
         tenant = request.tenant

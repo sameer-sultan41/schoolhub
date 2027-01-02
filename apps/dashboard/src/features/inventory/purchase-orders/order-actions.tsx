@@ -19,6 +19,7 @@ import {
 import { INVENTORY_QUERY_MODULE } from "@/services/shared/inventory";
 import { isOrderStep, OrderStepDialog, type OrderStep } from "./order-step-dialog";
 import { OrderFormDialog } from "./order-form-dialog";
+import { PlaceOrderDialog } from "./place-order-dialog";
 import { RejectOrderDialog } from "./reject-order-dialog";
 import { ReceiveOrderDialog } from "./receive-order-dialog";
 import { useReceiveOutcome } from "./use-receive-outcome";
@@ -29,7 +30,7 @@ const REASON_ACTIONS = {
   close: (id: string, reason: string) => Services.purchaseOrders.closePurchaseOrder(id, reason),
 };
 type ReasonAction = keyof typeof REASON_ACTIONS;
-type DialogKind = "edit" | "receive" | "reject" | OrderStep | ReasonAction;
+type DialogKind = "edit" | "order" | "receive" | "reject" | OrderStep | ReasonAction;
 
 const REASON_FIELDS = ["reason"] as const;
 
@@ -117,6 +118,7 @@ export function OrderActions({ order }: { order: PurchaseOrderRecord }) {
         </Button>
       )}
       {kind === "edit" && <OrderFormDialog onOpenChange={onOpenChange} record={order} />}
+      {kind === "order" && <PlaceOrderDialog order={order} onOpenChange={onOpenChange} />}
       {kind === "receive" && (
         <ReceiveOrderDialog order={order} outcome={receiveOutcome} onOpenChange={onOpenChange} />
       )}

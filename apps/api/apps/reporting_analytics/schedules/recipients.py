@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import uuid
-from collections.abc import Collection, Mapping
+from collections.abc import Collection, Iterable, Mapping
 from typing import Any
 
 from django.conf import settings
@@ -11,12 +11,19 @@ from django.db.models import Q
 
 from apps.reporting_analytics.models import ReportSchedule
 from apps.reporting_analytics.people import live_assignments, staff_accounts, staff_roles
+from apps.reporting_analytics.permissions import SCHEDULE_DELETE, SCHEDULE_UPDATE, SCHEDULE_VIEW
 from core.api.exceptions import DomainRuleViolation
 from core.rbac.models import User
+from core.rbac.permissions import effective_permission_keys
+from core.reports.access import required_keys
 from core.reports.options import Option
+from core.reports.registry import registry
 
 #: The most people, and the most roles, one options answer holds; a search narrows the rest.
 OPTION_LIMIT = 50
+
+#: With one of these an owner can stop their own schedule.
+OWNER_ACTION_KEYS = frozenset({SCHEDULE_UPDATE, SCHEDULE_DELETE})
 
 
 def _people(
@@ -36,6 +43,40 @@ def schedule_owner(schedule: ReportSchedule) -> User | None:
     if schedule.created_by is None:
         return None
     return User.objects.filter(pk=schedule.created_by).first()
+
+
+def owners_who_can_view(
+    schedules: Iterable[ReportSchedule], *, tenant_id: uuid.UUID
+) -> dict[uuid.UUID, frozenset[str]]:
+    """The owners who are active staff and can open the schedules page, each with their keys."""
+    ids = {row.created_by for row in schedules if row.created_by}
+    held = {
+        owner.pk: effective_permission_keys(owner)
+        for owner in staff_accounts(tenant_id).filter(pk__in=ids)
+    }
+    return {pk: keys for pk, keys in held.items() if SCHEDULE_VIEW in keys}
+
+
+def usable_by_owner(schedules: Iterable[ReportSchedule], *, tenant_id: uuid.UUID) -> set[uuid.UUID]:
+    """The ids of the schedules whose owner can open, act on and still export them.
+
+    The people rules of `assert_can_run`, for a whole page. A module that is off or a report
+    that is gone is not the owner's doing, so neither counts against them.
+    """
+    schedules = list(schedules)
+    owners = owners_who_can_view(schedules, tenant_id=tenant_id)
+    usable = set()
+    for schedule in schedules:
+        held = owners.get(schedule.created_by) if schedule.created_by else None
+        if held is None:
+            continue
+        try:
+            needed = required_keys(registry.get(schedule.saved_report.report_key), "export")
+        except LookupError:
+            needed = frozenset()
+        if held & OWNER_ACTION_KEYS and needed <= held:
+            usable.add(schedule.pk)
+    return usable
 
 
 def resolve_recipients(schedule: ReportSchedule) -> list[User]:
