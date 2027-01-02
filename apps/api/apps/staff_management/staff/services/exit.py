@@ -49,7 +49,7 @@ def is_referenced_as_house_master(*, staff: Staff) -> bool:
 
 
 def clearance_blockers(staff: Staff) -> list[str]:
-    """What must be settled before this exit (§7 exit workflow), in full sentences.
+    """What must be settled before they leave, by `:exit` or `DELETE` (§7), in full sentences.
 
     Ends with what other modules registered in `exit_hooks`: unreturned library books and
     school assets, teaching allocations and published lessons. Advances have no check yet.
@@ -58,22 +58,20 @@ def clearance_blockers(staff: Staff) -> list[str]:
     if is_sole_class_teacher(staff=staff):
         blockers.append(
             "This staff member is the class teacher for one or more sections. "
-            "Reassign those sections before exiting them."
+            "Reassign those sections first."
         )
     if has_direct_reports(staff=staff):
         blockers.append(
-            "One or more staff members report to this staff member. Reassign their "
-            "reporting line before exiting them."
+            "One or more staff members report to this staff member. "
+            "Reassign their reporting line first."
         )
     if is_referenced_as_head(staff=staff):
         blockers.append(
             "This staff member is set as the head of a campus or department. "
-            "Reassign that headship before exiting them."
+            "Reassign that headship first."
         )
     if is_referenced_as_house_master(staff=staff):
-        blockers.append(
-            "This staff member is set as a house master. Reassign that house before exiting them."
-        )
+        blockers.append("This staff member is set as a house master. Reassign that house first.")
     return [*blockers, *exit_hooks.registered_blockers(staff)]
 
 
@@ -86,9 +84,9 @@ def lock_staff(staff: Staff) -> None:
 
 
 def lock_staff_for_delete(staff: Staff) -> None:
-    """Lock the staff row and refuse with a 409 while another module still has a claim on them."""
+    """Lock the staff row and refuse with a 409 while any duty or claim would block their exit."""
     lock_staff(staff)
-    blockers = exit_hooks.registered_blockers(staff)
+    blockers = clearance_blockers(staff)
     if blockers:
         raise Conflict(f"Cannot delete this staff member. {' '.join(blockers)}")
 

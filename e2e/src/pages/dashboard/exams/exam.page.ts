@@ -33,7 +33,7 @@ export class ExamPage extends BasePage {
     return this.page.getByRole("list", { name: "Exam progress" });
   }
 
-  tab(name: "Subjects"): Locator {
+  tab(name: "Subjects" | "Schedule" | "Marks" | "Results"): Locator {
     return this.page
       .getByRole("tablist", { name: "Exam sections" })
       .getByRole("tab", { name, exact: true });

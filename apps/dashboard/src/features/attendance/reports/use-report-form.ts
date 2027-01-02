@@ -7,8 +7,8 @@ import { useTranslations } from "next-intl";
 import { useDataGridUrlState } from "@/hooks/use-data-grid-url-state";
 import { useSections } from "@/hooks/use-reference-data";
 import { useUrlParams } from "@/hooks/use-url-params";
-import { todayIsoDate } from "@/lib/helpers";
 import { queryKeys } from "@/lib/query-client";
+import { todayInZone } from "@/lib/school-day";
 import { Services } from "@/services";
 import {
   REPORT_DEFAULT_SORTING,
@@ -40,7 +40,13 @@ import type { ReportFormFieldValues } from "./report-form";
  * report reported, or not yet known); once the tenant is known to mark daily, a `period` left in
  * the URL is cleared, so no hidden filter applies.
  */
-export function useReportForm({ periodMode }: { periodMode: boolean }) {
+export function useReportForm({
+  periodMode,
+  timeZone,
+}: {
+  periodMode: boolean;
+  timeZone: string | undefined;
+}) {
   const t = useTranslations("attendance");
   const { searchParams, setParams } = useUrlParams();
   const { filters, setFilters, pagination, onPaginationChange, setPageIndex } = useDataGridUrlState(
@@ -53,7 +59,7 @@ export function useReportForm({ periodMode }: { periodMode: boolean }) {
     },
   );
 
-  const today = todayIsoDate();
+  const today = todayInZone(timeZone);
   const fields = isReportKind(filters.kind) ? REPORT_KIND_FIELDS[filters.kind] : null;
   const dates = effectiveReportDates(filters, today);
 

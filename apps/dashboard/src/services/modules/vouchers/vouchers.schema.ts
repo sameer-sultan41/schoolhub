@@ -42,3 +42,25 @@ export type IssueVoucherFormValues = z.infer<typeof issueVoucherFormSchema>;
 export function defaultIssueVoucherFormValues(): IssueVoucherFormValues {
   return { provider: DEFAULT_VOUCHER_PROVIDER, validity_days: "" };
 }
+
+/** The print-vouchers form: a single issue's fields, and which invoices the run covers. */
+export function createIssueVoucherRunFormSchema(messages: IssueVoucherFormMessages) {
+  return createIssueVoucherFormSchema(messages).extend({
+    academic_session_id: z.string().min(1, messages.required),
+    // Not trimmed: the server matches the exact label it listed.
+    period_label: z.string().min(1, messages.required),
+    class_id: z.string(),
+    section_id: z.string(),
+  });
+}
+export type IssueVoucherRunFormValues = z.infer<ReturnType<typeof createIssueVoucherRunFormSchema>>;
+
+export function defaultIssueVoucherRunFormValues(): IssueVoucherRunFormValues {
+  return {
+    ...defaultIssueVoucherFormValues(),
+    academic_session_id: "",
+    period_label: "",
+    class_id: "",
+    section_id: "",
+  };
+}

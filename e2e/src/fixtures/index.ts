@@ -1,12 +1,20 @@
 import { randomUUID } from "node:crypto";
 import { test as base, expect, type BrowserContext, type Page } from "@playwright/test";
 import type { ApiClient } from "@schoolhub/api-client";
-import type { AuthenticatedUser, LoginCredentials } from "@schoolhub/types";
+import type { LoginCredentials } from "@schoolhub/types";
 import { SESSION_COOKIE_NAME } from "@/constants";
-import { buildUser } from "@/data/factories";
-import { env } from "@/env";
+import { buildUser, type MockUser } from "@/data/factories";
+import { dashboardTenantOrigin, env } from "@/env";
 import { createLiveSession } from "@/lib/live-api";
 import { deleteSavedReport } from "@/lib/live-reporting";
+import {
+  newPassword,
+  VIEWPORTS,
+  type JoinOptions,
+  type SignedInPerson,
+} from "@/lib/pilot-journey/people";
+import type { PilotPerson, PilotSchool } from "@/lib/pilot-journey/school";
+import { pilotScreens } from "@/lib/pilot-journey/screens";
 import { E2E_OTHER_ADMIN_EMAIL } from "@/lib/seed-constants";
 import { MockApi, authModule, dashboardHomeModule } from "@/mocks";
 import {
@@ -111,6 +119,7 @@ import {
   StockAuditsPage,
   StudentCreateStepperPage,
   StudentDetailPage,
+  GuardianInvitationsPage,
   StudentsPage,
   MyTimetablePage,
   TemplatesPage,
@@ -144,7 +153,7 @@ export interface E2EOptions {
    * User the `signedIn` fixture authenticates as. Override per file or per describe:
    * `test.use({ authUser: buildUserWithoutPermissions() })`.
    */
-  authUser: AuthenticatedUser;
+  authUser: MockUser;
 }
 
 /**
@@ -172,7 +181,7 @@ export interface E2EFixtures {
    * Puts the browser in a signed-in state: session cookie set, `/auth/*` and `/tenant`
    * stubbed for `authUser`. Destructure it to opt in; it does nothing otherwise.
    */
-  signedIn: AuthenticatedUser;
+  signedIn: MockUser;
   loginPage: LoginPage;
   acceptInvitePage: AcceptInvitePage;
   forgotPasswordPage: ForgotPasswordPage;
@@ -181,6 +190,7 @@ export interface E2EFixtures {
   staffPage: StaffPage;
   staffAccountPage: StaffAccountPage;
   publicSitePage: PublicSitePage;
+  guardianInvitationsPage: GuardianInvitationsPage;
   studentsPage: StudentsPage;
   studentCreateStepperPage: StudentCreateStepperPage;
   studentDetailPage: StudentDetailPage;
@@ -305,6 +315,15 @@ export interface E2EFixtures {
    */
   signInAsSecondIdentity: (credentials: LoginCredentials) => Promise<SecondIdentity>;
   /**
+   * Accepts an emailed invitation as `person` and signs them in, at the school's own address and
+   * in a browser context of their own, which closes with the test. One sign-in each.
+   */
+  joinSchool: (
+    school: PilotSchool,
+    person: PilotPerson,
+    options: JoinOptions,
+  ) => Promise<SignedInPerson>;
+  /**
    * A run-unique name for a report the live admin saves. When the test ends, passed or not, the
    * report of that name and its schedules are deleted, so a stack that stays up sends nothing and
    * keeps a short list.
@@ -414,6 +433,10 @@ export const test = base.extend<E2EOptions & E2EFixtures, E2EWorkerFixtures>({
 
   publicSitePage: async ({ page }, use) => {
     await use(new PublicSitePage(page));
+  },
+
+  guardianInvitationsPage: async ({ page }, use) => {
+    await use(new GuardianInvitationsPage(page));
   },
 
   studentsPage: async ({ page }, use) => {
@@ -866,6 +889,36 @@ export const test = base.extend<E2EOptions & E2EFixtures, E2EWorkerFixtures>({
         portalPage: new PortalPage(page),
         portalChildPage: new PortalChildPage(page),
       };
+    });
+
+    for (const context of contexts) {
+      await context.close();
+    }
+  },
+
+  joinSchool: async ({ browser }, use) => {
+    const contexts: BrowserContext[] = [];
+
+    await use(async (school, person, { link, viewport = "desktop", onInvitation }) => {
+      const context = await browser.newContext({
+        baseURL: dashboardTenantOrigin(school.slug),
+        storageState: { cookies: [], origins: [] },
+        viewport: VIEWPORTS[viewport],
+        ...(viewport === "phone" && { isMobile: true, hasTouch: true, deviceScaleFactor: 2 }),
+      });
+      contexts.push(context);
+
+      const page = await context.newPage();
+      const acceptInvite = new AcceptInvitePage(page);
+      const password = newPassword();
+      await page.goto(link);
+      await acceptInvite.newPassword.waitFor();
+      await onInvitation?.(page);
+      await acceptInvite.accept(password);
+      await page.waitForURL((url) => url.pathname === "/login");
+      await new LoginPage(page).signIn({ identifier: person.email, password });
+      await page.waitForURL((url) => !url.pathname.startsWith("/login"));
+      return { page, screens: pilotScreens(page) };
     });
 
     for (const context of contexts) {

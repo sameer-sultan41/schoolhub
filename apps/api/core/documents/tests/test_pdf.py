@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import ast
 import base64
+import contextlib
 import inspect
+import re
 import struct
 import tempfile
 import threading
@@ -31,6 +33,18 @@ PNG = (
 )
 # An embedded image is a PDF stream object, whose dictionary is never compressed.
 EMBEDDED_IMAGE = b"/Subtype /Image"
+ARABIC_FONT = re.compile(rb"Noto-?(?:Nastaliq|Naskh|Kufi|Sans)-?(?:Urdu|Arabic)")
+_STREAM = re.compile(rb"stream\r?\n(.*?)endstream", re.DOTALL)
+
+
+def readable(pdf_bytes: bytes) -> bytes:
+    """The PDF with its compressed streams appended: font names are inside one of them."""
+    parts = [pdf_bytes]
+    for content in _STREAM.findall(pdf_bytes):
+        # A stream that is not deflated is already readable in the raw bytes.
+        with contextlib.suppress(zlib.error):
+            parts.append(zlib.decompressobj().decompress(content))
+    return b"\n".join(parts)
 
 
 class RenderTests(SimpleTestCase):

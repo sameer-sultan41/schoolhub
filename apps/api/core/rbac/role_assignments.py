@@ -1,8 +1,9 @@
 """Giving a school's staff their roles, each with a record scope (ADR-0061).
 
 The only code that gives, changes or takes away a single staff role, used by staff `:invite` and
-the staff role endpoints. An exit and school provisioning write their own rows. `users`, `roles`
-and `user_roles` carry no RLS, so every query here names the school.
+the staff role endpoints. School provisioning writes its own rows, and so does an exit, after
+`assert_owner_remains_without`. `users`, `roles` and `user_roles` carry no RLS, so every query here
+names the school.
 Rows are saved and deleted one by one: `core.rbac.signals` then evicts the holder's caches.
 """
 
@@ -26,6 +27,8 @@ from core.rbac.roles import SCHOOL_OWNER
 #: such a key back out of the registry would not take it off the live role.
 DELEGATED_ROLES = ("teacher", "class_teacher")
 DELEGATING_ROLES = ("school_admin", "hr_staff")
+
+_ACTIVE_HOLDER = Q(user__is_active=True, user__deleted_at__isnull=True)
 
 #: Where someone holds a delegating role: `(all, None)`, or `(campus, id)` for each campus.
 type OfficeReach = frozenset[tuple[str, uuid.UUID | None]]
@@ -206,19 +209,34 @@ def remove_role(assignment: UserRole, *, actor: RbacUser) -> None:
     UserRole.objects.filter(pk=assignment.pk).delete()
 
 
-def assert_covers_held_roles(user: User, *, actor: RbacUser) -> None:
-    """403 unless ``actor`` could give every role ``user`` holds.
+def assert_covers_held_roles(user: User, *, actor: RbacUser, refusal: str) -> None:
+    """403, saying ``refusal``, unless ``actor`` could give every role ``user`` holds.
 
     For an action that hands the account to whoever the actor chooses, such as sending a pending
-    account's invitation to another address: otherwise it would be a way around `assign_role`.
+    account's invitation to another address, or that weakens its sign-in: otherwise it would be a
+    way around `assign_role`.
     """
     office = office_reach(actor)
     for held in live_assignments(user).prefetch_related("role__permissions"):
         if not may_manage(held, actor=actor, office=office):
-            raise PermissionDenied(
-                "This account holds a role with permissions you don't hold yourself, so you "
-                "can't send its invitation to another address."
-            )
+            raise PermissionDenied(refusal)
+
+
+@transaction.atomic
+def assert_owner_remains_without(user: User) -> None:
+    """409 when ``user``'s leaving would take the school's last active, school-wide owner.
+
+    Call it before ending the login or its roles, in the same transaction.
+    """
+    owners = _school_wide_owners(user.tenant_id)
+    if not owners.filter(user_id=user.pk).exists():
+        return
+    _lock_owners(owners)
+    active = owners.filter(_ACTIVE_HOLDER)
+    if not active.filter(user_id=user.pk).exists():
+        return
+    if not active.exclude(user_id=user.pk).exists():
+        raise LastSchoolOwner()
 
 
 def _school_roles(tenant_id: uuid.UUID | None) -> QuerySet[Role]:
@@ -302,21 +320,26 @@ def _assert_may_grant(
 
 
 def _assert_owner_remains(assignment: UserRole) -> None:
-    """Refuse to take the school's last active, school-wide owner.
-
-    Every owner assignment is locked in one order, so two owners removing each other take
-    turns; the second then reads what the first left.
-    """
+    """Refuse to take the school's last active, school-wide owner."""
     if assignment.role.slug != SCHOOL_OWNER or assignment.scope != RecordScope.ALL:
         return
-    owners = UserRole.objects.filter(
+    owners = _school_wide_owners(assignment.user.tenant_id)
+    _lock_owners(owners)
+    if not owners.filter(_ACTIVE_HOLDER).exclude(pk=assignment.pk).exists():
+        raise LastSchoolOwner()
+
+
+def _school_wide_owners(tenant_id: uuid.UUID | None) -> QuerySet[UserRole]:
+    return UserRole.objects.filter(
         role__slug=SCHOOL_OWNER,
         role__deleted_at__isnull=True,
-        user__tenant_id=assignment.user.tenant_id,
+        user__tenant_id=tenant_id,
         deleted_at__isnull=True,
         scope=RecordScope.ALL,
     )
+
+
+def _lock_owners(owners: QuerySet[UserRole]) -> None:
+    """Lock every owner assignment in one order, so two owners leaving at once take turns; the
+    second then reads what the first left."""
     list(owners.select_for_update(of=("self",)).order_by("pk"))
-    others = owners.exclude(pk=assignment.pk)
-    if not others.filter(user__is_active=True, user__deleted_at__isnull=True).exists():
-        raise LastSchoolOwner()

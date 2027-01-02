@@ -27,13 +27,9 @@ import { safeNextPath } from "@/lib/safe-next-path";
 import { ApiError, Services } from "@/services";
 import { createMfaCodeSchema, type MfaCodeValues } from "@/services/modules/auth/auth.schema";
 import { AuthPageHeader } from "./auth-page-header";
+import { useDescribeMfaLock } from "./use-describe-mfa-lock";
 
 type Factor = "code" | "recovery";
-
-/** Minutes to wait, rounded up, from a refusal's `Retry-After` seconds. */
-function minutesFrom(seconds: number): number {
-  return Math.max(1, Math.ceil(seconds / 60));
-}
 
 /**
  * The second factor of a challenged sign-in (`/auth/mfa:verify`): a TOTP code, or one of the
@@ -51,6 +47,7 @@ export function MfaVerifyForm() {
   const searchParams = useSearchParams();
   const queryClient = useQueryClient();
   const [factor, setFactor] = useState<Factor>("code");
+  const describeLock = useDescribeMfaLock();
   // The server render has no challenge to know about; assume one, and the client corrects it.
   const hasChallenge = useSyncExternalStore(
     Services.auth.subscribeMfaChallenge,
@@ -75,11 +72,8 @@ export function MfaVerifyForm() {
   const error = mutation.error instanceof ApiError ? mutation.error : null;
   const errorMessage = (() => {
     if (!error) return null;
-    if (error.code === "mfa_locked") {
-      return error.retryAfter !== null
-        ? t("lockedFor", { minutes: minutesFrom(error.retryAfter) })
-        : t("lockedByOperator");
-    }
+    const locked = describeLock(error);
+    if (locked !== undefined) return locked;
     return tErrors.has(error.code) ? tErrors(error.code) : error.message;
   })();
 

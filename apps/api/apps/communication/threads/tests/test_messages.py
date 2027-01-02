@@ -7,6 +7,7 @@ import datetime
 from django.db import connection
 from django.http import Http404
 from django.test.utils import CaptureQueriesContext
+from django.utils import timezone
 from rest_framework import status
 
 from apps.communication import uploads
@@ -449,6 +450,69 @@ class ListMessagesTests(MessageTestCase):
 
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
         self.assertEqual(len(many.captured_queries), len(few.captured_queries))
+
+
+class SenderNameTests(MessageTestCase):
+    def rename(self, user, first_name: str, last_name: str = "", **fields) -> None:
+        user.first_name, user.last_name = first_name, last_name
+        for field, value in fields.items():
+            setattr(user, field, value)
+        with tenant_context(self.tenant.id):
+            user.save(update_fields=["first_name", "last_name", *fields])
+
+    def senders(self, thread) -> dict[str, str | None]:
+        response = self.client.get(messages_url(thread))
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        return {row["sender_id"]: row["sender_name"] for row in response.data["data"]}
+
+    def test_each_participant_reads_who_wrote_what(self) -> None:
+        self.rename(self.user, "Hina", "Raza")
+        self.rename(self.guardian_user, "Sana", "Khan")
+        thread = self.guardian_thread(self.user)
+        with tenant_context(self.tenant.id):
+            MessageFactory(thread=thread, sender_id=self.guardian_user.pk)
+        expected = {str(self.user.pk): "Hina Raza", str(self.guardian_user.pk): "Sana Khan"}
+
+        self.assertEqual(self.senders(thread), expected)
+        authenticate(self.client, self.guardian_user)
+        self.assertEqual(self.senders(thread), expected)
+
+    def test_a_nameless_sender_is_null_never_their_email(self) -> None:
+        self.rename(self.user, "")
+        thread = self.guardian_thread(self.user)
+        authenticate(self.client, self.guardian_user)
+
+        self.assertEqual(self.senders(thread), {str(self.user.pk): None})
+
+    def test_a_sender_whose_account_ended_keeps_their_name(self) -> None:
+        self.rename(self.colleague, "Omar", "Farooq", is_active=False, deleted_at=timezone.now())
+        thread = self.make_thread(self.colleague, self.user)
+
+        self.assertEqual(self.senders(thread), {str(self.colleague.pk): "Omar Farooq"})
+
+    def test_a_reply_returns_its_senders_name(self) -> None:
+        self.rename(self.user, "Hina", "Raza")
+        thread = self.make_thread(self.user, self.colleague)
+
+        response = self.post(thread)
+
+        self.assertEqual(response.data["data"]["sender_name"], "Hina Raza")
+
+    def test_many_senders_cost_one_user_query(self) -> None:
+        with tenant_context(self.tenant.id):
+            others = [UserFactory(tenant=self.tenant) for _ in range(3)]
+        thread = self.make_thread(self.user, self.colleague, *others)
+        self.senders(thread)  # fills the caches of the caller's keys
+        with CaptureQueriesContext(connection) as one_sender:
+            self.senders(thread)
+
+        with tenant_context(self.tenant.id):
+            for sender in (self.colleague, *others):
+                MessageFactory(thread=thread, sender_id=sender.pk)
+        with CaptureQueriesContext(connection) as five_senders:
+            self.assertEqual(len(self.senders(thread)), 5)
+
+        self.assertEqual(len(five_senders), len(one_sender))
 
 
 class MarkReadTests(MessageTestCase):

@@ -28,6 +28,17 @@ export function createRideFormSchema(messages: RideFormMessages) {
 
 export type RideFormValues = z.infer<ReturnType<typeof createRideFormSchema>>;
 
+/** Copying a route's riders from one session to the next. */
+export function createCopyRidersSchema(messages: Record<"required" | "dateInvalid", string>) {
+  return z.object({
+    source_session_id: z.string().min(1, messages.required),
+    academic_session_id: z.string().min(1, messages.required),
+    start_date: z.string().refine(isIsoDate, messages.dateInvalid),
+  });
+}
+
+export type CopyRidersFormValues = z.infer<ReturnType<typeof createCopyRidersSchema>>;
+
 /** The last day ridden. */
 export function createEndRideSchema(messages: Record<"dateInvalid", string>) {
   return z.object({ end_date: z.string().refine(isIsoDate, messages.dateInvalid) });

@@ -2,11 +2,19 @@ import { fetchPage } from "@schoolhub/api-client";
 import type { Page } from "@schoolhub/types";
 import { apiClient } from "@/lib/auth";
 import { endpoints } from "@/services/endpoints";
-import { toIssueVoucherBody, toVouchersQueryParams } from "./vouchers-helper";
+import type { JobAccepted } from "@/services/modules/jobs/jobs-service";
+import { fetchSignedDownloadUrl } from "@/services/shared/signed-download";
+import {
+  toIssueVoucherBody,
+  toIssueVoucherRunBody,
+  toVouchersQueryParams,
+} from "./vouchers-helper";
 import type {
   IssueVoucherInput,
+  IssueVoucherRunInput,
   VoucherFormat,
   VoucherRecord,
+  VoucherRunPeriod,
   VouchersQuery,
 } from "./vouchers-type";
 
@@ -42,4 +50,36 @@ export async function issueVoucher(
 export async function voidVoucher(id: string, reason: string): Promise<VoucherRecord> {
   const { data } = await apiClient.post<VoucherRecord>(endpoints.vouchers.void(id), { reason });
   return data;
+}
+
+/**
+ * Issues and prints one period's vouchers: `202` + a job whose file is one PDF. A family's open
+ * voucher for the same amount is printed again, so a second run never bills twice. The
+ * `idempotencyKey` makes a double click replay the first answer.
+ */
+export async function issueVoucherRun(
+  input: IssueVoucherRunInput,
+  idempotencyKey: string,
+): Promise<{ jobId: string }> {
+  const { data } = await apiClient.post<JobAccepted>(
+    endpoints.vouchers.issueRun,
+    toIssueVoucherRunBody(input),
+    { idempotencyKey },
+  );
+  return { jobId: data.job_id };
+}
+
+/** The session's periods with invoices left to collect, newest first. Labels are exact text. */
+export async function fetchVoucherRunPeriods(
+  academicSessionId: string,
+): Promise<VoucherRunPeriod[]> {
+  const { data } = await apiClient.get<VoucherRunPeriod[]>(endpoints.vouchers.runPeriods, {
+    query: { academic_session_id: academicSessionId },
+  });
+  return data;
+}
+
+/** The finished run's file: only the person who asked for it gets a link. */
+export async function fetchVoucherRunDownloadUrl(jobId: string): Promise<string> {
+  return fetchSignedDownloadUrl(endpoints.vouchers.runDownload(jobId));
 }

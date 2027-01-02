@@ -13,7 +13,8 @@ it at ``/auth/mfa:verify``, with a TOTP code or a recovery code, for the normal 
     count. Every ``MFA_MAX_FAILED_ATTEMPTS`` consecutive failures lock the second factor
     (``users.mfa_locked_until``), for ``MFA_LOCKOUT_SECONDS`` the first time and twice as long
     each time after. At ``MFA_PERMANENT_LOCKOUT_ATTEMPTS`` (100, §5.2.2's ceiling) it stays
-    locked until an operator runs ``create_platform_admin --unlock-mfa``. While locked even a
+    locked until an operator runs ``create_platform_admin --unlock-mfa`` or
+    ``reset_school_user_mfa --unlock``, or a colleague resets the factor. While locked even a
     right code is refused (``MfaLockedOut``). The count lives in the row, not the cache,
     because production Redis evicts keys (``allkeys-lru``) and a password holder mints a fresh
     challenge per login.
@@ -24,7 +25,7 @@ it at ``/auth/mfa:verify``, with a TOTP code or a recovery code, for the normal 
   ``MFA_CHALLENGE_TTL_SECONDS``). Each redemption increments its cache counter first; past
   ``MFA_CHALLENGE_MAX_ATTEMPTS``, or after its one successful use, it is dead.
 
-v1 enforces MFA for platform users only; tenant MFA is deferred (docs/deferred-work.md).
+Platform users must have it; a school's staff may turn it on, and off again (ADR-0085).
 """
 
 from __future__ import annotations
@@ -50,6 +51,7 @@ from rest_framework import status
 from core.api.exceptions import CodedAPIException, Conflict
 from core.integrations import crypto
 from core.rbac.models import MfaRecoveryCode, User
+from core.rbac.sessions import revoke_refresh_tokens
 from core.tenancy.access import user_may_authenticate
 
 RECOVERY_CODE_COUNT = 10
@@ -86,17 +88,32 @@ class MfaAlreadyEnabled(CodedAPIException):
     default_code = "mfa_already_enabled"
 
 
+class MfaNotEnabled(CodedAPIException):
+    """Turning off, or resetting, a second factor that is not on."""
+
+    status_code = status.HTTP_409_CONFLICT
+    default_detail = "Two-factor authentication is not on for this account."
+    default_code = "mfa_not_enabled"
+
+
+class PasswordChanged(Exception):
+    """The password was changed after the caller's was checked; the caller must be refused."""
+
+
 class MfaLockedOut(CodedAPIException):
     """Too many consecutive wrong codes: every code is refused until the lockout lifts.
 
-    ``wait`` is the seconds left (the response's ``Retry-After``); None for the lock only an
-    operator lifts.
+    ``wait`` is the seconds left (the response's ``Retry-After``); None for the lock that only a
+    reset or an operator lifts.
     """
 
     status_code = status.HTTP_429_TOO_MANY_REQUESTS
     default_detail = "Too many wrong codes. Wait a few minutes, then try again."
     default_code = "mfa_locked"
-    permanent_detail = "Too many wrong codes. Ask a platform administrator to unlock your account."
+    permanent_detail = (
+        "Too many wrong codes. Ask a colleague who manages staff, or SchoolHub support, to reset "
+        "two-step sign-in."
+    )
 
     def __init__(self, wait: int | None) -> None:
         super().__init__(None if wait is not None else self.permanent_detail)
@@ -116,24 +133,40 @@ def secret_for(user: User) -> str | None:
     return str(crypto.decrypt(bytes(user.mfa_secret))["secret"])
 
 
+def _issuer(user: User) -> str:
+    """The name an authenticator app shows: the school's, so one address at two schools gives two
+    entries. Without colons, which separate issuer and account in the URI's label."""
+    school = " ".join(user.tenant.name.replace(":", " ").split()) if user.tenant else ""
+    return school or settings.MFA_ISSUER_NAME
+
+
 def begin_enrolment(user: User) -> tuple[str, str]:
     """Store a new, not yet enabled secret; return it and its ``otpauth://`` URI.
 
     Refused once MFA is on (``MfaAlreadyEnabled``), judged by the row, not by ``user`` as loaded
     at authentication: the write is conditional on ``mfa_enabled=False``, so an enrol racing a
-    confirm can never replace the confirmed secret. Calling it again before confirming replaces
-    the pending secret, so a user who lost the QR code can start over.
+    confirm can never replace the confirmed secret. It is conditional on ``user.password`` too:
+    an enrol checked against the old password raises ``PasswordChanged`` instead of landing after
+    a reset. Calling it again before confirming replaces the pending secret, so a user who lost
+    the QR code can start over, and lifts any lockout: the wrong codes were for the old secret.
     """
     secret = pyotp.random_base32()
     ciphertext = crypto.encrypt({"secret": secret})
-    replaced = User.objects.filter(pk=user.pk, mfa_enabled=False).update(
-        mfa_secret=ciphertext, mfa_last_timecode=None, updated_at=timezone.now()
+    checked = User.objects.filter(pk=user.pk, password=user.password)
+    replaced = checked.filter(mfa_enabled=False).update(
+        mfa_secret=ciphertext,
+        mfa_last_timecode=None,
+        mfa_failed_attempts=0,
+        mfa_locked_until=None,
+        updated_at=timezone.now(),
     )
     if not replaced:
-        raise MfaAlreadyEnabled()
+        raise MfaAlreadyEnabled() if checked.exists() else PasswordChanged()
     user.mfa_secret = ciphertext
     user.mfa_last_timecode = None
-    uri = _totp(secret).provisioning_uri(name=user.email, issuer_name=settings.MFA_ISSUER_NAME)
+    user.mfa_failed_attempts = 0
+    user.mfa_locked_until = None
+    uri = _totp(secret).provisioning_uri(name=user.email, issuer_name=_issuer(user))
     return secret, uri
 
 
@@ -243,6 +276,32 @@ def reset(user: User) -> None:
         ]
     )
     MfaRecoveryCode.objects.filter(user=user).delete()
+
+
+def disable(user: User, *, code: str | None = None, recovery_code: str | None = None) -> bool:
+    """Turn MFA off for the account holder, who gives a code or a recovery code.
+
+    False when it is wrong (counted, MFA stays on). ``MfaNotEnabled`` is judged by the locked row.
+    """
+    with transaction.atomic():
+        locked = User.objects.select_for_update().get(pk=user.pk)
+        if not locked.mfa_enabled:
+            raise MfaNotEnabled()
+        passed = (
+            verify(locked, code)
+            if code is not None
+            else use_recovery_code(locked, recovery_code or "")
+        )
+        if passed:
+            reset(locked)
+        return passed
+
+
+def reset_for_holder(user: User) -> None:
+    """``reset`` by somebody else: also ends every session, whose tokens may still say "otp"."""
+    with transaction.atomic():
+        reset(user)
+        revoke_refresh_tokens(user.pk)
 
 
 def rotate_mfa_secrets() -> int:

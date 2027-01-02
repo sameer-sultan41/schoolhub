@@ -366,7 +366,12 @@ export type { PaymentMethod, PaymentRecord, PaymentStatus } from "./modules/paym
 export type { ReceiptFormat, ReceiptRecord } from "./modules/receipts";
 export type { RefundRecord, RefundStatus } from "./modules/refunds";
 export type { SettlementImportRecord, SettlementImportStatus } from "./modules/settlement-imports";
-export type { VoucherFormat, VoucherRecord, VoucherStatus } from "./modules/vouchers";
+export type {
+  VoucherFormat,
+  VoucherRecord,
+  VoucherRunSkip,
+  VoucherStatus,
+} from "./modules/vouchers";
 export type {
   ExpenseCategoriesQuery,
   ExpenseCategoryInput,

@@ -58,6 +58,7 @@ function staffDetail(): Awaited<ReturnType<typeof Services.staff.fetchStaffById>
     address: null,
     sensitive_fields_visible: true,
     login_email: null,
+    can_reset_mfa: false,
   };
 }
 

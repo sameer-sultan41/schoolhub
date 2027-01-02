@@ -13,6 +13,8 @@ export function transportServicesMock() {
       "fetchAssignmentPage",
       "assignTransport",
       "bulkAssignTransport",
+      "fetchCopyRidersPreview",
+      "copyRiders",
       "endAssignment",
       "approveAssignment",
       "rejectAssignment",

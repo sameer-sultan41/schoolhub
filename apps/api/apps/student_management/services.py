@@ -13,7 +13,7 @@ import hashlib
 import uuid
 from collections.abc import Iterable, Mapping
 from collections.abc import Set as AbstractSet
-from datetime import date
+from datetime import date, datetime
 from typing import Any
 
 from django.db import connection, transaction
@@ -22,7 +22,7 @@ from django.db.models.functions import Length
 from django.utils import timezone
 from rest_framework.exceptions import NotFound
 
-from apps.school_organization.models import Section
+from apps.school_organization.models import AcademicSession, Section
 from apps.school_organization.services import assert_section_capacity, assert_session_writable
 from apps.student_management import exit_hooks, uploads
 from apps.student_management.models import (
@@ -43,6 +43,7 @@ from apps.student_management.portal_accounts.services import (
     sync_student_portal_accounts,
 )
 from core.api.exceptions import Conflict, DomainRuleViolation
+from core.audit.services import record_system_audit
 from core.exports.tabular import spreadsheet_safe_row
 from core.files.services import assert_file_usable
 from core.rbac.models import User
@@ -649,8 +650,8 @@ def with_active_class(queryset: QuerySet[Any], *, student_ref: str) -> QuerySet[
 def active_students() -> QuerySet[Any]:
     """Students in a class now, with `with_active_class`'s annotations.
 
-    A graduate's own status stays `active`, so the status alone is not enough. The caller
-    applies record scope.
+    A student registered but not placed is `active` too, so the status alone is not enough. The
+    caller applies record scope.
     """
     students = Student.objects.alive().filter(status=StudentStatus.ACTIVE)
     return with_active_class(students, student_ref="pk").filter(active_class_id__isnull=False)
@@ -728,9 +729,11 @@ def enroll_student(
 ) -> StudentEnrollment:
     """Enroll ``student`` into a session/class/section (module doc §7.1, §11).
 
+    A graduate who is enrolled again becomes a current student, within the plan's limit.
+
     Ordering matters: session-writable -> lock the student -> student-active -> prerequisites
     (>=1 guardian, >=1 emergency contact) -> section-belongs-to-class ->
-    date-in-session -> lock the section row -> count active occupants under
+    date-in-session -> plan quota -> lock the section row -> count active occupants under
     that lock -> capacity check -> create. Locking after the cheap checks and
     before the expensive count is what makes the capacity check race-safe
     under concurrent enrollments into the same section.
@@ -738,10 +741,16 @@ def enroll_student(
     assert_session_writable(academic_session)
     # Before the section: a transfer locks the student, then the section.
     lock_loaded_student(student)
-    assert_student_active(student)
+    returning = student.status == StudentStatus.GRADUATED
+    if not returning:
+        assert_student_active(student)
     assert_enrollment_prerequisites(student)
     assert_section_belongs_to_class(section=section, school_class=school_class)
     assert_date_in_session(session=academic_session, enrollment_date=enrollment_date)
+    if returning:
+        # Before the section, the order creating and then enrolling a student takes the locks in.
+        check_quota(tenant_id, "students")
+        _set_status(student, StudentStatus.ACTIVE, actor_id=actor_id)
     _assert_capacity(
         section=section,
         capacity_override_reason=capacity_override_reason,
@@ -772,7 +781,10 @@ def change_section(
     actor_has_capacity_override: bool = False,
     actor_id: uuid.UUID,
 ) -> StudentEnrollment:
-    """Mid-session reallocation to a different section of the same class."""
+    """Mid-session reallocation to a different section of the same class.
+
+    The caller holds the student's lock and read `enrollment` under it.
+    """
     assert_session_writable(enrollment.academic_session)
     assert_section_belongs_to_class(section=section, school_class=enrollment.school_class)
     _assert_capacity(
@@ -815,6 +827,21 @@ def lock_student_for_delete(student: Student) -> None:
     blockers = exit_hooks.registered_blockers(student)
     if blockers:
         raise Conflict(f"Cannot delete this student: {'; '.join(blockers)}.")
+
+
+def remove_active_enrollments(student: Student, *, actor_id: uuid.UUID) -> list[uuid.UUID]:
+    """Take a student being deleted out of their class, and return the removed enrollments' ids.
+
+    Left live, a row would keep the seat and roll number, and still be billed and promoted. Ended
+    ones stay as history. The caller holds the student's lock.
+    """
+    active = StudentEnrollment.objects.alive().filter(
+        student=student, status=EnrollmentStatus.ACTIVE
+    )
+    ids = list(active.values_list("pk", flat=True))
+    now = timezone.now()
+    active.update(deleted_at=now, updated_by=actor_id, updated_at=now)
+    return ids
 
 
 @transaction.atomic
@@ -864,7 +891,7 @@ def withdraw_student(
     student.status = StudentStatus.WITHDRAWN
     student.updated_by = actor_id
     student.save(update_fields=["status", "updated_by", "updated_at"])
-    exit_hooks.run_exit_handlers(student_id=student.pk, actor_id=actor_id)
+    exit_hooks.run_exit_handlers(student_id=student.pk, actor_id=actor_id, left_on=effective_date)
     sync_student_portal_accounts(student_id=student.pk, actor_id=actor_id)
     return student
 
@@ -947,6 +974,15 @@ def request_transfer(
     )
 
 
+def _lock_transfer(transfer: StudentTransfer) -> None:
+    """Lock the transfer's student and re-read the status, so a second action sees the first.
+
+    Withdrawal and enrollment take the same lock, so the student cannot leave part-way either.
+    """
+    lock_loaded_student(transfer.student)
+    transfer.refresh_from_db(fields=["status"])
+
+
 def assert_transfer_decidable(*, transfer: StudentTransfer, actor_id: uuid.UUID) -> None:
     if transfer.status != TransferStatus.REQUESTED:
         raise Conflict(f"Transfer is already {transfer.status}.")
@@ -958,6 +994,7 @@ def assert_transfer_decidable(*, transfer: StudentTransfer, actor_id: uuid.UUID)
 
 @transaction.atomic
 def approve_transfer(*, transfer: StudentTransfer, actor_id: uuid.UUID) -> StudentTransfer:
+    _lock_transfer(transfer)
     assert_transfer_decidable(transfer=transfer, actor_id=actor_id)
     assert_student_active(transfer.student)
     transfer.status = TransferStatus.APPROVED
@@ -970,6 +1007,7 @@ def approve_transfer(*, transfer: StudentTransfer, actor_id: uuid.UUID) -> Stude
 
 @transaction.atomic
 def reject_transfer(*, transfer: StudentTransfer, actor_id: uuid.UUID) -> StudentTransfer:
+    _lock_transfer(transfer)
     assert_transfer_decidable(transfer=transfer, actor_id=actor_id)
     transfer.status = TransferStatus.REJECTED
     transfer.decided_by = actor_id
@@ -995,10 +1033,8 @@ def complete_transfer(
     is a status-only no-op for that type, documented rather than silently
     guessed at.
     """
+    _lock_transfer(transfer)
     student = transfer.student
-    lock_loaded_student(student)
-    # Read under the lock, so the second of two completions sees the first.
-    transfer.refresh_from_db(fields=["status"])
     if transfer.status != TransferStatus.APPROVED:
         raise Conflict(
             f"Transfer must be approved before it can be completed (currently {transfer.status})."
@@ -1057,7 +1093,9 @@ def complete_transfer(
         student.updated_by = actor_id
         student.save(update_fields=["status", "updated_by", "updated_at"])
         # No clearance check: a student may transfer out with books or dues outstanding.
-        exit_hooks.run_exit_handlers(student_id=student.pk, actor_id=actor_id)
+        exit_hooks.run_exit_handlers(
+            student_id=student.pk, actor_id=actor_id, left_on=transfer.effective_date
+        )
         sync_student_portal_accounts(student_id=student.pk, actor_id=actor_id)
     # incoming: no automated side effect — see the docstring.
 
@@ -1095,13 +1133,102 @@ def attach_transfer_certificate(
     return True
 
 
+def _set_status(
+    student: Student, status: StudentStatus, *, actor_id: uuid.UUID, **context: str
+) -> None:
+    """Graduation or its undoing, audited here because neither has a request about the student."""
+    previous = student.status
+    if previous != status:
+        student.status = status
+        student.updated_by = actor_id
+        student.save(update_fields=["status", "updated_by", "updated_at"])
+    record_system_audit(
+        student.tenant_id,
+        "update",
+        student,
+        context={"status": status, "previous_status": previous, **context},
+        actor_id=actor_id,
+    )
+
+
+def record_graduation(*, student: Student, actor_id: uuid.UUID) -> None:
+    """For academics' promotion execute, once the graduate's enrollment has closed.
+
+    The caller holds the student's lock. One still enrolled in another session has not left.
+    """
+    if active_enrollment(student) is None:
+        _set_status(student, StudentStatus.GRADUATED, actor_id=actor_id)
+
+
+@transaction.atomic
+def undo_graduations(
+    *,
+    graduated_at: Mapping[uuid.UUID, datetime],
+    batch_id: uuid.UUID,
+    academic_session: AcademicSession,
+    actor_id: uuid.UUID,
+    tenant_id: uuid.UUID,
+) -> None:
+    """For academics' promotion revert: these students did not graduate from this session.
+
+    ``graduated_at`` is when each one did. Each enrollment reopens, and a graduate is current
+    again, within the plan's limit; one who stayed active through another enrollment already is.
+    Section capacity is not checked: they return to the place they held. What the exit steps
+    ended (portal account, library membership, transport) stays ended, for staff to restore.
+    """
+    students = list(
+        Student.objects.alive()
+        .select_for_update(no_key=True)
+        .filter(pk__in=graduated_at)
+        .order_by("pk")
+    )
+    if not students:
+        return
+    if any(
+        student.status in (StudentStatus.WITHDRAWN, StudentStatus.TRANSFERRED)
+        for student in students
+    ):
+        raise Conflict(
+            "A student who graduated in this batch has left the school since, so it can no "
+            "longer be reverted."
+        )
+    enrollments = StudentEnrollment.objects.alive().filter(student__in=students)
+    if any(
+        created_at > graduated_at[student_id]
+        for student_id, created_at in enrollments.values_list("student_id", "created_at")
+    ):
+        raise Conflict(
+            "A student who graduated in this batch has been enrolled again since, so it can no "
+            "longer be reverted."
+        )
+    assert_session_writable(academic_session)
+    returning = sum(student.status == StudentStatus.GRADUATED for student in students)
+    if returning:
+        check_quota(tenant_id, "students", adding=returning)
+    enrollments.filter(academic_session=academic_session, status=EnrollmentStatus.GRADUATED).update(
+        status=EnrollmentStatus.ACTIVE,
+        end_date=None,
+        updated_by=actor_id,
+        updated_at=timezone.now(),
+    )
+    for student in students:
+        # Only a graduate's status changes; the reopened enrollment is audited for everyone.
+        graduated = student.status == StudentStatus.GRADUATED
+        _set_status(
+            student,
+            StudentStatus.ACTIVE if graduated else StudentStatus(student.status),
+            actor_id=actor_id,
+            reverted_promotion_batch_id=str(batch_id),
+            reopened_academic_session_id=str(academic_session.pk),
+        )
+
+
 def close_graduated_portal_accounts(*, student_id: uuid.UUID, actor_id: uuid.UUID) -> None:
     """For academics' promotion execute: a graduated student's enrollment has just closed.
 
-    Graduation leaves `Student.status` as it is, so nothing else tells other modules the student
-    left: the exit handlers run here, with no clearance check. The closed enrollment is what ends
-    portal eligibility; this deactivates the student's account and any guardian's whose only
-    enrolled child this was (ADR-0013: academics calls this module's services).
+    The exit handlers run here, with no clearance check. This deactivates the student's portal
+    account and any guardian's whose only enrolled child this was (ADR-0013: academics calls
+    this module's services).
     """
     exit_hooks.run_exit_handlers(student_id=student_id, actor_id=actor_id)
     sync_student_portal_accounts(student_id=student_id, actor_id=actor_id)
@@ -1226,71 +1353,3 @@ def build_student_export_csv(*, tenant_id: uuid.UUID) -> bytes:
                 )
             )
     return buffer.getvalue().encode("utf-8")
-
-
-def render_id_cards_pdf(*, student_ids: list[uuid.UUID], tenant_id: uuid.UUID) -> tuple[bytes, int]:
-    """Render one merged PDF, one page per student (module doc §6, §17).
-
-    QR only, no barcode: api-architecture.md names "QR/barcode generation" as
-    in-process with no external dependency, but does not mandate both appear
-    on the card — a documented scope trim, not an oversight. The QR payload
-    is a plain "{tenant_id}:{admission_number}" string; there is no
-    verification endpoint yet to resolve it against (a later-tier concern).
-
-    Returns ``(pdf_bytes, rendered_count)`` — a caller-supplied id that does not
-    resolve to a live student (already withdrawn, wrong tenant, typo'd) is
-    silently skipped rather than failing the whole batch, so the caller needs
-    the actual rendered count to report, not just ``len(student_ids)``.
-    """
-    import base64
-    import io
-
-    import qrcode
-
-    from core.documents import html as document_html
-    from core.documents import render_pdf
-
-    with tenant_atomic(tenant_id):
-        students = list(Student.objects.alive().filter(pk__in=student_ids).select_related("campus"))
-
-    cards_html = []
-    for student in students:
-        qr_image = qrcode.make(f"{tenant_id}:{student.admission_number}")
-        buffer = io.BytesIO()
-        qr_image.save(buffer, format="PNG")
-        qr_data_uri = "data:image/png;base64," + base64.b64encode(buffer.getvalue()).decode()
-        # **Every interpolated value escaped.** These are names a registrar
-        # typed, and a pupil recorded as `O'Brien & Sons` or with a surname
-        # containing a tag rewrote the card rather than appearing on it. The QR
-        # data URI goes through `attr` because it sits inside a quoted attribute.
-        full_name = document_html.text(f"{student.first_name} {student.last_name}")
-        cards_html.append(
-            f"""
-            <div class="card">
-              <h2>{full_name}</h2>
-              <p class="admission-number">{document_html.text(student.admission_number)}</p>
-              <p>{document_html.text(student.campus.name)}</p>
-              <img src="{document_html.attr(qr_data_uri)}" width="80" height="80" alt="" />
-            </div>
-            """
-        )
-
-    html = f"""
-    <html>
-      <head>
-        <style>
-          @page {{ size: A4; margin: 12mm; }}
-          .card {{
-            page-break-after: always;
-            padding: 24px;
-            font-family: sans-serif;
-          }}
-          .admission-number {{
-            font-variant-numeric: tabular-nums;
-          }}
-        </style>
-      </head>
-      <body>{"".join(cards_html)}</body>
-    </html>
-    """
-    return render_pdf(html), len(students)

@@ -172,7 +172,6 @@ export function ClassSectionsPanel({
       )}
       {dialog?.kind === "remove" && (
         <RemoveRecordDialog
-          open
           onOpenChange={(open) => {
             if (!open) setDialog(null);
           }}

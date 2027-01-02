@@ -322,6 +322,8 @@ THROTTLE_RATES: dict[str, str] = {
     "ai": "10/min",
     # Portal certificate requests, each of which can notify the whole school office.
     "certificate_request": "20/hour",
+    # Checks of a signed-in person's current password, per user: a stolen token must not guess it.
+    "password_check": "10/hour",
     # The public certificate check, per address: a person or an office checking a few papers.
     "certificate_verify": "30/min",
     # The public payment callback: per (school, callback token), and failed signatures per IP.
@@ -334,7 +336,7 @@ THROTTLE_RATES: dict[str, str] = {
     # per-IP bucket for invitations so onboarding behind one NAT is not starved.
     "password_reset_email": "5/hour",
     "password_reset_ip": "20/hour",
-    "invitation_ip": "60/hour",
+    "invitation_ip": "600/hour",
     # Machine-client reads (core.rbac.machine.MachineClientThrottle), per (client, host):
     # about 8 reads per page render, ISR misses only (plan decision 2a).
     "machine_client": "1200/min",
@@ -410,6 +412,9 @@ SPECTACULAR_SETTINGS = {
         # The `{status: "received"}` every anonymous public form answers (the contact form and
         # the admissions enquiry): one name, so a second form does not collide on `status`.
         "PublicFormReceivedStatusEnum": ["received"],
+        # The guardian review list; `state` and `problem` are too generic to own the bare names.
+        "InviteStateEnum": "apps.student_management.portal_invitations.review.InviteState",
+        "InviteProblemEnum": "apps.student_management.portal_invitations.review.InviteProblem",
         # The onboarding checklist's step keys, shared by the step's `key` and the PATCH body's
         # `confirm`/`skip`/`unskip`; named so it never takes a bare `KeyEnum`.
         "OnboardingStepKeyEnum": "apps.platform_admin.onboarding.services.OnboardingStepKey",
@@ -503,9 +508,11 @@ SPECTACULAR_SETTINGS = {
             "apps.transport.reports.reconciliation.ReconciliationState"
         ),
         "RouteUncoveredReasonEnum": "apps.transport.routes.allocation.UncoveredReason",
+        "RouteWarningEnum": "apps.transport.routes.allocation.RouteWarning",
         "RouteStopWarningEnum": "apps.transport.route_stops.services.StopWarning",
         "TransportAssignmentStatusEnum": "apps.transport.models.AssignmentStatus",
         "TransportBulkOutcomeEnum": "apps.transport.assignments.services.BulkResult",
+        "TransportCopyCheckEnum": "apps.transport.assignments.session_copy.CopyCheck",
         "FamilyRideStateEnum": "apps.transport.services.FamilyRideState",
         "TransportRefusalEnum": "apps.transport.assignments.services.Refusal",
         "ExamStatusEnum": "apps.examinations.models.ExamStatus",
@@ -701,8 +708,8 @@ def redis_settings(host: str, port: int, token: str) -> dict:
 
 
 # Outbound email goes through core.notifications' EmailAdapter, a thin wrapper over
-# EMAIL_BACKEND: the console in dev, locmem in tests, and the provider's SMTP relay in
-# prod, whose settings `prod.py` requires.
+# EMAIL_BACKEND: the console in dev, Mailpit in compose, locmem in tests, and the provider's
+# SMTP relay in prod, whose settings `prod.py` requires.
 EMAIL_BACKEND = env("EMAIL_BACKEND", default="django.core.mail.backends.console.EmailBackend")
 DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="no-reply@schoolhub.local")
 # Seconds. Django's default is no limit, so a silent mail server would hold a worker for good.
@@ -717,6 +724,7 @@ CELERY_TASK_ROUTES = {
     "apps.academics.tasks.*": {"queue": "bulk"},
     "apps.student_management.tasks.*": {"queue": "bulk"},
     "apps.student_management.student_imports.tasks.*": {"queue": "bulk"},
+    "apps.student_management.portal_invitations.tasks.*": {"queue": "bulk"},
     "apps.staff_management.tasks.*": {"queue": "bulk"},
     "apps.inventory_assets.tasks.*": {"queue": "bulk"},
     # Not "bulk": §2 measures this module by whether a guardian hears about an
@@ -751,6 +759,7 @@ CELERY_TASK_ROUTES = {
     "apps.fees_finance.tasks.send_fee_reminders": {"queue": "bulk"},
     "apps.fees_finance.tasks.import_settlement_file_task": {"queue": "bulk"},
     "apps.fees_finance.tasks.render_receipt_task": {"queue": "bulk"},
+    "apps.fees_finance.tasks.print_voucher_run_task": {"queue": "bulk"},
     "apps.fees_finance.tasks.expire_fee_vouchers": {"queue": "bulk"},
     "apps.fees_finance.tasks.export_finance_report_task": {"queue": "bulk"},
     "apps.fees_finance.tasks.expire_pending_online_payments": {"queue": "bulk"},
@@ -828,6 +837,7 @@ CELERY_TASK_ROUTES = {
     "apps.admissions.tasks.notify_decision_outcome": {"queue": "transactional"},
     "apps.admissions.tasks.send_tracking_link": {"queue": "transactional"},
     "apps.transport.tasks.send_ride_confirmations": {"queue": "transactional"},
+    "apps.transport.tasks.send_route_change_notices": {"queue": "transactional"},
     # Families are at the stop, waiting for this bus.
     "apps.transport.tasks.send_delay_notices": {"queue": "transactional"},
     "apps.transport.tasks.transport_daily_notices": {"queue": "bulk"},
@@ -886,11 +896,14 @@ CELERY_BEAT_SCHEDULE = {
         # so a late or skipped tick degrades what a client shows, never the rule.
         "schedule": crontab(hour="4", minute="10"),
     },
-    # Hourly: each school's notices go out in its own early morning (`NOTICE_HOUR`), before the
-    # morning run. A school's day has one such tick whatever its offset.
+    # Hourly: each school's staff notices start in its own early morning, before the morning run,
+    # and later ticks of its day catch up (`NOTICE_HOURS`). Every tick sends lost route changes.
     "transport-daily-notices": {
         "task": "apps.transport.tasks.transport_daily_notices",
         "schedule": crontab(minute="30"),
+        # After an outage only the latest tick is worth running; each does the same work. Two can
+        # still overlap: `send_daily_notices` takes a lock for that.
+        "options": {"expires": 59 * 60},
     },
     # Daily, UTC (beat has no per-school clock). The entitlement is computed from the policy,
     # the joining date and the adjustment, so a repeated tick changes nothing. A missed tick on
@@ -1128,9 +1141,17 @@ MFA_CHALLENGE_MAX_ATTEMPTS = env.int("MFA_CHALLENGE_MAX_ATTEMPTS", default=5)
 # success resets the count.
 MFA_MAX_FAILED_ATTEMPTS = env.int("MFA_MAX_FAILED_ATTEMPTS", default=10)
 MFA_LOCKOUT_SECONDS = env.int("MFA_LOCKOUT_SECONDS", default=900)
-# Consecutive failures from which the factor stays locked until an operator runs
-# `create_platform_admin --unlock-mfa`. NIST SP 800-63B §5.2.2 allows at most 100.
+# Consecutive failures from which the factor stays locked until a reset or an unlock
+# (`create_platform_admin`, `reset_school_user_mfa`). NIST SP 800-63B §5.2.2 allows at most 100.
 MFA_PERMANENT_LOCKOUT_ATTEMPTS = env.int("MFA_PERMANENT_LOCKOUT_ATTEMPTS", default=100)
+
+# The password lockout (core/rbac/password_lockout.py, ADR-0084). This many wrong passwords in a row
+# lock the account; each further one doubles the lock, up to the maximum, which the sign-in page
+# names. After the last value without a failure the count starts again.
+PASSWORD_MAX_FAILED_ATTEMPTS = 10
+PASSWORD_LOCKOUT_SECONDS = 60
+PASSWORD_LOCKOUT_MAX_SECONDS = 900
+PASSWORD_FAILURE_RESET_SECONDS = 24 * 3600
 
 # Whether `seed_e2e_data` may run. It creates accounts with public credentials (a console
 # operator whose TOTP key is in the repo), so it is off unless a settings module (`dev.py`,

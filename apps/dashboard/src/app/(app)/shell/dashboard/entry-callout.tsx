@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "next-intl";
+
 import { Card, CardContent, Skeleton, cn } from "@schoolhub/ui";
 
 import { useCurrentUser } from "@/hooks/use-current-user";
@@ -11,6 +13,7 @@ import { useCurrentUser } from "@/hooks/use-current-user";
  * branch has no other route to send it to yet.
  */
 export function EntryCallout({ className }: { className?: string }) {
+  const t = useTranslations("dashboard");
   const { data: user, isPending, isError } = useCurrentUser();
 
   return (
@@ -27,14 +30,14 @@ export function EntryCallout({ className }: { className?: string }) {
               {/* A failed fetch still greets, without a name — a name-less "Welcome
                   back" is a fine, honest fallback for a banner (unlike a stats widget
                   showing fabricated numbers), so this stays a plain conditional rather
-                  than a QueryErrorMessage. Checking `!isError` alone (not `&& user`) is
+                  than a QueryErrorMessage. Checking `isError` alone (not `|| !user`) is
                   deliberate, not an oversight the linter caught: TanStack Query's own
                   discriminated union already proves `user` defined whenever isPending
                   and isError are both false, so the extra check was flagged as dead. */}
-              Welcome back{!isError ? `, ${user.full_name}` : ""}
+              {isError ? t("welcomeUnnamed") : t("welcome", { name: user.full_name })}
             </h2>
             <p className="text-sm leading-5.5 font-normal text-secondary-foreground">
-              Here&apos;s what&apos;s happening across your school today.
+              {t("welcomeNote")}
             </p>
           </>
         )}

@@ -9,6 +9,8 @@ import type { ApiSchemas } from "@schoolhub/api-client";
 
 export interface StaffDirectoryRecord {
   id: string;
+  /** The login account; `null` for someone never invited. */
+  user_id?: string | null;
   first_name: string;
   last_name: string;
   designation_name: string | null;
@@ -127,6 +129,8 @@ export interface StaffDetailRecord {
   sensitive_fields_visible: boolean;
   /** What the linked account signs in with; it does not follow `email`. Withheld like the above. */
   login_email: string | null;
+  /** The viewer may turn this person's two-step sign-in off with `:reset-mfa` (ADR-0085). */
+  can_reset_mfa: boolean;
 }
 
 /** The directory table's view-model row, derived from `StaffDirectoryRecord` by
@@ -134,6 +138,8 @@ export interface StaffDetailRecord {
  * directory table. */
 export interface StaffRow {
   id: string;
+  /** The login account, to tell the viewer's own row; `null` without one. */
+  userId: string | null;
   name: string;
   designation: string;
   campus: string;

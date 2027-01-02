@@ -19,6 +19,7 @@ import {
   STUDENT_WITHDRAWABLE_STATUS,
 } from "@/services/modules/students/students-constant";
 import { StudentImportButton } from "./import/student-import-button";
+import { InvitationsLink } from "./invitations/invitations-link";
 import { StudentCreateStepper } from "./student-create-stepper";
 
 type StatChipState =
@@ -180,6 +181,7 @@ export function StudentToolbar() {
             canImport={currentUser ? canImport : undefined}
             title={importTitle}
           />
+          <InvitationsLink label="open" />
           <span title={permissionsUnknownTitle}>
             <Button
               variant="primary"

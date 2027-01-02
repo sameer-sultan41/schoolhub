@@ -1,6 +1,5 @@
 import type { ApiSchemas } from "@schoolhub/api-client";
-import type { AuthenticatedUser } from "@schoolhub/types";
-import { uuid } from "@/data/factories";
+import { uuid, type MockUser } from "@/data/factories";
 import { hasWideScope } from "./attendance-mock-utils";
 import { shiftIsoDate, todayUtc } from "./attendance-register-store";
 
@@ -146,7 +145,7 @@ export function buildLeaveRequest(
 
 export interface AttendanceApprovalsOptions {
   /** The signed-in caller: their id, name and role scopes decide what the server allows. */
-  user: AuthenticatedUser;
+  user: MockUser;
   corrections?: CorrectionRecord[];
   leaveRequests?: LeaveRequestRecord[];
   leaveTypes?: LeaveTypeRecord[];
@@ -157,7 +156,7 @@ export interface AttendanceApprovalsOptions {
  * (another approver decides a request while a dialog is open), which is how a 409 is staged.
  */
 export class AttendanceApprovalsStore {
-  readonly user: AuthenticatedUser;
+  readonly user: MockUser;
   readonly corrections: CorrectionRecord[];
   readonly leaveRequests: LeaveRequestRecord[];
   readonly leaveTypes: LeaveTypeRecord[];

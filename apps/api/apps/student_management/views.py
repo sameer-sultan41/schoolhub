@@ -82,6 +82,7 @@ from apps.student_management.services import (
     lock_loaded_student,
     lock_student_for_delete,
     reject_transfer,
+    remove_active_enrollments,
     request_transfer,
     sync_student_portal_accounts,
     update_guardian_link,
@@ -111,6 +112,11 @@ ID_CARDS_JOB = "id-cards.generate"
 WITHDRAWAL_APPROVE = "students.withdrawal.approve"
 # `:invite` on a guardian or a student (ADR-0033).
 PORTAL_INVITE = "students.portal-account.invite"
+_ENROLL_CONFLICTS = OpenApiResponse(
+    description="conflict: the student already has an enrollment in this session, or the roll "
+    f"number is taken in the section. {QUOTA_EXCEEDED_RESPONSE.description} Only a returning "
+    "graduate is counted."
+)
 _INVITE_CONFLICTS = OpenApiResponse(
     description="portal_disabled, email_in_use, not_eligible or already_active"
 )
@@ -271,7 +277,7 @@ class StudentViewSet(TenantModelViewSet):
     @extend_schema(
         summary="Enroll a student into a session/class/section",
         request=EnrollRequestSerializer,
-        responses={200: StudentEnrollmentSerializer},
+        responses={200: StudentEnrollmentSerializer, 409: _ENROLL_CONFLICTS},
     )
     def enroll(self, request, pk=None) -> Response:
         student = self.get_object()
@@ -324,12 +330,15 @@ class StudentViewSet(TenantModelViewSet):
         payload.is_valid(raise_exception=True)
         data = payload.validated_data
 
-        enrollment = active_enrollment(student)
-        if enrollment is None:
-            raise Http404
-
         def execute() -> Response:
             from core.audit.services import record_audit
+
+            lock_loaded_student(student)
+            # Read again under the lock: the row, or the caller's reach to it, may have changed.
+            current = self.get_object()
+            enrollment = active_enrollment(current)
+            if enrollment is None:
+                raise Http404
 
             before = StudentEnrollmentSerializer(enrollment).data
             updated = change_section_service(
@@ -338,7 +347,7 @@ class StudentViewSet(TenantModelViewSet):
                 roll_number=data.get("roll_number"),
                 capacity_override_reason=data.get("capacity_override_reason"),
                 actor_has_capacity_override=bool(data.get("capacity_override_reason"))
-                and self._may_override_capacity(request.user, student, data["section"]),
+                and self._may_override_capacity(request.user, current, data["section"]),
                 actor_id=request.user.pk,
             )
             after = StudentEnrollmentSerializer(updated).data
@@ -435,12 +444,13 @@ class StudentViewSet(TenantModelViewSet):
 
     @transaction.atomic
     def perform_destroy(self, instance: Student) -> None:
-        """Soft-delete, then end the memberships and portal accounts that hung on this student."""
+        """Soft-delete, then end the memberships, class place and portal accounts with it."""
         lock_loaded_student(instance)
         # Read again under the lock: the caller's reach to the row may have changed.
         instance = self.get_object()
         lock_student_for_delete(instance)
-        super().perform_destroy(instance)
+        removed = remove_active_enrollments(instance, actor_id=self.request.user.pk)
+        self.soft_delete(instance, audit_after={"removed_enrollment_ids": removed})
         exit_hooks.run_exit_handlers(student_id=instance.pk, actor_id=self.request.user.pk)
         sync_student_portal_accounts(student_id=instance.pk, actor_id=self.request.user.pk)
 
@@ -519,6 +529,15 @@ class GuardianViewSet(
             tenant_id=self.request.tenant.pk,
         )
         record_audit(self.request, "create", serializer.instance, after=serializer.data)
+
+    def perform_update(self, serializer) -> None:
+        """Save over the row as it is now: the save writes every column, and an invitation
+        made since the row was read has set `user_id`."""
+        guardian = Guardian.objects.select_for_update(no_key=True).filter(pk=serializer.instance.pk)
+        guardian.first()
+        # Read again under the lock: the caller's reach to the row may have changed too.
+        serializer.instance = self.get_object()
+        super().perform_update(serializer)
 
     @extend_schema(
         summary="Invite this guardian to the portal at their email on file, or resend",
@@ -909,6 +928,11 @@ class StudentTransferViewSet(
         )
         record_audit(self.request, "create", serializer.instance, after=serializer.data)
 
+    def _lock_and_reload(self, transfer: StudentTransfer) -> StudentTransfer:
+        """Every action on a transfer locks its student first, then reads the transfer again."""
+        lock_loaded_student(transfer.student)
+        return self.get_object()
+
     @extend_schema(
         summary="Approve a student transfer",
         request=None,
@@ -923,8 +947,9 @@ class StudentTransferViewSet(
         def execute() -> Response:
             from core.audit.services import record_audit
 
-            before = self.get_serializer(transfer).data
-            approved = approve_transfer(transfer=transfer, actor_id=request.user.pk)
+            current = self._lock_and_reload(transfer)
+            before = self.get_serializer(current).data
+            approved = approve_transfer(transfer=current, actor_id=request.user.pk)
             after = self.get_serializer(approved).data
             record_audit(request, "approve", approved, before=before, after=after)
             return ActionResponse.ok(after, message="Transfer approved.")
@@ -951,8 +976,9 @@ class StudentTransferViewSet(
         def execute() -> Response:
             from core.audit.services import record_audit
 
-            before = self.get_serializer(transfer).data
-            rejected = reject_transfer(transfer=transfer, actor_id=request.user.pk)
+            current = self._lock_and_reload(transfer)
+            before = self.get_serializer(current).data
+            rejected = reject_transfer(transfer=current, actor_id=request.user.pk)
             after = self.get_serializer(rejected).data
             record_audit(request, "reject", rejected, before=before, after=after)
             return ActionResponse.ok(after, message="Transfer rejected.")
@@ -981,9 +1007,10 @@ class StudentTransferViewSet(
         def execute() -> Response:
             from core.audit.services import record_audit
 
-            before = self.get_serializer(transfer).data
+            current = self._lock_and_reload(transfer)
+            before = self.get_serializer(current).data
             completed = complete_transfer(
-                transfer=transfer,
+                transfer=current,
                 section=payload.validated_data.get("section"),
                 actor_id=request.user.pk,
             )
@@ -1053,6 +1080,8 @@ class IdCardGenerateViewSet(TenantScopedViewSetMixin, viewsets.GenericViewSet):
         },
     )
     def create(self, request, *args, **kwargs) -> Response:
+        from core.audit.services import record_audit
+
         payload = IdCardGenerateRequestSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
         # Only students the generate key's roles reach. One outside them is dropped,
@@ -1071,6 +1100,12 @@ class IdCardGenerateViewSet(TenantScopedViewSetMixin, viewsets.GenericViewSet):
             actor_id=request.user.pk,
         )
         enqueue_job(job=job, task=generate_id_cards_task)
+        record_audit(
+            request,
+            "generate",
+            job,
+            after={"job_id": str(job.pk), "student_count": len(job.payload["student_ids"])},
+        )
         return ActionResponse.accepted(str(job.pk), message="ID cards queued.")
 
 

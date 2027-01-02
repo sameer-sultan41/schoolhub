@@ -504,5 +504,11 @@ class TransferCompleteRequestSerializer(serializers.Serializer):
     section_id = _fk(Section, source="section", required=False, allow_null=True)
 
 
+# Twice the students list's largest page, which is the most the dashboard can select.
+ID_CARDS_MAX = 200
+
+
 class IdCardGenerateRequestSerializer(serializers.Serializer):
-    student_ids = serializers.ListField(child=serializers.UUIDField(), min_length=1)
+    student_ids = serializers.ListField(
+        child=serializers.UUIDField(), min_length=1, max_length=ID_CARDS_MAX
+    )

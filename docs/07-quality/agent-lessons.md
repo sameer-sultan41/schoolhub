@@ -380,8 +380,8 @@
   calling a class the API never serves.
 - **Check.** Before editing a viewset, follow the route from `config/api_v1.py` through the
   app's `urls.py` to the class it registers, and edit that one. A test that drives the URL
-  (`self.client.post("/api/v1/...")`), not the class, would have failed. Unrouted copies are
-  listed in `deferred-work.md` until they are deleted or wired.
+  (`self.client.post("/api/v1/...")`), not the class, would have failed. The copies in
+  `student_management` have since been deleted.
 
 ### L41. A regenerated contract updates the fixtures that build its types, in the same commit
 
@@ -514,7 +514,7 @@
 ### L61. A test's own stub must not run after the helper that overwrites it
 
 - **Mistake.** Three things passed review and failed only in CI: the payments tests set `listPayments.mockResolvedValue(...)` and then called a render helper that ran `stubFeesServices()`, resetting the list to empty; the over-limit refund hint was a `FormDescription`, which hides itself while its field has an error (the only time the hint shows); and the live seed's session starts 30 days ago, so a monthly `due_day` of 10 gave an invoice a due date before its issue date on any day after the 10th. (PR C CI, `payments-list.test.tsx`, `request-refund-dialog.tsx`, `invoicing.build_draft`.)
-- **Check.** Reset shared mocks in `beforeEach`, never in a render helper a test calls after its own stubs. A message shown because a field failed is not a `FormDescription`. Run seeds and date maths against every day of the month, not today's date.
+- **Check.** Reset shared mocks in `beforeEach`, never in a render helper a test calls after its own stubs. A message shown because a field failed is not a `FormDescription`. Run seeds and date maths against every day of the month, not today's date: a staff history test marked the 1st to the 3rd of the current month and failed on the 1st and 2nd of every month.
 
 ### L62. Segregation of duties checks the person who made the record ready, not only its creator
 
@@ -1414,6 +1414,30 @@ element, an output that is mocked, an empty list. Then assert the exact value.
 - **Mistake.** The non-teaching roles kept `students.student.view` and `exams.result.view` from the day the keys were written, and editing `default_roles` alone would have changed new databases only: `sync_default_roles` adds grants and never removes one (ADR-0036). The first migration test also called the live models, whose signals evict the cache, so it would have passed with no eviction in the migration (caught in plan review).
 - **Check.** When you narrow `default_roles`, delete the grant from the shared roles in a data migration, and evict the holders' caches there, because historical models send no signals. Run its test on `MigrationLoader(connection).project_state(...)`, with a holder whose keys are already cached. Then search the dashboard for reads the role can no longer make.
 
+### L293. An isolation test needs a foreign record that would show up
+
+- **Mistake.** The cross-tenant test of the invitation list (#335) gave both schools a guardian whose child was not enrolled. Neither could be selected, so the "no foreign guardian in the selection" check would have passed with no isolation at all. It failed in CI only because it also expected the school's own guardian.
+- **Check.** In a cross-tenant or scope test, give both sides the same record, one that passes every other filter, and assert that the caller's own one is returned.
+
+### L294. A logged traceback quotes the test's own source lines
+
+- **Mistake.** A test that a log holds no email address (#336) wrote the address in its SQL string. The code hid the error's text, but the logged traceback quotes the test's source line, so the test failed on its own literal.
+- **Check.** When a test asserts that a log lacks a value, pass that value in as a variable.
+
+### L295. Wait for a menu to finish opening before clicking inside it
+
+- **Mistake.** `openInGroup` clicked a sidebar link 60 ms after opening its group. Playwright scrolled the half-open group to reach the link, the group kept growing, and the link moved 36 px between mouse-down and mouse-up, so nothing opened (e2e-live run 52184095228). Four earlier runs passed by luck.
+- **Check.** When a page object opens an animated container and then clicks inside it, wait for the container's `getAnimations()` to finish first. To diagnose a click that did nothing, compare scroll positions in the trace's `input@` and `after@` snapshots.
+
+### L296. Test a warning again after the user follows its advice
+
+- **Mistake.** The invoice run warned about riders with no fee head, but judged each month as if it had never been invoiced. Once the head was chosen, a repeated run skipped every student and warned about nobody, and no later run billed them (`transport/charges.py`, `billing_notes`).
+- **Check.** For every warning or refusal, write the test that does what the message says and then repeats the action. The result must be the problem solved or a message saying what is left, never silence.
+
+### L322. Every refusal of a sign-in must hash the same number of times
+
+- **Mistake.** `IdentifierBackend` hashed once for an unknown address but twice for a wrong password on a real account, because the "nobody matched" branch ran the dummy hash as well. The first lockout plan then skipped the hash for a locked account and hashed under the row lock (caught in plan review). Each difference shows in the response time which addresses exist.
+- **Check.** For any endpoint that must not reveal an account, list its refusals and count the slow calls (hash, email, provider) on each. Test the count per path, by patching the hasher's `encode`, as `HashCountTests` does. Hash before you lock a row, then read the row again under the lock. `User.check_password` also saves an upgraded hash, which locks the row: use `verify_password` and upgrade later.
 
 ## 4. Adding a lesson
 

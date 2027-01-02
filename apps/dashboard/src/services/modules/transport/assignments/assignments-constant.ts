@@ -7,6 +7,9 @@ export const ASSIGNMENTS_LIST_RESOURCE = "assignments";
 /** The approval queue's own read of the pending requests. */
 export const REQUESTS_LIST_RESOURCE = "assignment-requests";
 
+/** The check a route's riders go through before they are copied to the next session. */
+export const COPY_RIDERS_RESOURCE = "copy-riders";
+
 /** Every status, keyed so the compiler checks the set against the generated enum. */
 const STATUSES_SET: Record<AssignmentStatus, true> = {
   pending: true,
@@ -48,6 +51,12 @@ export const RIDE_ERROR_FIELDS = [
   "route_id",
   "pickup_stop_id",
   "drop_stop_id",
+  "academic_session_id",
+  "start_date",
+] as const;
+/** The same for copying riders to the next session. */
+export const COPY_RIDERS_ERROR_FIELDS = [
+  "source_session_id",
   "academic_session_id",
   "start_date",
 ] as const;

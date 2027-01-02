@@ -17,10 +17,12 @@ from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import IntegrityError, transaction
 from django.utils import timezone
+from kombu.exceptions import OperationalError
 from rest_framework import serializers
 
 from core.api.exceptions import InvalidLink
 from core.audit.services import record_task_security_event
+from core.rbac import mfa, password_lockout
 from core.rbac.account_links import account_link
 from core.rbac.auth_emails import INVITATION, send_auth_email
 from core.rbac.invitations.eligibility import is_eligible
@@ -128,7 +130,9 @@ def create_invited_user(
     return user
 
 
-def create_invitation(*, user: User, kind: str, actor_id: uuid.UUID | None) -> Invitation:
+def create_invitation(
+    *, user: User, kind: str, actor_id: uuid.UUID | None, queue: str | None = None
+) -> Invitation:
     """Replace ``user``'s pending invitations with a new one and send it once this commits.
 
     The token does not exist yet: the send task creates it, so it never sits in this row
@@ -138,6 +142,10 @@ def create_invitation(*, user: User, kind: str, actor_id: uuid.UUID | None) -> I
     after the caller read it. The decision is made on the row re-read under a lock, and an
     account active there is a 409 ``already_active`` with nothing revoked or created, so no
     live link ever points at an active login.
+
+    ``queue`` moves the email off its usual lane, for a caller sending thousands. When the
+    broker refuses the email, the invitation is marked not delivered and the error is raised
+    from the commit, so the caller must not report it as sent.
     """
     from core.rbac.invitations.tasks import send_invitation_email
 
@@ -156,9 +164,23 @@ def create_invitation(*, user: User, kind: str, actor_id: uuid.UUID | None) -> I
         updated_by=actor_id,
     )
     tenant_id, invitation_id = str(user.tenant_id), str(invitation.id)
-    transaction.on_commit(
-        lambda: send_invitation_email.delay(tenant_id=tenant_id, invitation_id=invitation_id)
-    )
+    options = {"queue": queue} if queue else {}
+
+    def send() -> None:
+        try:
+            send_invitation_email.apply_async(
+                kwargs={"tenant_id": tenant_id, "invitation_id": invitation_id}, **options
+            )
+        except OperationalError as refusal:
+            mark_send_failed(
+                tenant_id=invitation.tenant_id,
+                invitation_id=invitation.pk,
+                error=type(refusal).__name__,
+                only_unsent=True,
+            )
+            raise
+
+    transaction.on_commit(send)
     return invitation
 
 
@@ -210,12 +232,23 @@ def deliver_invitation(*, tenant_id: uuid.UUID, invitation_id: uuid.UUID) -> boo
     return True
 
 
-def mark_send_failed(*, tenant_id: uuid.UUID, invitation_id: uuid.UUID, error: str) -> None:
-    """Record that the email never went out. Any half-issued link dies with the hash."""
+def mark_send_failed(
+    *, tenant_id: uuid.UUID, invitation_id: uuid.UUID, error: str, only_unsent: bool = False
+) -> None:
+    """Record that the email never went out. Any half-issued link dies with the hash.
+
+    ``only_unsent`` leaves an invitation a worker has already taken: a broker can accept the
+    message and still report a failure.
+    """
     with tenant_atomic(tenant_id):
-        updated = Invitation.objects.filter(
+        invitations = Invitation.objects.filter(
             pk=invitation_id, accepted_at__isnull=True, revoked_at__isnull=True
-        ).update(send_failed_at=timezone.now(), token_hash="", updated_at=timezone.now())
+        )
+        if only_unsent:
+            invitations = invitations.filter(sent_at__isnull=True)
+        updated = invitations.update(
+            send_failed_at=timezone.now(), token_hash="", updated_at=timezone.now()
+        )
     if updated:
         record_task_security_event(
             "auth.invitation.send_failed",
@@ -270,6 +303,8 @@ def accept_invitation(*, tenant: Tenant, raw_token: str, password: str) -> User:
     user.set_password(password)
     user.is_active = True
     user.save(update_fields=["password", "is_active", "updated_at"])
+    mfa.drop_pending_enrolment(user)
+    password_lockout.clear(user)
     invitation.accepted_at = timezone.now()
     invitation.save(update_fields=["accepted_at", "updated_at"])
     return user

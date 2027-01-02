@@ -76,7 +76,7 @@ dashboard and website from the workspace root (`API_REPO_PATH` and `FRONTEND_REP
 | API | http://api.localhost:8000 | Django + DRF; OpenAPI at `/api/v1/schema/` |
 | Dashboard | http://app.localhost:3000 | Next.js admin app |
 | Website renderer | http://*.localhost:3001 | Any host resolves to a tenant by slug |
-| Mailpit | http://localhost:8025 | Catches all outbound mail |
+| Mailpit | http://localhost:8025 | Catches all outbound mail from the compose stack; open an invitation or password-reset link here |
 | MinIO console | http://localhost:9001 | S3-compatible object storage |
 | PgBouncer | `localhost:6432` | **Applications connect here**, not to 5432 |
 | Postgres | `localhost:5432` | Direct access for `psql`, migrations, restores |

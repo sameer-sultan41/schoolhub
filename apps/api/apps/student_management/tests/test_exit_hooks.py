@@ -71,7 +71,7 @@ class StudentExitHookTests(StudentManagementAPITestCase):
         self.assertIn("2 laptops not returned", response.content.decode())
         handler.assert_not_called()
 
-    def test_handler_registered_twice_runs_once_with_the_student_and_actor(self) -> None:
+    def test_handler_registered_twice_runs_once_with_the_leaving_date(self) -> None:
         handler = mock.Mock()
         exit_hooks.register_exit_handler(handler)
         exit_hooks.register_exit_handler(handler)
@@ -79,7 +79,9 @@ class StudentExitHookTests(StudentManagementAPITestCase):
         with tenant_context(self.tenant.id):
             self.withdraw(self.student)
 
-        handler.assert_called_once_with(student_id=self.student.pk, actor_id=self.user.pk)
+        handler.assert_called_once_with(
+            student_id=self.student.pk, actor_id=self.user.pk, left_on=date(2026, 6, 1)
+        )
 
     def test_second_withdrawal_from_a_stale_instance_is_refused(self) -> None:
         with tenant_context(self.tenant.id):
@@ -112,7 +114,9 @@ class StudentExitHookTests(StudentManagementAPITestCase):
             with self.assertRaises(Conflict):
                 complete_transfer(transfer=stale, actor_id=self.user.pk)
 
-        handler.assert_called_once()
+        handler.assert_called_once_with(
+            student_id=self.student.pk, actor_id=self.user.pk, left_on=date(2026, 6, 1)
+        )
 
     def test_student_deleted_by_another_request_is_not_found(self) -> None:
         self.allow("students.student.delete", "students.student.view")

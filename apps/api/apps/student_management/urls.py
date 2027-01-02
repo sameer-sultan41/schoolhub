@@ -14,6 +14,9 @@ level deep anyway.
 from django.urls import path
 from rest_framework.routers import SimpleRouter
 
+from apps.student_management.portal_invitations.urls import (
+    urlpatterns as portal_invitation_urls,
+)
 from apps.student_management.student_imports.urls import urlpatterns as student_import_urls
 from apps.student_management.views import (
     EmergencyContactLinkViewSet,
@@ -114,6 +117,7 @@ urlpatterns = [
         name="student-transfers-complete",
     ),
     *student_import_urls,
+    *portal_invitation_urls,
     path(
         "student-exports",
         StudentExportViewSet.as_view({"post": "create"}),
