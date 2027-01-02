@@ -51414,6 +51414,12 @@ components:
           format: uuid
           readOnly: true
           description: users(id); must be a thread participant.
+        sender_name:
+          type: string
+          nullable: true
+          description: First and last name; null for a sender without one, never their
+            email or phone.
+          readOnly: true
         body:
           type: string
           readOnly: true
@@ -51446,6 +51452,7 @@ components:
       - is_internal_note
       - read_by
       - sender_id
+      - sender_name
       - sent_at
       - thread_id
     MessageCreate:

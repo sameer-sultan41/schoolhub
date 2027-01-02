@@ -12249,7 +12249,30 @@
       "done": "Copied.",
       "failed": "Couldn't copy. Select the text and copy it instead."
     },
-    "loadChanges": "Load the changes"
+    "loadChanges": "Load the changes",
+    "roles": {
+      "school_owner": "School owner",
+      "school_admin": "School administrator",
+      "principal": "Principal",
+      "vice_principal": "Vice principal",
+      "teacher": "Teacher",
+      "class_teacher": "Class teacher",
+      "accountant": "Accountant",
+      "finance_staff": "Finance staff",
+      "hr_staff": "HR staff",
+      "reception": "Reception staff",
+      "admission_staff": "Admission staff",
+      "exam_staff": "Examination staff",
+      "librarian": "Librarian",
+      "transport_manager": "Transport manager",
+      "transport_staff": "Transport staff",
+      "store_keeper": "Store keeper",
+      "it_admin": "IT administrator",
+      "student": "Student",
+      "guardian": "Parent or guardian",
+      "platform_super_admin": "Platform administrator",
+      "platform_support": "Platform support"
+    }
   },
   "errors": {
     "validation_error": "Please correct the highlighted fields.",

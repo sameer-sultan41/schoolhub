@@ -12249,7 +12249,30 @@
       "done": "کاپی ہو گیا۔",
       "failed": "کاپی نہیں ہو سکا۔ متن منتخب کر کے خود کاپی کریں۔"
     },
-    "loadChanges": "تبدیلیاں لوڈ کریں"
+    "loadChanges": "تبدیلیاں لوڈ کریں",
+    "roles": {
+      "school_owner": "اسکول مالک",
+      "school_admin": "اسکول ایڈمنسٹریٹر",
+      "principal": "پرنسپل",
+      "vice_principal": "وائس پرنسپل",
+      "teacher": "استاد",
+      "class_teacher": "کلاس ٹیچر",
+      "accountant": "اکاؤنٹنٹ",
+      "finance_staff": "مالیاتی عملہ",
+      "hr_staff": "ایچ آر عملہ",
+      "reception": "استقبالیہ عملہ",
+      "admission_staff": "داخلہ عملہ",
+      "exam_staff": "امتحانی عملہ",
+      "librarian": "لائبریرین",
+      "transport_manager": "ٹرانسپورٹ مینیجر",
+      "transport_staff": "ٹرانسپورٹ عملہ",
+      "store_keeper": "اسٹور کیپر",
+      "it_admin": "آئی ٹی ایڈمنسٹریٹر",
+      "student": "طالب علم",
+      "guardian": "والدین یا سرپرست",
+      "platform_super_admin": "پلیٹ فارم ایڈمنسٹریٹر",
+      "platform_support": "پلیٹ فارم سپورٹ"
+    }
   },
   "errors": {
     "validation_error": "براہ کرم نشان زد خانوں کو درست کریں۔",

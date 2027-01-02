@@ -8,14 +8,16 @@ import { ClipboardList } from "lucide-react";
 
 import { CursorDataGridCard } from "@/components/cursor-data-grid-card";
 import { RequestCorrectionDialog } from "@/features/attendance/request-correction-dialog";
+import { SchoolTimeZoneGate } from "@/features/attendance/school-time-zone-gate";
 import { useCursorList } from "@/hooks/use-cursor-list";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { hideableColumnIds, useDataGridUrlState } from "@/hooks/use-data-grid-url-state";
 import { useSections } from "@/hooks/use-reference-data";
 import { FILTER_ALL } from "@/lib/constants";
-import { toOrdering, todayIsoDate } from "@/lib/helpers";
+import { toOrdering } from "@/lib/helpers";
 import { hasPermission } from "@/lib/permissions";
 import { queryKeys } from "@/lib/query-client";
+import { todayInZone } from "@/lib/school-day";
 import { Services, type StudentAttendanceRecord } from "@/services";
 import {
   ATTENDANCE_LIST_RESOURCE,
@@ -41,6 +43,14 @@ import { RecordsFilters } from "./records-filters";
  * locked row offers Request correction to a holder of `attendance.correction.create`.
  */
 export function RecordsTable() {
+  return (
+    <SchoolTimeZoneGate>
+      {(timeZone) => <DatedRecordsTable timeZone={timeZone} />}
+    </SchoolTimeZoneGate>
+  );
+}
+
+function DatedRecordsTable({ timeZone }: { timeZone: string | undefined }) {
   const t = useTranslations("attendance");
   const { data: currentUser } = useCurrentUser();
   const canCorrect = hasPermission(currentUser, "attendance.correction.create");
@@ -68,7 +78,7 @@ export function RecordsTable() {
     trimSearch: true,
   });
 
-  const defaultRange = defaultRecordsRange(todayIsoDate());
+  const defaultRange = defaultRecordsRange(todayInZone(timeZone));
   const from = filters.from || defaultRange.from;
   const to = filters.to || defaultRange.to;
   // The Section picker lists one class's sections, so a section applies only with its class: an
