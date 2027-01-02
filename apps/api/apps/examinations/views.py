@@ -502,7 +502,8 @@ class ExamScheduleViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
         return [permission() for permission in STAFF_PERMISSIONS]
 
     def get_queryset(self):
-        return super().get_queryset().select_related(*services.SCHEDULE_DISPLAY_RELATIONS)
+        queryset = super().get_queryset().select_related(*services.SCHEDULE_DISPLAY_RELATIONS)
+        return services.visible_sittings(self.request.user, queryset=queryset)
 
     @extend_schema(
         responses={

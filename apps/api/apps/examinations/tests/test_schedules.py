@@ -802,6 +802,8 @@ class ScheduleRecordScopeTests(ScheduleTestCase):
         with tenant_context(self.tenant.id):
             second_room = RoomFactory(tenant=self.tenant, campus=self.campus, capacity=40)
             mine = self.sitting(room=self.room)
+            self.exam.status = ExamStatus.SCHEDULED
+            self.exam.save(update_fields=["status"])
             ExamScheduleFactory(
                 tenant=self.tenant,
                 exam_subject=other,
@@ -829,6 +831,34 @@ class ScheduleRecordScopeTests(ScheduleTestCase):
         self.assertEqual(response.status_code, 200, response.json())
         ids = {row["id"] for row in response.json()["data"]}
         self.assertEqual(ids, {str(mine.pk)})
+
+    def test_a_family_sees_a_sitting_only_once_the_schedule_is_published(self) -> None:
+        from rest_framework.test import APIClient
+
+        from apps.examinations.tests.factories import UserFactory, authenticate, grant
+        from core.rbac.models import RecordScope
+
+        with tenant_context(self.tenant.id):
+            sitting = self.sitting(room=self.room)
+            student_user = UserFactory(tenant=self.tenant)
+            self.students[0].user_id = student_user.pk
+            self.students[0].save(update_fields=["user_id"])
+        grant(
+            student_user, "exams.schedule.view", scope=RecordScope.OWN, is_restricted_principal=True
+        )
+        family = APIClient()
+        authenticate(family, student_user)
+        url = "/api/v1/exam-schedules"
+
+        self.assertEqual(family.get(url).json()["data"], [])
+        self.assertEqual(family.get(f"{url}/{sitting.pk}").status_code, 404)
+        self.assertEqual(len(self.client.get(url).json()["data"]), 1)
+
+        published = self.client.post(f"/api/v1/exams/{self.exam.pk}:publish-schedule")
+
+        self.assertEqual(published.status_code, 200, published.json())
+        self.assertEqual([row["id"] for row in family.get(url).json()["data"]], [str(sitting.pk)])
+        self.assertEqual(family.get(f"{url}/{sitting.pk}").status_code, 200)
 
     def test_a_restricted_principal_cannot_create_a_sitting(self) -> None:
         """PR #42's lesson applied before the fact: DRF resolves
