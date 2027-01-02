@@ -26,7 +26,7 @@ Grading structure is fully tenant-configurable (scales, bands, weightages) — n
 | `teacher` | Enters marks for assigned class-subjects; builds question banks and exam papers |
 | `class_teacher` | Adds report-card remarks for the homeroom section; reviews section results |
 | `principal` / `vice_principal` | Approves and publishes results (delegated review to vice principal); exam-day oversight; performance analytics |
-| `school_admin` | Configures grading scales/bands; manages exam calendar conflicts |
+| `school_admin` | Configures grading scales/bands; manages exam calendar conflicts; schedules papers, issues admit cards and enters or imports marks where the school has no exam officer |
 | `student` / `guardian` | Views admit cards, exam schedules, published results, and report cards (own / own children) |
 
 ## 4. Permissions
@@ -36,15 +36,15 @@ Permissions follow the RBAC model in [`auth-and-rbac.md`](../02-architecture/aut
 | Permission key | Description | Default roles |
 | -------------- | ----------- | ------------- |
 | `exams.exam.view` / `create` / `update` / `delete` | Manage exam definitions | `exam_staff`, `school_admin`; view also `principal`, `vice_principal`, `teacher` |
-| `exams.schedule.create` / `update` | Manage exam schedules | `exam_staff` |
+| `exams.schedule.create` / `update` | Manage exam schedules (only for sections in the holder's record scope) | `exam_staff`, `school_admin` |
 | `exams.grading-scale.create` / `update` | Manage grading scales and bands | `school_admin`, `principal` |
-| `exams.marks.create` / `update` | Enter/edit marks (record scope `assigned` for teachers) | `teacher`, `exam_staff` |
-| `exams.marks.import` / `exams.marks.lock` | Bulk marks import (Excel); lock/unlock after entry window | `exam_staff`; lock also `school_admin` |
+| `exams.marks.create` / `update` | Enter/edit marks (record scope `assigned` for teachers) | `teacher`, `exam_staff`, `school_admin` |
+| `exams.marks.import` / `exams.marks.lock` | Bulk marks import (Excel); lock/unlock after entry window | `exam_staff`, `school_admin` |
 | `exams.result.view` | View processed results (scoped: `own` for student/guardian, `assigned` for teachers) | `school_owner`, `school_admin`, `principal`, `vice_principal`, `teacher`, `class_teacher`, `exam_staff`; `student`/`guardian` (own, published) ([ADR-0074](../decisions/0074-default-readers-of-students-and-results.md)) |
 | `exams.result.approve` | Approve processed results | `principal` (delegable to `vice_principal`) |
 | `exams.result.publish` | Publish approved results | `principal`, `school_admin` |
 | `exams.report-card.create` / `view` / `publish` | Generate/view/publish report cards | `exam_staff` (create), `class_teacher` (remarks + view), `principal` (publish) |
-| `exams.admit-card.issue` | Generate and issue admit cards | `exam_staff` |
+| `exams.admit-card.issue` | Generate and issue admit cards | `exam_staff`, `school_admin` |
 | `exams.question-bank.create` / `update` / `delete` | Manage question banks and questions | `teacher`, `exam_staff` |
 | `exams.question.approve` | Approve AI-generated questions into a bank | `teacher` (assigned subject), `vice_principal` |
 | `exams.result.export` | Export result data | `exam_staff`, `principal`, `school_admin` |
@@ -81,8 +81,14 @@ that section and subject in the exam's session **or** the homeroom in that sessi
 allocation only: a homeroom-only class teacher reads the grid with `writable` false (`no_permission`) and
 a submit is a 422 on `section_id`. §11 states the write rule.
 
+Scheduling is narrowed the same way: a sitting created for, or moved to, a section outside the caller's
+scope for `exams.schedule.create` / `.update` is a 422 on `section_id`, so a one-campus `school_admin` or
+`exam_staff` schedules only their campus. `:publish-schedule` releases every campus's sittings, so it needs
+`exams.schedule.update` held for the whole school (`all`); a narrower scope is a 403. `:issue-admit-cards`
+still acts on the whole exam for any holder.
+
 `exams.marks.view` was added with the marks dashboard. Before it, the marks reads fell back to
-`exams.marks.create`, so `principal`, `vice_principal` and `school_admin`, who review marks but do not
+`exams.marks.create`, so `principal` and `vice_principal`, who review marks but do not
 enter them, could not open the grid or the progress board. `exams.marks.update` is registered but no endpoint
 reads it yet: `:bulk-entry` writes a new row and an update alike under `exams.marks.create`
 ([`deferred-work.md`](../deferred-work.md)).
@@ -675,8 +681,8 @@ so the table and panel reload from the server together. **Add** needs `exams.sch
 exam up to `scheduled`; **reschedule** and **cancel** (a `status: cancelled` patch) need
 `exams.schedule.update` (reschedule also an exam up to `scheduled`); **delete** needs `.update` on a
 draft exam. The sitting form's section picker follows the paper's class, and its room picker the
-**section's campus**, since an exam has none. **Publish schedule** needs `.update` and a draft or
-scheduled exam (the server refuses any other status with a 409), is disabled while any hard finding stands
+**section's campus**, since an exam has none. **Publish schedule** needs `.update`, held for the
+whole school (a 403 otherwise, whose reason the dialog shows), and a draft or scheduled exam (the server refuses any other status with a 409), is disabled while any hard finding stands
 (with the count), and a refused publish shows the server's `error.meta.conflicts`.
 
 ### The dashboard's Admit cards tab (examinations dashboard, PR B)

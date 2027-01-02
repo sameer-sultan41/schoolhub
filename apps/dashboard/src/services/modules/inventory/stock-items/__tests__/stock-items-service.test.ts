@@ -123,17 +123,17 @@ describe("stock-items-service", () => {
     });
   });
 
-  it("reads every active item of one campus for an order's lines", async () => {
+  it("searches the active items of one campus for an order's lines", async () => {
     const { fetchOrderableStockItems } = await import("../stock-items-service");
 
-    await expect(fetchOrderableStockItems("campus-1")).resolves.toEqual({
-      items: [{ id: ID }],
-      isTruncated: false,
-    });
+    const { items } = await fetchOrderableStockItems("campus-1", "chalk");
+
+    expect(items).toEqual([{ id: ID }]);
     expect(mockGet).toHaveBeenCalledWith("/stock-items", {
       query: {
         page: 1,
-        page_size: 100,
+        page_size: 20,
+        search: "chalk",
         ordering: "name",
         campus_id: "campus-1",
         status: "active",

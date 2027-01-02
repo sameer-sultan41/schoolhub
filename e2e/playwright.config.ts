@@ -22,7 +22,9 @@ import { env } from "./src/env";
 
 const isCI = Boolean(process.env.CI);
 /** Workers a CI runner takes, for every project. */
-const CI_WORKERS = 2;
+const CI_LIVE_WORKERS = 2;
+/** The mocked lanes share no backend state, so they take every core of the 4-core CI runner. */
+const CI_MOCKED_WORKERS = 4;
 
 /**
  * Config the apps read at run time. `serve-app.sh` builds with placeholder `API_BASE_URL` and
@@ -97,12 +99,14 @@ export default defineConfig({
   // One retry in CI absorbs genuine flake; a spec that needs two is quarantined, not retried.
   retries: isCI ? 1 : 0,
   // The live lane gives each worker its own band of session dates, so more workers than
-  // bands would share one (`src/data/live-worker-bands.ts`). CI's runner takes two, never
-  // more than there are bands; locally the default is half the cores, which can exceed it.
-  workers: isCI
-    ? Math.min(CI_WORKERS, LIVE_WORKER_BANDS)
-    : env.LIVE_RUN
-      ? LIVE_WORKER_BANDS
+  // bands would share one (`src/data/live-worker-bands.ts`). A live run in CI takes two,
+  // never more than there are bands; locally the default is half the cores, which can exceed it.
+  workers: env.LIVE_RUN
+    ? isCI
+      ? Math.min(CI_LIVE_WORKERS, LIVE_WORKER_BANDS)
+      : LIVE_WORKER_BANDS
+    : isCI
+      ? CI_MOCKED_WORKERS
       : undefined,
   timeout: 30_000,
   expect: { timeout: 5_000 },

@@ -3,8 +3,8 @@
 Eligibility, used by the invite, by the accept-time hook and by revocation:
 
 - a student is eligible while their status is ``active`` and they hold an ``active``
-  enrollment. Withdrawal, outgoing transfer and graduation each close the enrollment;
-  graduation leaves ``Student.status`` alone, so the enrollment is what catches it;
+  enrollment. Withdrawal, outgoing transfer and graduation each end both. A graduate still
+  enrolled in another session keeps their status, and so stays eligible;
 - a guardian is eligible while at least one live link with ``has_portal_access`` points
   at an eligible student. A guardian with two children keeps the account when one leaves.
 

@@ -31,8 +31,8 @@ const NO_CONFLICTS: readonly ExamConflict[] = [];
  * findings first) and Publish schedule. Every sitting write, and a publish, invalidates the exam's
  * reads, so the table and the panel reload together from the server. Add and reschedule need
  * `exams.schedule.create` / `.update` and an exam still up to `scheduled`; cancelling needs only
- * `.update`; deleting needs `.update` on a draft exam; Publish schedule needs `.update` and a
- * draft or scheduled exam.
+ * `.update`; deleting needs `.update` on a draft exam; Publish schedule needs `.update` held
+ * for the whole school (the server's 403 says so) and a draft or scheduled exam.
  */
 export function ScheduleTab({ exam }: { exam: ExamRecord }) {
   const t = useTranslations("exams");

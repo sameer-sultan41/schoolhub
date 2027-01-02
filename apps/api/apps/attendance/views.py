@@ -14,7 +14,7 @@ through ``StudentAttendance.filter_owned_by_user``.
 **Its write action keeps the guard** (``get_permissions``). A viewset-wide
 exemption covered ``:bulk-mark`` as well, and marking is not a scoped read of
 one child's row — it writes a whole section's register. §4 grants
-`attendance.student-attendance.mark` to `teacher`/`class_teacher` only, so a
+`attendance.student-attendance.mark` to staff roles only, so a
 restricted principal holding it is already a misconfiguration; the point is that
 it should not also be an escalation. `register.may_mark_register` cannot close
 this on its own: it returns early for `RecordScope.ALL`/`CAMPUS`, which is

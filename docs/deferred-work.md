@@ -740,9 +740,15 @@ either this file or `project-status.md`.
     (`assert_batch_in_scope`, PR B), so the notification asks for something they cannot do.
     Narrowing it means checking each holder's scope for that key (`scopes_for`) against the
     batch's students' campuses before sending.
+  - **A published schedule can still be edited by a one-campus scheduler.** Publishing needs
+    whole-school access, but adding or moving their own campus's sittings afterwards does not.
+    Needs a ruling on whether a change after publishing is a whole-school act too.
+  - **A sitting's room and invigilator are not checked against its campus.** A one-campus
+    scheduler can book another campus's hall, and that campus cannot open the clashing sitting
+    to clear it. The fix is refusing a room whose campus differs from the section's.
   - **Admit-card issue is not record-scoped.** `issue_admit_cards`
     (`apps/examinations/services.py`) issues a card to every student on the exam's roll, with
-    no actor scope, so a campus-scoped holder of `exams.admit-card.issue` (`exam_staff`) issues
+    no actor scope, so a campus-scoped `exams.admit-card.issue` holder (`exam_staff`, `school_admin`) issues
     cards for every campus. Marks entry and import are now scoped by their keys (plan, rulings
     13 and 14); issuing cards needs the same narrowing of `admit_card_candidates` by
     `scope_queryset(..., permission=<the route's key>, **STUDENT_SCOPE)`, or a ruling that
@@ -1023,7 +1029,7 @@ either this file or `project-status.md`.
   - **`class.name` in the marks-entry reminder carries "Class Section".** The reminder goes per
     section, so the variable is the class and section joined. A tenant override that words
     `class.name` as a whole class reads oddly; a separate `section.name` variable is the fix.
-  - **`exams.marks.update` gates nothing.** It is registered for `teacher` and `exam_staff`, but
+  - **`exams.marks.update` gates nothing.** It is registered for the roles that enter marks, but
     `:bulk-entry` writes a new row and an update alike under `exams.marks.create`, so no role is
     ever refused for want of it (the audit's suggestion in
     `07-quality/2026-09-module-audit-findings.md`, lesson L55). Either the update half of a
@@ -2798,6 +2804,12 @@ or subject)."` in English, with no plural form, so a count of one is ungrammatic
 
 ## Fees dashboard (staff screens)
 
+- **Expenses approved without a payment method before ADR-0076 stay credited to the bank.** Those paid
+  in cash leave the ledger with too much cash and too little in the bank. No screen lists them; the
+  follow-up is a one-off list of approved and paid expenses with no `payment_method`, for finance to
+  reverse. Finance then records a hand-entered one again. One that a module sent is sent again from
+  that module with `:post-expense`, and the approver chooses the method; recording it in finance too
+  would count the bill twice ([ADR-0076](decisions/0076-expense-payment-method-at-approval.md)).
 - **Portal money shows `formatDecimal` (no fixed decimals).** The portal fees screens print
   "1,500" for "1500.00"; switch them to `formatMoney` (`src/lib/format-decimal.ts`), which the
   staff Fees screens use.
@@ -3249,6 +3261,9 @@ What the module leaves out. The first items were decided in the plan (`docs/supe
   has left is stuck the same way: nothing can be issued to them, and only they could cancel it.
 - **Correcting a purchase receipt.** A receipt cannot be changed or reversed. A wrong quantity is put
   right with a stock adjustment or an asset disposal, and the order keeps the quantity as received.
+- **Correcting an order's date.** Once an order is marked as ordered, no route changes `order_date`. A
+  wrong date stays on the order and the PDF, counts in the procurement report's lead time, and no
+  delivery can be dated before it. An order without a delivery can be canceled and written again.
 - **Removing a supplier invoice.** No route deletes one entered by mistake. It can be corrected while
   finance has no live expense for it, but its order stays as it is and its amount still counts as billed.
 - **A rename behind an open order page.** Renaming a supplier or a stock item does not change the

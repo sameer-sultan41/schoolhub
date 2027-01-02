@@ -520,6 +520,12 @@ class ExamScheduleViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
         """201 with `meta.conflicts` — a clash list, not a refusal."""
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
+        services.assert_may_schedule_section(
+            user=request.user,
+            exam_subject=serializer.validated_data["exam_subject"],
+            section=serializer.validated_data["section"],
+            permission=route_permission(request, self),
+        )
         findings = services.save_schedule_with_conflicts(
             exam_subject=serializer.validated_data["exam_subject"],
             save=partial(self.perform_create, serializer),
@@ -558,7 +564,17 @@ class ExamScheduleViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
             )
             serializer.is_valid(raise_exception=True)
             bound.append(serializer)
-            return serializer.validated_data.get("exam_subject", current.exam_subject)
+            exam_subject = serializer.validated_data.get("exam_subject", current.exam_subject)
+            section = serializer.validated_data.get("section", current.section)
+            # Only a move: an invigilator may edit a sitting whose section they do not teach.
+            if (exam_subject.pk, section.pk) != (current.exam_subject_id, current.section_id):
+                services.assert_may_schedule_section(
+                    user=request.user,
+                    exam_subject=exam_subject,
+                    section=section,
+                    permission=route_permission(request, self),
+                )
+            return exam_subject
 
         findings = services.update_schedule(
             schedule=instance, validate=validate, save=lambda: self.perform_update(bound[0])
@@ -613,6 +629,9 @@ class ExamScheduleViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
         by sitting, and §6 calls it "schedule publish to portals".
         """
         exam = scoped_exam(request, self, pk)
+        services.assert_may_publish_schedule(
+            user=request.user, permission=route_permission(request, self)
+        )
         outcome = services.publish_exam_schedule(exam=exam, actor_id=request.user.pk)
         record_audit(request, "publish", exam, after={"status": outcome["status"]})
 
