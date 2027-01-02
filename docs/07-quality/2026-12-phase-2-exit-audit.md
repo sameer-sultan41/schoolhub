@@ -21,11 +21,13 @@
 
 ### Fixed since the audit
 
-Updated 2026-12-28. The findings below keep their original text and line numbers, as evidence of what was found. In the tables, ✅ marks a finding fixed by the pull request named, and ◐ one fixed in part.
+Updated 2027-01-02. The findings below keep their original text and line numbers, as evidence of what was found. In the tables, ✅ marks a finding fixed by the pull request named, and ◐ one fixed in part.
 
 - **Blockers:** B1 to B7 are fixed.
-- **Major:** M1, M3 to M10, M13 to M16, M18 to M22 and M24 to M28 are fixed. **M2:** announcements now go by email; SMS, push and WhatsApp still have no provider. M9 covers withdrawal and deletion; a transfer out deliberately runs no check. **M29** still needs two-factor sign-in for school owners.
-- **Still open:** M11, M12, M17, M23 and M30.
+- **Major:** all are fixed except M2, in part, and M30. **M2:** announcements now go by email; SMS, push and WhatsApp still have no provider. M9 covers withdrawal and deletion; a transfer out deliberately runs no check. **M29:** any staff member can turn on two-step sign-in; a rule that a school's staff must use it is deferred (ADR-0085).
+- **Minor:** all are fixed except the virus scan and deleting a removed school's data, which wait until after the pilot starts. The UTC date is fixed in attendance; the other modules are listed in `deferred-work.md`.
+- **Found later and fixed:** wrong passwords now pause the account, not only the address, and a school can no longer lose its only owner by an exit or a delete (#363). An accountant limited to one campus could issue a voucher, take a payment or ask for a refund for another campus (#367).
+- **Still open:** a provider for SMS or WhatsApp (M2), which waits for your answer (§11), and M30, which waits for the first AWS deployment.
 - **Now proven:** a live test runs the whole journey with every account invited through its own email, from a new school to a parent reading results and fees (PR 25 in §10, `e2e/tests/live/pilot-school-journey.spec.ts`).
 
 ## 2. Findings
@@ -56,40 +58,40 @@ Updated 2026-12-28. The findings below keep their original text and line numbers
 | M8 ✅ #287 | Platform admin | A new school gets no grading scale, leave types, periods or fee heads. Exams need a default scale (`A/examinations/serializers.py:256`). The set-up steps leave out curriculum, timetable, grading, parents and enrolment (`A/platform_admin/onboarding/services.py:131`). | Set-up says "complete" while exams and registers cannot work. | Seed sensible defaults and extend the checklist. | M |
 | M9 ✅ #330 | Fees | Fees does not react when a student leaves. Withdrawal checks only library (`A/student_management/services.py:700`, `A/library/apps.py:20`), and transfer out checks nothing (`A/student_management/services.py:959`). | A family leaves owing money with no warning. | Add a fees check that warns or blocks. | S |
 | M10 ✅ #332 | Fees | A one-off invoice cannot have lines (`A/fees_finance/serializers.py:352`; DW 2782). The API creates an empty, zero invoice. | An accountant cannot bill one student for a trip or last year's balance. | Writable lines and a screen. PR #266 adds student charges, so build on it. | M |
-| M11 | Fees | Bank vouchers are issued one invoice at a time (`A/fees_finance/urls.py:164`; DW 2800). | A school using bank vouchers opens every invoice, every month. **Blocker for such a school.** | Issue and print vouchers for a whole run. | M |
-| M12 | Fees | The person who creates a discount is recorded as its approver (`A/fees_finance/views.py:725`), as with a scholarship (`A/fees_finance/views.py:803`). | One person can reduce a bill with no second check. | Your decision; add an approval step or document the rule. | M |
+| M11 ✅ #367 | Fees | Bank vouchers are issued one invoice at a time (`A/fees_finance/urls.py:164`; DW 2800). | A school using bank vouchers opens every invoice, every month. **Blocker for such a school.** | Issue and print vouchers for a whole run. | M |
+| M12 ✅ #376 | Fees | The person who creates a discount is recorded as its approver (`A/fees_finance/views.py:725`), as with a scholarship (`A/fees_finance/views.py:803`). | One person can reduce a bill with no second check. | Your decision; add an approval step or document the rule. | M |
 | M13 ✅ #289 | Academics | Promotion can run before the year ends and closes current enrolments at once (`A/academics/promotions/services.py:679`). Registers and results read only active enrolments (`A/examinations/processing.py:141`). | Promoting early removes students from this year's registers and results. | Refuse or warn before the session ends or while results are unpublished. | M |
 | M14 ✅ #289 | Academics | Promotion picks the next *active* class above (`A/academics/promotions/services.py:61`). Open since September (C4). | If Grade 6 is switched off, Grade 5 is proposed for Grade 7. Staff can still correct each row. | Stop and name the missing class. | S |
 | M15 ✅ #289 | School set-up | Closing a session checks only its status (`A/school_organization/academic_sessions/services/close.py:25`). | A year closes with unpublished results or students not yet promoted. | List what is unfinished before closing. | M |
 | M16 ✅ #303 | Staff, timetable | Staff exit does not check teaching allocations (`A/staff_management/staff/services/exit.py:51`). | Lessons stay in the leaver's name, and no cover is proposed. | Block or reassign on exit. | M |
-| M17 | Attendance | The lock is checked only on rows that exist (`A/attendance/services.py:687`). Open since September (C5), now documented as intended. | Anyone who can mark can fill in an old, unmarked day with no correction request. | Your decision (§11). | S |
+| M17 ✅ #377 | Attendance | The lock is checked only on rows that exist (`A/attendance/services.py:687`). Open since September (C5), now documented as intended. | Anyone who can mark can fill in an old, unmarked day with no correction request. | Your decision (§11). | S |
 | M18 ✅ #283 | Timetable | Two periods at the same time are refused even on different weekdays (`A/timetable/periods/services.py:27`). | A school cannot set up a shorter Friday. | Compare only shared weekdays. | S |
 | M19 ✅ #283 | Timetable | A weekend column appears only once it holds a lesson (`D/services/modules/timetable-slots/timetable-slots-helper.ts:108`; DW 1276). | A six-day school cannot start its Saturday timetable. | Show every working day. | S |
 | M20 ✅ #308 | Communication | Staff notices reach roles that cannot open or acknowledge them (`A/communication/permissions.py:53`, `A/communication/audience.py:139`). `class_teacher` lacks the announcement key. | Accountants and class teachers are asked to confirm notices they cannot open. | Match the grants to the module doc §4. | S |
 | M21 ✅ #306 | Admissions | The roles that approve admissions cannot view applications (`A/admissions/permissions.py:54`). | A principal must decide on an application they cannot read. | Grant the view key. | S |
 | M22 ✅ #311 | Admissions | No screen creates or edits an application: nothing uses `createApplication` or `updateApplication` in `D/services/modules/admissions/applications/applications-service.ts`. Submitting needs every required field (`A/admissions/applications/services.py:453`). | Reception cannot enter a paper form, or complete one started from a lead. | A form driven by the campaign's fields. | M |
-| M23 | Attendance, exams | Only teachers can mark students (`A/attendance/permissions.py:47`). Only `exam_staff` can schedule exams, and class teachers cannot enter marks (`A/examinations/permissions.py:84`). | When a teacher is away, the office cannot take the register. A small school must create an exam officer. | Your decision (§11). | S |
+| M23 ✅ #371 | Attendance, exams | Only teachers can mark students (`A/attendance/permissions.py:47`). Only `exam_staff` can schedule exams, and class teachers cannot enter marks (`A/examinations/permissions.py:84`). | When a teacher is away, the office cannot take the register. A small school must create an exam officer. | Your decision (§11). | S |
 | M24 ✅ #312, #321, #322 | Staff, HR | No screens for job titles, staff documents or qualifications, or for taking back approved leave (`A/hr_leave/leave_requests/viewset.py:101`). | HR keeps contracts on paper. The job-title list stays empty. | Add the three screens and one action. | M |
 | M25 ✅ #325 | Portal | Parents cannot download report cards, although the API exists (`A/examinations/urls.py:116`; DW 1978). The results API also names the staff who processed and approved them (`A/examinations/serializers.py:790`). | Parents see marks but no report card. | Add the list and button; hide staff names. | S |
 | M26 ✅ #325 | Examinations | Regenerating a published report card returns it to draft and clears its file (`A/examinations/services.py:2128`). | Parents lose a report card they already had. | Keep the published version until the new one is published. | M |
 | M27 ✅ #323 | Platform admin | Scheduled jobs visit suspended schools too (`C/tenancy/maintenance.py:28`). Admissions, HR and fee reminders do not check. | Parents of a suspended school still get reminders. | Skip suspended schools for anything that sends messages. | S |
 | M28 ✅ #282 | Sign-in | Refresh works only through a browser cookie (`C/rbac/views.py:314`). Access lasts 15 minutes (`apps/api/config/settings/base.py:375`). | A mobile app would sign people out every 15 minutes. **Fails exit criterion 4**, not a web pilot. | Accept and return the refresh token in JSON for non-browser clients. | M |
-| M29 ◐ #282 | Sign-in | Changing a password does not end other sessions (`C/rbac/serializers.py:269`). School owners have no two-factor sign-in (DW 265). | A stolen session survives a password change. | End other sessions now; two-factor later. | S, then M |
+| M29 ✅ #282, #364 | Sign-in | Changing a password does not end other sessions (`C/rbac/serializers.py:269`). School owners have no two-factor sign-in (DW 265). | A stolen session survives a password change. | End other sessions now; two-factor later. | S, then M |
 | M30 | Hosting | The planned CDN forwards no cookies to the dashboard (`infra/terraform/modules/cdn/main.tf:228`; DW 2957). | On the first AWS deployment, everyone returns to the sign-in page. | Fix before the first deployment. | M |
 
 ### Minor
 
-- A graduate's status stays `active`, so graduates still count towards usage (`A/student_management/services.py:998`). Size M.
-- The login page tells students to use a username printed on their ID card; no card prints one (`D/features/auth/login-form.tsx:128`). Size S.
-- Message threads return no sender name (`A/communication/threads/serializers.py:92`). Size S.
-- ID cards have no photo, school name or logo (DW 2326). Size M.
-- Attendance uses the UTC date in places instead of the school's (`A/attendance/services.py:1707`). Size S.
-- The marks reminder visits every school without checking the exams flag (`A/examinations/tasks.py:551`). Size S.
-- Old, unused copies of student views remain in the code; the transfer copy skips the leaver steps (DW 13). Size S.
-- Mistaken student and staff records can be deleted by API only. Size S.
+- ✅ #349 A graduate's status stays `active`, so graduates still count towards usage (`A/student_management/services.py:998`). Size M.
+- ✅ #288 The login page tells students to use a username printed on their ID card; no card prints one (`D/features/auth/login-form.tsx:128`). Size S.
+- ✅ #356 Message threads return no sender name (`A/communication/threads/serializers.py:92`). Size S.
+- ✅ #348 ID cards have no photo, school name or logo (DW 2326). Size M.
+- ✅ #356 Attendance uses the UTC date in places instead of the school's (`A/attendance/services.py:1707`). Size S.
+- ✅ #356 The marks reminder visits every school without checking the exams flag (`A/examinations/tasks.py:551`). Size S.
+- ✅ #349 Old, unused copies of student views remain in the code; the transfer copy skips the leaver steps (DW 13). Size S.
+- ✅ #355 Mistaken student and staff records can be deleted by API only. Size S.
 - Uploads are not scanned for viruses, including from anonymous applicants (`C/files/services.py:193`). Size M.
 - Data of a removed school is never deleted (`A/platform_admin/tenants/lifecycle.py:94`). Size M.
-- The user menu may show blank role badges: the API returns text, the menu reads `role.name` (`C/rbac/serializers.py:157`). Not verified on screen. Size S.
+- ✅ #356 The user menu may show blank role badges: the API returns text, the menu reads `role.name` (`C/rbac/serializers.py:157`). Not verified on screen. Size S.
 
 ## 3. The pilot journey
 
@@ -141,7 +143,7 @@ Updated 2026-12-28. The findings below keep their original text and line numbers
 | --- | --- | --- |
 | Student withdraws | Enrolment ends, portal access closes, library blocks on open loans | No fee check (M9); a fine not yet invoiced is never billed (DW 13) |
 | Student transfers out | Leaver steps run | No check for books or fees (M9) |
-| Student graduates | Portal access closes, library membership stops | Status stays `active`; can become a borrower again (DW 13) |
+| Student graduates | Portal access closes, library membership stops | Status stayed `active`, so they could become a borrower again (DW 13). Fixed in #349 |
 | Staff member leaves | Login closes; blocked by class-teacher, reporting-line and library duties | Allocations and timetable stay (M16) |
 | New session starts | Only one session is current; curriculum can be copied | Terms, allocations, timetable and fee structures are not copied; no check for students not yet promoted (M15) |
 | Promotion | Second-person approval; rows can be corrected | Can run too early (M13); can skip a class (M14) |
@@ -172,7 +174,7 @@ The API has 750 operations. By text matching, 598 are used by the dashboard, whi
 | C2 staff documents | Fixed by #290: B3 |
 | C3 promotion across campuses | Fixed: a batch action now checks every student in it (`A/academics/promotions/services.py:171`) |
 | C4 skipped class | Fixed by #289: M14 |
-| C5 attendance lock | Open, now documented as intended: M17 |
+| C5 attendance lock | Fixed by #377 (M17) |
 | C6 results notice to other schools | Fixed (`A/examinations/tasks.py:590`) |
 | C7 repeated money requests | Payments and refunds now store the key (`A/fees_finance/services.py:1235`); journals still rely on the replay layer (`A/fees_finance/views.py:362`). Partly fixed |
 | C8 jobs sent too early | Fixed |
@@ -303,9 +305,9 @@ Payroll has no owner: line 42 says it ships with HR and leave, which merged with
 3. **Which email provider** should production use?
 4. **What should each role reach by default?** For example, are teachers limited to their own classes?
 5. **Who may assign roles?** Today an inviter can grant only roles whose rights they already hold, which stops HR granting most of them.
-6. **Who besides teachers may mark attendance, schedule exams and enter marks** (M23)?
-7. **Should an old, unmarked day need a correction request** (M17)?
-8. **Must a discount have a second approver** (M12)?
+6. **Who besides teachers may mark attendance, schedule exams and enter marks** (M23)? _Answered 2026-12-28: the school admin, built in #371._
+7. **Should an old, unmarked day need a correction request** (M17)? _Answered 2026-12-28: yes. A second person approves it (#377). Staff attendance still has the gap._
+8. **Must a discount have a second approver** (M12)? _Answered 2026-12-28: yes, and a scholarship too (#376)._
 9. **Should unpaid fees block a withdrawal, or only warn** (M9)? _Built on 2026-12-28 as a block that a principal or the owner can waive (#330). Say so if you want only a warning._
 10. **Should the public certificate check work** for a suspended school, or one with the module switched off?
 11. **Who owns payroll,** and does the pilot need it?
