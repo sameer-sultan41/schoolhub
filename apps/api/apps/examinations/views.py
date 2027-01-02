@@ -8,7 +8,8 @@ apply the same checks.
 a `student`/`guardian` a view of exam schedules and admit cards, so
 `ExamScheduleViewSet` and `AdmitCardViewSet` drop `DenyRestrictedPrincipals`
 **for reads only** and let the record scope narrow them, through each model's
-`filter_owned_by_user`.
+`filter_owned_by_user`. A draft exam's sittings are hidden from them too
+(`services.visible_sittings`).
 
 Their write actions keep the guard, and it has to be `get_permissions` rather
 than a class attribute because **DRF resolves `permission_classes` per view, not

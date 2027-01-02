@@ -2602,8 +2602,8 @@ REPORT_CARD_VIEW_KEY = "exams.report-card.view"
 def visible_sittings(user, *, queryset: QuerySet[ExamSchedule]) -> QuerySet[ExamSchedule]:
     """An already-scoped set of sittings, less a draft exam's for a student or guardian.
 
-    §5.2 makes publishing the schedule what releases it to families; until then the dates
-    may still change.
+    Publishing the schedule releases it to families (§5.2). A sitting added after that shows
+    at once.
     """
     from core.rbac.permissions import is_restricted_principal
 

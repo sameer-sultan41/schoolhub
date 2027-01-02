@@ -832,7 +832,7 @@ class ScheduleRecordScopeTests(ScheduleTestCase):
         ids = {row["id"] for row in response.json()["data"]}
         self.assertEqual(ids, {str(mine.pk)})
 
-    def test_a_family_sees_a_sitting_only_once_the_schedule_is_published(self) -> None:
+    def test_a_student_sees_a_sitting_only_once_the_schedule_is_published(self) -> None:
         from rest_framework.test import APIClient
 
         from apps.examinations.tests.factories import UserFactory, authenticate, grant
