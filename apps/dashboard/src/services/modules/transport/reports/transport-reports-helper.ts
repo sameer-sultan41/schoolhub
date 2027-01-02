@@ -1,4 +1,4 @@
-import { copyMappedFields } from "@/lib/helpers";
+import { copyMappedFields, isIsoDate } from "@/lib/helpers";
 import { inclusiveDays } from "@/services/modules/hr-reports/hr-reports-helper";
 import { VEHICLE_STATUSES } from "@/services/modules/transport/vehicles/vehicles-constant";
 import type { ReportFormat } from "@/services/shared/report-export";
@@ -10,7 +10,10 @@ import {
   TRANSPORT_REPORT_QUERY_FIELDS,
 } from "./transport-reports-constant";
 import type {
+  BillRidersInput,
+  BillRidersResult,
   NoFeeReason,
+  RefusedRider,
   TransportReportFormValues,
   TransportReportKind,
   TransportReportProblem,
@@ -107,4 +110,35 @@ export function noFeeReason(
 ): NoFeeReason {
   if (row.over_billed_amount === null) return "noPrice";
   return Number(row.unbilled_amount) > 0 ? "noFeeHead" : "passedOver";
+}
+
+/** What Bill now is asked for from the form's `YYYY-MM`; `null` while that is not a month. */
+export function toBillRidersInput(month: string, campusId?: string): BillRidersInput | null {
+  const day = `${month}-01`;
+  if (!isIsoDate(day)) return null;
+  return campusId ? { month: day, campus: campusId } : { month: day };
+}
+
+function isRefusedRider(value: unknown): value is RefusedRider {
+  if (typeof value !== "object" || value === null) return false;
+  const row = value as Record<string, unknown>;
+  return [
+    "student_id",
+    "student_name",
+    "admission_number",
+    "session_id",
+    "session_name",
+    "reason",
+  ].every((key) => typeof row[key] === "string");
+}
+
+/** The finished billing job's own counts and refusals. */
+export function toBillRidersResult(result: Record<string, unknown> | null): BillRidersResult {
+  const count = (key: string) => (typeof result?.[key] === "number" ? result[key] : 0);
+  const refused = result?.["refused"];
+  return {
+    billed: count("billed"),
+    nothingOwed: count("nothing_owed"),
+    refused: Array.isArray(refused) ? refused.filter(isRefusedRider) : [],
+  };
 }

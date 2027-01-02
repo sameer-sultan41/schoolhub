@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import { LocaleSwitch } from "@/features/verify/locale-switch";
+import { LocaleSwitch } from "@/components/locale-switch";
 import { PLATFORM_NAME } from "@/lib/constants";
 
 /** Pages for anyone, with no session and no school: no app shell, and no link into the app. */

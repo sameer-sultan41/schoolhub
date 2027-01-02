@@ -21,9 +21,11 @@ from django.test.utils import CaptureQueriesContext
 from rest_framework import status
 from rest_framework.test import APIClient
 
-from apps.examinations import reports, services, tasks
+from apps.examinations import processing, reports, services, tasks
 from apps.examinations.models import (
+    ExamSubject,
     Marks,
+    MarksStatus,
     QuestionBank,
     Result,
     ResultOutcome,
@@ -156,6 +158,128 @@ class SubjectPerformanceTests(ReportDataTestCase):
         # 35 is below the 40 pass mark; 70 and 90 are above.
         self.assertEqual(rows[0]["passed"], 2)
         self.assertEqual(rows[0]["pass_rate"], Decimal("66.7"))
+
+
+class PracticalPerformanceTests(ProcessingTestCase):
+    """A paper with a practical: 100 marks with 40 to pass, and 25 with 10 to pass."""
+
+    #: Theory and practical marks; the pass that `processing` gives them.
+    CASES = (
+        ("70.00", "9.99", False),
+        ("70.00", "10.00", True),
+        ("39.99", "25.00", False),
+        ("40.00", None, False),
+        (None, "25.00", False),
+    )
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.configure(
+            has_practical=True,
+            practical_max_marks=Decimal("25.00"),
+            practical_pass_marks=Decimal("10.00"),
+        )
+
+    def configure(self, **fields) -> None:
+        with tenant_context(self.tenant.id):
+            ExamSubject.objects.filter(pk=self.exam_subject.pk).update(**fields)
+            self.exam_subject.refresh_from_db()
+
+    def mark_one(self, theory: str | None, practical: str | None) -> None:
+        with tenant_context(self.tenant.id):
+            Marks.objects.all().delete()
+            self.mark(
+                self.students[0],
+                theory_marks=None if theory is None else Decimal(theory),
+                practical_marks=None if practical is None else Decimal(practical),
+            )
+
+    def row(self) -> dict:
+        with tenant_context(self.tenant.id):
+            (row,) = reports.subject_performance(Marks.objects.alive(), exam_id=self.exam.pk)
+        return row
+
+    def assert_both_rules_say(self, passed: bool) -> None:
+        """The SQL rule and `processing`'s own agree on the one row there is."""
+        with tenant_context(self.tenant.id):
+            mark = Marks.objects.get()
+        in_python = processing.passes_subject(
+            self.exam_subject,
+            theory=mark.theory_marks or processing.ZERO,
+            practical=mark.practical_marks or processing.ZERO,
+        )
+        self.assertEqual((self.row()["passed"], in_python), (int(passed), passed))
+
+    def test_a_pass_needs_the_theory_and_the_practical(self) -> None:
+        for theory, practical, passed in self.CASES:
+            with self.subTest(theory=theory, practical=practical):
+                self.mark_one(theory, practical)
+                self.assert_both_rules_say(passed)
+
+    def test_a_practical_counts_only_where_it_has_a_pass_mark(self) -> None:
+        self.mark_one("70.00", "1.00")
+        for fields in ({"practical_pass_marks": None}, {"has_practical": False}):
+            with self.subTest(fields):
+                self.configure(**fields)
+                self.assert_both_rules_say(True)
+                self.configure(has_practical=True, practical_pass_marks=Decimal("10.00"))
+                self.assert_both_rules_say(False)
+
+    def test_a_missing_mark_passes_a_pass_mark_of_zero(self) -> None:
+        self.configure(pass_marks=Decimal("0.00"), practical_pass_marks=Decimal("0.00"))
+        self.mark_one(None, None)
+
+        self.assert_both_rules_say(True)
+
+    def test_marks_and_the_maximum_include_the_practical(self) -> None:
+        with tenant_context(self.tenant.id):
+            for student, theory, practical in zip(
+                self.students, ("35.00", "70.00", "90.00"), ("20.00", "5.00", None), strict=True
+            ):
+                self.mark(
+                    student,
+                    theory_marks=Decimal(theory),
+                    practical_marks=None if practical is None else Decimal(practical),
+                )
+
+        row = self.row()
+
+        self.assertEqual(row["max_marks"], Decimal("125"))
+        self.assertEqual(row["theory_pass_marks"], Decimal("40"))
+        self.assertEqual(
+            (row["lowest_marks"], row["average_marks"], row["highest_marks"]),
+            (Decimal("55.00"), Decimal("73.33"), Decimal("90.00")),
+        )
+        self.assertEqual((row["students"], row["passed"]), (3, 0))
+
+    def test_a_draft_does_not_count(self) -> None:
+        submitted, blank, half_entered = self.students
+        with tenant_context(self.tenant.id):
+            self.mark(submitted, theory_marks=Decimal("70.00"), practical_marks=Decimal("20.00"))
+            self.mark(blank, theory_marks=None, status=MarksStatus.DRAFT)
+            self.mark(half_entered, theory_marks=Decimal("95.00"), status=MarksStatus.DRAFT)
+
+        row = self.row()
+
+        self.assertEqual((row["students"], row["passed"]), (1, 1))
+        self.assertEqual(
+            (row["lowest_marks"], row["average_marks"], row["highest_marks"]),
+            (Decimal("90.00"), Decimal("90.00"), Decimal("90.00")),
+        )
+
+    def test_it_agrees_with_the_results(self) -> None:
+        with tenant_context(self.tenant.id):
+            for student, practical in zip(self.students, ("9.00", "10.00", "25.00"), strict=True):
+                self.mark(
+                    student,
+                    theory_marks=Decimal("90.00"),
+                    practical_marks=Decimal(practical),
+                )
+        self.process()
+
+        outcomes = [result.outcome for result in self.results().values()]
+        self.assertEqual(self.row()["passed"], outcomes.count(ResultOutcome.PASS))
+        self.assertEqual(self.row()["passed"], 2)
 
 
 class MarksEntryStatusTests(ReportDataTestCase):

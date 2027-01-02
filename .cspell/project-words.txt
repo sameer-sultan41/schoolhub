@@ -353,6 +353,9 @@ Yusuf
 Zain
 Zainab
 اردو
+جنوری
+کریں
+منتخب
 unreconcilable
 quantizing
 grantee
@@ -485,6 +488,11 @@ pathspecs
 sarif
 sheetnames
 ufffd
+wght
+نومبر
+پچھلا
+مہینہ
+پہلے
 Tariq
 Zoya
 عائشہ

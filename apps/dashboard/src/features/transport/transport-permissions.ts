@@ -48,6 +48,9 @@ export const TRANSPORT_REPORT_KEYS = {
  * they run (`narrow_routes`). */
 export const ALL_ROUTES_KEYS = [ROUTE_KEYS.update, TRANSPORT_REPORT_KEYS.view] as const;
 
+/** Finance's key: Bill now for a month's riders, from the billing reconciliation. */
+export const BILL_RIDERS_KEY = "fees.invoice.create";
+
 export const TRIP_ALERT_CREATE_KEY = "transport.trip-alert.create";
 
 /** Inventory's key: a job names its workshop from the suppliers. */

@@ -1,3 +1,4 @@
+import type { Page } from "@playwright/test";
 import type { ApiSchemas } from "@schoolhub/api-client";
 import { uuid } from "@/data/factories";
 import { fail, ok, type MockResponse } from "../envelope";
@@ -284,9 +285,24 @@ function idempotentWrite(
 
 const money = (value: number) => value.toFixed(2);
 const PDF_VOUCHER_BODY = "%PDF-1.4 e2e voucher";
-const NOTHING_TO_COLLECT = "No invoice of this period has a balance to collect.";
+const PERIOD_OR_CHARGES = "Send either period_label or charges_only: true, and not both.";
+const NOTHING_TO_COLLECT = "None of these invoices has a balance to collect.";
 /** The file every stubbed voucher run ends with; a spec gives `jobsModule` its link. */
 export const VOUCHER_RUN_FILE_ID = "file-voucher-run";
+export const VOUCHER_RUN_FILE_URL = "https://storage.e2e.test/objects/fee-vouchers.bin";
+
+/** The printed run's file, on the storage host. */
+export async function serveVoucherRunFile(page: Page): Promise<void> {
+  await page.route(VOUCHER_RUN_FILE_URL, (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/pdf",
+      // Cross-origin, so this header is what makes the browser download it.
+      headers: { "content-disposition": 'attachment; filename="fee-vouchers.pdf"' },
+      body: "%PDF-1.4 e2e run",
+    }),
+  );
+}
 
 /** The Payments page's reads: payments (every filter), receipts, vouchers, refunds. They replace
  * `feesInvoicingModule`'s narrower `/payments` and `/vouchers` where both modules are used. */
@@ -391,12 +407,27 @@ function registerVoucherRunRoutes(api: MockApi, state: CollectionState) {
         Number(invoice.balance_due) > 0,
     );
 
+  // Bill now labels an invoice with its own number: those are one choice, not one each.
+  const isChargeOnly = (invoice: FeeInvoice) =>
+    invoice.fee_structure === null && invoice.period_label === `Charges ${invoice.invoice_no}`;
+
   api.get("/voucher-run-periods", (request) => {
+    const invoices = owed(request.searchParams.get("academic_session_id"));
     const counts = new Map<string, number>();
-    for (const { period_label: label } of owed(request.searchParams.get("academic_session_id"))) {
-      if (label) counts.set(label, (counts.get(label) ?? 0) + 1);
+    for (const invoice of invoices) {
+      const label = invoice.period_label;
+      if (label && !isChargeOnly(invoice)) counts.set(label, (counts.get(label) ?? 0) + 1);
     }
-    return ok([...counts].map(([label, count]) => ({ period_label: label, invoice_count: count })));
+    const rows: ApiSchemas["VoucherRunPeriod"][] = [...counts].map(([label, count]) => ({
+      period_label: label,
+      charges_only: false,
+      invoice_count: count,
+    }));
+    const charges = invoices.filter(isChargeOnly).length;
+    if (charges > 0) {
+      rows.push({ period_label: null, charges_only: true, invoice_count: charges });
+    }
+    return ok(rows);
   });
 
   // `/vouchers:issue-run`: `router.ts` captures ":issue-run" whole, as it does for `/payments:record`.
@@ -407,8 +438,12 @@ function registerVoucherRunRoutes(api: MockApi, state: CollectionState) {
     if (!body.academic_session_id) return invalid("academic_session_id", REQUIRED);
     if (!body.provider) return invalid("provider", REQUIRED);
     const { provider } = body;
-    const invoices = owed(body.academic_session_id).filter(
-      (invoice) => invoice.period_label === body.period_label,
+    const chargesOnly = body.charges_only ?? false;
+    if (chargesOnly === (body.period_label !== undefined)) {
+      return invalid("period_label", PERIOD_OR_CHARGES);
+    }
+    const invoices = owed(body.academic_session_id).filter((invoice) =>
+      chargesOnly ? isChargeOnly(invoice) : invoice.period_label === body.period_label,
     );
     if (invoices.length === 0) return ruleViolation("period_label", NOTHING_TO_COLLECT);
 

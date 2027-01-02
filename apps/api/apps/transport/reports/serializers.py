@@ -6,6 +6,8 @@ view adds; `REPORT_ROW_SERIALIZERS` is the runtime dispatch (ADR-0022).
 
 from __future__ import annotations
 
+import datetime
+
 from rest_framework import serializers
 
 from apps.transport.models import (
@@ -72,6 +74,24 @@ class TransportReportQuerySerializer(serializers.Serializer):
             campus_id=data.get("campus"),
             status=data.get("status"),
         )
+
+
+class BillRidersSerializer(serializers.Serializer):
+    month = serializers.DateField(help_text="Any day in the month to bill.")
+    campus = serializers.UUIDField(required=False, help_text="The students' campus.")
+
+    def validate_month(self, value: datetime.date) -> datetime.date:
+        return value.replace(day=1)
+
+
+class RidersToBillSerializer(serializers.Serializer):
+    riders = serializers.IntegerField(help_text="Students the bulk action would bill.")
+    no_fee_structure = serializers.IntegerField(
+        help_text="Riders it leaves out: no active fee structure covers their class and campus."
+    )
+    no_price = serializers.IntegerField(
+        help_text="Riders it leaves out: a ride of theirs has no price."
+    )
 
 
 class TransportReportExportSerializer(TransportReportQuerySerializer):

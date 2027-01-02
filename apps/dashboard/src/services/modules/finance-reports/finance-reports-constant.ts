@@ -24,7 +24,8 @@ export const FINANCE_REPORT_KIND_FIELDS: Record<FinanceReportKind, FinanceReport
     class: true,
   },
   "outstanding-aging": {
-    dates: "asOf",
+    // Balances are kept only as they are today, so the server refuses any other date.
+    dates: "none",
     student: false,
     groupBy: false,
     campus: true,

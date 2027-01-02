@@ -2,6 +2,7 @@
 
 Direct runs, exports, scheduled deliveries and AI questions all come through `parse_config` and
 `run_report`, so none of them can show rows another would refuse. Call both with the tenant bound.
+A configuration read back from a row or a job goes through `parse_stored_config`.
 """
 
 from __future__ import annotations
@@ -234,6 +235,24 @@ def parse_config(
         if compare not in COMPARISONS:
             _refuse("compare", "Not one of the comparisons.")
     return ReportConfig(filters=filters, period=period, compare=compare)
+
+
+def without_unused_period(
+    definition: ReportDefinition, config: Mapping[str, Any]
+) -> Mapping[str, Any]:
+    """A stored ``config`` without its period, when the report has stopped taking one (ADR-0075)."""
+    return {**config, "period": None} if definition.period == "none" else config
+
+
+def parse_stored_config(
+    definition: ReportDefinition, config: Mapping[str, Any], *, user: User, mode: Mode
+) -> ReportConfig:
+    """`parse_config` for a configuration read back from a row or a job.
+
+    A request that sends a period to a report without one is still refused by `parse_config`.
+    """
+    stored = without_unused_period(definition, config)
+    return parse_config(definition, stored, user=user, mode=mode)
 
 
 def _period_filters(

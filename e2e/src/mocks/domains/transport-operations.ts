@@ -13,6 +13,7 @@ type Mutable<T> = { -readonly [K in keyof T]: T[K] };
 
 export type MaintenanceRecord = Mutable<ApiSchemas["VehicleMaintenance"]>;
 export type ReconciliationRow = ApiSchemas["BillingReconciliationRow"];
+export type RidersToBill = ApiSchemas["RidersToBill"];
 
 /** The maintenance services' own sentences, copied verbatim (L5). */
 export const MAINTENANCE_MESSAGES = {
@@ -125,19 +126,24 @@ export interface TransportReportsOptions {
   rows: ReconciliationRow[];
   /** Every export fails with this raw text, which no screen may show. */
   exportError?: string;
+  /** What `:bill-now` counts. Its job bills every one of `riders`. */
+  toBill?: RidersToBill;
 }
 
-/** `/transport-reports/{kind}`, its `:export` and the export's own download route. */
+/** `/transport-reports/{kind}`, its `:export`, the export's own download route and `:bill-now`. */
 export class TransportReportsState {
   readonly runs: Record<string, string>[] = [];
   readonly downloadUrl = `${REPORT_EXPORT_GLOB.slice(0, -2)}${uuid()}.xlsx`;
+  /** The body of each accepted `:bill-now`. */
+  readonly billRequests: unknown[] = [];
   private readonly jobId = uuid();
+  private readonly billJobId = uuid();
 
   constructor(readonly options: TransportReportsOptions) {}
 
   /** For `jobsModule`. Its generic file link is left unstubbed: these files have their own. */
   jobsOptions(): JobsOptions {
-    const { exportError } = this.options;
+    const { exportError, toBill } = this.options;
     return {
       jobs: {
         [this.jobId]: [
@@ -145,6 +151,14 @@ export class TransportReportsState {
           exportError
             ? { status: "failed", error: exportError }
             : { status: "succeeded", progress: 100, result: { result_file_id: uuid() } },
+        ],
+        [this.billJobId]: [
+          { status: "running", progress: 40 },
+          {
+            status: "succeeded",
+            progress: 100,
+            result: { billed: toBill?.riders ?? 0, nothing_owed: 0, refused: [] },
+          },
         ],
       },
     };
@@ -164,6 +178,19 @@ export class TransportReportsState {
       api.post("/transport-reports/:kindAction", () =>
         ok({ job_id: this.jobId, status: "queued" }, { status: 202 }),
       );
+      // After the two patterns above, which match this path too: the last one registered wins.
+      const billNow = "/transport-reports/billing-reconciliation:bill-now";
+      api.get(billNow, ({ searchParams }) => {
+        const { toBill } = this.options;
+        if (!toBill) return harnessError("No `toBill` for :bill-now");
+        if (!searchParams.get("month")) return fieldError("month", REQUIRED);
+        return ok(toBill);
+      });
+      api.post(billNow, (request) => {
+        if (!request.headers["idempotency-key"]) return fieldError("idempotency_key", REQUIRED);
+        this.billRequests.push(request.json());
+        return ok({ job_id: this.billJobId, status: "queued" }, { status: 202 });
+      });
       api.post("/transport-reports/exports/:jobAction", ({ params }) => {
         const { id, action } = colonAction(params["jobAction"]);
         if (id !== this.jobId || action !== "download") return fail(404, "Not found.");

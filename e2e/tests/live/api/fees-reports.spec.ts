@@ -36,6 +36,13 @@ function todayWindow(): { date_from: string; date_to: string } {
   };
 }
 
+/** Today at the school: the aging is refused for any other date. */
+async function schoolToday(admin: ApiClient): Promise<string> {
+  const { data } = await admin.get<{ timezone: string }>("/school-settings");
+  // The Swedish locale writes a date as YYYY-MM-DD.
+  return new Intl.DateTimeFormat("sv-SE", { timeZone: data.timezone }).format(new Date());
+}
+
 async function pay(counter: ApiClient, invoice: LiveInvoice, amount: string) {
   await counter.post(
     "/payments:record",
@@ -56,6 +63,8 @@ interface CollectionRow {
   received_by: string | null;
   total: string;
   count: number;
+  refunded: string;
+  net: string;
 }
 
 /** Two students on two campuses and two sessions, each having paid their own amount. */
@@ -82,7 +91,14 @@ test.describe("finance reports (live API)", () => {
     });
     // The payment is in the report, as one day's row with the server's own sum.
     expect(hereRows).toEqual([
-      expect.objectContaining({ kind: "collection", total: PAID_HERE, count: 1, method: null }),
+      expect.objectContaining({
+        kind: "collection",
+        total: PAID_HERE,
+        count: 1,
+        refunded: "0.00",
+        net: PAID_HERE,
+        method: null,
+      }),
     ]);
     const thereRows = await run<CollectionRow>(accountant, {
       kind: "collection",
@@ -133,8 +149,10 @@ test.describe("finance reports (live API)", () => {
     const { scope, invoice } = await billedInvoice(liveApiClient, counter);
     await pay(counter, invoice, PAID_HERE);
 
+    const today = await schoolToday(liveApiClient);
     const [aging] = await run<Record<string, unknown>>(accountant, {
       kind: "outstanding-aging",
+      date_to: today,
       academic_session_id: scope.sessionId,
     });
     expect(Object.keys(aging ?? {}).sort()).toEqual(
@@ -179,9 +197,8 @@ test.describe("finance reports (live API)", () => {
 
     // An id no tenant row has (another tenant's would be the same) is an empty report.
     for (const filter of ["campus_id", "academic_session_id", "class_id"]) {
-      expect(await run(accountant, { kind: "outstanding-aging", [filter]: randomUUID() })).toEqual(
-        [],
-      );
+      const query = { kind: "outstanding-aging", date_to: today, [filter]: randomUUID() };
+      expect(await run(accountant, query)).toEqual([]);
     }
 
     // A filter on a kind with no such dimension is refused under that field.

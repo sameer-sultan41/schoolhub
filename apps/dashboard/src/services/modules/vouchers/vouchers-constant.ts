@@ -47,6 +47,13 @@ export const VOUCHER_RUN_ERROR_FIELDS = [
 export const VOUCHER_RUN_CLASS_FIELD = "class_id";
 export const VOUCHER_RUN_SECTION_FIELD = "section_id";
 
+/**
+ * The period select's values. A label is free text, so each one is prefixed: no label can equal
+ * the charges option.
+ */
+export const VOUCHER_RUN_CHARGES_OPTION = "charges";
+export const VOUCHER_RUN_PERIOD_PREFIX = "period:";
+
 /** Apart from `VOUCHERS_QUERY_MODULE`, whose invalidation would read a finished job again. */
 export const VOUCHERS_JOB_MODULE = "voucher-runs";
 /** Under the invoices' query module: billing or paying an invoice changes the periods. */

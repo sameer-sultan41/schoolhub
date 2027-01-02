@@ -57,6 +57,7 @@ from rest_framework.settings import api_settings
 from rest_framework.views import APIView
 
 from apps.fees_finance import documents, services, uploads, voucher_runs
+from apps.fees_finance.bill_now import bill_charges_now
 from apps.fees_finance.filters import (
     BudgetFilterSet,
     DiscountFilterSet,
@@ -1041,21 +1042,15 @@ class StudentChargeInvoiceViewSet(TenantScopedViewSetMixin, viewsets.GenericView
         session = get_object_or_404(AcademicSession.objects.alive(), pk=payload["academic_session"])
 
         def execute() -> Response:
-            invoice = services.invoice_student_charges(
+            data = bill_charges_now(
                 student_id=student.pk,
                 session_id=session.pk,
                 through=payload["through"],
                 actor_id=request.user.pk,
+                request=request,
             )
-            if invoice is None:
+            if data is None:
                 return ActionResponse.ok(message="This student has no charges to invoice.")
-            data = FeeInvoiceSerializer(invoice).data
-            record_audit(request, "create", invoice, after=data)
-            transaction.on_commit(
-                lambda: notify_invoice_issued.delay(
-                    tenant_id=str(request.tenant.pk), invoice_id=str(invoice.pk)
-                )
-            )
             return ActionResponse.ok(data, message="Charges invoiced.", status=201)
 
         return replay_or_execute(
@@ -2014,7 +2009,9 @@ class FinanceReportView(TenantScopedViewSetMixin, APIView):
         },
     )
     def get(self, request: Request) -> Response:
-        serializer = FinanceReportQuerySerializer(data=request.query_params)
+        serializer = FinanceReportQuerySerializer(
+            data=request.query_params, context={"request": request}
+        )
         serializer.is_valid(raise_exception=True)
         payload = serializer.validated_data
 
@@ -2057,7 +2054,7 @@ class FinanceReportView(TenantScopedViewSetMixin, APIView):
         responses={202: OpenApiResponse(description="A job resource; poll GET /jobs/{id}.")},
     )
     def post(self, request: Request) -> Response:
-        serializer = FinanceReportQuerySerializer(data=request.data)
+        serializer = FinanceReportQuerySerializer(data=request.data, context={"request": request})
         serializer.is_valid(raise_exception=True)
         payload = serializer.validated_data
 
@@ -2129,7 +2126,9 @@ class FinanceReportSummaryView(TenantScopedViewSetMixin, APIView):
         responses={200: FinanceReportSummaryResponseSerializer},
     )
     def post(self, request: Request) -> Response:
-        serializer = FinanceReportSummaryRequestSerializer(data=request.data)
+        serializer = FinanceReportSummaryRequestSerializer(
+            data=request.data, context={"request": request}
+        )
         serializer.is_valid(raise_exception=True)
         payload = serializer.validated_data
         tenant = request.tenant

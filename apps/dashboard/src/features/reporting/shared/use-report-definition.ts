@@ -10,9 +10,10 @@ import {
 } from "@/services/modules/reporting/catalog/catalog-constant";
 
 /** One report of the catalog; a 403 or 404 when the viewer cannot run it. */
-export function useReportDefinition(reportKey: string) {
+export function useReportDefinition(reportKey: string, { enabled = true } = {}) {
   return useQuery({
     queryKey: queryKeys.detail(REPORTING_QUERY_MODULE, REPORT_CATALOG_RESOURCE, reportKey),
     queryFn: () => Services.reportCatalog.fetchReport(reportKey),
+    enabled,
   });
 }

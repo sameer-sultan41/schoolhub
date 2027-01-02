@@ -42,10 +42,14 @@ from apps.fees_finance.tests.factories import (
     StudentEnrollmentFactory,
     StudentFactory,
     TenantFactory,
+    UserFactory,
+    authenticate,
     expense_account,
     fine_head,
+    grant,
 )
 from apps.student_management.models import StudentEnrollment
+from core.rbac.models import RecordScope
 from core.tenancy.context import tenant_context
 
 URL = "/api/v1/reports/finance-summary"
@@ -89,9 +93,9 @@ class ReportFilterTestCase(test_reports.ReportTestCase):
         self.inv_a = self._billed(self.student_a, self.session, self.enrollment_a, "a")
         self.inv_b = self._billed(self.student_b, self.session, self.enrollment_b, "b")
         self.inv_old = self._billed(self.student_a, self.session_old, self.enrollment_old, "old")
-        self._pay(self.inv_a, Decimal("100.00"))
-        self._pay(self.inv_b, Decimal("200.00"))
-        self._pay(self.inv_old, Decimal("400.00"))
+        self.pay_a = self._pay(self.inv_a, Decimal("100.00"))
+        self.pay_b = self._pay(self.inv_b, Decimal("200.00"))
+        self.pay_old = self._pay(self.inv_old, Decimal("400.00"))
 
     def _billed(self, student, session, enrollment, label):
         with tenant_context(self.tenant.id):
@@ -115,7 +119,10 @@ class ReportFilterTestCase(test_reports.ReportTestCase):
         return invoice
 
     def rows(self, kind: str, **params) -> list[dict]:
-        response = self.client.get(URL, {"kind": kind, **WINDOW, **params})
+        window = WINDOW | (
+            {"date_to": test_reports.TODAY.isoformat()} if kind in reports.TODAY_ONLY_KINDS else {}
+        )
+        response = self.client.get(URL, {"kind": kind, **window, **params})
         self.assertEqual(response.status_code, 200, response.content)
         return response.json()["data"]
 
@@ -172,6 +179,47 @@ class CollectionFilterTests(FilterMatrixMixin, ReportFilterTestCase):
         self.assertEqual(
             self.rows("collection", campus_id=self.campus_b.pk, class_id=self.school_class.pk), []
         )
+
+
+class CollectionRefundFilterTests(FilterMatrixMixin, ReportFilterTestCase):
+    def setUp(self) -> None:
+        super().setUp()
+        self._refund(self.pay_a, "10.00")
+        self._refund(self.pay_b, "20.00")
+        self._refund(self.pay_old, "40.00")
+
+    @staticmethod
+    def refunded(rows) -> set[Decimal]:
+        return {Decimal(row["refunded"]) for row in rows}
+
+    def test_each_filter_keeps_only_its_refunds(self) -> None:
+        self.assertEqual(self.refunded(self.rows("collection")), {Decimal("70.00")})
+        self.assert_filters(
+            "collection",
+            {
+                "campus_a": {Decimal("50.00")},
+                "campus_b": {Decimal("20.00")},
+                "session_a": {Decimal("30.00")},
+                "session_b": {Decimal("40.00")},
+                "class_a": {Decimal("10.00")},
+                "class_b": {Decimal("60.00")},
+            },
+            self.refunded,
+        )
+
+    def test_a_campus_reader_sees_only_their_campus_refunds(self) -> None:
+        reader = UserFactory(tenant=self.tenant)
+        grant(
+            reader,
+            services.REPORT_VIEW_KEY,
+            scope=RecordScope.CAMPUS,
+            scope_ref=self.campus_b.pk,
+        )
+        authenticate(self.client, reader)
+
+        (row,) = self.rows("collection")
+
+        self.assertEqual((row["refunded"], row["net"]), ("20.00", "180.00"))
 
 
 class AgingFilterTests(FilterMatrixMixin, ReportFilterTestCase):

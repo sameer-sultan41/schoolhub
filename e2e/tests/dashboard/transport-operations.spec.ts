@@ -17,8 +17,9 @@ import {
 
 /**
  * Running transport day to day against a stubbed API: a job is completed and its cost sent once,
- * the billing report is run and exported, and a driver reads their riders and reports a delay on a
- * phone. Whether the server agrees with the stubs is the Django suite's job (`apps/transport/`).
+ * the billing report is run and exported, a month's riders are billed from it, and a driver reads
+ * their riders and reports a delay on a phone. Whether the server agrees with the stubs is the
+ * Django suite's job (`apps/transport/`).
  */
 
 const manager = buildUser({
@@ -117,6 +118,45 @@ test.describe("a transport manager", () => {
 
     await expect(page.getByText(/^The export of Billing reconciliation.* failed\.$/)).toBeVisible();
     await expect(page.getByText(/KeyError/)).toHaveCount(0);
+  });
+});
+
+test.describe("someone who reads transport reports and issues invoices", () => {
+  test.use({
+    authUser: buildUser({
+      id: uuid(),
+      full_name: "Sana Iqbal",
+      permissions: ["transport.report.view", "fees.invoice.create"],
+      roles: [buildRole({ slug: "accountant", name: "Accountant", scope: "all" })],
+    }),
+  });
+
+  test("bills a month's riders in bulk, seeing first whom it leaves out", async ({
+    mockApi,
+    transportReportsPage,
+    signedIn: _signedIn,
+  }) => {
+    const reports = new TransportReportsState({
+      rows: [buildReconciliationRow()],
+      toBill: { riders: 2, no_fee_structure: 0, no_price: 1 },
+    });
+    mockApi.use(reports.module(), jobsModule(reports.jobsOptions()));
+
+    await transportReportsPage.goto({
+      path: "/transport/reports/billing-reconciliation?from=2026-09-01&to=2026-09-30",
+    });
+    await transportReportsPage.button("Bill a month now").click();
+    const dialog = transportReportsPage.dialog("Bill a month's riders now");
+    await expect(dialog.getByText("2 students will be billed for September 2026.")).toBeVisible();
+    await expect(dialog.getByText(/^1 other student is not billed here/)).toBeVisible();
+    expect(reports.billRequests).toEqual([]);
+    const reportRuns = reports.runs.length;
+
+    await dialog.getByRole("button", { name: "Bill 2 students" }).click();
+
+    await expect(dialog.getByText("2 students were billed.")).toBeVisible();
+    expect(reports.billRequests).toEqual([{ month: "2026-09-01" }]);
+    await expect.poll(() => reports.runs.length).toBeGreaterThan(reportRuns);
   });
 });
 

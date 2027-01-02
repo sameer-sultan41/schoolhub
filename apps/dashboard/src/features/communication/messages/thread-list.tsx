@@ -1,7 +1,7 @@
 "use client";
 
 import { MessageSquare } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { Badge, Button, cn, EmptyState, Skeleton } from "@schoolhub/ui";
 
 import { FilterSelect } from "@/components/filter-select";
@@ -36,6 +36,7 @@ export function ThreadList({
   const t = useTranslations("communication.messages");
   const tCommon = useTranslations("common");
   const tErrors = useTranslations("errors");
+  const locale = useLocale();
 
   const { query, rows, stack, nextCursor, retry } = useCursorList<ThreadRow>({
     resetKey: status,
@@ -108,7 +109,7 @@ export function ThreadList({
                 <span className="flex flex-wrap items-center gap-2 text-xs font-normal text-muted-foreground">
                   <ThreadStatusBadge status={thread.status} />
                   <span>{t(`type.${thread.thread_type}`)}</span>
-                  <span>{formatLastUpdated(thread.last_message_at)}</span>
+                  <span>{formatLastUpdated(thread.last_message_at, locale)}</span>
                 </span>
               </Button>
             </li>

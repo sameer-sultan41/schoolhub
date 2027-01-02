@@ -32,7 +32,9 @@ import {
   type MockApi,
   schoolOrganizationModule,
   studentsModule,
+  serveVoucherRunFile,
   VOUCHER_RUN_FILE_ID,
+  VOUCHER_RUN_FILE_URL,
 } from "@/mocks";
 
 /**
@@ -257,7 +259,6 @@ const accountant = buildUser({
   permissions: FEES_PAYMENTS_ACCOUNTANT_PERMISSIONS,
 });
 const someoneElse = uuid();
-const VOUCHER_RUN_FILE_URL = "https://storage.e2e.test/objects/fee-vouchers.bin";
 
 function stubPaymentsApi(
   mockApi: MockApi,
@@ -497,15 +498,7 @@ test.describe("the payments page, as the accountant", () => {
       actorId: accountant.id,
     });
     mockApi.use(schoolOrganizationModule({ academicSessions: [session] }));
-    await page.route(VOUCHER_RUN_FILE_URL, (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: "application/pdf",
-        // Cross-origin, so this header is what makes the browser download it.
-        headers: { "content-disposition": 'attachment; filename="fee-vouchers.pdf"' },
-        body: "%PDF-1.4 e2e run",
-      }),
-    );
+    await serveVoucherRunFile(page);
     await feePaymentsPage.gotoTab("vouchers");
 
     await feePaymentsPage.button("Print vouchers").click();
@@ -539,6 +532,50 @@ test.describe("the payments page, as the accountant", () => {
     await expect(feePaymentsPage.row("vouchers", "INV-E2E-0101")).toBeVisible();
     await feePaymentsPage.button("Last print result").click();
     await expect(dialog.getByText("1 new voucher issued")).toBeVisible();
+  });
+
+  test("print the vouchers of every Bill now invoice in one run", async ({
+    page,
+    mockApi,
+    feePaymentsPage,
+    signedIn: _signedIn,
+  }) => {
+    const session = buildAcademicSession({ id: ORG_IDS.currentSession, name: "2026-27" });
+    const billedNow = ["INV-E2E-0201", "INV-E2E-0202"].map((invoiceNo) =>
+      owing({
+        academic_session: session.id,
+        invoice_no: invoiceNo,
+        period_label: `Charges ${invoiceNo}`,
+      }),
+    );
+    const trip = owing({
+      academic_session: session.id,
+      invoice_no: "INV-E2E-0203",
+      period_label: "Charges for the trip",
+    });
+    const { vouchers } = stubPaymentsApi(mockApi, {
+      invoices: [...billedNow, trip],
+      actorId: accountant.id,
+    });
+    mockApi.use(schoolOrganizationModule({ academicSessions: [session] }));
+    await serveVoucherRunFile(page);
+    await feePaymentsPage.gotoTab("vouchers");
+
+    await feePaymentsPage.button("Print vouchers").click();
+    const dialog = feePaymentsPage.dialog("Print vouchers");
+    await dialog.getByRole("combobox", { name: "Billing period", exact: true }).click();
+    await expect(feePaymentsPage.option("Charges for the trip (1 invoice)")).toBeVisible();
+    await feePaymentsPage.option("Made with Bill now (2 invoices)").click();
+    const asked = page.waitForRequest((r) => isApiCall(r, "POST", /\/vouchers:issue-run$/));
+    await dialog.getByRole("button", { name: "Print vouchers", exact: true }).click();
+    expect((await asked).postDataJSON()).toEqual({
+      academic_session_id: session.id,
+      charges_only: true,
+      provider: "bank_branch",
+    });
+
+    await expect(dialog.getByText("2 new vouchers issued")).toBeVisible();
+    expect(vouchers.map((voucher) => voucher.fee_invoice)).toEqual(billedNow.map(({ id }) => id));
   });
 
   test("download a receipt and a voucher in the thermal layout", async ({

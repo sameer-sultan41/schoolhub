@@ -39,6 +39,11 @@ either this file or `project-status.md`.
       `apps/timetable/`; then `timetable/substitutions/substitutions-table.tsx`.
     - Exports: the "Generated" date in `core/exports/tabular.py`.
 - **Student `:enroll` does not check the caller's scope again after its lock** (`StudentViewSet.enroll` in `student_management/views.py`; lesson L203). `enroll_student` locks the student, but the view does not read the row through `get_object()` again, and it checks the capacity-override key on the row loaded before the lock. A student moved to another campus during the wait is still enrolled by a user who can no longer reach them.
+- **User guides (`docs/09-user-guides/`), what is left.**
+  - **The Urdu text is a draft.** A fluent speaker has to check it, then `draft` comes out of
+    `ur/page.json`.
+  - **Only what the pilot journey does is covered.** Bulk parent invitations, leave, corrections, notices, report
+    cards, timetables and refunds need a journey step before they can have a guide (ADR-0078).
 - **A withdrawal or transfer accepts any `effective_date`.** `withdraw_student` and `complete_transfer`
   (`student_management/services.py`) store it as the enrollment's `end_date` unchecked, so a mistyped year is
   saved there and printed as the leaving date on certificates. Transport uses today instead of a date before
@@ -555,6 +560,10 @@ either this file or `project-status.md`.
     - **Expiry is recorded within five minutes, not to the second.** The authenticator refuses
       an expired grant's token at once; the sweep only writes the `expired` end, its event and
       the owners' notice.
+    - **Most background jobs do not record the operator.** A worker has no impersonation bound, so
+      the audit rows a job writes name only the user. Transport's bulk Bill now carries the
+      operator's id in its payload (`record_system_audit(impersonated_by=...)`). A shared fix would
+      be for `create_job` to store it and the worker to bind it.
     - **No limit on how many grants an operator holds at once** across different users, and no
       alert on `platform.impersonation.*` events (SEC-19 lists impersonation grants).
     - **Dashboard (Task 11):** the console has no list of an operator's open grants and no
@@ -1986,7 +1995,8 @@ period_id)` — a cell in a weekly grid whose times come from the period it
     current month only.
   - **The combined calendar** (§6: exams, holidays, fee due dates).
   - **Contact-field edits** (§11: request plus staff approval).
-  - **Locale selection** for a guardian (no `User.locale` field yet).
+  - **A saved language** for a guardian. The portal, sign-in and invitation pages have a language
+    switch, but it is a cookie on that phone or computer (no `User.locale` field yet).
   - **A guardian profile view** (§6).
   - **A class-threshold comparison** on the attendance card (§6).
   - **§13's guardian PDF summaries** (attendance summary, fee statement, result history).
@@ -2320,20 +2330,9 @@ ${guardian.last_name}` `` in `student-guardians-tab.tsx:237` (and the identical
     later: hold the pending guardian in a longer-lived store (e.g. keyed by student id in
     TanStack Query's cache, not component state) so it survives a tab switch or the sheet
     closing, without needing a backend change.
-  - **`formatDate`'s locale parameter has no visible effect today.** The function now
-    accepts and threads through a date-fns `Locale` object correctly (verified against
-    date-fns 4.4.0's real `parseISO`/`format` behavior), but this app currently only
-    supports `en` and `ur`, and both map to date-fns' `enUS` locale — so passing a locale
-    changes nothing observable yet; Urdu-locale screens still render month names in
-    English. This was already true of the pre-existing `formatLastUpdated`-style helpers
-    before this phase touched them, and it holds for `formatLastUpdated` itself
-    (`lib/helpers.ts`): the promotion batch list's "Started" column uses it, so under `ur` its
-    relative times ("3 days ago") read in English, as the students and staff lists' do.
-    Closing this properly means either sourcing a real
-    Urdu date-fns locale (if one exists and this repo wants to adopt it) or switching date
-    formatting to next-intl's own `useFormatter().dateTime(...)`, which formats through
-    `Intl` using the active locale directly (relative times want `Intl.RelativeTimeFormat`,
-    in one pass over every caller) — a larger change than this phase's scope.
+  - **Relative times read in English under `ur`.** `formatDate` writes Urdu dates through `Intl`,
+    and `formatLastUpdated` (`lib/helpers.ts`) does the same when given the locale. Only Messages
+    passes it, so "3 days ago" on the staff screens stays English. Pass the locale in every caller.
 
 - **Only the student import has a template to download.** `BulkImportDialog` lists the other
   importers' column names and nothing more, so a clerk builds the heading row by hand.
@@ -2808,6 +2807,14 @@ or subject)."` in English, with no plural form, so a count of one is ungrammatic
 
 ## Fees dashboard (staff screens)
 
+- **A refund's ledger entry ignores the method it was paid out by (known defect).** `process_refund`
+  posts to the original payment's account, so a bank payment refunded in cash is taken off the bank
+  account and the cash account stays too high. The collection report shows it under cash
+  ([ADR-0075](decisions/0075-fee-reports-today-and-refunds.md)). The fix posts the credit to the
+  method's own account, and needs a decision on refunds already posted.
+- **No aging report for a past date.** Balances are kept only as they are now. Working out a past one
+  needs a dated history of cancelled invoices and waived fines. The trial balance reads dated ledger
+  entries and serves the year end.
 - **Expenses approved without a payment method before ADR-0076 stay credited to the bank.** Those paid
   in cash leave the ledger with too much cash and too little in the bank. No screen lists them; the
   follow-up is a one-off list of approved and paid expenses with no `payment_method`, for finance to
@@ -2941,8 +2948,8 @@ or subject)."` in English, with no plural form, so a count of one is ungrammatic
 - **Fee postings and statement lines are dated in UTC.** A payment, refund or reversal posts to the
   ledger with `entry_date=timezone.localdate()` (`services.py`), and `reports.student_ledger` dates
   payment and refund lines with `.date()`. Before 05:00 in Karachi both fall on the day before, so
-  income and expense and the trial balance can put a payment in another day, or month, than the
-  collection report does. Posted entries are never edited, so the follow-up can only correct new ones.
+  income and expense and the trial balance can put a payment or a refund in another day, or month,
+  than the collection report does ([ADR-0075](decisions/0075-fee-reports-today-and-refunds.md)). Posted entries are never edited, so the follow-up can only correct new ones.
   A voucher's last day, the nightly expiry and a voucher run read the same UTC date; move all three together.
 - **The generate dialog has its own job hook.** `use-generate-invoices.ts` exists because
   `features/exams/use-exam-job.ts` keeps one idempotency key across form edits; a generic `hooks/`
@@ -3055,10 +3062,11 @@ What the module leaves out. The first items were decided in the plan (`docs/supe
 
   Fix for both: store when the source last settled each student's month, and say what cancelling that run's invoice does to it. Revisit if a school reports either case.
 - **A new part-month rule can reopen a covered ride's month.** It needs a waived charge on a ride that was then deleted, a second ride covered by it, and a change from `daily` to `full_month`. Workaround: the same.
-- **Moving `billing_starts_on` back does not catch up every ride.** The next run bills the earlier months only for rides newer than every invoice of those months and later ones. Workaround: `POST /students/{id}:invoice-charges` with `through` in each month bills the rest.
-- **A fee head chosen in a later month hides the earlier months.** Choosing the first head sets `billing_starts_on` to the current month, so a month invoiced before that has no warning on a repeated run, and the reconciliation report shows nothing owed for it. The run cannot tell this from a school that started billing transport mid-session on purpose. Workaround: move `billing_starts_on` back to the first month missed, then `POST /students/{id}:invoice-charges` with `through` in each month. The no-fee-head warning tells the user to check the date.
+- **Moving `billing_starts_on` back does not catch up every ride.** The next run bills the earlier months only for rides newer than every invoice of those months and later ones. Workaround: Bill now for each month, in bulk from the billing reconciliation report, bills the rest.
+- **A fee head chosen in a later month hides the earlier months.** Choosing the first head sets `billing_starts_on` to the current month, so a month invoiced before that has no warning on a repeated run, and the reconciliation report shows nothing owed for it. The run cannot tell this from a school that started billing transport mid-session on purpose. Workaround: move `billing_starts_on` back to the first month missed, then use Bill now for each month, in bulk from the billing reconciliation report. The no-fee-head warning tells the user to check the date.
+- **Bill now charges a ride that was free when its month was invoiced.** A free ride leaves no charge, so nothing records that the month was free. If the route gets a price later, the ride counts as passed over, and Bill now, in bulk or for one student, bills that month at today's price. The bulk dialog says so. Workaround: `:waive` the charge after cancelling its invoice. Fix: store the price a run settled each ride at.
 - **An old export keeps the scope it was made with.** Someone whose role was later narrowed to one campus can still download a wider transport report they exported before, while they hold `transport.report.view`. Admissions exports behave the same way. Checking the scope again at download would fix both.
-- **A deleted student's unbilled ride cannot be billed.** This holds for any deleted student, withdrawn first or not: deletion removes the active enrollment, so no later invoice run covers them, and `POST /students/{id}:invoice-charges` answers 404, because it finds only students who are not deleted. The reconciliation report can still show the month as `needs_bill_now`. Unbilled months do not block the deletion. Bill the student before deleting the record.
+- **A deleted student's unbilled ride cannot be billed.** This holds for any deleted student, withdrawn first or not: deletion removes the active enrollment, so no later invoice run covers them, `POST /students/{id}:invoice-charges` answers 404 and the bulk Bill now leaves them out, because both find only students who are not deleted. The reconciliation report can still show the month as `needs_bill_now`. Unbilled months do not block the deletion. Bill the student before deleting the record.
 - **Finance staff cannot open Student charges.** They hold `fees.invoice.create` but not `fees.charge.view`, so only accountants and owners bill a student now from the dashboard. Revisit if a school wants its cashiers to.
 - **`:invoice-charges` leaves pending fines out.** It bills charges only, so a leaver's fine is still never billed (see the library entry on invoicing a single fine).
 - **`/transport-settings` checks the key, not its scope.** A manager whose role covers one campus can change the school-wide settings, as `/hr-settings` allows today. Revisit both together.
@@ -3464,6 +3472,9 @@ What the module leaves out. The first items were decided in the plan (`docs/supe
   other filters mean saving a new report, making a new schedule with its recipients chosen again,
   and deleting the old schedule and then the old report. The API already takes a new `config`; an
   "Update the saved report" action on the report page would use it.
+- **A leaver's schedule cannot be taken over, only deleted.** It runs a person's own saved report with
+  their access, so a take-over would have to copy the report to the new owner first. Until then a
+  colleague saves the report and schedules it again.
 - **A schedule's recipients are counted only by the API.** The form states the limit of 50 people but
   cannot say how many a role holds, so a list that is too long is refused on saving. A people count
   in `/report-schedules/recipient-options` would let the form show the total.

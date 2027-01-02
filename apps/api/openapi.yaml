@@ -25880,41 +25880,8 @@ paths:
           description: ''
     delete:
       operationId: report_schedules_destroy
-      description: |-
-        Applies tenant + record-scope narrowing and writes audit entries.
-
-        Subclasses declare::
-
-            required_feature = "module.students"   # optional; None means "core, ungated"
-            required_permission = "students.student.view"
-            required_permission_map = {"create": "students.student.create", ...}
-            scope_own_field = "user_id"      # optional, the simple `own` record scope
-            scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
-
-        ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
-        docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
-        ahead of the feature-level (permission-key) check, and DRF evaluates
-        ``permission_classes`` in list order.
-
-        ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
-        means more than one column — a guardian's own children, say — the model
-        declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
-        it, the same way ``filter_assigned_to_user`` already works for
-        ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
-
-        ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
-        resource in a module tends to have — a child table (a student's guardians,
-        documents, …) has no such column of its own. Getting this wrong is not a
-        narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
-        whatever this names, so a table without that column raises ``FieldError``
-        for every campus-scoped user the moment they hit the endpoint — override it
-        per child viewset rather than leaving the default.
-
-        A route whose declaration is not the read key (an update, a delete, a colon
-        action) is scoped by the read key and then by its own, so its target must be
-        one the caller may read as well as act on. The read key is
-        ``required_permission`` unless ``scope_read_permission`` names another, and
-        ``scope_read_exempt_actions`` lists any action with no read requirement.
+      description: Your own, or with `reports.report-schedule.oversee` one its owner
+        cannot use any more.
       parameters:
       - in: path
         name: id
@@ -25930,6 +25897,8 @@ paths:
       responses:
         '204':
           description: No response body
+        '409':
+          description: 'conflict: its owner can still use the schedule.'
   /api/v1/report-schedules/{id}/runs:
     get:
       operationId: report_schedules_runs_list
@@ -27380,6 +27349,8 @@ paths:
         schema:
           type: string
           format: date
+        description: 'For `outstanding-aging`, today at the school: any other date
+          is a 400.'
         required: true
       - in: query
         name: format
@@ -36929,6 +36900,55 @@ paths:
       responses:
         '202':
           description: A job resource; poll GET /jobs/{id}.
+  /api/v1/transport-reports/billing-reconciliation:bill-now:
+    get:
+      operationId: transport_reports_billing_reconciliation:bill_now_retrieve
+      description: Bill now for every rider of one month the reconciliation marks,
+        in the caller's scope.
+      summary: Count the riders Bill now would bill for a month
+      parameters:
+      - in: query
+        name: campus
+        schema:
+          type: string
+          format: uuid
+        description: The students' campus.
+      - in: query
+        name: month
+        schema:
+          type: string
+          format: date
+        description: Any day in the month to bill.
+        required: true
+      tags:
+      - transport-reports
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RidersToBill'
+          description: ''
+    post:
+      operationId: transport_reports_billing_reconciliation:bill_now_create
+      description: ⚿ The job's result counts who was billed and who owed nothing,
+        and names the refused.
+      summary: Bill a month's riders now
+      tags:
+      - transport-reports
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BillRiders'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '202':
+          description: A job resource; poll GET /jobs/{id}.
   /api/v1/transport-reports/exports/{job_id}:download:
     post:
       operationId: transport_reports_exports_:download_create
@@ -38274,7 +38294,7 @@ paths:
       description: |-
         `GET /voucher-run-periods`: each label, and how many invoices of it the caller can
         issue a voucher for.
-      summary: List the billing periods that still have invoices to collect
+      summary: 'List what a voucher run can print: periods, and the Bill now invoices'
       parameters:
       - in: query
         name: academic_session_id
@@ -38487,7 +38507,8 @@ paths:
       description: |-
         ⚿ `POST /vouchers:issue-run`: 202 + job. The job reads the invoices again with the
         requester's access at that time.
-      summary: Issue and print the bank vouchers of one billing period
+      summary: Issue and print the bank vouchers of one period or of the Bill now
+        invoices
       parameters:
       - in: header
         name: Idempotency-Key
@@ -41584,6 +41605,19 @@ components:
       description: |-
         * `session` - session
         * `fiscal` - fiscal
+    BillRiders:
+      type: object
+      properties:
+        month:
+          type: string
+          format: date
+          description: Any day in the month to bill.
+        campus:
+          type: string
+          format: uuid
+          description: The students' campus.
+      required:
+      - month
     BillingEventReceived:
       type: object
       properties:
@@ -43326,7 +43360,7 @@ components:
     CollectionReportRow:
       type: object
       description: |-
-        `reports.collection_report`: confirmed money by day, method or cashier.
+        `reports.collection_report`: money taken and refunded by day, method or cashier.
 
         The row carries only the key it was grouped by; the other two are null.
         They are not `read_only` so the schema does not list them as always present.
@@ -43355,9 +43389,21 @@ components:
         count:
           type: integer
           readOnly: true
+        refunded:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          readOnly: true
+        net:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          readOnly: true
       required:
       - count
       - kind
+      - net
+      - refunded
       - total
     CollectionReportRowKindEnum:
       enum:
@@ -46827,6 +46873,8 @@ components:
         date_to:
           type: string
           format: date
+          description: 'For `outstanding-aging`, today at the school: any other date
+            is a 400.'
         student:
           type: string
           format: uuid
@@ -46955,6 +47003,8 @@ components:
         date_to:
           type: string
           format: date
+          description: 'For `outstanding-aging`, today at the school: any other date
+            is a 400.'
         group_by:
           allOf:
           - $ref: '#/components/schemas/GroupByEnum'
@@ -49482,7 +49532,12 @@ components:
           format: uuid
         period_label:
           type: string
+          description: One billing period. Required unless `charges_only` is true.
           maxLength: 40
+        charges_only:
+          type: boolean
+          default: false
+          description: Every invoice Bill now made, instead of one period's.
         class_id:
           type: string
           format: uuid
@@ -49491,7 +49546,6 @@ components:
           format: uuid
       required:
       - academic_session_id
-      - period_label
       - provider
     IssuedCertificate:
       type: object
@@ -65596,7 +65650,6 @@ components:
       - overdue_follow_ups
       - owner_name
       - ownership
-      - pass_marks
       - pass_rate
       - passed
       - pending_days
@@ -65618,6 +65671,7 @@ components:
       - received_not_billed
       - received_value
       - recommended
+      - refunded
       - registration_no
       - remarks
       - renewals_of_issued_loans
@@ -65658,6 +65712,7 @@ components:
       - tax_amount
       - template_code
       - template_name
+      - theory_pass_marks
       - title
       - total
       - total_credit
@@ -66236,7 +66291,13 @@ components:
         is_own:
           type: boolean
           readOnly: true
-          description: Only the owner can change, resume or delete it.
+          description: Only the owner can change or resume it.
+        owner_can_use:
+          type: boolean
+          readOnly: true
+          description: False when the owner is not active staff, or may no longer
+            open or stop their schedules or export the report. Someone who oversees
+            schedules can then delete it.
         created_at:
           type: string
           format: date-time
@@ -66255,6 +66316,7 @@ components:
       - last_run_at
       - last_run_status
       - next_run_at
+      - owner_can_use
       - owner_name
       - paused_reason
       - recipient_roles
@@ -66879,6 +66941,23 @@ components:
       - revoked_by
       - revoked_on
       - serial_number
+    RidersToBill:
+      type: object
+      properties:
+        riders:
+          type: integer
+          description: Students the bulk action would bill.
+        no_fee_structure:
+          type: integer
+          description: 'Riders it leaves out: no active fee structure covers their
+            class and campus.'
+        no_price:
+          type: integer
+          description: 'Riders it leaves out: a ride of theirs has no price.'
+      required:
+      - no_fee_structure
+      - no_price
+      - riders
     Room:
       type: object
       description: '`rooms` — physical rooms, labs and halls (§5.4).'
@@ -71617,8 +71696,11 @@ components:
       - updated_at
     SubjectPerformanceReportRow:
       type: object
-      description: '`reports.subject_performance`: one exam-subject''s theory marks,
-        absent/exempt left out.'
+      description: |-
+        `reports.subject_performance`: one exam-subject, absent/exempt left out.
+
+        Submitted or locked marks only. Marks and `max_marks` are theory and practical together;
+        `theory_pass_marks` leaves the practical's out.
       properties:
         kind:
           allOf:
@@ -71642,7 +71724,7 @@ components:
           exclusiveMaximum: true
           exclusiveMinimum: true
           readOnly: true
-        pass_marks:
+        theory_pass_marks:
           type: number
           format: double
           maximum: 10000000000
@@ -71699,11 +71781,11 @@ components:
       - kind
       - lowest_marks
       - max_marks
-      - pass_marks
       - pass_rate
       - passed
       - students
       - subject_name
+      - theory_pass_marks
     SubjectPerformanceReportRowKindEnum:
       enum:
       - subject-performance
@@ -72969,11 +73051,11 @@ components:
       - absence_rate
       - low_stock_items
       - maintenance_jobs_due
+      - net
       - open_applications
       - overdue_loans
       - pending_documents
       - staff_on_leave
-      - total
       - total_outstanding
       - unmarked_registers
     TileFigureKindEnum:
@@ -74342,9 +74424,16 @@ components:
       properties:
         period_label:
           type: string
+          nullable: true
+          description: Null on the `charges_only` row, which has no one label.
+        charges_only:
+          type: boolean
+          description: 'The invoices Bill now made, in one row: ask for them with
+            `charges_only`.'
         invoice_count:
           type: integer
       required:
+      - charges_only
       - invoice_count
       - period_label
     VoucherStatusEnum:

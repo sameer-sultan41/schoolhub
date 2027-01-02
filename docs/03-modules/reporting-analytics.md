@@ -43,7 +43,7 @@ Permissions follow the RBAC model in [`auth-and-rbac.md`](../02-architecture/aut
 | `reports.parent-engagement.view` / `export` | View or export the parent-engagement report; its source keys, besides the two keys above | `school_owner`, `school_admin`, `principal`, `vice_principal` |
 | `reports.saved-report.view` / `create` / `update` / `delete` | Manage saved report configurations | any role with `reports.report.run` (own + shared) |
 | `reports.report-schedule.view` / `create` / `update` / `delete` | Schedule recurring report delivery (own schedules) | `school_admin`, `school_owner`, `accountant`, `principal` |
-| `reports.report-schedule.oversee` | See and pause every schedule of the school | `school_owner`, `school_admin` |
+| `reports.report-schedule.oversee` | See and pause every schedule of the school, and delete one whose owner can no longer use it | `school_owner`, `school_admin` |
 | `reports.nl-query.query` | Natural-language dashboard queries (`AI-RPT-01`) | all staff roles; also needs the school's `ai.report_question` flag |
 
 **Source-permission rule (locked):** every catalog report declares the source-module permission keys it requires (e.g. the fee-collection report requires `fees.invoice.view`). Holding `reports.report.run` alone grants nothing — visibility is the *intersection* of the report permission and the source permissions, and record-level scopes (`own`/`assigned`/`campus`) filter rows exactly as in the source module. Exports are additionally audited (RBAC §4).
@@ -134,8 +134,8 @@ The AI **never generates raw SQL against tenant data**; it selects from the same
 | Event | Recipients | Channels | Template ref |
 | ----- | ---------- | -------- | ------------ |
 | Scheduled report delivered | The recipient | In-app, email | `reports.schedule-delivered` |
-| Scheduled run failed (once per run, final) | Schedule owner, or everyone with `reports.report-schedule.oversee` when the owner is not active | In-app, email | `reports.schedule-failed` |
-| Schedule paused by the system | Schedule owner, or everyone with `reports.report-schedule.oversee` when the owner is not active | In-app, email | `reports.schedule-paused` |
+| Scheduled run failed, or reached nobody (once per run, final) | Schedule owner while they are active staff and may open their schedules; otherwise the active staff who hold both `reports.report-schedule.oversee` and `.view` | In-app, email | `reports.schedule-failed` |
+| Schedule paused by the system | Schedule owner while they are active staff and may open their schedules; otherwise the active staff who hold both `reports.report-schedule.oversee` and `.view` | In-app, email | `reports.schedule-paused` |
 | Large export ready (not built) | Requesting user | In-app | `rpt-export-ready` |
 
 Each notice carries a link: `/reports/deliveries/{id}` for a delivery, `/reports/schedules/{id}` for a schedule.
@@ -236,7 +236,7 @@ The registry and access check are in `core/reports/`; the routes are in `apps/re
 | `library.utilization` | range | campus, category, `view` (most issued when not sent) | `library.report.*` |
 | `library.stock-audit` | range | campus, category | `library.report.*` |
 | `fees.collection-by-day`, `fees.collection-by-method`, `fees.collection-by-cashier` | range | campus, session, class | `fees.report.*` |
-| `fees.outstanding-aging` | as of | campus, session, class | `fees.report.*` |
+| `fees.outstanding-aging` | none: the school's date today | campus, session, class | `fees.report.*` |
 | `fees.grant-register` | none | campus, session, class | `fees.report.*` |
 | `fees.budget-variance` | as of | none | `fees.report.*` |
 | `fees.expense-register` | range | campus | `fees.report.*` |
@@ -285,7 +285,7 @@ The HR reports need the attendance module on as well, and the parent-engagement 
 `apps/reporting_analytics/exports/` queues the job, makes the file and serves it.
 
 - **Access is checked three times:** at the request, in the job and at the download, each time with `assert_can_run` in `export` mode. A job whose requester was deactivated or lost a key, or whose module was turned off, fails with a fixed message and makes no file. So does a job whose report refuses its filters or dates while it runs.
-- **Dates.** A named period is turned into dates when the export is requested, from the school's own date, and the job keeps those dates. A report without a period (`library.overdue`, `fees.grant-register`) shows the records as they are when the job runs.
+- **Dates.** A named period is turned into dates when the export is requested, from the school's own date, and the job keeps those dates. A report without a period (`library.overdue`, `fees.outstanding-aging`, `fees.grant-register`) shows the records as they are when the job runs.
 - **File.** Every row the requester may export, with no 1,000-row limit. The headers are the column keys in declared order, also when there are no rows. A `boolean` column is written as Yes or No, and empty when unknown. A `decimal`, `money` or `percent` column is written as a number, also when negative, so a spreadsheet can add it up. A PDF over 2,000 rows fails the job and says to use CSV or XLSX. The file name holds the report's key and its dates.
 - **Limits.** 3 unfinished exports per person and 10 per school (`REPORT_EXPORTS_PER_PERSON`, `REPORT_EXPORTS_PER_SCHOOL`). An unfinished job older than an hour is taken as lost and not counted. A lock per school makes simultaneous requests take turns.
 - **`Idempotency-Key`.** A retry within 24 hours gets the first job, also at the limit. Keys are separate for each person.
@@ -299,6 +299,7 @@ The download checks the person's keys, not whether their record scope became nar
 `apps/reporting_analytics/saved_reports/`.
 
 - **Configuration.** Checked when saved and again at each run, for the person asking. A filter the report no longer has, or a deleted or out-of-reach record, is a 422 that names the filter; the report never runs without it. A named period is stored as its name, so "last month" is always the month before the run.
+- **A report that stops taking a period.** Everything stored before then still runs: saved reports, copies, schedules, queued exports and deliveries drop the period when they are read (`engine.parse_stored_config`, [ADR-0075](../decisions/0075-fee-reports-today-and-refunds.md)). A request that sends one is refused.
 - **Who sees one.** The owner, and with `role` or `tenant` visibility the people it is shared with. No key or role opens someone else's private report. The list leaves out reports the person cannot run now; opening, running or copying a shared one without access is a 403. The rows are always those of the person running it.
 - **Sharing.** The owner must be able to run the report at that moment. They can still rename, stop sharing or delete it after losing access. A role must be a default role or one of the school's own, not a platform, student or guardian role.
 - **Copy.** A private report of the person's own, numbered when they already have the name. It is how someone schedules a report shared with them.
@@ -308,7 +309,8 @@ The download checks the person's keys, not whether their record scope became nar
 
 `apps/reporting_analytics/schedules/` stores the schedules and works out when each runs next.
 
-- **Who can schedule.** The owner of the saved report, while they may export it in the chosen format. Only the owner can change, resume or delete a schedule. `reports.report-schedule.oversee` shows every schedule of the school, with the report's name but not its filters, and can pause one.
+- **Who can schedule.** The owner of the saved report, while they may export it in the chosen format. Only the owner can change or resume a schedule. `reports.report-schedule.oversee` shows every schedule of the school, with the report's name but not its filters, and can pause one.
+- **Who can delete.** The owner. A holder of `oversee` can also delete one its owner can no longer use (`owner_can_use` is false): the owner is not active staff, or lacks `reports.report-schedule.view`, both `.update` and `.delete`, or a key the report's export needs. While the owner can still use it, that is a 409 `conflict`. A module that is off does not count. Nobody can take a schedule over: it runs a person's own saved report with their access, so a colleague saves and schedules their own.
 - **`run_at`.** `time` on a quarter hour, plus `weekday` (0 is Monday) when weekly or `day` when monthly. Day 31 is the last day of a shorter month. `term_end` is the last day of each term; without a later term `next_run_at` is empty and the schedule stays active.
 - **Timezone.** Times are the school's local times. When the clocks skip the time, the run moves forward by what was skipped; when the time comes twice, the first one counts.
 - **One delivery per local date.** A new time after today's delivery starts the next day. A change of recipients or format leaves the next run as it is.
@@ -324,13 +326,14 @@ The download checks the person's keys, not whether their record scope became nar
 
 - **Sweep.** `sweep_report_schedules` runs every 15 minutes, one transaction per schedule. It starts one run for the latest due time, so an outage does not send every missed report. Nothing is started or sent for schools that are suspended or have `module.reports` off. A schedule whose row is locked at that moment waits for the next sweep. It also works out the next run again when the school changed its timezone or its terms.
 - **Runs that send nothing.** `skipped`: `module_off`, `no_recipients`. `failed`: `report_unavailable`, `filters_invalid`, `no_matching_term`, `too_many_recipients`, and `error` when starting the run broke unexpectedly; the schedule then moves on to its next time. A run whose deliveries ended is `failed` with `delivery_failed` when any of them failed, `skipped` with `nobody_received` when every one was skipped, and otherwise `succeeded`.
-- **Own access.** Each file is built as its recipient, with the dates fixed from the due time. Without the export keys they get the notice and open the report on screen, up to 1,000 rows. `skipped`: `no_access`, `filter_out_of_reach`, `module_off`, `schedule_deleted`, `school_suspended`. A skipped recipient does not fail the run, and the owner gets no notice of it, also when nobody received it.
+- **Own access.** Each file is built as its recipient, with the dates fixed from the due time. Without the export keys they get the notice and open the report on screen, up to 1,000 rows. `skipped`: `no_access`, `filter_out_of_reach`, `module_off`, `schedule_deleted`, `school_suspended`. A skipped recipient does not fail the run, and the owner gets no notice while someone else received it.
 - **Download.** The file holds what its recipient reached when it was made, so `scopes` stores their record scopes under the report's view and export keys. The download checks the keys and the filters again and refuses when the scopes are not the same, wider ones included. The delivery then shows `file` as `access_changed`, and the report still opens on screen with the rows they reach now. An `assigned` scope names no sections, so a change of someone's sections is not noticed.
 - **Once.** A worker claims a delivery for 30 minutes by adding an attempt (`REPORT_DELIVERY_CLAIM_SECONDS`), makes the file without a lock, and attaches it only while it still holds that attempt. A worker that lost its claim deletes its file. The status, the file and the notice are saved in one transaction.
 - **Retries.** After 5 and then 30 minutes (`REPORT_DELIVERY_RETRY_SECONDS`), sent by the next sweep. `failed`: `error`, `timed_out`, `worker_lost`, and at once `pdf_too_large`, `report_unavailable` and `filters_invalid`, which is a rule the report applies while it runs. A queued message expires a minute before the next sweep (`REPORT_SWEEP_MESSAGE_EXPIRES_SECONDS`), so a slow queue does not collect copies.
 - **Giving up.** A delivery still waiting more than 24 hours after its run was due (`REPORT_DELIVERY_MAX_AGE_SECONDS`) is `skipped` with `too_late`. This also happens while the school is suspended or has reporting off, so an old report does not arrive when it is back.
-- **Closing a run.** The last delivery to end closes it, under the run's lock, and the owner gets one notice when it failed.
+- **Closing a run.** The last delivery to end closes it, under the run's lock, and the owner gets one notice when it failed or reached nobody (`nobody_received`). A run that starts with `no_recipients` sends the same notice. No notice of an unreached run goes out for a deleted schedule, for a school that is suspended or has reporting off, or for `module_off`, which the school chose.
 - **Pausing.** `owner_inactive` or `owner_lost_access`, when the owner may no longer export the report.
+- **Date in a PDF.** `core/exports/tabular.py` prints the school's own date, in every module's PDF export. A platform report has no school and prints the server's.
 - **Storage and audit.** Files have the purpose `reports.delivery` and are deleted with the exports' files. `export_succeeded`, `export_download` and `pause` are recorded.
 
 ### Built: home-page figures
@@ -340,8 +343,8 @@ A tile is one or two figures, and opens the report behind them. Each module regi
 | Tile | Figures | Opens |
 | ---- | ------- | ----- |
 | `attendance.today` | Absence rate today; registers not yet complete | `attendance.class-summary`, today |
-| `fees.collected-this-month` | Confirmed payments this month | `fees.collection-by-day`, this month |
-| `fees.outstanding` | Open balance of unpaid invoices | `fees.outstanding-aging`, today |
+| `fees.collected-this-month` | Confirmed payments this month, less refunds paid out | `fees.collection-by-day`, this month |
+| `fees.outstanding` | Open balance of unpaid invoices | `fees.outstanding-aging` |
 | `admissions.open-applications` | Submitted applications with no final outcome yet | `admissions.funnel` |
 | `hr.on-leave-today` | People on approved leave today | `hr.absence-calendar`, today |
 | `library.overdue` | Books past their due date | `library.overdue` |
@@ -389,7 +392,7 @@ A tile is one or two figures, and opens the report behind them. Each module regi
 
 - **Opening a saved report.** `reportConfigPath` writes the stored filters into the report's address as they are. The report page reads them against the report as it is now, so a value that no longer fits is flagged on its field, a setting the report no longer has is named by the page, and nothing runs. A report stored without a period writes a blank one, so a report that needs a period since asks for it. A delivery's link works the same way.
 - **Sharing.** The form says that the others see their own rows, and that people who may not run the report do not see it. A report saved with custom dates says that its dates stay fixed. Only the name and sharing can be changed later; for other filters, save a new report.
-- **Who gets which button.** Edit, Delete and Schedule only on the person's own report, and Schedule only when they may export it. A holder of `reports.report-schedule.oversee` also sees other people's schedules and can pause them; the dialog says that only the owner can resume.
+- **Who gets which button.** Edit, Delete and Schedule only on the person's own report, and Schedule only when they may export it. A holder of `reports.report-schedule.oversee` also sees other people's schedules and can pause them; the dialog says that only the owner can resume. They get Delete on one whose owner can no longer use it.
 - **Schedule form.** The label of the time names the school's timezone, or the schedule's when the school's cannot be read. A saved report with custom dates says that every copy has the same dates. The file types are the report's own. A recipient that is no longer available is shown as such, never as an id, and stays in the list until it is removed. An edit sends only what differs from the schedule as it was when the form was opened, and closes without a request when nothing does.
 - **History.** Each run opens onto its recipients, each with a result and a reason. A run that finished but left someone out says so, and one that nobody received shows as not sent. The reason codes are translated, and `reporting-messages.types-check.ts` fails the typecheck when one has no text.
 - **Delivery page.** It says what happened to the file (ready, sent without one, no longer kept, or refused because the person's access changed). In each case it links to the report on screen with the delivery's own dates.

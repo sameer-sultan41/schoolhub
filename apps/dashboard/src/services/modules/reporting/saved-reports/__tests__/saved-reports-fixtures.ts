@@ -3,6 +3,16 @@ import type { SavedReportRecord } from "@/services";
 export const SAVED_REPORT_ID = "aaaaaaaa-1111-4111-8111-111111111111";
 export const PRINCIPAL_ROLE_ID = "bbbbbbbb-1111-4111-8111-111111111111";
 
+/** An aging report saved while it still took a date. */
+export function oldAgingReport(): SavedReportRecord {
+  return savedReport({
+    id: "aaaaaaaa-2222-4222-8222-222222222222",
+    name: "Balances in March",
+    report_key: "fees.outstanding-aging",
+    config: { filters: {}, period: { name: "custom", date: "2026-03-31" } },
+  });
+}
+
 /** The viewer's own private report, as `/saved-reports` answers it. */
 export function savedReport(overrides: Partial<SavedReportRecord> = {}): SavedReportRecord {
   return {

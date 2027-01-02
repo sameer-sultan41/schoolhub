@@ -72,13 +72,18 @@ def _size(value: str) -> Decimal:
         return Decimal(0)
 
 
-def downsample(rows: list[dict[str, str]], *, size_key: str) -> list[dict[str, str]]:
+def downsample(
+    rows: list[dict[str, str]], *, size_key: str | tuple[str, ...]
+) -> list[dict[str, str]]:
     """At most ``MAX_TABLE_ROWS`` rows, in their original order: the first, the last,
-    and the largest by ``size_key`` in between."""
+    and the largest by ``size_key`` in between; given several, by the largest of them."""
     if len(rows) <= MAX_TABLE_ROWS:
         return rows
+    keys = (size_key,) if isinstance(size_key, str) else size_key
     middle = range(1, len(rows) - 1)
-    largest = heapq.nlargest(MAX_TABLE_ROWS - 2, middle, key=lambda i: _size(rows[i][size_key]))
+    largest = heapq.nlargest(
+        MAX_TABLE_ROWS - 2, middle, key=lambda i: max(_size(rows[i][key]) for key in keys)
+    )
     keep = sorted({0, len(rows) - 1, *largest})
     return [rows[i] for i in keep]
 

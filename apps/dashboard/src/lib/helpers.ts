@@ -1,8 +1,6 @@
 import type { SortingState } from "@tanstack/react-table";
-import { format, formatDistanceToNow, parseISO } from "date-fns";
+import { format, formatDistanceToNow, intlFormatDistance, parseISO } from "date-fns";
 import { enUS } from "date-fns/locale";
-import type { Locale } from "date-fns";
-import { isSupportedLocale, type SupportedLocale } from "./locale";
 import { Regex } from "./regex";
 
 /**
@@ -94,28 +92,14 @@ export function stableSignedUrl(url: string | null, now: number = Date.now()): s
 }
 
 /** "3 days ago" rather than a raw ISO timestamp. Shared by students and staff, each of
- * which renders a record's `updated_at` this way on its own detail view/directory row. */
-export function formatLastUpdated(value: string): string {
+ * which renders a record's `updated_at` this way on its own detail view/directory row.
+ * Urdu goes through `Intl`, as in `formatDate`; a caller that passes no locale gets English. */
+export function formatLastUpdated(value: string, locale: string = "en"): string {
   const parsed = new Date(value);
   if (Number.isNaN(parsed.getTime())) return value;
-  return formatDistanceToNow(parsed, { addSuffix: true });
-}
-
-/** date-fns' own `Locale` object for each locale this app ships. date-fns has no Urdu
- * locale at all (`date-fns/locale` exports no `ur`), so `ur` falls back to `enUS` —
- * that only changes which language month/day names and relative-time phrasing render
- * in, never which calendar date or instant is computed. */
-const DATE_FNS_LOCALES: Record<SupportedLocale, Locale> = {
-  en: enUS,
-  ur: enUS,
-};
-
-/** Resolves a next-intl locale (e.g. `useLocale()`) to date-fns' own `Locale` object,
- * so `formatDate` can render in the viewer's language instead of always defaulting to
- * English regardless of the active locale. Falls back to `enUS` for anything this app
- * doesn't ship (including no locale at all). */
-function resolveDateFnsLocale(locale: string): Locale {
-  return isSupportedLocale(locale) ? DATE_FNS_LOCALES[locale] : enUS;
+  return locale === "ur"
+    ? intlFormatDistance(parsed, new Date(), { locale })
+    : formatDistanceToNow(parsed, { addSuffix: true });
 }
 
 /** A longer, absolute rendering ("January 5, 2026") — distinct from `formatLastUpdated`'s
@@ -123,7 +107,8 @@ function resolveDateFnsLocale(locale: string): Locale {
  * time (a staff member's joining date/date of birth; a document's expiry date).
  *
  * Takes the viewer's locale (e.g. from `useLocale()`) so the month name renders in their
- * language rather than always English — a caller with no locale context gets "en".
+ * language rather than always English — a caller with no locale context gets "en". Urdu goes
+ * through `Intl`, because date-fns ships no Urdu locale.
  *
  * Parses with `parseISO`, not `new Date()`: a date-only field (a `DateField` like a
  * document's `expires_at`, e.g. "2026-01-05", with no time or timezone component) has no
@@ -134,9 +119,10 @@ function resolveDateFnsLocale(locale: string): Locale {
  * midnight instead, which is the correct reading for a field with no time of its own. */
 export function formatDate(value: string, locale: string = "en"): string {
   const parsed = parseISO(value);
-  return Number.isNaN(parsed.getTime())
-    ? value
-    : format(parsed, "PPP", { locale: resolveDateFnsLocale(locale) });
+  if (Number.isNaN(parsed.getTime())) return value;
+  return locale === "ur"
+    ? new Intl.DateTimeFormat(locale, { dateStyle: "long" }).format(parsed)
+    : format(parsed, "PPP", { locale: enUS });
 }
 
 /** The month a `YYYY-MM-DD` date falls in ("November 2026"); the raw value when it isn't a date. */

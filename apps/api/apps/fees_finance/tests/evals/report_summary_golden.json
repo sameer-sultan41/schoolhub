@@ -10,6 +10,8 @@
         "period_end": "2026-09-30",
         "total_collected": "PKR 1,250,000.00",
         "payment_count": "412",
+        "total_refunded": "PKR 50,000.00",
+        "net_collected": "PKR 1,200,000.00",
         "row_count": "3",
         "rows_shown": "3"
       },
@@ -17,17 +19,23 @@
         {
           "method": "cash",
           "total": "PKR 700,000.00",
-          "count": "260"
+          "count": "260",
+          "refunded": "PKR 20,000.00",
+          "net": "PKR 680,000.00"
         },
         {
           "method": "bank transfer",
           "total": "PKR 450,000.00",
-          "count": "120"
+          "count": "120",
+          "refunded": "PKR 30,000.00",
+          "net": "PKR 420,000.00"
         },
         {
           "method": "wallet",
           "total": "PKR 100,000.00",
-          "count": "32"
+          "count": "32",
+          "refunded": "PKR 0.00",
+          "net": "PKR 100,000.00"
         }
       ],
       "forbidden": [],

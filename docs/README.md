@@ -35,6 +35,7 @@ decisions/                 architecture decision records: why, what was rejected
 06-security/               numbered security requirements (SEC-01…)
 07-quality/                non-functional requirements · testing strategy · repo tooling
 08-future/                 mobile apps · extensibility roadmap
+09-user-guides/            step-by-step guides for school staff and parents, English and Urdu
 superpowers/               approved feature designs (specs/) and task-by-task plans (plans/)
 ```
 

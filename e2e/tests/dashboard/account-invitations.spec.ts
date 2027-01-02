@@ -67,6 +67,32 @@ test.describe("accept an invitation", () => {
     expect(received.accepted).toEqual([{ school: SCHOOL, token: TOKEN, password: GOOD_PASSWORD }]);
   });
 
+  test("turns to Urdu and keeps the invitation, whose token is no longer in the address", async ({
+    page,
+    mockApi,
+    acceptInvitePage,
+  }) => {
+    mockApi.use(
+      accountInvitationsModule({
+        school: SCHOOL,
+        token: TOKEN,
+        preview: buildInvitationPreview({
+          email: "parent@example.com",
+          school_name: "City School",
+        }),
+      }),
+    );
+    await acceptInvitePage.openLink(`school=${SCHOOL}&token=${TOKEN}`);
+    await expect(acceptInvitePage.newPassword).toBeVisible();
+
+    await acceptInvitePage.language("اردو").click();
+
+    await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+    await expect(
+      page.getByText("City School میں parent@example.com کے لیے پاس ورڈ منتخب کریں۔"),
+    ).toBeVisible();
+  });
+
   test("explains an unusable link and asks the school to resend", async ({
     page,
     mockApi,

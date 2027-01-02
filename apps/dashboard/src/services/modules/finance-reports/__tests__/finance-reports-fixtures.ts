@@ -23,6 +23,8 @@ export const COLLECTION_DAY: FinanceReportRowOf<"collection"> = {
   received_by: null,
   total: "1500.00",
   count: 3,
+  refunded: "200.00",
+  net: "1300.00",
 };
 export const COLLECTION_METHOD: FinanceReportRowOf<"collection"> = {
   kind: "collection",
@@ -31,6 +33,8 @@ export const COLLECTION_METHOD: FinanceReportRowOf<"collection"> = {
   received_by: null,
   total: "900.50",
   count: 2,
+  refunded: "0.50",
+  net: "900.00",
 };
 export const COLLECTION_CASHIER: FinanceReportRowOf<"collection"> = {
   kind: "collection",
@@ -39,6 +43,8 @@ export const COLLECTION_CASHIER: FinanceReportRowOf<"collection"> = {
   received_by: CASHIER_ID,
   total: "2400.50",
   count: 5,
+  refunded: "400.00",
+  net: "2000.50",
 };
 
 export const AGING: FinanceReportRowOf<"outstanding-aging"> = {

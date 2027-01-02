@@ -24,6 +24,7 @@ from typing import TYPE_CHECKING, Any, Literal
 
 from django.conf import settings
 from django.db import IntegrityError, models, transaction
+from django.db.models.functions import Concat
 from django.urls import reverse
 from django.utils import timezone
 from psycopg.errors import UniqueViolation
@@ -1266,6 +1267,18 @@ def invoiced_months(
     return months
 
 
+CHARGES_LABEL_PREFIX = "Charges "
+
+
+def charge_only_invoices() -> models.Q:
+    """The invoices `invoice_student_charges` made, each labeled with its own number.
+
+    The whole label is compared: a one-off invoice's title (ADR-0072) can start the same way.
+    """
+    own_label = Concat(models.Value(CHARGES_LABEL_PREFIX), "invoice_no")
+    return models.Q(fee_structure__isnull=True, period_label=own_label)
+
+
 @transaction.atomic
 def invoice_student_charges(
     *,
@@ -1335,7 +1348,7 @@ def invoice_student_charges(
         session_id=session_id,
         structure=None,
         # The number keeps the label unique, so the duplicate guard allows a second one.
-        label=f"Charges {invoice_no}",
+        label=f"{CHARGES_LABEL_PREFIX}{invoice_no}",
         window=(window_start, window_end),
         issue_date=today,
         due_date=max(window_end, today),
@@ -2222,6 +2235,7 @@ def process_refund(
     locked.method = method
     locked.reference_no = reference_no
     locked.processed_at = timezone.now()
+    locked.processed_by = actor_id
     locked.updated_by = actor_id
     locked.save(
         update_fields=[
@@ -2229,6 +2243,7 @@ def process_refund(
             "method",
             "reference_no",
             "processed_at",
+            "processed_by",
             "updated_by",
             "updated_at",
         ]
@@ -4166,6 +4181,7 @@ def build_report_rows(
     if kind == "collection":
         return reports.collection_report(
             reports.filter_payments(scoped(Payment.objects.alive()), filters),
+            refunds=reports.filter_refunds(scoped(Refund.objects.alive()), filters),
             date_from=date_from,
             date_to=date_to,
             tz=zone_for(require_current_tenant_id()),
@@ -4317,18 +4333,30 @@ def report_summary_facts(
         "period_end": date_to.isoformat(),
     }
     table: list[dict[str, str]] = []
-    size_key = "total"
+    size_key: str | tuple[str, ...] = "total"
     empty: bool
 
     if kind == "collection":
+        # A day with only a refund has a total of 0, and may be the one worth reading about.
+        size_key = ("total", "refunded")
         payments = scoped(Payment.objects.alive())
+        refunds = scoped(Refund.objects.alive())
         tz = zone_for(require_current_tenant_id())
-        totals = reports.collection_totals(payments, date_from=date_from, date_to=date_to, tz=tz)
+        totals = reports.collection_totals(
+            payments, refunds=refunds, date_from=date_from, date_to=date_to, tz=tz
+        )
         facts["total_collected"] = _money(totals["total"], currency)
         facts["payment_count"] = str(totals["count"])
-        empty = not totals["count"]
+        facts["total_refunded"] = _money(totals["refunded"], currency)
+        facts["net_collected"] = _money(totals["net"], currency)
+        empty = not totals["count"] and not totals["refunded"]
         rows = reports.collection_report(
-            payments, date_from=date_from, date_to=date_to, tz=tz, group_by=group_by
+            payments,
+            refunds=refunds,
+            date_from=date_from,
+            date_to=date_to,
+            tz=tz,
+            group_by=group_by,
         )
         cashiers = (
             _cashier_names({row["received_by"] for row in rows if row["received_by"]})
@@ -4336,7 +4364,12 @@ def report_summary_facts(
             else {}
         )
         for row in rows:
-            entry = {"total": _money(row["total"], currency), "count": str(row["count"])}
+            entry = {
+                "total": _money(row["total"], currency),
+                "count": str(row["count"]),
+                "refunded": _money(row["refunded"], currency),
+                "net": _money(row["net"], currency),
+            }
             if group_by == "method":
                 entry["method"] = _label(row["method"])
             elif group_by == "cashier":

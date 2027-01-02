@@ -44,20 +44,27 @@ const headers = () =>
 
 /** Every amount shown is the server's string, formatted for display and never computed. */
 describe("ReportTable", () => {
-  it("shows the collection by day with the server's total and payment count", () => {
+  it("shows the collection by day with the server's total, payment count, refunds and net", () => {
     renderReport({ kind: "collection", rows: [COLLECTION_DAY] });
 
     expect(screen.getByRole("table", { name: "Collection report" })).toBeInTheDocument();
-    expect(headers()).toEqual(["Day", "Total", "Payments"]);
+    expect(headers()).toEqual(["Day", "Total", "Payments", "Refunded", "Net"]);
     const row = rowOf("October 1st, 2026");
-    expect(row.getByText("1,500.00")).toBeInTheDocument();
-    expect(row.getByText("3")).toBeInTheDocument();
+    const cells = row.getAllByRole("cell").map((cell) => cell.textContent);
+    expect(cells.slice(-4)).toEqual(["1,500.00", "3", "200.00", "1,300.00"]);
+  });
+
+  it("shows a day with only a refund as a negative net", () => {
+    const refundOnly = { total: "0.00", count: 0, refunded: "250.00", net: "-250.00" };
+    renderReport({ kind: "collection", rows: [{ ...COLLECTION_DAY, ...refundOnly }] });
+
+    expect(rowOf("October 1st, 2026").getByText("-250.00")).toBeInTheDocument();
   });
 
   it("shows the collection by payment method", () => {
     renderReport({ kind: "collection", rows: [COLLECTION_METHOD] }, "method");
 
-    expect(headers()).toEqual(["Payment method", "Total", "Payments"]);
+    expect(headers()).toEqual(["Payment method", "Total", "Payments", "Refunded", "Net"]);
     const row = rowOf("Bank transfer");
     expect(row.getByText("900.50")).toBeInTheDocument();
     expect(row.getByText("2")).toBeInTheDocument();
@@ -72,7 +79,7 @@ describe("ReportTable", () => {
       "cashier",
     );
 
-    expect(headers()).toEqual(["Cashier", "Total", "Payments"]);
+    expect(headers()).toEqual(["Cashier", "Total", "Payments", "Refunded", "Net"]);
     const row = rowOf(CASHIER_ID.slice(0, 8));
     expect(row.getByText("2,400.50")).toBeInTheDocument();
     expect(row.getByText("5")).toBeInTheDocument();

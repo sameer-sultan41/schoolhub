@@ -15,7 +15,7 @@ from rest_framework import status
 from rest_framework.exceptions import NotFound, ValidationError
 
 from apps.reporting_analytics.audit import Change
-from apps.reporting_analytics.catalog.engine import freeze_config, parse_config
+from apps.reporting_analytics.catalog.engine import freeze_config, parse_stored_config
 from apps.reporting_analytics.catalog.periods import NoMatchingTerm
 from apps.reporting_analytics.exports.services import assert_format_offered
 from apps.reporting_analytics.models import (
@@ -26,7 +26,7 @@ from apps.reporting_analytics.models import (
 )
 from apps.reporting_analytics.saved_reports.services import lock_own_report, usable_definition
 from apps.reporting_analytics.schedules.occurrences import set_next_run
-from apps.reporting_analytics.schedules.recipients import checked_recipients
+from apps.reporting_analytics.schedules.recipients import checked_recipients, usable_by_owner
 from core.api.exceptions import CodedAPIException, Conflict, DomainRuleViolation
 from core.tenancy.locks import AdvisoryLockNamespace, advisory_xact_lock
 
@@ -67,7 +67,7 @@ def _exportable(
 
 def _assert_can_send(saved_report: SavedReport, *, user: User, tenant: Tenant, fmt: str) -> None:
     definition = _exportable(saved_report, user=user, tenant=tenant, fmt=fmt)
-    config = parse_config(definition, saved_report.config, user=user, mode="export")
+    config = parse_stored_config(definition, saved_report.config, user=user, mode="export")
     # Refuses a named period that is too long today. A term can still be added before it runs.
     with suppress(NoMatchingTerm):
         freeze_config(definition, config, on=tenant.local_date(), tenant=tenant)
@@ -198,8 +198,13 @@ def resume_schedule(
 
 @transaction.atomic
 def delete_schedule(schedule: ReportSchedule, *, user: User) -> ReportSchedule:
-    """The deleted row, otherwise as it was read under the lock."""
+    """The deleted row, otherwise as it was read under the lock.
+
+    Someone else's only when its owner can no longer use it.
+    """
     schedule = _locked(schedule)
+    if schedule.created_by != user.pk and usable_by_owner([schedule], tenant_id=schedule.tenant_id):
+        raise Conflict("Its owner can still use this schedule. Pause it instead.")
     schedule.deleted_at = timezone.now()
     schedule.updated_by = user.pk
     schedule.save(update_fields=["deleted_at", "updated_by", "updated_at"])

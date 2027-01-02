@@ -129,6 +129,11 @@ REPORT_FILTERS_BY_KIND: dict[str, frozenset[str]] = {
 }
 
 
+#: Kinds that read a balance kept only as it is now, so the request serializers refuse any other
+#: day. Not checked when rows are built: an export queued at 23:59 must still run (ADR-0075).
+TODAY_ONLY_KINDS = frozenset({"outstanding-aging"})
+
+
 def _enrolled(
     queryset: QuerySet,
     *,
@@ -263,9 +268,32 @@ def _confirmed_in_period(
     )
 
 
+def _paid_out_in_period(
+    queryset: QuerySet[Refund],
+    *,
+    date_from: datetime.date,
+    date_to: datetime.date,
+    tz: ZoneInfo,
+) -> QuerySet[Refund]:
+    """Refunds paid out on a day of the period in ``tz``, whenever their payment was taken."""
+    return queryset.annotate(paid_out_on=TruncDate("processed_at", tzinfo=tz)).filter(
+        status=RefundStatus.PROCESSED, paid_out_on__gte=date_from, paid_out_on__lte=date_to
+    )
+
+
+#: Per grouping: the row's key, and the payment and refund columns that fill it. A refund counts
+#: under the method and person it was paid out by, not those of its payment (ADR-0075).
+_COLLECTION_GROUPS = {
+    "day": ("day", "paid_on", "paid_out_on"),
+    "method": ("method", "method", "method"),
+    "cashier": ("received_by", "received_by", "processed_by"),
+}
+
+
 def collection_report(
     queryset: QuerySet[Payment],
     *,
+    refunds: QuerySet[Refund],
     date_from: datetime.date,
     date_to: datetime.date,
     tz: ZoneInfo,
@@ -278,43 +306,48 @@ def collection_report(
     report is money the school has not got, and an accountant reconciling
     against a bank statement would spend the afternoon looking for it.
 
-    Each grouping returns from its own branch rather than assigning to a shared
-    variable: `.values()` yields a different row shape per grouping, and
-    django-stubs types each one distinctly — reassigning would be a type error
-    for a real reason, since the three shapes genuinely differ.
-    """
-    base = _confirmed_in_period(queryset, date_from=date_from, date_to=date_to, tz=tz)
+    `total` is what was taken, `refunded` what was paid back, `net` the difference. A group with
+    only a refund has its own row, with a negative net.
 
-    # The two annotations are written out per branch rather than spread from a
-    # shared dict: a `**kwargs` spread hides the annotation names from
-    # django-stubs, which then cannot resolve `order_by("-total")`.
-    if group_by == "method":
-        return _as_dicts(
-            _capped(
-                base.values("method")
-                .annotate(total=Coalesce(Sum("amount"), _ZERO), count=Count("id"))
-                .order_by("-total"),
-                limit,
-            )
-        )
-    if group_by == "cashier":
-        return _as_dicts(
-            _capped(
-                base.values("received_by")
-                .annotate(total=Coalesce(Sum("amount"), _ZERO), count=Count("id"))
-                .order_by("-total"),
-                limit,
-            )
-        )
-    return _as_dicts(
-        _capped(
-            base.annotate(day=TruncDate("paid_at", tzinfo=tz))
-            .values("day")
-            .annotate(total=Coalesce(Sum("amount"), _ZERO), count=Count("id"))
-            .order_by("day"),
-            limit,
-        )
+    One query per source, merged here: a refund's group need not hold any payment. The groups are
+    few (days, methods, cashiers), so the cap is applied after the merge.
+    """
+    key, paid_column, refund_column = _COLLECTION_GROUPS[group_by]
+    period: dict[str, Any] = {"date_from": date_from, "date_to": date_to, "tz": tz}
+    taken = (
+        _confirmed_in_period(queryset, **period)
+        .values(group=F(paid_column))
+        .annotate(total=Coalesce(Sum("amount"), _ZERO), count=Count("id"))
     )
+    returned = (
+        _paid_out_in_period(refunds, **period)
+        .values(group=F(refund_column))
+        .annotate(refunded=Coalesce(Sum("amount"), _ZERO))
+    )
+
+    groups: dict[Any, dict[str, Any]] = {
+        row["group"]: {
+            key: row["group"],
+            "total": row["total"],
+            "count": row["count"],
+            "refunded": ZERO,
+        }
+        for row in taken
+    }
+    for row in returned:
+        group = groups.setdefault(
+            row["group"], {key: row["group"], "total": ZERO, "count": 0, "refunded": ZERO}
+        )
+        group["refunded"] = row["refunded"]
+    for group in groups.values():
+        group["net"] = group["total"] - group["refunded"]
+
+    if group_by == "day":
+        rows = sorted(groups.values(), key=lambda row: row[key])
+    else:
+        # The key breaks a tie, so the same rows always come back in the same order.
+        rows = sorted(groups.values(), key=lambda row: (-row["total"], str(row[key])))
+    return rows if limit is None else rows[:limit]
 
 
 def outstanding_and_aging(
@@ -333,6 +366,9 @@ def outstanding_and_aging(
     Canceled invoices are excluded, and so are settled ones: a zero balance is
     not an outstanding balance, and including it would make every paid-up family
     appear on the defaulter list at 0.
+
+    ``as_of`` only places a balance in a bucket. The balance itself is always today's, so a
+    request may name no other day (`TODAY_ONLY_KINDS`).
     """
     today = as_of or timezone.localdate()
     rows = (
@@ -410,14 +446,20 @@ def aging_totals(
 def collection_totals(
     queryset: QuerySet[Payment],
     *,
+    refunds: QuerySet[Refund],
     date_from: datetime.date,
     date_to: datetime.date,
     tz: ZoneInfo,
 ) -> dict[str, Any]:
-    """§13.1's grand total and payment count, with `collection_report`'s filter."""
-    return _confirmed_in_period(queryset, date_from=date_from, date_to=date_to, tz=tz).aggregate(
+    """§13.1's grand totals and payment count, with `collection_report`'s filters."""
+    period: dict[str, Any] = {"date_from": date_from, "date_to": date_to, "tz": tz}
+    taken = _confirmed_in_period(queryset, **period).aggregate(
         total=Coalesce(Sum("amount"), _ZERO), count=Count("id")
     )
+    refunded = _paid_out_in_period(refunds, **period).aggregate(
+        refunded=Coalesce(Sum("amount"), _ZERO)
+    )["refunded"]
+    return {**taken, "refunded": refunded, "net": taken["total"] - refunded}
 
 
 def grant_register_counts(

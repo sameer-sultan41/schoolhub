@@ -119,7 +119,9 @@ describe("print a period's vouchers", () => {
   beforeEach(() => {
     stubFeesServices("/fees/payments?tab=vouchers");
     listVouchers.mockResolvedValue(cursorPage([voucherRecord()]));
-    fetchVoucherRunPeriods.mockResolvedValue([{ period_label: "2026-10", invoice_count: 3 }]);
+    fetchVoucherRunPeriods.mockResolvedValue([
+      { period_label: "2026-10", charges_only: false, invoice_count: 3 },
+    ]);
     fetchSections.mockResolvedValue([{ id: SECTION_ID, name: "Blue", campus_id: "campus-1" }]);
     issueVoucherRun.mockResolvedValue({ jobId: "job-1" });
     fetchVoucherRunDownloadUrl.mockResolvedValue("https://storage.test/vouchers");
@@ -156,6 +158,28 @@ describe("print a period's vouchers", () => {
       );
     });
     expect(fetchVoucherRunPeriods).toHaveBeenCalledWith(SESSION_ID);
+  });
+
+  it.each([
+    ["Made with Bill now (80 invoices)", null],
+    ["charges (1 invoice)", "charges"],
+  ])("%s is its own choice, and asks for the label %s", async (option, periodLabel) => {
+    fetchVoucherRunPeriods.mockResolvedValue([
+      { period_label: "charges", charges_only: false, invoice_count: 1 },
+      { period_label: null, charges_only: true, invoice_count: 80 },
+    ]);
+    const user = await renderVouchers();
+    const dialog = await openForm(user);
+
+    await choose(user, dialog, "Billing period", option);
+    await user.click(within(dialog).getByRole("button", PRINT));
+
+    await waitFor(() => {
+      expect(issueVoucherRun).toHaveBeenCalledWith(
+        expect.objectContaining({ periodLabel }),
+        expect.any(String),
+      );
+    });
   });
 
   it("needs a period before it asks the server", async () => {
@@ -260,7 +284,7 @@ describe("print a period's vouchers", () => {
     await printPeriod(user);
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "print the period again to get them all",
+      "print the same choice again to get them all",
     );
     expect(screen.getByText("3 new vouchers issued")).toBeInTheDocument();
     expect(screen.queryByText(/RAW SERVER TEXT/)).not.toBeInTheDocument();

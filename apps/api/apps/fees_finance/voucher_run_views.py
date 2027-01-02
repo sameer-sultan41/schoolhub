@@ -50,7 +50,7 @@ class VoucherRunViewSet(TenantScopedViewSetMixin, viewsets.GenericViewSet):
     http_method_names = ["get", "post", "head", "options"]
 
     @extend_schema(
-        summary="List the billing periods that still have invoices to collect",
+        summary="List what a voucher run can print: periods, and the Bill now invoices",
         parameters=[VoucherRunPeriodQuerySerializer],
         responses={200: VoucherRunPeriodSerializer(many=True)},
     )
@@ -66,7 +66,7 @@ class VoucherRunViewSet(TenantScopedViewSetMixin, viewsets.GenericViewSet):
         return ActionResponse.ok(VoucherRunPeriodSerializer(rows, many=True).data)
 
     @extend_schema(
-        summary="Issue and print the bank vouchers of one billing period",
+        summary="Issue and print the bank vouchers of one period or of the Bill now invoices",
         parameters=[
             OpenApiParameter(
                 IDEMPOTENCY_HEADER, OpenApiTypes.STR, OpenApiParameter.HEADER, required=True
