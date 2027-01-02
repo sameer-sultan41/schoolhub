@@ -5432,7 +5432,7 @@
         "subject": "Subject",
         "class": "Class",
         "maxMarks": "Max marks",
-        "passMarks": "Pass marks",
+        "theoryPassMarks": "Pass marks (theory)",
         "lockedAt": "Locked",
         "entered": "Entered",
         "draft": "Draft",
@@ -11331,7 +11331,8 @@
         "title": "Delete the schedule for {name}?",
         "description": "It is no longer sent, and its history can no longer be seen. The saved report and what was already sent stay.",
         "confirm": "Delete",
-        "done": "Schedule deleted"
+        "done": "Schedule deleted",
+        "conflict": "Its owner can still use this schedule. Pause it instead."
       },
       "form": {
         "createTitle": "Schedule {name}",
@@ -11715,7 +11716,6 @@
       "overdue_follow_ups": "Overdue follow-ups",
       "owner_name": "Owner",
       "ownership": "Ownership",
-      "pass_marks": "Pass marks",
       "pass_rate": "Pass rate",
       "passed": "Passed",
       "pending_days": "Days pending",
@@ -11777,6 +11777,7 @@
       "tax_amount": "Tax",
       "template_code": "Template code",
       "template_name": "Template",
+      "theory_pass_marks": "Pass marks (theory)",
       "title": "Title",
       "total": "Total",
       "total_credit": "Total credit",
@@ -12045,7 +12046,7 @@
         },
         "subject-performance": {
           "title": "Subject performance",
-          "description": "The average, highest and lowest marks in each paper of one exam."
+          "description": "The average, highest and lowest marks per paper of one exam, with practicals."
         }
       },
       "fees": {

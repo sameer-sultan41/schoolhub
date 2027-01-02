@@ -17,7 +17,6 @@ from apps.examinations.tests.factories import (
     CampusFactory,
     ExamFactory,
     ExamSubjectFactory,
-    MarksFactory,
     QuestionBankFactory,
     QuestionFactory,
     ResultFactory,
@@ -150,13 +149,7 @@ class ExamCatalogParityTests(CatalogParityTests, ExamSourceTestCase):
         self._result(student, self.section, "D", "52.00", rank=9)
         with tenant_context(self.tenant.id):
             for paper in (self.exam_subject, self.second_paper):
-                MarksFactory(
-                    tenant=self.tenant,
-                    exam_subject=paper,
-                    student=student,
-                    entered_by=self.user.pk,
-                    theory_marks=Decimal("52.00"),
-                )
+                self.mark(student, exam_subject=paper, theory_marks=Decimal("52.00"))
 
     def parity_cases(self) -> list[ParityCase]:
         left_out = {

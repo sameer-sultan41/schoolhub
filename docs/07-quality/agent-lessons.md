@@ -1434,6 +1434,16 @@ element, an output that is mocked, an empty list. Then assert the exact value.
 - **Mistake.** The invoice run warned about riders with no fee head, but judged each month as if it had never been invoiced. Once the head was chosen, a repeated run skipped every student and warned about nobody, and no later run billed them (`transport/charges.py`, `billing_notes`).
 - **Check.** For every warning or refusal, write the test that does what the message says and then repeats the action. The result must be the problem solved or a message saying what is left, never silence.
 
+### L306. A report that counts passes uses the rule that decides them
+
+- **Mistake.** `reports.subject_performance` had its own SQL for a pass and compared only the theory, while `processing.compute` also fails a student on the practical, so the report's pass rate was higher than the results (late-modules audit, m14). The first fix shared the pass rule but not which rows count, so drafts were still in (caught in review).
+- **Check.** Before a query decides an outcome (passed, overdue, unpaid), find the code that decides it for real. Put the SQL form beside that rule and test both on the same rows, a null and each optional field included. Share the filter on which rows count too.
+
+### L307. "Can still use it" and "may be told" both start with opening the page
+
+- **Mistake.** An overseer could delete a schedule only when its owner had lost the export keys, and its notices went to any active owner. Someone who had lost the schedule keys, or was only a guardian now, kept the schedule locked and got notices whose link opens nothing (late-modules audit, m16 and m17, caught in review).
+- **Check.** For a rule about whether a person can still use a record, read the viewset: the key `get_queryset` needs, then the key of each action. Send a notice only to people who hold the key of the page it links to. Grant tests the full set of keys, never the one under test alone.
+
 ### L322. Every refusal of a sign-in must hash the same number of times
 
 - **Mistake.** `IdentifierBackend` hashed once for an unknown address but twice for a wrong password on a real account, because the "nobody matched" branch ran the dummy hash as well. The first lockout plan then skipped the hash for a locked account and hashed under the row lock (caught in plan review). Each difference shows in the response time which addresses exist.

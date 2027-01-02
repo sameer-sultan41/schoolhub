@@ -3460,6 +3460,9 @@ What the module leaves out. The first items were decided in the plan (`docs/supe
   other filters mean saving a new report, making a new schedule with its recipients chosen again,
   and deleting the old schedule and then the old report. The API already takes a new `config`; an
   "Update the saved report" action on the report page would use it.
+- **A leaver's schedule cannot be taken over, only deleted.** It runs a person's own saved report with
+  their access, so a take-over would have to copy the report to the new owner first. Until then a
+  colleague saves the report and schedules it again.
 - **A schedule's recipients are counted only by the API.** The form states the limit of 50 people but
   cannot say how many a role holds, so a list that is too long is refused on saving. A people count
   in `/report-schedules/recipient-options` would let the form show the total.

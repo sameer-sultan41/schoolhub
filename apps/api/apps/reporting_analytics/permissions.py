@@ -38,7 +38,7 @@ registry.register(
 registry.register(SCHEDULE_DELETE, "Delete your own report schedules.", SCHEDULERS)
 registry.register(
     SCHEDULE_OVERSEE,
-    "See and pause every report schedule of the school.",
+    "See and pause every report schedule of the school, and delete one its owner cannot use.",
     (SCHOOL_OWNER, "school_admin"),
 )
 

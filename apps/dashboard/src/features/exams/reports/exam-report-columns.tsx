@@ -86,7 +86,9 @@ export function useExamReportColumns(): ExamReportColumns {
         column<Subject>("subject", title("subject"), (row) => row.subject_name),
         column<Subject>("class", title("class"), (row) => row.class_name),
         column<Subject>("maxMarks", title("maxMarks"), (row) => figure(row.max_marks)),
-        column<Subject>("passMarks", title("passMarks"), (row) => figure(row.pass_marks)),
+        column<Subject>("theoryPassMarks", title("theoryPassMarks"), (row) =>
+          figure(row.theory_pass_marks),
+        ),
         column<Subject>("students", title("students"), (row) => count(row.students)),
         column<Subject>("average", title("average"), (row) => figure(row.average_marks)),
         column<Subject>("highest", title("highest"), (row) => figure(row.highest_marks)),

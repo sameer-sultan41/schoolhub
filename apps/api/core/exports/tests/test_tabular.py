@@ -18,9 +18,12 @@ import io
 from decimal import Decimal
 from unittest import mock
 
-from django.test import SimpleTestCase
+from django.test import SimpleTestCase, TestCase
 
+from apps.school_organization.tests.factories import TenantFactory
 from core.exports import tabular
+from core.tenancy.context import tenant_context
+from core.tenancy.tests.clock import school_clock
 
 ROWS = [
     {"admission_number": "S-1", "first_name": "Ayesha", "attendance_rate": "92.5"},
@@ -291,3 +294,32 @@ class SpreadsheetSafeTests(SimpleTestCase):
         row = tabular.spreadsheet_safe_row(["=1+1", 7, datetime.date(2026, 4, 1), " @x", "ok"])
 
         self.assertEqual(row, ["'=1+1", "7", "2026-04-01", "' @x", "ok"])
+
+
+class GeneratedDateTests(TestCase):
+    """The date a PDF prints. At 03:00 in Karachi it is still the day before in UTC."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        tenant = TenantFactory()
+        self.tenant_id = tenant.pk
+        self.enterContext(school_clock(tenant, datetime.datetime(2026, 9, 10, 3)))
+
+    def printed(self, **kwargs: datetime.date) -> str:
+        with mock.patch.object(tabular, "render_pdf") as render_pdf:
+            tabular.render(ROWS, fmt="pdf", title="Summary", **kwargs)
+        (html,) = render_pdf.call_args.args
+        return html
+
+    def test_it_is_the_bound_schools_today(self) -> None:
+        with tenant_context(self.tenant_id):
+            self.assertIn("Generated 2026-09-10<", self.printed())
+
+    def test_a_date_the_caller_gives_wins(self) -> None:
+        with tenant_context(self.tenant_id):
+            html = self.printed(generated_on=datetime.date(2026, 8, 31))
+
+        self.assertIn("Generated 2026-08-31<", html)
+
+    def test_a_platform_report_has_the_servers_date(self) -> None:
+        self.assertIn("Generated 2026-09-09<", self.printed())
