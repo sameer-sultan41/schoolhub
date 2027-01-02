@@ -15,7 +15,10 @@ export function PlatformMark() {
   );
 }
 
-/** The platform's mark and name. The name is real text, so it follows the theme's colours. */
+/**
+ * The platform's mark and name. The name is real text, so it follows the theme's colours. It is a
+ * brand name, so it stays in Latin letters in every language.
+ */
 export function PlatformLogo() {
   return (
     <span className="flex items-center gap-2">

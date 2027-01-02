@@ -6854,7 +6854,11 @@
         "approve": {
           "title": "Approve expense {number}?",
           "description": "It is posted to the ledger. The person who submitted it cannot approve it.",
-          "done": "Expense {number} approved."
+          "done": "Expense {number} approved.",
+          "paidBy": "Paid by: {method}",
+          "method": "Paid by",
+          "chooseMethod": "Choose how it is paid",
+          "methodHint": "This expense has no payment method yet. It decides whether the money comes out of cash or the bank."
         },
         "reject": {
           "title": "Reject expense {number}?",
@@ -8504,10 +8508,11 @@
         "quantityUnit": "{quantity} {unit}",
         "stockItem": "Stock item",
         "chooseStockItem": "Choose a stock item",
+        "changeStockItem": "Choose another stock item",
+        "searchStock": "Search stock items",
         "stockOption": "{name} ({unit})",
         "stockNoAccess": "You do not have access to stock items.",
         "stockLoadError": "The stock items could not be loaded.",
-        "stockTruncated": "Only the first {count} stock items of the campus are listed.",
         "assetCategory": "Asset category",
         "chooseCategory": "Choose a category",
         "description": "Description",
@@ -8579,7 +8584,9 @@
       },
       "order": {
         "title": "Mark {number} as ordered?",
-        "intro": "Do this once the order has gone to the supplier. Today becomes its order date.",
+        "intro": "Do this once the order has gone to the supplier. A delivery cannot be dated before the order.",
+        "date": "Order date",
+        "dateHint": "Today, or the day the order was really placed if you are entering it late. It cannot be changed afterwards.",
         "submit": "Mark as ordered",
         "done": "{number} marked as ordered."
       },

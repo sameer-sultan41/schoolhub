@@ -10309,6 +10309,8 @@ paths:
       description: |-
         `POST /expenses/{id}:approve` — and post it to the ledger.
 
+        `payment_method` is required when the expense has none, and cannot change one it has.
+
         The submitter cannot approve their own, checked in `services` for the
         reason refunds' equivalent is: the rule is the module's and has to hold
         through any door.
@@ -10321,6 +10323,17 @@ paths:
         required: true
       tags:
       - expenses
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApproveExpense'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ApproveExpense'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ApproveExpense'
       security:
       - jwtAuth: []
       responses:
@@ -14781,7 +14794,8 @@ paths:
                 $ref: '#/components/schemas/InventoryStockAudit'
           description: ''
         '422':
-          description: The audit is not open, or nothing was counted.
+          description: The audit is not open, nothing was counted, or there are differences
+            and nobody else who can approve them.
   /api/v1/inventory/approver-roles:
     get:
       operationId: inventory_approver_roles_list
@@ -24159,7 +24173,8 @@ paths:
   /api/v1/purchase-orders/{id}:order:
     post:
       operationId: purchase_orders_:order_create
-      description: '`POST /purchase-orders/{id}:order` — sent to the supplier today.'
+      description: '`POST /purchase-orders/{id}:order` — sent to the supplier, today
+        unless dated.'
       summary: Place an approved purchase order
       parameters:
       - in: path
@@ -24170,6 +24185,17 @@ paths:
         required: true
       tags:
       - purchase-orders
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PurchaseOrderPlace'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PurchaseOrderPlace'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PurchaseOrderPlace'
       security:
       - jwtAuth: []
       responses:
@@ -24180,7 +24206,8 @@ paths:
                 $ref: '#/components/schemas/PurchaseOrder'
           description: ''
         '422':
-          description: Not approved, or the supplier is no longer active.
+          description: Not approved, a date in the future, or the supplier is no longer
+            active.
   /api/v1/purchase-orders/{id}:receive:
     post:
       operationId: purchase_orders_:receive_create
@@ -31479,7 +31506,8 @@ paths:
                 $ref: '#/components/schemas/StockAdjustment'
           description: ''
         '422':
-          description: No such item, a change of zero, or a write-off that adds stock.
+          description: No such item, a change of zero, a write-off that adds stock,
+            or nobody else who can approve it.
   /api/v1/stock-adjustments/{id}:
     get:
       operationId: stock_adjustments_retrieve
@@ -39970,6 +39998,15 @@ components:
         seat_override_reason:
           type: string
           default: ''
+    ApproveExpense:
+      type: object
+      description: '`:approve` — how it is paid, for an expense recorded without a
+        method.'
+      properties:
+        payment_method:
+          allOf:
+          - $ref: '#/components/schemas/PaymentMethodEnum'
+          nullable: true
     ApproverRole:
       type: object
       description: A role a chain's `role` step may name (`GET /leave-policies/approver-roles`).
@@ -63712,6 +63749,15 @@ components:
       - supplier_name
       - total_amount
       - updated_at
+    PurchaseOrderPlace:
+      type: object
+      properties:
+        order_date:
+          type: string
+          format: date
+          nullable: true
+          description: When the order went to the supplier, never after the school's
+            today; today when left out.
     PurchaseOrderReject:
       type: object
       properties:

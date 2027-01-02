@@ -5423,6 +5423,8 @@ export interface paths {
         /**
          * @description `POST /expenses/{id}:approve` — and post it to the ledger.
          *
+         *     `payment_method` is required when the expense has none, and cannot change one it has.
+         *
          *     The submitter cannot approve their own, checked in `services` for the
          *     reason refunds' equivalent is: the rule is the module's and has to hold
          *     through any door.
@@ -12086,7 +12088,7 @@ export interface paths {
         put?: never;
         /**
          * Place an approved purchase order
-         * @description `POST /purchase-orders/{id}:order` — sent to the supplier today.
+         * @description `POST /purchase-orders/{id}:order` — sent to the supplier, today unless dated.
          */
         post: operations["purchase_orders_:order_create"];
         delete?: never;
@@ -19768,6 +19770,10 @@ export interface components {
         ApproveDecision: {
             /** @default  */
             seat_override_reason: string;
+        };
+        /** @description `:approve` — how it is paid, for an expense recorded without a method. */
+        ApproveExpense: {
+            payment_method?: components["schemas"]["PaymentMethodEnum"] | null;
         };
         /** @description A role a chain's `role` step may name (`GET /leave-policies/approver-roles`). */
         ApproverRole: {
@@ -30945,6 +30951,13 @@ export interface components {
             readonly created_at: string;
             /** Format: date-time */
             readonly updated_at: string;
+        };
+        PurchaseOrderPlace: {
+            /**
+             * Format: date
+             * @description When the order went to the supplier, never after the school's today; today when left out.
+             */
+            order_date?: string | null;
         };
         PurchaseOrderReject: {
             /**
@@ -42450,7 +42463,13 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ApproveExpense"];
+                "application/x-www-form-urlencoded": components["schemas"]["ApproveExpense"];
+                "multipart/form-data": components["schemas"]["ApproveExpense"];
+            };
+        };
         responses: {
             200: {
                 headers: {
@@ -45715,7 +45734,7 @@ export interface operations {
                     "application/json": components["schemas"]["InventoryStockAudit"];
                 };
             };
-            /** @description The audit is not open, or nothing was counted. */
+            /** @description The audit is not open, nothing was counted, or there are differences and nobody else who can approve them. */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -52898,7 +52917,13 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PurchaseOrderPlace"];
+                "application/x-www-form-urlencoded": components["schemas"]["PurchaseOrderPlace"];
+                "multipart/form-data": components["schemas"]["PurchaseOrderPlace"];
+            };
+        };
         responses: {
             200: {
                 headers: {
@@ -52908,7 +52933,7 @@ export interface operations {
                     "application/json": components["schemas"]["PurchaseOrder"];
                 };
             };
-            /** @description Not approved, or the supplier is no longer active. */
+            /** @description Not approved, a date in the future, or the supplier is no longer active. */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -57726,7 +57751,7 @@ export interface operations {
                     "application/json": components["schemas"]["StockAdjustment"];
                 };
             };
-            /** @description No such item, a change of zero, or a write-off that adds stock. */
+            /** @description No such item, a change of zero, a write-off that adds stock, or nobody else who can approve it. */
             422: {
                 headers: {
                     [name: string]: unknown;
