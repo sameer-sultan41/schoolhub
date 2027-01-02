@@ -14,7 +14,13 @@ import {
   EXPENSES_QUERY_FIELDS,
 } from "./expenses-constant";
 import type { ExpenseFormValues } from "./expenses.schema";
-import type { ExpenseInput, ExpenseRecord, ExpensesQuery, ExpenseStatus } from "./expenses-type";
+import type {
+  ExpenseInput,
+  ExpensePaymentMethod,
+  ExpenseRecord,
+  ExpensesQuery,
+  ExpenseStatus,
+} from "./expenses-type";
 
 /** The expenses module's pure helpers: plain data in, plain data out. */
 
@@ -35,6 +41,13 @@ export function toExpenseBody(input: Partial<ExpenseInput>): Record<string, unkn
   const body: Record<string, unknown> = {};
   copyMappedFields(input, EXPENSES_BODY_FIELDS, (value) => value !== undefined, body);
   return body;
+}
+
+/** `:approve`'s body: the method only when the approver chose one, for an expense without it. */
+export function toApproveExpenseBody(
+  paymentMethod?: ExpensePaymentMethod,
+): Record<string, unknown> {
+  return paymentMethod === undefined ? {} : { payment_method: paymentMethod };
 }
 
 /** `:reverse`'s body: the reason is required. */

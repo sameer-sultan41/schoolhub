@@ -6854,7 +6854,11 @@
         "approve": {
           "title": "Approve expense {number}?",
           "description": "It is posted to the ledger. The person who submitted it cannot approve it.",
-          "done": "Expense {number} approved."
+          "done": "Expense {number} approved.",
+          "paidBy": "Paid by: {method}",
+          "method": "Paid by",
+          "chooseMethod": "Choose how it is paid",
+          "methodHint": "This expense has no payment method yet. It decides whether the money comes out of cash or the bank."
         },
         "reject": {
           "title": "Reject expense {number}?",
