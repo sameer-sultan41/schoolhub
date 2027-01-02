@@ -3,11 +3,8 @@ import { isOffsetPagination, type Page } from "@schoolhub/types";
 
 import { apiClient } from "@/lib/auth";
 import { endpoints } from "@/services/endpoints";
-import {
-  fetchWholeList,
-  toInventoryQueryParams,
-  type WholeList,
-} from "@/services/shared/inventory";
+import { startSpreadsheetImport, toInventoryQueryParams } from "@/services/shared/inventory";
+import { ORDERABLE_STOCK_PAGE_SIZE } from "./stock-items-constant";
 import { isTransferTarget, toStockItemQueryParams } from "./stock-items-helper";
 import type {
   StockItemInput,
@@ -59,6 +56,18 @@ export async function setStockItemStatus(
   return data;
 }
 
+/** Allowed only until the item's stock moves for any other reason. */
+export async function correctOpeningCost(id: string, unitCost: string): Promise<StockItemRecord> {
+  const { data } = await apiClient.post<StockItemRecord>(paths.correctOpeningCost(id), {
+    unit_cost: unitCost,
+  });
+  return data;
+}
+
+export async function triggerStockItemImport(file: File): Promise<{ jobId: string }> {
+  return startSpreadsheetImport(apiClient, paths.import, file);
+}
+
 /** What was received of the item, from whom and at which price, newest first. */
 export async function fetchStockPurchasePage(
   id: string,
@@ -69,13 +78,18 @@ export async function fetchStockPurchasePage(
   });
 }
 
-/** The active stock items of one campus, which its orders can name. */
+/** The active stock items of one campus that match `search`, which its orders can name. */
 export async function fetchOrderableStockItems(
   campusId: string,
-): Promise<WholeList<StockItemRecord>> {
-  return fetchWholeList<StockItemRecord>(apiClient, paths.list, "name", {
-    campus_id: campusId,
+  search: string,
+): Promise<Page<StockItemRecord>> {
+  return fetchStockItemPage({
+    page: 1,
+    pageSize: ORDERABLE_STOCK_PAGE_SIZE,
+    search,
+    campusId,
     status: "active",
+    ordering: "name",
   });
 }
 

@@ -24,3 +24,35 @@ export interface IssueVoucherInput {
   provider: VoucherProvider;
   validityDays?: number | null;
 }
+
+/** A billing period with invoices left to collect, and how many. */
+export type VoucherRunPeriod = ApiSchemas["VoucherRunPeriod"];
+
+/** One period's vouchers for one provider, narrowed to a class and a section when given. */
+export interface IssueVoucherRunInput extends IssueVoucherInput {
+  academicSessionId: string;
+  periodLabel: string;
+  classId: string | null;
+  sectionId: string | null;
+}
+
+/** Why an invoice got no slip. A job's `result` is untyped in the contract, so this follows
+ * `SkipReason` in `apps/api/apps/fees_finance/voucher_runs.py`. */
+export type VoucherRunSkipReason =
+  "open_for_another_amount" | "settled" | "canceled" | "closed_before_printing" | "could_not_issue";
+
+export interface VoucherRunSkip {
+  invoice_id: string;
+  invoice_no: string;
+  reason: VoucherRunSkipReason;
+  /** The open voucher that stopped it, when there is one. */
+  consumer_number: string | null;
+}
+
+/** A finished run's `result`. `skippedInvoices` lists only the first ones; `skipped` counts all. */
+export interface VoucherRunResult {
+  issued: number;
+  reprinted: number;
+  skipped: number;
+  skippedInvoices: VoucherRunSkip[];
+}

@@ -1,4 +1,4 @@
-import type { VoucherRecord } from "@/services";
+import type { VoucherRecord, VoucherRunSkip } from "@/services";
 
 /** Each payment provider's message key under `portal.fees.vouchers.providers` (exhaustive). */
 export const VOUCHER_PROVIDER_LABEL_KEY: Record<VoucherRecord["provider"], string> = {
@@ -24,4 +24,13 @@ export const VOUCHER_STATUS_BADGE: Record<
   paid: "success",
   void: "secondary",
   expired: "warning",
+};
+
+/** Why a print run skipped an invoice, under `fees.payments.vouchers.run` (exhaustive, L32). */
+export const VOUCHER_RUN_SKIP_LABEL_KEY: Record<VoucherRunSkip["reason"], string> = {
+  open_for_another_amount: "reasons.open_for_another_amount",
+  settled: "reasons.settled",
+  canceled: "reasons.canceled",
+  closed_before_printing: "reasons.closed_before_printing",
+  could_not_issue: "reasons.could_not_issue",
 };

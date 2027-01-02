@@ -27,8 +27,13 @@ export function StudentIdCardsButton({ studentIds }: { studentIds: string[] }) {
       downloadFailed: t("idCards.downloadFailed"),
       timedOut: t("idCards.timedOut"),
       failed: t("idCards.failed"),
-      success: (result) =>
-        t("idCards.success", { count: (result as IdCardJobResult | null)?.count ?? 0 }),
+      success: (result) => {
+        const { count = 0, unreadable_photos: photos = 0 } =
+          (result as IdCardJobResult | null) ?? {};
+        return photos > 0
+          ? t("idCards.successWithoutPhotos", { count, photos })
+          : t("idCards.success", { count });
+      },
     },
   });
 

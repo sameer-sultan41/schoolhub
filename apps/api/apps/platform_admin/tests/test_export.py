@@ -491,6 +491,9 @@ NOT_SECRET = {
     "cache_read_input_tokens",
     # When an applicant's session token was issued (admissions D5): a time, not the token.
     "public_token_issued_at",
+    # Wrong passwords in a row and the last one's time (ADR-0084), exported like the MFA count.
+    "password_failed_attempts",
+    "password_last_failed_at",
 }
 
 

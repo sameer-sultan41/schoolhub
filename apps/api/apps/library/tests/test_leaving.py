@@ -381,6 +381,30 @@ class GraduationTests(PromotionTestCase):
         with tenant_context(self.tenant.id):
             self.assertEqual(LibraryMember.objects.get(pk=member.pk).status, MemberStatus.SUSPENDED)
 
+    def test_a_graduate_cannot_be_a_member_again(self) -> None:
+        member, _ = self.graduate()
+        enable_feature(self.tenant, "module.library")
+        authenticate(self.client, self.user)
+        self.allow("library.member.view", "library.member.create", "library.member.update")
+        url = "/api/v1/library-members"
+
+        reactivated = self.client.patch(f"{url}/{member.pk}", {"status": "active"}, format="json")
+        with tenant_context(self.tenant.id):
+            # Another student's membership now, so the graduate has none.
+            LibraryMember.objects.filter(pk=member.pk).update(student_id=self.student.pk)
+        created = self.client.post(
+            url, {"member_type": "student", "student_id": str(member.student_id)}, format="json"
+        )
+
+        for response in (reactivated, created):
+            self.assertEqual(response.status_code, 422, response.json())
+            self.assertEqual(
+                response.json()["error"]["details"][0]["issue"],
+                "Student is graduated, not active.",
+            )
+        with tenant_context(self.tenant.id):
+            self.assertEqual(LibraryMember.objects.get().status, MemberStatus.SUSPENDED)
+
     def test_graduation_locks_the_student_before_the_enrollment(self) -> None:
         """The order a withdrawal takes them in; the reverse could deadlock with one."""
         _, locks = self.graduate()

@@ -61,7 +61,7 @@ Permissions follow the RBAC model in [`auth-and-rbac.md`](../02-architecture/aut
 - **Fleet:** document uploads (registration, insurance) via `files`; expiry alert thresholds; seat-capacity utilization view.
 - **Drivers:** license-expiry alerts; duty roster view; link to staff attendance/leave (absence surfaces as route uncovered).
 - **Routes:** morning/afternoon/both shift variants; printable route sheet + student manifest (PDF); stop reorder tool.
-- **Assignments:** bulk assign by class/area; waitlist when a vehicle is full (recommendation); start/end dating for mid-session changes; sibling-grouping helper.
+- **Assignments:** bulk assign by class/area; copy a route's riders to the next session; waitlist when a vehicle is full (recommendation); start/end dating for mid-session changes; sibling-grouping helper.
 - **Maintenance:** recurring schedules (by months or km), cost history, downtime log feeding availability.
 
 ## 7. Workflows
@@ -125,8 +125,8 @@ Actors: `transport_manager` (assign), fees-finance (billing, proration policy). 
 | ----- | ---------- | -------- | ------------ |
 | Ride confirmed (assigned, or approved when the school approves rides) | Guardian, student | in-app, email | `transport.assignment-confirmed` |
 | Ride ended | Guardian, student | in-app, email | `transport.assignment-ended` |
-| A stop time, the stop list or the shift changed | That route's riders, today's and those starting later: guardian, student | in-app, email | `transport.route-changed` |
-| Insurance or fitness expiring (T-30/T-7) | Holders of `transport.vehicle.view`: `transport_manager`, `school_admin` | in-app, email | `transport.compliance-expiry` |
+| A stop time, the stop list or the shift changed: one notice, 15 minutes after the last change | That route's riders, today's and those starting later: guardian, student | in-app, email | `transport.route-changed` |
+| Insurance or fitness expiring (T-30/T-7/T-0), then weekly while expired | Holders of `transport.vehicle.view`: `transport_manager`, `school_admin` | in-app, email | `transport.compliance-expiry` |
 | Driving licence expiring (T-30/T-7) | Holders of `transport.driver.view`: `transport_manager`, `hr_staff` | in-app, email | `transport.compliance-expiry` |
 | Maintenance due / vehicle down | Holders of `transport.maintenance.view`: `transport_manager` | in-app, email | `transport.vehicle-maintenance-due` |
 | A route with riders cannot run today | Holders of `transport.route.view` and `transport.route.update`: `transport_manager` | in-app, email | `transport.route-uncovered` |
@@ -174,7 +174,7 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md).
 - `GET/POST /api/v1/vehicles` · `PATCH /api/v1/vehicles/{id}` · `POST /api/v1/vehicles/{id}:retire` · `GET /api/v1/vehicles/{id}/registration-file:download` · `GET /api/v1/vehicles/{id}/insurance-file:download` — filters: `status`, `vehicle_type`, `campus_id`, `insurance_expiry__lte`, `fitness_expiry__lte`
 - `GET/POST/PATCH /api/v1/drivers` — filters: `status`, `transport_role`, `campus_id`, `license_expiry__lte`
 - `GET/POST/PATCH/DELETE /api/v1/routes` · `GET/POST /api/v1/routes/{id}/route-stops` · `GET/PATCH/DELETE /api/v1/routes/{id}/route-stops/{stop_id}` · `POST /api/v1/routes/{id}:reorder-stops` · `POST /api/v1/routes/{id}:allocate` (vehicle, driver and attendant; audited) · `POST /api/v1/routes/{id}:report-delay` (`Idempotency-Key` required) — route filters: `status`, `shift`, `campus_id`, `vehicle_id`
-- `POST /api/v1/students/{id}:assign-transport` · `POST /api/v1/student-transport-assignments:bulk-assign` · `GET /api/v1/student-transport-assignments` · `GET/DELETE /api/v1/student-transport-assignments/{id}` · `POST /api/v1/student-transport-assignments/{id}:end` · `:approve` · `:reject` — filters: `riding_on` (a date), `route_id`, `stop_id`, `student_id`, `academic_session_id`, `status`
+- `POST /api/v1/students/{id}:assign-transport` · `POST /api/v1/student-transport-assignments:bulk-assign` · `GET/POST /api/v1/student-transport-assignments:copy-riders` (check, then copy a route's riders to the next session) · `GET /api/v1/student-transport-assignments` · `GET/DELETE /api/v1/student-transport-assignments/{id}` · `POST /api/v1/student-transport-assignments/{id}:end` · `:approve` · `:reject` — filters: `riding_on` (a date), `route_id`, `stop_id`, `student_id`, `academic_session_id`, `status`
 - `GET/POST/PATCH /api/v1/vehicle-maintenance` · `POST /api/v1/vehicle-maintenance/{id}:start` · `POST /api/v1/vehicle-maintenance/{id}:complete` (submits the expense; `Idempotency-Key` required) · `POST /api/v1/vehicle-maintenance/{id}:cancel` · `POST /api/v1/vehicle-maintenance/{id}:correct-odometer` · `GET /api/v1/vehicle-maintenance/expense-categories` — filters: `status`, `maintenance_type`, `vehicle_id`, `campus_id`, `due_by`, `performed_on__gte`, `performed_on__lte`
 - `GET/PATCH /api/v1/transport-settings` · `GET /api/v1/transport-settings/fee-heads` and `/expense-categories` (the active transport heads and expense categories the settings form offers)
 - `GET /api/v1/routes/{id}/manifest?shift=&date=&format=json|pdf` (drivers and attendants: own route, today only)
@@ -247,6 +247,7 @@ Plan: [`2026-12-25-transport.md`](../superpowers/plans/2026-12-25-transport.md).
   - One vehicle or driver may serve several routes, for consecutive runs.
   - Vehicle and crew ids resolve within what the caller may read, checked again under the lock. The row a slot already holds may always be sent back.
 - **`uncovered_reasons`** on every route says why it cannot run today, such as `no_vehicle` or `driver_on_leave`. An inactive route has none. A reader who may not open the driver's record, such as the route's own crew, gets `driver_unavailable` for every reason about the driver.
+- **`warnings`** on every route names its vehicle's expired papers: `vehicle_insurance_expired`, `vehicle_fitness_expired`. A paper is good on its expiry day. They do not make the route uncovered, and `:allocate` still accepts the vehicle ([ADR-0077](../decisions/0077-grouped-route-notices-and-expired-papers.md)). Every reader of the route sees them, its crew included.
 
 ### Built (PR C: assignments)
 
@@ -259,6 +260,12 @@ Plan: [`2026-12-25-transport.md`](../superpowers/plans/2026-12-25-transport.md).
   - A ride and its pending replacement each hold a seat. On the same route the student counts once.
   - A vehicle's `capacity` cannot drop below the riders of any route it runs, and `:allocate` refuses a vehicle too small for the route.
 - **`:bulk-assign`** takes up to 100 students for one route and stop, in id order, each on its own. Every student gets `assigned`, `refused` with a `code`, or `not_found`. A fault they all share, such as an inactive route, refuses the request.
+- **`:copy-riders`** gives a route's riders the same route and stops in the next session ([ADR-0087](../decisions/0087-copy-riders-to-the-next-session.md), `assignments/session_copy.py`). The request names the route, the session to copy from and the one to copy to.
+  - The riders are those still riding on the old session's last day. That session may be over or closed. The new one must start later and be open.
+  - `GET` checks each rider: `ready`, `already_assigned`, or `refused` with a `code`. It also gives the first day, the session's own first day, the seats left, and how many riders the caller may not assign.
+  - `POST` copies the chosen students, up to 100, and answers as `:bulk-assign` does. It checks everything again, so it can refuse a rider the check called ready, for example when the last seat has gone.
+  - A student not yet enrolled in the new session is refused (`not_enrolled`), and so is one whose stop was deleted (`stop_removed`). Run it again after promoting the rest. A graduate is refused too, and stays off the bus.
+  - A student with any ride in the new session, even an ended one, is `already_assigned`. A rejected or deleted ride does not count.
 - **Approval** applies while `require_approval` is on: a new ride is `pending` until someone else holding `transport.assignment.approve` decides it. The person who asked gets 403. Switching the setting off leaves pending requests to be decided.
   - **A late approval starts the ride that day**, so a family is never billed for days before it.
   - **A replacement waits.** The running ride stays `active` until its replacement (`replaces_id`) is approved, so a late or rejected request never leaves a child without transport. Approving ends the old ride the day before the new one starts. Rejecting leaves the old ride untouched, and approving still works if it was ended or deleted meanwhile.
@@ -270,7 +277,8 @@ Plan: [`2026-12-25-transport.md`](../superpowers/plans/2026-12-25-transport.md).
 - **Leaving the school** (withdrawal, outgoing transfer, graduation or deletion) sets the ride's last day, even of a ride already ended for a later date. It is the date recorded for a withdrawal or a transfer, or today if that is sooner; a graduation or deletion uses today. A date is taken as a typing mistake, and today is used, when it is both before the student's latest enrollment that has started and more than 183 days ago, so a wrong year does not remove earlier rides. A student who left just before a promotion, and is recorded after it, keeps the date typed. A ride that starts after that day is removed, ridden or not, and a pending request is rejected. The `student_exit` audit row records the ride's first day, its previous last day, the day used and whether it was removed. What was already invoiced stays invoiced, and the reconciliation report shows it as over-billed. Transport never blocks a withdrawal, and an inter-campus transfer keeps the ride.
 - **Notices** go out after the change commits, so a failed one never undoes it. Guardians need portal access and `receives_communications`. Renaming a route or stop, or changing a fee, sends nothing.
   - Ride confirmations are sent by a worker (`transport/tasks.py`); a retry skips the rides already announced.
-  - A route change is told to today's riders and to those whose active ride starts later.
+  - A route change is told to today's riders and to those whose active ride starts later. The change sets `families_notice_due_at` 15 minutes ahead, and each further change moves it, so an evening of edits is one notice ([ADR-0077](../decisions/0077-grouped-route-notices-and-expired-papers.md)).
+  - Each person gets one notice per route, with the pickup and drop stop and time of each of their own riding children. A run the route does not make is said to be missing, and a ride that starts later carries its first day.
 - **Lock order** for every write: student, routes by id, vehicle, assignment. "Built (PR D: billing)" below adds the invoice run.
 
 ### Built (PR D: billing)
@@ -281,6 +289,7 @@ Plan: [`2026-12-25-transport.md`](../superpowers/plans/2026-12-25-transport.md).
 - **Finance's side**: `student_charges`, the hook in the invoice run, waiving and billing one student now ([`fees-finance.md`](fees-finance.md) §20 "Built (student charges)", [ADR-0052](../decisions/0052-student-charges.md)).
 - **`transport/charges.py`** is transport's charge source, called by every invoice run and by `:invoice-charges`. It raises one charge per ride and month, billed as the line `Transport: <route>, <month>`.
   - Nothing is billed while `module.transport` is off, or while the fee head is unset, inactive or deleted. A charge left pending by a cancelled invoice then stays pending.
+  - The run says so. `billing_notes` adds a warning to the job's result, on a repeated run too: `no_fee_head` counts the riders who owe for the period while there is no usable fee head, `no_price` those with a ride whose stop and route have no fee, and `passed_over` those with a priced ride that was left off an invoice and that no later run bills, as after choosing the head or the price and running the month again. The last two look at months from `billing_starts_on` only. A ride the next run catches up is not counted, and each student counts once, under the first that applies. A free ride (a fee of zero) counts for neither, nor does a month already charged. Nothing is reported while the module is off.
   - No month before `billing_starts_on` is charged: not in a run, not caught up, not by `:invoice-charges`. Moving it back lets the next run catch up the months between for rides newer than every invoice of those months and later ones, and `:invoice-charges` with `through` in the month bills the others; moving it forward cancels pending charges from before it. While it is null (a head chosen before the setting existed), only the run's own months are billed.
   - The price is the pickup stop's fee, else the route's, read during the run and stored on the charge. No price means no charge.
   - A run bills its own months. It also bills an earlier invoiced month, if no invoice of that month or a later one is newer than the ride (`activated_at`). So a ride assigned or approved after the invoice is caught up, once. A fee set late is not back-billed, a new `part_month` does not reopen a settled month, and a month the school never invoiced is not billed. A charge released by a cancelled invoice is still due, even if another invoice for its month came later.
@@ -325,10 +334,13 @@ Plan: [`2026-12-25-transport.md`](../superpowers/plans/2026-12-25-transport.md).
 
 ### Built (PR E: notices)
 
-- **`transport_daily_notices`** (`transport/reminders.py`) runs every hour and acts on a school once a day, at 05:30 in its own time zone, before the morning run (`NOTICE_HOUR`). It covers every school in use (`operational_tenant_ids`) with `module.transport` on. One failed notice is logged and stays due; the rest still go out.
+- **`transport_daily_notices`** (`transport/reminders.py`) runs at half past every hour and sends a school's staff notices from 05:30 to 17:30 in its own time zone (`NOTICE_HOURS`). The first pass comes before the morning run. The later ones send what a stopped worker missed and what came up since, such as leave approved at 06:00; what was already told is not repeated. It covers every school in use (`operational_tenant_ids`) with `module.transport` on. One failed notice is logged and stays due; the rest still go out.
   - **Papers.** Insurance and fitness of vehicles not retired, and licences of active drivers who have not left, are told at 30 and 7 days. A missed night catches up: the 30-day reminder is sent until 7 days are left. A new date starts again.
+    - Insurance and fitness are told again on the day they expire, then every 7 days until renewed. An expired licence is not, because it makes the route uncovered, which is told every day.
+  - **Route changes left untold.** Every pass, day or night, sends the changes whose own task was lost.
   - **Maintenance** is due from `next_due_on` of the latest completed job of each vehicle and type, and told once (`due_notified_for`). A later job without a next date therefore ends the reminders. Retired vehicles are skipped. The list's `due_by` filter uses the same rule (`maintenance/due.py`).
   - **Uncovered routes** are told once a day, with the same reasons as `uncovered_reasons`, and only when somebody rides the route that day.
+    - The notice also names the vehicle's expired papers. Expired papers alone do not send it, because the route can still run.
     - A route is skipped on a day its campus is closed: a weekly day off, a school holiday or a holiday of that campus (`school_organization/calendar.py`). A route with no campus is skipped only when the whole school is closed, because it may still serve the campuses that are open.
   - A notice nobody can receive is not marked as sent, so it goes out once someone holds the key.
 - **Starting work** that takes a vehicle off the road tells the other holders of `transport.maintenance.view`.
@@ -349,7 +361,7 @@ Plan: [`2026-12-25-transport.md`](../superpowers/plans/2026-12-25-transport.md).
   - Distance is the difference between the period's lowest and highest odometer readings on completed work. With fewer than two readings, distance and cost per km are blank. Cost includes tax.
   - Downtime counts a day once, however many jobs overlap on it, and stops at today for work still open.
 - **`billing-reconciliation`** has a row for each student, session and month the period touches, scoped by the student's campus. It covers all the student's rides in the month, because a route change splits one month's charges across rides.
-  - Each month is decided by the code an invoice run uses (`settle_month`), so the unbilled amount is what a later month's run charges for it, before discounts, or what `:invoice-charges` does when the state is `needs_bill_now`. Another run of that same month also bills a ride that was passed over and has a price now. A month already charged is judged at the price it was charged.
+  - Each month is decided by the code an invoice run uses (`settle_month`), so the unbilled amount is what a later month's run charges for it, before discounts, or what `:invoice-charges` does when the state is `needs_bill_now` or `no_fee_structure`. Another run of an invoiced month skips the students it already invoiced, so a ride that was passed over and has a price now needs `:invoice-charges`. A month already charged is judged at the price it was charged.
   - A `covered` charge adds nothing to the billed, unbilled or over-billed amounts. Its days count in the expected amount, at the price stored on it, so a month whose rides are all invoiced or covered shows `billed`. If the charge that paid for it is released, the amount shows as unbilled again.
   - It also reads the charges of rides that were removed since, so a ride billed ahead and then removed by an exit shows as over-billed.
   - A month before `billing_starts_on` is never owed. If the date is moved later, months already invoiced before it show as over-billed.
@@ -362,8 +374,9 @@ The first state that applies is shown:
 | `over_billed` | More was invoiced than the riding comes to; `over_billed_amount` has the difference |
 | `no_fee_set` (no fee head) | An amount is unbilled and the school has no usable transport fee head |
 | `needs_bill_now` | An amount is unbilled and no later month's run will pick it up: the student left the session, the session is over, its last month is already invoiced for them, the month is invoiced and `billing_starts_on` is empty, or the month is not invoiced and a later one is (a run goes back only to months already invoiced) |
+| `no_fee_structure` | An amount is unbilled and the student is enrolled, but no active fee structure of the session covers their class and campus, so no invoice run reaches them. If the month is already invoiced, bill it with `:invoice-charges`, or activate a structure and let a later month's run catch it up. Never generate an invoiced month again under a new structure: a run finds already invoiced students per structure, so each would be charged their other fees twice |
 | `not_yet_invoiced` | An amount is unbilled, and the month's own run or a later one will pick it up |
-| `no_fee_set` (a ride was passed over) | Shown when nothing above applies. The ride has a price now but was left out when the month was invoiced: it had no price then, or the school was not billing that month yet. A later month's run does not go back for it. Another run of the same month, or `:invoice-charges` with `through` in it, does bill it |
+| `no_fee_set` (a ride was passed over) | Shown when nothing above applies. The ride has a price now but was left out when the month was invoiced: it had no price then, or the school was not billing that month yet. No run goes back for it: `:invoice-charges` with `through` in that month bills it |
 | `waived` | The month was forgiven, in whole or in part, and nothing is left to bill |
 | `billed` | Invoiced in full |
 
@@ -379,12 +392,12 @@ The first state that applies is shown:
   - Retire asks for a confirm. A retired vehicle has no Edit or Retire button.
 - **`/transport/drivers`** registers a staff member as a driver, conductor or attendant, and edits the record. The staff member cannot be changed afterwards; a record is made inactive, never deleted.
   - "Licence due or expired" lists active records unless a status is also chosen, as an inactive record's date is not marked.
-- **`/transport/routes`** shows each route's vehicle, seats taken (`rider_count` of its vehicle's capacity, or the count alone with no vehicle), driver and cover: "Covered", or one badge for each of its `uncovered_reasons`. An inactive route shows no cover.
+- **`/transport/routes`** shows each route's vehicle, seats taken (`rider_count` of its vehicle's capacity, or the count alone with no vehicle), driver and cover: "Covered", or one badge for each of its `uncovered_reasons`, then one for each of its `warnings`. An inactive route shows no cover.
 - **`/transport/routes/{id}`** shows one route with its stops.
   - Stops are reordered by dragging (pointer or keyboard) or with the up and down buttons. Each move sends the whole order; a refused move puts the previous order back and says why. A move button that cannot be used is `aria-disabled`, so it keeps the keyboard focus after a move.
   - When reading the stops again fails, the ones already on screen stay.
   - A stop's `warnings` show on its row after a save and never block one.
-  - "Allocate vehicle and crew" sends only the slots that changed, null for a cleared one. A refusal shows under the slot it names.
+  - "Allocate vehicle and crew" sends only the slots that changed, null for a cleared one. A refusal shows under the slot it names. A vehicle with expired papers is saved, and a warning says which paper.
   - Without `transport.route.update` there is no write control, and the list holds only the viewer's own routes.
 - **`/transport/settings`** sends only what changed. When the settings are read again, fields not being edited take the new values. The approval rule is locked without `school.settings.update`.
 - **Refusals.** A 403 on a record shared by every campus, and a 409 for a duplicate, show the server's own sentence. The client cannot tell in advance: `/auth/me` does not say which campuses a role covers.
@@ -403,6 +416,10 @@ The first state that applies is shown:
   - Both stay on a ride of a closed or archived session, which the server still ends and deletes. Only "Change route" is hidden there.
   - The last day offered is today, or the session's last day once that has passed. From then on an open ride is marked "Ended".
 - **Bulk assign** lists the active students of a class or section, at most 100 at a time. With no current session it asks for one first. It then shows a result for each student, with the reason in the viewer's language.
+- **Copy riders to next session** is on the route's own page, for a holder of `transport.assignment.assign` while the route is active. It starts from the current session to the next or, before a next one exists, from the last session to the current.
+  - Every rider who can be copied is ticked. The others show the reason; for one not enrolled, to promote them first if they are staying.
+  - The first day follows the server until the viewer edits it, and starts afresh when another target session is chosen. When it is after the session's first day, a hint says that days already ridden are not charged.
+  - It warns when more riders are ticked than there are free seats, then shows a result for each student, as Bulk assign does.
 - **Requests to approve** sits above the list for a holder of `transport.assignment.approve`, oldest first. It shows while approval is on, and after it is switched off until no request is left.
   - The viewer's own request has no Approve or Reject button.
   - When the first day asked for has passed, the confirm says that the ride starts today.

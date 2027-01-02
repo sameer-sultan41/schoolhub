@@ -1,8 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Badge, Calendar, Card, CardContent, EmptyState, Skeleton } from "@schoolhub/ui";
-import { endOfMonth, isSameMonth, parseISO, startOfMonth } from "date-fns";
+import { Badge, Calendar, Card, CardContent, cn, EmptyState, Skeleton } from "@schoolhub/ui";
+import { endOfMonth, format, isSameMonth, parseISO, startOfMonth } from "date-fns";
 import { CalendarDays } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 
@@ -28,6 +28,13 @@ function isStatus(key: string): key is AttendanceStatus {
 const STATUSES: readonly AttendanceStatus[] = Object.keys(ATTENDANCE_STATUS_LABEL_KEY).filter(
   isStatus,
 );
+
+/** The status fills the day cell. Separate borders, because a cell in a collapsed-border table
+ * ignores its radius. */
+const DAY_GRID_CLASSES = {
+  month_grid: "border-separate border-spacing-0.5",
+  day: "size-8 rounded-md p-0 text-center align-middle text-sm",
+};
 
 /** One status per day: a day with several rows (period mode) shows its most concerning one. */
 function statusByDate(records: readonly StudentAttendanceRecord[]): Map<string, AttendanceStatus> {
@@ -62,6 +69,14 @@ function ChildAttendance({ child }: { child: PortalChild }) {
   const [picked, setPicked] = useState<Date | null>(null);
   const monthFormatter = useMemo(
     () => new Intl.DateTimeFormat(locale, { month: "long", year: "numeric" }),
+    [locale],
+  );
+  const weekdayFormatter = useMemo(
+    () => new Intl.DateTimeFormat(locale, { weekday: "short" }),
+    [locale],
+  );
+  const weekdayLabel = useMemo(
+    () => new Intl.DateTimeFormat(locale, { weekday: "long" }),
     [locale],
   );
   const month = picked ?? currentMonth;
@@ -103,13 +118,33 @@ function ChildAttendance({ child }: { child: PortalChild }) {
               setPicked(startOfMonth(next));
             }}
             showOutsideDays={false}
+            classNames={DAY_GRID_CLASSES}
             modifiers={modifiers}
             modifiersClassNames={ATTENDANCE_STATUS_DAY_CLASS}
+            formatters={{
+              formatCaption: (shown) => monthFormatter.format(shown),
+              formatWeekdayName: (day) => weekdayFormatter.format(day),
+            }}
+            lang={locale}
+            labels={{
+              labelNext: () => t("nextMonth"),
+              labelPrevious: () => t("previousMonth"),
+              labelGrid: (shown) => monthFormatter.format(shown),
+              labelWeekday: (day) => weekdayLabel.format(day),
+              labelGridcell: (day, marked) => {
+                const date = formatDate(format(day, "yyyy-MM-dd"), locale);
+                return marked?.today ? t("today", { date }) : date;
+              },
+            }}
           />
           <ul className="flex flex-wrap gap-2" aria-label={t("legend")}>
             {STATUSES.map((status) => (
               <li key={status}>
                 <Badge variant="outline" size="sm">
+                  <span
+                    aria-hidden="true"
+                    className={cn("size-2 rounded-full", ATTENDANCE_STATUS_DAY_CLASS[status])}
+                  />
                   {enumLabel(t, ATTENDANCE_STATUS_LABEL_KEY, status)}
                 </Badge>
               </li>

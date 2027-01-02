@@ -21,8 +21,8 @@ import {
  * decides: the link is read from the fragment and cleared, the forms send what the API
  * expects, and an unusable link explains itself. Whether a real token, a cross-tenant link
  * or an unknown email behaves is the live lane's job
- * (`tests/live/api/account-invitations.spec.ts`); the emailed journey itself is
- * backend-tested only (`dev.py` uses the console email backend).
+ * (`tests/live/api/account-invitations.spec.ts`), as is the emailed journey itself
+ * (`tests/live/pilot-school-journey.spec.ts`).
  */
 
 const SCHOOL = "city";
@@ -65,6 +65,32 @@ test.describe("accept an invitation", () => {
       page.getByText("Your account is ready. Sign in with your new password."),
     ).toBeVisible();
     expect(received.accepted).toEqual([{ school: SCHOOL, token: TOKEN, password: GOOD_PASSWORD }]);
+  });
+
+  test("turns to Urdu and keeps the invitation, whose token is no longer in the address", async ({
+    page,
+    mockApi,
+    acceptInvitePage,
+  }) => {
+    mockApi.use(
+      accountInvitationsModule({
+        school: SCHOOL,
+        token: TOKEN,
+        preview: buildInvitationPreview({
+          email: "parent@example.com",
+          school_name: "City School",
+        }),
+      }),
+    );
+    await acceptInvitePage.openLink(`school=${SCHOOL}&token=${TOKEN}`);
+    await expect(acceptInvitePage.newPassword).toBeVisible();
+
+    await acceptInvitePage.language("اردو").click();
+
+    await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+    await expect(
+      page.getByText("City School میں parent@example.com کے لیے پاس ورڈ منتخب کریں۔"),
+    ).toBeVisible();
   });
 
   test("explains an unusable link and asks the school to resend", async ({

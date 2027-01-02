@@ -35,7 +35,7 @@
       "preset": {
         "label": "Colours",
         "tenant": "School colours",
-        "metronic": "Metronic"
+        "metronic": "Standard colours"
       },
       "sidebarVariant": {
         "label": "Sidebar",
@@ -105,8 +105,9 @@
       "submitting": "Signing in",
       "forgotPassword": "Forgot your password?",
       "genericError": "We could not sign you in. Check your details and try again.",
-      "brandTitle": "Secure Dashboard Access",
-      "brandDescription": "A robust authentication gateway ensuring secure, efficient access to the SchoolHub dashboard."
+      "pauseHint": "After several wrong tries, sign-in pauses for up to 15 minutes. Wait, or reset your password.",
+      "brandTitle": "Welcome to SchoolHub",
+      "brandDescription": "One place for your school: attendance, exams, results and fees."
     },
     "session": {
       "expiredTitle": "Your session expired",
@@ -180,12 +181,12 @@
         "useRecovery": "Use a recovery code instead",
         "useCode": "Use your authenticator app instead",
         "lockedFor": "Too many wrong codes. Try again in {minutes, plural, one {# minute} other {# minutes}}.",
-        "lockedByOperator": "Too many wrong codes. Ask a platform administrator to unlock your account."
+        "locked": "Too many wrong codes. Ask a colleague who manages staff, or SchoolHub support, to reset two-step sign-in."
       },
       "enroll": {
         "metaTitle": "Set up two-step sign-in",
         "title": "Set up two-step sign-in",
-        "subtitle": "The platform console needs a second step at every sign-in: a code from an authenticator app on your phone.",
+        "subtitle": "Every sign-in will also need a code from an authenticator app on your phone. Your other devices will be signed out.",
         "password": "Your password",
         "passwordHint": "Enter it again to confirm it's you.",
         "start": "Set up authenticator",
@@ -204,7 +205,7 @@
         "copied": "Recovery codes copied.",
         "copyFailed": "The codes couldn't be copied. Write them down instead.",
         "savedConfirm": "I have saved these codes somewhere safe.",
-        "continue": "Continue to the console"
+        "continue": "Continue"
       }
     },
     "impersonation": {
@@ -233,6 +234,8 @@
   "dashboard": {
     "title": "Dashboard",
     "welcome": "Welcome back, {name}",
+    "welcomeUnnamed": "Welcome back",
+    "welcomeNote": "Here's what's happening across your school today.",
     "summary": "Today at a glance",
     "empty": "Nothing to show yet.",
     "nowBand": {
@@ -247,12 +250,13 @@
       "viewTimetable": "Open my timetable"
     },
     "teacherLoad": {
-      "title": "Teaching load this week",
+      "title": "Teacher Load",
       "description": "Weekly periods per teacher, heaviest first.",
+      "seriesLabel": "Weekly periods",
       "periodsLabel": "{count, plural, one {period} other {periods}}",
       "overNorm": "Over norm",
       "remainder": "{count, plural, one {# more teacher not shown.} other {# more teachers not shown.}}",
-      "emptyTitle": "No teaching load yet",
+      "emptyTitle": "No teaching load recorded for the current session.",
       "emptyDescription": "Allocate teachers to sections and subjects, and each teacher's weekly load appears here.",
       "noSessionTitle": "No current academic session",
       "noSessionDescription": "Teaching load is counted per session. Activate an academic session to see it here."
@@ -269,6 +273,9 @@
     },
     "shape": {
       "title": "Your school at a glance",
+      "referenceOverview": "Reference Overview",
+      "enrolledStudents": "Enrolled students",
+      "staffMembers": "Staff members",
       "classes": "Classes",
       "sections": "Sections",
       "subjects": "Subjects",
@@ -300,6 +307,24 @@
       "importStudents": "Import students",
       "buildTimetable": "Build timetable",
       "reviewPromotions": "Review promotions"
+    },
+    "nextClass": {
+      "noneTitle": "No more classes today",
+      "noneDescription": "Nothing left on your timetable for today."
+    },
+    "staffTable": {
+      "title": "Staff",
+      "lastModified": "Last Modified",
+      "teaching": "Teaching staff",
+      "nonTeaching": "Non-teaching staff",
+      "selectAll": "Select all staff",
+      "selectRow": "Select {name}",
+      "viewAll": "View all",
+      "search": "Search staff",
+      "searchPlaceholder": "Search Staff...",
+      "clearSearch": "Clear search",
+      "emptyTitle": "No staff found",
+      "emptyDescription": "Try a different search."
     }
   },
   "school": {
@@ -978,6 +1003,9 @@
       "waiveClearance": "Waive the clearance check",
       "waiveClearanceHint": "{count, plural, one {The student still owes something the school has not cleared, shown above. Withdraw them anyway.} other {These students still owe something the school has not cleared, shown above. Withdraw them anyway.}}"
     },
+    "delete": {
+      "description": "Only delete a record added by mistake. {name} disappears from every list, and their place in class and portal login end. This can't be undone. If they have left the school, use {withdraw} instead: it keeps their record."
+    },
     "transfers": {
       "title": "Transfers",
       "empty": "No transfers on record.",
@@ -1055,6 +1083,7 @@
       "generating": "Generating — {progress}%",
       "checkStatus": "Check ID-card status",
       "success": "ID cards ready ({count})",
+      "successWithoutPhotos": "ID cards ready ({count}). Photos that could not be read: {photos}. Those cards have a placeholder.",
       "startFailed": "ID-card generation could not be started.",
       "downloadFailed": "The ID-card PDF could not be downloaded.",
       "timedOut": "ID cards are taking longer than expected — check again shortly.",
@@ -1296,6 +1325,9 @@
       "lastUpdated": "Last updated {when}",
       "exit": "Exit"
     },
+    "delete": {
+      "description": "Only delete a record added by mistake. {name} disappears from the staff directory, and their login and roles end. This can't be undone. If they have left the school, use {exit} instead: it keeps their record."
+    },
     "form": {
       "createTitle": "New staff member",
       "editTitle": "Edit staff member",
@@ -1482,6 +1514,14 @@
         "assigned": "Assigned classes and people",
         "own": "Their own records only"
       }
+    },
+    "mfaReset": {
+      "hint": "Signs in with a code from their phone as well as a password.",
+      "action": "Reset two-step sign-in",
+      "title": "Reset two-step sign-in for {name}?",
+      "description": "For someone who lost both their phone and their recovery codes. They are signed out everywhere and sign in with only their password until they turn it on again. If someone else may know that password, have them change it too.",
+      "confirm": "Reset",
+      "done": "Two-step sign-in reset for {name}."
     }
   },
   "admissions": {
@@ -2565,7 +2605,7 @@
         },
         "revert": {
           "title": "Revert this batch?",
-          "description": "The batch is closed and its decisions no longer apply. If it has been executed and next-session enrollments exist, it can't be reverted."
+          "description": "The batch is closed and its decisions no longer apply. Students it graduated become active again in the class they left; their portal account, library membership and transport are not restored. If it has been executed and next-session enrollments exist, it can't be reverted."
         }
       },
       "review": {
@@ -5711,7 +5751,15 @@
         "pollFailed": "We couldn't check the job's progress. Reload the invoices to see what was created.",
         "resume": "Keep watching",
         "another": "Generate another",
-        "done": "Done"
+        "done": "Done",
+        "warnings": {
+          "transportNoFeeHead": "{count, plural, one {# student rides} other {# students ride}} school transport in this period, but no transport fee was billed: the transport settings have no fee head that can be used. Choose one there, and check that \"First month to bill\" is not after this period. Running the invoices again does not bill students already invoiced for this period: they need Bill now under Student charges for that month.",
+          "transportNoPrice": "{count, plural, one {# student has} other {# students have}} a ride in this period with no price, so it was not billed. Set a fee on the stop or the route. Running the invoices again does not bill students already invoiced for this period: they need Bill now under Student charges for that month.",
+          "openTransportSettings": "Open transport settings",
+          "transportPassedOver": "{count, plural, one {# student was} other {# students were}} already invoiced for this period without a transport fee they owe, and no later invoice run will add it. Running the invoices again does not bill students already invoiced for this period: they need Bill now under Student charges for that month.",
+          "openTransportRoutes": "Open transport routes",
+          "openStudentCharges": "Open student charges"
+        }
       },
       "detail": {
         "title": "Invoice {number}",
@@ -6519,7 +6567,7 @@
           "pagination": "Vouchers pages",
           "loadError": "The vouchers could not be loaded.",
           "emptyTitle": "No vouchers yet",
-          "emptyDescription": "Issue a voucher from an invoice to give a family a bank slip."
+          "emptyDescription": "Print a period's vouchers here, or issue one from an invoice."
         },
         "columns": {
           "consumer": "Consumer number",
@@ -6544,6 +6592,51 @@
           "reason": "Reason",
           "submit": "Void voucher",
           "done": "Voucher {number} voided."
+        },
+        "run": {
+          "action": "Print vouchers",
+          "title": "Print vouchers",
+          "intro": "Issues a bank voucher for every invoice of one period that still has a balance, and prints them in one PDF. A family's open voucher for the same amount is printed again.",
+          "period": "Billing period",
+          "choosePeriod": "Choose a period",
+          "periodOption": "{label} ({count, plural, one {# invoice} other {# invoices}})",
+          "noPeriods": "No invoice in this session has a balance to collect.",
+          "periodsLoadError": "The billing periods could not be loaded. Close this and try again.",
+          "class": "Class",
+          "allClasses": "All classes",
+          "section": "Section",
+          "allSections": "All sections",
+          "validityHint": "Leave it blank for the school's usual number of days. A voucher printed again keeps its own last day.",
+          "submit": "Print vouchers",
+          "starting": "Starting",
+          "tooMany": "This covers {count, plural, one {# invoice} other {# invoices}}, and one run prints at most {limit}. Choose a class or a section.",
+          "running": "Printing vouchers, {progress}% done",
+          "mayClose": "You can close this and use the other tabs. The PDF downloads when it is ready.",
+          "stalled": "This is taking longer than expected. The vouchers may still be printing on the server.",
+          "pollFailed": "We couldn't check this run. Reload the vouchers to see what was issued.",
+          "resume": "Check again",
+          "showProgress": "Printing, {progress}%",
+          "showResult": "Last print result",
+          "ready": "{count, plural, one {# voucher is ready to print.} other {# vouchers are ready to print.}}",
+          "downloadFailed": "The PDF could not be downloaded. Print the period again to get it.",
+          "failed": "The vouchers could not be printed. Try again.",
+          "stopped": "This stopped before the PDF was made. The vouchers already issued are kept: print the period again to get them all.",
+          "nothingPrinted": "There was no voucher to print.",
+          "issued": "{count, plural, one {# new voucher issued} other {# new vouchers issued}}",
+          "reprinted": "{count, plural, one {# open voucher printed again} other {# open vouchers printed again}}",
+          "skipped": "{count, plural, one {# invoice skipped} other {# invoices skipped}}",
+          "skippedTitle": "Skipped invoices",
+          "openVoucher": "Voucher {number}.",
+          "more": "{count, plural, one {and # more} other {and # more}}",
+          "done": "Done",
+          "another": "Print another period",
+          "reasons": {
+            "open_for_another_amount": "The family holds an open voucher for another amount. Void it, then run this again.",
+            "settled": "It was paid in the meantime.",
+            "canceled": "It was canceled in the meantime.",
+            "closed_before_printing": "Its voucher was paid or voided, or its balance changed, before printing.",
+            "could_not_issue": "No voucher could be issued. Issue one from the invoice."
+          }
         }
       },
       "refunds": {
@@ -6761,7 +6854,11 @@
         "approve": {
           "title": "Approve expense {number}?",
           "description": "It is posted to the ledger. The person who submitted it cannot approve it.",
-          "done": "Expense {number} approved."
+          "done": "Expense {number} approved.",
+          "paidBy": "Paid by: {method}",
+          "method": "Paid by",
+          "chooseMethod": "Choose how it is paid",
+          "methodHint": "This expense has no payment method yet. It decides whether the money comes out of cash or the bank."
         },
         "reject": {
           "title": "Reject expense {number}?",
@@ -7783,6 +7880,29 @@
         "quantityInvalid": "Enter a quantity of 0 or more, with up to 2 decimals.",
         "costWithoutQuantity": "Enter the opening quantity this cost is for."
       },
+      "openingCost": {
+        "action": "Correct opening cost",
+        "title": "Correct the opening cost of {name}",
+        "description": "Use this when the cost entered with the opening stock was wrong. The quantity stays the same, and the ledger shows the correction. It is no longer possible once other stock has moved.",
+        "done": "Opening cost corrected."
+      },
+      "import": {
+        "open": "Import",
+        "title": "Import stock items",
+        "description": "Add stock items from a CSV or Excel file of up to {max} rows. Each row becomes one item on its campus, with its opening stock.",
+        "partialNote": "The imported rows are saved. Correct the rows below and import only those.",
+        "columns": {
+          "name": "The item's name.",
+          "unit": "What it is counted in, like piece, box or ream.",
+          "campus_code": "The campus's code.",
+          "sku": "The item's code. No two items of one campus can have the same.",
+          "category": "An asset category's name, or Parent / Child when two share it.",
+          "storage_location": "Where it is kept.",
+          "reorder_level": "The item is marked as low at or below this quantity. Blank means 0.",
+          "opening_quantity": "What is in store now. Blank means none.",
+          "opening_unit_cost": "What one unit cost, without a currency sign. Only with an opening quantity."
+        }
+      },
       "facts": {
         "balance": "Balance",
         "title": "Details"
@@ -8388,10 +8508,11 @@
         "quantityUnit": "{quantity} {unit}",
         "stockItem": "Stock item",
         "chooseStockItem": "Choose a stock item",
+        "changeStockItem": "Choose another stock item",
+        "searchStock": "Search stock items",
         "stockOption": "{name} ({unit})",
         "stockNoAccess": "You do not have access to stock items.",
         "stockLoadError": "The stock items could not be loaded.",
-        "stockTruncated": "Only the first {count} stock items of the campus are listed.",
         "assetCategory": "Asset category",
         "chooseCategory": "Choose a category",
         "description": "Description",
@@ -8463,7 +8584,9 @@
       },
       "order": {
         "title": "Mark {number} as ordered?",
-        "intro": "Do this once the order has gone to the supplier. Today becomes its order date.",
+        "intro": "Do this once the order has gone to the supplier. A delivery cannot be dated before the order.",
+        "date": "Order date",
+        "dateHint": "Today, or the day the order was really placed if you are entering it late. It cannot be changed afterwards.",
         "submit": "Mark as ordered",
         "done": "{number} marked as ordered."
       },
@@ -8605,11 +8728,6 @@
     "actions": {
       "editRow": "Edit {name}",
       "deleteRow": "Delete {name}"
-    },
-    "delete": {
-      "title": "Delete {name}?",
-      "confirm": "Delete",
-      "deleted": "{name} deleted."
     },
     "condition": {
       "new": "New",
@@ -11818,6 +11936,7 @@
       "both": "Morning and afternoon",
       "billed": "Billed",
       "not_yet_invoiced": "Not invoiced yet",
+      "no_fee_structure": "No fee structure",
       "needs_bill_now": "Needs Bill now",
       "no_fee_set": "No fee set",
       "over_billed": "Billed too much"
@@ -12144,10 +12263,11 @@
     "details": "Details",
     "new": "New",
     "edit": "Edit",
+    "delete": "Delete",
     "import": "Import",
     "clearFilters": "Clear filters",
-    "sortAscending": "Sort by {column}, A to Z",
-    "sortDescending": "Sort by {column}, Z to A",
+    "sortAscending": "Sort {column} ascending",
+    "sortDescending": "Sort {column} descending",
     "rowsPerPage": "Rows per page",
     "pageOf": "Page {page} of {pages}",
     "totalRows": "{count} in total",
@@ -12192,7 +12312,34 @@
       "done": "Copied.",
       "failed": "Couldn't copy. Select the text and copy it instead."
     },
-    "loadChanges": "Load the changes"
+    "loadChanges": "Load the changes",
+    "roles": {
+      "school_owner": "School owner",
+      "school_admin": "School administrator",
+      "principal": "Principal",
+      "vice_principal": "Vice principal",
+      "teacher": "Teacher",
+      "class_teacher": "Class teacher",
+      "accountant": "Accountant",
+      "finance_staff": "Finance staff",
+      "hr_staff": "HR staff",
+      "reception": "Reception staff",
+      "admission_staff": "Admission staff",
+      "exam_staff": "Examination staff",
+      "librarian": "Librarian",
+      "transport_manager": "Transport manager",
+      "transport_staff": "Transport staff",
+      "store_keeper": "Store keeper",
+      "it_admin": "IT administrator",
+      "student": "Student",
+      "guardian": "Parent or guardian",
+      "platform_super_admin": "Platform administrator",
+      "platform_support": "Platform support"
+    }
+  },
+  "deleteRecord": {
+    "title": "Delete {name}?",
+    "deleted": "{name} deleted."
   },
   "errors": {
     "validation_error": "Please correct the highlighted fields.",
@@ -12217,7 +12364,9 @@
     "invalid_mfa_code": "That code isn't right. Check your authenticator app and try again.",
     "mfa_challenge_invalid": "This sign-in has expired. Sign in again.",
     "mfa_already_enabled": "Two-step sign-in is already on for this account.",
-    "mfa_locked": "Too many wrong codes. Ask a platform administrator to unlock your account.",
+    "mfa_locked": "Too many wrong codes. Try again later, or ask a colleague who manages staff, or SchoolHub support, to reset two-step sign-in.",
+    "mfa_not_enabled": "Two-step sign-in is not on for this account.",
+    "own_mfa_reset": "Turn off your own two-step sign-in from your account page.",
     "invalid_transition": "This school can't move to that status from where it is now.",
     "retention_expired": "This school's retention window has closed, so it can't be restored.",
     "no_live_subscription": "This school has no live subscription. Give a trial end date to reinstate it on a trial.",
@@ -12292,6 +12441,21 @@
         "confirmMismatch": "The two passwords don't match.",
         "sameAsCurrent": "Choose a password different from the current one."
       }
+    },
+    "twoStep": {
+      "title": "Two-step sign-in",
+      "offDescription": "Off. Turn it on to ask for a code from an authenticator app on your phone as well as your password.",
+      "onDescription": "On. Signing in needs a code from your authenticator app as well as your password.",
+      "turnOn": "Turn on",
+      "turnOff": "Turn off",
+      "turnedOn": "Two-step sign-in is on.",
+      "turnedOff": "Two-step sign-in is off.",
+      "disable": {
+        "title": "Turn off two-step sign-in",
+        "description": "Signing in will need only your password.",
+        "submit": "Turn off",
+        "submitting": "Turning off"
+      }
     }
   },
   "notFound": {
@@ -12359,6 +12523,9 @@
       "title": "Attendance",
       "loadError": "We couldn't load the attendance. Please try again.",
       "legend": "Attendance statuses",
+      "nextMonth": "Next month",
+      "previousMonth": "Previous month",
+      "today": "Today, {date}",
       "emptyTitle": "No attendance this month",
       "emptyDescription": "Nothing has been marked for this month yet.",
       "caption": "Attendance for {month}",
@@ -13285,6 +13452,10 @@
       "driver_on_leave": "Driver on leave",
       "driver_unavailable": "Driver unavailable"
     },
+    "routeWarning": {
+      "vehicle_insurance_expired": "Vehicle insurance expired",
+      "vehicle_fitness_expired": "Vehicle fitness certificate expired"
+    },
     "stopWarning": {
       "pickup_out_of_order": "Pickup time is earlier than the stop before",
       "drop_out_of_order": "Drop time is out of order"
@@ -13598,8 +13769,33 @@
       "replaceNow": "Current rides end the day before the new ones start.",
       "resultsMayWait": "If your school approves rides, these are requests: each student rides once someone else approves it."
     },
+    "copyRiders": {
+      "open": "Copy riders to next session",
+      "title": "Copy {route}'s riders",
+      "description": "Gives the riders of one session the same route and stops in the next. Check the list and leave out anyone whose ride should change.",
+      "from": "From session",
+      "to": "To session",
+      "chooseSessions": "Choose both sessions to see the riders.",
+      "loading": "Checking the riders",
+      "loadError": "The riders couldn't be checked.",
+      "riders": "Riders on the session's last day",
+      "stops": "Pickup: {pickup}. Drop: {drop}.",
+      "empty": "Nobody rode this route on that session's last day.",
+      "promoteFirst": "Not enrolled in the new session. If the student is staying, promote them first.",
+      "startsLate": "Rides are charged from this day. If the students have been riding already, choose an earlier day.",
+      "unreachable": "{count, plural, one {# more rider isn't listed, because you can't assign them.} other {# more riders aren't listed, because you can't assign them.}}",
+      "seats": "{count, plural, =0 {No seat is free} one {# seat is free} other {# seats are free}} in the new session. Seats are checked again when you copy.",
+      "overSeats": "You've chosen more riders than there are free seats ({count, number}). Leave some out, or some will be refused.",
+      "submit": "{count, plural, =0 {Copy riders} one {Copy # rider} other {Copy # riders}}"
+    },
+    "copyCheck": {
+      "ready": "Can be copied",
+      "already_assigned": "Already has a ride",
+      "refused": "Can't be copied"
+    },
     "bulkOutcome": {
       "assigned": "Assigned",
+      "already_assigned": "Already assigned",
       "refused": "Not assigned",
       "not_found": "Not found"
     },
@@ -13612,7 +13808,8 @@
       "current_ride_out_of_reach": "The current ride is on a route you can't change. Ask for it to be ended.",
       "replaced_too_early": "The new ride must start after the current one did.",
       "overlaps": "The new ride must start after the previous one ends.",
-      "route_full": "Every seat on the route is taken."
+      "route_full": "Every seat on the route is taken.",
+      "stop_removed": "The student's stop is no longer on the route. Assign them to another stop."
     },
     "settings": {
       "title": "Transport settings",
@@ -13800,6 +13997,10 @@
           "label": "Billed too much",
           "meaning": "More was invoiced than the rides come to. \"Billed too much\" has the difference."
         },
+        "no_fee_structure": {
+          "label": "No fee structure",
+          "meaning": "Some of the month is not billed, and no invoice run can bill it: no active fee structure covers the student's class and campus. If the month is already invoiced, use Bill now under Student charges for this row's month, or activate a fee structure and let a later month's run catch it up. Do not generate an invoiced month again under a new structure: its students would be charged their other fees twice."
+        },
         "needs_bill_now": {
           "label": "Needs Bill now",
           "meaning": "Some of the month is not billed, and no later invoice run will pick it up. This happens after the student leaves, after the session's last invoice run, when a later month is already invoiced, or when transport billing has no first month. Finance bills it with Bill now under Student charges, choosing this row's month."
@@ -13825,7 +14026,7 @@
       "noFeeMeaning": {
         "noPrice": "Neither its stop nor its route has a fee. The amounts leave that ride out and \"Billed too much\" is blank, so don't bill or refund by them until the fee is set.",
         "noFeeHead": "There is an amount to bill, but the transport settings name no fee head that can be used. Choose one there.",
-        "passedOver": "The ride has a price now, but had none when the month was invoiced, or transport billing had not started. Later months' runs don't go back for it. Run the same month's invoices again, or use Bill now for that month."
+        "passedOver": "The ride has a price now, but had none when the month was invoiced, or transport billing had not started. No invoice run goes back for it. Use Bill now under Student charges for that month."
       }
     },
     "myRoute": {

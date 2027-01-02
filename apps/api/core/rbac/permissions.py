@@ -290,18 +290,18 @@ FIRST_FACTOR_AMR = "pwd"
 OTP_AMR = "otp"
 
 
-class IsPlatformUser(permissions.BasePermission):
-    """A platform user, whatever factors the token carries: the MFA enrolment routes.
+class IsStaffOrPlatformUser(permissions.BasePermission):
+    """A school's staff or a platform user, whatever factors the token carries: MFA enrolment.
 
-    Listed after ``IsAuthenticated``. A tenant principal gets a 404, as on the console: TOTP
-    enrolment is platform-only in v1 (tenant MFA is deferred, docs/deferred-work.md).
+    Listed after ``IsAuthenticated``. A guardian or student gets a 404: two-factor sign-in is
+    not offered to them (ADR-0085).
     """
 
     def has_permission(self, request, view) -> bool:
         user = request.user
         if not (user and user.is_authenticated):
             return False
-        if not user.is_platform:
+        if is_restricted_principal(user):
             raise exceptions.NotFound()
         return True
 

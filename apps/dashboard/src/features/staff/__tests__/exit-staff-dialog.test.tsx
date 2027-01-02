@@ -1,12 +1,14 @@
 import { ApiError } from "@schoolhub/api-client";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { NextIntlClientProvider } from "next-intl";
 import { toast } from "sonner";
 
 import { Services } from "@/services";
 import type { StaffDirectoryRecord } from "@/services/modules/staff/staff-type";
 import { renderWithProviders, setMatchesMobile } from "@/test-utils";
 
+import urMessages from "../../../../messages/ur.json";
 import { ExitStaffDialog } from "../exit-staff-dialog";
 
 jest.mock("@/services", () => ({
@@ -156,6 +158,34 @@ describe("ExitStaffDialog", () => {
     // The raw id shows up in the failure list since no `staffNames` was supplied.
     expect(screen.getByText(/st-2/)).toBeInTheDocument();
     expect(mockToastWarning).toHaveBeenCalledWith("1 of 2 exited; 1 failed");
+    expect(mockToastSuccess).not.toHaveBeenCalled();
+    expect(onOpenChange).not.toHaveBeenCalledWith(false);
+  });
+
+  it("the school's last owner: stays open and says so in the reader's language", async () => {
+    mockExitStaff.mockRejectedValue(
+      new ApiError({
+        code: "last_school_owner",
+        message: "The API's English sentence",
+        status: 409,
+        url: "/staff/st-1:exit",
+      }),
+    );
+    const onOpenChange = jest.fn();
+    const user = userEvent.setup();
+
+    renderWithProviders(
+      <NextIntlClientProvider locale="ur" messages={urMessages}>
+        <ExitStaffDialog open staffIds={["st-1"]} onOpenChange={onOpenChange} />
+      </NextIntlClientProvider>,
+    );
+
+    await fillRequiredFields(user, "Resigned voluntarily");
+    await user.click(screen.getByRole("button", { name: /^exit staff member$/i }));
+
+    expect(await screen.findByRole("listitem")).toHaveTextContent(
+      urMessages.errors.last_school_owner,
+    );
     expect(mockToastSuccess).not.toHaveBeenCalled();
     expect(onOpenChange).not.toHaveBeenCalledWith(false);
   });

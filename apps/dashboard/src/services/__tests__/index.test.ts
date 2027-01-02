@@ -196,6 +196,9 @@ describe("Services", () => {
     expect(typeof Services.vouchers.downloadVoucher).toBe("function");
     expect(typeof Services.vouchers.issueVoucher).toBe("function");
     expect(typeof Services.vouchers.voidVoucher).toBe("function");
+    expect(typeof Services.vouchers.issueVoucherRun).toBe("function");
+    expect(typeof Services.vouchers.fetchVoucherRunPeriods).toBe("function");
+    expect(typeof Services.vouchers.fetchVoucherRunDownloadUrl).toBe("function");
     expect(typeof Services.expenseCategories.listExpenseCategories).toBe("function");
     expect(typeof Services.expenseCategories.deleteExpenseCategory).toBe("function");
     expect(typeof Services.ledgerEntries.listLedgerEntries).toBe("function");
@@ -370,6 +373,7 @@ describe("Services", () => {
     expect(typeof Services.staff.createStaff).toBe("function");
     expect(typeof Services.staff.updateStaff).toBe("function");
     expect(typeof Services.staff.exitStaff).toBe("function");
+    expect(typeof Services.staff.deleteStaff).toBe("function");
     expect(typeof Services.staff.fetchStaffById).toBe("function");
     expect(typeof Services.staff.triggerStaffExport).toBe("function");
     expect(typeof Services.staff.triggerStaffImport).toBe("function");
@@ -390,6 +394,7 @@ describe("Services", () => {
     expect(typeof Services.students.createStudent).toBe("function");
     expect(typeof Services.students.updateStudent).toBe("function");
     expect(typeof Services.students.withdrawStudent).toBe("function");
+    expect(typeof Services.students.deleteStudent).toBe("function");
     expect(typeof Services.students.enrollStudent).toBe("function");
     expect(typeof Services.students.changeStudentSection).toBe("function");
     expect(typeof Services.students.fetchStudentHistory).toBe("function");

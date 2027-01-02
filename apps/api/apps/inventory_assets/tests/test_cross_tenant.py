@@ -21,9 +21,11 @@ from apps.inventory_assets.models import (
     PurchaseReceipt,
     PurchaseReceiptItem,
     StockAudit,
+    StockItem,
 )
 from apps.inventory_assets.purchase_orders.services.receiving import UNKNOWN_LINE
 from apps.inventory_assets.settings.services import PO_APPROVE_KEY
+from apps.inventory_assets.stock_adjustments.services import NOBODY_CAN_APPROVE
 from apps.inventory_assets.tests.base import (
     APPROVER_ROLES_URL,
     ASSET_ASSIGNMENTS_URL,
@@ -446,6 +448,31 @@ class StockCrossTenantTests(StockTestCase):
             self.assertEqual(self.theirs.movements.count(), 1)
         self.assertEqual(self.theirs.current_quantity, 10)
 
+    def test_an_opening_cost_correction_answers_404(self) -> None:
+        for item, expected in ((self.theirs, 404), (self.mine, 200)):
+            url = f"{STOCK_ITEMS_URL}/{item.pk}:correct-opening-cost"
+            response = self.client.post(url, {"unit_cost": "5.00"}, format="json")
+            self.assertEqual(response.status_code, expected, response.content)
+        self.assert_theirs_unchanged()
+
+    def test_an_import_cannot_name_the_other_schools_records(self) -> None:
+        asset_category(self.tenant, name="Ours")
+        asset_category(self.other, name="Theirs")
+        campus(self.other, code="FAR")
+        here = self.campus.code
+        rows = [f"Good,box,Ours,{here}", f"Bad,box,Theirs,{here}", "Bad,box,Ours,FAR"]
+        content = "\n".join(["name,unit,category,campus_code", *rows]).encode()
+        body = {"file": SimpleUploadedFile("stock.csv", content)}
+
+        job = self.run_job(f"{STOCK_ITEMS_URL}:import", body)
+
+        refused = [(error["row"], error["field"]) for error in job.result["errors"]]
+        self.assertEqual(refused, [("3", "category"), ("4", "campus_code")])
+        for school, count in ((self.tenant, 1), (self.other, 0)):
+            with tenant_context(school.id):
+                created = StockItem.objects.filter(name__in=["Good", "Bad"])
+                self.assertEqual(created.count(), count)
+
     def test_the_ledger_holds_only_this_schools_movements(self) -> None:
         for params in ({}, {"stock_item_id": str(self.theirs.pk)}):
             with self.subTest(params):
@@ -479,6 +506,10 @@ class StockCrossTenantTests(StockTestCase):
     def test_an_adjustment_cannot_name_the_other_schools_item(self) -> None:
         refused = self.request_adjustment(self.theirs, -1)
         self.assert_says(refused, stock_item_id="Choose an existing stock item.")
+        self.allow("inventory.stock-adjustment.approve", user=UserFactory(tenant=self.other))
+        of_ours = self.request_adjustment(self.mine, -1)
+        self.assert_says(of_ours, decided_by=NOBODY_CAN_APPROVE)
+        self.adjustment_approver()
         accepted = self.request_adjustment(self.mine, -1)
         self.assertEqual(accepted.status_code, 201, accepted.content)
         with tenant_context(self.other.id):
@@ -549,6 +580,7 @@ class StockCrossTenantTests(StockTestCase):
         self.assertEqual(accepted.status_code, 201, accepted.content)
 
     def test_the_other_schools_audits_are_not_found(self) -> None:
+        self.adjustment_approver()
         theirs = stock_audit(self.other, lines=[(self.theirs, 8)])
         counted = stock_audit(self.tenant, lines=[(self.mine, 8)])
         canceled = stock_audit(self.tenant)

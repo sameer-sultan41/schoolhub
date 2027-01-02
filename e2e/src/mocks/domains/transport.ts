@@ -239,7 +239,10 @@ function routeRoutes(store: TransportStore): MockModule {
       const field = changes("attendant_id") ? "attendant_id" : "driver_id";
       return refusal(field, TRANSPORT_MESSAGES.samePerson);
     }
-    Object.assign(route, next, { uncovered_reasons: store.uncoveredReasons(next) });
+    Object.assign(route, next, {
+      uncovered_reasons: store.uncoveredReasons(next),
+      warnings: store.routeWarnings(next),
+    });
     return ok(route);
   }
 

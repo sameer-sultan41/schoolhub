@@ -206,6 +206,16 @@ class CrossTenantAccessTests(APITestCase):
         )
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
 
+    def test_resetting_another_tenants_second_factor_is_404(self) -> None:
+        foreign_user = self._link_account(self.foreign)
+        User.objects.filter(pk=foreign_user.pk).update(mfa_enabled=True)
+
+        response = self.client.post(f"/api/v1/staff/{self.foreign['staff'].pk}:reset-mfa")
+
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+        foreign_user.refresh_from_db()
+        self.assertTrue(foreign_user.mfa_enabled)
+
     @staticmethod
     def _link_account(structure: dict) -> User:
         staff, user = structure["staff"], structure["_user"]

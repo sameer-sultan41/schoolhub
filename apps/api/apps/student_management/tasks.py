@@ -70,7 +70,7 @@ def export_students_task(self, *, tenant_id: str, job_id: str, actor_id: str) ->
 
 @shared_task(base=TenantAwareTask, bind=True)
 def generate_id_cards_task(self, *, tenant_id: str, job_id: str, actor_id: str) -> None:
-    from apps.student_management.services import render_id_cards_pdf
+    from apps.student_management.id_cards.rendering import render_id_cards_pdf
     from core.files.services import create_ready_file
 
     with tenant_atomic(uuid.UUID(tenant_id)):
@@ -78,18 +78,23 @@ def generate_id_cards_task(self, *, tenant_id: str, job_id: str, actor_id: str) 
     mark_running(job=job)
     try:
         student_ids = [uuid.UUID(value) for value in job.payload["student_ids"]]
-        pdf_bytes, rendered_count = render_id_cards_pdf(
-            student_ids=student_ids, tenant_id=uuid.UUID(tenant_id)
-        )
+        batch = render_id_cards_pdf(student_ids=student_ids, tenant_id=uuid.UUID(tenant_id))
         file = create_ready_file(
             tenant_id=uuid.UUID(tenant_id),
             purpose=uploads.ID_CARD_BATCH.key,
             original_name="id-cards.pdf",
             mime_type="application/pdf",
-            data=pdf_bytes,
+            data=batch.pdf,
             actor_id=uuid.UUID(actor_id),
         )
-        mark_succeeded(job=job, result={"result_file_id": str(file.pk), "count": rendered_count})
+        mark_succeeded(
+            job=job,
+            result={
+                "result_file_id": str(file.pk),
+                "count": batch.count,
+                "unreadable_photos": batch.unreadable_photos,
+            },
+        )
     except Exception as exc:  # noqa: BLE001
         # See export_students_task's matching comment above.
         mark_failed(job=job, error=str(exc))

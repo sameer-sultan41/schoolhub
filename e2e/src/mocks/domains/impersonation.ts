@@ -1,5 +1,5 @@
 import type { ApiSchemas } from "@schoolhub/api-client";
-import type { AuthenticatedUser } from "@schoolhub/types";
+import { toApiUser, type MockUser } from "@/data/factories";
 import { dashboardTenantOrigin } from "@/env";
 import { fail, noContent, ok } from "../envelope";
 import type { MockModule } from "../router";
@@ -38,9 +38,9 @@ export function grantStarted(slug: string): ApiSchemas["ImpersonationGrantStarte
 
 export interface ImpersonationModuleOptions {
   /** Who `/auth/me` is for a normal session: the operator signed in on the console. */
-  operator: AuthenticatedUser;
+  operator: MockUser;
   /** Who the impersonated session is (`/auth/me` under the exchange's token). */
-  target: AuthenticatedUser;
+  target: MockUser;
   operatorName: string;
 }
 
@@ -89,13 +89,13 @@ export function impersonationModule(options: ImpersonationModuleOptions): MockMo
 
     api.get("/auth/me", (request) => {
       if (request.headers["authorization"] !== `Bearer ${IMPERSONATION_TOKEN}`) {
-        return ok(options.operator);
+        return ok(toApiUser(options.operator));
       }
       if (ended) {
         return fail(401, "This support session has ended.", { code: "impersonation_ended" });
       }
       return ok({
-        ...options.target,
+        ...toApiUser(options.target),
         impersonation: { by_name: options.operatorName, expires_at: expiresAt },
       });
     });

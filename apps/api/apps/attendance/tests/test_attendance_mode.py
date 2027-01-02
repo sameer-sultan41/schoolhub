@@ -34,6 +34,7 @@ from apps.attendance.tests.factories import (
     configure_academic,
     disable_feature,
     enable_feature,
+    give_guardian_account,
     grant,
 )
 from apps.timetable.models import SlotStatus, SubstitutionStatus
@@ -772,6 +773,10 @@ class PeriodLatenessTests(PeriodModeTestCase):
 
 
 class PeriodAlertTests(PeriodModeTestCase):
+    def setUp(self) -> None:
+        super().setUp()
+        give_guardian_account(self.tenant, self.students[0])
+
     def mark_one(self, period, status_value, **extra) -> list[StudentAttendance]:
         entry = {"student_id": self.students[0].pk, "status": status_value, **extra}
         return self.mark(period, [entry])["alerts"]

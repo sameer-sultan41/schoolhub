@@ -220,6 +220,8 @@ class Route(TenantOwnedModel):
     status = models.CharField(
         max_length=10, choices=RouteStatus.choices, default=RouteStatus.ACTIVE
     )
+    # When riders' families are told of the latest change (ADR-0077); null: nothing to tell.
+    families_notice_due_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         db_table = "routes"

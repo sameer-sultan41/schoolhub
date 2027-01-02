@@ -12,6 +12,10 @@ export type {
   BulkAssignOutcome,
   BulkAssignRefusal,
   BulkAssignResult,
+  CopyRiderCheck,
+  CopyRidersInput,
+  CopyRidersPreview,
+  CopyRidersQuery,
   RideState,
 } from "./modules/transport/assignments";
 export type { PortalRide } from "./modules/parent-portal";
@@ -63,6 +67,7 @@ export type {
   RouteDelayReason,
   RouteManifest,
   RouteUpdateInput,
+  RouteWarning,
   TripShift,
 } from "./modules/transport/routes";
 export type {

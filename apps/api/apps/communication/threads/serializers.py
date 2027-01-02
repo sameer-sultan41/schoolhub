@@ -2,9 +2,16 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from rest_framework import serializers
 
 from apps.communication.models import Message, MessageThread, ThreadType
+from core.api.serializers import UserNamesListSerializer, UserNamesModelSerializer
+
+if TYPE_CHECKING:
+    import uuid
+    from collections.abc import Iterable
 
 # A message is a conversational reply, not a document (attach a file for that); the
 # cap keeps one request from storing, notifying and paging an unbounded body.
@@ -71,10 +78,11 @@ class MessageThreadCreateSerializer(serializers.Serializer):
     )
 
 
-class MessageSerializer(serializers.ModelSerializer):
+class MessageSerializer(UserNamesModelSerializer):
     """One message in a thread, as its participants read it."""
 
     thread_id = serializers.UUIDField(read_only=True)
+    sender_name = serializers.SerializerMethodField()
     # Typed explicitly, for the same reason as `participant_user_ids` above.
     attachments = serializers.ListField(
         child=serializers.UUIDField(), read_only=True, allow_null=True
@@ -88,10 +96,12 @@ class MessageSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Message
+        list_serializer_class = UserNamesListSerializer
         fields = [
             "id",
             "thread_id",
             "sender_id",
+            "sender_name",
             "body",
             "attachments",
             "is_internal_note",
@@ -99,6 +109,13 @@ class MessageSerializer(serializers.ModelSerializer):
             "sent_at",
         ]
         read_only_fields = fields
+
+    def user_ids(self, instance: Message) -> Iterable[uuid.UUID | None]:
+        return (instance.sender_id,)
+
+    def get_sender_name(self, message: Message) -> str | None:
+        """First and last name; null for a sender without one, never their email or phone."""
+        return self.user_name(message.sender_id)
 
 
 class MessageCreateSerializer(serializers.Serializer):

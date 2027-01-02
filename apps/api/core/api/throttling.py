@@ -44,17 +44,27 @@ class UserRateThrottle(SimpleRateThrottle):
 class AuthEndpointThrottle(SimpleRateThrottle):
     """Strict bucket for credential endpoints (login, refresh, password reset).
 
-    Keyed on IP so credential stuffing across many accounts is caught. The only per-account
-    limit is on the second factor (``core.rbac.mfa``: ``MFA_MAX_FAILED_ATTEMPTS`` consecutive
-    wrong codes lock it); password attempts have no per-account lockout yet. `client_ip`,
-    not `get_ident`: calls the dashboard relays carry the browser's signed IP, not the dashboard
-    task's own.
+    Keyed on IP so credential stuffing across many accounts is caught. The per-account limits are
+    apart: ``core.rbac.password_lockout`` at sign-in, ``PasswordCheckThrottle`` for a signed-in
+    person's current password, ``core.rbac.mfa`` for the second factor. `client_ip`, not
+    `get_ident`: calls the dashboard relays carry the browser's signed IP, not the dashboard task's
+    own.
     """
 
     scope = "auth"
 
     def get_cache_key(self, request, view):
         return self.cache_format % {"scope": self.scope, "ident": client_ip(request) or "unknown"}
+
+
+class PasswordCheckThrottle(UserRateThrottle):
+    """Per-user bucket for endpoints that ask a signed-in person for their current password.
+
+    Beside ``AuthEndpointThrottle``, so a stolen token cannot guess it from many addresses. Apart
+    from the sign-in lockout: a stranger's guesses must not stop the holder changing it (ADR-0084).
+    """
+
+    scope = "password_check"
 
 
 class PublicFormThrottle(SimpleRateThrottle):

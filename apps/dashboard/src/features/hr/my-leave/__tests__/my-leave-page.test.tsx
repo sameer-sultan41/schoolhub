@@ -3,7 +3,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { PermissionKey } from "@schoolhub/types";
 
-import { Services } from "@/services";
+import { Services, type SchoolSettingsRecord } from "@/services";
 import {
   DECIDED_LEAVE_ID,
   leaveBalance,
@@ -14,6 +14,7 @@ import {
   staffStep,
 } from "@/test-fixtures/hr-leave";
 import { lastArg, mocked } from "@/test-fixtures/list-screen";
+import { atTwoInTheMorningInKarachi, SCHOOL_TODAY } from "@/test-fixtures/school-clock";
 import { USER_LOADED, UserLoaded } from "@/test-fixtures/user-loaded";
 import { queryKeys } from "@/lib/query-client";
 import {
@@ -84,6 +85,10 @@ async function renderPage() {
 const cancelName = (type: string, from: string) => `Cancel the ${type} request from ${from}`;
 
 describe("MyLeavePage", () => {
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
   beforeEach(() => {
     jest.clearAllMocks();
     setUrl("/hr/my-leave");
@@ -159,6 +164,41 @@ describe("MyLeavePage", () => {
     expect(
       screen.queryByRole("button", { name: cancelName("Study leave", "March 10th, 2099") }),
     ).not.toBeInTheDocument();
+  });
+
+  it("hides cancel on leave starting on the school's today, though UTC calls it tomorrow", async () => {
+    atTwoInTheMorningInKarachi();
+    asUser([...STAFF_KEYS, "school.settings.view"]);
+    fetchPage.mockResolvedValue(
+      staffLeavePage([upcoming, { ...started, start_date: SCHOOL_TODAY, end_date: SCHOOL_TODAY }]),
+    );
+    await renderPage();
+
+    await screen.findByRole("button", { name: cancelName("Annual leave", "March 10th, 2099") });
+    await waitFor(() => {
+      expect(
+        screen.queryByRole("button", { name: cancelName("Sick leave", "December 21st, 2026") }),
+      ).not.toBeInTheDocument();
+    });
+    expect(screen.getByRole("row", { name: /^Sick leave/ })).toBeInTheDocument();
+  });
+
+  it("offers no cancel until the school's date is known", async () => {
+    let answer: (settings: SchoolSettingsRecord) => void = () => undefined;
+    mocked(Services.schoolSettings.fetchSchoolSettings).mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    asUser([...STAFF_KEYS, "school.settings.view"]);
+    await renderPage();
+
+    await screen.findByRole("row", { name: /^Annual leave/ });
+    const cancel = cancelName("Annual leave", "March 10th, 2099");
+    expect(screen.queryByRole("button", { name: cancel })).not.toBeInTheDocument();
+
+    answer({ timezone: "Asia/Karachi" } as SchoolSettingsRecord);
+    expect(await screen.findByRole("button", { name: cancel })).toBeInTheDocument();
   });
 
   it("cancels once confirmed, refreshes the requests and balances, and closes", async () => {

@@ -14,6 +14,10 @@ example [`academics.md`](../03-modules/academics.md) §20). Three apps remain fl
 (`attendance`, `examinations`, `fees_finance`). `student_management` is half-migrated: its
 packages exist but the root `views.py` (918 lines) still wires the old code.
 
+**Update, 2026-12-28:** the unused `student_management` packages were deleted (`fix/graduate-status`).
+The app is flat again, apart from `portal_accounts/`, `student_imports/` and
+`guardians/services.py`. Splitting it is still a backlog item, and the decision below is unchanged.
+
 ## Decision
 
 A new app, or a resource added to an existing app, uses this layout:

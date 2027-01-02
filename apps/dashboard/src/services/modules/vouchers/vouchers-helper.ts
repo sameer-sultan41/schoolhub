@@ -9,12 +9,15 @@ import {
 } from "./vouchers-constant";
 import type {
   IssueVoucherInput,
+  IssueVoucherRunInput,
   VoucherProvider,
   VoucherRecord,
+  VoucherRunResult,
+  VoucherRunSkip,
   VoucherStatus,
   VouchersQuery,
 } from "./vouchers-type";
-import type { IssueVoucherFormValues } from "./vouchers.schema";
+import type { IssueVoucherFormValues, IssueVoucherRunFormValues } from "./vouchers.schema";
 
 /** The list's query string: only the filters given are sent. */
 export function toVouchersQueryParams(query: VouchersQuery): QueryParams {
@@ -38,6 +41,40 @@ export function toIssueVoucherBody(input: IssueVoucherInput): Record<string, unk
 export function buildIssueVoucherInput(values: IssueVoucherFormValues): IssueVoucherInput {
   const days = values.validity_days.trim();
   return { provider: values.provider, validityDays: days ? Number(days) : null };
+}
+
+/** `:issue-run`'s body: the class and section only when picked. */
+export function toIssueVoucherRunBody(input: IssueVoucherRunInput): Record<string, unknown> {
+  return {
+    ...toIssueVoucherBody(input),
+    academic_session_id: input.academicSessionId,
+    period_label: input.periodLabel,
+    ...(input.classId ? { class_id: input.classId } : {}),
+    ...(input.sectionId ? { section_id: input.sectionId } : {}),
+  };
+}
+
+export function buildIssueVoucherRunInput(values: IssueVoucherRunFormValues): IssueVoucherRunInput {
+  return {
+    ...buildIssueVoucherInput(values),
+    academicSessionId: values.academic_session_id,
+    periodLabel: values.period_label,
+    classId: values.class_id || null,
+    sectionId: values.section_id || null,
+  };
+}
+
+/** A run job's `result`, or null when the job recorded none (it stopped before any invoice). */
+export function voucherRunResult(result: Record<string, unknown> | null): VoucherRunResult | null {
+  if (result === null) return null;
+  const count = (key: string) => (typeof result[key] === "number" ? result[key] : 0);
+  const skips = result["skipped_invoices"];
+  return {
+    issued: count("issued"),
+    reprinted: count("reprinted"),
+    skipped: count("skipped"),
+    skippedInvoices: Array.isArray(skips) ? (skips as VoucherRunSkip[]) : [],
+  };
 }
 
 /** A status filter's URL value as the API's: `undefined` for "all" or a value that is not a status. */

@@ -59,7 +59,10 @@ class StockAdjustmentViewSet(
         responses={
             201: StockAdjustmentSerializer,
             422: OpenApiResponse(
-                description="No such item, a change of zero, or a write-off that adds stock."
+                description=(
+                    "No such item, a change of zero, a write-off that adds stock, or nobody else "
+                    "who can approve it."
+                )
             ),
         },
     )

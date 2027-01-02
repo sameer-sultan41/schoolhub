@@ -1,8 +1,7 @@
 "use client";
 
-import { useMemo } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { useLocale, useTranslations } from "next-intl";
+import { useState } from "react";
+import { useTranslations } from "next-intl";
 import { useWatch, type UseFieldArrayReturn, type UseFormReturn } from "react-hook-form";
 import { Button } from "@schoolhub/ui";
 import { Plus } from "lucide-react";
@@ -10,16 +9,13 @@ import { Plus } from "lucide-react";
 import { useAssetLookups } from "@/features/inventory/assets/use-asset-lookups";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { hasPermission } from "@/lib/permissions";
-import { queryKeys } from "@/lib/query-client";
-import { Services, type PurchaseOrderItemType, type PurchaseOrderLineRecord } from "@/services";
+import type { PurchaseOrderItemType, PurchaseOrderLineRecord } from "@/services";
 import { PURCHASE_ORDER_LINES_MAX } from "@/services/modules/inventory/purchase-orders/purchase-orders-constant";
 import {
   emptyOrderLine,
   orderTotals,
 } from "@/services/modules/inventory/purchase-orders/purchase-orders-helper";
 import type { PurchaseOrderFormValues } from "@/services/modules/inventory/purchase-orders/purchase-orders.schema";
-import { ORDERABLE_STOCK_RESOURCE } from "@/services/modules/inventory/stock-items/stock-items-constant";
-import { INVENTORY_QUERY_MODULE } from "@/services/shared/inventory";
 import { OrderLineRow } from "./order-line-row";
 import { OrderTotals } from "./order-totals";
 
@@ -28,7 +24,7 @@ export interface OrderLinesFieldProps {
   /** The `lines` field array; the form owns it, since changing the campus empties part of it. */
   lines: UseFieldArrayReturn<PurchaseOrderFormValues, "lines">;
   campusId: string;
-  /** The draft's saved lines: they name an item the lookups no longer offer. */
+  /** The draft's saved lines: they name what was chosen before the form was opened. */
   storedLines: readonly PurchaseOrderLineRecord[];
 }
 
@@ -36,27 +32,24 @@ export interface OrderLinesFieldProps {
  * reader only: the server works out its own. */
 export function OrderLinesField({ form, lines, campusId, storedLines }: OrderLinesFieldProps) {
   const t = useTranslations("inventory.purchaseOrders.lines");
-  const locale = useLocale();
+  const tAssets = useTranslations("inventory.assets");
   const { data: user } = useCurrentUser();
   const { categories } = useAssetLookups();
   const [rows, taxAmount] = useWatch({ control: form.control, name: ["lines", "tax_amount"] });
 
   const canReadStock = hasPermission(user, "inventory.stock-item.view");
-  const stock = useQuery({
-    queryKey: queryKeys.list(INVENTORY_QUERY_MODULE, ORDERABLE_STOCK_RESOURCE, { campusId }),
-    queryFn: () => Services.stockItems.fetchOrderableStockItems(campusId),
-    enabled: canReadStock && campusId !== "",
-  });
-  const stockOptions = useMemo(
-    () =>
-      (stock.data?.items ?? []).map((item) => ({
-        id: item.id,
-        name: t("stockOption", { name: item.name, unit: item.unit }),
-      })),
-    [stock.data, t],
-  );
+  /** By item id: the form keeps the id alone, and a later search no longer lists the item. */
+  const [pickedNames, setPickedNames] = useState<Readonly<Record<string, string>>>({});
 
-  const chosenIds = new Set(rows.map((row) => row.stock_item_id));
+  function stockNameOf(itemId: string): string | null {
+    if (itemId === "") return null;
+    const saved = storedLines.find((line) => line.stock_item_id === itemId);
+    const savedName = saved?.unit
+      ? t("stockOption", { name: saved.stock_item_name ?? "", unit: saved.unit })
+      : saved?.stock_item_name;
+    return pickedNames[itemId] ?? savedName ?? tAssets("unavailable");
+  }
+
   const isFull = lines.fields.length >= PURCHASE_ORDER_LINES_MAX;
   const add = (itemType: PurchaseOrderItemType) => () => {
     lines.append(emptyOrderLine(itemType));
@@ -65,9 +58,6 @@ export function OrderLinesField({ form, lines, campusId, storedLines }: OrderLin
   let stockHint: string | null = null;
   if (user && !canReadStock) stockHint = t("stockNoAccess");
   else if (campusId === "") stockHint = t("chooseCampusFirst");
-  else if (stock.data?.isTruncated) {
-    stockHint = t("stockTruncated", { count: stock.data.items.length.toLocaleString(locale) });
-  }
 
   return (
     <div className="space-y-3">
@@ -89,20 +79,20 @@ export function OrderLinesField({ form, lines, campusId, storedLines }: OrderLin
                 form={form}
                 index={index}
                 row={row}
-                stock={{
-                  canRead: canReadStock,
-                  query: stock,
-                  // Each item once per order: another line's choice is not offered here.
-                  options: stockOptions.filter(
-                    (option) => option.id === row.stock_item_id || !chosenIds.has(option.id),
-                  ),
+                campusId={campusId}
+                canReadStock={user ? canReadStock : undefined}
+                stockName={stockNameOf(row.stock_item_id)}
+                otherItemIds={rows
+                  .filter((_other, position) => position !== index)
+                  .map((other) => other.stock_item_id)}
+                onPickStock={(item) => {
+                  const name = t("stockOption", { name: item.name, unit: item.unit });
+                  setPickedNames((names) => ({ ...names, [item.id]: name }));
                 }}
                 categories={categories}
                 stored={storedLines.find(
                   (line) =>
-                    line.item_type === row.item_type &&
-                    (line.stock_item_id ?? line.asset_category_id) ===
-                      (row.stock_item_id || row.asset_category_id),
+                    line.item_type === "asset" && line.asset_category_id === row.asset_category_id,
                 )}
                 onRemove={() => {
                   lines.remove(index);

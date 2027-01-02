@@ -8,6 +8,8 @@ export const STOCK_PURCHASES_RESOURCE = "stock-purchases";
 export const STOCK_TRANSFER_TARGETS_RESOURCE = "stock-transfer-targets";
 /** The active items of a campus, as a purchase order line's picker reads them. */
 export const ORDERABLE_STOCK_RESOURCE = "orderable-stock-items";
+/** The stock items one search of that picker shows. */
+export const ORDERABLE_STOCK_PAGE_SIZE = 20;
 
 /** Every status, keyed so the compiler checks the set against the generated enum. */
 const STOCK_ITEM_STATUS_SET: Record<StockItemStatus, true> = { active: true, inactive: true };
@@ -68,6 +70,21 @@ export const STOCK_ITEM_CREATE_ERROR_FIELDS = [
   "opening_quantity",
   "opening_unit_cost",
 ] as const;
+
+/** What a refused opening cost correction may name. */
+export const OPENING_COST_ERROR_FIELDS = ["unit_cost"] as const;
+
+/** `stock_items/import_stock_items.py`'s columns. */
+export const STOCK_IMPORT_REQUIRED_COLUMNS = ["name", "unit", "campus_code"] as const;
+export const STOCK_IMPORT_OPTIONAL_COLUMNS = [
+  "sku",
+  "category",
+  "storage_location",
+  "reorder_level",
+  "opening_quantity",
+  "opening_unit_cost",
+] as const;
+export const STOCK_IMPORT_JOB_STORAGE_PREFIX = "schoolhub:stock-import-job:";
 
 /** The "none" option of the category picker: a `SelectItem` can't carry `""`. */
 export const NO_STOCK_CATEGORY_OPTION = "none";
