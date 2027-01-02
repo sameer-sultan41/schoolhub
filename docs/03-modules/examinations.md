@@ -49,7 +49,7 @@ Permissions follow the RBAC model in [`auth-and-rbac.md`](../02-architecture/aut
 | `exams.question.approve` | Approve AI-generated questions into a bank | `teacher` (assigned subject), `vice_principal` |
 | `exams.result.export` | Export result data | `exam_staff`, `principal`, `school_admin` |
 | `exams.grading-scale.view` | Read grading scales and bands (needed to render any grade) | all staff |
-| `exams.schedule.view` | View exam schedules | all staff, `student`, `guardian` |
+| `exams.schedule.view` | View exam schedules (`student` and `guardian`: own, and only once the schedule is published) | all staff, `student`, `guardian` |
 | `exams.admit-card.view` | View issued admit cards | `exam_staff`, leadership, `student`, `guardian` |
 | `exams.result.create` | Run result processing (not approval) | `exam_staff`, `school_admin` |
 | `exams.question-bank.view` | Read question banks and questions | `teacher`, `exam_staff`, leadership |
