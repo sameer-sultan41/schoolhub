@@ -34,15 +34,14 @@ from apps.inventory_assets.models import (
 from apps.inventory_assets.notices import log_failed_notice
 from apps.inventory_assets.references import assert_campus_usable, assert_category_usable
 from apps.inventory_assets.stock_adjustments.services import (
-    DECIDE_KEY,
     CountedDifference,
+    other_approvers,
     request_audit_adjustments,
 )
 from apps.inventory_assets.stock_movements.services import LISTED_TWICE, UNKNOWN_ITEM, lock_items
 from core.api.exceptions import DomainRuleViolation
 from core.money import quantize_money
 from core.notifications.services import Recipient, notify
-from core.rbac.permissions import holders_reaching_campus
 
 logger = logging.getLogger(__name__)
 
@@ -195,7 +194,8 @@ def enter_counts(
 def close_audit(audit: StockAudit, *, actor_id: uuid.UUID) -> int:
     """Close a locked audit and request its differences; how many adjustments that made.
 
-    No balance changes here: another user approves each adjustment.
+    No balance changes here: another user approves each adjustment. Refused when there are
+    differences and nobody else can approve them; the audit then stays open.
     """
     _assert_counting(audit)
     counted = list(audit.items.filter(counted_quantity__isnull=False).select_related("stock_item"))
@@ -212,10 +212,15 @@ def close_audit(audit: StockAudit, *, actor_id: uuid.UUID) -> int:
     ]
     # A unit edit must see the count, or the adjustment that replaces it.
     lock_items(*(difference.stock_item.pk for difference in differences))
+    approvers: list[uuid.UUID] = []
+    if differences:
+        approvers = other_approvers(
+            tenant_id=audit.tenant_id, campus_id=audit.campus_id, requested_by=actor_id
+        )
     _finish(audit, StockAuditStatus.CLOSED, actor_id=actor_id)
     requested = request_audit_adjustments(audit, differences, requested_by=actor_id)
     if requested:
-        _notify_approvers(audit, requested, closer_id=actor_id)
+        _notify_approvers(audit, requested, approvers=approvers)
     return requested
 
 
@@ -280,19 +285,15 @@ def _finish(audit: StockAudit, status: str, *, actor_id: uuid.UUID) -> StockAudi
     return audit
 
 
-def _notify_approvers(audit: StockAudit, adjustment_count: int, *, closer_id: uuid.UUID) -> None:
+def _notify_approvers(
+    audit: StockAudit, adjustment_count: int, *, approvers: list[uuid.UUID]
+) -> None:
     """One notice for all differences. A failure is logged and does not undo the close."""
     with log_failed_notice(logger, notifications.STOCK_AUDIT_CLOSED, audit.pk):
-        approvers = holders_reaching_campus(
-            DECIDE_KEY, tenant_id=audit.tenant_id, campus_id=audit.campus_id
-        )
-        user_ids = [pk for pk in approvers if pk != closer_id]
-        if not user_ids:
-            return
         notify(
             notifications.STOCK_AUDIT_CLOSED,
             tenant_id=audit.tenant_id,
-            recipients=[Recipient(user_id=pk) for pk in user_ids],
+            recipients=[Recipient(user_id=pk) for pk in approvers],
             context={
                 "audit.adjustment_count": adjustment_count,
                 "campus.name": audit.campus.name,

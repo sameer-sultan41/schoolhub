@@ -100,7 +100,12 @@ class StockAuditViewSet(
         request=None,
         responses={
             200: StockAuditSerializer,
-            422: OpenApiResponse(description="The audit is not open, or nothing was counted."),
+            422: OpenApiResponse(
+                description=(
+                    "The audit is not open, nothing was counted, or there are differences and "
+                    "nobody else who can approve them."
+                )
+            ),
         },
     )
     def close(self, request: Request, pk: str | None = None) -> Response:

@@ -1,3 +1,5 @@
+import { LOCALE_COOKIE_NAME } from "@/constants";
+import { env } from "@/env";
 import { authModule, dashboardHomeModule } from "@/mocks";
 import { expect, test } from "@/fixtures";
 
@@ -7,6 +9,26 @@ const CREDENTIALS = {
 };
 
 test.describe("sign in", () => {
+  test("carries the platform's own name as its logo", async ({ mockApi, loginPage }) => {
+    mockApi.use(authModule({ credentials: CREDENTIALS, signedOut: true }));
+    await loginPage.goto();
+
+    await expect(loginPage.logo).toBeVisible();
+    // Text, not an image's alt: the template's logo was a picture.
+    await expect(loginPage.logo).toHaveText("SchoolHub");
+  });
+
+  test("keeps the logo's name in Latin letters in Urdu", async ({ page, mockApi, loginPage }) => {
+    await page
+      .context()
+      .addCookies([{ name: LOCALE_COOKIE_NAME, value: "ur", url: env.DASHBOARD_URL }]);
+    mockApi.use(authModule({ credentials: CREDENTIALS, signedOut: true }));
+    await loginPage.goto();
+
+    await expect(page.locator("html")).toHaveAttribute("lang", "ur");
+    await expect(loginPage.logo).toHaveText("SchoolHub");
+  });
+
   test("sends an anonymous visitor to /login and remembers where they were going", async ({
     page,
     loginPage,

@@ -29,6 +29,9 @@ export interface StockItemPickerProps<TItem extends { id: string; name: string }
   closeOnPick: boolean;
   /** What is chosen, above the button. */
   children?: ReactNode;
+  /** For the button: the ids of what is chosen and of the field's error. */
+  "aria-describedby"?: string;
+  "aria-invalid"?: boolean;
 }
 
 /** Stock items by name, searched as the viewer types. The caller says which list they come from. */
@@ -44,6 +47,8 @@ export function StockItemPicker<TItem extends { id: string; name: string }>({
   onPick,
   closeOnPick,
   children,
+  "aria-describedby": ariaDescribedBy,
+  "aria-invalid": ariaInvalid,
 }: StockItemPickerProps<TItem>) {
   const tForm = useTranslations("inventory.form");
   const tErrors = useTranslations("errors");
@@ -77,6 +82,8 @@ export function StockItemPicker<TItem extends { id: string; name: string }>({
       closeOnPick={closeOnPick}
       note={hasMore ? tForm("moreMatches") : undefined}
       emptyLabel={isAllPicked ? tForm("allPicked") : undefined}
+      aria-describedby={ariaDescribedBy}
+      aria-invalid={ariaInvalid}
     >
       {children}
     </PickerPopover>

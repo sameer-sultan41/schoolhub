@@ -38,6 +38,11 @@ VIEW_KEY = "inventory.stock-adjustment.view"
 REQUEST_KEY = "inventory.stock-movement.adjust"
 DECIDE_KEY = "inventory.stock-adjustment.approve"
 
+NOBODY_CAN_APPROVE = (
+    "Nobody else can approve a stock adjustment on this campus. Have an administrator name an "
+    "approver."
+)
+
 
 @transaction.atomic
 def request_adjustment(
@@ -51,6 +56,7 @@ def request_adjustment(
 ) -> StockAdjustment:
     """Record a pending change of an item's balance and tell who may approve it.
 
+    Refused when only the requester could approve it: it would wait for ever.
     It reserves no stock and does not check the balance; the approval does. The caller checks
     that the user may reach the item, and audits the returned row.
     """
@@ -60,12 +66,26 @@ def request_adjustment(
     item = items.filter(tenant_id=tenant_id, pk=item_id).first()
     if item is None:
         raise DomainRuleViolation({"stock_item_id": UNKNOWN_ITEM})
+    approvers = other_approvers(
+        tenant_id=tenant_id, campus_id=item.campus_id, requested_by=requested_by
+    )
     adjustment = _pending(
         item, kind=kind, quantity_delta=quantity_delta, reason=reason, requested_by=requested_by
     )
     adjustment.save(force_insert=True)
-    _notify(notifications.ADJUSTMENT_REQUEST, adjustment)
+    _notify(notifications.ADJUSTMENT_REQUEST, adjustment, user_ids=approvers)
     return adjustment
+
+
+def other_approvers(
+    *, tenant_id: uuid.UUID, campus_id: uuid.UUID, requested_by: uuid.UUID
+) -> list[uuid.UUID]:
+    """Who may decide what ``requested_by`` asks for on this campus; refused when nobody may."""
+    holders = holders_reaching_campus(DECIDE_KEY, tenant_id=tenant_id, campus_id=campus_id)
+    approvers = [user_id for user_id in holders if user_id != requested_by]
+    if not approvers:
+        raise DomainRuleViolation({"decided_by": NOBODY_CAN_APPROVE})
+    return approvers
 
 
 class CountedDifference(NamedTuple):
@@ -80,7 +100,8 @@ def request_audit_adjustments(
 ) -> int:
     """Record one pending adjustment per difference in one insert; the number recorded.
 
-    The caller locks the items. It sends no notice: closing an audit sends one for all of them.
+    The caller locks the items and checks that somebody else can approve. It sends no notice:
+    closing an audit sends one for all of them.
     """
     kind = StockAdjustmentKind.ADJUSTMENT
     rows = []
@@ -194,25 +215,14 @@ def _decide(adjustment: StockAdjustment, status: str, *, actor_id: uuid.UUID) ->
             "updated_at",
         ]
     )
-    _notify(notifications.ADJUSTMENT_DECISION, adjustment)
+    _notify(notifications.ADJUSTMENT_DECISION, adjustment, user_ids=[adjustment.requested_by])
     return adjustment
 
 
-def _notify(event: str, adjustment: StockAdjustment) -> None:
-    """Tell the other approvers of a request, or the requester of a decision.
-
-    A failed notice never undoes the change.
-    """
+def _notify(event: str, adjustment: StockAdjustment, *, user_ids: list[uuid.UUID]) -> None:
+    """A failed notice never undoes the change."""
     item = adjustment.stock_item
     with log_failed_notice(logger, event, adjustment.pk):
-        user_ids = [adjustment.requested_by]
-        if event == notifications.ADJUSTMENT_REQUEST:
-            approvers = holders_reaching_campus(
-                DECIDE_KEY, tenant_id=item.tenant_id, campus_id=item.campus_id
-            )
-            user_ids = [pk for pk in approvers if pk != adjustment.requested_by]
-        if not user_ids:
-            return
         notify(
             event,
             tenant_id=item.tenant_id,

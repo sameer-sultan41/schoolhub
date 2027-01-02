@@ -76,7 +76,7 @@ describe("purchase-orders-service", () => {
     await orders.submitPurchaseOrder(ORDER_ID, ORDER_VERSION);
     await orders.approvePurchaseOrder(ORDER_ID, ORDER_VERSION);
     await orders.rejectPurchaseOrder(ORDER_ID, " Too dear ", ORDER_VERSION);
-    await orders.placePurchaseOrder(ORDER_ID);
+    await orders.placePurchaseOrder(ORDER_ID, { order_date: "2026-12-05" });
     await orders.cancelPurchaseOrder(ORDER_ID, "Not needed");
     await orders.closePurchaseOrder(ORDER_ID, "Out of stock");
 
@@ -87,7 +87,7 @@ describe("purchase-orders-service", () => {
         `/purchase-orders/${ORDER_ID}:reject`,
         { updated_at: ORDER_VERSION, decision_note: "Too dear" },
       ],
-      [`/purchase-orders/${ORDER_ID}:order`, {}],
+      [`/purchase-orders/${ORDER_ID}:order`, { order_date: "2026-12-05" }],
       [`/purchase-orders/${ORDER_ID}:cancel`, { cancel_reason: "Not needed" }],
       [`/purchase-orders/${ORDER_ID}:close`, { closed_short_reason: "Out of stock" }],
     ]);
