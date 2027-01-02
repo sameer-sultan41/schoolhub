@@ -41,6 +41,7 @@ from core.api.exceptions import DomainRuleViolation
 from core.audit.models import AuditLog
 from core.rbac.models import RecordScope
 from core.tenancy.context import tenant_context
+from core.tenancy.tests.clock import school_clock
 
 STAFF_APPROVE = "hr.leave-request.approve"
 COVER_TASK = "apps.attendance.tasks.propose_cover_for_absence.delay"
@@ -206,6 +207,26 @@ class StaffRegisterTests(StaffLeaveTestCase):
         proposed = sorted(call.kwargs["on_date"] for call in queued.call_args_list)
         self.assertEqual(
             proposed, [today.isoformat(), (today + datetime.timedelta(days=1)).isoformat()]
+        )
+
+    def test_cover_starts_on_the_schools_today(self) -> None:
+        """At 02:00 in Karachi yesterday's classes are over, though UTC still calls it today."""
+        yesterday = timezone.localdate()
+        today = yesterday + datetime.timedelta(days=1)
+        with (
+            school_clock(self.tenant, datetime.datetime.combine(today, datetime.time(2))),
+            tenant_context(self.tenant.id),
+        ):
+            request = self.create(start=yesterday, end=today)
+
+            with (
+                mock.patch(COVER_TASK) as queued,
+                self.captureOnCommitCallbacks(execute=True),
+            ):
+                self.approve(request)
+
+        self.assertEqual(
+            [call.kwargs["on_date"] for call in queued.call_args_list], [today.isoformat()]
         )
 
     def test_cover_task_links_proposals_to_the_leave(self) -> None:

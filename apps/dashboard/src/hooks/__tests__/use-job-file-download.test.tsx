@@ -9,7 +9,11 @@ import { Services } from "@/services";
 import type { BackgroundJobRecord, JobStatus } from "@/services/modules/jobs/jobs-service";
 
 import enMessages from "../../../messages/en.json";
-import { useJobFileDownload, type JobFileDownloadMessages } from "../use-job-file-download";
+import {
+  useJobFileDownload,
+  useJobFileWatch,
+  type JobFileDownloadMessages,
+} from "../use-job-file-download";
 
 jest.mock("@/services", () => ({
   Services: { jobs: { fetchJob: jest.fn(), fetchFileDownloadUrl: jest.fn() } },
@@ -611,5 +615,62 @@ describe("useJobFileDownload", () => {
     });
     expect(callerRoute).toHaveBeenCalledTimes(1);
     expect(startedRoute).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("useJobFileWatch", () => {
+  beforeEach(() => {
+    jest.useFakeTimers({ advanceTimers: true });
+    mockFetchJob.mockReset();
+    mockToastError.mockReset();
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  function renderWatch(options: { maxDurationMs?: number } = {}) {
+    const calls = { onNoFile: jest.fn(), onFinished: jest.fn(), onStalled: jest.fn() };
+    const { result } = renderHook(
+      () =>
+        useJobFileWatch({
+          module: "voucher-runs",
+          jobId: "job-20",
+          filename: "vouchers.pdf",
+          messages: MESSAGES,
+          ...calls,
+          ...options,
+        }),
+      { wrapper: makeWrapper() },
+    );
+    return { result, ...calls };
+  }
+
+  it("ends without a failure message when the caller expects a success with no file", async () => {
+    mockFetchJob.mockResolvedValue(jobRecord("job-20", "succeeded", { result: { skipped: 4 } }));
+    const { result, onNoFile, onFinished } = renderWatch();
+
+    await waitFor(() => {
+      expect(onNoFile).toHaveBeenCalledTimes(1);
+    });
+    expect(onFinished).toHaveBeenCalledTimes(1);
+    expect(mockToastError).not.toHaveBeenCalled();
+    expect(result.current.finishedJob?.result).toEqual({ skipped: 4 });
+  });
+
+  it("keeps watching past the usual two minutes when given longer", async () => {
+    mockFetchJob.mockResolvedValue(jobRecord("job-20", "running"));
+    const { result, onStalled } = renderWatch({ maxDurationMs: 300_000 });
+
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(200_000);
+    });
+    expect(onStalled).not.toHaveBeenCalled();
+    expect(result.current.isBusy).toBe(true);
+
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(150_000);
+    });
+    expect(onStalled).toHaveBeenCalledWith("timedOut");
   });
 });

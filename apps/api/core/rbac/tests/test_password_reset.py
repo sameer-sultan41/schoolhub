@@ -2,22 +2,25 @@
 
 from __future__ import annotations
 
+import pyotp
 from django.core import mail
 from django.core.cache import cache
 from django.test import override_settings
 from rest_framework import status
 from rest_framework.test import APITestCase
 from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken
-from rest_framework_simplejwt.tokens import RefreshToken
+from rest_framework_simplejwt.tokens import AccessToken, RefreshToken
 
 from apps.school_organization.tests.factories import TenantFactory, UserFactory
 from core.audit.models import AuditLog
+from core.rbac import mfa
 from core.rbac.models import User
 from core.rbac.tests.link_helpers import LINK_SETTINGS, emailed_link
 
 RESET_URL = "/api/v1/auth/password-reset"
 LOGIN_URL = "/api/v1/auth/login"
 CONFIRM_URL = "/api/v1/auth/password-reset:confirm"
+MFA_CONFIRM_URL = "/api/v1/auth/mfa:confirm"
 OLD_PASSWORD = "the-old-password-12345"
 NEW_PASSWORD = "a-brand-new-passphrase-42"
 
@@ -159,6 +162,22 @@ class PasswordResetTests(APITestCase):
         self.assertTrue(
             AuditLog.objects.filter(action="auth.password.reset", tenant=self.tenant).exists()
         )
+
+    def test_a_reset_drops_an_enrolment_started_with_the_old_password(self) -> None:
+        """Otherwise whoever started it could confirm it with an access token still valid."""
+        secret, _ = mfa.begin_enrolment(self.user)
+        access = str(AccessToken.for_user(self.user))
+        fragment = self.reset_link()
+        self.assertEqual(self.confirm(fragment).status_code, status.HTTP_204_NO_CONTENT)
+
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {access}")
+        response = self.client.post(
+            MFA_CONFIRM_URL, {"code": pyotp.TOTP(secret).now()}, format="json"
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_409_CONFLICT, response.data)
+        self.user.refresh_from_db()
+        self.assertFalse(self.user.mfa_enabled)
 
     def test_reset_throttled_per_email(self) -> None:
         # Five from five addresses pass; the sixth for the same account is refused even

@@ -57,6 +57,13 @@ from core.audit.services import record_audit
 from core.idempotency.services import replay_or_execute
 from core.jobs.services import create_job, enqueue_job
 from core.rbac.permissions import DenyRestrictedPrincipals, HasPermissionKey, route_permission
+from core.tenancy.quotas import QUOTA_EXCEEDED_RESPONSE
+
+_REVERT_CONFLICTS = OpenApiResponse(
+    description="conflict: the batch is already reverted, it created next-session enrollments, "
+    "or one of its graduates has been enrolled again or left since. "
+    f"{QUOTA_EXCEEDED_RESPONSE.description}"
+)
 
 
 class AggregateOrderingFilter(StableOrderingFilter):
@@ -341,7 +348,7 @@ class PromotionBatchViewSet(
     @extend_schema(
         summary="Revert a batch before downstream activity exists",
         request=None,
-        responses={200: PromotionTransitionResultSerializer},
+        responses={200: PromotionTransitionResultSerializer, 409: _REVERT_CONFLICTS},
     )
     def revert(self, request: Request, pk: str) -> Response:
         batch_id = self._batch_in_scope(request, pk)

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import logging
+import uuid
 from collections.abc import Sequence
 from typing import Any
 
@@ -156,20 +157,19 @@ def record_system_audit(
     *,
     context: dict | None = None,
     actor_id=None,
-    impersonated_by=None,
+    impersonated_by: uuid.UUID | None = None,
 ) -> AuditLog | None:
     """``record_audit`` with no request: a gateway callback, a sweep, a service hook.
 
     No IP or request id. ``actor_id`` is the user a service ran for, None for work no user
-    performed; the operator impersonating that user is recorded too (ADR-0037). A worker has no
-    impersonation bound, so a job passes ``impersonated_by``, stored when it was requested.
-    ``context`` says what happened and is stored as ``after``. Never raises, for
-    ``record_audit``'s reason.
+    performed; the operator impersonating that user is recorded too (ADR-0037), read from the
+    request or given as ``impersonated_by`` by a job, which runs after it. ``context`` says what
+    happened and is stored as ``after``. Never raises, for ``record_audit``'s reason.
     """
     try:
-        if impersonated_by is None and actor_id is not None:
-            impersonation = get_current_impersonation()
-            impersonated_by = impersonation.operator_id if impersonation else None
+        impersonation = get_current_impersonation() if actor_id is not None else None
+        if impersonation is not None:
+            impersonated_by = impersonation.operator_id
         with transaction.atomic():
             return AuditLog.objects.create(
                 tenant_id=tenant_id,

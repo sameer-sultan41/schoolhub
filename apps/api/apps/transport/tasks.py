@@ -43,6 +43,15 @@ def send_ride_confirmations(*, tenant_id: str, assignment_ids: list[str]) -> Non
 
 
 @shared_task(base=TenantAwareTask)
+def send_route_change_notices(*, tenant_id: str, route_id: str) -> None:
+    """`transport.route-changed`, queued by each change; does nothing if a later one moved it."""
+    from apps.transport.notifications import announce_route_change
+
+    with tenant_atomic(uuid.UUID(tenant_id)):
+        announce_route_change(uuid.UUID(route_id))
+
+
+@shared_task(base=TenantAwareTask)
 def send_delay_notices(
     *,
     tenant_id: str,
@@ -71,11 +80,11 @@ def send_delay_notices(
 
 @shared_task
 def transport_daily_notices() -> dict[str, int]:
-    """Hourly: expiring papers, maintenance due and uncovered routes, where it is early morning."""
-    from apps.transport.reminders import send_notices_at_dawn
+    """Hourly: route changes whose task was lost, then the staff notices where it is daytime."""
+    from apps.transport.reminders import send_due_notices
 
     return for_each_tenant(
-        send_notices_at_dawn, job="transport-daily-notices", tenant_ids=operational_tenant_ids()
+        send_due_notices, job="transport-daily-notices", tenant_ids=operational_tenant_ids()
     )
 
 

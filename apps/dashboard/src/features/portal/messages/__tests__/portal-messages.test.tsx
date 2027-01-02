@@ -92,6 +92,12 @@ describe("PortalMessages", () => {
       await screen.findByRole("article", { name: "Fee query" });
     }
 
+    it("names the member of staff who wrote each message", async () => {
+      await renderOpenThread("open");
+
+      expect(await screen.findByText("Hina Raza")).toBeInTheDocument();
+    });
+
     it("shows no Close button even to a user holding the close permission", async () => {
       await renderOpenThread("open");
 

@@ -48,7 +48,10 @@ from apps.school_organization import calendar
 from apps.school_organization.models import AcademicSession
 from apps.school_organization.services import assert_session_writable, lock_settings_row
 from apps.student_management.models import EnrollmentStatus, Student, StudentEnrollment
-from apps.student_management.services import enrollment_roll_order
+from apps.student_management.services import (
+    enrollment_roll_order,
+    portal_guardian_user_ids_by_student,
+)
 from apps.timetable.slots.services import effective_slots_for
 from core.api.exceptions import Conflict, DomainRuleViolation
 from core.files.models import File, FileStatus
@@ -56,7 +59,8 @@ from core.files.services import assert_file_usable, get_download_url
 from core.imports.tabular import parse_rows
 from core.rbac.models import RecordScope
 from core.rbac.permissions import is_restricted_principal, scopes_for
-from core.tenancy.context import tenant_atomic
+from core.tenancy.context import require_current_tenant_id, tenant_atomic
+from core.tenancy.dates import local_date_for
 from core.tenancy.features import is_feature_enabled
 from core.tenancy.models import TenantSettings
 
@@ -362,23 +366,22 @@ def assert_register_period(
         )
 
 
-def is_locked(
-    attendance_date: datetime.date,
-    *,
-    today: datetime.date | None = None,
-    window_days: int | None = None,
-) -> bool:
+def unlocked_from() -> datetime.date:
+    """The oldest date still inside the lock window, on the school's own calendar."""
+    today = local_date_for(require_current_tenant_id())
+    return today - datetime.timedelta(days=lock_window_days())
+
+
+def is_locked(attendance_date: datetime.date) -> bool:
     """§5.5 — a row past the lock window is edited only through a correction.
 
     Computed from the date rather than read from the ``is_locked`` column so the
     answer is right the moment the window passes. The column is the *persisted*
     view of the same thing, swept nightly, and exists so a client can render the
-    state without recomputing it per row. ``window_days`` lets a caller checking
-    many rows read the setting once.
+    state without recomputing it per row. A caller checking many dates compares
+    each with one ``unlocked_from()``.
     """
-    today = today or timezone.localdate()
-    window = lock_window_days() if window_days is None else window_days
-    return attendance_date < today - datetime.timedelta(days=window)
+    return attendance_date < unlocked_from()
 
 
 class DateIssue(NamedTuple):
@@ -392,7 +395,7 @@ def unmarkable_date_issue(
     *, on_date: datetime.date, campus_id: uuid.UUID | None
 ) -> DateIssue | None:
     """§11's calendar refusals as data, so the register renders read-only instead of failing."""
-    if on_date > timezone.localdate():
+    if on_date > local_date_for(require_current_tenant_id()):
         return DateIssue(UNMARKABLE_FUTURE)
     holiday = calendar.holiday_name(on_date, campus_id=campus_id)
     if holiday is not None:
@@ -450,8 +453,8 @@ def _enrolled_student_ids(*, section: Section, session: AcademicSession) -> set[
     """The student ids a register submission may legitimately name.
 
     `student__deleted_at__isnull=True` is not redundant with `.alive()`: that
-    narrows the *enrollment*, and a soft-deleted student can still hold a live
-    enrollment row — nothing cascades the flag. Without it a deleted student
+    narrows the *enrollment*, and a student deleted before deletion removed the
+    enrollment can still hold a live one. Without it a deleted student
     stayed markable, which `roster_enrollments` already excluded, so the roster a
     teacher was shown and the roster the validator accepted disagreed.
     """
@@ -681,12 +684,9 @@ def bulk_mark_student_attendance(
 
     existing = _lock_existing_rows(student_ids=seen, on_date=on_date, period=period)
 
-    locked = [
-        str(student_id)
-        for student_id, row in existing.items()
-        if row.is_locked or is_locked(row.attendance_date)
-    ]
-    if locked:
+    # Every existing row is on `on_date`, so one check covers them all.
+    past_window = is_locked(on_date)
+    if any(row.is_locked or past_window for row in existing.values()):
         raise Conflict(
             "Some of these records are locked and must be changed through a correction request.",
         )
@@ -775,11 +775,13 @@ def bulk_mark_student_attendance(
     # absence as news.
     alerts = (
         []
-        if is_locked(on_date)
-        else _first_alerts_of_the_day(
-            [row for row in transitioned if row.status in ALERT_STATUSES],
-            on_date=on_date,
-            written=rows,
+        if past_window
+        else _with_reachable_guardian(
+            _first_alerts_of_the_day(
+                [row for row in transitioned if row.status in ALERT_STATUSES],
+                on_date=on_date,
+                written=rows,
+            )
         )
     )
     if alerts:
@@ -839,6 +841,14 @@ def _first_alerts_of_the_day(
         .values_list("student_id", "status")
     )
     return [row for row in candidates if (row.student_id, row.status) not in already]
+
+
+def _with_reachable_guardian(rows: list[StudentAttendance]) -> list[StudentAttendance]:
+    """The rows whose alert reaches someone, so the teacher is not told of one that cannot."""
+    if not rows:
+        return []
+    reachable = portal_guardian_user_ids_by_student({row.student_id for row in rows})
+    return [row for row in rows if row.student_id in reachable]
 
 
 def _queue_alerts(*, tenant_id: uuid.UUID, rows: list[StudentAttendance]) -> None:
@@ -1704,7 +1714,7 @@ def cancel_leave_request(*, request: LeaveRequest, actor_id: uuid.UUID) -> Leave
     request = LeaveRequest.objects.select_for_update().get(pk=request.pk)
     if request.status in (LeaveStatus.REJECTED, LeaveStatus.CANCELLED):
         raise Conflict(f"This request was already {request.status}.")
-    if request.start_date <= timezone.localdate():
+    if request.start_date <= local_date_for(request.tenant_id):
         raise DomainRuleViolation(
             {"start_date": "Leave can only be cancelled before it starts (§6)."}
         )
@@ -1930,7 +1940,7 @@ def _apply_approved_staff_leave(*, request: LeaveRequest, actor_id: uuid.UUID) -
         pending = _missing()
         StaffAttendance.objects.bulk_create(_rows_for(pending))
 
-    today = timezone.localdate()
+    today = local_date_for(request.tenant_id)
     for day in pending:
         if day >= today:
             _queue_cover_proposals(
@@ -2324,8 +2334,13 @@ def import_attendance_row(
     session: AcademicSession,
     tenant_id: uuid.UUID,
     actor_id: uuid.UUID,
+    today: datetime.date,
+    open_from: datetime.date,
 ) -> dict[str, str] | None:
     """Write one historical attendance row. Returns None, or a row-level error.
+
+    ``today`` is the school's date and ``open_from`` is ``unlocked_from()``, both read
+    once per file by the caller.
 
     Each row commits independently, like the student importer: §9's journey is a
     migration, and one bad line in ten thousand must not abort the batch — the
@@ -2384,7 +2399,7 @@ def import_attendance_row(
             "field": "attendance_date",
             "issue": f"'{row['attendance_date']}' is not an ISO date (YYYY-MM-DD).",
         }
-    if on_date > timezone.localdate():
+    if on_date > today:
         return {
             "row": str(row_number),
             "field": "attendance_date",
@@ -2447,7 +2462,7 @@ def import_attendance_row(
     if (
         existing is not None
         and existing.source != AttendanceSource.IMPORT
-        and (existing.is_locked or is_locked(existing.attendance_date))
+        and (existing.is_locked or existing.attendance_date < open_from)
     ):
         # Locked *and not this path's own work*. The source is the discriminator,
         # and it has to be: the import writes its own rows locked by design, so a

@@ -163,6 +163,11 @@ export const API_ERROR_CODES = [
   "mfa_challenge_invalid",
   "mfa_already_enabled",
   "mfa_locked",
+  // Turning two-factor sign-in off, or resetting a colleague's, when it is not on, and resetting
+  // one's own that way (409; apps/api/core/rbac/mfa.py, apps/api/apps/staff_management/staff/
+  // services/reset_mfa.py).
+  "mfa_not_enabled",
+  "own_mfa_reset",
   // The platform console's tenant lifecycle (apps/api/apps/platform_admin/tenants): a move the
   // state machine does not allow, a restore after the retention window, a reinstatement with no
   // live subscription to return to, and a delete with neither an export nor a waiver (all 409).

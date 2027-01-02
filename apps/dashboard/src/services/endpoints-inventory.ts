@@ -62,6 +62,8 @@ export const inventoryEndpoints = {
     list: stockItems,
     detail: (id: string) => `${stockItems}/${id}`,
     purchaseHistory: (id: string) => `${stockItems}/${id}/purchase-history`,
+    correctOpeningCost: (id: string) => `${stockItems}/${id}:correct-opening-cost`,
+    import: `${stockItems}:import`,
   },
   stockMovements: {
     list: stockMovements,

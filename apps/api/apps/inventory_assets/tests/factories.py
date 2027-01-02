@@ -182,6 +182,7 @@ def stock_item(tenant, *, quantity=None, unit_cost=None, **fields) -> StockItem:
                 unit_price=None if unit_cost is None else Decimal(unit_cost),
                 reason="Opening balance",
                 actor_id=uuid.uuid4(),
+                is_opening=True,
             )
             item.refresh_from_db()
         return item

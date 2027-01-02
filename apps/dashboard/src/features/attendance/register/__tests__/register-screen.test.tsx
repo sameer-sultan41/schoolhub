@@ -1,8 +1,10 @@
 import { ApiError } from "@schoolhub/api-client";
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { onlineManager } from "@tanstack/react-query";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { todayIsoDate } from "@/lib/helpers";
+import { queryKeys } from "@/lib/query-client";
+import { todayInZone } from "@/lib/school-day";
 import { Services, type MyRegister } from "@/services";
 import { periodRecord } from "@/services/modules/periods/__tests__/periods-fixtures";
 import {
@@ -13,7 +15,8 @@ import {
   SECTION_ID,
 } from "@/services/modules/student-attendance/__tests__/student-attendance-fixtures";
 import { toRegisterMeta } from "@/services/modules/student-attendance/student-attendance-helper";
-import { buildUser, renderWithProviders, setUrl } from "@/test-utils";
+import { atTwoInTheMorningInKarachi, SCHOOL_TODAY } from "@/test-fixtures/school-clock";
+import { buildUser, renderWithClient, renderWithProviders, setUrl } from "@/test-utils";
 
 import { RegisterScreen } from "../register-screen";
 
@@ -32,6 +35,7 @@ jest.mock("@/services", () => ({
     auth: { fetchCurrentUser: jest.fn() },
     schoolOrganization: { fetchClasses: jest.fn(), fetchSections: jest.fn() },
     periods: { fetchCampusPeriods: jest.fn() },
+    schoolSettings: { fetchSchoolSettings: jest.fn() },
     studentAttendance: {
       fetchMyRegisters: jest.fn(),
       fetchRegister: jest.fn(),
@@ -72,6 +76,13 @@ function renderScreen() {
 const urlParam = (key: string) => new URLSearchParams(window.location.search).get(key);
 
 describe("RegisterScreen", () => {
+  afterEach(() => {
+    jest.useRealTimers();
+    act(() => {
+      onlineManager.setOnline(true);
+    });
+  });
+
   beforeEach(() => {
     jest.clearAllMocks();
     setUrl("/attendance/register");
@@ -94,12 +105,86 @@ describe("RegisterScreen", () => {
     });
   });
 
+  it("opens on the school's today, not UTC's or the browser's", async () => {
+    atTwoInTheMorningInKarachi();
+    mocked(svc.auth.fetchCurrentUser).mockResolvedValue(
+      buildUser(["attendance.student-attendance.mark", "school.settings.view"]),
+    );
+    myRegistersAre([myRegister({ marked_count: 12 })]);
+    renderScreen();
+
+    expect(await screen.findByText("12 of 30 marked")).toBeInTheDocument();
+    expect(mocked(svc.studentAttendance.fetchMyRegisters).mock.calls).toEqual([[SCHOOL_TODAY]]);
+    expect(screen.getByLabelText("Date")).toHaveValue(SCHOOL_TODAY);
+  });
+
+  it("keeps unsaved marks when a failed settings read runs again on reconnecting", async () => {
+    atTwoInTheMorningInKarachi();
+    const fetchSettings = mocked(svc.schoolSettings.fetchSchoolSettings);
+    fetchSettings.mockRejectedValueOnce(
+      new ApiError({ status: 503, code: "service_unavailable", message: "Try later.", url: "" }),
+    );
+    mocked(svc.auth.fetchCurrentUser).mockResolvedValue(
+      buildUser(["attendance.student-attendance.mark", "school.settings.view"]),
+    );
+    myRegistersAre([myRegister()]);
+    setUrl(`/attendance/register?section=${SECTION_ID}`);
+    const user = renderScreen();
+    await screen.findByRole("radiogroup", { name: "Status for Amna Raza" });
+    const openedOn = screen.getByLabelText<HTMLInputElement>("Date").value;
+    await user.click(screen.getByRole("radio", { name: "Absent" }));
+
+    act(() => {
+      onlineManager.setOnline(false);
+    });
+    act(() => {
+      onlineManager.setOnline(true);
+    });
+    await waitFor(() => {
+      expect(fetchSettings).toHaveBeenCalledTimes(2);
+    });
+    // Let the zone reach React: it would move the date, and with it the register.
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    expect(await screen.findByRole("radio", { name: "Absent" })).toBeChecked();
+    expect(screen.getByLabelText("Date")).toHaveValue(openedOn);
+    expect(openedOn).not.toBe(SCHOOL_TODAY);
+  });
+
+  it("waits, rather than opening on the browser's date, while the settings read is paused", async () => {
+    atTwoInTheMorningInKarachi();
+    mocked(svc.auth.fetchCurrentUser).mockImplementation(() => {
+      // The connection drops between the user's answer and the settings request.
+      onlineManager.setOnline(false);
+      return Promise.resolve(
+        buildUser(["attendance.student-attendance.mark", "school.settings.view"]),
+      );
+    });
+    myRegistersAre([myRegister()]);
+    const { queryClient } = renderWithClient(<RegisterScreen />);
+    await waitFor(() => {
+      expect(queryClient.getQueryState(queryKeys.schoolSettings())?.fetchStatus).toBe("paused");
+    });
+    expect(screen.queryByLabelText("Date")).not.toBeInTheDocument();
+
+    mocked(svc.auth.fetchCurrentUser).mockResolvedValue(
+      buildUser(["attendance.student-attendance.mark", "school.settings.view"]),
+    );
+    act(() => {
+      onlineManager.setOnline(true);
+    });
+
+    expect(await screen.findByLabelText("Date")).toHaveValue(SCHOOL_TODAY);
+  });
+
   it("lists today's registers and opens one, and goes back to the list", async () => {
     myRegistersAre([myRegister({ marked_count: 12 })]);
     const user = renderScreen();
 
     expect(await screen.findByText("12 of 30 marked")).toBeInTheDocument();
-    expect(svc.studentAttendance.fetchMyRegisters).toHaveBeenCalledWith(todayIsoDate());
+    expect(svc.studentAttendance.fetchMyRegisters).toHaveBeenCalledWith(todayInZone(undefined));
 
     await user.click(screen.getByRole("button", { name: "Open the register for Grade 5 · A" }));
 
@@ -110,7 +195,7 @@ describe("RegisterScreen", () => {
     expect(screen.getByRole("heading", { name: "Grade 5 · A" })).toBeInTheDocument();
     expect(svc.studentAttendance.fetchRegister).toHaveBeenCalledWith({
       sectionId: SECTION_ID,
-      date: todayIsoDate(),
+      date: todayInZone(undefined),
       periodId: undefined,
     });
 
@@ -137,7 +222,7 @@ describe("RegisterScreen", () => {
     await waitFor(() => {
       expect(svc.studentAttendance.fetchRegister).toHaveBeenCalledWith({
         sectionId: SECTION_ID,
-        date: todayIsoDate(),
+        date: todayInZone(undefined),
         periodId: SECOND_PERIOD_ID,
       });
     });
@@ -171,7 +256,7 @@ describe("RegisterScreen", () => {
     await screen.findByRole("radiogroup", { name: "Status for Amna Raza" });
     expect(svc.studentAttendance.fetchRegister).toHaveBeenCalledWith({
       sectionId: SECTION_ID,
-      date: todayIsoDate(),
+      date: todayInZone(undefined),
       periodId: undefined,
     });
   });
@@ -200,7 +285,7 @@ describe("RegisterScreen", () => {
     await waitFor(() => {
       expect(svc.studentAttendance.fetchRegister).toHaveBeenLastCalledWith({
         sectionId: SECTION_ID,
-        date: todayIsoDate(),
+        date: todayInZone(undefined),
         periodId: undefined,
       });
     });
@@ -229,7 +314,7 @@ describe("RegisterScreen", () => {
     await waitFor(() => {
       expect(svc.studentAttendance.fetchRegister).toHaveBeenCalledWith({
         sectionId: SECTION_ID,
-        date: todayIsoDate(),
+        date: todayInZone(undefined),
         periodId: PERIOD_ID,
       });
     });

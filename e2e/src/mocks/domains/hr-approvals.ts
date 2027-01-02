@@ -1,6 +1,6 @@
 import type { ApiSchemas } from "@schoolhub/api-client";
-import type { AuthenticatedUser, PermissionKey } from "@schoolhub/types";
-import { uuid } from "@/data/factories";
+import type { PermissionKey } from "@schoolhub/types";
+import { uuid, type MockUser } from "@/data/factories";
 import { fail, harnessError, ok, pagedList } from "../envelope";
 import { pageOf } from "../list";
 import type { MockModule } from "../router";
@@ -41,7 +41,7 @@ export interface StaffAccount {
 }
 
 export interface HrApprovalsOptions {
-  user: AuthenticatedUser;
+  user: MockUser;
   requests: StaffLeaveRequestRecord[];
   /** The colleagues the reassignment picker finds. */
   accounts?: StaffAccount[];
@@ -102,7 +102,7 @@ export function buildStaffLeaveRequest(
 
 /** The staff requests one test's server holds. */
 export class HrApprovalsStore {
-  readonly user: AuthenticatedUser;
+  readonly user: MockUser;
   readonly requests: StaffLeaveRequestRecord[];
   readonly accounts: StaffAccount[];
 
@@ -152,7 +152,7 @@ export class HrApprovalsStore {
   }
 }
 
-const has = (user: AuthenticatedUser, key: PermissionKey) => user.permissions.includes(key);
+const has = (user: MockUser, key: PermissionKey) => user.permissions.includes(key);
 
 /** A body's text field, `null` when absent or blank, as the serializer's `allow_blank` reads it. */
 function text(body: Record<string, unknown>, field: string): string | null {

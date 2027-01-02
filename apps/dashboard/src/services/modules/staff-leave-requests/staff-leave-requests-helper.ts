@@ -109,7 +109,7 @@ export function statusFilterToStaffStatus(value: string): StaffLeaveStatus | und
 
 /**
  * Whether `:cancel` is offered: a pending or approved request that has not started (`today` is
- * the server's UTC date, `todayIsoDate`). The server checks both again, and the key.
+ * the school's date, as the server's is). The server checks both again, and the key.
  */
 export function isCancellable(request: StaffLeaveRequestRecord, today: string): boolean {
   return STAFF_LEAVE_CANCELLABLE_STATUSES.includes(request.status) && request.start_date > today;

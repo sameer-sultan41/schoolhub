@@ -10,15 +10,25 @@ the first commits.
 from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
+from unittest import mock
 
 from django.db import connections
 from django.test import TransactionTestCase, override_settings
+from kombu.exceptions import OperationalError
+from rest_framework.test import APIClient
 
-from apps.school_organization.tests.factories import CampusFactory, TenantFactory, UserFactory
+from apps.school_organization.tests.factories import (
+    CampusFactory,
+    TenantFactory,
+    UserFactory,
+    authenticate,
+    grant,
+)
 from apps.staff_management.models import Staff
 from apps.staff_management.staff.services.invite import invite_staff
-from apps.staff_management.tests.factories import StaffFactory
-from core.rbac.models import Invitation, User
+from apps.staff_management.tests.factories import StaffFactory, enable_feature
+from core.rbac.invitations.tasks import send_invitation_email
+from core.rbac.models import Invitation, InvitationStatus, User
 from core.rbac.tests.link_helpers import LINK_SETTINGS
 from core.tenancy.context import tenant_atomic
 from core.tenancy.tests.concurrency import LOCK_WAIT_SECONDS, LockWaitMixin
@@ -59,3 +69,19 @@ class ConcurrentStaffInviteTests(LockWaitMixin, TransactionTestCase):
                 user_id=first.user_id, accepted_at__isnull=True, revoked_at__isnull=True
             ).count()
         self.assertEqual(pending, 1)
+
+    def test_an_invite_whose_email_is_refused_is_an_error(self) -> None:
+        with tenant_atomic(self.tenant.id):
+            enable_feature(self.tenant, "module.staff")
+            grant(self.actor, "staff.staff.view", "staff.staff.update")
+        client = APIClient(raise_request_exception=False)
+        authenticate(client, self.actor)
+
+        with mock.patch.object(
+            send_invitation_email, "apply_async", side_effect=OperationalError("broker down")
+        ):
+            response = client.post(f"/api/v1/staff/{self.staff.pk}:invite", {}, format="json")
+
+        self.assertEqual(response.status_code, 500)
+        with tenant_atomic(self.tenant.id):
+            self.assertEqual(Invitation.objects.get().status, InvitationStatus.SEND_FAILED)

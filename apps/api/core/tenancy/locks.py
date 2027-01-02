@@ -39,6 +39,8 @@ class AdvisoryLockNamespace(IntEnum):
     # A school's unfinished report exports and its active report schedules, each counted then
     # added to (reporting_analytics).
     REPORT_LIMITS = 8
+    # A school's daily transport notices: overlapping hourly passes send them in turn (transport).
+    TRANSPORT_NOTICES = 9
 
 
 def advisory_lock_key(key: uuid.UUID) -> int:

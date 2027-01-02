@@ -7,8 +7,9 @@ from unittest.mock import patch
 
 from django.core.files.uploadedfile import SimpleUploadedFile
 
-from apps.inventory_assets.assets.import_assets import COLUMNS, UNREADABLE_CELL
+from apps.inventory_assets.assets.import_assets import AssetImporter
 from apps.inventory_assets.models import Asset
+from apps.inventory_assets.spreadsheet_imports import UNREADABLE_CELL
 from apps.inventory_assets.tasks import import_assets_task
 from apps.inventory_assets.tests.base import ASSETS_URL, AssetTestCase
 from apps.inventory_assets.tests.factories import (
@@ -19,8 +20,8 @@ from apps.inventory_assets.tests.factories import (
     grant,
     grant_default_role,
 )
+from apps.inventory_assets.tests.imports import ImportTestMixin, sheet_rows_read
 from core.audit.models import AuditLog
-from core.jobs.models import BackgroundJob
 from core.rbac.models import RecordScope
 from core.tenancy.context import tenant_context
 
@@ -28,28 +29,15 @@ IMPORT_URL = f"{ASSETS_URL}:import"
 IMPORT = "inventory.asset.import"
 
 
-class AssetImportTestCase(AssetTestCase):
+class AssetImportTestCase(ImportTestMixin, AssetTestCase):
+    import_url = IMPORT_URL
+
     def setUp(self) -> None:
         super().setUp()
         self.category = asset_category(self.tenant, name="Laptops")
 
-    def file(self, *rows: dict[str, str]) -> dict[str, SimpleUploadedFile]:
-        """A CSV upload whose rows are valid but for the columns each one gives."""
-        valid = {"name": "Projector", "category": "Laptops", "campus_code": self.campus.code}
-        filled = [valid | row for row in rows]
-        columns = list(dict.fromkeys(column for row in filled for column in row))
-        lines = [columns, *([row.get(column, "") for column in columns] for row in filled)]
-        content = "\n".join(",".join(line) for line in lines).encode()
-        return {"file": SimpleUploadedFile("assets.csv", content, content_type="text/csv")}
-
-    def import_rows(self, *rows: dict[str, str]) -> dict:
-        job = self.run_job(IMPORT_URL, self.file(*rows))
-        self.assertEqual(job.status, "succeeded", job.error)
-        return job.result
-
-    def refused(self, result: dict) -> list[tuple[str, str]]:
-        """(row, column) of each error; the header is row 1."""
-        return [(error["row"], error["field"]) for error in result["errors"]]
+    def valid_row(self) -> dict[str, str]:
+        return {"name": "Projector", "category": "Laptops", "campus_code": self.campus.code}
 
     def stored_names(self) -> list[str]:
         with tenant_context(self.tenant.id):
@@ -197,9 +185,11 @@ class AssetImportTests(AssetImportTestCase):
         self.assertEqual(result["succeeded"], 1)
 
     def test_a_nul_character_is_refused_in_its_own_cell(self) -> None:
-        result = self.import_rows(*({column: "go\x00od"} for column in COLUMNS), {"name": "Good"})
+        columns = AssetImporter.columns()
 
-        expected = [(str(row), column) for row, column in enumerate(COLUMNS, start=2)]
+        result = self.import_rows(*({column: "go\x00od"} for column in columns), {"name": "Good"})
+
+        expected = [(str(row), column) for row, column in enumerate(columns, start=2)]
         self.assertEqual(self.refused(result), expected)
         self.assertEqual({error["issue"] for error in result["errors"]}, {UNREADABLE_CELL})
         self.assertEqual(self.stored_names(), ["Good"])
@@ -222,9 +212,7 @@ class AssetImportTests(AssetImportTestCase):
         self.assertIn("campus_code", job.error)
 
     def test_an_unexpected_failure_does_not_show_its_text(self) -> None:
-        with patch(
-            "apps.inventory_assets.tasks.import_rows", side_effect=RuntimeError("secret detail")
-        ):
+        with patch.object(AssetImporter, "run", side_effect=RuntimeError("secret detail")):
             job = self.run_job(IMPORT_URL, self.file({}))
 
         self.assertEqual(job.status, "failed")
@@ -234,7 +222,7 @@ class AssetImportTests(AssetImportTestCase):
     def test_the_request_is_audited(self) -> None:
         job = self.run_job(IMPORT_URL, self.file({}))
 
-        self.assertEqual(self.audit_entry("import", job).after["filename"], "assets.csv")
+        self.assertEqual(self.audit_entry("import", job).after["filename"], "rows.csv")
 
     def test_each_imported_asset_is_audited_as_a_created_one(self) -> None:
         self.allow("inventory.asset.create")
@@ -268,13 +256,6 @@ class AssetImportTests(AssetImportTestCase):
 
 
 class AssetImportRefusalTests(AssetImportTestCase):
-    def post(self, body: dict):
-        return self.client.post(IMPORT_URL, body)
-
-    def jobs(self) -> int:
-        with tenant_context(self.tenant.id):
-            return BackgroundJob.objects.count()
-
     def test_a_campus_out_of_scope_answers_as_an_unknown_one(self) -> None:
         away = campus(self.tenant)
         grant(self.user, IMPORT, scope=RecordScope.CAMPUS, scope_ref=self.campus.pk)
@@ -300,40 +281,65 @@ class AssetImportRefusalTests(AssetImportTestCase):
 
     def test_the_import_key_is_required(self) -> None:
         self.allow("inventory.asset.view", "inventory.asset.create", "inventory.asset.update")
-        self.assertEqual(self.post(self.file({})).status_code, 403)
+        self.assertEqual(self.post_file(self.file({})).status_code, 403)
 
         self.allow(IMPORT)
-        self.assertEqual(self.post(self.file({})).status_code, 202)
+        self.assertEqual(self.post_file(self.file({})).status_code, 202)
 
     def test_it_admin_imports_but_does_not_print_labels(self) -> None:
         grant_default_role(self.user, "it_admin")
         body = {"asset_ids": [str(asset(self.tenant).pk)]}
 
-        self.assertEqual(self.post(self.file({})).status_code, 202)
+        self.assertEqual(self.post_file(self.file({})).status_code, 202)
         printed = self.client.post(f"{ASSETS_URL}:print-labels", body, format="json")
         self.assertEqual(printed.status_code, 403)
 
     def test_the_module_must_be_on(self) -> None:
         self.allow(IMPORT)
-        self.assertEqual(self.post(self.file({})).status_code, 202)
+        self.assertEqual(self.post_file(self.file({})).status_code, 202)
 
         disable_feature(self.tenant, "module.inventory")
-        self.assertEqual(self.post(self.file({})).status_code, 403)
+        self.assertEqual(self.post_file(self.file({})).status_code, 403)
 
     def test_a_file_over_the_row_or_size_limit_starts_no_job(self) -> None:
         self.allow(IMPORT)
-        for limit in ("MAX_IMPORT_ROWS", "MAX_IMPORT_BYTES"):
-            with (
-                self.subTest(limit),
-                patch(f"apps.inventory_assets.assets.viewset.{limit}", 1),
-            ):
-                self.assert_refused(self.post(self.file({}, {})), "file")
-        self.assertEqual(self.jobs(), 0)
+        for limit in (
+            "apps.inventory_assets.spreadsheet_imports.MAX_IMPORT_ROWS",
+            "core.imports.tabular.MAX_IMPORT_FILE_BYTES",
+        ):
+            with self.subTest(limit), patch(limit, 1):
+                self.assert_refused(self.post_file(self.file({}, {})), "file")
+        self.assertEqual(self.job_count(), 0)
 
-        self.assertEqual(self.post(self.file({}, {})).status_code, 202)
+        self.assertEqual(self.post_file(self.file({}, {})).status_code, 202)
+
+    def test_the_upload_is_read_no_further_than_the_row_limit(self) -> None:
+        self.allow(IMPORT)
+        limit = "apps.inventory_assets.spreadsheet_imports.MAX_IMPORT_ROWS"
+
+        with patch(limit, 3), sheet_rows_read() as read:
+            response = self.post_file(self.workbook(rows=40))
+
+        self.assert_refused(response, "file")
+        self.assertIn("at most 3 rows at a time", response.content.decode())
+        # The header, the three rows and the one too many.
+        self.assertEqual(len(read), 5)
+        self.assertEqual(self.job_count(), 0)
+
+    def test_the_job_is_read_no_further_than_the_row_limit(self) -> None:
+        self.allow(IMPORT)
+
+        with patch("apps.inventory_assets.tasks.MAX_IMPORT_ROWS", 3), sheet_rows_read() as read:
+            job = self.run_job(IMPORT_URL, self.workbook(rows=40))
+
+        self.assertEqual(job.status, "failed")
+        self.assertIn("at most 3 rows", job.error)
+        # All 41 by the upload, whose limit is untouched, then five by the job.
+        self.assertEqual(len(read), 41 + 5)
+        self.assertEqual(self.stored_names(), [])
 
     def test_the_row_limit_is_a_thousand(self) -> None:
         self.allow(IMPORT)
 
-        self.assert_refused(self.post(self.file(*[{}] * 1001)), "file")
-        self.assertEqual(self.post(self.file(*[{}] * 1000)).status_code, 202)
+        self.assert_refused(self.post_file(self.file(*[{}] * 1001)), "file")
+        self.assertEqual(self.post_file(self.file(*[{}] * 1000)).status_code, 202)

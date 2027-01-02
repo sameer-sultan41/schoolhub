@@ -2029,6 +2029,7 @@ export interface paths {
          *     Returns ten single-use recovery codes, shown this once, and a fresh token pair whose
          *     ``amr`` carries ``"otp"``, so the console opens without signing in again. Its refresh token
          *     only ever goes in the cookie, so a page script can never read the 30-day token (ADR-0065).
+         *     Every other session ends, so one opened with a stolen password does not outlive this.
          */
         post: operations["auth_mfa:confirm_create"];
         delete?: never;
@@ -2047,12 +2048,13 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * @description ``POST /auth/mfa:disable``: refused for every platform user (SEC-06).
+         * @description ``POST /auth/mfa:disable``: a school user turns their own second factor off.
          *
-         *     The console requires a second factor, so a platform account never turns it off; an operator
-         *     who lost their authenticator and recovery codes is reset out of band with
-         *     ``create_platform_admin --reset-mfa``. Tenant principals get 404 until tenant MFA ships
-         *     (docs/deferred-work.md), which is when this route gains a path that succeeds.
+         *     Asks for the password and a code or recovery code, the password first: a stolen session must
+         *     not be able to use up the attempts and lock the owner out at sign-in. Open to any school user
+         *     whose factor is on, a login that is also a guardian's included, or it could never turn off
+         *     what it turned on. A platform user is refused 403 whatever the body (SEC-06): the console
+         *     requires a second factor, and ``create_platform_admin --reset-mfa`` resets it.
          */
         post: operations["auth_mfa:disable_create"];
         delete?: never;
@@ -2076,11 +2078,11 @@ export interface paths {
          *     Asks for the current password (400 on ``current_password``): ``:confirm`` answers with a
          *     30-day session, which an access token alone must not be enough to get.
          *
-         *     Platform users only in v1 (a tenant principal gets 404). Refused 409
-         *     ``mfa_already_enabled`` once MFA is on, so a password-only token can never replace an
-         *     enrolled factor (ruling A2); an operator who lost theirs is reset with
-         *     ``create_platform_admin --reset-mfa``. Refused 403 ``impersonation_forbidden`` under
-         *     impersonation (ADR-0037).
+         *     For a school's staff and platform users; a guardian or student gets 404 (ADR-0085). Refused
+         *     409 ``mfa_already_enabled`` once MFA is on, so a password-only token can never replace an
+         *     enrolled factor (ruling A2); whoever lost theirs is reset by a colleague
+         *     (``/staff/{id}:reset-mfa``) or, for an operator, with ``create_platform_admin --reset-mfa``.
+         *     Refused 403 ``impersonation_forbidden`` under impersonation (ADR-0037).
          */
         post: operations["auth_mfa:enroll_create"];
         delete?: never;
@@ -2107,7 +2109,7 @@ export interface paths {
          *     ``mfa_challenge_invalid`` and the client signs in again) and against the account
          *     (``MFA_MAX_FAILED_ATTEMPTS`` consecutive failures lock it: 429 ``mfa_locked``, for twice as
          *     long each time; ``MFA_PERMANENT_LOCKOUT_ATTEMPTS`` failures lock it until an operator runs
-         *     ``create_platform_admin --unlock-mfa``).
+         *     ``create_platform_admin --unlock-mfa`` or ``reset_school_user_mfa --unlock``).
          */
         post: operations["auth_mfa:verify_create"];
         delete?: never;
@@ -6683,6 +6685,26 @@ export interface paths {
         get: operations["guardian_invitations_summary_retrieve"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/guardian-invitations:bulk-send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Invite the checked guardians in a background job
+         * @description Each guardian is checked again and committed alone (module doc §16).
+         */
+        post: operations["guardian_invitations:bulk_send_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -15428,6 +15450,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/staff/{id}:reset-mfa": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Turn off this staff member's two-factor sign-in and end their sessions
+         * @description Staff master records (module doc §5.1).
+         */
+        post: operations["staff_:reset_mfa_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/staff/{staff_pk}/documents": {
         parameters: {
             query?: never;
@@ -15757,6 +15799,46 @@ export interface paths {
         get: operations["stock_items_purchase_history_list"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stock-items/{id}:correct-opening-cost": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Correct a wrong opening cost
+         * @description `POST /stock-items/{id}:correct-opening-cost` — only until other stock moves.
+         */
+        post: operations["stock_items_:correct_opening_cost_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stock-items:import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import stock items from a CSV or .xlsx file
+         * @description `POST /stock-items:import` — the job's result lists the rows that were refused.
+         */
+        post: operations["stock_items:import_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -16960,6 +17042,32 @@ export interface paths {
          *     all, such as an inactive route, refuses the request.
          */
         post: operations["student_transport_assignments:bulk_assign_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/student-transport-assignments:copy-riders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Check a route's riders before copying them to the next session
+         * @description Each rider with `ready`, `already_assigned` or `refused` and a code. Each is checked
+         *     alone, so more can be ready than there are seats: the copy decides.
+         */
+        get: operations["student_transport_assignments:copy_riders_retrieve"];
+        put?: never;
+        /**
+         * Copy chosen riders of a route to the next session
+         * @description Same route and stops. Everything is checked again, for each student on their own, and
+         *     one who already has a ride there is `already_assigned`, so sending it twice is safe.
+         */
+        post: operations["student_transport_assignments:copy_riders_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -18821,6 +18929,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/voucher-run-periods": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the billing periods that still have invoices to collect
+         * @description `GET /voucher-run-periods`: each label, and how many invoices of it the caller can
+         *     issue a voucher for.
+         */
+        get: operations["voucher_run_periods_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/voucher-runs/{id}:download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get a signed link to the file of your own finished job
+         * @description `POST /voucher-runs/{job_id}:download`.
+         */
+        post: operations["voucher_runs_:download_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/vouchers": {
         parameters: {
             query?: never;
@@ -18895,6 +19044,27 @@ export interface paths {
         put?: never;
         /** @description `POST /vouchers/{id}:void` — §7.2's correction, which is never an edit. */
         post: operations["vouchers_:void_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/vouchers:issue-run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Issue and print the bank vouchers of one billing period
+         * @description ⚿ `POST /vouchers:issue-run`: 202 + job. The job reads the invoices again with the
+         *     requester's access at that time.
+         */
+        post: operations["vouchers:issue_run_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -19850,14 +20020,6 @@ export interface components {
             outcome: components["schemas"]["AssetDisposalOutcomeEnum"];
             reason: string;
         };
-        /** @description `POST /assets:import` (multipart): the file is read once, by the job, and not stored. */
-        AssetImport: {
-            /**
-             * Format: uri
-             * @description CSV (UTF-8) or .xlsx, at most 1,000 rows.
-             */
-            file: string;
-        };
         AssetLabels: {
             /** @description At most 500 different assets; a repeated id prints one label. */
             asset_ids: string[];
@@ -20702,6 +20864,9 @@ export interface components {
             replace: boolean;
             student_ids: string[];
         };
+        BulkInvitationRequest: {
+            guardians: components["schemas"]["SelectedGuardian"][];
+        };
         /**
          * @description `POST /student-attendance:bulk-mark` — one section, one date, one period.
          *
@@ -21287,6 +21452,48 @@ export interface components {
         };
         CopyLabels: {
             copy_ids: string[];
+        };
+        CopyRiderCheck: {
+            /** Format: uuid */
+            student_id: string;
+            readonly student_name: string;
+            admission_number: string;
+            pickup_stop_name: string;
+            readonly drop_stop_name: string;
+            check: components["schemas"]["TransportCopyCheckEnum"];
+            code: components["schemas"]["TransportRefusalEnum"] | null;
+            message: string | null;
+        };
+        CopyRiders: {
+            /** Format: uuid */
+            route_id: string;
+            /**
+             * Format: uuid
+             * @description Whose riders to copy: those still riding on its last day. It may be over.
+             */
+            source_session_id: string;
+            /**
+             * Format: uuid
+             * @description The session to copy them to.
+             */
+            academic_session_id: string;
+            /** Format: date */
+            start_date: string;
+            student_ids: string[];
+        };
+        CopyRidersPreview: {
+            /** Format: date */
+            start_date: string;
+            /**
+             * Format: date
+             * @description The new session's first day. Days ridden before `start_date` are not charged.
+             */
+            session_start_date: string;
+            /** @description Free on the busiest day from the start date. Null: no vehicle, so no limit. */
+            seats_left: number | null;
+            /** @description Riders not listed because the caller may not assign them. */
+            unreachable_riders: number;
+            riders: components["schemas"]["CopyRiderCheck"][];
         };
         /** @description `POST /vehicle-maintenance/{id}:correct-odometer`. */
         CorrectOdometer: {
@@ -23624,6 +23831,14 @@ export interface components {
             /** Format: date-time */
             expires_at: string;
         };
+        /** @description An import's multipart body: the file is read once, by the job, and not stored. */
+        ImportFile: {
+            /**
+             * Format: uri
+             * @description CSV (UTF-8) or .xlsx, at most 1,000 rows.
+             */
+            file: string;
+        };
         /** @description `reports.income_vs_expense`: an income or expense account's net over the period. */
         IncomeVsExpenseReportRow: {
             /** Format: uuid */
@@ -23876,7 +24091,7 @@ export interface components {
             email_shared: number;
         };
         InvitationSelection: {
-            items: components["schemas"]["SelectedGuardian"][];
+            items: components["schemas"]["SelectionItem"][];
             total: number;
         };
         InvitationStateCounts: {
@@ -23985,6 +24200,18 @@ export interface components {
         IssueVoucher: {
             provider: components["schemas"]["VoucherProviderEnum"];
             validity_days?: number;
+        };
+        /** @description `POST /vouchers:issue-run`. Provider and validity are the single issue's own fields. */
+        IssueVoucherRun: {
+            provider: components["schemas"]["VoucherProviderEnum"];
+            validity_days?: number;
+            /** Format: uuid */
+            academic_session_id: string;
+            period_label: string;
+            /** Format: uuid */
+            class_id?: string;
+            /** Format: uuid */
+            section_id?: string;
         };
         /**
          * @description One registry row, for staff. The queryset joins its document and academic session.
@@ -25086,6 +25313,8 @@ export interface components {
              * @description users(id); must be a thread participant.
              */
             readonly sender_id: string;
+            /** @description First and last name; null for a sender without one, never their email or phone. */
+            readonly sender_name: string | null;
             readonly body: string;
             readonly attachments: string[] | null;
             /** @description Staff-only: hidden from guardians and students. */
@@ -25170,18 +25399,24 @@ export interface components {
             user: components["schemas"]["User"];
             recovery_codes: string[];
         };
+        /** @description The caller's password and one factor. A wrong password is refused before any code counts. */
+        MfaDisable: {
+            code?: string;
+            recovery_code?: string;
+            current_password: string;
+        };
         /** @description Schema only: the new secret, shown once, and the URI an authenticator app scans. */
         MfaEnrollResponse: {
             secret: string;
             otpauth_uri: string;
         };
-        /** @description The challenge and one factor: ``code`` or ``recovery_code``. */
+        /** @description The challenge and one factor. */
         MfaVerify: {
+            code?: string;
+            recovery_code?: string;
             /** @description For clients that are not browsers: return the refresh token in the body as `refresh_token` and set no cookie. A browser omits it. */
             return_refresh_token?: boolean;
             mfa_token: string;
-            code?: string;
-            recovery_code?: string;
         };
         /**
          * @description * `in_person` - In person
@@ -25549,6 +25784,13 @@ export interface components {
             description: string;
             /** Format: decimal */
             amount: string;
+        };
+        OpeningCost: {
+            /**
+             * Format: decimal
+             * @description The right opening cost.
+             */
+            unit_cost: string;
         };
         /** @description Every value but `billed_tax` is net of tax. */
         OrderMatch: {
@@ -28930,6 +29172,8 @@ export interface components {
             readonly attendant_name?: string | null;
             /** @description Why the route cannot run today as allocated; empty when it can. A reader who may not see the driver's record gets `driver_unavailable` for any reason about the driver. */
             readonly uncovered_reasons?: components["schemas"]["RouteUncoveredReasonEnum"][];
+            /** @description Expired papers of the route's vehicle. These alone do not stop it running. */
+            readonly warnings?: components["schemas"]["RouteWarningEnum"][];
             /** Format: date-time */
             readonly created_at?: string;
             /** Format: date-time */
@@ -31846,6 +32090,8 @@ export interface components {
             readonly attendant_name: string | null;
             /** @description Why the route cannot run today as allocated; empty when it can. A reader who may not see the driver's record gets `driver_unavailable` for any reason about the driver. */
             readonly uncovered_reasons: components["schemas"]["RouteUncoveredReasonEnum"][];
+            /** @description Expired papers of the route's vehicle. These alone do not stop it running. */
+            readonly warnings: components["schemas"]["RouteWarningEnum"][];
             /** Format: date-time */
             readonly created_at: string;
             /** Format: date-time */
@@ -31940,6 +32186,12 @@ export interface components {
          * @enum {string}
          */
         RouteUtilizationRowKindEnum: "route-utilization";
+        /**
+         * @description * `vehicle_insurance_expired` - Vehicle insurance expired
+         *     * `vehicle_fitness_expired` - Vehicle fitness certificate expired
+         * @enum {string}
+         */
+        RouteWarningEnum: "vehicle_insurance_expired" | "vehicle_fitness_expired";
         /**
          * @description `PUT /payment-gateway-accounts/current`. Credentials are write-only.
          *
@@ -32202,6 +32454,13 @@ export interface components {
             /** Format: uuid */
             id: string;
             version: string;
+        };
+        SelectionItem: {
+            /** Format: uuid */
+            id: string;
+            version: string;
+            /** @description The account also opens a child you cannot see. */
+            has_other_children: boolean;
         };
         /**
          * @description The body of `POST /exams/{id}:send-results-back` (§7.1).
@@ -32477,6 +32736,64 @@ export interface components {
          * @enum {string}
          */
         StaffDesignationChangedEventKindEnum: "designation_changed";
+        /** @description `GET /staff/{id}`: the record, plus what only the detail screen asks. */
+        StaffDetail: {
+            /** Format: uuid */
+            readonly id: string;
+            employee_number?: string;
+            /**
+             * Format: uuid
+             * @description users(id) — portal account; set only by :invite (ADR-0033).
+             */
+            readonly user_id: string | null;
+            first_name: string;
+            last_name: string;
+            gender?: components["schemas"]["GenderEnum"];
+            /** Format: date */
+            date_of_birth?: string | null;
+            /** Format: uuid */
+            photo_file_id?: string | null;
+            /** Format: uri */
+            readonly photo_url: string | null;
+            staff_type: components["schemas"]["StaffTypeEnum"];
+            /** Format: uuid */
+            campus_id: string;
+            readonly campus_name: string;
+            /** Format: uuid */
+            department_id?: string | null;
+            readonly department_name: string | null;
+            /** Format: uuid */
+            designation_id?: string | null;
+            readonly designation_name: string | null;
+            /** Format: uuid */
+            reports_to_staff_id?: string | null;
+            employment_type?: components["schemas"]["EmploymentTypeEnum"];
+            readonly employment_status: components["schemas"]["EmploymentStatusEnum"];
+            /** Format: date */
+            joining_date: string;
+            /** Format: date */
+            readonly exit_date: string | null;
+            readonly exit_reason: string | null;
+            email?: (string) | null;
+            /** @description The address the linked account signs in with, which does not follow `email`. Null with no account, or when sensitive_fields_visible is false. */
+            readonly login_email: string | null;
+            phone: string;
+            national_id?: string | null;
+            /** @description Opt-in website-published bio (§10). */
+            public_bio?: string | null;
+            /** @description Opt-in: list this person, with photo and bio, on the website. */
+            show_on_website?: boolean;
+            address?: unknown;
+            custom_fields?: unknown;
+            /** @description Whether national_id, date_of_birth, address and exit_reason are shown. When false they are null whatever is stored. */
+            readonly sensitive_fields_visible: boolean;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+            /** @description Two-factor sign-in is on for this person's login and the caller may reset it with :reset-mfa. False says no more than that. */
+            readonly can_reset_mfa: boolean;
+        };
         StaffDocument: {
             /** Format: uuid */
             readonly id: string;
@@ -33285,6 +33602,8 @@ export interface components {
             readonly purchase_order_item_id: string | null;
             readonly reference: string;
             readonly reason: string;
+            /** @description The opening balance, or a correction of its cost. */
+            readonly is_opening: boolean;
             /** Format: date-time */
             readonly moved_at: string;
             /** Format: uuid */
@@ -34723,11 +35042,11 @@ export interface components {
             readonly activated_at: string | null;
             /** Format: date-time */
             readonly decided_at: string | null;
-            /** @description Blank for a family. */
+            /** @description Blank for a family, and for a driver or attendant. */
             readonly decision_note: string;
             /**
              * Format: uuid
-             * @description Who asked, and so may not decide it. Null for a family.
+             * @description Who asked, and so may not decide it. Null where `decision_note` is blank.
              */
             readonly created_by: string | null;
             /** Format: date-time */
@@ -34745,14 +35064,22 @@ export interface components {
         TransportAssignmentStatusEnum: "pending" | "active" | "rejected" | "ended";
         /**
          * @description * `assigned` - Assigned
+         *     * `already_assigned` - Already assigned
          *     * `refused` - Refused
          *     * `not_found` - Not found
          * @enum {string}
          */
-        TransportBulkOutcomeEnum: "assigned" | "refused" | "not_found";
+        TransportBulkOutcomeEnum: "assigned" | "already_assigned" | "refused" | "not_found";
         TransportCard: {
             rides: components["schemas"]["PortalRide"][];
         };
+        /**
+         * @description * `ready` - Will be copied
+         *     * `already_assigned` - Already assigned
+         *     * `refused` - Refused
+         * @enum {string}
+         */
+        TransportCopyCheckEnum: "ready" | "already_assigned" | "refused";
         TransportExpenseCategory: {
             /** Format: uuid */
             readonly id: string;
@@ -34794,9 +35121,10 @@ export interface components {
          *     * `replaced_too_early` - The new ride must start after the current one did. Delete the current one if it is wrong.
          *     * `overlaps` - The new ride must start after the previous one ends.
          *     * `route_full` - Every seat on this route is taken.
+         *     * `stop_removed` - This student's stop is no longer on the route.
          * @enum {string}
          */
-        TransportRefusalEnum: "student_not_active" | "not_enrolled" | "other_campus" | "already_riding" | "current_ride_out_of_reach" | "replaced_too_early" | "overlaps" | "route_full";
+        TransportRefusalEnum: "student_not_active" | "not_enrolled" | "other_campus" | "already_riding" | "current_ride_out_of_reach" | "replaced_too_early" | "overlaps" | "route_full" | "stop_removed";
         /** @description `POST /transport-reports/{kind}:export`: the same filters, and the file format. */
         TransportReportExport: {
             /**
@@ -35175,6 +35503,10 @@ export interface components {
          * @enum {string}
          */
         VoucherProviderEnum: "bank_branch" | "easypaisa" | "jazzcash";
+        VoucherRunPeriod: {
+            period_label: string;
+            invoice_count: number;
+        };
         /**
          * @description * `issued` - Issued
          *     * `paid` - Paid
@@ -37412,7 +37744,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "multipart/form-data": components["schemas"]["AssetImport"];
+                "multipart/form-data": components["schemas"]["ImportFile"];
             };
         };
         responses: {
@@ -37910,10 +38242,44 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MfaDisable"];
+                "application/x-www-form-urlencoded": components["schemas"]["MfaDisable"];
+                "multipart/form-data": components["schemas"]["MfaDisable"];
+            };
+        };
         responses: {
             /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description validation_error (a wrong password names current_password), or invalid_mfa_code */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A platform account, or the caller is impersonating (impersonation_forbidden) */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description mfa_not_enabled */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description mfa_locked, with Retry-After unless only a reset or an unlock lifts it, or too many requests */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -44419,6 +44785,39 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["InvitationSummary"];
                 };
+            };
+        };
+    };
+    "guardian_invitations:bulk_send_create": {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkInvitationRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["BulkInvitationRequest"];
+                "multipart/form-data": components["schemas"]["BulkInvitationRequest"];
+            };
+        };
+        responses: {
+            /** @description {'data': {'job_id': str, 'status': 'queued'}} */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description portal_disabled */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -54963,7 +55362,7 @@ export interface operations {
     routes_manifest_retrieve: {
         parameters: {
             query: {
-                /** @description Today when left out. */
+                /** @description Today when left out. The route's driver and attendant may ask for today only. */
                 date?: string;
                 /**
                  * @description * `json` - json
@@ -56832,7 +57231,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Staff"];
+                    "application/json": components["schemas"]["StaffDetail"];
                 };
             };
         };
@@ -56856,7 +57255,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description conflict: another module still has a claim on this staff member, such as an unreturned library book or school asset. */
+            /** @description conflict: they still have duties, loans or assets that must be settled first. last_school_owner: they are the school's only active owner. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -56939,7 +57338,7 @@ export interface operations {
                     "application/json": components["schemas"]["Staff"];
                 };
             };
-            /** @description Already exited */
+            /** @description conflict: already exited. last_school_owner: they are the school's only active owner. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -56995,6 +57394,47 @@ export interface operations {
                 content?: never;
             };
             /** @description No email address, or an unknown role */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "staff_:reset_mfa_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The account holds a role the caller may not give, or the caller is impersonating (impersonation_forbidden) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description own_mfa_reset, mfa_not_enabled, email_in_use (a guardian's or student's login too), or the staff member has exited */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A staff member with no account yet */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -57813,6 +58253,69 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PaginatedPurchaseHistoryList"];
                 };
+            };
+        };
+    };
+    "stock_items_:correct_opening_cost_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpeningCost"];
+                "application/x-www-form-urlencoded": components["schemas"]["OpeningCost"];
+                "multipart/form-data": components["schemas"]["OpeningCost"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockItem"];
+                };
+            };
+            /** @description No opening stock, other stock has moved, or the cost is the same. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "stock_items:import_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["ImportFile"];
+            };
+        };
+        responses: {
+            /** @description {'data': {'job_id': str, 'status': 'queued'}} */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The file is too large or has too many rows. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -58894,6 +59397,13 @@ export interface operations {
                     "application/json": components["schemas"]["PromotionTransitionResult"];
                 };
             };
+            /** @description conflict: the batch is already reverted, it created next-session enrollments, or one of its graduates has been enrolled again or left since. quota_exceeded: the school's plan limit would be passed (`meta` {metric, limit, usage, adding}). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     "student_promotions_:submit_create": {
@@ -59274,6 +59784,58 @@ export interface operations {
             };
         };
     };
+    "student_transport_assignments:copy_riders_retrieve": {
+        parameters: {
+            query: {
+                /** @description The session to copy them to. */
+                academic_session_id: string;
+                route_id: string;
+                /** @description Whose riders to copy: those still riding on its last day. It may be over. */
+                source_session_id: string;
+                /** @description The first day of the new rides. Left out: the session's first day, or today if that is later. */
+                start_date?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CopyRidersPreview"];
+                };
+            };
+        };
+    };
+    "student_transport_assignments:copy_riders_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CopyRiders"];
+                "application/x-www-form-urlencoded": components["schemas"]["CopyRiders"];
+                "multipart/form-data": components["schemas"]["CopyRiders"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkAssignResult"];
+                };
+            };
+        };
+    };
     students_list: {
         parameters: {
             query?: {
@@ -59546,6 +60108,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["StudentEnrollment"];
                 };
+            };
+            /** @description conflict: the student already has an enrollment in this session, or the roll number is taken in the section. quota_exceeded: the school's plan limit would be passed (`meta` {metric, limit, usage, adding}). Only a returning graduate is counted. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -61596,6 +62165,55 @@ export interface operations {
             };
         };
     };
+    voucher_run_periods_list: {
+        parameters: {
+            query: {
+                academic_session_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoucherRunPeriod"][];
+                };
+            };
+        };
+    };
+    "voucher_runs_:download_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttachmentDownload"];
+                };
+            };
+            /** @description conflict: the job has not succeeded. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     vouchers_list: {
         parameters: {
             query?: {
@@ -61699,6 +62317,32 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["FeeVoucher"];
                 };
+            };
+        };
+    };
+    "vouchers:issue_run_create": {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IssueVoucherRun"];
+                "application/x-www-form-urlencoded": components["schemas"]["IssueVoucherRun"];
+                "multipart/form-data": components["schemas"]["IssueVoucherRun"];
+            };
+        };
+        responses: {
+            /** @description A job resource; poll GET /jobs/{id}. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

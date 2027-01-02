@@ -40,10 +40,12 @@ export const endpoints = {
     passwordReset: "/auth/password-reset",
     passwordResetConfirm: "/auth/password-reset:confirm",
     /** The second factor. `:verify` and `:confirm` set the refresh cookie, so they go through
-     * the auth proxy like login (`/api/auth/mfa:verify`); `:enroll` sets none and goes direct. */
+     * the auth proxy like login (`/api/auth/mfa:verify`); `:enroll` and `:disable` set none and
+     * go direct. */
     mfaVerify: "/mfa:verify",
     mfaConfirm: "/mfa:confirm",
     mfaEnroll: "/auth/mfa:enroll",
+    mfaDisable: "/auth/mfa:disable",
     /** The impersonation handoff (ADR-0037), straight to the API: no refresh cookie is involved.
      * `:exchange` is anonymous; `:end` releases the impersonated session's own grant. */
     impersonationExchange: "/auth/impersonation:exchange",
@@ -70,6 +72,7 @@ export const endpoints = {
     staffExit: (id: string) => `/staff/${id}:exit`,
     /** `POST /staff/{id}:invite`: creates the account and emails an invitation, or resends one. */
     staffInvite: (id: string) => `/staff/${id}:invite`,
+    staffResetMfa: (id: string) => `/staff/${id}:reset-mfa`,
     /** `POST /staff-exports`/`POST /staff-imports` -> `202` + job
      * (`apps/api/apps/staff_management/staff/urls.py`) — each queues a `core.jobs`
      * background job; poll it via `jobs.detail` below. */
@@ -368,6 +371,13 @@ export const endpoints = {
     /** `POST /guardians/{id}:invite` (ADR-0033): portal invitation to the email on file. */
     invite: (id: string) => `/guardians/${id}:invite`,
   },
+  /** Guardians to review, then invite to the portal in one job (ADR-0073). */
+  guardianInvitations: {
+    list: "/guardian-invitations",
+    summary: "/guardian-invitations/summary",
+    selection: "/guardian-invitations/selection",
+    bulkSend: "/guardian-invitations:bulk-send",
+  },
   /** Top-level access to a single link — `PATCH` only (module doc §16: "link flags
    * updatable via PATCH /api/v1/student-guardians/{id}"). */
   studentGuardians: {
@@ -451,6 +461,11 @@ export const endpoints = {
     issue: (invoiceId: string) => `/fee-invoices/${invoiceId}/vouchers`,
     /** Colon-action, not a nested path: the registered route is `/vouchers/{id}:void` (`fees.payment.collect`). */
     void: (id: string) => `/vouchers/${id}:void`,
+    /** One billing period's vouchers in one PDF: 202 + a job (`fees.payment.collect`). */
+    issueRun: "/vouchers:issue-run",
+    /** The periods a run can be asked for (`?academic_session_id=`). */
+    runPeriods: "/voucher-run-periods",
+    runDownload: (jobId: string) => `/voucher-runs/${jobId}:download`,
   },
   /** `/refunds`: read with `fees.payment.view`. Every transition is a colon-action: `:create` needs
    * `fees.payment.refund` (a collection action, not a plain POST), `:approve`, `:reject` and
