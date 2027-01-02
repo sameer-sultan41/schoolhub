@@ -1434,7 +1434,7 @@ element, an output that is mocked, an empty list. Then assert the exact value.
 - **Mistake.** The invoice run warned about riders with no fee head, but judged each month as if it had never been invoiced. Once the head was chosen, a repeated run skipped every student and warned about nobody, and no later run billed them (`transport/charges.py`, `billing_notes`).
 - **Check.** For every warning or refusal, write the test that does what the message says and then repeats the action. The result must be the problem solved or a message saying what is left, never silence.
 
-### L299. Changing what a report accepts breaks what was saved before
+### L300. Changing what a report accepts breaks what was saved before
 
 - **Mistake.** The plan to take the date off the aging report listed seven places that read a stored configuration and missed an eighth: copying a saved report sends the stored one through the same check as a request, so every copy of an old report would have been a 422 (found while building ADR-0075).
 - **Check.** When a stored configuration's rules change, follow each stored value (`SavedReport.config`, `ReportDelivery.config`, an export job's payload) to everything that reads it, not only the callers of the parser. Test each with a value stored under the old rule: run, copy, schedule, sweep, delivery, queued export, download.
