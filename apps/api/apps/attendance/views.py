@@ -590,6 +590,8 @@ class LateRegisterViewSet(
     scope_campus_field = "section__campus_id"
     required_feature = FEATURE
     required_permission = CORRECTION_CREATE
+    # An approver holds no create key. `get_queryset` narrows what each key reads.
+    scope_read_permission = CORRECTION_READ
     required_permission_map = {
         "list": CORRECTION_READ,
         "retrieve": CORRECTION_READ,

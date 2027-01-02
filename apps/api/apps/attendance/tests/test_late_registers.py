@@ -18,6 +18,7 @@ from apps.attendance.tests.base import AttendanceAPITestCase
 from apps.attendance.tests.factories import (
     MARKING_DATE,
     CampusFactory,
+    ClassFactory,
     SectionFactory,
     StudentAttendanceFactory,
     TenantFactory,
@@ -436,7 +437,11 @@ class CrossTenantTests(LateRegisterTestCase):
         )
         authenticate(self.client, self.teacher_user)
         with tenant_context(self.other.id):
-            section = SectionFactory(tenant=self.other)
+            section = SectionFactory(
+                tenant=self.other,
+                school_class=ClassFactory(tenant=self.other),
+                campus=CampusFactory(tenant=self.other),
+            )
         self.assertEqual(
             self.send(section_id=str(section.pk)).status_code, status.HTTP_404_NOT_FOUND
         )
