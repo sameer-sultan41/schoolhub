@@ -51,7 +51,7 @@ function job(overrides: Partial<BackgroundJobRecord> = {}): BackgroundJobRecord 
     started_at: "2026-12-20T09:00:01Z",
     status: "succeeded",
     progress: 100,
-    result: { issued: 3, skipped: 2, rows: [] },
+    result: { issued: 3, skipped: 2, rows: [], warnings: [] },
     error: null,
     ...overrides,
   };
@@ -153,7 +153,7 @@ describe("generate invoices", () => {
   });
 
   it("says nothing new was billed, not an error, when a re-run skips everyone", async () => {
-    fetchJob.mockResolvedValue(job({ result: { issued: 0, skipped: 5, rows: [] } }));
+    fetchJob.mockResolvedValue(job({ result: { issued: 0, skipped: 5, rows: [], warnings: [] } }));
     const { user, dialog } = await openDialog();
 
     await generateForMonth(user, dialog);
@@ -165,6 +165,62 @@ describe("generate invoices", () => {
     ).toBeInTheDocument();
     expect(within(dialog).getByText(/5 students skipped/)).toBeInTheDocument();
     expect(within(dialog).queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  describe("what the run could not bill", () => {
+    const NO_HEAD =
+      '400 students ride school transport in this period, but no transport fee was billed: the transport settings have no fee head that can be used. Choose one there, and check that "First month to bill" is not after this period.';
+    const NO_PRICE =
+      "1 student has a ride in this period with no price, so it was not billed. Set a fee on the stop or the route.";
+    const LEFT_OFF =
+      "2 students were already invoiced for this period without a transport fee they owe, and no later invoice run will add it.";
+    const RERUN_DOES_NOT_HELP =
+      "Running the invoices again does not bill students already invoiced for this period: they need Bill now under Student charges for that month.";
+
+    const HREFS = {
+      no_fee_head: "/transport/settings",
+      no_price: "/transport/routes",
+      passed_over: "/fees/charges",
+    };
+
+    const runWith = async (...warnings: { source: string; code: string; count: number }[]) => {
+      fetchJob.mockResolvedValue(job({ result: { issued: 3, skipped: 2, rows: [], warnings } }));
+      const { user, dialog } = await openDialog();
+      await generateForMonth(user, dialog);
+      await within(dialog).findByText("3 invoices created");
+      return dialog;
+    };
+
+    it.each([
+      ["no_fee_head", 400, NO_HEAD, "transport.settings.view", "transport settings"],
+      ["no_price", 1, NO_PRICE, "transport.route.view", "transport routes"],
+      ["passed_over", 2, LEFT_OFF, "fees.charge.view", "student charges"],
+    ] as const)("words %s and links to where it is fixed", async (code, count, text, key, page) => {
+      asUser(...INVOICING_PERMISSIONS, key);
+
+      const dialog = await runWith({ source: "transport", code, count });
+
+      const warning = within(dialog).getByRole("alert");
+      expect(warning).toHaveTextContent(`${text} ${RERUN_DOES_NOT_HELP}`);
+      const link = within(warning).getByRole("link", { name: `Open ${page}` });
+      expect(link).toHaveAttribute("href", HREFS[code]);
+    });
+
+    it("offers no link to someone who may not open the screen", async () => {
+      const dialog = await runWith({ source: "transport", code: "no_fee_head", count: 400 });
+
+      expect(within(dialog).getByRole("alert")).toHaveTextContent(NO_HEAD);
+      expect(within(dialog).queryByRole("link")).not.toBeInTheDocument();
+    });
+
+    it("ignores a warning it has no words for", async () => {
+      const dialog = await runWith(
+        { source: "transport", code: "something_new", count: 2 },
+        { source: "hostel", code: "no_price", count: 2 },
+      );
+
+      expect(within(dialog).queryByRole("alert")).not.toBeInTheDocument();
+    });
   });
 
   it("bills a term instead of a month", async () => {
