@@ -129,9 +129,33 @@ describe("vouchers-service", () => {
     ]);
   });
 
+  it("issueVoucherRun asks for the charges, and sends no label, when there is no period", async () => {
+    const { issueVoucherRun } = await import("../vouchers-service");
+    mockPost.mockResolvedValue({ data: { job_id: "j1", status: "queued" } });
+
+    await issueVoucherRun(
+      {
+        academicSessionId: "s1",
+        periodLabel: null,
+        provider: "jazzcash",
+        classId: null,
+        sectionId: null,
+      },
+      "key-1",
+    );
+
+    expect(mockPost).toHaveBeenCalledWith(
+      "/vouchers:issue-run",
+      { academic_session_id: "s1", charges_only: true, provider: "jazzcash" },
+      { idempotencyKey: "key-1" },
+    );
+  });
+
   it("fetchVoucherRunPeriods GETs the session's periods", async () => {
     const { fetchVoucherRunPeriods } = await import("../vouchers-service");
-    mockGet.mockResolvedValue({ data: [{ period_label: "2026-10", invoice_count: 3 }] });
+    mockGet.mockResolvedValue({
+      data: [{ period_label: "2026-10", charges_only: false, invoice_count: 3 }],
+    });
 
     await expect(fetchVoucherRunPeriods("s1")).resolves.toHaveLength(1);
     expect(mockGet).toHaveBeenCalledWith("/voucher-run-periods", {

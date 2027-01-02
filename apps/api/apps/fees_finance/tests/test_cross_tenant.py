@@ -521,6 +521,33 @@ class FinanceCrossTenantTests(FeesFinanceAPITestCase):
         )
         self.assertEqual(periods.status_code, status.HTTP_404_NOT_FOUND)
 
+    def test_another_schools_bill_now_invoices_are_neither_listed_nor_run(self) -> None:
+        with tenant_context(self.other_tenant.id):
+            self.other_invoice.period_label = f"Charges {self.other_invoice.invoice_no}"
+            self.other_invoice.save(update_fields=["period_label"])
+        own = {"academic_session_id": str(self.session.pk)}
+
+        periods = self.client.get("/api/v1/voucher-run-periods", own)
+        self.assertEqual(periods.status_code, status.HTTP_200_OK)
+        self.assertFalse([row for row in periods.json()["data"] if row["charges_only"]])
+
+        for session, expected in (
+            (self.session, status.HTTP_422_UNPROCESSABLE_ENTITY),
+            (self.other_session, status.HTTP_404_NOT_FOUND),
+        ):
+            with self.subTest(expected):
+                response = self.client.post(
+                    "/api/v1/vouchers:issue-run",
+                    {
+                        "academic_session_id": str(session.pk),
+                        "charges_only": True,
+                        "provider": "bank_branch",
+                    },
+                    format="json",
+                    HTTP_IDEMPOTENCY_KEY=f"charges-{expected}",
+                )
+                self.assertEqual(response.status_code, expected, response.content)
+
     def test_voiding_a_foreign_voucher_is_not_found(self) -> None:
         response = self.client.post(
             f"/api/v1/vouchers/{self.other_voucher.pk}:void",

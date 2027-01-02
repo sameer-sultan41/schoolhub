@@ -25,13 +25,15 @@ export interface IssueVoucherInput {
   validityDays?: number | null;
 }
 
-/** A billing period with invoices left to collect, and how many. */
+/** A billing period with invoices left to collect, and how many; or, with no label, every
+ * invoice Bill now made (`charges_only`). */
 export type VoucherRunPeriod = ApiSchemas["VoucherRunPeriod"];
 
 /** One period's vouchers for one provider, narrowed to a class and a section when given. */
 export interface IssueVoucherRunInput extends IssueVoucherInput {
   academicSessionId: string;
-  periodLabel: string;
+  /** Null for the invoices Bill now made, whatever their labels. */
+  periodLabel: string | null;
   classId: string | null;
   sectionId: string | null;
 }

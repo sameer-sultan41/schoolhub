@@ -373,6 +373,7 @@ Plan: [`2026-12-25-transport.md`](../superpowers/plans/2026-12-25-transport.md).
   - Started under impersonation, the job keeps the operator's id from the token, and each invoice's audit row has it in `impersonated_by`.
   - With no usable fee head, or for a month before `billing_starts_on`, it is refused (422) and names the setting.
   - The job chooses the riders again and bills each through `:invoice-charges`' own service, in a transaction of its own, with the same audit row and family notice. Its result has `billed`, `nothing_owed` and `refused` (the student, the session and the reason). One refusal leaves the rest billed, and running it again bills nobody twice.
+  - The bank vouchers of these invoices are printed in one run, as "Made with Bill now" ([ADR-0086](../decisions/0086-voucher-run.md)).
 
 The first state that applies is shown:
 

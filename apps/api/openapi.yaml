@@ -38083,7 +38083,7 @@ paths:
       description: |-
         `GET /voucher-run-periods`: each label, and how many invoices of it the caller can
         issue a voucher for.
-      summary: List the billing periods that still have invoices to collect
+      summary: 'List what a voucher run can print: periods, and the Bill now invoices'
       parameters:
       - in: query
         name: academic_session_id
@@ -38296,7 +38296,8 @@ paths:
       description: |-
         ⚿ `POST /vouchers:issue-run`: 202 + job. The job reads the invoices again with the
         requester's access at that time.
-      summary: Issue and print the bank vouchers of one billing period
+      summary: Issue and print the bank vouchers of one period or of the Bill now
+        invoices
       parameters:
       - in: header
         name: Idempotency-Key
@@ -49295,7 +49296,12 @@ components:
           format: uuid
         period_label:
           type: string
+          description: One billing period. Required unless `charges_only` is true.
           maxLength: 40
+        charges_only:
+          type: boolean
+          default: false
+          description: Every invoice Bill now made, instead of one period's.
         class_id:
           type: string
           format: uuid
@@ -49304,7 +49310,6 @@ components:
           format: uuid
       required:
       - academic_session_id
-      - period_label
       - provider
     IssuedCertificate:
       type: object
@@ -73844,9 +73849,16 @@ components:
       properties:
         period_label:
           type: string
+          nullable: true
+          description: Null on the `charges_only` row, which has no one label.
+        charges_only:
+          type: boolean
+          description: 'The invoices Bill now made, in one row: ask for them with
+            `charges_only`.'
         invoice_count:
           type: integer
       required:
+      - charges_only
       - invoice_count
       - period_label
     VoucherStatusEnum:

@@ -47,7 +47,8 @@ export function defaultIssueVoucherFormValues(): IssueVoucherFormValues {
 export function createIssueVoucherRunFormSchema(messages: IssueVoucherFormMessages) {
   return createIssueVoucherFormSchema(messages).extend({
     academic_session_id: z.string().min(1, messages.required),
-    // Not trimmed: the server matches the exact label it listed.
+    // A `voucherRunOption`, under the name the server refuses it by. Not trimmed: it holds the
+    // exact label the server listed.
     period_label: z.string().min(1, messages.required),
     class_id: z.string(),
     section_id: z.string(),

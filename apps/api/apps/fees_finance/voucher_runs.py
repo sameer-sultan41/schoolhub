@@ -16,7 +16,7 @@ from enum import StrEnum
 from typing import TYPE_CHECKING, Any
 
 from django.db import DatabaseError
-from django.db.models import Count, F, Max, QuerySet
+from django.db.models import Count, F, Max, Q, QuerySet
 from django.utils import timezone
 
 from apps.fees_finance import documents, services
@@ -48,7 +48,7 @@ OPERATOR_KEY = "impersonated_by"
 VOUCHER_RUN_MAX = 500
 MAX_NAMED_SKIPS = 50
 
-NOTHING_TO_COLLECT = "No invoice of this period has a balance to collect."
+NOTHING_TO_COLLECT = "None of these invoices has a balance to collect."
 OVER_THE_LIMIT = "This covers {count} invoices and one run prints at most {limit}. {advice}"
 CHOOSE_FEWER = "Choose a class or a section."
 
@@ -93,8 +93,10 @@ class RunRequest:
     """What to print."""
 
     academic_session_id: uuid.UUID
-    period_label: str
     provider: str
+    #: One of these two: a billing period, or every charge-only invoice.
+    period_label: str | None = None
+    charges_only: bool = False
     class_id: uuid.UUID | None = None
     section_id: uuid.UUID | None = None
     validity_days: int | None = None
@@ -113,6 +115,8 @@ class RunRequest:
             if spec.name in ids and payload[spec.name]
             else payload[spec.name]
             for spec in fields(cls)
+            # A job queued by an older release has no value for a newer field.
+            if spec.name in payload
         }
         return cls(**values)
 
@@ -207,7 +211,10 @@ def _owed_in_session(user: SignedInUser, academic_session_id: uuid.UUID) -> Quer
 
 def covered_invoices(user: SignedInUser, run: RunRequest) -> QuerySet[FeeInvoice]:
     """The run's invoices. Class is the one billed; section is the enrolment's current one."""
-    invoices = _owed_in_session(user, run.academic_session_id).filter(period_label=run.period_label)
+    asked = Q(period_label=run.period_label)
+    if run.charges_only:
+        asked = services.charge_only_invoices()
+    invoices = _owed_in_session(user, run.academic_session_id).filter(asked)
     if run.class_id:
         invoices = invoices.filter(student_enrollment__school_class_id=run.class_id)
     if run.section_id:
@@ -216,16 +223,28 @@ def covered_invoices(user: SignedInUser, run: RunRequest) -> QuerySet[FeeInvoice
 
 
 def run_periods(user: SignedInUser, academic_session_id: uuid.UUID) -> list[dict[str, Any]]:
-    """The period labels a run can be asked for, newest first, each with its invoice count."""
+    """What a run can be asked for, newest first, each with its invoice count.
+
+    The charge-only invoices are one row: each has a label of its own, so by label they would be
+    one row, and one run, per invoice.
+    """
+    owed = _owed_in_session(user, academic_session_id)
+    charge_only = services.charge_only_invoices()
     periods = (
-        _owed_in_session(user, academic_session_id)
-        .filter(period_label__gt="")
+        owed.filter(period_label__gt="")
+        .exclude(charge_only)
         .values("period_label")
         .annotate(invoice_count=Count("pk"), latest=Max("issue_date"))
         .order_by("-latest", "period_label")
-        .values("period_label", "invoice_count")
     )
-    return [dict(row) for row in periods]
+    rows: list[dict[str, Any]] = [{**row, "charges_only": False} for row in periods]
+    charges = owed.filter(charge_only).aggregate(
+        invoice_count=Count("pk"), latest=Max("issue_date")
+    )
+    if charges["invoice_count"]:
+        rows.append({**charges, "period_label": None, "charges_only": True})
+        rows.sort(key=lambda row: row["latest"], reverse=True)
+    return rows
 
 
 def assert_run_fits(user: SignedInUser, run: RunRequest) -> None:
@@ -421,6 +440,7 @@ def _audit_run(job: BackgroundJob, outcome: RunOutcome, *, actor_id: uuid.UUID) 
         name: job.payload[name]
         for name in ("academic_session_id", "provider", "class_id", "section_id")
     }
+    context["charges_only"] = job.payload.get("charges_only", False)
     context.update({name: result[name] for name in ("issued", "reprinted", "skipped")})
     with tenant_atomic(job.tenant_id):
         record_system_audit(

@@ -18937,7 +18937,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List the billing periods that still have invoices to collect
+         * List what a voucher run can print: periods, and the Bill now invoices
          * @description `GET /voucher-run-periods`: each label, and how many invoices of it the caller can
          *     issue a voucher for.
          */
@@ -19060,7 +19060,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Issue and print the bank vouchers of one billing period
+         * Issue and print the bank vouchers of one period or of the Bill now invoices
          * @description ⚿ `POST /vouchers:issue-run`: 202 + job. The job reads the invoices again with the
          *     requester's access at that time.
          */
@@ -24207,7 +24207,13 @@ export interface components {
             validity_days?: number;
             /** Format: uuid */
             academic_session_id: string;
-            period_label: string;
+            /** @description One billing period. Required unless `charges_only` is true. */
+            period_label?: string;
+            /**
+             * @description Every invoice Bill now made, instead of one period's.
+             * @default false
+             */
+            charges_only: boolean;
             /** Format: uuid */
             class_id?: string;
             /** Format: uuid */
@@ -35504,7 +35510,10 @@ export interface components {
          */
         VoucherProviderEnum: "bank_branch" | "easypaisa" | "jazzcash";
         VoucherRunPeriod: {
-            period_label: string;
+            /** @description Null on the `charges_only` row, which has no one label. */
+            period_label: string | null;
+            /** @description The invoices Bill now made, in one row: ask for them with `charges_only`. */
+            charges_only: boolean;
             invoice_count: number;
         };
         /**

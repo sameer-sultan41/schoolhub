@@ -22,7 +22,11 @@ which a family may be holding and a bank will still take.
 6. Each invoice is decided under its own lock and committed on its own. A failure skips that invoice.
 7. The chosen vouchers are read once more before printing. One paid or voided since, whose invoice
    was canceled, or whose balance changed, is counted as skipped.
-8. A run covers at most 500 invoices. 500 pages took 10 seconds and 364 MB to render.
+8. The invoices Bill now made (ADR-0052) are one choice, `charges_only`, and one run covers them.
+   Each is labeled `Charges <invoice number>`, so by label they would be a period, and a run, each.
+   They are found by having no fee structure and that exact label, compared in the database. A
+   one-off invoice titled "Charges for the trip" stays its own entry.
+9. A run covers at most 500 invoices. 500 pages took 10 seconds and 364 MB to render.
 
 ## Alternatives considered
 
@@ -30,6 +34,10 @@ which a family may be holding and a bank will still take.
   already holds, or the settlement import would flag money that did arrive.
 - **Issue a second voucher beside the old one.** The family could pay both.
 - **Issue inside `:generate`.** It ties a bank to billing and does nothing for invoices already issued.
+- **One fixed label for every Bill now invoice.** The duplicate guard would refuse a student's
+  second one in a session.
+- **A reserved label text for the Bill now choice.** A period's label is free text, so a school could
+  type the same words. The request names one of `period_label` and `charges_only`, never both.
 - **One transaction for the run.** One bad invoice, or a failed render, would undo hundreds.
 
 ## Consequences
