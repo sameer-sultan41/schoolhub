@@ -58,6 +58,7 @@ function staffDetail(overrides: Partial<StaffDetailRecord> = {}): StaffDetailRec
     address: null,
     sensitive_fields_visible: true,
     login_email: null,
+    can_reset_mfa: false,
     ...overrides,
   };
 }
@@ -145,6 +146,25 @@ describe("StaffInviteButton", () => {
     expect(mockInviteStaff).toHaveBeenCalledWith("st-1", expect.any(String), [
       { role_id: "r-hr", scope: "all" },
     ]);
+  });
+
+  it("starts a new Idempotency-Key after a server error", async () => {
+    mockInviteStaff.mockRejectedValue(
+      new ApiError({ code: "failed", message: "Failed.", status: 500, url: "/staff/st-1:invite" }),
+    );
+    renderButton(staffDetail({ user_id: "u-9" }));
+    const user = userEvent.setup();
+
+    for (const attempt of [1, 2]) {
+      await user.click(screen.getByRole("button", { name: /resend invitation/i }));
+      await waitFor(() => {
+        expect(toast.error).toHaveBeenCalledTimes(attempt);
+      });
+    }
+
+    const [first, second] = mockInviteStaff.mock.calls.map((call) => call[1]);
+    expect(first).toBeTruthy();
+    expect(second).not.toBe(first);
   });
 
   it("can invite before the role is decided", async () => {

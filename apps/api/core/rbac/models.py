@@ -95,6 +95,10 @@ class User(AbstractBaseUser, PermissionsMixin, TimestampedModel):
     # lock replay prevention already takes serialises concurrent attempts.
     mfa_failed_attempts = models.PositiveSmallIntegerField(default=0, db_default=0)
     mfa_locked_until = models.DateTimeField(null=True, blank=True)
+    # Consecutive wrong passwords at sign-in, and the last one's time; a lock's end is worked out
+    # from the two (core/rbac/password_lockout.py). In the row for the same reason as those above.
+    password_failed_attempts = models.PositiveSmallIntegerField(default=0, db_default=0)
+    password_last_failed_at = models.DateTimeField(null=True, blank=True)
     last_login_ip = models.GenericIPAddressField(null=True, blank=True)
 
     objects = UserManager()

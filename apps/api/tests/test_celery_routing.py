@@ -64,6 +64,20 @@ class CeleryRoutingTests(SimpleTestCase):
         self.assertIn(task, app.tasks)
         self.assertEqual(routed_queue(task), "bulk")
 
+    def test_a_voucher_run_is_on_the_bulk_lane(self) -> None:
+        app.loader.import_default_modules()
+        task = "apps.fees_finance.tasks.print_voucher_run_task"
+
+        self.assertIn(task, app.tasks)
+        self.assertEqual(routed_queue(task), "bulk")
+
+    def test_bulk_portal_invitations_run_on_the_bulk_lane(self) -> None:
+        app.loader.import_default_modules()
+        task = "apps.student_management.portal_invitations.tasks.send_portal_invitations_task"
+
+        self.assertIn(task, app.tasks)
+        self.assertEqual(routed_queue(task), "bulk")
+
     def test_the_account_email_tasks_run_on_the_transactional_lane(self) -> None:
         # Someone is waiting at a sign-in screen for these (ADR-0033).
         app.loader.import_default_modules()

@@ -86,7 +86,7 @@ describe("UserDropdownMenu", () => {
       locale: "en",
       tenant_id: "t1",
       tenant_summary: { name: "City School", slug: "city-school" },
-      roles: [{ id: "r1", slug: "school_admin", name: "School Admin", is_custom: false }],
+      roles: ["school_admin"],
       permissions: [],
     });
 
@@ -95,9 +95,33 @@ describe("UserDropdownMenu", () => {
 
     expect(await screen.findByText("School Admin Demo")).toBeInTheDocument();
     expect(screen.getByText("school_admin@demo.localhost")).toBeInTheDocument();
-    expect(screen.getByText("School Admin")).toBeInTheDocument();
+    expect(screen.getByText("School administrator")).toBeInTheDocument();
     expect(screen.queryByText("Jenny Klabber")).not.toBeInTheDocument();
     expect(screen.queryByText("Pro")).not.toBeInTheDocument();
+  });
+
+  it("names every role, and humanises one the school made itself", async () => {
+    mockFetchCurrentUser.mockResolvedValue({
+      ...baseUser(),
+      roles: ["class_teacher", "sports_coordinator"],
+    });
+
+    renderMenu(<UserDropdownMenu />);
+    await openMenu();
+
+    expect(await screen.findByText("Class teacher, Sports coordinator")).toBeInTheDocument();
+  });
+
+  it("names a role held at two campuses once", async () => {
+    mockFetchCurrentUser.mockResolvedValue({
+      ...baseUser(),
+      roles: ["teacher", "librarian", "teacher"],
+    });
+
+    renderMenu(<UserDropdownMenu />);
+    await openMenu();
+
+    expect(await screen.findByText("Teacher, Librarian")).toBeInTheDocument();
   });
 
   it("shows initials instead of a stock photo when no avatar is on file", async () => {

@@ -52,8 +52,8 @@ class StudentStatus(models.TextChoices):
     """Lifecycle of a student record (module doc §11). Kept in sync with the
 
     enrollment-level status enum (`active|promoted|retained|transferred_out|
-    withdrawn|graduated`, added in a later PR) by the withdrawal/transfer
-    services — the two enums describe different things (the person vs. one
+    withdrawn|graduated`, added in a later PR) by the withdrawal, transfer and
+    graduation services — the two enums describe different things (the person vs. one
     session's placement) and are deliberately not the same values.
     """
 
@@ -62,6 +62,14 @@ class StudentStatus(models.TextChoices):
     TRANSFERRED = "transferred", "Transferred"
     WITHDRAWN = "withdrawn", "Withdrawn"
     GRADUATED = "graduated", "Graduated"
+
+
+#: Students who have left the school: not current, not counted, but their records stay readable.
+LEFT_STUDENT_STATUSES = (
+    StudentStatus.WITHDRAWN,
+    StudentStatus.GRADUATED,
+    StudentStatus.TRANSFERRED,
+)
 
 
 class Student(TenantOwnedModel):

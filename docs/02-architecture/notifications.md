@@ -25,7 +25,7 @@ class ChannelAdapter(Protocol):
 
 Adapters own provider-specific formatting, credentials, and status-webhook parsing. Business code never imports a provider SDK directly, so providers can be swapped or regionalized per tenant without touching modules. Provider credentials are platform-level; per-tenant sender identities (email from-address, SMS sender ID, WhatsApp number) are tenant configuration.
 
-**Email as built.** Production sends through the provider's SMTP relay (port 587, STARTTLS), and `config/settings/prod.py` refuses to boot without `EMAIL_HOST`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD` and `DEFAULT_FROM_EMAIL`. Any provider with a relay fits, so choosing one is configuration. Development prints mail to the console.
+**Email as built.** Production sends through the provider's SMTP relay (port 587, STARTTLS), and `config/settings/prod.py` refuses to boot without `EMAIL_HOST`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD` and `DEFAULT_FROM_EMAIL`. Any provider with a relay fits, so choosing one is configuration. The compose stack sends every email to Mailpit; Django run outside compose prints it to the console, and `config/settings/dev.py` refuses any other mail server.
 
 ## 2. Template System
 

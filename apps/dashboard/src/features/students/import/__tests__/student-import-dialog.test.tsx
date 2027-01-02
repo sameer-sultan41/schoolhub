@@ -142,6 +142,35 @@ describe("StudentImportDialog", () => {
     expect(screen.queryByRole("button", { name: /^Import \d/ })).not.toBeInTheDocument();
   });
 
+  it.each([
+    {
+      permissions: [
+        "students.student.import",
+        "students.portal-account.invite",
+        "students.guardian.view",
+      ],
+      links: 1,
+    },
+    { permissions: ["students.student.import"], links: 0 },
+  ])("leads to the invitations after an import: $links link", async ({ permissions, links }) => {
+    jest
+      .mocked(Services.auth.fetchCurrentUser)
+      .mockResolvedValue({ ...USER, permissions } as unknown as AuthenticatedUser);
+    fetchJob.mockImplementation((id) =>
+      Promise.resolve(finished(report({ check_only: id === "check-1" }))),
+    );
+    const user = render();
+    await checkFile(user);
+    const button = await screen.findByRole("button", { name: "Import 3 students" });
+    expect(screen.queryByRole("link", { name: "Review and invite parents" })).toBeNull();
+    await user.click(button);
+    await screen.findByText("3 imported");
+
+    expect(screen.queryAllByRole("link", { name: "Review and invite parents" })).toHaveLength(
+      links,
+    );
+  });
+
   it("can't start the same import twice", async () => {
     start.mockResolvedValueOnce({ jobId: "check-1" });
     start.mockReturnValueOnce(new Promise(() => undefined));

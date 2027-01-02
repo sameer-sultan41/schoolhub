@@ -41,6 +41,7 @@ from apps.fees_finance.views import (
     StudentLedgerView,
     VoucherCollectionImportViewSet,
 )
+from apps.fees_finance.voucher_run_views import VoucherRunDownloadViewSet, VoucherRunViewSet
 
 router = SimpleRouter(trailing_slash=False)
 router.register("ledger-accounts", LedgerAccountViewSet, basename="ledger-accounts")
@@ -178,6 +179,21 @@ urlpatterns = [
         "fee-invoices/<uuid:pk>/vouchers",
         FeeVoucherViewSet.as_view({"post": "issue"}),
         name="fee-invoices-vouchers",
+    ),
+    path(
+        "vouchers:issue-run",
+        VoucherRunViewSet.as_view({"post": "issue_run"}),
+        name="vouchers-issue-run",
+    ),
+    path(
+        "voucher-run-periods",
+        VoucherRunViewSet.as_view({"get": "periods"}),
+        name="voucher-run-periods",
+    ),
+    path(
+        "voucher-runs/<uuid:pk>:download",
+        VoucherRunDownloadViewSet.as_view({"post": "download"}),
+        name="voucher-runs-download",
     ),
     path(
         "vouchers/<uuid:pk>/download",

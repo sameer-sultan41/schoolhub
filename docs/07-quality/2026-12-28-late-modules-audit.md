@@ -132,6 +132,23 @@ Most of these also touch `apps/dashboard/messages/`, `apps/api/openapi.yaml` and
 | 9 Inventory clean-up | m10 to m13 | `A/inventory_assets/{purchase_orders,stock_adjustments,stock_audits}/`, `D/features/inventory/purchase-orders/` | Nothing | M |
 | 10 Reporting clean-up | m14 to m18 | `A/reporting_analytics/schedules/`, `A/examinations/reports.py`, `C/exports/tabular.py`, `D/app/(app)/shell/dashboard/` | Nothing | M |
 
+**Where each fix is** (a finding is closed when its pull request is merged):
+
+| Row above | Pull request |
+| --- | --- |
+| 1 | #338 |
+| 2 | #350 |
+| 3 | #357 for the warnings, then #358 for the bulk "Bill now" |
+| 4 | #353 |
+| 5 | #352 |
+| 6 | #360 |
+| 7 | #362 |
+| 8 | The pull request that adds this table (`fix/transport-cleanup`) |
+| 9 | #361 |
+| 10 | #354, and #359 for m15 |
+
+Questions 1 to 5 in §7 were settled for these fixes, mostly as suggested there. Expired papers only warn (question 4). Questions 6 to 9 are still open.
+
 **Before the pilot:** PRs 1 to 4, and PR 6 if the school has many stock items. PR 7 is needed before the first year-end, and earlier if riders are loaded in bulk.
 
 **Set-up steps, no code:** the owner appoints the store keeper and transport manager, because a school admin cannot give those roles. Choose the transport fee head **before** the first invoice run (avoids M1), and set the default expense category in the inventory settings.

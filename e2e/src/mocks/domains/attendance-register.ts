@@ -24,7 +24,8 @@ import {
   todayUtc,
 } from "./attendance-register-store";
 
-/** `services.ALERT_STATUSES`: a row that becomes one of these queues a guardian alert. */
+/** `services.ALERT_STATUSES`: a row that becomes one of these queues an alert. Every mocked student
+ * has a guardian who can be reached. */
 const ALERT_STATUSES: readonly AttendanceStatus[] = ["absent", "late"];
 /** `services.CORRECTABLE_FIELDS`. */
 const CORRECTABLE_FIELDS = ["status", "check_in_time", "check_out_time", "remarks"] as const;
@@ -113,8 +114,12 @@ function pythonWeekday(isoDate: string): number {
 }
 
 /** `unmarkable_date_issue`, in the server's order: future, holiday, then a non-working day. */
-export function dateIssue(calendar: SchoolCalendar, date: string): DateIssue | null {
-  if (date > todayUtc()) return { reason: "future", holidayName: null };
+export function dateIssue(
+  calendar: SchoolCalendar,
+  date: string,
+  today = todayUtc(),
+): DateIssue | null {
+  if (date > today) return { reason: "future", holidayName: null };
   const holidayName = calendar.holidays[date];
   if (holidayName) return { reason: "holiday", holidayName };
   if (!calendar.workingDays.includes(pythonWeekday(date))) {
@@ -377,7 +382,7 @@ export function attendanceRegisterModule(store: AttendanceRegisterStore): MockMo
     const replays = new Map<string, MockResponse>();
 
     api.get("/student-attendance/my-registers", (request) => {
-      const date = request.searchParams.get("date") || todayUtc();
+      const date = request.searchParams.get("date") || store.today();
       const mine = store.mode === "daily" ? store.sections.filter((s) => s.classTeacher) : [];
       const registers = mine.map((section) => ({
         section_id: section.id,
@@ -399,7 +404,7 @@ export function attendanceRegisterModule(store: AttendanceRegisterStore): MockMo
       const section = store.sections.find((s) => s.id === params.get("section_id"));
       // A register the caller may not mark reads as missing, never forbidden.
       if (!section) return fail(404, "Not found.");
-      const date = params.get("date") ?? todayUtc();
+      const date = params.get("date") ?? store.today();
       const periodId = params.get("period_id");
       const wrongShape = modeRefusal(store, periodId);
       if (wrongShape) return wrongShape;
@@ -415,7 +420,7 @@ export function attendanceRegisterModule(store: AttendanceRegisterStore): MockMo
           on_leave: store.find(student.id, date, null)?.status === "on_leave",
         };
       });
-      const issue = dateIssue(store, date);
+      const issue = dateIssue(store, date, store.today());
       const closed = lockedSessionResponse([store.session], store.session.id) !== undefined;
       const reason = issue?.reason ?? (closed ? "session_closed" : null);
       return ok(entries, {
@@ -444,7 +449,7 @@ export function attendanceRegisterModule(store: AttendanceRegisterStore): MockMo
 
       const closed = lockedSessionResponse([store.session], store.session.id);
       if (closed) return closed;
-      const issue = dateIssue(store, date);
+      const issue = dateIssue(store, date, store.today());
       if (issue) return dateRefusal(date, issue);
       const wrongShape = modeRefusal(store, periodId);
       if (wrongShape) return wrongShape;

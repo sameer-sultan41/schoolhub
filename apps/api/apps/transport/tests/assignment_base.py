@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import datetime
 
+from apps.school_organization.models import AcademicSession
 from apps.school_organization.tests.factories import (
     AcademicSessionFactory,
     ClassFactory,
@@ -44,17 +45,24 @@ class AssignmentTestCase(RouteTestCase):
     def student(self, *, enrolled: bool = True, **fields) -> Student:
         with tenant_context(self.tenant.id):
             student = StudentFactory(**{"tenant": self.tenant, "campus": self.campus, **fields})
-            if enrolled:
-                StudentEnrollmentFactory(
-                    tenant=self.tenant,
-                    student=student,
-                    academic_session=self.session,
-                    school_class=self.school_class,
-                    section=SectionFactory(
-                        tenant=self.tenant, school_class=self.school_class, campus=student.campus
-                    ),
-                )
-            return student
+        if enrolled:
+            self.enroll(student, self.session)
+        return student
+
+    def enroll(self, student: Student, session: AcademicSession, **fields) -> None:
+        """Enrolled from the session's first day."""
+        with tenant_context(self.tenant.id):
+            StudentEnrollmentFactory(
+                tenant=self.tenant,
+                student=student,
+                academic_session=session,
+                school_class=self.school_class,
+                section=SectionFactory(
+                    tenant=self.tenant, school_class=self.school_class, campus=student.campus
+                ),
+                enrollment_date=session.start_date,
+                **fields,
+            )
 
     def ride(
         self, student: Student | None = None, route: Route | None = None, **fields

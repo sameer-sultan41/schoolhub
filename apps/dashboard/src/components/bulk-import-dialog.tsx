@@ -25,19 +25,19 @@ import {
 } from "@/components/responsive-dialog";
 import { ImportReport } from "@/components/import-report";
 import { useCurrentUser } from "@/hooks/use-current-user";
-import { useJobWatch } from "@/hooks/use-job-polling";
+import {
+  fetchJobWithAge,
+  isPollRefused as wasPollRefused,
+  JOB_STALE_AFTER_MS,
+  useJobWatch,
+} from "@/hooks/use-job-polling";
 import { useSessionStorageState } from "@/hooks/use-session-storage-state";
 import { IMPORT_FILE_EXTENSIONS } from "@/lib/constants";
 import { resolveErrorMessage } from "@/lib/error-message";
 import { queryKeys } from "@/lib/query-client";
-import { ApiError, Services } from "@/services";
-import type { BackgroundJobRecord, ImportJobResult } from "@/services/modules/jobs/jobs-service";
-
-/** An unfinished job older than this has lost its worker (a full file takes minutes). */
-const IMPORT_STALE_AFTER_MS = 60 * 60 * 1000;
+import type { ImportJobResult } from "@/services/modules/jobs/jobs-service";
 
 type StartImport = (file: File) => Promise<{ jobId: string }>;
-type WatchedJob = BackgroundJobRecord & { isStale: boolean };
 
 /** What one check was of: its import sends this file with these answers, whatever changed since. */
 interface CheckedFile {
@@ -53,13 +53,6 @@ interface StartedJob {
 /** The bytes as they are now: a picked `File` points at the disk, where it may be edited later. */
 async function copyFile(file: File): Promise<File> {
   return new File([await file.arrayBuffer()], file.name, { type: file.type });
-}
-
-/** Judged by the job's own times when it is read: a killed worker leaves it `running` for good. */
-async function fetchImportJob(id: string): Promise<WatchedJob> {
-  const job = await Services.jobs.fetchJob(id);
-  const since = new Date(job.started_at ?? job.created_at).getTime();
-  return { ...job, isStale: Date.now() - since > IMPORT_STALE_AFTER_MS };
 }
 
 export interface BulkImportDialogProps {
@@ -81,6 +74,8 @@ export interface BulkImportDialogProps {
   canUpload?: boolean;
   /** Shown above the refused rows when others were created: what became of the ones that worked. */
   partialNote?: string;
+  /** Shown below the report of an import that saved somebody: what to do next. */
+  nextStep?: ReactNode;
   /** Checks the file and shows the report first; `start` then runs from its own button. */
   checkFirst?: { start: StartImport; importLabel: (count: number) => string };
   /** Saves the import's template file. */
@@ -109,6 +104,7 @@ export function BulkImportDialog({
   renderFields,
   canUpload = true,
   partialNote,
+  nextStep,
   checkFirst,
   onDownloadTemplate,
 }: BulkImportDialogProps) {
@@ -179,8 +175,8 @@ export function BulkImportDialog({
     isTimedOut,
     isError,
     error: pollError,
-  } = useJobWatch(module, open ? jobId : null, fetchImportJob, {
-    maxDurationMs: checkFirst ? IMPORT_STALE_AFTER_MS : undefined,
+  } = useJobWatch(module, open ? jobId : null, fetchJobWithAge, {
+    maxDurationMs: checkFirst ? JOB_STALE_AFTER_MS : undefined,
     onTimedOut: () => {
       toast.error(checkFirst ? t("stopped") : t("timedOut"));
     },
@@ -202,7 +198,7 @@ export function BulkImportDialog({
   // Worth reconnecting to after a close — unless the server definitively refused the
   // poll (a 404/403, not a network blip or 5xx that outlasted the retries): then there
   // is nothing left to reconnect to, and keeping it would lock this tab's imports.
-  const isPollRefused = isError && !(pollError instanceof ApiError && pollError.isTransient);
+  const isPollRefused = wasPollRefused({ isError, error: pollError });
   const isStopped = isCheckedImport && hasActiveJob && (isPollRefused || isStale);
   const canReconnect = hasActiveJob && !isPollRefused && !isStopped;
   // A server's own error text is untranslated, so an import that checks first never shows it.
@@ -361,6 +357,7 @@ export function BulkImportDialog({
           {hasFinished && result ? (
             <ImportReport result={result} detailed={isCheckedImport} partialNote={partialNote} />
           ) : null}
+          {result && !result.check_only && result.succeeded > 0 ? nextStep : null}
           {hint ? (
             <Alert>
               <AlertDescription>{hint}</AlertDescription>

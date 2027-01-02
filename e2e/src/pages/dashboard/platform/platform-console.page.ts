@@ -17,6 +17,31 @@ export class PlatformConsolePage extends BasePage {
     return this.page.getByRole("button", { name: /^verify$|verifying/i });
   }
 
+  /** A tab of the console, by its name in "Platform console sections". */
+  section(name: "Tenants" | "Plans"): Locator {
+    return this.page
+      .getByRole("navigation", { name: "Platform console sections" })
+      .getByRole("link", { name, exact: true });
+  }
+
+  get newPlan(): Locator {
+    return this.page.getByRole("button", { name: "New plan" });
+  }
+
+  /** A module's checkbox in the plan form, labelled by its flag key. */
+  planModule(key: string): Locator {
+    return this.dialog.getByRole("checkbox", { name: key, exact: true });
+  }
+
+  /** The trial plan in the provision dialog. */
+  get trialPlan(): Locator {
+    return this.dialog.getByRole("combobox", { name: "Trial plan" });
+  }
+
+  option(name: string): Locator {
+    return this.page.getByRole("option", { name, exact: true });
+  }
+
   get table(): Locator {
     return this.page.getByRole("table");
   }

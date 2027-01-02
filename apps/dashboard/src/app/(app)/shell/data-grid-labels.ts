@@ -1,10 +1,9 @@
+import { useMemo } from "react";
+import { useTranslations } from "next-intl";
+
 import type { DataGridLabels } from "@schoolhub/ui";
 
-// Neither of this shell's `DataGrid` consumers (the dashboard's Teams widget, the
-// `/staff` directory) has i18n wiring yet, so these are the one place with
-// hardcoded English strings — @schoolhub/ui's DataGrid requires them explicitly
-// rather than defaulting, precisely so a real i18n consumer can never forget to
-// supply a translation.
+// English for every grid that does not use `useDataGridLabels` yet (docs/deferred-work.md).
 export const DASHBOARD_DATA_GRID_LABELS: DataGridLabels = {
   sortAscending: (column) => `Sort ${column} ascending`,
   sortDescending: (column) => `Sort ${column} descending`,
@@ -26,3 +25,32 @@ export const DASHBOARD_DATA_GRID_LABELS: DataGridLabels = {
   morePages: "More pages",
   paginationNav: "Pagination",
 };
+
+/** A `DataGrid`'s own words, in the page's language. */
+export function useDataGridLabels(): DataGridLabels {
+  const t = useTranslations("common");
+  return useMemo(
+    () => ({
+      sortAscending: (column) => t("sortAscending", { column }),
+      sortDescending: (column) => t("sortDescending", { column }),
+      pinToStart: t("pinToStart"),
+      pinToEnd: t("pinToEnd"),
+      unpinColumn: (column) => t("unpinColumn", { column }),
+      moveToStart: t("moveToStart"),
+      moveToEnd: t("moveToEnd"),
+      dragToReorderColumn: t("dragToReorderColumn"),
+      dragToReorderRow: t("dragToReorderRow"),
+      resizeColumn: (column) => t("resizeColumn", { column }),
+      columnsMenuLabel: t("columns"),
+      columnsMenuTitle: t("toggleColumns"),
+      rowsPerPage: t("rowsPerPage"),
+      pageRangeSummary: (range) => t("pageRange", range),
+      previousPage: t("previousPage"),
+      nextPage: t("nextPage"),
+      goToPage: (page) => t("goToPage", { page }),
+      morePages: t("morePages"),
+      paginationNav: t("pagination"),
+    }),
+    [t],
+  );
+}
