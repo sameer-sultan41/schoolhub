@@ -73,6 +73,27 @@ A requested change to a locked attendance record, with approval outcome; approve
 Indexes: `(tenant_id, status)`; `(tenant_id, student_attendance_id)`; `(tenant_id, staff_attendance_id)`.
 Relationships: N:1 student_attendance, staff_attendance, users (requester/reviewer).
 
+### late_registers
+
+A locked day's register as its sender filled it in, saved to `student_attendance` only when someone else approves it ([ADR-0081](../../decisions/0081-late-registers-need-approval.md)).
+
+| Column | Type | Null | Default | Notes |
+| ------ | ---- | ---- | ------- | ----- |
+| section_id | UUID | no | — | FK → sections |
+| academic_session_id | UUID | no | — | FK → academic_sessions |
+| period_id | UUID | yes | NULL | FK → periods; NULL = daily register |
+| attendance_date | DATE | no | — | Past the lock window when sent |
+| entries | JSONB | no | — | The marks as sent: `student_id`, `status`, times, `remarks` |
+| reason | VARCHAR(500) | no | — | Why the register is late |
+| status | VARCHAR(20) | no | `pending` | Enum: `pending`, `approved`, `rejected`, `cancelled` (withdrawn by the sender) |
+| requested_by | UUID | no | — | FK → users |
+| reviewed_by | UUID | yes | NULL | FK → users; must differ from requested_by (CHECK) |
+| reviewed_at | TIMESTAMPTZ | yes | NULL | |
+| review_note | VARCHAR(500) | yes | NULL | |
+
+Indexes: `(tenant_id, status)`; unique `(tenant_id, section_id, attendance_date, period_id)` where pending and not deleted, NULL periods equal.
+Relationships: N:1 sections, academic_sessions, periods, users (sender/reviewer).
+
 ### leave_types
 
 Tenant-configured leave categories, applicable to staff, students, or both.

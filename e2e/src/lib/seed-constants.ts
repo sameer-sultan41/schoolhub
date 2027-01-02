@@ -26,9 +26,8 @@ export const E2E_SCHOOL_ADMIN_NAME = "E2E School Admin";
 export const E2E_STUDENT_EMAIL = "e2e-student@schoolhub.test";
 
 /**
- * Mirrors seed_e2e_data.py's E2E_CLASS_TEACHER_EMAIL — the only seeded identity
- * holding `attendance.student-attendance.mark`, which the school-admin fixture
- * leaves out. Also §7.2's level-1 leave approver.
+ * Mirrors seed_e2e_data.py's E2E_CLASS_TEACHER_EMAIL — the seeded identity that
+ * marks registers and sends late ones. Also §7.2's level-1 leave approver.
  */
 export const E2E_CLASS_TEACHER_EMAIL = "e2e-class-teacher@schoolhub.test";
 

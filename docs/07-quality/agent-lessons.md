@@ -1469,6 +1469,16 @@ element, an output that is mocked, an empty list. Then assert the exact value.
 - **Mistake.** A staff history test wrote attendance on the 1st, 2nd and 3rd of the current month, and the timeline stops at today. It passed from the 3rd of each month on, and turned `main` red on 1 January 2027 (fixed in #373).
 - **Check.** For a test that builds dates from today, ask what it does on the 1st, on the last day and in January. Where the code leaves out the future, use a month that has ended, or freeze the date.
 
+### L326. A rule that starts refusing an input breaks the tests that used it
+
+- **Mistake.** `:bulk-mark` began to refuse every locked day (ADR-0081). One test in the same file as an edited one still marked a date 210 days back and expected 200 (`test_register_api.py`, caught in review). The register screen also kept a sentence written for the old refusal, "Submit again to save the rest", under the new one.
+- **Check.** When an endpoint starts refusing something it accepted, search for every caller and test of that endpoint, not for the name of the rule, and check the input each one sends. Then read the text each screen adds to that status code, and ask whether it is true for the new reason too.
+
+### L327. Requests in an array literal have all started
+
+- **Mistake.** A live test looped over `[client.get(...), client.post(...)]` and awaited each refusal in turn. Both requests had already gone out, the second failed while the first was being awaited, and Node reported it as unhandled: "ApiError: Not found", with no line of the test named (`attendance-marking.spec.ts`, run 53195785166).
+- **Check.** Await each call that is expected to fail where it is made, or put functions in the array, not promises.
+
 ## 4. Adding a lesson
 
 1. Number it next (`L14`) and give it a short title that states the rule.

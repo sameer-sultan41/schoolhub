@@ -27,6 +27,7 @@ import type {
   RegisterResult,
   StudentAttendanceRecord,
   UnmarkableReason,
+  WaitingLateRegister,
 } from "./student-attendance-type";
 
 /** The student-attendance module's pure helpers. */
@@ -98,6 +99,18 @@ export function toAttendanceMode(value: unknown): AttendanceMode {
   return value === PERIOD_ATTENDANCE_MODE ? PERIOD_ATTENDANCE_MODE : DEFAULT_ATTENDANCE_MODE;
 }
 
+/** `meta.late_register`, or null when nothing is waiting. */
+function toWaitingLateRegister(value: unknown): WaitingLateRegister | null {
+  if (typeof value !== "object" || value === null) return null;
+  const raw = value as Record<string, unknown>;
+  return {
+    id: String(raw.id),
+    requestedBy: String(raw.requested_by),
+    requestedByName: stringOrNull(raw.requested_by_name),
+    createdAt: String(raw.created_at),
+  };
+}
+
 /** The register's `meta` as the screen reads it. A missing or unknown value falls to the
  * read-only side (`markable: false`), so a malformed answer never offers an edit. */
 export function toRegisterMeta(meta: Record<string, unknown> | undefined): RegisterMeta {
@@ -109,6 +122,7 @@ export function toRegisterMeta(meta: Record<string, unknown> | undefined): Regis
     unmarkableReason: isUnmarkableReason(raw.unmarkable_reason) ? raw.unmarkable_reason : null,
     holidayName: stringOrNull(raw.holiday_name),
     academicSessionId: stringOrNull(raw.academic_session_id),
+    lateRegister: toWaitingLateRegister(raw.late_register),
   };
 }
 

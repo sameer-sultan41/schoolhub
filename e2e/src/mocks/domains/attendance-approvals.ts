@@ -27,19 +27,22 @@ const CORRECTION_DECIDED_MESSAGE = {
   reject: "Correction rejected.",
 } as const;
 
-type Decision = "approve" | "reject";
+export type Decision = "approve" | "reject";
 
-function isDecision(action: string | undefined): action is Decision {
+export function isDecision(action: string | undefined): action is Decision {
   return action === "approve" || action === "reject";
 }
 
 /** django-filter's `BooleanFilter` reads `true`/`True`/`1` as true. */
-function isTrue(value: string): boolean {
+export function isTrue(value: string): boolean {
   return ["true", "True", "1"].includes(value);
 }
 
 /** DRF's `OrderingFilter` over one field, `-` for descending; `-created_at` by default. */
-function ordered<T extends Record<string, unknown>>(rows: readonly T[], ordering: string | null) {
+export function ordered<T extends Record<string, unknown>>(
+  rows: readonly T[],
+  ordering: string | null,
+) {
   const key = ordering || "-created_at";
   const direction = key.startsWith("-") ? -1 : 1;
   const field = key.replace(/^-/, "");

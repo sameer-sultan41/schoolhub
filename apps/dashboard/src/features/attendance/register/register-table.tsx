@@ -31,9 +31,12 @@ import {
   withSavedRecords,
 } from "@/services/modules/student-attendance/student-attendance-helper";
 import { rowIssuesFromError } from "@/services/shared/row-issues";
+import { LateRegisterDialog } from "./late-register-dialog";
+import { LateRegisterNotice } from "./late-register-notice";
 import { RegisterRow } from "./register-row";
 import { RegisterSummary } from "./register-summary";
 import { useRegisterForm } from "./use-register-form";
+import { WithdrawLateRegisterDialog } from "./withdraw-late-register-dialog";
 
 export interface RegisterTableProps {
   sectionId: string;
@@ -126,7 +129,13 @@ function useUnmarkableText() {
   };
 }
 
-type Notice = { kind: "error" | "locked"; text: string };
+/** `reloaded`: a conflict. Its sentence depends on what the reload then shows. */
+type Notice = { kind: "error" | "reloaded"; message: string };
+
+/** A refused date: it was locked, opened or closed since the register loaded. */
+function namesDate(error: unknown): boolean {
+  return error instanceof ApiError && "attendance_date" in error.fieldErrors();
+}
 
 function RegisterBody({
   register,
@@ -140,10 +149,14 @@ function RegisterBody({
   const { data: currentUser } = useCurrentUser();
   const unmarkableText = useUnmarkableText();
   const { meta, entries } = register;
-  const form = useRegisterForm(entries, meta.markable);
+  const canCorrect = hasPermission(currentUser, "attendance.correction.create");
+  // Past the lock the marks go to an approver: nobody else's turn while one request waits.
+  const canFillIn = meta.markable && meta.lateRegister === null && (!meta.isLocked || canCorrect);
+  const form = useRegisterForm(entries, canFillIn);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [correcting, setCorrecting] = useState<StudentAttendanceRecord | null>(null);
-  const canCorrect = hasPermission(currentUser, "attendance.correction.create");
+  const [sending, setSending] = useState<BulkMarkInput | null>(null);
+  const [withdrawing, setWithdrawing] = useState<string | null>(null);
   const queryKey = registerQueryKey(params);
 
   const errorText = (error: unknown) =>
@@ -169,40 +182,52 @@ function RegisterBody({
       });
     },
     onError: (error, { input }) => {
-      // The rows the server refused, each with its own sentence; every other choice stays.
-      const issues = rowIssuesFromError(error);
-      const sent = input.entries.map((entry) => entry.studentId);
-      form.setIssues(new Map([...entryIssuesFromError(error, sent), ...issues]));
-      if (error instanceof ApiError && error.status === 409) {
-        // Locked rows are named by no one: reload, and they come back read-only.
-        setNotice({
-          kind: "locked",
-          text: t("register.lockedReloaded", { message: error.message }),
-        });
-        void queryClient.invalidateQueries({ queryKey });
-        return;
-      }
-      setNotice({ kind: "error", text: errorText(error) });
-      // A refused row is a roster that moved since it loaded (a student left the section, or
-      // leave was approved): the reload drops or shows them, so the rest can be sent again.
-      if (issues.size > 0) void queryClient.invalidateQueries({ queryKey });
+      showRefusal(error, input);
     },
   });
+
+  /** Shows a refused submission on the register: the rows it names, its sentence, a reload. */
+  function showRefusal(error: unknown, input: BulkMarkInput) {
+    // The rows the server refused, each with its own sentence; every other choice stays.
+    const issues = rowIssuesFromError(error);
+    const sent = input.entries.map((entry) => entry.studentId);
+    form.setIssues(new Map([...entryIssuesFromError(error, sent), ...issues]));
+    if (error instanceof ApiError && error.status === 409) {
+      // Locked rows are named by no one: reload, and they come back read-only.
+      setNotice({ kind: "reloaded", message: error.message });
+      void queryClient.invalidateQueries({ queryKey });
+      return;
+    }
+    setNotice({ kind: "error", message: errorText(error) });
+    // A refused row is a roster that moved since it loaded (a student left the section, or
+    // leave was approved): the reload drops or shows them, so the rest can be sent again.
+    if (issues.size > 0 || namesDate(error)) void queryClient.invalidateQueries({ queryKey });
+  }
+
+  /** A refusal about the register closes the dialog and shows there; any other stays in it. */
+  function handleSendRefused(error: unknown, input: BulkMarkInput) {
+    const sent = input.entries.map((entry) => entry.studentId);
+    const isConflict = error instanceof ApiError && error.status === 409;
+    const namesRows =
+      rowIssuesFromError(error).size > 0 || entryIssuesFromError(error, sent).size > 0;
+    if (!isConflict && !namesRows && !namesDate(error)) return;
+    setSending(null);
+    showRefusal(error, input);
+  }
 
   function handleSubmit() {
     if (!form.canSubmit || submit.isPending) return;
     setNotice(null);
     form.setIssues(new Map());
-    submit.mutate({
-      key: form.idempotencyKey,
-      input: {
-        sectionId: params.sectionId,
-        attendanceDate: params.date,
-        periodId: params.periodId || null,
-        academicSessionId: meta.academicSessionId ?? undefined,
-        entries: form.buildEntries(),
-      },
-    });
+    const input: BulkMarkInput = {
+      sectionId: params.sectionId,
+      attendanceDate: params.date,
+      periodId: params.periodId || null,
+      academicSessionId: meta.academicSessionId ?? undefined,
+      entries: form.buildEntries(),
+    };
+    if (meta.isLocked) setSending(input);
+    else submit.mutate({ key: form.idempotencyKey, input });
   }
 
   const lockedRows = form.rows.some((row) => row.mode === "locked");
@@ -215,8 +240,12 @@ function RegisterBody({
       <div className="space-y-3 p-4">
         {heading && <h2 className="text-base font-semibold">{heading}</h2>}
         {notice && (
-          <Alert variant={notice.kind === "locked" ? "warning" : "destructive"}>
-            {notice.text}
+          <Alert variant={notice.kind === "reloaded" ? "warning" : "destructive"}>
+            {notice.kind === "error"
+              ? notice.message
+              : t(meta.isLocked ? "register.late.reloaded" : "register.lockedReloaded", {
+                  message: notice.message,
+                })}
           </Alert>
         )}
         {!meta.markable && (
@@ -224,6 +253,12 @@ function RegisterBody({
             {unmarkableText(meta)}
           </Alert>
         )}
+        <LateRegisterNotice
+          meta={meta}
+          hasUnmarked={entries.some((entry) => !entry.record && !entry.on_leave)}
+          canSend={canCorrect}
+          onWithdraw={setWithdrawing}
+        />
         {meta.markable && lockedRows && (
           <Alert variant="info" appearance="light">
             {canCorrect ? t("register.lockedRowsCorrect") : t("register.lockedRows")}
@@ -254,10 +289,11 @@ function RegisterBody({
       )}
       <RegisterSummary
         counts={form.counts}
-        showActions={meta.markable && form.editableCount > 0}
+        showActions={form.editableCount > 0}
         unmarkedEditable={form.unmarkedEditable}
         canSubmit={form.canSubmit}
         isSubmitting={submit.isPending}
+        needsApproval={meta.isLocked}
         onMarkAllPresent={form.markAllPresent}
         onSubmit={handleSubmit}
       />
@@ -268,6 +304,33 @@ function RegisterBody({
             if (!open) setCorrecting(null);
           }}
           target={{ kind: "student", record: correcting }}
+        />
+      )}
+      {sending && (
+        <LateRegisterDialog
+          register={sending}
+          onOpenChange={(open) => {
+            if (!open) setSending(null);
+          }}
+          onSent={() => {
+            setSending(null);
+            form.markSaved();
+            void queryClient.invalidateQueries({ queryKey });
+          }}
+          onRefused={(error) => {
+            handleSendRefused(error, sending);
+          }}
+        />
+      )}
+      {withdrawing !== null && (
+        <WithdrawLateRegisterDialog
+          lateRegisterId={withdrawing}
+          onOpenChange={(open) => {
+            if (!open) setWithdrawing(null);
+          }}
+          onWithdrawn={() => {
+            setNotice(null);
+          }}
         />
       )}
     </section>

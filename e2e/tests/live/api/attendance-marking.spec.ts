@@ -2,8 +2,14 @@ import { ApiError, type ApiClient } from "@schoolhub/api-client";
 import { env } from "@/env";
 import { expect, test } from "@/fixtures";
 import { createLiveSession } from "@/lib/live-api";
-import { seedAttendanceRegister, today, todaysSession } from "@/lib/live-attendance-register";
+import {
+  daysFromToday,
+  seedAttendanceRegister,
+  today,
+  todaysSession,
+} from "@/lib/live-attendance-register";
 import { E2E_CLASS_TEACHER_EMAIL } from "@/lib/seed-constants";
+import { LATE_REGISTER_MESSAGES } from "@/mocks/domains/attendance-late-registers";
 import { ATTENDANCE_MESSAGES } from "@/mocks/domains/attendance-register-store";
 
 /**
@@ -17,7 +23,8 @@ import { ATTENDANCE_MESSAGES } from "@/mocks/domains/attendance-register-store";
  * facts about the module:
  *
  * - **The register is marked for *today*.** §11 refuses a future date and §5.5 locks
- *   yesterday's, so there is exactly one date this lane can write to, which is why the
+ *   yesterday's, which takes a second person's approval (the late-register test below), so there
+ *   is exactly one date `:bulk-mark` writes to, which is why the
  *   fixture builds a run-unique section (see `seedAttendanceRegister`'s header).
  * - **Re-submitting is not an error.** §6 makes marking idempotent per (student, date,
  *   period), so the second submission below asserts `meta.updated`, not a 409 — a
@@ -28,16 +35,15 @@ import { ATTENDANCE_MESSAGES } from "@/mocks/domains/attendance-register-store";
  *
  * **Two identities, deliberately.** The fixture is built by `liveApiClient` (the
  * seeded school admin, which holds the structure and enrolment keys), but every
- * `:bulk-mark` runs as the seeded class teacher, the role that takes the register day to
- * day. The admin fixture does not hold `attendance.student-attendance.mark`.
+ * `:bulk-mark` and late register is sent by the seeded class teacher, who marks registers day to
+ * day. An approval needs a second person, so the two stay apart.
  *
  * Endpoints covered: `GET /student-attendance`, `POST /student-attendance:bulk-mark`,
  * `GET /student-attendance/register` and `GET /student-attendance/my-registers`. The register
  * is read the way the dashboard reads it, by section and date only, so its roster is enrolled
  * in the session containing today (`todaysSession`).
- * The correction flow needs a *locked* row, which needs a date this lane cannot reach —
- * it is covered in the Django suite (`apps/attendance/tests/test_api.py`) and noted here
- * rather than faked with a hand-set `is_locked`, which no endpoint exposes.
+ * `POST /late-registers` and its `:approve` are covered for a past day, with the other tenant's
+ * 404. A student correction is covered in the Django suite (`apps/attendance/tests/test_api.py`).
  */
 
 interface RegisterEntry {
@@ -192,6 +198,63 @@ test.describe("attendance marking (live API)", () => {
       `/student-attendance?section_id=${register.sectionId}&date=${date}`,
     );
     expect(list.data as AttendanceRow[]).toHaveLength(0);
+  });
+
+  test("a past day is saved only once a second person approves it", async ({
+    liveApiClient,
+    liveOtherTenantApiClient,
+  }) => {
+    const yesterday = daysFromToday(-1);
+    const session = await todaysSession(liveApiClient);
+    const register = await seedAttendanceRegister(liveApiClient, {
+      ...session,
+      enrollmentDate: yesterday,
+    });
+    const marker = await markerSession();
+    const marks = {
+      section_id: register.sectionId,
+      academic_session_id: register.sessionId,
+      attendance_date: yesterday,
+      entries: register.studentIds.map((id) => ({ student_id: id, status: "present" })),
+    };
+    const refusalOf = (call: Promise<unknown>) =>
+      call.then(
+        () => null,
+        (caught: unknown) => (caught instanceof ApiError ? caught : null),
+      );
+    const savedRows = async () =>
+      (await marker.get(`/student-attendance?section_id=${register.sectionId}&date=${yesterday}`))
+        .data as AttendanceRow[];
+
+    const direct = await refusalOf(marker.post("/student-attendance:bulk-mark", marks));
+    expect(direct).toMatchObject({ status: 409, message: ATTENDANCE_MESSAGES.needsApproval });
+
+    const late = { ...marks, reason: "The teacher was away." };
+    const sent = (await marker.post("/late-registers", late)).data as {
+      id: string;
+      status: string;
+    };
+    expect(sent.status).toBe("pending");
+    expect(await savedRows()).toHaveLength(0);
+    // The partial unique index, in real PostgreSQL: one waiting request per register.
+    const again = await refusalOf(marker.post("/late-registers", late));
+    expect(again).toMatchObject({ status: 409, message: LATE_REGISTER_MESSAGES.alreadyWaiting });
+
+    // The sender holds no approve key, and another tenant's admin cannot see the request.
+    const own = await refusalOf(marker.post(`/late-registers/${sent.id}:approve`, {}));
+    expect(own?.status).toBe(403);
+    const read = await refusalOf(liveOtherTenantApiClient.get(`/late-registers/${sent.id}`));
+    expect(read?.status).toBe(404);
+    const decided = await refusalOf(
+      liveOtherTenantApiClient.post(`/late-registers/${sent.id}:approve`, {}),
+    );
+    expect(decided?.status).toBe(404);
+
+    const approved = await liveApiClient.post(`/late-registers/${sent.id}:approve`, {});
+    expect(approved.data).toMatchObject({ status: "approved" });
+    const rows = await savedRows();
+    expect(rows.map((row) => row.student_id).sort()).toEqual([...register.studentIds].sort());
+    expect(rows.every((row) => row.status === "present" && row.is_locked)).toBe(true);
   });
 
   test("marking a future date is refused", async ({ liveApiClient }) => {

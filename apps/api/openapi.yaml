@@ -16007,6 +16007,216 @@ paths:
               schema:
                 $ref: '#/components/schemas/BackgroundJob'
           description: ''
+  /api/v1/late-registers:
+    get:
+      operationId: late_registers_list
+      description: '`late_registers`: a locked day''s register, sent for approval
+        and decided (ADR-0081).'
+      parameters:
+      - name: cursor
+        required: false
+        in: query
+        description: The pagination cursor value.
+        schema:
+          type: string
+      - in: query
+        name: mine
+        schema:
+          type: boolean
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - approved
+          - cancelled
+          - pending
+          - rejected
+        description: |-
+          * `pending` - Pending
+          * `approved` - Approved
+          * `rejected` - Rejected
+          * `cancelled` - Cancelled
+      tags:
+      - late-registers
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedLateRegisterList'
+          description: ''
+    post:
+      operationId: late_registers_create
+      description: '`POST /late-registers`: saves no marks. `Idempotency-Key` answers
+        a resend.'
+      summary: Send a locked day's register for approval
+      tags:
+      - late-registers
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LateRegisterCreate'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/LateRegisterCreate'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/LateRegisterCreate'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LateRegister'
+          description: ''
+        '409':
+          description: Already waiting for approval, or a named student is already
+            marked.
+        '422':
+          description: The day is still open, or a row cannot be marked (`meta.rows`).
+  /api/v1/late-registers/{id}:
+    get:
+      operationId: late_registers_retrieve
+      description: '`late_registers`: a locked day''s register, sent for approval
+        and decided (ADR-0081).'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this late register.
+        required: true
+      tags:
+      - late-registers
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LateRegisterDetail'
+          description: ''
+  /api/v1/late-registers/{id}:approve:
+    post:
+      operationId: late_registers_:approve_create
+      description: '`late_registers`: a locked day''s register, sent for approval
+        and decided (ADR-0081).'
+      summary: Approve a late register and save its marks
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - late-registers
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CorrectionDecision'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CorrectionDecision'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CorrectionDecision'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LateRegister'
+          description: ''
+  /api/v1/late-registers/{id}:cancel:
+    post:
+      operationId: late_registers_:cancel_create
+      description: '`late_registers`: a locked day''s register, sent for approval
+        and decided (ADR-0081).'
+      summary: Withdraw a late register you sent
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - late-registers
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LateRegister'
+          description: ''
+  /api/v1/late-registers/{id}:reject:
+    post:
+      operationId: late_registers_:reject_create
+      description: '`late_registers`: a locked day''s register, sent for approval
+        and decided (ADR-0081).'
+      summary: Reject a late register
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - late-registers
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CorrectionDecision'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CorrectionDecision'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CorrectionDecision'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LateRegister'
+          description: ''
   /api/v1/leads:
     get:
       operationId: leads_list
@@ -32826,16 +33036,18 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/RegisterEntry'
-          description: Rostered students in roll-number order. `meta.attendance_mode`
+          description: 'Rostered students in roll-number order. `meta.attendance_mode`
             is `daily` or `period`; `meta.markable` is false when no row can be marked
             that date, with `meta.unmarkable_reason` one of `future`, `holiday` (named
             in `meta.holiday_name`), `non_working_day` or `session_closed`; `meta.is_locked`
-            says only that the date is past the lock window, since the lock is per
-            row (`record.is_locked`); `meta.academic_session_id` is the session whose
+            says the date is past the lock window: a saved row takes a correction,
+            and unmarked rows go to `POST /late-registers`; `meta.late_register` is
+            the request already waiting for this register (`id`, `requested_by`, `requested_by_name`,
+            `created_at`) or null; `meta.academic_session_id` is the session whose
             dates contain the date. A date no session contains is a 422 on `academic_session_id`
             in either mode. `period_id` is required in period mode, where it must
             name a lesson the section has that date and `module.timetable` must be
-            on, and refused in daily mode (422 on `period_id`).
+            on, and refused in daily mode (422 on `period_id`).'
   /api/v1/student-attendance:bulk-mark:
     post:
       operationId: student_attendance:bulk_mark_create
@@ -49496,6 +49708,304 @@ components:
           type: string
       required:
       - employee_number
+    LateRegister:
+      type: object
+      description: '`late_registers` in the queue: whose register, how many of each,
+        and its decision.'
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        section_id:
+          type: string
+          format: uuid
+          readOnly: true
+        section_name:
+          type: string
+          readOnly: true
+        class_name:
+          type: string
+          readOnly: true
+        period_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        period_name:
+          type: string
+          readOnly: true
+          nullable: true
+        academic_session_id:
+          type: string
+          format: uuid
+          readOnly: true
+        attendance_date:
+          type: string
+          format: date
+          readOnly: true
+        counts:
+          allOf:
+          - $ref: '#/components/schemas/LateRegisterCounts'
+          readOnly: true
+        reason:
+          type: string
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/AttendanceCorrectionStatusEnum'
+          readOnly: true
+        requested_by:
+          type: string
+          format: uuid
+          readOnly: true
+          description: users(id).
+        requested_by_name:
+          type: string
+          nullable: true
+          readOnly: true
+        reviewed_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+          description: users(id); must differ from requested_by (§11).
+        reviewed_by_name:
+          type: string
+          nullable: true
+          readOnly: true
+        reviewed_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        review_note:
+          type: string
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - academic_session_id
+      - attendance_date
+      - class_name
+      - counts
+      - created_at
+      - id
+      - period_id
+      - period_name
+      - reason
+      - requested_by
+      - requested_by_name
+      - review_note
+      - reviewed_at
+      - reviewed_by
+      - reviewed_by_name
+      - section_id
+      - section_name
+      - status
+      - updated_at
+    LateRegisterCounts:
+      type: object
+      description: How many students a late register puts under each status.
+      properties:
+        present:
+          type: integer
+        absent:
+          type: integer
+        late:
+          type: integer
+        half_day:
+          type: integer
+        excused:
+          type: integer
+      required:
+      - absent
+      - excused
+      - half_day
+      - late
+      - present
+    LateRegisterCreate:
+      type: object
+      description: |-
+        `POST /late-registers`: `:bulk-mark`'s body, and why the register is late.
+
+        The ids are plain UUIDs, so an unknown or foreign one is the view's 404.
+      properties:
+        section_id:
+          type: string
+          format: uuid
+        academic_session_id:
+          type: string
+          format: uuid
+        period_id:
+          type: string
+          format: uuid
+          nullable: true
+        attendance_date:
+          type: string
+          format: date
+        entries:
+          type: array
+          items:
+            $ref: '#/components/schemas/BulkMarkEntry'
+        reason:
+          type: string
+          maxLength: 500
+      required:
+      - attendance_date
+      - entries
+      - reason
+      - section_id
+    LateRegisterDetail:
+      type: object
+      description: One late register with every student's mark, in name order.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        section_id:
+          type: string
+          format: uuid
+          readOnly: true
+        section_name:
+          type: string
+          readOnly: true
+        class_name:
+          type: string
+          readOnly: true
+        period_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        period_name:
+          type: string
+          readOnly: true
+          nullable: true
+        academic_session_id:
+          type: string
+          format: uuid
+          readOnly: true
+        attendance_date:
+          type: string
+          format: date
+          readOnly: true
+        counts:
+          allOf:
+          - $ref: '#/components/schemas/LateRegisterCounts'
+          readOnly: true
+        reason:
+          type: string
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/AttendanceCorrectionStatusEnum'
+          readOnly: true
+        requested_by:
+          type: string
+          format: uuid
+          readOnly: true
+          description: users(id).
+        requested_by_name:
+          type: string
+          nullable: true
+          readOnly: true
+        reviewed_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+          description: users(id); must differ from requested_by (§11).
+        reviewed_by_name:
+          type: string
+          nullable: true
+          readOnly: true
+        reviewed_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        review_note:
+          type: string
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        entries:
+          type: array
+          items:
+            $ref: '#/components/schemas/LateRegisterEntry'
+          readOnly: true
+      required:
+      - academic_session_id
+      - attendance_date
+      - class_name
+      - counts
+      - created_at
+      - entries
+      - id
+      - period_id
+      - period_name
+      - reason
+      - requested_by
+      - requested_by_name
+      - review_note
+      - reviewed_at
+      - reviewed_by
+      - reviewed_by_name
+      - section_id
+      - section_name
+      - status
+      - updated_at
+    LateRegisterEntry:
+      type: object
+      description: 'One student''s mark as sent, with who they are. Null names: the
+        student is gone.'
+      properties:
+        student_id:
+          type: string
+          format: uuid
+        status:
+          $ref: '#/components/schemas/AttendanceStatusEnum'
+        check_in_time:
+          type: string
+          format: time
+          nullable: true
+        check_out_time:
+          type: string
+          format: time
+          nullable: true
+        remarks:
+          type: string
+          nullable: true
+          maxLength: 255
+        student_name:
+          type: string
+          readOnly: true
+          nullable: true
+        admission_number:
+          type: string
+          readOnly: true
+          nullable: true
+      required:
+      - admission_number
+      - status
+      - student_id
+      - student_name
     LatestResultCard:
       type: object
       properties:
@@ -54504,6 +55014,27 @@ components:
                 total_count:
                   type: integer
                 total_pages:
+                  type: integer
+    PaginatedLateRegisterList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/LateRegister'
+        meta:
+          type: object
+          properties:
+            pagination:
+              type: object
+              properties:
+                next_cursor:
+                  type: string
+                  nullable: true
+                previous_cursor:
+                  type: string
+                  nullable: true
+                page_size:
                   type: integer
     PaginatedLeadList:
       type: object

@@ -17,6 +17,9 @@ import {
   buildSchoolClass,
   buildSchoolSettings,
   buildSection,
+  LATE_REGISTER_MESSAGES,
+  lateRegistersModule,
+  buildLateRegister,
   type MockApi,
   type RosterStudent,
   schoolOrganizationModule,
@@ -27,7 +30,8 @@ import {
 
 /**
  * `/attendance` against a stubbed API: a teacher marks a register from My registers, a refusal
- * lands on its row, a locked register is read-only with Request correction, a reader sees
+ * lands on its row, a locked register is read-only with Request correction, a forgotten day is
+ * sent for approval and withdrawn, a reader sees
  * Records and no Register, and the settings refuse period mode without the timetable. The stub
  * (`attendanceRegisterModule`) runs `:bulk-mark`'s checks in the service's order with the
  * service's sentences (L5); whether the server agrees is the Django suite's and the live
@@ -57,6 +61,7 @@ const LOCKED_ROWS_NOTICE =
 
 const BULK_MARK_PATH = /\/student-attendance:bulk-mark$/;
 const CORRECTIONS_PATH = /\/attendance-corrections$/;
+const LATE_REGISTERS_PATH = /\/late-registers$/;
 const SETTINGS_PATH = /\/attendance-settings$/;
 
 const teacher = { ...buildUser({ permissions: ATTENDANCE_MARKER_PERMISSIONS }), id: USER_ID };
@@ -91,6 +96,7 @@ function stubAttendance(
       settings,
     }),
     attendanceRegisterModule(store),
+    lateRegistersModule(store, teacher),
   );
   return store;
 }
@@ -257,6 +263,85 @@ test.describe("the register, as a class teacher", () => {
     await expect(attendanceRegisterPage.correctionDialog).toBeHidden();
     // A correction changes nothing until it is approved.
     await expect(attendanceRegisterPage.row(amna.name)).toContainText("Present");
+  });
+
+  test("a forgotten day is filled in, sent for approval, and can be withdrawn", async ({
+    page,
+    mockApi,
+    attendanceRegisterPage,
+    signedIn: _signedIn,
+  }) => {
+    const pastDate = shiftIsoDate(todayUtc(), -3);
+    const store = stubAttendance(mockApi);
+    await attendanceRegisterPage.goto({
+      path: `/attendance/register?date=${pastDate}&section=${sectionA.id}`,
+    });
+
+    // A locked day has no Submit: its marks go to an approver.
+    await expect(attendanceRegisterPage.sendForApproval).toBeVisible();
+    await expect(attendanceRegisterPage.submit).toHaveCount(0);
+    await attendanceRegisterPage.markAllPresent.click();
+    await attendanceRegisterPage.status(bilal.name, "Absent").click();
+    await attendanceRegisterPage.sendForApproval.click();
+    await attendanceRegisterPage.lateRegisterReason.fill("I was away that day.");
+    const request = page.waitForRequest((r) => isApiCall(r, "POST", LATE_REGISTERS_PATH));
+    await attendanceRegisterPage.lateRegisterSubmit.click();
+
+    expect((await request).postDataJSON()).toEqual({
+      section_id: sectionA.id,
+      attendance_date: pastDate,
+      period_id: null,
+      academic_session_id: session.id,
+      entries: [
+        { student_id: amna.id, status: "present" },
+        { student_id: bilal.id, status: "absent" },
+        { student_id: sara.id, status: "present" },
+      ],
+      reason: "I was away that day.",
+    });
+    await expect(page.getByText("Register sent for approval.")).toBeVisible();
+    expect(store.records).toHaveLength(0);
+
+    // After a reload the register still says it is waiting, and nobody can fill it in again.
+    await page.reload();
+    await expect(page.getByText(/^You sent this register for approval on/)).toBeVisible();
+    await expect(attendanceRegisterPage.statusGroup(amna.name)).toHaveCount(0);
+
+    await attendanceRegisterPage.withdrawRequest.click();
+    await attendanceRegisterPage.confirmWithdraw.click();
+    await expect(attendanceRegisterPage.statusGroup(amna.name)).toBeVisible();
+    expect(store.lateRegisters[0]?.status).toBe("cancelled");
+  });
+
+  test("a day another teacher already sent says so, and keeps nothing to send", async ({
+    page,
+    mockApi,
+    attendanceRegisterPage,
+    signedIn: _signedIn,
+  }) => {
+    const pastDate = shiftIsoDate(todayUtc(), -3);
+    const store = stubAttendance(mockApi);
+    await attendanceRegisterPage.goto({
+      path: `/attendance/register?date=${pastDate}&section=${sectionA.id}`,
+    });
+    await attendanceRegisterPage.markAllPresent.click();
+    await attendanceRegisterPage.sendForApproval.click();
+    await attendanceRegisterPage.lateRegisterReason.fill("I was away that day.");
+
+    // A colleague sends the same register while this dialog is open.
+    store.lateRegisters.push(
+      buildLateRegister({ section_id: sectionA.id, attendance_date: pastDate }),
+    );
+    await attendanceRegisterPage.lateRegisterSubmit.click();
+
+    await expect(
+      page.getByRole("alert").filter({ hasText: LATE_REGISTER_MESSAGES.alreadyWaiting }),
+    ).toBeVisible();
+    await expect(
+      page.getByText(/^Imran Siddiqui sent this register for approval on/),
+    ).toBeVisible();
+    await expect(attendanceRegisterPage.sendForApproval).toHaveCount(0);
+    await expect(attendanceRegisterPage.withdrawRequest).toHaveCount(0);
   });
 });
 

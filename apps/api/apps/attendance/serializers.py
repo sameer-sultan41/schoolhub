@@ -14,6 +14,7 @@ something §13's reports and §5.5's correction gate depend on.
 
 from __future__ import annotations
 
+from collections import Counter
 from typing import TYPE_CHECKING
 
 from drf_spectacular.utils import extend_schema_field
@@ -24,6 +25,7 @@ from apps.attendance.models import (
     AttendanceCorrection,
     AttendanceStatus,
     DayPart,
+    LateRegister,
     LeaveApproval,
     LeaveRequest,
     LeaveStatus,
@@ -397,6 +399,124 @@ class CorrectionDecisionSerializer(serializers.Serializer):
     """
 
     review_note = serializers.CharField(max_length=500, required=False, allow_null=True)
+
+
+class LateRegisterCreateSerializer(serializers.Serializer):
+    """`POST /late-registers`: `:bulk-mark`'s body, and why the register is late.
+
+    The ids are plain UUIDs, so an unknown or foreign one is the view's 404.
+    """
+
+    section_id = serializers.UUIDField()
+    academic_session_id = serializers.UUIDField(required=False)
+    period_id = serializers.UUIDField(required=False, allow_null=True)
+    attendance_date = serializers.DateField()
+    entries = serializers.ListField(child=BulkMarkEntrySerializer(), allow_empty=False)
+    reason = serializers.CharField(max_length=500)
+
+
+class LateRegisterCountsSerializer(serializers.Serializer):
+    """How many students a late register puts under each status."""
+
+    present = serializers.IntegerField()
+    absent = serializers.IntegerField()
+    late = serializers.IntegerField()
+    half_day = serializers.IntegerField()
+    excused = serializers.IntegerField()
+
+
+class LateRegisterSerializer(UserNamesModelSerializer):
+    """`late_registers` in the queue: whose register, how many of each, and its decision."""
+
+    section_id = serializers.UUIDField(read_only=True)
+    section_name = serializers.CharField(source="section.name", read_only=True)
+    class_name = serializers.CharField(source="section.school_class.name", read_only=True)
+    period_id = serializers.UUIDField(read_only=True, allow_null=True)
+    period_name = serializers.CharField(source="period.name", read_only=True, allow_null=True)
+    academic_session_id = serializers.UUIDField(read_only=True)
+    counts = serializers.SerializerMethodField()
+    requested_by_name = serializers.SerializerMethodField()
+    reviewed_by_name = serializers.SerializerMethodField()
+
+    class Meta:
+        model = LateRegister
+        list_serializer_class = UserNamesListSerializer
+        fields: tuple[str, ...] = (
+            "id",
+            "section_id",
+            "section_name",
+            "class_name",
+            "period_id",
+            "period_name",
+            "academic_session_id",
+            "attendance_date",
+            "counts",
+            "reason",
+            "status",
+            "requested_by",
+            "requested_by_name",
+            "reviewed_by",
+            "reviewed_by_name",
+            "reviewed_at",
+            "review_note",
+            "created_at",
+            "updated_at",
+        )
+        read_only_fields: tuple[str, ...] = fields
+
+    def user_ids(self, instance: LateRegister) -> tuple[uuid.UUID | None, ...]:
+        return (instance.requested_by, instance.reviewed_by)
+
+    @extend_schema_field(LateRegisterCountsSerializer)
+    def get_counts(self, instance: LateRegister) -> dict[str, int]:
+        sent = Counter(entry["status"] for entry in instance.entries)
+        return {name: sent[name] for name in LateRegisterCountsSerializer().fields}
+
+    @extend_schema_field(serializers.CharField(allow_null=True))
+    def get_requested_by_name(self, instance: LateRegister) -> str | None:
+        return self.user_name(instance.requested_by)
+
+    @extend_schema_field(serializers.CharField(allow_null=True))
+    def get_reviewed_by_name(self, instance: LateRegister) -> str | None:
+        return self.user_name(instance.reviewed_by)
+
+
+class LateRegisterEntrySerializer(BulkMarkEntrySerializer):
+    """One student's mark as sent, with who they are. Null names: the student is gone."""
+
+    student_name = serializers.CharField(read_only=True, allow_null=True)
+    admission_number = serializers.CharField(read_only=True, allow_null=True)
+
+
+class LateRegisterDetailSerializer(LateRegisterSerializer):
+    """One late register with every student's mark, in name order."""
+
+    entries = serializers.SerializerMethodField()
+
+    class Meta(LateRegisterSerializer.Meta):
+        fields = (*LateRegisterSerializer.Meta.fields, "entries")
+        read_only_fields = fields
+
+    @extend_schema_field(LateRegisterEntrySerializer(many=True))
+    def get_entries(self, instance: LateRegister) -> list[dict]:
+        # Deleted students included: the approver has to see who stops an approval.
+        students = {
+            str(student.pk): student
+            for student in Student.objects.filter(
+                pk__in=[entry["student_id"] for entry in instance.entries]
+            )
+        }
+        named = []
+        for entry in instance.entries:
+            student = students.get(entry["student_id"])
+            named.append(
+                {
+                    **entry,
+                    "student_name": student.full_name if student else None,
+                    "admission_number": student.admission_number if student else None,
+                }
+            )
+        return sorted(named, key=lambda entry: entry["student_name"] or "")
 
 
 class LeaveApprovalSerializer(UserNamesModelSerializer):

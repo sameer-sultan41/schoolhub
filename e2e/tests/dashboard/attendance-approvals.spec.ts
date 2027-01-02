@@ -13,17 +13,23 @@ import {
   AttendanceApprovalsStore,
   type AttendanceApprovalsOptions,
   attendanceApprovalsModule,
+  AttendanceRegisterStore,
+  buildAcademicSession,
   buildCorrection,
+  buildLateRegister,
   buildLeaveRequest,
   buildLeaveType,
+  lateRegistersModule,
   leaveAttachmentUrl,
+  type LateRegisterRecord,
   type MockApi,
+  type RosterStudent,
 } from "@/mocks";
 
 /**
  * `/attendance/corrections` and `/attendance/leave` against a stubbed API: a principal decides a
  * correction and is offered nothing on their own; a request decided elsewhere first shows the
- * server's 409 sentence; a teacher sees only their own corrections; a class teacher approves a
+ * server's 409 sentence; a late register is read, then approved or rejected; a teacher sees only their own corrections; a class teacher approves a
  * short leave, moves an escalated one to level 2, is refused a level 2 their scope cannot take,
  * is refused a step that moved on while the dialog was open, and a rejected request's level 2
  * reads "Not reached"; an attachment downloads. The stub
@@ -60,6 +66,7 @@ const classTeacher = buildUser({
 
 const CORRECTION_DECIDE_PATH = /\/attendance-corrections\/[^/]+:(approve|reject)$/;
 const CORRECTIONS_PATH = /\/attendance-corrections$/;
+const LATE_REGISTER_DECIDE_PATH = /\/late-registers\/[^/]+:(approve|reject)$/;
 const LEAVE_DECIDE_PATH = /\/leave-requests\/[^/]+:(approve|reject)$/;
 
 /** A fresh server per test, for the signed-in `user`. */
@@ -169,6 +176,127 @@ test.describe("corrections, as a principal", () => {
     await attendanceCorrectionsPage.filterStatus("Approved");
     await expect(attendanceCorrectionsPage.row("Sara Ali")).toContainText(
       "Reviewed by Zainab Qureshi",
+    );
+  });
+});
+
+test.describe("late registers, as a principal", () => {
+  test.use({ authUser: principal });
+
+  const SECTION_ID = uuid();
+  const REGISTER = "Grade 5 · A";
+  const amna: RosterStudent = {
+    id: uuid(),
+    name: "Amna Raza",
+    admissionNumber: "ADM-001",
+    rollNumber: "1",
+  };
+  const bilal: RosterStudent = {
+    id: uuid(),
+    name: "Bilal Khan",
+    admissionNumber: "ADM-002",
+    rollNumber: "2",
+  };
+
+  /** One register a teacher sent: Amna present, Bilal absent with a remark. */
+  function stubLateRegisters(mockApi: MockApi) {
+    const sent: LateRegisterRecord = buildLateRegister({
+      section_id: SECTION_ID,
+      requested_by: OTHER_TEACHER_ID,
+      entries: [
+        {
+          student_id: amna.id,
+          student_name: amna.name,
+          admission_number: amna.admissionNumber,
+          status: "present",
+          check_in_time: null,
+          check_out_time: null,
+          remarks: null,
+        },
+        {
+          student_id: bilal.id,
+          student_name: bilal.name,
+          admission_number: bilal.admissionNumber,
+          status: "absent",
+          check_in_time: null,
+          check_out_time: null,
+          remarks: "No call from home",
+        },
+      ],
+    });
+    const store = new AttendanceRegisterStore({
+      session: buildAcademicSession(),
+      sections: [
+        {
+          id: SECTION_ID,
+          name: "A",
+          classId: uuid(),
+          className: "Grade 5",
+          campusId: uuid(),
+          students: [amna, bilal],
+          classTeacher: false,
+        },
+      ],
+      lateRegisters: [sent],
+    });
+    stubApprovals(mockApi, { user: principal });
+    mockApi.use(lateRegistersModule(store, principal));
+    return { store, sent };
+  }
+
+  test("reads every student's mark, then approves and saves them", async ({
+    page,
+    mockApi,
+    attendanceCorrectionsPage,
+    signedIn: _signedIn,
+  }) => {
+    const { store, sent } = stubLateRegisters(mockApi);
+    await attendanceCorrectionsPage.goto();
+    await attendanceCorrectionsPage.lateRegistersTab.click();
+    await expect(attendanceCorrectionsPage.lateRegisterRow("Imran Siddiqui")).toContainText(
+      "Present 1 · Absent 1",
+    );
+
+    await attendanceCorrectionsPage.openLateRegister(REGISTER).click();
+    const sheet = attendanceCorrectionsPage.lateRegisterSheet(REGISTER);
+    await expect(sheet.getByRole("listitem").filter({ hasText: bilal.name })).toContainText(
+      "No call from home",
+    );
+    await sheet.getByRole("button", { name: "Approve", exact: true }).click();
+
+    const request = page.waitForRequest((r) => isApiCall(r, "POST", LATE_REGISTER_DECIDE_PATH));
+    await attendanceCorrectionsPage
+      .lateRegisterDialog("Approve")
+      .getByRole("button", { name: "Approve", exact: true })
+      .click();
+
+    expect(new URL((await request).url()).pathname).toMatch(new RegExp(`/${sent.id}:approve$`));
+    await expect(page.getByText("Register approved and saved.")).toBeVisible();
+    await expect(attendanceCorrectionsPage.lateRegisterRow("Imran Siddiqui")).toHaveCount(0);
+    expect(store.records.map((row) => [row.student_id, row.status])).toEqual([
+      [amna.id, "present"],
+      [bilal.id, "absent"],
+    ]);
+  });
+
+  test("rejects one with a note, which the sender can read", async ({
+    page,
+    mockApi,
+    attendanceCorrectionsPage,
+    signedIn: _signedIn,
+  }) => {
+    const { store } = stubLateRegisters(mockApi);
+    await attendanceCorrectionsPage.goto({ path: "/attendance/corrections?view=late" });
+    await attendanceCorrectionsPage.decideLateRegister(REGISTER, "Reject").click();
+    const dialog = attendanceCorrectionsPage.lateRegisterDialog("Reject");
+    await dialog.getByRole("textbox", { name: "Note (optional)" }).fill("Bilal was on a trip.");
+    await dialog.getByRole("button", { name: "Reject", exact: true }).click();
+
+    await expect(page.getByText("Register rejected.")).toBeVisible();
+    expect(store.records).toHaveLength(0);
+    await attendanceCorrectionsPage.filterStatus("Rejected");
+    await expect(attendanceCorrectionsPage.lateRegisterRow("Imran Siddiqui")).toContainText(
+      "Bilal was on a trip.",
     );
   });
 });

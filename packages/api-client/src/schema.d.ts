@@ -7949,6 +7949,104 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/late-registers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description `late_registers`: a locked day's register, sent for approval and decided (ADR-0081). */
+        get: operations["late_registers_list"];
+        put?: never;
+        /**
+         * Send a locked day's register for approval
+         * @description `POST /late-registers`: saves no marks. `Idempotency-Key` answers a resend.
+         */
+        post: operations["late_registers_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/late-registers/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description `late_registers`: a locked day's register, sent for approval and decided (ADR-0081). */
+        get: operations["late_registers_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/late-registers/{id}:approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve a late register and save its marks
+         * @description `late_registers`: a locked day's register, sent for approval and decided (ADR-0081).
+         */
+        post: operations["late_registers_:approve_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/late-registers/{id}:cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Withdraw a late register you sent
+         * @description `late_registers`: a locked day's register, sent for approval and decided (ADR-0081).
+         */
+        post: operations["late_registers_:cancel_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/late-registers/{id}:reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject a late register
+         * @description `late_registers`: a locked day's register, sent for approval and decided (ADR-0081).
+         */
+        post: operations["late_registers_:reject_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/leads": {
         parameters: {
             query?: never;
@@ -24269,6 +24367,121 @@ export interface components {
         JoinedDetail: {
             employee_number: string;
         };
+        /** @description `late_registers` in the queue: whose register, how many of each, and its decision. */
+        LateRegister: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: uuid */
+            readonly section_id: string;
+            readonly section_name: string;
+            readonly class_name: string;
+            /** Format: uuid */
+            readonly period_id: string | null;
+            readonly period_name: string | null;
+            /** Format: uuid */
+            readonly academic_session_id: string;
+            /** Format: date */
+            readonly attendance_date: string;
+            readonly counts: components["schemas"]["LateRegisterCounts"];
+            readonly reason: string;
+            readonly status: components["schemas"]["AttendanceCorrectionStatusEnum"];
+            /**
+             * Format: uuid
+             * @description users(id).
+             */
+            readonly requested_by: string;
+            readonly requested_by_name: string | null;
+            /**
+             * Format: uuid
+             * @description users(id); must differ from requested_by (§11).
+             */
+            readonly reviewed_by: string | null;
+            readonly reviewed_by_name: string | null;
+            /** Format: date-time */
+            readonly reviewed_at: string | null;
+            readonly review_note: string | null;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+        };
+        /** @description How many students a late register puts under each status. */
+        LateRegisterCounts: {
+            present: number;
+            absent: number;
+            late: number;
+            half_day: number;
+            excused: number;
+        };
+        /**
+         * @description `POST /late-registers`: `:bulk-mark`'s body, and why the register is late.
+         *
+         *     The ids are plain UUIDs, so an unknown or foreign one is the view's 404.
+         */
+        LateRegisterCreate: {
+            /** Format: uuid */
+            section_id: string;
+            /** Format: uuid */
+            academic_session_id?: string;
+            /** Format: uuid */
+            period_id?: string | null;
+            /** Format: date */
+            attendance_date: string;
+            entries: components["schemas"]["BulkMarkEntry"][];
+            reason: string;
+        };
+        /** @description One late register with every student's mark, in name order. */
+        LateRegisterDetail: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: uuid */
+            readonly section_id: string;
+            readonly section_name: string;
+            readonly class_name: string;
+            /** Format: uuid */
+            readonly period_id: string | null;
+            readonly period_name: string | null;
+            /** Format: uuid */
+            readonly academic_session_id: string;
+            /** Format: date */
+            readonly attendance_date: string;
+            readonly counts: components["schemas"]["LateRegisterCounts"];
+            readonly reason: string;
+            readonly status: components["schemas"]["AttendanceCorrectionStatusEnum"];
+            /**
+             * Format: uuid
+             * @description users(id).
+             */
+            readonly requested_by: string;
+            readonly requested_by_name: string | null;
+            /**
+             * Format: uuid
+             * @description users(id); must differ from requested_by (§11).
+             */
+            readonly reviewed_by: string | null;
+            readonly reviewed_by_name: string | null;
+            /** Format: date-time */
+            readonly reviewed_at: string | null;
+            readonly review_note: string | null;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+            readonly entries: components["schemas"]["LateRegisterEntry"][];
+        };
+        /** @description One student's mark as sent, with who they are. Null names: the student is gone. */
+        LateRegisterEntry: {
+            /** Format: uuid */
+            student_id: string;
+            status: components["schemas"]["AttendanceStatusEnum"];
+            /** Format: time */
+            check_in_time?: string | null;
+            /** Format: time */
+            check_out_time?: string | null;
+            remarks?: string | null;
+            readonly student_name: string | null;
+            readonly admission_number: string | null;
+        };
         LatestResultCard: {
             exam_name: string;
             /** Format: decimal */
@@ -26513,6 +26726,16 @@ export interface components {
                     page_size?: number;
                     total_count?: number;
                     total_pages?: number;
+                };
+            };
+        };
+        PaginatedLateRegisterList: {
+            data?: components["schemas"]["LateRegister"][];
+            meta?: {
+                pagination?: {
+                    next_cursor?: string | null;
+                    previous_cursor?: string | null;
+                    page_size?: number;
                 };
             };
         };
@@ -46681,6 +46904,178 @@ export interface operations {
             };
         };
     };
+    late_registers_list: {
+        parameters: {
+            query?: {
+                /** @description The pagination cursor value. */
+                cursor?: string;
+                mine?: boolean;
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                /** @description A search term. */
+                search?: string;
+                /**
+                 * @description * `pending` - Pending
+                 *     * `approved` - Approved
+                 *     * `rejected` - Rejected
+                 *     * `cancelled` - Cancelled
+                 */
+                status?: "approved" | "cancelled" | "pending" | "rejected";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedLateRegisterList"];
+                };
+            };
+        };
+    };
+    late_registers_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LateRegisterCreate"];
+                "application/x-www-form-urlencoded": components["schemas"]["LateRegisterCreate"];
+                "multipart/form-data": components["schemas"]["LateRegisterCreate"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LateRegister"];
+                };
+            };
+            /** @description Already waiting for approval, or a named student is already marked. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The day is still open, or a row cannot be marked (`meta.rows`). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    late_registers_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this late register. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LateRegisterDetail"];
+                };
+            };
+        };
+    };
+    "late_registers_:approve_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CorrectionDecision"];
+                "application/x-www-form-urlencoded": components["schemas"]["CorrectionDecision"];
+                "multipart/form-data": components["schemas"]["CorrectionDecision"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LateRegister"];
+                };
+            };
+        };
+    };
+    "late_registers_:cancel_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LateRegister"];
+                };
+            };
+        };
+    };
+    "late_registers_:reject_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CorrectionDecision"];
+                "application/x-www-form-urlencoded": components["schemas"]["CorrectionDecision"];
+                "multipart/form-data": components["schemas"]["CorrectionDecision"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LateRegister"];
+                };
+            };
+        };
+    };
     leads_list: {
         parameters: {
             query?: {
@@ -58811,7 +59206,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Rostered students in roll-number order. `meta.attendance_mode` is `daily` or `period`; `meta.markable` is false when no row can be marked that date, with `meta.unmarkable_reason` one of `future`, `holiday` (named in `meta.holiday_name`), `non_working_day` or `session_closed`; `meta.is_locked` says only that the date is past the lock window, since the lock is per row (`record.is_locked`); `meta.academic_session_id` is the session whose dates contain the date. A date no session contains is a 422 on `academic_session_id` in either mode. `period_id` is required in period mode, where it must name a lesson the section has that date and `module.timetable` must be on, and refused in daily mode (422 on `period_id`). */
+            /** @description Rostered students in roll-number order. `meta.attendance_mode` is `daily` or `period`; `meta.markable` is false when no row can be marked that date, with `meta.unmarkable_reason` one of `future`, `holiday` (named in `meta.holiday_name`), `non_working_day` or `session_closed`; `meta.is_locked` says the date is past the lock window: a saved row takes a correction, and unmarked rows go to `POST /late-registers`; `meta.late_register` is the request already waiting for this register (`id`, `requested_by`, `requested_by_name`, `created_at`) or null; `meta.academic_session_id` is the session whose dates contain the date. A date no session contains is a 422 on `academic_session_id` in either mode. `period_id` is required in period mode, where it must name a lesson the section has that date and `module.timetable` must be on, and refused in daily mode (422 on `period_id`). */
             200: {
                 headers: {
                     [name: string]: unknown;

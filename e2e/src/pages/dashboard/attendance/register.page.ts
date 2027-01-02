@@ -67,6 +67,34 @@ export class AttendanceRegisterPage extends BasePage {
     return this.page.getByRole("button", { name: "Submit", exact: true });
   }
 
+  /** The footer's button on a locked day, in Submit's place. */
+  get sendForApproval(): Locator {
+    return this.page.getByRole("button", { name: "Send for approval", exact: true });
+  }
+
+  get lateRegisterDialog(): Locator {
+    return this.page.getByRole("dialog", { name: "Send register for approval" });
+  }
+
+  get lateRegisterReason(): Locator {
+    return this.lateRegisterDialog.getByRole("textbox", { name: "Reason" });
+  }
+
+  get lateRegisterSubmit(): Locator {
+    return this.lateRegisterDialog.getByRole("button", { name: "Send register", exact: true });
+  }
+
+  /** The waiting notice's button; the confirm dialog's own repeats its name. */
+  get withdrawRequest(): Locator {
+    return this.page.getByRole("button", { name: "Withdraw request", exact: true });
+  }
+
+  get confirmWithdraw(): Locator {
+    return this.page
+      .getByRole("alertdialog", { name: "Withdraw this request?" })
+      .getByRole("button", { name: "Withdraw request", exact: true });
+  }
+
   requestCorrection(student: string): Locator {
     return this.page.getByRole("button", {
       name: `Request a correction for ${student}`,

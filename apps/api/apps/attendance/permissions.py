@@ -62,7 +62,7 @@ STUDENT_ATTENDANCE_VIEWERS = (
 )
 STAFF_ATTENDANCE_VIEWERS = (*ALL_STAFF,)
 STAFF_ATTENDANCE_MARKERS = ("hr_staff", "school_admin")
-CORRECTION_REQUESTERS = ("teacher", "class_teacher", "hr_staff")
+CORRECTION_REQUESTERS = ("teacher", "class_teacher", "hr_staff", "school_admin")
 LEAVE_REQUESTERS = ("student", "guardian")
 LEAVE_APPROVERS = ("class_teacher", "vice_principal", "principal")
 LEAVE_VIEWERS = ("class_teacher", "principal", "vice_principal", "school_admin")
@@ -104,12 +104,12 @@ registry.register(
 
 registry.register(
     "attendance.correction.create",
-    "Request a correction to a locked attendance record.",
+    "Request a correction to a locked attendance record, or send a late register.",
     CORRECTION_REQUESTERS,
 )
 registry.register(
     "attendance.correction.approve",
-    "Approve or reject correction requests (never one's own — §11).",
+    "Approve or reject corrections and late registers (never one's own — §11).",
     LEADERSHIP,
 )
 

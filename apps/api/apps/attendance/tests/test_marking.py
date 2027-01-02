@@ -350,12 +350,12 @@ class BackfillAlertTests(MarkingTestCase):
             )
         return result, queued
 
-    def test_a_register_backfilled_past_the_window_writes_rows_but_alerts_no_one(self) -> None:
-        result, queued = self.mark_absent(timezone.localdate() - datetime.timedelta(days=10))
+    def test_a_register_past_the_window_is_refused(self) -> None:
+        with self.assertRaises(Conflict):
+            self.mark_absent(timezone.localdate() - datetime.timedelta(days=10))
 
-        self.assertEqual(result["marked"], 3)
-        self.assertEqual(result["alerts"], [])
-        queued.assert_not_called()
+        with tenant_context(self.tenant.id):
+            self.assertFalse(StudentAttendance.objects.exists())
 
     def test_todays_register_still_alerts(self) -> None:
         result, queued = self.mark_absent(timezone.localdate())

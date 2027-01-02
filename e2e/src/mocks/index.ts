@@ -26,6 +26,7 @@ export * from "./domains/timetable-grid";
 export * from "./domains/timetable-cover";
 export * from "./domains/attendance-register-store";
 export * from "./domains/attendance-register";
+export * from "./domains/attendance-late-registers";
 export * from "./domains/attendance-approvals-store";
 export * from "./domains/attendance-approvals";
 export * from "./domains/attendance-staff-reports-store";

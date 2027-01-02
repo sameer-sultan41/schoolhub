@@ -392,9 +392,8 @@ E2E_PRINCIPAL_PERMISSIONS = [
     # certificates spec approves as this identity.
     "certificates.certificate.approve",
 ]
-# A `class_teacher` identity: the live marking lane marks as the role that takes the
-# register day to day, and the school-admin fixture above does not hold
-# `attendance.student-attendance.mark`.
+# A `class_teacher` identity: the person who marks registers day to day. The live marking lane
+# signs in as it, and the school admin above approves the late registers it sends.
 #
 # `all`-scoped rather than `assigned`, unlike a production class teacher: the
 # live specs build a run-unique section per test (live-attendance-register.ts),
@@ -407,6 +406,8 @@ E2E_PRINCIPAL_PERMISSIONS = [
 E2E_CLASS_TEACHER_PERMISSIONS = [
     "attendance.student-attendance.view",
     "attendance.student-attendance.mark",
+    # Sends a locked day's register for approval; the school admin above approves.
+    "attendance.correction.create",
     # §7.2's level-1 approver. A different identity from the requester, the seeded
     # guardian below: §11 forbids deciding your own request.
     "attendance.leave-request.view",

@@ -55,6 +55,8 @@ MY_REGISTERS = "/api/v1/student-attendance/my-registers"
 REPORTS = "/api/v1/reports/attendance-summary"
 MARK = "attendance.student-attendance.mark"
 VIEW = "attendance.student-attendance.view"
+LATE = "/api/v1/late-registers"
+SEND = "attendance.correction.create"
 
 
 class RegisterTestCase(AttendanceAPITestCase):
@@ -493,8 +495,8 @@ class RegisterMetaTests(RegisterTestCase):
 
         self.assertEqual(self.meta()["unmarkable_reason"], "non_working_day")
 
-    def test_a_date_past_the_lock_window_stays_markable_because_the_lock_is_per_row(self) -> None:
-        """A first mark of a past working day is accepted; only existing rows lock."""
+    def test_a_date_past_the_lock_window_stays_markable_through_approval(self) -> None:
+        """The marks go to `/late-registers`, so the register still offers its unmarked rows."""
         meta = self.meta(MARKING_DATE - datetime.timedelta(days=1))
 
         self.assertTrue(meta["is_locked"])
@@ -670,16 +672,17 @@ class BulkMarkSessionTests(RegisterTestCase):
                 school_class=self.school_class,
                 section=self.section,
             )
-        self.sign_in(self.user, MARK, scope=RecordScope.ALL)
+        self.sign_in(self.user, MARK, SEND, scope=RecordScope.ALL)
         payload = {
             **self.bulk_payload(students=[alumnus]),
             "attendance_date": LAST_SESSION_DATE.isoformat(),
+            "reason": "Found in last year's paper register.",
         }
 
-        response = self.client.post(BULK_MARK, payload, format="json")
+        response = self.client.post(LATE, payload, format="json")
 
-        self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
-        self.assertEqual(response.json()["data"][0]["academic_session_id"], str(last.pk))
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.json())
+        self.assertEqual(response.json()["data"]["academic_session_id"], str(last.pk))
 
 
 class FlatQueryTests(RegisterTestCase):

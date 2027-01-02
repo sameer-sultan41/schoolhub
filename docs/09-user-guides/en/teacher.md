@@ -53,6 +53,8 @@ Use **{{attendance.register.mine.title}}**, not the **{{attendance.register.fiel
 
 If you see a mistake, change it and click **{{attendance.register.submit}}** again. The register usually locks at the end of the day. After that you must ask for a correction.
 
+If you forgot a whole day, open that day, mark the students and click **{{attendance.register.late.send}}**. Give the reason. The marks are saved once the principal or the school office approves them.
+
 ### 4. Open the marks list
 
 {{shot:teacher-04-marks-list}}

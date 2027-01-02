@@ -358,6 +358,73 @@ class AttendanceCorrection(TenantOwnedModel):
         )
 
 
+class LateRegister(TenantOwnedModel):
+    """A locked day's marks for one section, waiting for a second person (ADR-0081).
+
+    `entries` holds what the sender submitted; `student_attendance` gets the rows only on
+    approval. The request stays afterwards as the record of who sent and who decided.
+    """
+
+    section = models.ForeignKey(
+        "school_organization.Section", on_delete=models.PROTECT, related_name="+"
+    )
+    academic_session = models.ForeignKey(
+        "school_organization.AcademicSession", on_delete=models.PROTECT, related_name="+"
+    )
+    period = models.ForeignKey(
+        "timetable.Period",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="+",
+        help_text="NULL = daily register.",
+    )
+    attendance_date = models.DateField()
+    entries = models.JSONField(help_text="The marks as sent, one object per student.")
+    reason = models.CharField(max_length=500)
+    status = models.CharField(
+        max_length=20, choices=CorrectionStatus.choices, default=CorrectionStatus.PENDING
+    )
+    requested_by = models.UUIDField(help_text="users(id).")
+    reviewed_by = models.UUIDField(
+        null=True, blank=True, help_text="users(id); must differ from requested_by (§11)."
+    )
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    review_note = models.CharField(max_length=500, null=True, blank=True)
+
+    class Meta:
+        db_table = "late_registers"
+        ordering = ["-created_at"]
+        constraints = [
+            # `nulls_distinct=False`: two daily registers (no period) collide.
+            models.UniqueConstraint(
+                fields=["tenant", "section", "attendance_date", "period"],
+                condition=models.Q(status="pending", deleted_at__isnull=True),
+                nulls_distinct=False,
+                name="late_registers_one_pending",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(reviewed_by__isnull=True)
+                | ~models.Q(reviewed_by=models.F("requested_by")),
+                name="late_registers_second_person",
+            ),
+        ]
+        indexes = [models.Index(fields=["tenant", "status"], name="late_registers_status_idx")]
+
+    def __str__(self) -> str:
+        return f"Late register {self.attendance_date} ({self.status})"
+
+    @classmethod
+    def filter_owned_by_user(cls, queryset, user):
+        """Record scope `own`: the requests the user sent."""
+        return AttendanceCorrection.filter_requested_by(queryset, user)
+
+    @classmethod
+    def filter_assigned_to_user(cls, queryset, user):
+        """Record scope `assigned`: as for a correction, the user's own requests."""
+        return AttendanceCorrection.filter_requested_by(queryset, user)
+
+
 class LeaveAppliesTo(models.TextChoices):
     STAFF = "staff", "Staff"
     STUDENT = "student", "Student"
